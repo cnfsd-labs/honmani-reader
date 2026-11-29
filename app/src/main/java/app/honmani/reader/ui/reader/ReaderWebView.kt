@@ -136,8 +136,9 @@ private const val UNCOVER_SETTINGS_TIMEOUT_MS = 1_500L
 private const val SETTINGS_PATH = "/settings"
 
 /**
- * After the page reports the book shown, the reader stays covered a moment longer: the WebView
- * can put a page on screen a frame or two after the page drew it.
+ * After the page reports the book shown, the reader stays covered until the WebView has that
+ * page ready for its next draw (it can put a page on screen a frame or two after the page drew
+ * it), and at most this long, should the WebView never say so.
  */
 private const val UNCOVER_SETTLE_MS = 120L
 
@@ -247,6 +248,16 @@ fun ReaderWebView(
             uncover[0] = null
             if (!atLibrary) currentOnAtLibraryChanged(false)
         }
+    }
+    /** Uncovers as soon as the shown page is ready for the WebView's next draw (on a phone a few frames, not [UNCOVER_SETTLE_MS]). */
+    fun uncoverWhenDrawn() {
+        uncoverAfter(UNCOVER_SETTLE_MS)
+        val waiting = uncover[0]
+        webViewRef.view?.postVisualStateCallback(0L, object : WebView.VisualStateCallback() {
+            override fun onComplete(requestId: Long) {
+                if (uncover[0] === waiting) uncoverAfter(0L)
+            }
+        })
     }
 
     // ttu's <input type="file"> (book import, backups, fonts) goes through the system picker.
@@ -374,10 +385,10 @@ fun ReaderWebView(
                             is BridgeMessage.Library -> ttuLibrary.onMessage(message.message)
                             is BridgeMessage.BookShown -> {
                                 currentOnBookShown()
-                                if (uncover[0] != null) uncoverAfter(UNCOVER_SETTLE_MS)
+                                if (uncover[0] != null) uncoverWhenDrawn()
                             }
                             BridgeMessage.SettingsShown ->
-                                if (uncover[0] != null) uncoverAfter(UNCOVER_SETTLE_MS)
+                                if (uncover[0] != null) uncoverWhenDrawn()
                             is BridgeMessage.ReadAloudSentences, is BridgeMessage.ReadAloudLost, is BridgeMessage.AudiobookLost, is BridgeMessage.FollowState -> currentOnReadAloud(message)
                             BridgeMessage.Activity -> currentOnActivity()
                             // Predefined effect: follows the system's touch-feedback setting, needs no permission.
