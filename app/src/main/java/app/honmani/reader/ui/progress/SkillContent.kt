@@ -27,6 +27,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.R
 import app.honmani.reader.data.stats.Skill
@@ -128,7 +130,12 @@ private fun SkillTrend(trend: List<SkillPoint>) {
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // The chart is one stop that says where the line starts and ends and its range.
+            val description = stringResource(R.string.skill_trend_description, values.first(), values.last(), values.min(), values.max())
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.clearAndSetSemantics { contentDescription = description },
+            ) {
                 Canvas(
                     modifier = Modifier
                         .weight(1f)
