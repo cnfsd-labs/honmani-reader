@@ -1,0 +1,406 @@
+package app.honmani.reader.ui.words
+
+import android.text.format.DateUtils
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.Star
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import app.honmani.reader.R
+import app.honmani.reader.data.words.WordEntity
+import app.honmani.reader.data.words.WordLookupEntity
+import app.honmani.reader.data.words.WordProgress
+import app.honmani.reader.data.words.WordStatus
+import app.honmani.reader.lookup.Frequency
+import app.honmani.reader.lookup.LookupGroups
+import app.honmani.reader.ui.ProgressBar
+import app.honmani.reader.ui.reader.FrequencyBadge
+import app.honmani.reader.ui.reader.GlossLines
+
+/**
+ * A word known from reading alone, with how often it was read. It was never looked up, so no
+ * reading or meaning is saved: a tap asks the dictionaries ([details], null while closed).
+ */
+@Composable
+internal fun ReadWordRow(expression: String, reads: Int, details: ReadWordDetails?, onToggle: () -> Unit) {
+    val state = stringResource(if (details != null) R.string.lookup_examples_expanded else R.string.lookup_examples_collapsed)
+    Column(
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onToggle)
+            .semantics { stateDescription = state }
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(expression, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            Text(
+                text = pluralStringResource(R.plurals.word_read_times, reads, reads),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        val entry = details?.entry
+        when {
+            details == null -> Unit
+            details.loading -> CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+            entry == null -> Text(
+                text = stringResource(R.string.words_read_no_entry),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            else -> {
+                if (entry.reading.isNotEmpty() && entry.reading != expression) {
+                    Text(entry.reading, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+                }
+                // The short meaning, as a lookup in the reader first shows it.
+                entry.sections.firstOrNull()?.let { section ->
+                    if (section.lines.isNotEmpty()) {
+                        GlossLines(LookupGroups.brief(section.lines), onLookup = {}, scanTaps = false)
+                    } else {
+                        val senses = section.senses.take(LookupGroups.BRIEF_SENSES)
+                        senses.forEachIndexed { i, sense ->
+                            val glosses = sense.glosses.joinToString("; ")
+                            Text(
+                                text = if (section.senses.size > 1) "${i + 1}. $glosses" else glosses,
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Progress towards known ([WordProgress.shown]): a short bar and the percentage. */
+@Composable
+private fun WordProgressBar(progress: Float) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.padding(top = 6.dp),
+    ) {
+        ProgressBar(
+            progress = { progress },
+            modifier = Modifier.width(96.dp),
+            growIn = false,
+        )
+        Text(
+            text = stringResource(R.string.word_progress, WordProgress.shownPercent(progress)),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.primary,
+        )
+    }
+}
+
+/**
+ * One saved word. Collapsed: the word, its reading and one line of the first meaning, with a star
+ * if starred and a dot if due for review. A tap opens the rest (sentences, when and where it was
+ * looked up, progress) and the row of actions.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun WordRow(
+    word: WordEntity,
+    now: Long,
+    expanded: Boolean,
+    lookups: List<WordLookupEntity>,
+    /** Progress towards known, shown in the learning list. */
+    steps: Int?,
+    /** Memory towards known (0 to 1) of a word in review; it fills what [steps] left open. */
+    memory: Float? = null,
+    /** How common the word is, if the setting is on and a frequency dictionary knows it. */
+    frequency: Frequency? = null,
+    /** The word's card is due today. */
+    due: Boolean = false,
+    onToggleExpanded: () -> Unit,
+    onSetStarred: (Boolean) -> Unit,
+    onMarkLearned: () -> Unit,
+    onMarkLearning: () -> Unit,
+    onDelete: () -> Unit,
+    onAddToAnki: (WordLookupEntity?) -> Unit,
+    ankiEnabled: Boolean = true,
+    adding: Boolean = false,
+    onIgnore: () -> Unit = {},
+    /** Opens the book of the word's latest sentence; null when that book is not in the library. */
+    onOpenBook: (() -> Unit)? = null,
+) {
+    val highlight = MaterialTheme.colorScheme.primary
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val state = stringResource(if (expanded) R.string.lookup_examples_expanded else R.string.lookup_examples_collapsed)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onToggleExpanded)
+            .semantics { stateDescription = state }
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            // The reading follows the word, or moves below it when both don't fit on one line.
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.weight(1f),
+            ) {
+                Text(word.expression, style = MaterialTheme.typography.titleLarge)
+                if (word.reading.isNotEmpty() && word.reading != word.expression) {
+                    Text(
+                        text = word.reading,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = muted,
+                        modifier = Modifier
+                            .align(Alignment.Bottom)
+                            .padding(bottom = 3.dp),
+                    )
+                }
+                if (expanded) frequency?.let { FrequencyBadge(it) }
+            }
+            if (word.starred) {
+                Icon(
+                    Icons.Filled.Star,
+                    contentDescription = stringResource(R.string.word_starred),
+                    tint = highlight,
+                    modifier = Modifier
+                        .padding(start = 8.dp)
+                        .size(16.dp),
+                )
+            }
+            if (due) {
+                val description = stringResource(R.string.word_due)
+                Box(
+                    modifier = Modifier
+                        .padding(start = 8.dp)
+                        .size(8.dp)
+                        .background(highlight, CircleShape)
+                        .semantics { contentDescription = description },
+                )
+            }
+        }
+        if (word.gloss.isNotEmpty()) {
+            Text(
+                text = word.gloss,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = if (expanded) Int.MAX_VALUE else 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (steps != null || memory != null) WordProgressBar(WordProgress.shown(steps ?: 0, memory))
+        if (expanded) {
+            if (word.note.isNotEmpty()) {
+                Text(
+                    text = stringResource(R.string.word_note_line, word.note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = muted,
+                )
+            }
+            if (lookups.isNotEmpty()) {
+                for (lookup in lookups) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(modifier = Modifier.weight(1f)) {
+                            Sentence(
+                                sentence = sentenceText(
+                                    lookup.sentence,
+                                    lookup.surfaceStart,
+                                    lookup.surfaceEnd,
+                                    highlight,
+                                ),
+                                source = lookup.bookTitle,
+                                maxLines = Int.MAX_VALUE,
+                            )
+                        }
+                        // A card with this sentence instead of the latest one.
+                        if (ankiEnabled && word.ankiNoteId == null && lookups.size > 1) {
+                            IconButton(
+                                onClick = { onAddToAnki(lookup) },
+                                enabled = !adding,
+                                modifier = Modifier.size(ACTION_SIZE),
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_add_card),
+                                    contentDescription = stringResource(R.string.action_add_to_anki_with_sentence),
+                                    tint = muted,
+                                )
+                            }
+                        }
+                    }
+                }
+            } else {
+                Sentence(
+                    sentence = sentenceText(word.lastSentence, word.lastSurfaceStart, word.lastSurfaceEnd, highlight),
+                    source = null,
+                    maxLines = Int.MAX_VALUE,
+                )
+            }
+            Text(
+                // The sentences above name their books already.
+                text = details(word, now, withBook = lookups.isEmpty()),
+                style = MaterialTheme.typography.labelSmall,
+                color = muted,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+            if (onOpenBook != null) {
+                TextButton(onClick = onOpenBook) { Text(stringResource(R.string.review_open_in_book)) }
+            }
+            Row(
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
+            ) {
+                if (ankiEnabled) AnkiButton(inAnki = word.ankiNoteId != null, adding = adding, onClick = { onAddToAnki(null) })
+                IconToggleButton(
+                    checked = word.starred,
+                    onCheckedChange = onSetStarred,
+                    modifier = Modifier.size(ACTION_SIZE),
+                ) {
+                    Icon(
+                        imageVector = if (word.starred) Icons.Filled.Star else Icons.Outlined.Star,
+                        contentDescription = stringResource(
+                            if (word.starred) R.string.action_unstar_word else R.string.action_star_word,
+                        ),
+                        tint = if (word.starred) highlight else muted,
+                    )
+                }
+                if (word.status == WordStatus.LEARNED) {
+                    IconButton(onClick = onMarkLearning, modifier = Modifier.size(ACTION_SIZE)) {
+                        Icon(
+                            Icons.Filled.Refresh,
+                            contentDescription = stringResource(R.string.action_mark_learning),
+                            tint = muted,
+                        )
+                    }
+                } else {
+                    IconButton(onClick = onMarkLearned, modifier = Modifier.size(ACTION_SIZE)) {
+                        Icon(
+                            Icons.Filled.Check,
+                            contentDescription = stringResource(R.string.action_mark_learned),
+                            tint = muted,
+                        )
+                    }
+                }
+                // Names and wrong splits: no marks, no counts, no review (see WordEntity.ignored).
+                IconButton(onClick = onIgnore, modifier = Modifier.size(ACTION_SIZE)) {
+                    Icon(
+                        painterResource(R.drawable.ic_hidden),
+                        contentDescription = stringResource(R.string.action_ignore_word),
+                        tint = muted,
+                    )
+                }
+                IconButton(onClick = onDelete, modifier = Modifier.size(ACTION_SIZE)) {
+                    Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.action_delete), tint = muted)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Adds the word to Anki: a spinner while the card is made (audio takes a few seconds), then a
+ * check once it is there (tapping again says so).
+ */
+@Composable
+private fun AnkiButton(inAnki: Boolean, adding: Boolean, onClick: () -> Unit) {
+    IconButton(onClick = onClick, enabled = !adding, modifier = Modifier.size(ACTION_SIZE)) {
+        if (adding) {
+            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+        } else {
+            Icon(
+                painter = painterResource(if (inAnki) R.drawable.ic_in_anki else R.drawable.ic_add_card),
+                contentDescription = stringResource(if (inAnki) R.string.word_in_anki else R.string.action_add_to_anki),
+                tint = if (inAnki) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** The word actions' touch size. */
+private val ACTION_SIZE = 48.dp
+
+@Composable
+private fun Sentence(sentence: AnnotatedString, source: String?, maxLines: Int) {
+    Column(modifier = Modifier.padding(top = 6.dp)) {
+        Text(
+            text = sentence,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = maxLines,
+            overflow = TextOverflow.Ellipsis,
+        )
+        source?.let {
+            Text(
+                text = it,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** "3 lookups · 2 days ago · 吾輩は猫である" */
+@Composable
+internal fun details(word: WordEntity, now: Long, withBook: Boolean = true): String {
+    // Words marked as known without a lookup (word lists, Anki decks) were never looked up.
+    if (word.lookupCount == 0) return word.lastBookTitle.orEmpty()
+    val count = pluralStringResource(R.plurals.words_lookup_count, word.lookupCount, word.lookupCount)
+    // Android says "0 minutes ago" for the first minute.
+    val time = if (now - word.lastLookedUpAt < DateUtils.MINUTE_IN_MILLIS) {
+        stringResource(R.string.words_just_now)
+    } else {
+        DateUtils.getRelativeTimeSpanString(word.lastLookedUpAt, now, DateUtils.MINUTE_IN_MILLIS).toString()
+    }
+    return listOfNotNull(count, time, word.lastBookTitle?.takeIf { withBook }).joinToString(" · ")
+}
+
+/** The sentence with the looked-up text emphasised. */
+private fun sentenceText(sentence: String, start: Int, end: Int, color: Color): AnnotatedString {
+    val from = start.coerceIn(0, sentence.length)
+    val to = end.coerceIn(from, sentence.length)
+    return buildAnnotatedString {
+        append(sentence.substring(0, from))
+        withStyle(SpanStyle(color = color, fontWeight = FontWeight.Bold)) {
+            append(sentence.substring(from, to))
+        }
+        append(sentence.substring(to))
+    }
+}

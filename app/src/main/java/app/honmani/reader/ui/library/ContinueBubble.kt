@@ -1,0 +1,113 @@
+package app.honmani.reader.ui.library
+
+import androidx.compose.animation.core.animate
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import app.honmani.reader.R
+import app.honmani.reader.ui.theme.motionSpring
+import kotlin.math.roundToInt
+
+/**
+ * One tap back into the book read last, while it is being read: a bubble at the right, under
+ * the thumb, as wide as its title needs, up to the screen's width (480 dp at most).
+ */
+@Composable
+internal fun ContinueBubble(book: LibraryBook, listening: Boolean, onOpen: () -> Unit, onDismiss: () -> Unit) {
+    // Swiped to the right far enough (or flung), it slides off and stays away; otherwise it springs back.
+    var offset by remember { mutableFloatStateOf(0f) }
+    var width by remember { mutableIntStateOf(0) }
+    val dismissAt = width * DISMISS_FRACTION
+    val drag = rememberDraggableState { delta -> offset = (offset + delta).coerceAtLeast(0f) }
+    val settle = motionSpring<Float>()
+    Row(
+        horizontalArrangement = Arrangement.End,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 2.dp),
+    ) {
+        Surface(
+            onClick = onOpen,
+            color = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            shape = CircleShape,
+            shadowElevation = 4.dp,
+            modifier = Modifier
+                .widthIn(max = 480.dp)
+                .onSizeChanged { width = it.width }
+                .offset { IntOffset(offset.roundToInt(), 0) }
+                .graphicsLayer { alpha = 1f - (offset / (width.coerceAtLeast(1) * 1.2f)).coerceIn(0f, 1f) }
+                .draggable(
+                    state = drag,
+                    orientation = Orientation.Horizontal,
+                    onDragStopped = { velocity ->
+                        if (offset > dismissAt || velocity > FLING_VELOCITY) {
+                            animate(offset, width * 1.5f, animationSpec = settle) { value, _ -> offset = value }
+                            onDismiss()
+                        } else {
+                            animate(offset, 0f, animationSpec = settle) { value, _ -> offset = value }
+                        }
+                    },
+                ),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.padding(start = 14.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
+            ) {
+                Box(modifier = Modifier.width(24.dp)) { Cover(book, corner = 4.dp) }
+                Column(modifier = Modifier.weight(1f, fill = false)) {
+                    Text(
+                        text = stringResource(if (listening) R.string.library_continue_listening else R.string.library_continue_reading),
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                    BookTitle(book.title, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                }
+                Text(
+                    text = stringResource(R.string.library_progress, (book.progress * 100).roundToInt()),
+                    style = MaterialTheme.typography.labelMedium,
+                )
+                if (listening) Icon(painterResource(R.drawable.ic_listen), contentDescription = null)
+                else Icon(Icons.Filled.PlayArrow, contentDescription = null)
+            }
+        }
+    }
+}
+
+private const val DISMISS_FRACTION = 0.4f
+
+/** How long a milestone or level banner stays. */
+internal const val BANNER_MS = 5_000L
+
+/** Pixels per second; a quick flick to the right dismisses from any distance. */
+private const val FLING_VELOCITY = 1_500f

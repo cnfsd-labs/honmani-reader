@@ -1,0 +1,240 @@
+package app.honmani.reader.ui.reader
+
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.material.icons.filled.Star
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.rememberTooltipState
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import app.honmani.reader.R
+import app.honmani.reader.lookup.Frequency
+import app.honmani.reader.lookup.Furigana
+import app.honmani.reader.lookup.LookupGroup
+import app.honmani.reader.lookup.LookupGroups
+import app.honmani.reader.lookup.PitchAccent
+import app.honmani.reader.lookup.PitchMora
+import app.honmani.reader.lookup.RubySegment
+
+/**
+ * The word with furigana over its kanji, so it can be read at a glance. Kanji in [tappable]
+ * are underlined in the accent colour and open their entry through [onKanji].
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun Headword(
+    segments: List<RubySegment>,
+    tappable: Set<String> = emptySet(),
+    onKanji: (String) -> Unit = {},
+) {
+    // Every segment reserves the ruby line, so kana and kanji share one baseline.
+    val rubyStyle = MaterialTheme.typography.labelMedium.copy(lineHeight = 14.sp)
+    // Wraps between segments, so a long expression stays readable at a large font size.
+    val showKanji = stringResource(R.string.lookup_show_kanji)
+    FlowRow(itemVerticalAlignment = Alignment.Bottom) {
+        segments.forEach { segment ->
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = segment.ruby.orEmpty(),
+                    style = rubyStyle,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+                Row {
+                    val underline = MaterialTheme.colorScheme.primary
+                    val stroke = with(LocalDensity.current) { 1.5.dp.toPx() }
+                    characters(segment.text).forEach { character ->
+                        Text(
+                            text = character,
+                            style = MaterialTheme.typography.headlineSmall,
+                            modifier = if (character in tappable) {
+                                Modifier
+                                    // Padding the glyph to 48 dp would push the word apart.
+                                    .clickable(onClickLabel = showKanji, role = Role.Button) { onKanji(character) }
+                                    .drawBehind {
+                                        val y = size.height - stroke
+                                        drawLine(underline, Offset(size.width * 0.1f, y), Offset(size.width * 0.9f, y), stroke)
+                                    }
+                            } else {
+                                Modifier
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The word, and its reading with the pitch accent drawn over it beside the word when there is
+ * room (below it otherwise).
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun HeadwordWithPitch(
+    group: LookupGroup,
+    furigana: String,
+    tappableKanji: Set<String> = emptySet(),
+    onKanji: (String) -> Unit = {},
+    starred: Boolean = false,
+    /** Only the word (and its star): a folded result. */
+    plain: Boolean = false,
+) {
+    val reading = group.reading.ifEmpty { group.expression }
+    val patterns = remember(reading, group.pitches) {
+        group.pitches.map { PitchAccent.pattern(reading, it) }.filter { it.isNotEmpty() }
+    }
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        itemVerticalAlignment = Alignment.Bottom,
+    ) {
+        val segments = remember(group.expression, group.reading, furigana) {
+            Furigana.shown(group.expression, group.reading, furigana)
+        }
+        Headword(segments, tappableKanji, onKanji)
+        if (starred) {
+            Icon(
+                Icons.Filled.Star,
+                contentDescription = stringResource(R.string.word_starred),
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(bottom = 6.dp).size(16.dp),
+            )
+        }
+        if (plain) return@FlowRow
+        if (LocalShowPitch.current) patterns.forEach { PitchReading(it, Modifier.padding(bottom = 4.dp)) }
+        // Readings merged into this entry (same meanings), after the main one.
+        if (group.otherReadings.isNotEmpty()) {
+            Text(
+                text = group.otherReadings.joinToString("・", prefix = "・"),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 6.dp),
+            )
+        }
+    }
+}
+
+/** [text] split into characters (code points, so rare kanji outside the BMP stay whole). */
+private fun characters(text: String): List<String> =
+    text.codePoints().toArray().map { String(Character.toChars(it)) }
+
+/**
+ * How common the word is ("#727"), from the first frequency dictionary. Tapping it explains
+ * the number. [quiet] is plain small text, for under a headword with buttons beside it.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun FrequencyBadge(frequency: Frequency, quiet: Boolean = false) {
+    val tooltip = rememberTooltipState(isPersistent = true)
+    val scope = rememberCoroutineScope()
+    val description = stringResource(R.string.lookup_frequency_badge, frequency.badge)
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+        tooltip = {
+            PlainTooltip {
+                Text(
+                    if (frequency.rank != null) {
+                        stringResource(R.string.lookup_frequency_explained, frequency.dictionaryTitle, frequency.display)
+                    } else {
+                        stringResource(R.string.lookup_frequency_count_explained, frequency.dictionaryTitle, frequency.display)
+                    },
+                )
+            }
+        },
+        state = tooltip,
+    ) {
+        if (quiet) {
+            Text(
+                text = frequency.badge,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .semantics { contentDescription = description }
+                    .clickable(role = Role.Button) { scope.launch { tooltip.show() } }
+                    .padding(end = 8.dp, top = 2.dp, bottom = 2.dp),
+            )
+        } else {
+            Surface(
+                onClick = { scope.launch { tooltip.show() } },
+                modifier = Modifier.semantics { contentDescription = description },
+                shape = RoundedCornerShape(8.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer,
+            ) {
+                Text(
+                    text = frequency.badge,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                )
+            }
+        }
+    }
+}
+
+/** What was undone from the tapped form to the word: "te-form · teiru". */
+@Composable
+internal fun InflectionLabels(group: LookupGroup) {
+    val inflections = LookupGroups.visibleInflections(group.inflections)
+    if (inflections.isEmpty()) return
+    Text(
+        text = inflections.map { stringResource(it.labelRes()) }.joinToString(" · "),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.primary,
+    )
+}
+
+/** Kana with a line above the high morae and a step down after the downstep. */
+@Composable
+private fun PitchReading(pattern: List<PitchMora>, modifier: Modifier = Modifier) {
+    val color = MaterialTheme.colorScheme.primary
+    val stroke = with(LocalDensity.current) { 1.5.dp.toPx() }
+    Row(modifier = modifier.padding(top = 3.dp)) {
+        pattern.forEachIndexed { i, mora ->
+            val rises = mora.high && i > 0 && !pattern[i - 1].high
+            Text(
+                text = mora.text,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.drawBehind {
+                    val top = -stroke
+                    if (mora.high) drawLine(color, Offset(0f, top), Offset(size.width, top), stroke)
+                    if (rises) drawLine(color, Offset(0f, top), Offset(0f, size.height * 0.4f), stroke)
+                    if (mora.dropsAfter) {
+                        drawLine(color, Offset(size.width, top), Offset(size.width, size.height * 0.4f), stroke)
+                    }
+                },
+            )
+        }
+    }
+}

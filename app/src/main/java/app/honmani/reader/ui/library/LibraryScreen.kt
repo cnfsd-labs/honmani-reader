@@ -1,110 +1,50 @@
 package app.honmani.reader.ui.library
 
-import androidx.compose.foundation.border
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.runtime.saveable.Saver
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Log
-import android.util.LruCache
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.animate
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -113,35 +53,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -150,12 +72,8 @@ import app.honmani.reader.R
 import app.honmani.reader.readaloud.AudiobookExportResult
 import app.honmani.reader.audio.UiSound
 import app.honmani.reader.data.library.BookFormat
-import app.honmani.reader.data.library.BookImporter
-import app.honmani.reader.data.library.LibraryExporter
 import app.honmani.reader.data.opds.AutoImportStatus
 import app.honmani.reader.data.dictionary.DictionaryCatalog
-import app.honmani.reader.ui.DifficultyBadge
-import app.honmani.reader.ui.ProgressBar
 import app.honmani.reader.ui.aozora.AozoraScreen
 import app.honmani.reader.ui.dictionaries.DictionariesViewModel
 import app.honmani.reader.ui.onboarding.StarterPackState
@@ -169,15 +87,9 @@ import app.honmani.reader.ui.progress.milestoneTitle
 import app.honmani.reader.ui.rememberWithNotifications
 import app.honmani.reader.ui.theme.HonmaniTheme
 import app.honmani.reader.ui.theme.LocalMotionEnabled
-import app.honmani.reader.ui.theme.motionSpring
-import app.honmani.reader.ui.theme.pressScale
-import java.io.File
-import kotlin.math.roundToInt
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import app.honmani.reader.data.stats.LevelTitles
-import kotlinx.coroutines.withContext
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.material3.FilledTonalButton
 import kotlinx.coroutines.launch
@@ -535,78 +447,6 @@ fun LibraryScreen(
             )
         }
     }
-}
-
-@Composable
-private fun noticeText(notice: LibraryNotice): String = when (notice) {
-    is LibraryNotice.AlreadyInLibrary -> stringResource(R.string.library_already_added, notice.title)
-    is LibraryNotice.Unsupported -> stringResource(R.string.library_unsupported, notice.fileName)
-    is LibraryNotice.Unreadable -> stringResource(R.string.library_unreadable, notice.fileName)
-    is LibraryNotice.CopyProtected -> stringResource(R.string.library_copy_protected, notice.fileName)
-    is LibraryNotice.TooLarge -> stringResource(R.string.library_too_large, notice.fileName, BookImporter.MAX_BOOK_BYTES / (1024 * 1024))
-    is LibraryNotice.NoSpace -> stringResource(R.string.library_no_space, notice.fileName)
-    is LibraryNotice.ReaderFailed -> stringResource(R.string.library_reader_failed, notice.title)
-    is LibraryNotice.ResetFailed -> stringResource(R.string.library_reset_failed, notice.title)
-    is LibraryNotice.CopySaved -> stringResource(R.string.library_copy_saved, notice.title)
-    is LibraryNotice.CopyFailed -> stringResource(R.string.library_copy_failed, notice.title)
-    is LibraryNotice.AudiobookExport -> notice.result.message(LocalContext.current, notice.title)
-    is LibraryNotice.MarkedFinished -> stringResource(R.string.marked_finished, notice.title)
-    is LibraryNotice.MarkedFinishedBooks ->
-        pluralStringResource(R.plurals.marked_finished_books, notice.previous.size, notice.previous.size)
-    is LibraryNotice.PassedWhileReading -> pluralStringResource(R.plurals.passed_while_reading, notice.count, notice.count)
-    is LibraryNotice.FolderImported -> {
-        val resources = LocalContext.current.resources
-        val sentence = BatchSummary.sentence(
-            listOf(
-                notice.imported to { n -> resources.getQuantityString(R.plurals.library_folder_imported, n, n) },
-                notice.duplicates to { n -> resources.getString(R.string.library_folder_duplicates, n) },
-                notice.failed to { n -> resources.getString(R.string.library_folder_failed, n) },
-            ),
-        ).ifEmpty { resources.getString(R.string.library_folder_nothing_new) }
-        batchSentence(sentence, notice.stopped, notice.incomplete)
-    }
-    is LibraryNotice.LibraryExported -> exportedText(notice.exported, notice.failed, notice.stopped)
-    is LibraryNotice.WatchedFolderAdded -> {
-        val resources = LocalContext.current.resources
-        BatchSummary.sentence(
-            listOf(
-                notice.imported to { n -> resources.getQuantityString(R.plurals.library_watched_added, n, n) },
-                notice.failed to { n -> resources.getString(R.string.library_folder_failed, n) },
-            ),
-        )
-    }
-    LibraryNotice.TextEmpty -> stringResource(R.string.library_text_empty)
-    LibraryNotice.TextTooLarge -> stringResource(R.string.library_text_too_large, SharedText.MAX_BYTES / (1024 * 1024))
-    LibraryNotice.NoBooksInFolder -> stringResource(R.string.library_folder_no_books)
-    LibraryNotice.NothingToExport -> stringResource(R.string.library_export_empty)
-    LibraryNotice.FolderUnusable -> stringResource(R.string.library_folder_unusable)
-}
-
-/** How "Export library" ended, for the Library's snackbar and Settings → Back up and restore. */
-@Composable
-internal fun exportResultText(result: LibraryExporter.Result): String = when (result) {
-    is LibraryExporter.Result.Exported -> exportedText(result.exported, result.failed, result.stopped)
-    LibraryExporter.Result.NothingToExport -> stringResource(R.string.library_export_empty)
-    LibraryExporter.Result.FolderUnusable -> stringResource(R.string.library_folder_unusable)
-}
-
-@Composable
-private fun exportedText(exported: Int, failed: Int, stopped: Boolean): String {
-    val resources = LocalContext.current.resources
-    val sentence = BatchSummary.sentence(
-        listOf(
-            exported to { n -> resources.getQuantityString(R.plurals.library_exported, n, n) },
-            failed to { n -> resources.getString(R.string.library_folder_failed, n) },
-        ),
-    ).ifEmpty { resources.getString(R.string.library_folder_nothing_new) }
-    return batchSentence(sentence, stopped, false)
-}
-
-@Composable
-private fun batchSentence(sentence: String, stopped: Boolean, incomplete: Boolean): String = buildString {
-    if (stopped) append(stringResource(R.string.library_batch_stopped)).append(' ')
-    append(sentence)
-    if (incomplete) append(' ').append(stringResource(R.string.library_folder_incomplete))
 }
 
 @Composable
@@ -1114,75 +954,6 @@ private fun LibraryContent(
 /** Saves the selected book ids across rotation. */
 private val SelectionSaver = Saver<Set<Long>, LongArray>(save = { it.toLongArray() }, restore = { it.toSet() })
 
-/** A folder id no folder has: the folder picker then checks none of its choices. */
-private const val MIXED_FOLDERS = -1L
-
-/**
- * Replaces the toolbar while books are selected: the count, then every action as an icon.
- * "Details" comes first (the most used) and works on one book only. Six 48 dp buttons fill
- * 288 dp of a 360 dp phone, so the count gets what is left and shrinks to the bare number
- * when "N selected" does not fit.
- */
-@Composable
-private fun SelectionBar(
-    count: Int,
-    hiddenShelf: Boolean,
-    onClear: () -> Unit,
-    onSetHidden: () -> Unit,
-    onFolder: () -> Unit,
-    onMarkFinished: () -> Unit,
-    onRemove: () -> Unit,
-    onDetails: (() -> Unit)?,
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 4.dp)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape)
-            .padding(horizontal = 4.dp),
-    ) {
-        IconButton(onClick = onClear) {
-            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.action_clear_selection))
-        }
-        val label = pluralStringResource(R.plurals.library_selected, count, count)
-        var compact by remember(label) { mutableStateOf(false) }
-        Text(
-            text = if (compact) count.toString() else label,
-            style = MaterialTheme.typography.titleMedium,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis,
-            onTextLayout = { if (!compact && it.hasVisualOverflow) compact = true },
-            modifier = Modifier
-                .weight(1f)
-                .padding(horizontal = 4.dp)
-                .semantics {
-                    contentDescription = label
-                    liveRegion = LiveRegionMode.Polite
-                },
-        )
-        IconButton(onClick = { onDetails?.invoke() }, enabled = onDetails != null) {
-            Icon(Icons.Filled.Info, contentDescription = stringResource(R.string.library_selection_details))
-        }
-        IconButton(onClick = onFolder) {
-            Icon(painterResource(R.drawable.ic_folder), contentDescription = stringResource(R.string.book_folder_add))
-        }
-        IconButton(onClick = onSetHidden) {
-            Icon(
-                painterResource(if (hiddenShelf) R.drawable.ic_visible else R.drawable.ic_hidden),
-                contentDescription = stringResource(if (hiddenShelf) R.string.action_unhide_book else R.string.action_hide_book),
-            )
-        }
-        IconButton(onClick = onMarkFinished) {
-            Icon(Icons.Filled.CheckCircle, contentDescription = stringResource(R.string.action_mark_finished))
-        }
-        IconButton(onClick = onRemove) {
-            Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.action_remove))
-        }
-    }
-}
-
 /** At least three covers side by side, even with a large display size; more where they fit. */
 private object CoverColumns : GridCells {
     override fun Density.calculateCrossAxisCellSizes(availableSize: Int, spacing: Int): List<Int> {
@@ -1192,649 +963,6 @@ private object CoverColumns : GridCells {
 }
 
 private val COVER_MIN_WIDTH = 96.dp
-
-/**
- * One compact row above the tabs: the reading-status filters with their counts (or, on the
- * hidden shelf, the way back), then the order, search and adding a book at the right. While
- * searching, a search field takes its place.
- */
-@Composable
-private fun LibraryToolbar(
-    uiState: LibraryUiState,
-    searching: Boolean,
-    onStartSearch: () -> Unit,
-    onEndSearch: () -> Unit,
-    onSearch: (String) -> Unit,
-    onFilter: (ReadingStatus?) -> Unit,
-    onShowHidden: (Boolean) -> Unit,
-    onAdd: () -> Unit,
-    onSort: (LibrarySort) -> Unit = {},
-    onToggleFolders: () -> Unit = {},
-) {
-    Box {
-        if (searching) {
-            val focus = remember { FocusRequester() }
-            LaunchedEffect(Unit) { focus.requestFocus() }
-            OutlinedTextField(
-                value = uiState.query,
-                onValueChange = onSearch,
-                singleLine = true,
-                placeholder = { Text(stringResource(R.string.library_search_hint)) },
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                trailingIcon = {
-                    IconButton(onClick = onEndSearch) {
-                        Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.action_close_search))
-                    }
-                },
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                shape = CircleShape,
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
-                    .focusRequester(focus),
-            )
-        } else {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-            ) {
-                // Scrolls only as a last resort (three-digit counts on the narrowest screens).
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .horizontalScroll(rememberScrollState()),
-                ) {
-                    if (uiState.showHidden) {
-                        // The hidden shelf replaces the filters; it is opened from the end of the library.
-                        FilterChip(
-                            colors = floatingChipColors(),
-                            selected = true,
-                            onClick = { onShowHidden(false) },
-                            label = { Text(stringResource(R.string.library_hidden_shelf, uiState.hiddenCount)) },
-                            leadingIcon = {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_hidden),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(FilterChipDefaults.IconSize),
-                                )
-                            },
-                            trailingIcon = {
-                                Icon(
-                                    Icons.Filled.Close,
-                                    contentDescription = stringResource(R.string.action_close_hidden),
-                                    modifier = Modifier.size(FilterChipDefaults.IconSize),
-                                )
-                            },
-                        )
-                    } else {
-                        StatusFilters(uiState, onFilter)
-                    }
-                }
-                // As tall as the status filters (48 dp), which is also the touch target.
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (uiState.folders.isNotEmpty() && !uiState.showHidden) {
-                        // Tinted while a folder is chosen, open row or not.
-                        val active = uiState.folderId != null
-                        FilledTonalIconButton(
-                            onClick = onToggleFolders,
-                            modifier = Modifier.size(48.dp),
-                            colors = if (active) {
-                                IconButtonDefaults.filledTonalIconButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.primary,
-                                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                                )
-                            } else {
-                                IconButtonDefaults.filledTonalIconButtonColors()
-                            },
-                        ) {
-                            Icon(painterResource(R.drawable.ic_folder), contentDescription = stringResource(R.string.library_folders))
-                        }
-                    }
-                    SortButton(uiState.sort, uiState.skill, onSort)
-                    FilledTonalIconButton(onClick = onStartSearch, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.action_search))
-                    }
-                    FilledTonalIconButton(onClick = onAdd, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.action_add_book))
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** The library's order, from a small rounded menu; the chosen order is marked and tinted. */
-@Composable
-private fun SortButton(sort: LibrarySort, skill: Int?, onSort: (LibrarySort) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        FilledTonalIconButton(onClick = { open = true }, modifier = Modifier.size(48.dp)) {
-            Icon(painter = painterResource(R.drawable.ic_sort), contentDescription = stringResource(R.string.action_sort))
-        }
-        DropdownMenu(
-            expanded = open,
-            onDismissRequest = { open = false },
-            shape = RoundedCornerShape(24.dp),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        ) {
-            Text(
-                text = stringResource(R.string.action_sort),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 8.dp),
-            )
-            // Best fit needs a skill; until there is one it is left out.
-            for (entry in LibrarySort.entries.filter { it != LibrarySort.BEST_FIT || skill != null }) {
-                val selected = entry == sort
-                DropdownMenuItem(
-                    text = {
-                        Column {
-                            Text(
-                                text = stringResource(
-                                    when (entry) {
-                                        LibrarySort.RECENT -> R.string.sort_recent
-                                        LibrarySort.BEST_FIT -> R.string.sort_best_fit
-                                        LibrarySort.EASIEST -> R.string.sort_easiest
-                                        LibrarySort.HARDEST -> R.string.sort_hardest
-                                        LibrarySort.TITLE -> R.string.sort_title
-                                    },
-                                ),
-                                style = MaterialTheme.typography.bodyLarge,
-                            )
-                            if (entry == LibrarySort.BEST_FIT && skill != null) {
-                                Text(
-                                    text = stringResource(R.string.sort_best_fit_detail, skill),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    },
-                    leadingIcon = {
-                        Box(modifier = Modifier.size(24.dp)) {
-                            if (selected) Icon(Icons.Filled.Check, contentDescription = null)
-                        }
-                    },
-                    colors = MenuDefaults.itemColors(
-                        textColor = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
-                        leadingIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    ),
-                    onClick = {
-                        open = false
-                        onSort(entry)
-                    },
-                    modifier = Modifier
-                        .padding(horizontal = 8.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .then(if (selected) Modifier.background(MaterialTheme.colorScheme.secondaryContainer) else Modifier),
-                )
-            }
-        }
-    }
-}
-
-/**
- * The reading-status filters as one compact pill of segments (icon and count; tap a selected
- * one again for all books). Separate chips did not fit beside the buttons on 360 dp wide
- * screens.
- */
-@Composable
-private fun StatusFilters(uiState: LibraryUiState, onFilter: (ReadingStatus?) -> Unit) {
-    Surface(
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-    ) {
-        Row(modifier = Modifier.height(IntrinsicSize.Min)) {
-            // Reversed: the filters used most (not started, reading) sit nearer the right thumb.
-            ReadingStatus.entries.asReversed().forEachIndexed { index, status ->
-                if (index > 0) {
-                    Box(
-                        Modifier
-                            .fillMaxHeight()
-                            .width(1.dp)
-                            .background(MaterialTheme.colorScheme.outlineVariant),
-                    )
-                }
-                val selected = uiState.filter == status
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .selectable(
-                            selected = selected,
-                            role = Role.Tab,
-                            onClick = { onFilter(if (selected) null else status) },
-                        )
-                        .background(
-                            if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
-                        )
-                        .padding(horizontal = 8.dp, vertical = 10.dp),
-                ) {
-                    Icon(
-                        painter = statusIcon(status),
-                        contentDescription = stringResource(statusLabel(status)),
-                        tint = if (selected) {
-                            MaterialTheme.colorScheme.onSecondaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.primary
-                        },
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Text(
-                        text = "${uiState.counts[status] ?: 0}",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (selected) {
-                            MaterialTheme.colorScheme.onSecondaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                    )
-                }
-            }
-        }
-    }
-}
-
-/** A line after the last cover that opens the hidden books, so they need no filter of their own. */
-@Composable
-private fun HiddenBooksLink(count: Int, onShow: () -> Unit) {
-    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        TextButton(onClick = onShow) {
-            Icon(
-                painter = painterResource(R.drawable.ic_hidden),
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-            )
-            Text(
-                text = pluralStringResource(R.plurals.library_hidden_books, count, count),
-                modifier = Modifier.padding(start = 8.dp),
-            )
-        }
-    }
-}
-
-/** Unselected chips are filled, so they stay readable over the covers behind them. */
-@Composable
-private fun floatingChipColors() = FilterChipDefaults.filterChipColors(
-    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-)
-
-/**
- * One tap back into the book read last, while it is being read: a bubble at the right, under
- * the thumb, as wide as its title needs, up to the screen's width (480 dp at most).
- */
-@Composable
-private fun ContinueBubble(book: LibraryBook, listening: Boolean, onOpen: () -> Unit, onDismiss: () -> Unit) {
-    // Swiped to the right far enough (or flung), it slides off and stays away; otherwise it springs back.
-    var offset by remember { mutableFloatStateOf(0f) }
-    var width by remember { mutableIntStateOf(0) }
-    val dismissAt = width * DISMISS_FRACTION
-    val drag = rememberDraggableState { delta -> offset = (offset + delta).coerceAtLeast(0f) }
-    val settle = motionSpring<Float>()
-    Row(
-        horizontalArrangement = Arrangement.End,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 2.dp),
-    ) {
-        Surface(
-            onClick = onOpen,
-            color = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            shape = CircleShape,
-            shadowElevation = 4.dp,
-            modifier = Modifier
-                .widthIn(max = 480.dp)
-                .onSizeChanged { width = it.width }
-                .offset { IntOffset(offset.roundToInt(), 0) }
-                .graphicsLayer { alpha = 1f - (offset / (width.coerceAtLeast(1) * 1.2f)).coerceIn(0f, 1f) }
-                .draggable(
-                    state = drag,
-                    orientation = Orientation.Horizontal,
-                    onDragStopped = { velocity ->
-                        if (offset > dismissAt || velocity > FLING_VELOCITY) {
-                            animate(offset, width * 1.5f, animationSpec = settle) { value, _ -> offset = value }
-                            onDismiss()
-                        } else {
-                            animate(offset, 0f, animationSpec = settle) { value, _ -> offset = value }
-                        }
-                    },
-                ),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.padding(start = 14.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
-            ) {
-                Box(modifier = Modifier.width(24.dp)) { Cover(book, corner = 4.dp) }
-                Column(modifier = Modifier.weight(1f, fill = false)) {
-                    Text(
-                        text = stringResource(if (listening) R.string.library_continue_listening else R.string.library_continue_reading),
-                        style = MaterialTheme.typography.labelSmall,
-                    )
-                    BookTitle(book.title, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
-                }
-                Text(
-                    text = stringResource(R.string.library_progress, (book.progress * 100).roundToInt()),
-                    style = MaterialTheme.typography.labelMedium,
-                )
-                if (listening) Icon(painterResource(R.drawable.ic_listen), contentDescription = null)
-                else Icon(Icons.Filled.PlayArrow, contentDescription = null)
-            }
-        }
-    }
-}
-
-private const val DISMISS_FRACTION = 0.4f
-
-/** How long a milestone or level banner stays. */
-private const val BANNER_MS = 5_000L
-
-/** Pixels per second; a quick flick to the right dismisses from any distance. */
-private const val FLING_VELOCITY = 1_500f
-
-@Composable
-internal fun statusIcon(status: ReadingStatus): Painter = when (status) {
-    ReadingStatus.NOT_STARTED -> painterResource(R.drawable.ic_not_started)
-    ReadingStatus.READING -> painterResource(R.drawable.ic_reading)
-    ReadingStatus.FINISHED -> rememberVectorPainter(Icons.Filled.CheckCircle)
-}
-
-/** Whether a search looks at fewer books than the whole library: a status filter, a folder or the hidden shelf. */
-internal val LibraryUiState.searchNarrowed: Boolean
-    get() = query.isNotBlank() && (filter != null || folderId != null || showHidden)
-
-/** What an empty shelf says: a search that found nothing (and whether it looked at only some books), or why the shelf is empty. */
-internal fun emptyShelfText(state: LibraryUiState): Int {
-    val status = state.filter
-    return when {
-        state.searchNarrowed -> R.string.library_search_empty_narrowed
-        state.query.isNotBlank() -> R.string.library_search_empty
-        status != null -> statusEmptyText(status)
-        state.folderId != null && !state.showHidden -> R.string.library_folder_empty
-        else -> R.string.library_filter_empty
-    }
-}
-
-private fun statusEmptyText(status: ReadingStatus): Int = when (status) {
-    ReadingStatus.NOT_STARTED -> R.string.library_empty_not_started
-    ReadingStatus.READING -> R.string.library_empty_reading
-    ReadingStatus.FINISHED -> R.string.library_empty_finished
-}
-
-internal fun statusLabel(status: ReadingStatus): Int = when (status) {
-    ReadingStatus.NOT_STARTED -> R.string.library_filter_not_started
-    ReadingStatus.READING -> R.string.library_filter_reading
-    ReadingStatus.FINISHED -> R.string.library_filter_finished
-}
-
-/** Progress of a folder import or the library export, with a way to stop it. */
-@Composable
-private fun BatchRow(batch: BatchProgress, onCancel: () -> Unit) {
-    val total = batch.total
-    val text = when {
-        total == null -> stringResource(if (batch.exporting) R.string.library_exporting_start else R.string.library_folder_searching)
-        batch.exporting -> stringResource(R.string.library_exporting, batch.done + 1, total, batch.current)
-        else -> stringResource(R.string.library_folder_importing, batch.done + 1, total, batch.current)
-    }
-    Column(modifier = Modifier.fillMaxWidth()) {
-        if (total != null && total > 0) {
-            ProgressBar(progress = { batch.done.toFloat() / total }, modifier = Modifier.fillMaxWidth())
-        } else {
-            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-        }
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(start = 16.dp, end = 8.dp),
-        ) {
-            Text(
-                text = text,
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).padding(vertical = 8.dp),
-            )
-            TextButton(onClick = onCancel) { Text(stringResource(R.string.action_cancel)) }
-        }
-    }
-}
-
-@Composable
-private fun AddingRow(text: String, progress: Float? = null, detail: String? = null) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        if (progress != null) {
-            ProgressBar(progress = { progress }, modifier = Modifier.fillMaxWidth())
-        } else {
-            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-        }
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = if (detail == null) 8.dp else 0.dp),
-        )
-        detail?.let {
-            Text(
-                text = it,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
-            )
-        }
-    }
-}
-
-@Composable
-private fun EmptyLibrary(onAdd: () -> Unit, onFreeBooks: () -> Unit, onSample: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(32.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            text = stringResource(R.string.library_empty_title),
-            style = MaterialTheme.typography.titleLarge,
-            textAlign = TextAlign.Center,
-        )
-        Text(
-            text = stringResource(R.string.library_empty_message),
-            style = MaterialTheme.typography.bodyMedium,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 8.dp, bottom = 24.dp),
-        )
-        Button(onClick = onAdd) {
-            Icon(Icons.Filled.Add, contentDescription = null)
-            Text(stringResource(R.string.action_add_book), modifier = Modifier.padding(start = 8.dp))
-        }
-        OutlinedButton(onClick = onSample, modifier = Modifier.padding(top = 8.dp)) {
-            Text(stringResource(R.string.library_empty_sample))
-        }
-        TextButton(onClick = onFreeBooks) {
-            Text(stringResource(R.string.library_empty_aozora))
-        }
-    }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun BookCard(
-    modifier: Modifier,
-    book: LibraryBook,
-    opening: Boolean,
-    onOpen: () -> Unit,
-    /** Starts selecting with this book, or (while selecting) selects or unselects it. */
-    onLongPress: () -> Unit,
-    difficulty: Int? = null,
-    /** Whether books are being selected: a tap then selects instead of opening. */
-    selecting: Boolean = false,
-    selected: Boolean = false,
-) {
-    val interactions = remember { MutableInteractionSource() }
-    val selectedState = stringResource(R.string.library_book_selected)
-    val notSelectedState = stringResource(R.string.library_book_not_selected)
-    Column(
-        modifier = modifier
-            .combinedClickable(
-                interactionSource = interactions,
-                indication = LocalIndication.current,
-                role = Role.Button,
-                onClickLabel = if (selecting) stringResource(R.string.library_select_toggle) else null,
-                onClick = onOpen,
-                onLongClickLabel = stringResource(R.string.library_select),
-                onLongClick = onLongPress,
-            )
-            .semantics {
-                if (selecting) {
-                    this.selected = selected
-                    stateDescription = if (selected) selectedState else notSelectedState
-                }
-            },
-    ) {
-        Box(Modifier.pressScale(interactions)) {
-            Cover(book, elevation = 3.dp)
-            if (selected) {
-                // A tint and an outline over the whole cover, and a check in its middle.
-                val shape = RoundedCornerShape(10.dp)
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.3f), shape)
-                        .border(3.dp, MaterialTheme.colorScheme.primary, shape),
-                )
-                Icon(
-                    imageVector = Icons.Filled.CheckCircle,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .size(40.dp)
-                        .background(MaterialTheme.colorScheme.surface, CircleShape),
-                )
-            }
-            if (difficulty != null) {
-                // The book's difficulty, small, in the corner the finished check doesn't use.
-                DifficultyBadge(difficulty, modifier = Modifier.align(Alignment.TopStart).padding(4.dp))
-            }
-            if (book.status == ReadingStatus.FINISHED) {
-                // A finished book carries a check on its cover, like the filter.
-                Icon(
-                    imageVector = Icons.Filled.CheckCircle,
-                    contentDescription = stringResource(R.string.library_filter_finished),
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(4.dp)
-                        .background(MaterialTheme.colorScheme.surface, CircleShape),
-                )
-            }
-            if (opening) {
-                CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
-            }
-        }
-        if (book.progress > 0f || book.status == ReadingStatus.FINISHED) {
-            val finished = book.status == ReadingStatus.FINISHED
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
-                ProgressBar(
-                    progress = { if (finished) 1f else book.progress },
-                    modifier = Modifier.weight(1f),
-                    growIn = false,
-                )
-                Text(
-                    text = if (finished) {
-                        stringResource(R.string.library_progress, 100)
-                    } else {
-                        stringResource(R.string.library_progress, (book.progress * 100).roundToInt())
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.padding(start = 6.dp),
-                )
-            }
-        }
-        BookTitle(
-            book.title,
-            style = MaterialTheme.typography.bodyMedium,
-            maxLines = 2,
-            modifier = Modifier.padding(top = 6.dp),
-        )
-        book.author?.let {
-            Text(
-                text = it,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-@Composable
-internal fun Cover(book: LibraryBook, corner: Dp = 10.dp, elevation: Dp = 0.dp) {
-    val shape = RoundedCornerShape(corner)
-    val modifier = Modifier
-        .fillMaxWidth()
-        .aspectRatio(COVER_ASPECT_RATIO)
-        .then(if (elevation > 0.dp) Modifier.shadow(elevation, shape) else Modifier)
-        .clip(shape)
-    val image by produceState<ImageBitmap?>(CoverCache.get(book.cover), book.cover) {
-        if (value == null) value = CoverCache.load(book.cover)
-    }
-    val bitmap = image
-    if (bitmap != null) {
-        Image(
-            bitmap = bitmap,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = modifier,
-        )
-    } else {
-        // Books without a cover get a stitched binding with their title on a slip.
-        PlaceholderCover(book.title, modifier)
-    }
-}
-
-private const val COVER_ASPECT_RATIO = 2f / 3f
-
-/** Decoded covers, downsampled to grid size, kept while the process lives. */
-internal object CoverCache {
-    private const val TARGET_WIDTH_PX = 360
-    private val cache = LruCache<String, ImageBitmap>(64)
-
-    fun get(file: File?): ImageBitmap? = file?.let { cache.get(it.path) }
-
-    suspend fun load(file: File?): ImageBitmap? {
-        if (file == null) return null
-        return withContext(Dispatchers.IO) {
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeFile(file.path, bounds)
-            if (bounds.outWidth <= 0) return@withContext null
-            var sample = 1
-            while (bounds.outWidth / (sample * 2) >= TARGET_WIDTH_PX) sample *= 2
-            val options = BitmapFactory.Options().apply { inSampleSize = sample }
-            BitmapFactory.decodeFile(file.path, options)?.asImageBitmap()
-        }?.also { cache.put(file.path, it) }
-    }
-
-    /** The cover's average colour (null without a cover), for a wash behind it. */
-    suspend fun averageColor(file: File?): Color? {
-        val bitmap = get(file) ?: load(file) ?: return null
-        return withContext(Dispatchers.Default) {
-            Color(Bitmap.createScaledBitmap(bitmap.asAndroidBitmap(), 1, 1, true).getPixel(0, 0))
-        }
-    }
-}
 
 @Preview
 @Composable

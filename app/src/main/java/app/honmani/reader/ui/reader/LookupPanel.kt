@@ -1,23 +1,12 @@
 package app.honmani.reader.ui.reader
 
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.gestures.Orientation
@@ -29,11 +18,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -45,49 +31,23 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.CircularProgressIndicator
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.material3.rememberTooltipState
-import androidx.compose.material3.TooltipAnchorPosition
-import androidx.compose.material3.TooltipDefaults
-import androidx.compose.material3.TooltipBox
-import androidx.compose.material3.PlainTooltip
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.ui.platform.ClipEntry
-import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
-import android.content.ClipData
-import android.os.Build
-import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -102,12 +62,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -120,11 +75,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
-import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -133,17 +85,9 @@ import app.honmani.reader.R
 import app.honmani.reader.data.words.WordRepository
 import app.honmani.reader.lookup.DictionarySection
 import app.honmani.reader.lookup.Frequency
-import app.honmani.reader.lookup.Furigana
 import app.honmani.reader.lookup.FuriganaOverride
-import app.honmani.reader.lookup.GlossLine
 import app.honmani.reader.lookup.Inflection
-import app.honmani.reader.lookup.JapaneseText
-import app.honmani.reader.lookup.KanjiInfo
 import app.honmani.reader.lookup.LookupGroup
-import app.honmani.reader.lookup.LookupGroups
-import app.honmani.reader.lookup.PitchAccent
-import app.honmani.reader.lookup.PitchMora
-import app.honmani.reader.lookup.RubySegment
 import app.honmani.reader.lookup.Sense
 import app.honmani.reader.ui.theme.HonmaniTheme
 import app.honmani.reader.ui.theme.LocalMotionEnabled
@@ -559,7 +503,7 @@ fun LookupPanel(
 }
 
 /** Whether words draw their pitch accent (Settings → Reading); results in a panel read it here. */
-private val LocalShowPitch = compositionLocalOf { true }
+internal val LocalShowPitch = compositionLocalOf { true }
 
 private val DEFAULT_SHOW_PITCH = MutableStateFlow(true)
 
@@ -586,253 +530,18 @@ private val PUNCTUATION_TYPES = setOf(
     Character.INITIAL_QUOTE_PUNCTUATION, Character.FINAL_QUOTE_PUNCTUATION, Character.OTHER_PUNCTUATION,
 ).map { it.toInt() }.toSet()
 
-/**
- * What the lookup panel offers for highlighting. [current] is the colour (0-3, see [HIGHLIGHT_SWATCHES])
- * of the highlight a tap landed on, or null for a new selection; [onPick] saves a new highlight in
- * a colour or changes the colour of the tapped one; [onRemove] is only there for a tapped highlight.
- */
-data class HighlightControls(
-    val current: Int?,
-    /** Saves a new highlight in the colour over the extent chosen, or recolours the tapped one (extent unused). */
-    val onPick: (Int, HighlightExtent) -> Unit,
-    val onRemove: (() -> Unit)?,
-    /** For a new highlight: the extents to choose from with their text; empty for a tapped one. */
-    val extents: Map<HighlightExtent, String> = emptyMap(),
-    /** The extent the reader chose last (see [HighlightExtent.initial]) and what remembers a chip they tap. */
-    val rememberedExtent: String? = null,
-    val onExtentChosen: (HighlightExtent) -> Unit = {},
-)
-
-/** A label, the four colours and (for a highlight that exists) "Remove highlight". */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun HighlightBar(controls: HighlightControls) {
-    val names = HIGHLIGHT_NAMES.map { stringResource(it) }
-    // What a new highlight covers: the reader's last choice if offered, else a sentence unless the page found none.
-    var extent by remember(controls.extents.keys) {
-        mutableStateOf(HighlightExtent.initial(controls.extents.keys, controls.rememberedExtent))
-    }
-    if (controls.extents.size > 1) {
-        Row(
-            modifier = Modifier.padding(start = 20.dp, end = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            for (option in controls.extents.keys) {
-                FilterChip(
-                    selected = extent == option,
-                    onClick = {
-                        extent = option
-                        controls.onExtentChosen(option)
-                    },
-                    label = {
-                        Text(
-                            stringResource(
-                                when (option) {
-                                    HighlightExtent.Selection -> R.string.highlight_extent_selection
-                                    HighlightExtent.Sentence -> R.string.highlight_extent_sentence
-                                    HighlightExtent.Paragraph -> R.string.highlight_extent_paragraph
-                                },
-                            ),
-                        )
-                    },
-                )
-            }
-        }
-        Text(
-            text = controls.extents[extent].orEmpty(),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = 20.dp, end = 20.dp),
-        )
-    }
-    FlowRow(
-        modifier = Modifier.padding(start = 20.dp, end = 12.dp),
-        itemVerticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = stringResource(if (controls.current == null) R.string.highlight_add else R.string.highlight_change),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(end = 4.dp),
-        )
-        HIGHLIGHT_SWATCHES.forEachIndexed { index, color ->
-            // 48 dp to touch, a smaller dot to look at.
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(48.dp)
-                    // A radio button each, so TalkBack also says which colour is the current one.
-                    .selectable(selected = controls.current == index, role = Role.RadioButton) { controls.onPick(index, extent) }
-                    .semantics { contentDescription = names[index] },
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(if (controls.current == index) 30.dp else 26.dp)
-                        .background(color, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (controls.current == index) {
-                        Icon(Icons.Filled.Check, contentDescription = null, tint = Color.Black, modifier = Modifier.size(18.dp))
-                    }
-                }
-            }
-        }
-        if (controls.onRemove != null) {
-            TextButton(onClick = controls.onRemove) { Text(stringResource(R.string.highlight_remove)) }
-        }
-    }
-}
-
-/** Copies a text to the clipboard, with a toast where Android doesn't confirm it itself. */
-@Composable
-private fun rememberCopy(): (String) -> Unit {
-    val clipboard = LocalClipboard.current
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    return { text ->
-        scope.launch {
-            clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(null, text)))
-            // Android 13 and later confirm a copy themselves.
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-                Toast.makeText(context, R.string.lookup_copied, Toast.LENGTH_SHORT).show()
-            }
-        }
-    }
-}
-
-/**
- * The tinted pill above the panel, see [SelectionBubble]: unlike a result's headword on purpose. An
- * arrow that can't do anything is dimmed, so the bubble keeps its shape while the match changes.
- */
-@Composable
-private fun SelectionBubbleRow(
-    bubble: SelectionBubble,
-    onShorter: () -> Unit,
-    onLonger: () -> Unit,
-    onCopy: () -> Unit,
-    modifier: Modifier = Modifier,
-    verticalText: Boolean = false,
-) {
-    // The pill is BUBBLE_HEIGHT tall; its buttons take touches over the full BUBBLE_TOUCH_HEIGHT.
-    Box(modifier = modifier.height(BUBBLE_TOUCH_HEIGHT)) {
-        Box(
-            Modifier
-                .matchParentSize()
-                .padding(vertical = BUBBLE_INSET)
-                .shadow(3.dp, CircleShape)
-                .background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
-        )
-        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSecondaryContainer) {
-            Row(
-                modifier = Modifier.height(BUBBLE_TOUCH_HEIGHT).padding(horizontal = if (bubble.hasArrows) 0.dp else 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (bubble.hasArrows) {
-                    BubbleButton(
-                        label = stringResource(R.string.lookup_match_shorter),
-                        enabled = bubble.canShorten,
-                        onClick = onShorter,
-                    ) { Icon(matchArrows(verticalText).first, contentDescription = null) }
-                }
-                Text(
-                    text = bubble.text,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .weight(1f, fill = false)
-                        .widthIn(min = 32.dp)
-                        .padding(horizontal = if (bubble.hasArrows) 0.dp else 8.dp),
-                )
-                if (bubble.hasArrows) {
-                    BubbleButton(
-                        label = stringResource(R.string.lookup_match_longer),
-                        enabled = bubble.canLengthen,
-                        onClick = onLonger,
-                    ) { Icon(matchArrows(verticalText).second, contentDescription = null) }
-                }
-                if (bubble.canCopy) {
-                    BubbleButton(label = stringResource(R.string.lookup_copy_word), onClick = onCopy) {
-                        Icon(painterResource(R.drawable.ic_copy), contentDescription = null, modifier = Modifier.size(18.dp))
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** A button of the bubble: a full touch target, over the bubble's height and a little beyond. */
-@Composable
-private fun BubbleButton(label: String, onClick: () -> Unit, enabled: Boolean = true, icon: @Composable () -> Unit) {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .size(width = 48.dp, height = BUBBLE_TOUCH_HEIGHT)
-            .clickable(enabled = enabled, role = Role.Button, onClickLabel = label, onClick = onClick)
-            .semantics { contentDescription = label }
-            .alpha(if (enabled) 1f else 0.3f),
-    ) {
-        icon()
-    }
-}
-
-/** The panel's overflow menu; a null action leaves its entry out, and without any there is no menu. */
-@Composable
-private fun PanelMenu(
-    onReadSentence: (() -> Unit)?,
-    onReadAloudHere: (() -> Unit)?,
-    onDontCount: (() -> Unit)?,
-    onCopyWord: (() -> Unit)?,
-    onCopySentence: (() -> Unit)?,
-) {
-    val entries = listOfNotNull(
-        onReadSentence?.let { R.string.lookup_read_sentence to it },
-        onReadAloudHere?.let { R.string.lookup_read_aloud_from_here to it },
-        onDontCount?.let { R.string.lookup_dont_count to it },
-        onCopyWord?.let { R.string.lookup_copy_word to it },
-        onCopySentence?.let { R.string.lookup_copy_sentence to it },
-    )
-    if (entries.isEmpty()) return
-    var open by remember { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { open = true }) {
-            Icon(
-                Icons.Filled.MoreVert,
-                contentDescription = stringResource(R.string.action_more_options),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            for ((label, action) in entries) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(label)) },
-                    onClick = {
-                        open = false
-                        action()
-                    },
-                )
-            }
-        }
-    }
-}
-
 /** The header row: the height of its buttons, for the thumb at the bottom of a tall phone. */
 private val HEADER_HEIGHT = 48.dp
-private val BUBBLE_HEIGHT = 40.dp
-private val BUBBLE_TOUCH_HEIGHT = 48.dp
-private val BUBBLE_INSET = (BUBBLE_TOUCH_HEIGHT - BUBBLE_HEIGHT) / 2
-private val BUBBLE_GAP = 6.dp
 
 /** In a short (landscape) area the collapsed panel is at least this tall, up to 60% of the area. */
 private val MIN_COLLAPSED = 220.dp
+
 private val CLOSE_DISTANCE = 56.dp
 private val CLOSE_VELOCITY = 600.dp
 
 /** Pushed down by this share of its height, the panel closes on release. */
 private const val CLOSE_FRACTION = 0.25f
+
 private const val ENTER_MS = 180
 
 /** Whether the current touch on the results began with them scrolled to the top. */
@@ -847,675 +556,6 @@ private fun Message(text: String, bottomPadding: Dp = 16.dp) {
         style = MaterialTheme.typography.bodyLarge,
         modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = bottomPadding),
     )
-}
-
-/** How much of a result the panel shows. */
-private enum class Detail {
-    /** The word and its first meaning on one line. */
-    FOLDED,
-
-    /** The first meanings of the first dictionary, without examples. */
-    BRIEF,
-
-    /** Everything. */
-    FULL,
-}
-
-@Composable
-private fun LookupGroupItem(
-    group: LookupGroup,
-    detail: Detail,
-    onDetail: (Detail) -> Unit,
-    inAnki: Boolean,
-    adding: Boolean,
-    onAddToAnki: () -> Unit,
-    starred: Boolean,
-    onSetStarred: ((Boolean) -> Unit)?,
-    onLookupWord: (String) -> Unit,
-    showAnki: Boolean = true,
-    ignored: Boolean = false,
-    onSetIgnored: ((Boolean) -> Unit)? = null,
-    /** Whether the word is known already: then it offers no "Mark as learned". */
-    learned: Boolean = false,
-    onMarkLearned: (() -> Unit)? = null,
-    onListen: () -> Unit = {},
-    onLearn: (() -> Unit)? = null,
-    /** Removes the saved word from Words; offered from the "In Words" label. */
-    onRemove: (() -> Unit)? = null,
-    saved: Boolean = false,
-    /** The word is due for review: Forgot / Got it under its header ([onReview] with true for Got it). */
-    due: Boolean = false,
-    onReview: (Boolean) -> Unit = {},
-    kanji: Map<String, KanjiInfo> = emptyMap(),
-    onShowKanji: (String) -> Unit = {},
-    /** The reader's furigana correction of this word (see [FuriganaOverride]); empty if none. */
-    furigana: String = "",
-    /** Opens the furigana editor; null (a word reached from a reference, or kana only) shows no such entry. */
-    onCorrectFurigana: (() -> Unit)? = null,
-) {
-    val folded = detail == Detail.FOLDED
-    val expandLabel = stringResource(R.string.lookup_expand)
-    val foldLabel = stringResource(R.string.lookup_fold)
-    val collapsedState = stringResource(R.string.lookup_examples_collapsed)
-    val expandedState = stringResource(R.string.lookup_examples_expanded)
-    Column(
-        // A folded entry opens from a tap anywhere on its row, not only on its text. It has no
-        // other targets: its kanji, star and menu come when it is opened.
-        modifier = if (folded) {
-            Modifier
-                .fillMaxWidth()
-                .semantics { stateDescription = collapsedState }
-                .clickable(onClickLabel = expandLabel) { onDetail(Detail.BRIEF) }
-        } else {
-            Modifier
-        },
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        if (folded) {
-            // A line to scan: the word only. Its pitch, frequency and buttons come when it is opened.
-            HeadwordWithPitch(group, furigana, starred = starred, plain = true)
-        } else {
-            Row(
-                // Tapping the word of an open result folds it again.
-                modifier = Modifier
-                    .semantics { stateDescription = expandedState }
-                    .clickable(onClickLabel = foldLabel) { onDetail(Detail.FOLDED) },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    HeadwordWithPitch(group, furigana, kanji.keys, onShowKanji, starred = starred)
-                    group.frequencies.firstOrNull()?.let { FrequencyBadge(it, quiet = true) }
-                }
-                IconButton(onClick = onListen) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_listen),
-                        contentDescription = stringResource(R.string.action_listen),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                if (showAnki) {
-                    IconButton(onClick = onAddToAnki, enabled = !adding) {
-                        if (adding) {
-                            // Making the card (with audio) takes a few seconds.
-                            val addingText = stringResource(R.string.anki_adding)
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp).semantics { contentDescription = addingText },
-                                strokeWidth = 2.dp,
-                            )
-                        } else {
-                            Icon(
-                                painter = painterResource(if (inAnki) R.drawable.ic_in_anki else R.drawable.ic_add_card),
-                                contentDescription = stringResource(
-                                    if (inAnki) R.string.word_in_anki else R.string.action_add_to_anki,
-                                ),
-                                tint = if (inAnki) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-                val markLearned = onMarkLearned?.takeUnless { learned }
-                if (onSetStarred != null || onSetIgnored != null || onCorrectFurigana != null || markLearned != null) {
-                    // Used now and then, so out of the way: the star shows beside the word once set.
-                    var menu by remember { mutableStateOf(false) }
-                    Box {
-                        IconButton(onClick = { menu = true }) {
-                            Icon(
-                                Icons.Filled.MoreVert,
-                                contentDescription = stringResource(R.string.action_more_options),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            if (onSetStarred != null) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(if (starred) R.string.action_unstar_word else R.string.action_star_word)) },
-                                    onClick = {
-                                        menu = false
-                                        onSetStarred(!starred)
-                                    },
-                                )
-                            }
-                            if (markLearned != null) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.action_mark_learned)) },
-                                    onClick = {
-                                        menu = false
-                                        markLearned()
-                                    },
-                                )
-                            }
-                            if (onCorrectFurigana != null) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.furigana_correct)) },
-                                    onClick = {
-                                        menu = false
-                                        onCorrectFurigana()
-                                    },
-                                )
-                            }
-                            if (onSetIgnored != null) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(if (ignored) R.string.action_unignore_word else R.string.action_ignore_word)) },
-                                    onClick = {
-                                        menu = false
-                                        onSetIgnored(!ignored)
-                                    },
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        if (folded) {
-            FoldedMeaning(group)
-            return@Column
-        }
-        if (LocalMotionEnabled.current) {
-            AnimatedVisibility(
-                visible = due,
-                enter = expandVertically(motionSpring()) + fadeIn(motionSpring()),
-                exit = shrinkVertically(motionSpring()) + fadeOut(motionSpring()),
-            ) { DueReview(group, onReview) }
-        } else if (due) {
-            DueReview(group, onReview)
-        }
-        if (onLearn != null) LearnButton(saved, onLearn, onRemove)
-        val brief = detail == Detail.BRIEF
-        // Grammar ("te-form · teiru") and dictionary names only in the full view.
-        if (!brief) InflectionLabels(group)
-        val sections = if (brief) group.sections.take(1) else group.sections
-        var hidden = brief && (group.sections.size > 1 || LookupGroups.visibleInflections(group.inflections).isNotEmpty())
-        sections.forEach { section ->
-            val lines = if (detail == Detail.BRIEF) LookupGroups.brief(section.lines) else section.lines
-            val senses = if (detail == Detail.BRIEF) section.senses.take(LookupGroups.BRIEF_SENSES) else section.senses
-            // Lines are drawn when there are any; plain senses otherwise.
-            val cut = if (section.lines.isNotEmpty()) lines.size < section.lines.size else senses.size < section.senses.size
-            if (cut) hidden = true
-            DictionarySectionItem(
-                title = section.dictionaryTitle.takeUnless { brief },
-                lines = lines,
-                senses = senses,
-                senseCount = section.senses.size,
-                onLookupWord = onLookupWord,
-            )
-        }
-        if (!brief) KanjiOfWord(group.expression, kanji, onShowKanji)
-        when {
-            brief && hidden -> DetailLink(stringResource(R.string.lookup_show_more)) { onDetail(Detail.FULL) }
-            detail == Detail.FULL -> DetailLink(stringResource(R.string.lookup_show_less)) { onDetail(Detail.BRIEF) }
-        }
-        ExamplesRow(group.expression, group.reading, onLookupWord)
-    }
-}
-
-/**
- * A word due for review offers its review here, in a quiet line: Forgot or Got it, graded as on
- * the review screen; ignoring it leaves the word due.
- */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun DueReview(group: LookupGroup, onReview: (Boolean) -> Unit) {
-    val forgotLabel = stringResource(R.string.panel_review_forgot_description, group.expression)
-    val gotItLabel = stringResource(R.string.panel_review_got_it_description, group.expression)
-    // A FlowRow so that at a large font scale the buttons wrap below the label instead of squeezing
-    // it. The label keeps its own width (a weighted item would be broken at its longest word) and a
-    // weighted spacer pushes the buttons, kept together in one Row, to the end of the line.
-    FlowRow(
-        modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
-        itemVerticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            stringResource(R.string.panel_review_due),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(end = 8.dp),
-        )
-        Spacer(Modifier.weight(1f))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { onReview(false) }, modifier = Modifier.semantics { contentDescription = forgotLabel }) {
-                Text(stringResource(R.string.panel_review_forgot))
-            }
-            FilledTonalButton(onClick = { onReview(true) }, modifier = Modifier.semantics { contentDescription = gotItLabel }) {
-                Text(stringResource(R.string.panel_review_got_it))
-            }
-        }
-    }
-}
-
-/**
- * "+ Learn" for a word found by a search, or that it is in Words already; that label opens a small
- * menu to remove the word again ([onRemove]), for one saved by mistake.
- */
-@Composable
-private fun LearnButton(saved: Boolean, onLearn: () -> Unit, onRemove: (() -> Unit)?) {
-    if (saved) {
-        var menu by remember { mutableStateOf(false) }
-        Box {
-            Row(
-                modifier = if (onRemove != null) {
-                    Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable(onClickLabel = stringResource(R.string.lookup_in_words_options)) { menu = true }
-                        .padding(vertical = 6.dp, horizontal = 4.dp)
-                } else {
-                    Modifier
-                },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Icon(
-                    Icons.Filled.Check,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp),
-                )
-                Text(
-                    stringResource(R.string.lookup_in_words),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                if (onRemove != null) {
-                    // Shows that the label opens a menu.
-                    Icon(
-                        Icons.Filled.ArrowDropDown,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            }
-            if (onRemove != null) {
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.action_remove_from_words)) },
-                        onClick = {
-                            menu = false
-                            onRemove()
-                        },
-                    )
-                }
-            }
-        }
-    } else {
-        FilledTonalButton(onClick = onLearn) {
-            Text(stringResource(R.string.lookup_learn))
-        }
-    }
-}
-
-/**
- * The word with furigana over its kanji, so it can be read at a glance. Kanji in [tappable]
- * are underlined in the accent colour and open their entry through [onKanji].
- */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-internal fun Headword(
-    segments: List<RubySegment>,
-    tappable: Set<String> = emptySet(),
-    onKanji: (String) -> Unit = {},
-) {
-    // Every segment reserves the ruby line, so kana and kanji share one baseline.
-    val rubyStyle = MaterialTheme.typography.labelMedium.copy(lineHeight = 14.sp)
-    // Wraps between segments, so a long expression stays readable at a large font size.
-    val showKanji = stringResource(R.string.lookup_show_kanji)
-    FlowRow(itemVerticalAlignment = Alignment.Bottom) {
-        segments.forEach { segment ->
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = segment.ruby.orEmpty(),
-                    style = rubyStyle,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    softWrap = false,
-                )
-                Row {
-                    val underline = MaterialTheme.colorScheme.primary
-                    val stroke = with(LocalDensity.current) { 1.5.dp.toPx() }
-                    characters(segment.text).forEach { character ->
-                        Text(
-                            text = character,
-                            style = MaterialTheme.typography.headlineSmall,
-                            modifier = if (character in tappable) {
-                                Modifier
-                                    // Padding the glyph to 48 dp would push the word apart.
-                                    .clickable(onClickLabel = showKanji, role = Role.Button) { onKanji(character) }
-                                    .drawBehind {
-                                        val y = size.height - stroke
-                                        drawLine(underline, Offset(size.width * 0.1f, y), Offset(size.width * 0.9f, y), stroke)
-                                    }
-                            } else {
-                                Modifier
-                            },
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-/**
- * The word, and its reading with the pitch accent drawn over it beside the word when there is
- * room (below it otherwise).
- */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun HeadwordWithPitch(
-    group: LookupGroup,
-    furigana: String,
-    tappableKanji: Set<String> = emptySet(),
-    onKanji: (String) -> Unit = {},
-    starred: Boolean = false,
-    /** Only the word (and its star): a folded result. */
-    plain: Boolean = false,
-) {
-    val reading = group.reading.ifEmpty { group.expression }
-    val patterns = remember(reading, group.pitches) {
-        group.pitches.map { PitchAccent.pattern(reading, it) }.filter { it.isNotEmpty() }
-    }
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-        itemVerticalAlignment = Alignment.Bottom,
-    ) {
-        val segments = remember(group.expression, group.reading, furigana) {
-            Furigana.shown(group.expression, group.reading, furigana)
-        }
-        Headword(segments, tappableKanji, onKanji)
-        if (starred) {
-            Icon(
-                Icons.Filled.Star,
-                contentDescription = stringResource(R.string.word_starred),
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(bottom = 6.dp).size(16.dp),
-            )
-        }
-        if (plain) return@FlowRow
-        if (LocalShowPitch.current) patterns.forEach { PitchReading(it, Modifier.padding(bottom = 4.dp)) }
-        // Readings merged into this entry (same meanings), after the main one.
-        if (group.otherReadings.isNotEmpty()) {
-            Text(
-                text = group.otherReadings.joinToString("・", prefix = "・"),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 6.dp),
-            )
-        }
-    }
-}
-
-/** [text] split into characters (code points, so rare kanji outside the BMP stay whole). */
-private fun characters(text: String): List<String> =
-    text.codePoints().toArray().map { String(Character.toChars(it)) }
-
-/** The kanji of the word with their meanings, in the full view; each opens its entry. */
-@Composable
-private fun KanjiOfWord(expression: String, kanji: Map<String, KanjiInfo>, onShowKanji: (String) -> Unit) {
-    val shown = remember(expression, kanji) { JapaneseText.kanjiIn(expression).mapNotNull { kanji[it] } }
-    if (shown.isEmpty()) return
-    val showKanji = stringResource(R.string.lookup_show_kanji)
-    Column {
-        Text(
-            text = stringResource(R.string.lookup_kanji_title),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.secondary,
-        )
-        shown.forEach { info ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClickLabel = showKanji, role = Role.Button) { onShowKanji(info.character) }
-                    .heightIn(min = 48.dp)
-                    .padding(vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Text(info.character, style = MaterialTheme.typography.titleLarge)
-                Text(
-                    text = info.meanings.joinToString(", "),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                Icon(
-                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
-}
-
-/** One kanji: meanings, readings, stroke count, school grade and how common it is. */
-@Composable
-private fun KanjiCard(kanji: KanjiInfo, modifier: Modifier = Modifier) {
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text(kanji.character, fontSize = 64.sp, lineHeight = 72.sp)
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(kanji.meanings.joinToString(", "), style = MaterialTheme.typography.titleMedium)
-                val facts = listOfNotNull(
-                    kanji.strokes?.let { pluralStringResource(R.plurals.kanji_strokes, it, it) },
-                    when (kanji.level) {
-                        KanjiInfo.Level.SCHOOL -> stringResource(R.string.kanji_grade, kanji.grade ?: 0)
-                        KanjiInfo.Level.JOUYOU -> stringResource(R.string.kanji_jouyou)
-                        KanjiInfo.Level.NAMES -> stringResource(R.string.kanji_names)
-                        null -> null
-                    },
-                    kanji.frequency?.let { stringResource(R.string.kanji_frequency, it) },
-                )
-                if (facts.isNotEmpty()) {
-                    Text(
-                        text = facts.joinToString(" · "),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-        KanjiReadings(stringResource(R.string.kanji_onyomi), kanji.onyomi.map { AnnotatedString(it) })
-        val okurigana = SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)
-        KanjiReadings(
-            stringResource(R.string.kanji_kunyomi),
-            kanji.kunyomi.map { reading ->
-                // "た.べる": the kanji reads た, べる is written after it in kana.
-                buildAnnotatedString {
-                    val dot = reading.indexOf('.')
-                    if (dot < 0) {
-                        append(reading)
-                    } else {
-                        append(reading.substring(0, dot))
-                        withStyle(okurigana) { append(reading.substring(dot + 1)) }
-                    }
-                }
-            },
-        )
-        Text(
-            text = LookupGroups.shortTitle(kanji.dictionaryTitle),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.secondary,
-        )
-    }
-}
-
-@Composable
-private fun KanjiReadings(label: String, readings: List<AnnotatedString>) {
-    if (readings.isEmpty()) return
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.secondary,
-            modifier = Modifier
-                .widthIn(min = 32.dp)
-                .padding(top = 2.dp),
-        )
-        Text(
-            text = buildAnnotatedString {
-                readings.forEachIndexed { i, reading ->
-                    if (i > 0) append("、")
-                    append(reading)
-                }
-            },
-            style = MaterialTheme.typography.bodyLarge,
-        )
-    }
-}
-
-@Composable
-private fun DetailLink(text: String, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .clickable(onClickLabel = text, role = Role.Button, onClick = onClick)
-            .heightIn(min = 48.dp),
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
-        )
-    }
-}
-
-/** A folded result: its first meaning on one line. */
-@Composable
-private fun FoldedMeaning(group: LookupGroup) {
-    val meaning = group.sections.firstNotNullOfOrNull { section ->
-        section.senses.firstOrNull()?.glosses?.joinToString("; ")
-    }.orEmpty()
-    Text(
-        text = meaning,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-    )
-}
-
-/**
- * How common the word is ("#727"), from the first frequency dictionary. Tapping it explains
- * the number. [quiet] is plain small text, for under a headword with buttons beside it.
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun FrequencyBadge(frequency: Frequency, quiet: Boolean = false) {
-    val tooltip = rememberTooltipState(isPersistent = true)
-    val scope = rememberCoroutineScope()
-    val description = stringResource(R.string.lookup_frequency_badge, frequency.badge)
-    TooltipBox(
-        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-        tooltip = {
-            PlainTooltip {
-                Text(
-                    if (frequency.rank != null) {
-                        stringResource(R.string.lookup_frequency_explained, frequency.dictionaryTitle, frequency.display)
-                    } else {
-                        stringResource(R.string.lookup_frequency_count_explained, frequency.dictionaryTitle, frequency.display)
-                    },
-                )
-            }
-        },
-        state = tooltip,
-    ) {
-        if (quiet) {
-            Text(
-                text = frequency.badge,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .semantics { contentDescription = description }
-                    .clickable(role = Role.Button) { scope.launch { tooltip.show() } }
-                    .padding(end = 8.dp, top = 2.dp, bottom = 2.dp),
-            )
-        } else {
-            Surface(
-                onClick = { scope.launch { tooltip.show() } },
-                modifier = Modifier.semantics { contentDescription = description },
-                shape = RoundedCornerShape(8.dp),
-                color = MaterialTheme.colorScheme.secondaryContainer,
-            ) {
-                Text(
-                    text = frequency.badge,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                )
-            }
-        }
-    }
-}
-
-/** What was undone from the tapped form to the word: "te-form · teiru". */
-@Composable
-private fun InflectionLabels(group: LookupGroup) {
-    val inflections = LookupGroups.visibleInflections(group.inflections)
-    if (inflections.isEmpty()) return
-    Text(
-        text = inflections.map { stringResource(it.labelRes()) }.joinToString(" · "),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.primary,
-    )
-}
-
-/** Kana with a line above the high morae and a step down after the downstep. */
-@Composable
-private fun PitchReading(pattern: List<PitchMora>, modifier: Modifier = Modifier) {
-    val color = MaterialTheme.colorScheme.primary
-    val stroke = with(LocalDensity.current) { 1.5.dp.toPx() }
-    Row(modifier = modifier.padding(top = 3.dp)) {
-        pattern.forEachIndexed { i, mora ->
-            val rises = mora.high && i > 0 && !pattern[i - 1].high
-            Text(
-                text = mora.text,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.drawBehind {
-                    val top = -stroke
-                    if (mora.high) drawLine(color, Offset(0f, top), Offset(size.width, top), stroke)
-                    if (rises) drawLine(color, Offset(0f, top), Offset(0f, size.height * 0.4f), stroke)
-                    if (mora.dropsAfter) {
-                        drawLine(color, Offset(size.width, top), Offset(size.width, size.height * 0.4f), stroke)
-                    }
-                },
-            )
-        }
-    }
-}
-
-@Composable
-private fun DictionarySectionItem(
-    /** Null in the short view. */
-    title: String?,
-    lines: List<GlossLine>,
-    senses: List<Sense>,
-    senseCount: Int,
-    onLookupWord: (String) -> Unit,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        if (title != null) {
-            Text(
-                text = LookupGroups.shortTitle(title),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.secondary,
-            )
-        }
-        if (lines.isNotEmpty()) {
-            GlossLines(lines, onLookup = onLookupWord)
-            return@Column
-        }
-        senses.forEachIndexed { i, sense ->
-            val glosses = sense.glosses.joinToString("; ")
-            ScanText(
-                text = AnnotatedString(if (senseCount > 1) "${i + 1}. $glosses" else glosses),
-                style = MaterialTheme.typography.bodyMedium,
-                onScan = onLookupWord,
-            )
-        }
-    }
 }
 
 @Preview

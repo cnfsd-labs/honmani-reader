@@ -1,0 +1,296 @@
+package app.honmani.reader.ui.reader
+
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.FilterChip
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalContext
+import android.content.ClipData
+import android.os.Build
+import android.widget.Toast
+import androidx.compose.runtime.Composable
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import app.honmani.reader.R
+
+/**
+ * What the lookup panel offers for highlighting. [current] is the colour (0-3, see [HIGHLIGHT_SWATCHES])
+ * of the highlight a tap landed on, or null for a new selection; [onPick] saves a new highlight in
+ * a colour or changes the colour of the tapped one; [onRemove] is only there for a tapped highlight.
+ */
+data class HighlightControls(
+    val current: Int?,
+    /** Saves a new highlight in the colour over the extent chosen, or recolours the tapped one (extent unused). */
+    val onPick: (Int, HighlightExtent) -> Unit,
+    val onRemove: (() -> Unit)?,
+    /** For a new highlight: the extents to choose from with their text; empty for a tapped one. */
+    val extents: Map<HighlightExtent, String> = emptyMap(),
+    /** The extent the reader chose last (see [HighlightExtent.initial]) and what remembers a chip they tap. */
+    val rememberedExtent: String? = null,
+    val onExtentChosen: (HighlightExtent) -> Unit = {},
+)
+
+/** A label, the four colours and (for a highlight that exists) "Remove highlight". */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun HighlightBar(controls: HighlightControls) {
+    val names = HIGHLIGHT_NAMES.map { stringResource(it) }
+    // What a new highlight covers: the reader's last choice if offered, else a sentence unless the page found none.
+    var extent by remember(controls.extents.keys) {
+        mutableStateOf(HighlightExtent.initial(controls.extents.keys, controls.rememberedExtent))
+    }
+    if (controls.extents.size > 1) {
+        Row(
+            modifier = Modifier.padding(start = 20.dp, end = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            for (option in controls.extents.keys) {
+                FilterChip(
+                    selected = extent == option,
+                    onClick = {
+                        extent = option
+                        controls.onExtentChosen(option)
+                    },
+                    label = {
+                        Text(
+                            stringResource(
+                                when (option) {
+                                    HighlightExtent.Selection -> R.string.highlight_extent_selection
+                                    HighlightExtent.Sentence -> R.string.highlight_extent_sentence
+                                    HighlightExtent.Paragraph -> R.string.highlight_extent_paragraph
+                                },
+                            ),
+                        )
+                    },
+                )
+            }
+        }
+        Text(
+            text = controls.extents[extent].orEmpty(),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp),
+        )
+    }
+    FlowRow(
+        modifier = Modifier.padding(start = 20.dp, end = 12.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(if (controls.current == null) R.string.highlight_add else R.string.highlight_change),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(end = 4.dp),
+        )
+        HIGHLIGHT_SWATCHES.forEachIndexed { index, color ->
+            // 48 dp to touch, a smaller dot to look at.
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(48.dp)
+                    // A radio button each, so TalkBack also says which colour is the current one.
+                    .selectable(selected = controls.current == index, role = Role.RadioButton) { controls.onPick(index, extent) }
+                    .semantics { contentDescription = names[index] },
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(if (controls.current == index) 30.dp else 26.dp)
+                        .background(color, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (controls.current == index) {
+                        Icon(Icons.Filled.Check, contentDescription = null, tint = Color.Black, modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+        }
+        if (controls.onRemove != null) {
+            TextButton(onClick = controls.onRemove) { Text(stringResource(R.string.highlight_remove)) }
+        }
+    }
+}
+
+/** Copies a text to the clipboard, with a toast where Android doesn't confirm it itself. */
+@Composable
+internal fun rememberCopy(): (String) -> Unit {
+    val clipboard = LocalClipboard.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    return { text ->
+        scope.launch {
+            clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(null, text)))
+            // Android 13 and later confirm a copy themselves.
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                Toast.makeText(context, R.string.lookup_copied, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+}
+
+/**
+ * The tinted pill above the panel, see [SelectionBubble]: unlike a result's headword on purpose. An
+ * arrow that can't do anything is dimmed, so the bubble keeps its shape while the match changes.
+ */
+@Composable
+internal fun SelectionBubbleRow(
+    bubble: SelectionBubble,
+    onShorter: () -> Unit,
+    onLonger: () -> Unit,
+    onCopy: () -> Unit,
+    modifier: Modifier = Modifier,
+    verticalText: Boolean = false,
+) {
+    // The pill is BUBBLE_HEIGHT tall; its buttons take touches over the full BUBBLE_TOUCH_HEIGHT.
+    Box(modifier = modifier.height(BUBBLE_TOUCH_HEIGHT)) {
+        Box(
+            Modifier
+                .matchParentSize()
+                .padding(vertical = BUBBLE_INSET)
+                .shadow(3.dp, CircleShape)
+                .background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
+        )
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSecondaryContainer) {
+            Row(
+                modifier = Modifier.height(BUBBLE_TOUCH_HEIGHT).padding(horizontal = if (bubble.hasArrows) 0.dp else 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (bubble.hasArrows) {
+                    BubbleButton(
+                        label = stringResource(R.string.lookup_match_shorter),
+                        enabled = bubble.canShorten,
+                        onClick = onShorter,
+                    ) { Icon(matchArrows(verticalText).first, contentDescription = null) }
+                }
+                Text(
+                    text = bubble.text,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .widthIn(min = 32.dp)
+                        .padding(horizontal = if (bubble.hasArrows) 0.dp else 8.dp),
+                )
+                if (bubble.hasArrows) {
+                    BubbleButton(
+                        label = stringResource(R.string.lookup_match_longer),
+                        enabled = bubble.canLengthen,
+                        onClick = onLonger,
+                    ) { Icon(matchArrows(verticalText).second, contentDescription = null) }
+                }
+                if (bubble.canCopy) {
+                    BubbleButton(label = stringResource(R.string.lookup_copy_word), onClick = onCopy) {
+                        Icon(painterResource(R.drawable.ic_copy), contentDescription = null, modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** A button of the bubble: a full touch target, over the bubble's height and a little beyond. */
+@Composable
+private fun BubbleButton(label: String, onClick: () -> Unit, enabled: Boolean = true, icon: @Composable () -> Unit) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(width = 48.dp, height = BUBBLE_TOUCH_HEIGHT)
+            .clickable(enabled = enabled, role = Role.Button, onClickLabel = label, onClick = onClick)
+            .semantics { contentDescription = label }
+            .alpha(if (enabled) 1f else 0.3f),
+    ) {
+        icon()
+    }
+}
+
+/** The panel's overflow menu; a null action leaves its entry out, and without any there is no menu. */
+@Composable
+internal fun PanelMenu(
+    onReadSentence: (() -> Unit)?,
+    onReadAloudHere: (() -> Unit)?,
+    onDontCount: (() -> Unit)?,
+    onCopyWord: (() -> Unit)?,
+    onCopySentence: (() -> Unit)?,
+) {
+    val entries = listOfNotNull(
+        onReadSentence?.let { R.string.lookup_read_sentence to it },
+        onReadAloudHere?.let { R.string.lookup_read_aloud_from_here to it },
+        onDontCount?.let { R.string.lookup_dont_count to it },
+        onCopyWord?.let { R.string.lookup_copy_word to it },
+        onCopySentence?.let { R.string.lookup_copy_sentence to it },
+    )
+    if (entries.isEmpty()) return
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) {
+            Icon(
+                Icons.Filled.MoreVert,
+                contentDescription = stringResource(R.string.action_more_options),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            for ((label, action) in entries) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(label)) },
+                    onClick = {
+                        open = false
+                        action()
+                    },
+                )
+            }
+        }
+    }
+}
+
+private val BUBBLE_HEIGHT = 40.dp
+
+internal val BUBBLE_TOUCH_HEIGHT = 48.dp
+
+internal val BUBBLE_INSET = (BUBBLE_TOUCH_HEIGHT - BUBBLE_HEIGHT) / 2
+
+internal val BUBBLE_GAP = 6.dp

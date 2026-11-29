@@ -1,7 +1,5 @@
 package app.honmani.reader.ui.words
 
-import android.content.Intent
-import android.text.format.DateUtils
 import android.content.Context
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -22,7 +20,6 @@ import app.honmani.reader.ui.reader.ReaderViewModel
 import app.honmani.reader.ui.review.ReadNext
 import app.honmani.reader.ui.review.ReviewScopeChoice
 import app.honmani.reader.ui.nextPageInCycle
-import app.honmani.reader.ui.search.SearchContent
 import app.honmani.reader.ui.search.SearchViewModel
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -40,7 +37,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -49,7 +45,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.InputChip
@@ -57,31 +52,19 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.focus.focusRequester
-import app.honmani.reader.ui.search.SearchResults
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -103,24 +86,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -129,10 +103,6 @@ import app.honmani.reader.HonmaniApplication
 import app.honmani.reader.R
 import app.honmani.reader.data.words.WordEntity
 import app.honmani.reader.data.words.WordLookupEntity
-import app.honmani.reader.data.words.WordProgress
-import app.honmani.reader.data.words.WordStatus
-import app.honmani.reader.lookup.Frequency
-import app.honmani.reader.lookup.LookupGroups
 import app.honmani.reader.ui.ProgressBar
 import app.honmani.reader.ui.anki.label
 import app.honmani.reader.ui.anki.rememberAnkiAccess
@@ -140,12 +110,9 @@ import app.honmani.reader.ui.anki.rememberAnkiEnabled
 import app.honmani.reader.ui.anki.KnownFromAnkiDialogs
 import app.honmani.reader.ui.anki.rememberKnownFromAnki
 import app.honmani.reader.ui.known.KnownWordsCard
-import app.honmani.reader.ui.known.KnownWordsSheet
 import app.honmani.reader.ui.anki.showAnkiCheck
 import app.honmani.reader.ui.anki.showAnkiResult
 import app.honmani.reader.ui.anki.showVoiceProblem
-import app.honmani.reader.ui.reader.FrequencyBadge
-import app.honmani.reader.ui.reader.GlossLines
 import app.honmani.reader.ui.theme.HonmaniTheme
 import app.honmani.reader.ui.theme.LocalMotionEnabled
 import kotlinx.coroutines.flow.first
@@ -532,6 +499,7 @@ private enum class WordsPage(val label: Int) {
 
 /** Saved words a search lists under the dictionaries' at most. */
 private const val MAX_WORDS_IN_SEARCH = 50
+
 private const val SCRIM_ALPHA = 0.32f
 
 @Composable
@@ -861,240 +829,6 @@ private fun WordList(
     }
 }
 
-/**
- * A word known from reading alone, with how often it was read. It was never looked up, so no
- * reading or meaning is saved: a tap asks the dictionaries ([details], null while closed).
- */
-@Composable
-private fun ReadWordRow(expression: String, reads: Int, details: ReadWordDetails?, onToggle: () -> Unit) {
-    val state = stringResource(if (details != null) R.string.lookup_examples_expanded else R.string.lookup_examples_collapsed)
-    Column(
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(role = Role.Button, onClick = onToggle)
-            .semantics { stateDescription = state }
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(expression, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-            Text(
-                text = pluralStringResource(R.plurals.word_read_times, reads, reads),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        val entry = details?.entry
-        when {
-            details == null -> Unit
-            details.loading -> CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-            entry == null -> Text(
-                text = stringResource(R.string.words_read_no_entry),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            else -> {
-                if (entry.reading.isNotEmpty() && entry.reading != expression) {
-                    Text(entry.reading, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
-                }
-                // The short meaning, as a lookup in the reader first shows it.
-                entry.sections.firstOrNull()?.let { section ->
-                    if (section.lines.isNotEmpty()) {
-                        GlossLines(LookupGroups.brief(section.lines), onLookup = {}, scanTaps = false)
-                    } else {
-                        val senses = section.senses.take(LookupGroups.BRIEF_SENSES)
-                        senses.forEachIndexed { i, sense ->
-                            val glosses = sense.glosses.joinToString("; ")
-                            Text(
-                                text = if (section.senses.size > 1) "${i + 1}. $glosses" else glosses,
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** Progress towards known ([WordProgress.shown]): a short bar and the percentage. */
-@Composable
-private fun WordProgressBar(progress: Float) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.padding(top = 6.dp),
-    ) {
-        ProgressBar(
-            progress = { progress },
-            modifier = Modifier.width(96.dp),
-            growIn = false,
-        )
-        Text(
-            text = stringResource(R.string.word_progress, WordProgress.shownPercent(progress)),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.primary,
-        )
-    }
-}
-
-/**
- * Exports the list shown as a file for Anki on a computer, from a small rounded menu like the
- * library's order: a package with audio, or text.
- */
-/** The top bar's overflow menu (three dots): this session's words and the exports. */
-@Composable
-private fun WordsMenu(
-    onShowHelp: () -> Unit,
-    onShowSession: () -> Unit,
-    onShowIgnored: () -> Unit,
-    /** Opens the book filter's picker; null while no book has a lookup. */
-    onPickBook: (() -> Unit)?,
-    onExport: () -> Unit,
-    onExportPackage: () -> Unit,
-    onExportCsv: () -> Unit,
-    exportEnabled: Boolean,
-    ankiEnabled: Boolean = true,
-    onOpenDictionaries: (() -> Unit)? = null,
-) {
-    var open by remember { mutableStateOf(false) }
-    var showKnown by remember { mutableStateOf(false) }
-    if (showKnown) KnownWordsSheet(onDismiss = { showKnown = false }, onOpenDictionaries = onOpenDictionaries)
-    Box {
-        IconButton(onClick = { open = true }) {
-            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.action_more_options))
-        }
-        DropdownMenu(
-            expanded = open,
-            onDismissRequest = { open = false },
-            shape = RoundedCornerShape(24.dp),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        ) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.how_open), style = MaterialTheme.typography.bodyLarge) },
-                leadingIcon = { Icon(Icons.Filled.Info, contentDescription = null) },
-                colors = MenuDefaults.itemColors(leadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant),
-                onClick = {
-                    open = false
-                    onShowHelp()
-                },
-                modifier = Modifier
-                    .padding(horizontal = 8.dp)
-                    .clip(RoundedCornerShape(16.dp)),
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.session_open), style = MaterialTheme.typography.bodyLarge) },
-                leadingIcon = { Icon(Icons.AutoMirrored.Filled.List, contentDescription = null) },
-                colors = MenuDefaults.itemColors(leadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant),
-                onClick = {
-                    open = false
-                    onShowSession()
-                },
-                modifier = Modifier
-                    .padding(horizontal = 8.dp)
-                    .clip(RoundedCornerShape(16.dp)),
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.ignored_words_open), style = MaterialTheme.typography.bodyLarge) },
-                leadingIcon = { Icon(painterResource(R.drawable.ic_hidden), contentDescription = null) },
-                colors = MenuDefaults.itemColors(leadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant),
-                onClick = {
-                    open = false
-                    onShowIgnored()
-                },
-                modifier = Modifier
-                    .padding(horizontal = 8.dp)
-                    .clip(RoundedCornerShape(16.dp)),
-            )
-            if (onPickBook != null) DropdownMenuItem(
-                text = { Text(stringResource(R.string.words_pick_book_open), style = MaterialTheme.typography.bodyLarge) },
-                leadingIcon = { Icon(painterResource(R.drawable.ic_book_file), contentDescription = null) },
-                colors = MenuDefaults.itemColors(leadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant),
-                onClick = {
-                    open = false
-                    onPickBook()
-                },
-                modifier = Modifier
-                    .padding(horizontal = 8.dp)
-                    .clip(RoundedCornerShape(16.dp)),
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.known_title), style = MaterialTheme.typography.bodyLarge) },
-                leadingIcon = { Icon(Icons.Filled.Check, contentDescription = null) },
-                colors = MenuDefaults.itemColors(leadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant),
-                onClick = {
-                    open = false
-                    showKnown = true
-                },
-                modifier = Modifier
-                    .padding(horizontal = 8.dp)
-                    .clip(RoundedCornerShape(16.dp)),
-            )
-            HorizontalDivider()
-            Text(
-                text = stringResource(R.string.words_export),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 8.dp),
-            )
-            if (ankiEnabled) ExportItem(
-                title = R.string.export_package,
-                detail = R.string.export_package_detail,
-                icon = R.drawable.ic_add_card,
-                enabled = exportEnabled,
-                onClick = {
-                    open = false
-                    onExportPackage()
-                },
-            )
-            if (ankiEnabled) ExportItem(
-                title = R.string.export_text,
-                detail = R.string.export_text_detail,
-                icon = R.drawable.ic_export,
-                enabled = exportEnabled,
-                onClick = {
-                    open = false
-                    onExport()
-                },
-            )
-            HorizontalDivider()
-            ExportItem(
-                title = R.string.export_csv,
-                detail = R.string.export_csv_detail,
-                icon = R.drawable.ic_export,
-                enabled = exportEnabled,
-                onClick = {
-                    open = false
-                    onExportCsv()
-                },
-            )
-        }
-    }
-}
-
-@Composable
-private fun ExportItem(title: Int, detail: Int, icon: Int, enabled: Boolean, onClick: () -> Unit) {
-    DropdownMenuItem(
-        enabled = enabled,
-        text = {
-            Column {
-                Text(stringResource(title), style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    text = stringResource(detail),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        },
-        leadingIcon = { Icon(painterResource(icon), contentDescription = null) },
-        colors = MenuDefaults.itemColors(leadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant),
-        onClick = onClick,
-        modifier = Modifier
-            .padding(horizontal = 8.dp)
-            .clip(RoundedCornerShape(16.dp)),
-    )
-}
-
 private fun filterLabel(filter: WordFilter) = when (filter) {
     WordFilter.LEARNING -> R.string.words_filter_learning
     WordFilter.KNOWN -> R.string.words_filter_known
@@ -1103,277 +837,6 @@ private fun filterLabel(filter: WordFilter) = when (filter) {
 private fun emptyText(filter: WordFilter) = when (filter) {
     WordFilter.LEARNING -> R.string.words_empty_learning
     WordFilter.KNOWN -> R.string.words_empty_known
-}
-
-/**
- * One saved word. Collapsed: the word, its reading and one line of the first meaning, with a star
- * if starred and a dot if due for review. A tap opens the rest (sentences, when and where it was
- * looked up, progress) and the row of actions.
- */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun WordRow(
-    word: WordEntity,
-    now: Long,
-    expanded: Boolean,
-    lookups: List<WordLookupEntity>,
-    /** Progress towards known, shown in the learning list. */
-    steps: Int?,
-    /** Memory towards known (0 to 1) of a word in review; it fills what [steps] left open. */
-    memory: Float? = null,
-    /** How common the word is, if the setting is on and a frequency dictionary knows it. */
-    frequency: Frequency? = null,
-    /** The word's card is due today. */
-    due: Boolean = false,
-    onToggleExpanded: () -> Unit,
-    onSetStarred: (Boolean) -> Unit,
-    onMarkLearned: () -> Unit,
-    onMarkLearning: () -> Unit,
-    onDelete: () -> Unit,
-    onAddToAnki: (WordLookupEntity?) -> Unit,
-    ankiEnabled: Boolean = true,
-    adding: Boolean = false,
-    onIgnore: () -> Unit = {},
-    /** Opens the book of the word's latest sentence; null when that book is not in the library. */
-    onOpenBook: (() -> Unit)? = null,
-) {
-    val highlight = MaterialTheme.colorScheme.primary
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    val state = stringResource(if (expanded) R.string.lookup_examples_expanded else R.string.lookup_examples_collapsed)
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(role = Role.Button, onClick = onToggleExpanded)
-            .semantics { stateDescription = state }
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            // The reading follows the word, or moves below it when both don't fit on one line.
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.weight(1f),
-            ) {
-                Text(word.expression, style = MaterialTheme.typography.titleLarge)
-                if (word.reading.isNotEmpty() && word.reading != word.expression) {
-                    Text(
-                        text = word.reading,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = muted,
-                        modifier = Modifier
-                            .align(Alignment.Bottom)
-                            .padding(bottom = 3.dp),
-                    )
-                }
-                if (expanded) frequency?.let { FrequencyBadge(it) }
-            }
-            if (word.starred) {
-                Icon(
-                    Icons.Filled.Star,
-                    contentDescription = stringResource(R.string.word_starred),
-                    tint = highlight,
-                    modifier = Modifier
-                        .padding(start = 8.dp)
-                        .size(16.dp),
-                )
-            }
-            if (due) {
-                val description = stringResource(R.string.word_due)
-                Box(
-                    modifier = Modifier
-                        .padding(start = 8.dp)
-                        .size(8.dp)
-                        .background(highlight, CircleShape)
-                        .semantics { contentDescription = description },
-                )
-            }
-        }
-        if (word.gloss.isNotEmpty()) {
-            Text(
-                text = word.gloss,
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = if (expanded) Int.MAX_VALUE else 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        if (steps != null || memory != null) WordProgressBar(WordProgress.shown(steps ?: 0, memory))
-        if (expanded) {
-            if (word.note.isNotEmpty()) {
-                Text(
-                    text = stringResource(R.string.word_note_line, word.note),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = muted,
-                )
-            }
-            if (lookups.isNotEmpty()) {
-                for (lookup in lookups) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(modifier = Modifier.weight(1f)) {
-                            Sentence(
-                                sentence = sentenceText(
-                                    lookup.sentence,
-                                    lookup.surfaceStart,
-                                    lookup.surfaceEnd,
-                                    highlight,
-                                ),
-                                source = lookup.bookTitle,
-                                maxLines = Int.MAX_VALUE,
-                            )
-                        }
-                        // A card with this sentence instead of the latest one.
-                        if (ankiEnabled && word.ankiNoteId == null && lookups.size > 1) {
-                            IconButton(
-                                onClick = { onAddToAnki(lookup) },
-                                enabled = !adding,
-                                modifier = Modifier.size(ACTION_SIZE),
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_add_card),
-                                    contentDescription = stringResource(R.string.action_add_to_anki_with_sentence),
-                                    tint = muted,
-                                )
-                            }
-                        }
-                    }
-                }
-            } else {
-                Sentence(
-                    sentence = sentenceText(word.lastSentence, word.lastSurfaceStart, word.lastSurfaceEnd, highlight),
-                    source = null,
-                    maxLines = Int.MAX_VALUE,
-                )
-            }
-            Text(
-                // The sentences above name their books already.
-                text = details(word, now, withBook = lookups.isEmpty()),
-                style = MaterialTheme.typography.labelSmall,
-                color = muted,
-                modifier = Modifier.padding(top = 6.dp),
-            )
-            if (onOpenBook != null) {
-                TextButton(onClick = onOpenBook) { Text(stringResource(R.string.review_open_in_book)) }
-            }
-            Row(
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 4.dp),
-            ) {
-                if (ankiEnabled) AnkiButton(inAnki = word.ankiNoteId != null, adding = adding, onClick = { onAddToAnki(null) })
-                IconToggleButton(
-                    checked = word.starred,
-                    onCheckedChange = onSetStarred,
-                    modifier = Modifier.size(ACTION_SIZE),
-                ) {
-                    Icon(
-                        imageVector = if (word.starred) Icons.Filled.Star else Icons.Outlined.Star,
-                        contentDescription = stringResource(
-                            if (word.starred) R.string.action_unstar_word else R.string.action_star_word,
-                        ),
-                        tint = if (word.starred) highlight else muted,
-                    )
-                }
-                if (word.status == WordStatus.LEARNED) {
-                    IconButton(onClick = onMarkLearning, modifier = Modifier.size(ACTION_SIZE)) {
-                        Icon(
-                            Icons.Filled.Refresh,
-                            contentDescription = stringResource(R.string.action_mark_learning),
-                            tint = muted,
-                        )
-                    }
-                } else {
-                    IconButton(onClick = onMarkLearned, modifier = Modifier.size(ACTION_SIZE)) {
-                        Icon(
-                            Icons.Filled.Check,
-                            contentDescription = stringResource(R.string.action_mark_learned),
-                            tint = muted,
-                        )
-                    }
-                }
-                // Names and wrong splits: no marks, no counts, no review (see WordEntity.ignored).
-                IconButton(onClick = onIgnore, modifier = Modifier.size(ACTION_SIZE)) {
-                    Icon(
-                        painterResource(R.drawable.ic_hidden),
-                        contentDescription = stringResource(R.string.action_ignore_word),
-                        tint = muted,
-                    )
-                }
-                IconButton(onClick = onDelete, modifier = Modifier.size(ACTION_SIZE)) {
-                    Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.action_delete), tint = muted)
-                }
-            }
-        }
-    }
-}
-
-/**
- * Adds the word to Anki: a spinner while the card is made (audio takes a few seconds), then a
- * check once it is there (tapping again says so).
- */
-@Composable
-private fun AnkiButton(inAnki: Boolean, adding: Boolean, onClick: () -> Unit) {
-    IconButton(onClick = onClick, enabled = !adding, modifier = Modifier.size(ACTION_SIZE)) {
-        if (adding) {
-            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-        } else {
-            Icon(
-                painter = painterResource(if (inAnki) R.drawable.ic_in_anki else R.drawable.ic_add_card),
-                contentDescription = stringResource(if (inAnki) R.string.word_in_anki else R.string.action_add_to_anki),
-                tint = if (inAnki) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-/** The word actions' touch size. */
-private val ACTION_SIZE = 48.dp
-
-@Composable
-private fun Sentence(sentence: AnnotatedString, source: String?, maxLines: Int) {
-    Column(modifier = Modifier.padding(top = 6.dp)) {
-        Text(
-            text = sentence,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = maxLines,
-            overflow = TextOverflow.Ellipsis,
-        )
-        source?.let {
-            Text(
-                text = it,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-/** "3 lookups · 2 days ago · 吾輩は猫である" */
-@Composable
-private fun details(word: WordEntity, now: Long, withBook: Boolean = true): String {
-    // Words marked as known without a lookup (word lists, Anki decks) were never looked up.
-    if (word.lookupCount == 0) return word.lastBookTitle.orEmpty()
-    val count = pluralStringResource(R.plurals.words_lookup_count, word.lookupCount, word.lookupCount)
-    // Android says "0 minutes ago" for the first minute.
-    val time = if (now - word.lastLookedUpAt < DateUtils.MINUTE_IN_MILLIS) {
-        stringResource(R.string.words_just_now)
-    } else {
-        DateUtils.getRelativeTimeSpanString(word.lastLookedUpAt, now, DateUtils.MINUTE_IN_MILLIS).toString()
-    }
-    return listOfNotNull(count, time, word.lastBookTitle?.takeIf { withBook }).joinToString(" · ")
-}
-
-/** The sentence with the looked-up text emphasised. */
-private fun sentenceText(sentence: String, start: Int, end: Int, color: Color): AnnotatedString {
-    val from = start.coerceIn(0, sentence.length)
-    val to = end.coerceIn(from, sentence.length)
-    return buildAnnotatedString {
-        append(sentence.substring(0, from))
-        withStyle(SpanStyle(color = color, fontWeight = FontWeight.Bold)) {
-            append(sentence.substring(from, to))
-        }
-        append(sentence.substring(to))
-    }
 }
 
 @Preview
