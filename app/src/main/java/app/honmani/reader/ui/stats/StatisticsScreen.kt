@@ -54,6 +54,7 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -267,9 +268,11 @@ private fun periodName(period: StatsPeriod) = stringResource(
 @Composable
 private fun Headline(summary: PeriodSummary, onInfo: () -> Unit) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+        // One stop for the period, its time and characters; the info icon stays a stop of its own.
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .semantics(mergeDescendants = true) {}
                 .padding(start = 20.dp, top = 8.dp, end = 4.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
@@ -280,7 +283,7 @@ private fun Headline(summary: PeriodSummary, onInfo: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
                 )
-                InfoButton(onClick = onInfo)
+                InfoButton(stringResource(R.string.stats_title), onClick = onInfo)
             }
             Text(duration(summary.seconds), style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.primary)
             Text(characters(summary.characters), style = MaterialTheme.typography.titleMedium)
@@ -308,7 +311,7 @@ private fun ExportSection(onCsv: () -> Unit, onRefold: () -> Unit) {
     Text(
         stringResource(R.string.stats_export),
         style = MaterialTheme.typography.titleMedium,
-        modifier = Modifier.padding(top = 8.dp),
+        modifier = Modifier.padding(top = 8.dp).semantics { heading() },
     )
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.height(IntrinsicSize.Min)) {
         ExportCard(
@@ -355,7 +358,7 @@ private fun Tiles(state: StatisticsUiState) {
     val speedTile: @Composable (Modifier) -> Unit = { modifier ->
         StatTile(
             label = speedLabel,
-            value = summary.charactersPerHour?.let { speed(it) } ?: "–",
+            value = summary.charactersPerHour?.let { speed(it) } ?: NO_VALUE,
             detail = comparison(summary),
             modifier = modifier,
         )
@@ -420,8 +423,9 @@ private fun comparison(summary: PeriodSummary): String? {
 /** A headline number with its label and an optional second line; [compact] is smaller and drops the second line. */
 @Composable
 internal fun StatTile(label: String, value: String, modifier: Modifier = Modifier, detail: String? = null, compact: Boolean = false) {
+    val description = tileDescription(label, value, detail.takeIf { !compact }, stringResource(R.string.no_value_description))
     Card(
-        modifier = modifier,
+        modifier = modifier.clearAndSetSemantics { contentDescription = description },
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
         Column(
@@ -695,3 +699,13 @@ internal fun characters(count: Long): String =
 internal fun speed(charactersPerHour: Long): String = stringResource(R.string.stats_speed_value, number(charactersPerHour))
 
 internal fun number(value: Long): String = NumberFormat.getIntegerInstance().format(value)
+
+/** Shown for a figure that has no value yet (no speed before any reading); [spokenValue] reads it as words. */
+internal const val NO_VALUE = "\u2013"
+
+/**
+ * What a screen reader says for a figure tile, as one stop: "Speed, 3,000, per hour"; [none] ("No data yet")
+ * for [NO_VALUE] instead of "en dash".
+ */
+internal fun tileDescription(label: String, value: String, detail: String?, none: String): String =
+    listOfNotNull(label, if (value == NO_VALUE) none else value, detail).joinToString(", ")

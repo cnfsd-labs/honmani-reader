@@ -40,7 +40,6 @@ import kotlin.math.sin
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -123,6 +122,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.honmani.reader.HonmaniApplication
 import app.honmani.reader.R
+import app.honmani.reader.ui.dismissOnTap
+import app.honmani.reader.ui.keepTaps
 import app.honmani.reader.audio.UiSound
 import app.honmani.reader.data.review.ReviewSentence
 import app.honmani.reader.data.words.WordRepository
@@ -324,7 +325,7 @@ fun ReviewScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = SCRIM_ALPHA))
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = panelModel::dismiss),
+                .dismissOnTap(panelModel::dismiss),
         ) {
             LookupPanel(
                 state = shown,
@@ -340,7 +341,7 @@ fun ReviewScreen(
                 onBack = { panelModel.back() },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
+                    .keepTaps(),
             )
         }
     }

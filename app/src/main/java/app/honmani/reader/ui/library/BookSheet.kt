@@ -71,6 +71,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Velocity
@@ -88,9 +90,11 @@ import app.honmani.reader.ui.difficultyBand
 import app.honmani.reader.ui.mediumDateFormat
 import app.honmani.reader.ui.progress.ProgressViewModel
 import app.honmani.reader.ui.stats.BookStatistics
+import app.honmani.reader.ui.stats.NO_VALUE
 import app.honmani.reader.ui.stats.StatisticsViewModel
 import app.honmani.reader.ui.stats.duration
 import app.honmani.reader.ui.stats.number
+import app.honmani.reader.ui.stats.tileDescription
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
@@ -519,7 +523,7 @@ private fun Statistics(stats: BookStatistics) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.height(IntrinsicSize.Min)) {
             Fact(
                 label = stringResource(R.string.stats_speed),
-                value = reading.charactersPerHour?.let { number(it) } ?: "–",
+                value = reading.charactersPerHour?.let { number(it) } ?: NO_VALUE,
                 detail = reading.charactersPerHour?.let { stringResource(R.string.book_per_hour) },
                 modifier = Modifier.weight(1f).fillMaxHeight(),
             )
@@ -550,8 +554,9 @@ private fun Statistics(stats: BookStatistics) {
 
 @Composable
 private fun Fact(label: String, value: String, modifier: Modifier = Modifier, detail: String? = null) {
+    val description = tileDescription(label, value, detail, stringResource(R.string.no_value_description))
     Surface(
-        modifier = modifier,
+        modifier = modifier.clearAndSetSemantics { contentDescription = description },
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {

@@ -76,7 +76,8 @@
         <item quantity="one">best: %1$d day</item>
         <item quantity="other">best: %1$d days</item>
     </plurals>
-    <string name="info_description">More information</string>
+    <string name="info_description">About %1$s</string>
+    <string name="no_value_description">No data yet</string>
     <string name="stats_export">Export</string>
     <string name="csv_stats_export_card">Reading per day</string>
     <string name="refold_export_card">Refold</string>
@@ -99,6 +100,8 @@
     <string name="lookup_examples_expanded">Expanded</string>
     <string name="lookup_examples_collapsed">Collapsed</string>
     <string name="settings_lookup_text_size">Lookup text size: %1$d%%</string>
+    <string name="settings_lookup_text_size_label">Lookup text size</string>
+    <string name="settings_lookup_text_size_value">%1$d%%</string>
     <string name="settings_lookup_text_size_details">Scales the text in the lookup panel; 100% is the usual size</string>
     <string name="settings_show_pitch">Show pitch accent</string>
     <string name="settings_show_pitch_details">Pitch accent over the reading. Anki cards get it either way.</string>
@@ -766,6 +769,8 @@
     <string name="known_quiz_dont">I don\'t know it</string>
     <string name="known_quiz_back">Undo last answer</string>
     <string name="known_quiz_result">You seem to know about %1$s words</string>
+    <string name="known_quiz_slider">Words you know</string>
+    <string name="known_quiz_slider_value">%1$s words</string>
     <string name="known_quiz_result_text">Move the slider if that looks wrong. Nothing is marked yet: you see the numbers first. Words you answered \"I don\'t know it\" are never marked.</string>
     <string name="known_quiz_review">Based on your answers: the %1$s most common words by %2$s, leaving out the ones you don\'t know, plus the ones you know beyond that.</string>
     <string name="known_quiz_continue">Continue</string>

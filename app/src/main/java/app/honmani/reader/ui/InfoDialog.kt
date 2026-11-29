@@ -16,11 +16,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import app.honmani.reader.R
 
-/** A small info icon; the explanation it stands for opens in an [InfoDialog] instead of taking room on the screen. */
+/**
+ * A small info icon; the explanation it stands for opens in an [InfoDialog] instead of taking room on the screen.
+ * [topic] names what it explains, so a screen reader tells several info icons on one screen apart ("About Level").
+ */
 @Composable
-fun InfoButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun InfoButton(topic: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     IconButton(onClick = onClick, modifier = modifier) {
-        Icon(Icons.Filled.Info, contentDescription = stringResource(R.string.info_description))
+        Icon(Icons.Filled.Info, contentDescription = stringResource(R.string.info_description, topic))
     }
 }
 
@@ -39,6 +42,6 @@ fun InfoDialog(title: String, text: String, onDismiss: () -> Unit) {
 @Composable
 fun InfoAction(title: String, text: String, modifier: Modifier = Modifier) {
     var open by rememberSaveable { mutableStateOf(false) }
-    InfoButton(onClick = { open = true }, modifier = modifier)
+    InfoButton(topic = title, onClick = { open = true }, modifier = modifier)
     if (open) InfoDialog(title = title, text = text, onDismiss = { open = false })
 }

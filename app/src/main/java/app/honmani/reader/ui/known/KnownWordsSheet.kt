@@ -47,6 +47,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
@@ -566,7 +569,18 @@ private fun KnownWordsDialogs(flow: KnownWordsFlow, onOpenDictionaries: (() -> U
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(stringResource(R.string.known_quiz_result_text))
-                        Slider(value = position, onValueChange = { position = it }, valueRange = ln(10f)..ln(step.setup.size.toFloat()))
+                        val label = stringResource(R.string.known_quiz_slider)
+                        val value = stringResource(R.string.known_quiz_slider_value, "%,d".format(n))
+                        Slider(
+                            value = position,
+                            onValueChange = { position = it },
+                            valueRange = ln(10f)..ln(step.setup.size.toFloat()),
+                            // Read as the word count, not as a position on the log scale.
+                            modifier = Modifier.semantics {
+                                contentDescription = label
+                                stateDescription = value
+                            },
+                        )
                     }
                 },
                 confirmButton = { TextButton(onClick = { flow.quizReview(step, n) }) { Text(stringResource(R.string.known_quiz_continue)) } },

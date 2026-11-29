@@ -72,6 +72,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -91,6 +92,7 @@ import app.honmani.reader.ui.InfoDialog
 import app.honmani.reader.ui.ProgressBar
 import app.honmani.reader.ui.mediumDateFormat
 import app.honmani.reader.ui.nextPageInCycle
+import app.honmani.reader.ui.stats.NO_VALUE
 import app.honmani.reader.ui.stats.StatTile
 import app.honmani.reader.ui.stats.StatisticsContent
 import app.honmani.reader.ui.stats.duration
@@ -276,7 +278,7 @@ private fun LevelCard(state: ProgressUiState) {
                     modifier = Modifier.padding(top = 6.dp),
                 )
             }
-            Box(Modifier.align(Alignment.TopEnd)) { InfoButton(onClick = { explaining = true }) }
+            Box(Modifier.align(Alignment.TopEnd)) { InfoButton(stringResource(R.string.progress_level_title), onClick = { explaining = true }) }
         }
     }
 }
@@ -303,7 +305,7 @@ internal fun ReviewTiles(reviews: ReviewSummary, compact: Boolean = false) {
     Row(horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp), modifier = Modifier.height(IntrinsicSize.Min)) {
         StatTile(
             label = stringResource(R.string.progress_retention),
-            value = reviews.retention?.let { stringResource(R.string.progress_retention_value, Math.round(it * 100).toInt()) } ?: "–",
+            value = reviews.retention?.let { stringResource(R.string.progress_retention_value, Math.round(it * 100).toInt()) } ?: NO_VALUE,
             detail = if (reviews.retention != null) {
                 pluralStringResource(R.plurals.progress_retention_note, reviews.retentionReviews, reviews.retentionReviews)
             } else {
@@ -407,9 +409,9 @@ private fun AllMilestones(milestones: List<Milestone>, recentSince: LocalDate) {
                 stringResource(R.string.progress_milestones),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).semantics { heading() },
             )
-            InfoButton(onClick = { explaining = true })
+            InfoButton(stringResource(R.string.progress_milestones), onClick = { explaining = true })
         }
         BoxWithConstraints {
             // As many tiles in a row as fit a goal and a short date, also with large text.

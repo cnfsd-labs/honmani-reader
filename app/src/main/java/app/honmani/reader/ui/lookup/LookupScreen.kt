@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -56,6 +55,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.honmani.reader.R
+import app.honmani.reader.ui.dismissOnTap
+import app.honmani.reader.ui.keepTaps
 import app.honmani.reader.ui.anki.rememberAnkiAccess
 import app.honmani.reader.ui.anki.rememberAnkiEnabled
 import app.honmani.reader.ui.anki.showAnkiResult
@@ -162,7 +163,7 @@ fun LookupScreen(
                 .fillMaxWidth()
                 .weight(1f)
                 // A tap beside the panel closes the lookup, as one beside a dialog does.
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDone),
+                .dismissOnTap(onDone),
         ) {
             val state = panel
             if (state != null) {
@@ -185,7 +186,7 @@ fun LookupScreen(
                     availableHeight = maxHeight,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
+                        .keepTaps(),
                 )
             }
             SnackbarHost(undoSnackbar, modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding())

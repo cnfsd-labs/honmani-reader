@@ -55,7 +55,7 @@ private fun SkillCard(skill: SkillEstimate) {
     }
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
         Box {
-            InfoButton(onClick = { explaining = true }, modifier = Modifier.align(Alignment.TopEnd))
+            InfoButton(stringResource(R.string.progress_skill), onClick = { explaining = true }, modifier = Modifier.align(Alignment.TopEnd))
             Column(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier

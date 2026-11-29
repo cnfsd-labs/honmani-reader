@@ -6,7 +6,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.imePadding
@@ -21,7 +20,6 @@ import app.honmani.reader.ui.review.ReadNext
 import app.honmani.reader.ui.review.ReviewScopeChoice
 import app.honmani.reader.ui.nextPageInCycle
 import app.honmani.reader.ui.search.SearchViewModel
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
@@ -101,6 +99,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.honmani.reader.HonmaniApplication
 import app.honmani.reader.R
+import app.honmani.reader.ui.dismissOnTap
+import app.honmani.reader.ui.keepTaps
 import app.honmani.reader.data.words.WordEntity
 import app.honmani.reader.data.words.WordLookupEntity
 import app.honmani.reader.ui.ProgressBar
@@ -461,7 +461,7 @@ fun WordsScreen(
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = SCRIM_ALPHA))
                 // A tap beside the panel closes it, as one beside a dialog does.
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = searchPanel::dismiss),
+                .dismissOnTap(searchPanel::dismiss),
         ) {
             LookupPanel(
                 state = state,
@@ -482,7 +482,7 @@ fun WordsScreen(
                 onRemove = searchPanel::removeWord,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
+                    .keepTaps(),
             )
         }
     }
