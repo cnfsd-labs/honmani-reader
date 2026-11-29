@@ -131,7 +131,11 @@ private fun SkillTrend(trend: List<SkillPoint>) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             // The chart is one stop that says where the line starts and ends and its range.
-            val description = stringResource(R.string.skill_trend_description, values.first(), values.last(), values.min(), values.max())
+            val description = if (values.size == 1) {
+                "${values[0]}"
+            } else {
+                stringResource(R.string.skill_trend_description, values.first(), values.last(), values.min(), values.max())
+            }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.clearAndSetSemantics { contentDescription = description },
