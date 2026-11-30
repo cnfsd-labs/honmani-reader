@@ -478,10 +478,12 @@ fun LookupPanel(
                                 .padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
                         )
                         is LookupPanelState.NothingFound -> Column(modifier = Modifier.weight(1f)) {
-                            Message(
-                                stringResource(R.string.lookup_nothing_found, nothingFoundText(state.tap.text)),
-                                bottomPadding = 0.dp,
-                            )
+                            if (showsNothingFound(state.tap, highlightBar = highlight != null)) {
+                                Message(
+                                    stringResource(R.string.lookup_nothing_found, nothingFoundText(state.tap.text)),
+                                    bottomPadding = 0.dp,
+                                )
+                            }
                             if (onEditLookup != null) {
                                 TextButton(onClick = { onEditLookup(state.tap.text) }, modifier = Modifier.padding(start = 8.dp)) {
                                     Text(stringResource(R.string.lookup_edit))
@@ -517,6 +519,13 @@ private fun rememberAppearanceSettings(): AppearanceSettings? {
 }
 
 private const val MAX_SHOWN_TEXT = 8
+
+/**
+ * Whether a lookup that found nothing says "No entry for": not for text selected with a long
+ * press (a passage, often several words) when the panel offers to highlight it ([highlightBar]):
+ * the highlight actions are what the panel is for then.
+ */
+internal fun showsNothingFound(tap: TapLookup, highlightBar: Boolean): Boolean = !(tap.bySelection && highlightBar)
 
 /** The start of the tapped text for "No entry for": up to [MAX_SHOWN_TEXT] characters, cut before the first punctuation mark or space. */
 internal fun nothingFoundText(text: String): String {

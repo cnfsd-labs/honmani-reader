@@ -1,6 +1,8 @@
 package app.honmani.reader.ui.reader
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NothingFoundTextTest {
@@ -19,5 +21,15 @@ class NothingFoundTextTest {
     @Test
     fun leavesTextThatStartsWithPunctuation() {
         assertEquals("。。", nothingFoundText("。。"))
+    }
+
+    @Test
+    fun aSelectionWithHighlightActionsSkipsTheMessage_aTapKeepsIt() {
+        val tap = TapLookup(text = "彼は言った", sentence = "彼は言った", sentenceOffset = 0)
+        val selection = tap.copy(bySelection = true)
+        assertFalse(showsNothingFound(selection, highlightBar = true))
+        assertTrue(showsNothingFound(selection, highlightBar = false))
+        assertTrue(showsNothingFound(tap, highlightBar = false))
+        assertTrue(showsNothingFound(tap, highlightBar = true))
     }
 }

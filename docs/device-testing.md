@@ -27,6 +27,8 @@ Format: do -> expect. Run what a change touches; the Release pass for every rele
   release, no blue handles or Copy toolbar, panel has "Copy word" / "Copy sentence"; moving first cancels.
   Dragging after the mark extends it either way, across ruby and columns (page stays still); the panel's
   bubble shows the whole selection with Copy, no arrows. A quick flick still turns the page.
+  A selection of several words with no entry: panel shows the highlight bar (Selection/Sentence chips,
+  colours) with no "No entry for" line; a plain tap on text with no entry still shows it.
 - AnkiDroid card; Words -> export -> "Anki package", import in desktop Anki (audio in the chosen deck).
 - Settings -> Dictionaries: start a download, turn Wi-Fi off at about half and on again -> it goes on
   from there, not from 0. Cancel on the row or in the notification: it stops, the dictionary is
