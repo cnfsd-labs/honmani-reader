@@ -61,6 +61,9 @@ conjugated: 食べさせられなかった leads straight to 食べる.
   of its start page lists only those. A folder on the phone: add
   it once, or watch it (Settings → Books and sync) and its new books join when the library opens
 - Accent colours, or a random one every day or every launch (Settings → Appearance)
+- A home-screen widget: continue reading (cover, title, % read; a tap opens the book), cards due (a tap
+  opens the review) and today's reading goal. It updates when you use Honmani; placing it asks whether
+  it should also update every hour (Settings → Reading, off by default)
 - Reading progress sync with KOReader (e-readers, Calibre-Web Automated, Komga), to the character
   (Komga keeps the chapter), with the last sync and error shown in Settings
 - Back up settings, progress, statistics, saved words and flashcard reviews to one file, for a new

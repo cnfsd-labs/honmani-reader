@@ -330,6 +330,7 @@ private fun SettingsContent(
                         )
                     }
                     item { KeepPlayingSection() }
+                    item { WidgetRefreshSection() }
                     item {
                         ListItem(
                             headlineContent = { Text(stringResource(R.string.settings_previous_sentence)) },

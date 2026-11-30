@@ -14,6 +14,7 @@ import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.honmani.reader.widget.HonmaniWidget
 import app.honmani.reader.ui.HonmaniApp
 import app.honmani.reader.ui.anki.AnkiProblemDialog
 import app.honmani.reader.ui.anki.AnkiProblemHost
@@ -89,6 +90,8 @@ class MainActivity : ComponentActivity(), AnkiProblemHost {
         val container = (application as HonmaniApplication).container
         if (!isChangingConfigurations) container.saveAutoBackup()
         container.saveSyncFile()
+        // The home-screen widget (if placed) shows what was read, reviewed or set in this visit.
+        if (!isChangingConfigurations) HonmaniWidget.refresh(this)
     }
 
     /**

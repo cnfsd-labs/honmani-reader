@@ -31,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import app.honmani.reader.widget.HonmaniWidget
 import app.honmani.reader.ui.theme.LocalMotionEnabled
 import app.honmani.reader.ui.theme.motionSpring
 import app.honmani.reader.ui.theme.motionTween
@@ -191,6 +192,8 @@ fun ReviewScreen(
                     else -> UiSound.FORGOT
                 },
             )
+            // The session is done: the home-screen widget's due count goes down.
+            if (cue.finished) HonmaniWidget.refresh(context)
         }
     }
     LaunchedEffect(viewModel) {

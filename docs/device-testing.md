@@ -470,6 +470,20 @@ adb shell bmgr enable false
 - Settings -> Appearance -> random accent: Every launch changes on a cold start only, Every day with the
   day ("Day starts at"), never the same twice; choosing a colour by hand turns it off.
 
+## Home-screen widget
+
+- Long press the home screen -> Widgets -> Honmani: the picker shows a preview and the description. Place
+  it: a dialog asks "Refresh every hour?" with "Every hour" and "Only when I use Honmani"; either answer
+  (or Back) adds the widget, and the answer shows in Settings -> Reading -> "Refresh the widget every hour".
+- Content: the book opened last (cover in the larger size, title, % read), "N cards due" and, in the larger
+  size, today's minutes against the daily goal ("No daily goal" while it is off). Resize it: below about
+  3x2 cells the cover and goal go away.
+- Taps: the book opens that book in the reader (also from inside another open book); the due count opens
+  the review; the goal line refreshes the widget; the rest opens the app.
+- Refresh: read a bit and go back to the library, or finish a review session, or change the goal, or leave
+  the app: the widget follows. With the hourly switch on, `adb shell dumpsys jobscheduler | grep -i honmani`
+  lists a periodic job while a widget is placed; removing the last widget or turning the switch off drops it.
+
 ## Known limitations (no need to report)
 
 - Diagnostics show "Failed to register a ServiceWorker" (ttu's offline cache, unneeded).

@@ -1,5 +1,6 @@
 package app.honmani.reader.ui.reader
 
+import app.honmani.reader.widget.HonmaniWidget
 import app.honmani.reader.data.stats.ReadingStats
 import app.honmani.reader.data.stats.StatsPeriod
 import app.honmani.reader.data.words.ReadingSession
@@ -49,6 +50,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import app.honmani.reader.data.library.BookText
 import app.honmani.reader.readaloud.PronunciationRules
@@ -94,6 +96,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * The app's home: the library, words, dictionaries and settings tabs, and ッツ Ebook Reader with
@@ -370,6 +373,18 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
             focusSearch = true
         }
     }
+    // The home-screen widget's "Continue reading": that book in the reader, after closing another one.
+    LaunchedEffect(library) {
+        container.searchRequests.bookReceived.collect { id ->
+            if (!atLibrary) {
+                viewModel.closeBook()
+                withTimeoutOrNull(5_000) { snapshotFlow { atLibrary }.first { it } }
+            }
+            overlays.reviewShown = false
+            tab = HomeTab.LIBRARY
+            library.open(id)
+        }
+    }
     // The review screen, from Words or the launcher's "Review" shortcut.
     LaunchedEffect(container) {
         container.searchRequests.reviewReceived.collect {
@@ -491,6 +506,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
                         // The book's time is counted first (the effect below repeats it harmlessly).
                         tracker.setVisible(false)
                         container.saveAutoBackup()
+                        HonmaniWidget.refresh(context)
                     }
                     atLibrary = it
                     if (it) {

@@ -138,7 +138,7 @@
     <string name="about_ttu_libraries">Libraries in the reader</string>
     <string name="about_ttu_libraries_details">Svelte, RxJS, zip.js and others · MIT, Apache 2.0, BSD and ISC licences</string>
     <string name="about_android_libraries">Android libraries</string>
-    <string name="about_android_libraries_details">Kotlin, AndroidX, Jetpack Compose, Room, WorkManager, kotlinx · Apache License 2.0</string>
+    <string name="about_android_libraries_details">Kotlin, AndroidX, Jetpack Compose, Glance, Room, WorkManager, kotlinx · Apache License 2.0</string>
     <string name="about_unihan">Unihan database</string>
     <string name="about_unihan_details">JIS X 0213 kanji for Aozora Bunko texts · Unicode 18.0.0 · Unicode License v3 · © Unicode, Inc.</string>
     <string name="about_downloads">Downloaded content</string>
@@ -929,6 +929,25 @@
     <string name="playback_stop">Stop</string>
     <string name="settings_keep_playing">Keep playing with the screen off</string>
     <string name="settings_keep_playing_details">Read aloud and audiobooks go on when the screen turns off or you switch apps, with controls in a notification and on the lock screen. Off, they pause.</string>
+    <string name="settings_widget_hourly">Refresh the widget every hour</string>
+    <string name="settings_widget_hourly_details">The home-screen widget also updates once an hour, not only when you use Honmani. Only while a widget is placed.</string>
+    <string name="widget_label">Honmani</string>
+    <string name="widget_description">Continue your book, see the cards due and today\'s reading goal.</string>
+    <string name="widget_continue_reading">Continue reading</string>
+    <string name="widget_no_book">Open a book in Honmani to continue it from here.</string>
+    <string name="widget_percent_read">%1$d%% read</string>
+    <string name="widget_no_cards_due">No cards due</string>
+    <plurals name="widget_cards_due">
+        <item quantity="one">%1$d card due</item>
+        <item quantity="other">%1$d cards due</item>
+    </plurals>
+    <string name="widget_goal_progress">Today: %1$d of %2$d min</string>
+    <string name="widget_goal_met">Goal reached: %1$d min today</string>
+    <string name="widget_goal_off">No daily goal. Set one in Progress.</string>
+    <string name="widget_config_title">Refresh every hour?</string>
+    <string name="widget_config_text">The widget updates whenever you use Honmani. It can also update once an hour, so the cards due and today\'s goal stay current while you don\'t. You can change this in Settings → Reading.</string>
+    <string name="widget_config_hourly">Every hour</string>
+    <string name="widget_config_on_use">Only when I use Honmani</string>
     <string name="audiobook_notification_title">Audiobook</string>
     <string name="audiobook_making">Making audiobook: %1$s</string>
     <string name="audiobook_preparing">Preparing…</string>

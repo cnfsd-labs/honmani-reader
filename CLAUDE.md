@@ -58,6 +58,10 @@ public: never copy those notes, personal details or discussions into it.
   by default, an exception to no background work). `PlaybackService` (mediaPlayback foreground service,
   framework `MediaSession`, no media3) only shows and controls what the reader screen plays
   (`PlaybackHub`); leaving the book for the library or closing the app ends it. Off = pause on ON_STOP.
+- **Widget** (`widget/`, Glance): refreshed by `HonmaniWidget.refresh` on app use (leaving a book, app to the
+  background, review session done, goal changed). Hourly refresh is a user-chosen exception to no background
+  work: asked when the widget is placed (`WidgetConfigActivity`), Settings switch off by default, in `device`
+  prefs (widgets are per phone); the periodic work exists only while the switch is on and a widget is placed.
 - **Lookup:** tap-based, scan length 20, longest match first, except an entry the book's furigana
   contradicts ranks below those it agrees with; a match that ends inside the next word (もので in ものです, `cutsNextWord`) ranks below the shorter ones; text in kana ranks by how common a word is in kana (Jiten's ㋕) plus the Segmenter's inflection cost, then by dictionary order; a tap inside a ruby base scans from the base's start only
   when the best entry there covers the whole base with its furigana; own deinflection (`lookup/Deinflector`; an entry without word classes borrows those of the same

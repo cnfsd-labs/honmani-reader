@@ -29,6 +29,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import app.honmani.reader.widget.HonmaniWidget
 import app.honmani.reader.HonmaniApplication
 import app.honmani.reader.R
 import app.honmani.reader.data.stats.GoalProgress
@@ -107,6 +108,7 @@ internal fun GoalCard(goal: GoalProgress?) {
                     onChosen = { minutes ->
                         settings.setMinutes(minutes)
                         settings.setEnabled(true)
+                        HonmaniWidget.refresh(context)
                         open = false
                     },
                 )
@@ -114,6 +116,7 @@ internal fun GoalCard(goal: GoalProgress?) {
                     TextButton(
                         onClick = {
                             settings.setEnabled(false)
+                            HonmaniWidget.refresh(context)
                             open = false
                         },
                     ) { Text(stringResource(R.string.progress_goal_off)) }

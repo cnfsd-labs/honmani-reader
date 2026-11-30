@@ -16,6 +16,8 @@ class SearchRequests {
 
     private val ankiSettings = Channel<Unit>(Channel.CONFLATED)
 
+    private val books = Channel<Long>(Channel.CONFLATED)
+
     val received: Flow<Unit> = requests.receiveAsFlow()
 
     val reviewReceived: Flow<Unit> = reviews.receiveAsFlow()
@@ -23,12 +25,21 @@ class SearchRequests {
     /** "Open card settings" in the dialog about the reader's own note type (here or in the lookup window). */
     val ankiSettingsReceived: Flow<Unit> = ankiSettings.receiveAsFlow()
 
+    /** The home-screen widget's "Continue reading": the book (its id) to open in the reader. */
+    val bookReceived: Flow<Long> = books.receiveAsFlow()
+
     /** Takes [intent] if it asks for a search or a review; true if it did. */
     fun receive(intent: Intent?): Boolean {
         when (intent?.action) {
             ACTION_SEARCH -> requests.trySend(Unit)
             ACTION_REVIEW -> reviews.trySend(Unit)
             ACTION_ANKI_SETTINGS -> ankiSettings.trySend(Unit)
+            ACTION_OPEN_BOOK -> {
+                // Reopened from the recent apps: the book was opened already.
+                if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return true
+                val id = intent.getLongExtra(EXTRA_BOOK_ID, -1L)
+                if (id >= 0) books.trySend(id)
+            }
             else -> return false
         }
         return true
@@ -38,5 +49,7 @@ class SearchRequests {
         const val ACTION_SEARCH = "app.honmani.reader.action.SEARCH"
         const val ACTION_REVIEW = "app.honmani.reader.action.REVIEW"
         const val ACTION_ANKI_SETTINGS = "app.honmani.reader.action.ANKI_SETTINGS"
+        const val ACTION_OPEN_BOOK = "app.honmani.reader.action.OPEN_BOOK"
+        const val EXTRA_BOOK_ID = "app.honmani.reader.extra.BOOK_ID"
     }
 }

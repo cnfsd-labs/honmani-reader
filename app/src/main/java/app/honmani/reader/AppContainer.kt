@@ -84,6 +84,7 @@ import app.honmani.reader.data.settings.ReadAloudSettings
 import app.honmani.reader.data.settings.LibraryFolderView
 import app.honmani.reader.data.settings.SearchHistory
 import app.honmani.reader.data.settings.ReadingGoalSettings
+import app.honmani.reader.data.settings.WidgetSettings
 import app.honmani.reader.data.settings.ReadingTimeSettings
 import app.honmani.reader.data.settings.RefoldExportSettings
 import app.honmani.reader.data.settings.DaySettings
@@ -250,6 +251,7 @@ class AppContainer(context: Context) {
     val edgeTapsHint: EdgeTapsHint by lazy { EdgeTapsHint(devicePreferences) }
     val reviewSwipeHint: ReviewSwipeHint by lazy { ReviewSwipeHint(devicePreferences) }
     val searchHistory: SearchHistory by lazy { SearchHistory(devicePreferences) }
+    val widgetSettings: WidgetSettings by lazy { WidgetSettings(devicePreferences) }
     val libraryFolderView: LibraryFolderView by lazy { LibraryFolderView(devicePreferences) }
 
     /** Settings → Books and sync: the folder the library looks in for new books when it opens. */

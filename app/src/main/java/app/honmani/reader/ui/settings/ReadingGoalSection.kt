@@ -32,6 +32,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.honmani.reader.widget.HonmaniWidget
 import app.honmani.reader.HonmaniApplication
 import app.honmani.reader.R
 import app.honmani.reader.data.settings.ReadingGoalSettings
@@ -48,11 +49,17 @@ fun ReadingGoalSection() {
         headlineContent = { Text(stringResource(R.string.settings_daily_goal)) },
         supportingContent = { Text(stringResource(R.string.settings_daily_goal_details)) },
         trailingContent = { Switch(checked = enabled, onCheckedChange = null) },
-        modifier = Modifier.toggleable(enabled, role = Role.Switch, onValueChange = settings::setEnabled),
+        modifier = Modifier.toggleable(enabled, role = Role.Switch, onValueChange = {
+            settings.setEnabled(it)
+            HonmaniWidget.refresh(context)
+        }),
     )
     if (enabled) {
         Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-            GoalMinutesChips(selected = minutes, onChosen = settings::setMinutes)
+            GoalMinutesChips(selected = minutes, onChosen = {
+                settings.setMinutes(it)
+                HonmaniWidget.refresh(context)
+            })
         }
     }
 }

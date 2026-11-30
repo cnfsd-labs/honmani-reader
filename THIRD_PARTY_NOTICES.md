@@ -7,7 +7,7 @@ this file and shown in the app's About screen once it exists.
 
 | Component | License |
 |---|---|
-| AndroidX / Jetpack libraries (Compose, Room, Navigation, Lifecycle, Activity, Core, WebKit, WorkManager) | Apache-2.0 |
+| AndroidX / Jetpack libraries (Compose, Glance, Room, Navigation, Lifecycle, Activity, Core, WebKit, WorkManager) | Apache-2.0 |
 | Kotlin standard library, kotlinx.coroutines, kotlinx.serialization | Apache-2.0 |
 
 ## ッツ Ebook Reader (bundled as `assets/ttu/`)
