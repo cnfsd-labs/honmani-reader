@@ -59,6 +59,7 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -406,7 +407,14 @@ fun ReaderWebView(
                             is BridgeMessage.HighlightsRequest -> {
                                 webViewRef.highlightsBookId = message.bookId
                                 scope.launch {
-                                    val reply = currentHighlights(message.bookId) ?: return@launch
+                                    val reply = try {
+                                        currentHighlights(message.bookId)
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (e: Exception) {
+                                        Log.w("Honmani.reader", "Highlights for the page failed", e)
+                                        null
+                                    } ?: return@launch
                                     if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
                                         replyProxy.postMessage(reply)
                                     }
@@ -419,7 +427,15 @@ fun ReaderWebView(
                                     // A stale request needs no answer: the reset made the page forget it.
                                     // Otherwise null (no dictionary) still answers, with no marks, so the
                                     // page drops its pending entry.
-                                    val found = currentMarks(message.blocks.map { it.text }, message.mode, message.knownFurigana, message.unknownSentences, message.dueMarks, stale)
+                                    // A failure answers like null, so the page still drops its pending entry.
+                                    val found = try {
+                                        currentMarks(message.blocks.map { it.text }, message.mode, message.knownFurigana, message.unknownSentences, message.dueMarks, stale)
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (e: Exception) {
+                                        Log.w("Honmani.reader", "Marks for the page failed", e)
+                                        null
+                                    }
                                     if (stale()) return@launch
                                     val reply = marksReply(message, found.orEmpty(), currentHighlightColor.toHex())
                                     if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
