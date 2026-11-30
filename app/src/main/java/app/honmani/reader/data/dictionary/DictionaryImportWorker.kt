@@ -114,6 +114,9 @@ class DictionaryImportWorker(
         } catch (e: SQLException) {
             // Typically a full disk.
             return failure(ImportError.FAILED, e.message, FailureReason.ofStorage(e))
+        } catch (e: RuntimeException) {
+            // Anything else, e.g. a zip with malformed entry names: still report a failure.
+            return failure(ImportError.FAILED, e.message)
         } finally {
             cleanUp(ending, copy, partials) {
                 if (uri != null) {
