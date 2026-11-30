@@ -150,7 +150,7 @@ fun LookupPanel(
     onRemove: ((LookupGroup) -> Unit)? = null,
     /** Forgot (false) or Got it (true) for the tapped word due for review ([LookupPanelState.Results.due]); null offers none. */
     onReview: ((LookupGroup, Boolean) -> Unit)? = null,
-    /** "Don't count": takes back what this tap changed (see [ReaderViewModel.dontCount]); null when it changed nothing. */
+    /** "Don't save this lookup": takes back what this tap changed (see [ReaderViewModel.dontCount]); null when it changed nothing. */
     onDontCount: (() -> Unit)? = null,
     /** The highlight swatches (a selection's lookup, or a tap on a highlighted word); null shows none. */
     highlight: HighlightControls? = null,

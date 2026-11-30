@@ -7,7 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * What one lookup in the reader changed, to take back ("Don't count"): the saved word (created, or
+ * What one lookup in the reader changed, to take back ("Don't save this lookup"): the saved word (created, or
  * moved by the lookup), its word progress as it was, and the review card it lapsed. Each part is
  * null if the lookup left it alone.
  */

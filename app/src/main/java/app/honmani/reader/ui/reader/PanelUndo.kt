@@ -9,7 +9,7 @@ import androidx.compose.ui.platform.LocalResources
 import app.honmani.reader.R
 
 /**
- * Shows each change made from [viewModel]'s lookup panel ("Mark as learned", "Remove from Words", a review, "Don't count")
+ * Shows each change made from [viewModel]'s lookup panel ("Mark as learned", "Remove from Words", a review, "Don't save this lookup")
  * in [hostState] with an undo, as the word list does; the next waits until it is gone.
  */
 @Composable

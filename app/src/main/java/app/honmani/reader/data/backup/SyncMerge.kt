@@ -284,7 +284,7 @@ class SyncMerge(
         val here = dao.lookupEvents().groupingBy { it.lookedUpAt }.eachCount()
         val missing = ArrayList<LookupEventEntity>()
         for ((at, events) in file.lookupEvents.groupBy { it.lookedUpAt }) {
-            // A lookup taken back ("Don't count") at that moment stays uncounted.
+            // A lookup taken back ("Don't save this lookup") at that moment stays uncounted.
             if (markers.has(SyncKeys.LOOKUP_EVENT, SyncKeys.lookupEvent(at))) continue
             for (event in events.drop(here[at] ?: 0)) {
                 missing += LookupEventEntity(lookedUpAt = at, bookId = event.book?.let { idOf(it) })

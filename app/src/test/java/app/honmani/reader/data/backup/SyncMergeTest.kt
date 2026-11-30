@@ -408,7 +408,7 @@ class SyncMergeTest {
         assertEquals(2, b.db.backupDao().lookupEvents().size)
         assertNotNull(b.findWord())
 
-        // "Don't count" on a word the tap created, and on a second tap of a saved word.
+        // "Don't save this lookup" on a word the tap created, and on a second tap of a saved word.
         clock = 1_700
         val again = words.record(LookedUpWord("犬", "いぬ", "dog", "犬", "犬が", 0))!!
         settle(a, b)

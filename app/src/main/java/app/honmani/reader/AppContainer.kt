@@ -802,7 +802,7 @@ class AppContainer(context: Context) {
 
     private val wordProgressStore by lazy { WordProgressStore(File(appContext.filesDir, "word-progress.json")) }
 
-    /** Records the reader's lookups and takes them back ("Don't count"). */
+    /** Records the reader's lookups and takes them back ("Don't save this lookup"). */
     val lookupRecorder: LookupRecorder by lazy { LookupRecorder(wordRepository, reviewRepository, wordProgressStore) }
 
     /** Forgot / Got it for a due word in the lookup panel, as the review screen would ask it (its scope included). */

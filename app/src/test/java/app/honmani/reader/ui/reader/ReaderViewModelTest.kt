@@ -405,7 +405,7 @@ class ReaderViewModelTest {
         assertNull(model.panel.value)
         assertEquals(0, undone.size)
 
-        // "Don't count" before the lookup is saved takes it back once it is.
+        // "Don't save this lookup" before the lookup is saved takes it back once it is.
         repeat = false
         model.onTap(tap("食べました。"))
         model.dontCount()

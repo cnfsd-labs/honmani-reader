@@ -117,7 +117,7 @@ class ReaderViewModel(
     val booksDir: File = File("books"),
     /** Saves a lookup to the word list; returns what it changed, null if nothing. */
     private val recordLookup: suspend (LookedUpWord) -> LookupUndo? = { null },
-    /** Takes back what [recordLookup] changed ("Don't count"). */
+    /** Takes back what [recordLookup] changed ("Don't save this lookup"). */
     private val undoLookup: suspend (LookupUndo) -> Unit = {},
     /** The library book that ttu holds under an id. */
     private val findBook: suspend (ttuId: Long) -> ReadingBook? = { null },
@@ -213,14 +213,14 @@ class ReaderViewModel(
     private var discarded: TapLookup? = null
 
     /**
-     * The tap in the book whose panel offers "Don't count" ([dontCount]); null if none. Every tap
+     * The tap in the book whose panel offers "Don't save this lookup" ([dontCount]); null if none. Every tap
      * that counts offers it, also one that changed nothing (a repeat): it then only closes the panel.
      */
     val countedTap: StateFlow<TapLookup?> = _countedTap.asStateFlow()
 
     private fun addCounted(tap: TapLookup, lookup: CountedLookup) {
         if (tap == discarded) {
-            // "Don't count" came before the lookup was saved.
+            // "Don't save this lookup" came before the lookup was saved.
             viewModelScope.launch { takeBack(listOf(lookup)) }
             return
         }
@@ -230,14 +230,14 @@ class ReaderViewModel(
         counted = tap to earlier + lookup
     }
 
-    /** The reader meant to save the word [key] (star, Anki card, "+ Learn"): "Don't count" leaves it alone. */
+    /** The reader meant to save the word [key] (star, Anki card, "+ Learn"): "Don't save this lookup" leaves it alone. */
     private fun keep(key: String) {
         val (tap, items) = counted ?: return
         counted = tap to items.filter { it.undo.key != key }
     }
 
     /**
-     * "Don't count": takes back what the tap in the panel changed (a new word, a lost learned mark,
+     * "Don't save this lookup": takes back what the tap in the panel changed (a new word, a lost learned mark,
      * word progress, a lapsed card) and closes the panel. Earlier lookups of the word stay counted.
      * What was taken back goes to [changes], to be counted again by an undo.
      */
@@ -796,7 +796,7 @@ class ReaderViewModel(
         val tap = state.tap
         val recording = tapRecording?.takeIf { it.first == tap && it.second == key }?.third ?: return
         updateResults(tap) { it.copy(due = null) }
-        // A deliberate answer: "Don't count" leaves the word alone.
+        // A deliberate answer: "Don't save this lookup" leaves the word alone.
         keep(key)
         viewModelScope.launch {
             try {
@@ -1218,7 +1218,7 @@ sealed interface PanelChange {
         override val reading get() = deleted.word.reading
     }
 
-    /** "Don't count": the lookups taken back, in the order they were made; never empty. */
+    /** "Don't save this lookup": the lookups taken back, in the order they were made; never empty. */
     class NotCounted(val words: List<LookedUpWord>) : PanelChange {
         override val expression get() = words.last().expression
         override val reading get() = words.last().reading
