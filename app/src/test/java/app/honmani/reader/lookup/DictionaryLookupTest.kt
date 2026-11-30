@@ -420,6 +420,28 @@ class DictionaryLookupTest {
     }
 
     @Test
+    fun furiganaOverPartOfALongerWordAgreesWithIt() = runTest {
+        install(
+            "JMdict",
+            listOf("心", "こころ", "", 10, "heart"),
+            listOf("心", "しん", "", 10, "core"),
+            listOf("心持", "こころもち", "", 10, "feeling"),
+            listOf("心持ち", "こころもち", "", 10, "feeling"),
+            listOf("持", "じ", "", 10, "holding"),
+        )
+
+        // 心持は with こころ over 心 only: the furigana is the start of 心持's reading.
+        val heart = lookup.lookup("心持は", ruby = listOf(RubySpan(0, 1, "こころ")))
+        assertEquals("心持", heart.headwords().first())
+        assertEquals(2, heart.matchedLength)
+        assertTrue(heart.entries.first().matchesFurigana)
+        assertEquals("心", heart.entries.last().term.expression)
+        assertEquals("しん", heart.entries.last().term.reading)
+        // A tap on 持 scans from 持, as in Yomitan: 心持 starts before it.
+        assertEquals(listOf("持"), lookup.lookup("持は").headwords())
+    }
+
+    @Test
     fun disabledDictionariesAreSkipped() = runTest {
         val id = jmdict()
         database.dictionaryDao().setEnabled(id, false)
