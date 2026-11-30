@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 
@@ -80,6 +81,20 @@ class ReviewRepository(
         val all = dueCards(Int.MAX_VALUE)
         if (perDay == ReviewLimit.NO_LIMIT) return all
         return ReviewLimit.apply(all, { it.word.id }, perDay, dao.reviewedSince(ReviewRules.startOfDay(now(), zone(), startHour = startHour())))
+    }
+
+    /**
+     * How many cards a session on the review screen opens with ([ReviewSession.start] without a
+     * chip), counted without introducing anything: the due cards within [perDay], then, if
+     * [withNew], what is left of [newPerDay] after today's first reviews, at most the introduced
+     * new cards plus the Learning words that could still be introduced.
+     */
+    suspend fun sessionSize(perDay: Int, newPerDay: Int, withNew: Boolean): Int {
+        val due = dueCardsToday(perDay).size
+        if (!withNew) return due
+        val time = now()
+        val left = maxOf(newPerDay - newWordsToday(), 0)
+        return due + minOf(left, dao.observeNewCardCount(time).first() + dao.observeUnintroducedCount().first())
     }
 
     /** Cards introduced but never reviewed, oldest first. */

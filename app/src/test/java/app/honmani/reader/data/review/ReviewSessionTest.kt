@@ -141,6 +141,31 @@ class ReviewSessionTest {
         assertEquals(1, session(newPerDay = 10).remaining)
     }
 
+    /** The widget's count ([ReviewRepository.sessionSize]) is what the review screen opens with. */
+    @Test
+    fun sessionSizeMatchesTheSessionsQueue() = runTest {
+        dueWord("一")
+        dueWord("二")
+        dueWord("三")
+        repeat(4) { word("語$it", rank = it.toDouble()) }
+        reviews.introduce(word("入"))
+        suspend fun check(perDay: Int, newPerDay: Int, withNew: Boolean) {
+            val expected = reviews.sessionSize(perDay, newPerDay, withNew)
+            val session = ReviewSession(reviews, words, newPerDay, reviewsPerDay = perDay).also { it.start(withNew = withNew) }
+            assertEquals("perDay=$perDay newPerDay=$newPerDay withNew=$withNew", expected, session.remaining)
+        }
+        check(ReviewLimit.NO_LIMIT, 10, true)
+        check(ReviewLimit.NO_LIMIT, 3, true)
+        check(2, 3, true)
+        check(ReviewLimit.NO_LIMIT, 10, false)
+        assertEquals(3, reviews.sessionSize(ReviewLimit.NO_LIMIT, 0, true))
+        // After answering some cards today, both count what is left.
+        val session = ReviewSession(reviews, words, 2, reviewsPerDay = 2).also { it.start() }
+        while (session.current != null) session.answer(Grade.GOOD)
+        check(2, 2, true)
+        check(3, 4, true)
+    }
+
     @Test
     fun newCardsStopAtTheDailyLimitAcrossSessions() = runTest {
         repeat(5) { word("語$it", rank = it.toDouble()) }

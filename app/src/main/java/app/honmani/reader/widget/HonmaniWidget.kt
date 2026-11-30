@@ -46,6 +46,7 @@ import androidx.glance.text.TextStyle
 import app.honmani.reader.HonmaniApplication
 import app.honmani.reader.MainActivity
 import app.honmani.reader.R
+import app.honmani.reader.data.review.ReviewScope
 import app.honmani.reader.data.stats.ReadingGoal
 import app.honmani.reader.ui.search.SearchRequests
 import kotlinx.coroutines.Dispatchers
@@ -74,7 +75,9 @@ class HonmaniWidget : GlanceAppWidget() {
 
     companion object {
         val SMALL = DpSize(110.dp, 110.dp)
-        val LARGE = DpSize(250.dp, 180.dp)
+        // A 3x2 widget is about 250x180 dp on common launchers (less on some): the large layout
+        // fits from 2 rows, the small one stays for 1-row and narrow widgets.
+        val LARGE = DpSize(180.dp, 150.dp)
 
         /**
          * Brings every placed widget up to date (nothing to do when none is placed): after
@@ -95,7 +98,12 @@ class HonmaniWidget : GlanceAppWidget() {
         internal suspend fun load(context: Context): WidgetModel {
             val container = (context.applicationContext as HonmaniApplication).container
             val books = container.bookDao.observeAll().first()
-            val due = container.reviewRepository.dueToday(container.reviewSettings.reviewsPerDay.value).size
+            // The number the review screen opens with ("17 left"): due cards and today's new ones.
+            val due = container.reviewRepository.sessionSize(
+                container.reviewSettings.reviewsPerDay.value,
+                container.reviewSettings.newPerDay.value,
+                withNew = container.reviewScope.value != ReviewScope.DueOnly,
+            )
             val goal = container.readingGoalSettings.goalMinutes.first()?.let { minutes ->
                 ReadingGoal.progress(container.readingDao.observeAll().first(), container.dayClock.today(), minutes)
             }
