@@ -80,7 +80,9 @@ name itself, see below).
   computed from the book file (not its title or text), your reading position and percentage,
   the name of your phone model (as "Honmani (model)", also when sync uses a book server's login) and a random id Honmani made for this phone (so the server can
   tell your devices apart), and reads back the position saved by your other devices: when you
-  open a book, and once when you download a book from a book server. You can
+  open a book, and once when you download a book from a book server. After a failed sync, "Sync now"
+  (reader menu or Settings) sends the positions not sent yet; if none were waiting, the reader
+  reads the open book's position back again and Settings checks your login with the server. You can
   also turn this on from a book server's settings, with that server's address and login.
   For KOReader's sync servers Honmani keeps only an MD5 hash of your password, encrypted on
   your phone, as KOReader does. Calibre-Web Automated checks your Calibre-Web password
