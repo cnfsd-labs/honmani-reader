@@ -1,5 +1,8 @@
 package app.honmani.reader.ui.stats
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewModelScope
@@ -96,6 +99,8 @@ class StatisticsViewModel(
     private val coverage: (contentHash: String) -> Flow<BookCoverage?> = { flowOf(null) },
     /** The words of a book (by content hash) the reader does not know yet. */
     private val unknownWords: (contentHash: String) -> Flow<UnknownWords?> = { flowOf(null) },
+    /** The same, only those of the chapter ahead of the reading point. */
+    private val unknownWordsAhead: (contentHash: String) -> Flow<UnknownWords?> = { flowOf(null) },
     /** "Prepare a book": adds words of a book to review with its sentences; how many are in review. */
     private val prepareBook: suspend (contentHash: String, keys: List<String>) -> Int = { _, _ -> 0 },
     private val zone: () -> ZoneId = ZoneId::systemDefault,
@@ -277,6 +282,12 @@ class StatisticsViewModel(
     /** The words of the book with [contentHash] the reader does not know yet; null before they can be told. */
     fun unknownWords(contentHash: String): Flow<UnknownWords?> = unknownWords.invoke(contentHash)
 
+    /** Like [unknownWords], only the words of the chapter ahead of the reading point. */
+    fun unknownWordsAhead(contentHash: String): Flow<UnknownWords?> = unknownWordsAhead.invoke(contentHash)
+
+    /** Whether the list of unknown words shows the next chapter's, not the whole book's; kept while the screen lives. */
+    var unknownWordsOfChapter by mutableStateOf(false)
+
     /** Adds [keys], words of the book with [contentHash], to Learning and review; [done] gets how many are in review. */
     fun prepare(contentHash: String, keys: List<String>, done: (Int) -> Unit) {
         viewModelScope.launch { done(prepareBook(contentHash, keys)) }
@@ -298,6 +309,7 @@ class StatisticsViewModel(
                     grading = container.bookGrader.state,
                     coverage = container::bookCoverage,
                     unknownWords = container::unknownWords,
+                    unknownWordsAhead = container::unknownWordsAhead,
                     prepareBook = { hash, keys -> container.bookDao.findByHash(hash)?.let { container.prepareBook(it, keys) } ?: 0 },
                     startHour = { container.daySettings.startHour.value },
                     writeDocument = { uri, text -> writeTextDocument(application, uri, text) },

@@ -120,6 +120,7 @@ import app.honmani.reader.readaloud.ClipBook
 import app.honmani.reader.readaloud.MediaClipCutter
 import app.honmani.reader.readaloud.SentenceClips
 import app.honmani.reader.data.words.BookCoverage
+import app.honmani.reader.data.words.ChapterAhead
 import app.honmani.reader.data.words.UnknownWords
 import app.honmani.reader.data.words.ReadStretchStore
 import app.honmani.reader.data.words.ReadStretches
@@ -154,6 +155,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -868,6 +871,19 @@ class AppContainer(context: Context) {
     /** The graded book's words the reader neither knows nor is learning, most used first (see [UnknownWords]). */
     fun unknownWords(contentHash: String): Flow<UnknownWords?> =
         bookWordsFlow(contentHash) { words, knowledge -> UnknownWords.of(words, knowledge) }
+
+    /**
+     * Like [unknownWords], only the words of the chapter ahead of the reading point (see
+     * [ChapterAhead]); "Learn" then takes their sentences from it too, as [prepareBook] looks from
+     * the reading point on.
+     */
+    fun unknownWordsAhead(contentHash: String): Flow<UnknownWords?> = flow {
+        val range = bookDao.findByHash(contentHash)?.let { book ->
+            val lengths = withContext(Dispatchers.IO) { bookTexts(book)?.map { it.text.length }?.toList() }
+            ChapterAhead.of(lengths.orEmpty(), Relevance.step(book.progress))
+        } ?: (0..BookWords.POSITIONS)
+        emitAll(bookWordsFlow(contentHash) { words, knowledge -> UnknownWords.of(words, knowledge, range = range) })
+    }
 
     private fun <T : Any> bookWordsFlow(
         contentHash: String,

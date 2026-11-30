@@ -22,6 +22,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -54,12 +57,16 @@ private const val PREPARE_TOP = 20
  * The words of a book the reader does not know yet, the most used first (at most
  * [UnknownWords.LIMIT]), to choose from before reading it. A tap on a word ticks it, the
  * magnifier beside it takes a look in the dictionary without making it a word being learned.
+ * "Next chapter" narrows the list to the chapter ahead of the reading point.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun UnknownWordsSheet(contentHash: String, viewModel: StatisticsViewModel, onDismiss: () -> Unit) {
     val context = LocalContext.current
-    val flow = remember(contentHash) { viewModel.unknownWords(contentHash) }
+    val ofChapter = viewModel.unknownWordsOfChapter
+    val flow = remember(contentHash, ofChapter) {
+        if (ofChapter) viewModel.unknownWordsAhead(contentHash) else viewModel.unknownWords(contentHash)
+    }
     val unknown: UnknownWords? by flow.collectAsStateWithLifecycle(null)
     // Words ticked to learn before reading ("Prepare"), most used first like the list.
     val chosen = remember(contentHash) { mutableStateListOf<String>() }
@@ -71,6 +78,11 @@ fun UnknownWordsSheet(contentHash: String, viewModel: StatisticsViewModel, onDis
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.padding(horizontal = 24.dp),
             )
+            RangePicker(ofChapter) { chapter ->
+                // Ticks of the other list would be learned unseen.
+                chosen.clear()
+                viewModel.unknownWordsOfChapter = chapter
+            }
             val found = unknown
             when {
                 found == null -> CircularProgressIndicator(
@@ -79,7 +91,7 @@ fun UnknownWordsSheet(contentHash: String, viewModel: StatisticsViewModel, onDis
                         .padding(32.dp),
                 )
                 found.words.isEmpty() -> Text(
-                    text = stringResource(R.string.book_coverage_all),
+                    text = stringResource(if (ofChapter) R.string.unknown_words_chapter_none else R.string.book_coverage_all),
                     style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(32.dp),
@@ -92,10 +104,17 @@ fun UnknownWordsSheet(contentHash: String, viewModel: StatisticsViewModel, onDis
                             .padding(start = 24.dp, end = 16.dp),
                     ) {
                         Text(
-                            text = if (found.total > found.words.size) {
-                                stringResource(R.string.unknown_words_capped, number(found.words.size.toLong()), number(found.total.toLong()))
-                            } else {
-                                pluralStringResource(R.plurals.unknown_words_all, found.total, number(found.total.toLong()))
+                            text = when {
+                                found.total > found.words.size -> stringResource(
+                                    if (ofChapter) R.string.unknown_words_chapter_capped else R.string.unknown_words_capped,
+                                    number(found.words.size.toLong()),
+                                    number(found.total.toLong()),
+                                )
+                                else -> pluralStringResource(
+                                    if (ofChapter) R.plurals.unknown_words_chapter_all else R.plurals.unknown_words_all,
+                                    found.total,
+                                    number(found.total.toLong()),
+                                )
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -169,6 +188,29 @@ fun UnknownWordsSheet(contentHash: String, viewModel: StatisticsViewModel, onDis
                     }
                 }
             }
+        }
+    }
+}
+
+/** "Whole book" or "Next chapter" (from the reading point, see `ChapterAhead`). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun RangePicker(ofChapter: Boolean, onPick: (Boolean) -> Unit) {
+    SingleChoiceSegmentedButtonRow(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp, vertical = 8.dp),
+    ) {
+        listOf(false, true).forEachIndexed { index, chapter ->
+            SegmentedButton(
+                selected = chapter == ofChapter,
+                onClick = { onPick(chapter) },
+                shape = SegmentedButtonDefaults.itemShape(index, 2),
+                icon = {},
+                label = {
+                    Text(stringResource(if (chapter) R.string.unknown_words_next_chapter else R.string.unknown_words_whole_book))
+                },
+            )
         }
     }
 }

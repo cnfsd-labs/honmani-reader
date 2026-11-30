@@ -38,8 +38,8 @@ conjugated: 食べさせられなかった leads straight to 食べる.
   Settings → Reading can hide the pitch accent (dictionaries stay installed) and resize the panel's text
 - "N× in this book" under a word in a graded book: how often the book uses it (all its forms); a tap
   searches the book for it (Settings → Reading can hide it)
-- Marks in the book on words you are learning or have not met yet, and a list of the words a book holds
-  that you don't know; "Ignore word" sets aside names and wrongly split words (no mark, no card, not
+- Marks in the book on words you are learning or have not met yet, and a list of the words a book (or the
+  chapter ahead) holds that you don't know; "Ignore word" sets aside names and wrongly split words (no mark, no card, not
   counted), with a list in Words to undo it
 - Every tapped word is saved with its sentence, except grammar words such as の or です ("Don't save this lookup" in the panel takes it back, with Undo; a long press
   to select text saves nothing); send words to Anki

@@ -2,6 +2,9 @@ package app.honmani.reader.data.review
 
 import app.honmani.reader.data.difficulty.BookWords
 import app.honmani.reader.data.difficulty.Token
+import app.honmani.reader.data.words.ChapterAhead
+import app.honmani.reader.data.words.UnknownWords
+import app.honmani.reader.data.words.WordKnowledge
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -81,5 +84,19 @@ class RelevanceTest {
         assertEquals(BookSentences.MAX_LENGTH, found.text.length)
         assertEquals("猫", found.surface)
         assertTrue(found.start in 90..110)
+    }
+
+    @Test
+    fun learningFromTheChapterAheadTakesItsSentences() {
+        val chapters = listOf("猫が鳴いた。", "猫を見た。鳥も見た。", "猫と鳥。")
+        val length = chapters.sumOf { it.length }
+        fun step(offset: Int) = offset * BookWords.POSITIONS / length
+        val words = words("猫" to intArrayOf(step(0), step(6), step(16)), "鳥" to intArrayOf(step(11), step(18)))
+        // Near the end of chapter one: the short chapters after it are ahead too, not the use before.
+        val range = ChapterAhead.of(chapters.map { it.length }, step(3))
+        val listed = UnknownWords.of(words, WordKnowledge.EMPTY, range = range)
+        val found = BookSentences.find(chapters, words, listed.words.map { it.key }, step = range.first, segment = characters)
+        assertEquals("猫を見た。", found["猫"]?.text)
+        assertEquals("鳥も見た。", found["鳥"]?.text)
     }
 }

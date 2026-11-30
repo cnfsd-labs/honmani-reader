@@ -34,29 +34,67 @@ data class UnknownWord(val key: String, val uses: Int)
 /**
  * The words of a book that are neither known nor in Learning (as [BookCoverage.newWords] counts
  * them): the [words] used most often first (at most [LIMIT]), and how many there are in all
- * ([total]).
+ * ([total]). With a [range] (of [BookWords.POSITIONS] steps, such as [ChapterAhead]) only the
+ * words used there, counted by their uses there.
  */
 data class UnknownWords(val words: List<UnknownWord>, val total: Int) {
     companion object {
         /** A list this long is read before a book; more only slows the sheet down. */
         const val LIMIT = 200
 
-        fun of(words: BookWords, knowledge: WordKnowledge, limit: Int = LIMIT): UnknownWords {
+        fun of(words: BookWords, knowledge: WordKnowledge, limit: Int = LIMIT, range: IntRange? = null): UnknownWords {
             val unknown = ArrayList<Int>()
+            val uses = IntArray(words.size)
             for (i in 0 until words.size) {
                 val key = words.keys[i]
-                if (!knowledge.isKnown(key) && !knowledge.isLearning(key) && !knowledge.isIgnored(key)) unknown += i
+                if (knowledge.isKnown(key) || knowledge.isLearning(key) || knowledge.isIgnored(key)) continue
+                val positions = words.positions[i]
+                uses[i] = if (range == null) {
+                    positions.size
+                } else {
+                    BookWords.countUpTo(positions, range.last) - BookWords.countUpTo(positions, range.first - 1)
+                }
+                if (uses[i] > 0) unknown += i
             }
             // Most used first; of equally used words the more common one (a lower rank) first.
             val top = unknown
                 .sortedWith(
-                    compareByDescending<Int> { words.positions[it].size }
+                    compareByDescending<Int> { uses[it] }
                         .thenBy { words.ranks[it] }
                         .thenBy { words.keys[it] },
                 )
                 .take(limit)
-                .map { UnknownWord(words.keys[it], words.positions[it].size) }
+                .map { UnknownWord(words.keys[it], uses[it]) }
             return UnknownWords(top, unknown.size)
         }
+    }
+}
+
+/**
+ * The part of a book a reader reads next, for "Next chapter" in the list of unknown words: from
+ * the reading point to the end of its chapter (a document of an EPUB; a TXT is one), as a range of
+ * [BookWords.POSITIONS] steps. When less than [MIN_CHARACTERS] of that chapter is left (its last
+ * page, or a title page), the chapters after it are added until that much is ahead.
+ */
+object ChapterAhead {
+    /** About three pages. */
+    const val MIN_CHARACTERS = 2_000
+
+    /**
+     * [lengths]: the chapters' lengths as the grader counts them (`Difficulty.measure`, whose
+     * word positions are shares of their sum); [step]: the reading point.
+     */
+    fun of(lengths: List<Int>, step: Int): IntRange {
+        val total = lengths.sumOf { it.toLong() }
+        if (total == 0L) return step..BookWords.POSITIONS
+        val at = step.toLong() * total / BookWords.POSITIONS
+        var end = 0L
+        var next = 0
+        // The chapter the reading point is in.
+        while (next < lengths.size && end <= at) end += lengths[next++]
+        while (end - at < MIN_CHARACTERS && next < lengths.size) end += lengths[next++]
+        // The step of the chapter's last character, rounded down like the word positions.
+        val last = if (end >= total) BookWords.POSITIONS else ((end - 1) * BookWords.POSITIONS / total).toInt()
+        return step..maxOf(step, last)
     }
 }

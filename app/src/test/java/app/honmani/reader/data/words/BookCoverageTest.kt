@@ -81,4 +81,15 @@ class BookCoverageTest {
         assertEquals(BookCoverage(0.75f, newWords = 1), BookCoverage.of(book, state))
         assertEquals(UnknownWords(listOf(UnknownWord("鼬", 1)), 1), UnknownWords.of(book, state))
     }
+
+    @Test
+    fun aRangeListsOnlyTheWordsUsedThere_byTheirUsesThere() {
+        // 猫 is used at steps 0, 100, ... 500; 行く and 鼬 only at 0.
+        assertEquals(UnknownWords(listOf(UnknownWord("猫", 3)), 1), UnknownWords.of(book, WordKnowledge.EMPTY, range = 100..300))
+        assertEquals(
+            UnknownWords(listOf(UnknownWord("行く", 3), UnknownWord("猫", 1), UnknownWord("鼬", 1)), 3),
+            UnknownWords.of(book, WordKnowledge.EMPTY, range = 0..50),
+        )
+        assertEquals(UnknownWords(emptyList(), 0), UnknownWords.of(book, WordKnowledge.EMPTY, range = 600..BookWords.POSITIONS))
+    }
 }
