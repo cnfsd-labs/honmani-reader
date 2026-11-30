@@ -25,7 +25,7 @@
  * The reader's top bar keeps the table of contents, "Return to bookmark", "Jump" and the image
  * gallery; ttu's flag, custom point, fullscreen, statistics, book manager and bug report entries
  * are hidden (Honmani has its own library, statistics and reading position). Its Settings entry
- * opens the app's screen instead of ttu's page: { type: 'reader.settings' }.
+ * opens the app's screen instead of ttu's page: { type: 'reader.settings' }, and closes the bar.
  */
 (() => {
   'use strict';
@@ -186,6 +186,9 @@
       if (!target || !window.location.pathname.startsWith('/b')) return;
       event.preventDefault();
       event.stopImmediatePropagation();
+      // ttu never sees the tap, so close its dropdown and bar as a click outside them does:
+      // otherwise both are still open when the app's settings close.
+      document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }));
       post({ type: 'reader.settings' });
     },
     true,

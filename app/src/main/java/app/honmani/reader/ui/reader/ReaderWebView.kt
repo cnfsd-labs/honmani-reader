@@ -680,10 +680,17 @@ private fun turnPage(view: WebView, next: Boolean) {
     view.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
 }
 
-/** Back closes ttu's table of contents when it is open (`reader-menu.js`), else see [goBack]. */
+/** Back closes ttu's table of contents or reader bar when one is open (`reader-menu.js`), else see [goBack]. */
 private fun backOrCloseContents(view: WebView, onContentsClosed: () -> Unit) {
-    view.evaluateJavascript("window.honmaniReaderMenu ? honmaniReaderMenu.closeContents() : false;") { closed ->
-        if (closed == "true") onContentsClosed() else if (view.isAttachedToWindow) goBack(view)
+    // The table of contents first, then ttu's reader bar (and its dropdown), then the book.
+    val script = "window.honmaniReaderMenu ? (honmaniReaderMenu.closeContents() ? 'contents' : " +
+        "honmaniReaderMenu.closeBar() ? 'bar' : '') : '';"
+    view.evaluateJavascript(script) { closed ->
+        when (closed) {
+            "\"contents\"" -> onContentsClosed()
+            "\"bar\"" -> Unit
+            else -> if (view.isAttachedToWindow) goBack(view)
+        }
     }
 }
 

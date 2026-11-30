@@ -30,6 +30,9 @@
  *   honmaniReaderMenu.closeContents()
  *     Closes ttu's table of contents if it is open (however it was opened) and returns true,
  *     else false: the app's Back button asks this before it leaves the book.
+ *   honmaniReaderMenu.closeBar()
+ *     Closes ttu's reader bar (and its More dropdown) if it is shown and returns true, else
+ *     false: the app's Back button asks this after closeContents, before it leaves the book.
  *   honmaniReaderMenu.isMenuSwipe(dx, dy, height)
  *     True for a move of (dx, dy) CSS px, in a viewport `height` px high, that opens the menu.
  */
@@ -178,6 +181,13 @@
     return true;
   }
 
+  function closeBar() {
+    if (!document.querySelector(READER_BAR)) return false;
+    // ttu closes its bar and dropdown on a click outside them.
+    document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    return true;
+  }
+
   const SETTINGS_ENTRY = '[title="Go to Reader Settings"]';
   const MENU_ENTRY_ATTRIBUTE = 'data-honmani-reader-menu';
   const MENU_ENTRY = `[${MENU_ENTRY_ATTRIBUTE}]`;
@@ -251,5 +261,5 @@
   window.addEventListener('click', openFromEntry, true);
   window.addEventListener('keyup', openFromEntry, true);
 
-  window.honmaniReaderMenu = Object.freeze({ openContents, closeContents, isMenuSwipe });
+  window.honmaniReaderMenu = Object.freeze({ openContents, closeContents, closeBar, isMenuSwipe });
 })();

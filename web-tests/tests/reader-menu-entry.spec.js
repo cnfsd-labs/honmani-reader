@@ -101,4 +101,26 @@ test('the Settings entry still posts reader.settings', async ({ page }) => {
   await page.locator(`${BAR} div.sm\\:hidden [title="Go to Reader Settings"]`).click();
   await expect.poll(() => page.evaluate(() => window.__messages.filter((m) => m.type === 'reader.settings').length)).toBe(1);
   expect(await menuMessages(page)).toBe(0);
+  // The bar and its dropdown close, so they are not still open when the app's settings close.
+  await expect(page.locator(BAR)).toHaveCount(0);
+  expect(new URL(page.url()).pathname).toBe('/b');
+});
+
+test('closeBar closes the bar and its dropdown and reports whether it did (the app\'s Back asks it)', async ({ page }) => {
+  await openBook(page, { viewMode: 'paginated', writingMode: 'vertical-rl' });
+  const close = () => page.evaluate(() => window.honmaniReaderMenu.closeBar());
+  expect(await close()).toBe(false);
+
+  await showBar(page);
+  expect(await close()).toBe(true);
+  await expect(page.locator(BAR)).toHaveCount(0);
+
+  await showBar(page);
+  await page.locator(`${BAR} div.sm\\:hidden [data-popover] .cursor-pointer`).first().click();
+  await expect(page.locator(`${BAR} div.sm\\:hidden ${ENTRY}`)).toHaveCount(1);
+  expect(await close()).toBe(true);
+  await expect(page.locator(BAR)).toHaveCount(0);
+  await expect(page.locator(ENTRY)).toHaveCount(0);
+  expect(new URL(page.url()).pathname).toBe('/b');
+  expect(await close()).toBe(false);
 });
