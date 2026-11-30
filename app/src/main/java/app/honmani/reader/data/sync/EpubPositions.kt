@@ -116,6 +116,8 @@ class EpubPositions private constructor(
         ZipFile(file).use { zip -> zip.text(spine[index]) }?.let { bodyOf(Xhtml.parse(it)) }
     } catch (_: IOException) {
         null
+    } catch (_: IllegalArgumentException) {
+        null
     }
 
     /** "/body/div[1]/p[7]/text()[1]" from [body] down to [node]. */
