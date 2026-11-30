@@ -21,16 +21,16 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -44,9 +44,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -56,7 +58,7 @@ import app.honmani.reader.data.library.FolderResult
 
 /**
  * The folders as a row of chips above the toolbar (scrolling when there are many): All, then each
- * folder with its books, then "New folder"; the chosen folder has a menu to rename or delete it.
+ * folder with its books, then "New folder"; the chosen folder shows rename and delete buttons.
  */
 @Composable
 internal fun FolderBar(
@@ -103,7 +105,13 @@ internal fun FolderBar(
             }
             item(key = "new") {
                 AssistChip(
-                    colors = AssistChipDefaults.assistChipColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                    // Tonal, unlike the folders, so it reads as an action.
+                    colors = AssistChipDefaults.assistChipColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        labelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        leadingIconContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    ),
+                    border = null,
                     onClick = onNew,
                     label = { Text(stringResource(R.string.folder_new_title), maxLines = 1) },
                     leadingIcon = {
@@ -112,31 +120,14 @@ internal fun FolderBar(
                 )
             }
         }
+        // The chosen folder's actions stay visible (not behind a menu), so deleting one is easy to find.
         val current = folders.firstOrNull { it.id == chosen }
         if (current != null) {
-            var open by remember { mutableStateOf(false) }
-            Box {
-                IconButton(onClick = { open = true }) {
-                    Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.folder_options))
-                }
-                DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.folder_rename)) },
-                        leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
-                        onClick = {
-                            open = false
-                            onRename(current)
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.folder_delete)) },
-                        leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
-                        onClick = {
-                            open = false
-                            onDelete(current)
-                        },
-                    )
-                }
+            IconButton(onClick = { onRename(current) }) {
+                Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.folder_rename))
+            }
+            IconButton(onClick = { onDelete(current) }) {
+                Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.folder_delete))
             }
         }
     }
@@ -216,9 +207,7 @@ internal fun FolderNameDialog(
             )
         },
         confirmButton = {
-            TextButton(
-                onClick = save,
-            ) { Text(confirm) }
+            Button(onClick = save) { Text(confirm) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
@@ -261,9 +250,12 @@ internal fun FolderPickerDialog(
                 for (folder in folders) {
                     FolderChoice(folder.name, chosen == folder.id) { onPick(folder.id) }
                 }
-                TextButton(onClick = onNew) {
-                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Text(stringResource(R.string.book_folder_new), modifier = Modifier.padding(start = 8.dp))
+                FilledTonalButton(
+                    onClick = onNew,
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 56.dp),
+                ) {
+                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+                    Text(stringResource(R.string.book_folder_new), modifier = Modifier.padding(start = ButtonDefaults.IconSpacing))
                 }
             }
         },
@@ -279,13 +271,20 @@ private fun FolderChoice(label: String, selected: Boolean, onClick: () -> Unit) 
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp)
+            .heightIn(min = 52.dp)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
     ) {
         // A check at the chosen one, room for it at the others.
         Box(modifier = Modifier.size(24.dp)) {
             if (selected) Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
         }
-        Text(text = label, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(vertical = 8.dp))
+        Text(
+            text = label,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+            color = if (selected) MaterialTheme.colorScheme.primary else Color.Unspecified,
+            fontWeight = if (selected) FontWeight.SemiBold else null,
+            modifier = Modifier.padding(vertical = 8.dp),
+        )
     }
 }
