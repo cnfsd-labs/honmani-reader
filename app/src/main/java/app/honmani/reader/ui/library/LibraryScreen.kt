@@ -591,7 +591,12 @@ private fun LibraryContent(
                         )
                     } else if (foldersShown) {
                         uiState.folders.firstOrNull { it.id == uiState.folderId }?.let { folder ->
-                            ActiveFolderChip(folder.name) { onSelectFolder(null) }
+                            ActiveFolderChip(
+                                name = folder.name,
+                                onClear = { onSelectFolder(null) },
+                                onRename = { renamingFolder = folder },
+                                onDelete = { deletingFolder = folder },
+                            )
                         }
                     }
                     if (selecting) {

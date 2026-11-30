@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -135,11 +136,15 @@ internal fun FolderBar(
 
 /**
  * The chosen folder as one small chip while the folder row is closed, so a filter is never
- * invisible; the cross shows all books again.
+ * invisible; the cross shows all books again. Rename and delete sit beside it, as in [FolderBar],
+ * where someone looking at the folder would look for them.
  */
 @Composable
-internal fun ActiveFolderChip(name: String, onClear: () -> Unit) {
-    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp)) {
+internal fun ActiveFolderChip(name: String, onClear: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().padding(start = 8.dp, top = 2.dp, bottom = 2.dp),
+    ) {
         FilterChip(
             colors = FilterChipDefaults.filterChipColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
             selected = true,
@@ -157,7 +162,15 @@ internal fun ActiveFolderChip(name: String, onClear: () -> Unit) {
                     modifier = Modifier.size(FilterChipDefaults.IconSize),
                 )
             },
+            modifier = Modifier.weight(1f, fill = false),
         )
+        Spacer(Modifier.weight(1f))
+        IconButton(onClick = onRename) {
+            Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.folder_rename))
+        }
+        IconButton(onClick = onDelete) {
+            Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.folder_delete))
+        }
     }
 }
 
