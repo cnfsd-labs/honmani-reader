@@ -131,6 +131,19 @@ class AppearanceSettingsTest {
     }
 
     @Test
+    fun bookCountIsShownUntilSwitchedOff_andReloadReadsARestoredValue() {
+        val settings = AppearanceSettings(preferences(), device())
+        assertEquals(true, settings.showBookCount.value)
+
+        settings.setShowBookCount(false)
+
+        assertEquals(false, AppearanceSettings(preferences(), device()).showBookCount.value)
+        preferences().edit().putBoolean(AppearanceSettings.KEY_SHOW_BOOK_COUNT, true).apply()
+        settings.reload()
+        assertEquals(true, settings.showBookCount.value)
+    }
+
+    @Test
     fun theLookupTextIsTheUsualSizeByDefault_andAChoiceIsRemembered() {
         val settings = AppearanceSettings(preferences(), device())
         assertEquals(100, settings.lookupTextPercent.value)

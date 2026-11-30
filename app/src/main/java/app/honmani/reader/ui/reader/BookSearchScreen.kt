@@ -73,12 +73,14 @@ fun BookSearchScreen(
     loadText: suspend () -> BookText?,
     onOpenHit: (hit: SearchHit, total: Int) -> Unit,
     onClose: () -> Unit,
+    /** The search to start with (a word from the lookup panel); empty for a blank field. */
+    initialQuery: String = "",
 ) {
     BackHandler(onBack = onClose)
     val loaded by produceState<Loaded>(Loaded.Loading, loadText) {
         value = loadText()?.let { Loaded.Ready(it) } ?: Loaded.Unavailable
     }
-    var query by rememberSaveable { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf(initialQuery) }
     var results by remember { mutableStateOf<SearchResults?>(null) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }

@@ -39,12 +39,14 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -254,8 +256,24 @@ internal fun LookupGroupItem(
             brief && hidden -> DetailLink(stringResource(R.string.lookup_show_more)) { onDetail(Detail.FULL) }
             detail == Detail.FULL -> DetailLink(stringResource(R.string.lookup_show_less)) { onDetail(Detail.BRIEF) }
         }
+        BookCountRow(group.expression)
         ExamplesRow(group.expression, group.reading, onLookupWord)
     }
+}
+
+/**
+ * "N× in this book": how often the word occurs in the open book ([LocalBookOccurrences]); a tap
+ * opens the in-book search for it. Comes when counted; nothing for 0, an ungraded book or no book.
+ */
+@Composable
+private fun BookCountRow(expression: String) {
+    val occurrences = LocalBookOccurrences.current ?: return
+    val count by produceState<Int?>(null, occurrences, expression) { value = occurrences.count(expression) }
+    val uses = count?.takeIf { it > 0 } ?: return
+    DetailLink(
+        text = pluralStringResource(R.plurals.lookup_book_count, uses, uses),
+        clickLabel = stringResource(R.string.lookup_book_count_search),
+    ) { occurrences.onSearch(expression) }
 }
 
 /**
@@ -354,10 +372,10 @@ private fun LearnButton(saved: Boolean, onLearn: () -> Unit, onRemove: (() -> Un
 }
 
 @Composable
-private fun DetailLink(text: String, onClick: () -> Unit) {
+private fun DetailLink(text: String, clickLabel: String = text, onClick: () -> Unit) {
     Box(
         modifier = Modifier
-            .clickable(onClickLabel = text, role = Role.Button, onClick = onClick)
+            .clickable(onClickLabel = clickLabel, role = Role.Button, onClick = onClick)
             .heightIn(min = 48.dp),
         contentAlignment = Alignment.CenterStart,
     ) {

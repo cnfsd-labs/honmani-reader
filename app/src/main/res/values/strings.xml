@@ -97,6 +97,11 @@
     <string name="examples_delete_message">The downloaded file (%1$s) is removed from this phone. You can download it again.</string>
     <string name="examples_keep">Keep file</string>
     <string name="lookup_examples">Examples (%1$d)</string>
+    <plurals name="lookup_book_count">
+        <item quantity="one">%1$d× in this book</item>
+        <item quantity="other">%1$d× in this book</item>
+    </plurals>
+    <string name="lookup_book_count_search">Search the book for this word</string>
     <string name="lookup_examples_expanded">Expanded</string>
     <string name="lookup_examples_collapsed">Collapsed</string>
     <string name="settings_lookup_text_size">Lookup text size: %1$d%%</string>
@@ -105,6 +110,8 @@
     <string name="settings_lookup_text_size_details">Scales the text in the lookup panel; 100% is the usual size</string>
     <string name="settings_show_pitch">Show pitch accent</string>
     <string name="settings_show_pitch_details">Pitch accent over the reading. Anki cards get it either way.</string>
+    <string name="settings_show_book_count">Show uses in this book</string>
+    <string name="settings_show_book_count_details">How often the word occurs in the open book, with all its forms; a tap searches the book. Once the book is graded.</string>
     <string name="settings_previous_sentence_details">Shows the sentence before the tapped one, dimmed, in the lookup panel</string>
     <string name="settings_animations">Animations</string>
     <string name="settings_animations_details">Screens fade, panels slide and cards move. The book page never animates.</string>

@@ -356,6 +356,7 @@ private fun SettingsContent(
                     }
                     item { LookupTextSizeSection() }
                     item { LookupPitchSection() }
+                    item { LookupBookCountSection() }
                     item { examples() }
                     item {
                         ListItem(

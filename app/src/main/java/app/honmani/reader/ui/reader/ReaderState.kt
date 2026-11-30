@@ -37,6 +37,9 @@ internal class ReaderOverlays(bookmarkDraft: MutableState<BookmarkDraft?>) {
     /** The search in the open book, from the reader's bottom menu. */
     var searchShown by mutableStateOf(false)
 
+    /** What the search starts with: empty from the menu, the word from the panel's "N× in this book". */
+    var searchQuery by mutableStateOf("")
+
     /** The open book's bookmark list, and a bookmark being named. */
     var bookmarksShown by mutableStateOf(false)
     var bookmarkDraft by bookmarkDraft

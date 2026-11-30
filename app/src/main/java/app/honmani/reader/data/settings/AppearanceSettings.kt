@@ -147,6 +147,14 @@ class AppearanceSettings(
      */
     val showPitch: StateFlow<Boolean> = _showPitch.asStateFlow()
 
+    private val _showBookCount = MutableStateFlow(preferences.getBoolean(KEY_SHOW_BOOK_COUNT, true))
+
+    /**
+     * Whether the lookup panel shows how often a word occurs in the open book ("N× in this book",
+     * on by default; only for graded books).
+     */
+    val showBookCount: StateFlow<Boolean> = _showBookCount.asStateFlow()
+
     private val _lookupTextPercent = MutableStateFlow(readLookupTextPercent())
 
     /** The size of the lookup panel's text in percent of the usual ([LOOKUP_TEXT_MIN]..[LOOKUP_TEXT_MAX]); 100 by default. */
@@ -250,6 +258,11 @@ class AppearanceSettings(
         preferences.edit().putBoolean(KEY_SHOW_PITCH, show).apply()
     }
 
+    fun setShowBookCount(show: Boolean) {
+        _showBookCount.value = show
+        preferences.edit().putBoolean(KEY_SHOW_BOOK_COUNT, show).apply()
+    }
+
     /** Stores the lookup text size, snapped to a step of [LOOKUP_TEXT_STEP] within the range. */
     fun setLookupTextPercent(percent: Int) {
         val snapped = snapLookupTextPercent(percent)
@@ -272,6 +285,7 @@ class AppearanceSettings(
     fun reload() {
         _lookupTextPercent.value = readLookupTextPercent()
         _showPitch.value = preferences.getBoolean(KEY_SHOW_PITCH, true)
+        _showBookCount.value = preferences.getBoolean(KEY_SHOW_BOOK_COUNT, true)
         _accent.value = Accent.fromName(preferences.getString(KEY_ACCENT, null))
         _randomAccent.value = AccentRandom.fromName(preferences.getString(KEY_ACCENT_RANDOM, null))
         _customHue.value = storedCustomHue()
@@ -295,6 +309,7 @@ class AppearanceSettings(
         const val KEY_SHOW_WORD_FREQUENCY = "show_word_frequency"
         const val KEY_SHOW_EXAMPLES = "show_examples"
         const val KEY_SHOW_PITCH = "show_pitch_accent"
+        const val KEY_SHOW_BOOK_COUNT = "show_book_count"
         const val KEY_LOOKUP_TEXT_PERCENT = "lookup_text_percent"
         const val KEY_SOUNDS = "ui_sounds"
         const val KEY_ANIMATIONS = "ui_animations"

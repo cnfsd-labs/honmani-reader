@@ -38,6 +38,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -142,6 +143,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
     // Reading time counts while a book is on screen and the app is in front.
     val tracker = remember { container.readingTracker }
     val showPreviousSentence by container.appearanceSettings.showPreviousSentence.collectAsStateWithLifecycle()
+    val showBookCount by container.appearanceSettings.showBookCount.collectAsStateWithLifecycle()
     val sentenceEnds by container.ankiSettings.sentenceEnds.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val audio = rememberReaderAudio(container, tracker, scope)
@@ -557,51 +559,67 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
                 }
                 // Composed after the WebView, so back closes the panel first.
                 BackHandler { if (!viewModel.back()) viewModel.dismiss() }
-                LookupPanel(
-                    state = state,
-                    onClose = viewModel::dismiss,
-                    onAddToAnki = { group -> anki.whenReady { viewModel.addToAnki(group) } },
-                    showAnki = ankiEnabled,
-                    onSetStarred = viewModel::setStarred,
-                    onSetIgnored = viewModel::setIgnored,
-                    onMarkLearned = viewModel::markLearned,
-                    onReview = viewModel::reviewWord,
-                    onSetFurigana = viewModel::setFurigana,
-                    onEditLookup = { openInDictionary(context, it) },
-                    onListen = { group ->
-                        panelSpeaking = true
-                        viewModel.listen(group)
-                    },
-                    onLookupWord = viewModel::lookupWord,
-                    onShowKanji = viewModel::showKanji,
-                    onBack = { viewModel.back() },
-                    previousSentence = if (showPreviousSentence) state.tap.previousSentence else "",
-                    onReadSentence = {
-                        panelSpeaking = true
-                        viewModel.readSentence()
-                    },
-                    onReadAloudHere = state.tap.tapNumber.takeIf { it > 0 }?.let { tap ->
-                        {
-                            viewModel.dismiss()
-                            // One voice at a time, as the menu's Read aloud.
-                            audio.audiobook.close()
-                            audio.readAloud.startAt(tap)
-                        }
-                    },
-                    onDontCount = if (countedTap == state.tap) viewModel::dontCount else null,
-                    onShorterMatch = { viewModel.changeMatch(longer = false) },
-                    onLongerMatch = { viewModel.changeMatch(longer = true) },
-                    verticalText = appSettings.vertical,
-                    onOpenDictionaries = {
-                        // Leave the book for the Dictionaries screen.
-                        tab = HomeTab.SETTINGS
-                        overlays.dictionariesShown = true
-                        viewModel.ttuLibrary.show(LIBRARY_PATH)
-                    },
-                    highlight = highlightControls(state.tap),
-                    availableHeight = maxHeight,
-                    modifier = Modifier.align(Alignment.BottomCenter),
-                )
+                val bookHash = current.hash
+                val occurrences = remember(bookHash, showBookCount) {
+                    bookHash?.takeIf { showBookCount }?.let { hash ->
+                        BookOccurrences(
+                            count = { expression -> container.bookWordCounts.count(hash, expression) },
+                            onSearch = { expression ->
+                                viewModel.dismiss()
+                                overlays.openedFromMenu = false
+                                overlays.searchQuery = expression
+                                overlays.searchShown = true
+                            },
+                        )
+                    }
+                }
+                CompositionLocalProvider(LocalBookOccurrences provides occurrences) {
+                    LookupPanel(
+                        state = state,
+                        onClose = viewModel::dismiss,
+                        onAddToAnki = { group -> anki.whenReady { viewModel.addToAnki(group) } },
+                        showAnki = ankiEnabled,
+                        onSetStarred = viewModel::setStarred,
+                        onSetIgnored = viewModel::setIgnored,
+                        onMarkLearned = viewModel::markLearned,
+                        onReview = viewModel::reviewWord,
+                        onSetFurigana = viewModel::setFurigana,
+                        onEditLookup = { openInDictionary(context, it) },
+                        onListen = { group ->
+                            panelSpeaking = true
+                            viewModel.listen(group)
+                        },
+                        onLookupWord = viewModel::lookupWord,
+                        onShowKanji = viewModel::showKanji,
+                        onBack = { viewModel.back() },
+                        previousSentence = if (showPreviousSentence) state.tap.previousSentence else "",
+                        onReadSentence = {
+                            panelSpeaking = true
+                            viewModel.readSentence()
+                        },
+                        onReadAloudHere = state.tap.tapNumber.takeIf { it > 0 }?.let { tap ->
+                            {
+                                viewModel.dismiss()
+                                // One voice at a time, as the menu's Read aloud.
+                                audio.audiobook.close()
+                                audio.readAloud.startAt(tap)
+                            }
+                        },
+                        onDontCount = if (countedTap == state.tap) viewModel::dontCount else null,
+                        onShorterMatch = { viewModel.changeMatch(longer = false) },
+                        onLongerMatch = { viewModel.changeMatch(longer = true) },
+                        verticalText = appSettings.vertical,
+                        onOpenDictionaries = {
+                            // Leave the book for the Dictionaries screen.
+                            tab = HomeTab.SETTINGS
+                            overlays.dictionariesShown = true
+                            viewModel.ttuLibrary.show(LIBRARY_PATH)
+                        },
+                        highlight = highlightControls(state.tap),
+                        availableHeight = maxHeight,
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    )
+                }
             }
             val viewing = picture
             if (viewing != null && !atLibrary) {
@@ -791,6 +809,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
                 onSearch = {
                     viewModel.closeMenu()
                     overlays.openedFromMenu = true
+                    overlays.searchQuery = ""
                     overlays.searchShown = true
                 },
                 onReadAloud = {

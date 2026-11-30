@@ -35,6 +35,7 @@ import app.honmani.reader.data.dictionary.GlossIndex
 import app.honmani.reader.data.dictionary.DictionaryUpdateChecker
 import app.honmani.reader.data.dictionary.WorkManagerDictionaryImportScheduler
 import app.honmani.reader.data.difficulty.BookGrader
+import app.honmani.reader.data.difficulty.BookWordCounts
 import app.honmani.reader.data.difficulty.BookWords
 import app.honmani.reader.data.difficulty.DifficultyStore
 import app.honmani.reader.data.difficulty.DifficultyWorker
@@ -534,6 +535,9 @@ class AppContainer(context: Context) {
 
     /** Book difficulty, kept per book in app storage (a cache; see [BookGrader]). */
     val difficultyStore: DifficultyStore by lazy { DifficultyStore(File(appContext.filesDir, "difficulty")) }
+
+    /** How often a word occurs in the open book, for the lookup panel (see [BookWordCounts]). */
+    val bookWordCounts: BookWordCounts by lazy { BookWordCounts(difficultyStore::words) }
 
     /** Each book's audiobook pairing and the subtitle matching, on this phone only (reader menu → Audiobook). */
     val audiobookStore: AudiobookStore by lazy { AudiobookStore(devicePreferences, File(appContext.filesDir, "audiobook")) }

@@ -136,6 +136,7 @@ internal fun ReaderBookSheets(
     if (overlays.searchShown && searchedBook != null && !atLibrary) {
         BookSearchScreen(
             loadText = { container.searchableBook(searchedBook) },
+            initialQuery = overlays.searchQuery,
             onOpenHit = { hit, total ->
                 overlays.searchShown = false
                 jumper.jump(

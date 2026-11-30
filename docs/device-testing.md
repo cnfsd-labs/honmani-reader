@@ -94,6 +94,11 @@ Format: do -> expect. Run what a change touches; the Release pass for every rele
   off -> no pitch line over the reading in the reader's panel, Words, Review and search panels; the headword,
   other readings and everything else unchanged; dictionaries still listed. Kill and reopen: stays off.
   Anki card of a word with pitch still has the Pitch field. Backup + restore keeps the switch.
+- **Uses in this book** (Settings -> Reading "Show uses in this book", on by default): in a graded book
+  (difficulty shown in the library) tap a word used several times: under its meanings "N× in this book"
+  (all inflected forms counted); nothing for an ungraded book or a word it never uses. A tap closes the
+  panel and opens Search with the word filled in and its hits listed (an inflecting word may have fewer
+  hits than N: search finds the written form). Switch off -> no line. Backup + restore keeps the switch.
 - **Lookup text size** (Settings -> Reading, slider 85-150 %, 100 % default): headword, reading, glossary,
   tags and kanji card follow it; header, handle and highlight bar stay. At 150 % with a long word and
   furigana, and with the system's largest font: nothing cut, the panel keeps its height and scrolls, buttons
