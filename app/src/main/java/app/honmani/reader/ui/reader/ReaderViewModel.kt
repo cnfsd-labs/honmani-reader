@@ -185,6 +185,12 @@ class ReaderViewModel(
      */
     private fun recordsOnOpen(tap: TapLookup) = recordsTaps && !tap.bySelection
 
+    /**
+     * Whether the tap's lookup of [best] is saved: not for a grammar word (の, は, です:
+     * [LookupGroups.isGrammarWord]), which the panel still shows but the word list has no use for.
+     */
+    private fun recordsMatch(tap: TapLookup, best: LookupGroup) = recordsOnOpen(tap) && !LookupGroups.isGrammarWord(best)
+
     // The open library book, still being looked up right after ttu opens it.
     private var book: Deferred<ReadingBook?>? = null
 
@@ -358,7 +364,10 @@ class ReaderViewModel(
                         show(LookupPanelState.NothingFound(tap))
                         return@launch
                     }
-                    tapRecording = if (recordsOnOpen(tap)) recordTap(tap, groups.first()) else null
+                    val records = recordsMatch(tap, groups.first())
+                    // A grammar word saves nothing, so there is nothing to take back.
+                    if (!records) _countedTap.value = null
+                    tapRecording = if (records) recordTap(tap, groups.first()) else null
                     LookupPanelState.Results(
                         tap = tap,
                         groups = groups,
@@ -374,7 +383,7 @@ class ReaderViewModel(
             val inAnki = wordsInAnki(groups)
             val starred = starredWords(groups)
             val ignored = ignoredWords(groups)
-            val learned = learnedWords(groups, recorded = recordsOnOpen(tap))
+            val learned = learnedWords(groups, recorded = recordsMatch(tap, groups.first()))
             val furigana = furiganaOf(groups)
             val kanji = kanjiOf(groups)
             updateResults(tap) { it.copy(inAnki = inAnki, starred = starred, ignored = ignored, learned = learned, furigana = furigana, kanji = kanji) }
@@ -440,7 +449,10 @@ class ReaderViewModel(
                 updateResults(tap) { if (longer) it.copy(longestMatch = length) else it.copy(shortestMatch = length) }
                 return@launch
             }
-            tapRecording = if (recordsOnOpen(tap)) recordTap(tap, groups.first()) else null
+            val records = recordsMatch(tap, groups.first())
+            // A tap on a grammar word offered nothing to take back until this match saved a word.
+            if (records && _countedTap.value == null && tap != discarded) _countedTap.value = tap
+            tapRecording = if (records) recordTap(tap, groups.first()) else null
             val highlight = Highlight(lookupId, found.matchedLength, tap.tapNumber, tap.fromRubyBase)
             // From the panel as it is now, not the copy taken before: an Anki add started meanwhile
             // keeps its spinner.
@@ -449,7 +461,7 @@ class ReaderViewModel(
             val inAnki = wordsInAnki(groups)
             val starred = starredWords(groups)
             val ignored = ignoredWords(groups)
-            val learned = learnedWords(groups, recorded = recordsOnOpen(tap))
+            val learned = learnedWords(groups, recorded = records)
             val furigana = furiganaOf(groups)
             val kanji = kanjiOf(groups)
             updateResults(tap) { it.copy(inAnki = inAnki, starred = starred, ignored = ignored, learned = learned, furigana = furigana, kanji = kanji) }

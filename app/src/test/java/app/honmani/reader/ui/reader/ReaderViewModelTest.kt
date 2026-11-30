@@ -220,6 +220,22 @@ class ReaderViewModelTest {
     }
 
     @Test
+    fun aTapOnAGrammarWordShowsIt_butSavesNothing() {
+        val particle = entry("の", "の").let { it.copy(term = it.term.copy(definitionTags = "prt", rules = "")) }
+        viewModel.onTap(tap("の"))
+        pending.getValue("の").complete(LookupResult(listOf(particle)))
+
+        assertEquals("の", (viewModel.panel.value as LookupPanelState.Results).groups.single().expression)
+        assertTrue(recorded.isEmpty())
+        // Nothing saved, nothing to take back.
+        assertNull(viewModel.countedTap.value)
+
+        viewModel.onTap(tap("猫"))
+        pending.getValue("猫").complete(LookupResult(listOf(entry("猫", "猫"))))
+        assertEquals(listOf("猫"), recorded.map { it.expression })
+    }
+
+    @Test
     fun aReferencedWordOpensInThePanel_andBackReturns() {
         viewModel.onTap(tap("猫"))
         pending.getValue("猫").complete(LookupResult(listOf(entry("猫", "猫"))))

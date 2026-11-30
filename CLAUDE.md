@@ -63,7 +63,8 @@ public: never copy those notes, personal details or discussions into it.
   when the best entry there covers the whole base with its furigana; own deinflection (`lookup/Deinflector`; an entry without word classes borrows those of the same
   expression+reading in another dictionary (not a kana entry of a dictionary that has word classes), else matches uninflected text only; ます and です inflect; a lemma a dictionary's form-of entry names without it conjugating to that form ranks below shorter matches; a kana rank counts only for the verb class the first dictionary gives that kana word); glossaries
   stored deflated (`GlossaryPacker`).
-- **Saved words:** recorded on every tap lookup (a long press records nothing until a panel action saves
+- **Saved words:** recorded on every tap lookup except of a grammar word (の, です: `LookupGroups.isGrammarWord`,
+  as Anki "Add all" uses; the panel still shows it) (a long press records nothing until a panel action saves
   the word), ranked by a decayed score (half-life 14 days), never
   deleted for age. Finished words are "Known" (they include words marked from lists or Anki, never looked up); the tick action is "Mark as learned". Anki cards are suggested, never pushed.
   A due word tapped in a book offers Forgot / Got it in the panel (`PanelReview`): graded from the card as

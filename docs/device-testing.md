@@ -72,6 +72,7 @@ Format: do -> expect. Run what a change touches; the Release pass for every rele
 
 ## Lookup panel
 
+- **Grammar words**: tap の or です -> panel shows it, no "Don't save this lookup" in the menu, not in Words.
 - **Don't save this lookup**: tap a new word -> undo arrow beside the speaker (largest font: a 5-character match
   not cut). Press -> panel closes, word not in Words, "Lookup of … not saved" with Undo: the lookup counts
   again. On a saved word: lookup count, Learned mark, due
