@@ -65,6 +65,7 @@ import app.honmani.reader.data.opds.OpdsAutoImport
 import app.honmani.reader.data.opds.OpdsClient
 import app.honmani.reader.data.opds.OpdsRepository
 import app.honmani.reader.data.review.ReadingPasses
+import app.honmani.reader.data.words.WordDao
 import app.honmani.reader.data.words.LookupOrigin
 import app.honmani.reader.data.words.LookedUpWord
 import app.honmani.reader.data.difficulty.Segmenter
@@ -289,6 +290,9 @@ class AppContainer(context: Context) {
     val bookmarkDao: BookmarkDao by lazy { database.bookmarkDao() }
     val highlightDao: HighlightDao by lazy { database.highlightDao() }
     val pronunciationDao: PronunciationDao by lazy { database.pronunciationDao() }
+
+    /** For the reading summary's word figures; everything else goes through [wordRepository]. */
+    val wordDao: WordDao by lazy { database.wordDao() }
 
     val bookImporter: BookImporter by lazy {
         BookImporter(bookDao, booksDir, File(appContext.filesDir, "covers"), restore = { backup.onBookAdded(it) })

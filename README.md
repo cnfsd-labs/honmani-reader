@@ -56,6 +56,9 @@ conjugated: 食べさせられなかった leads straight to 食べる.
 - Reading statistics (time, characters, speed), a reading level with titles, milestones (a banner celebrates them) and optional soft sounds, a day that can start
   later than midnight (Settings → Goal and time); reading time per day and book (time with an audiobook or Read aloud playing is counted
   separately) can be exported as a CSV for the Refold app (Progress, Statistics)
+- A reading summary of any past or current month or year (Progress → Overview → Reading summary): time,
+  characters, books finished, new words, most looked-up word, best streak, level change, busiest day;
+  shared as a picture, never shown unasked
 - Book difficulty from 1 to 100, worked out on the phone from the text
 - Your own book server (OPDS, such as Calibre-Web): browse, search, download; "Japanese books" at the top
   of its start page lists only those. A folder on the phone: add

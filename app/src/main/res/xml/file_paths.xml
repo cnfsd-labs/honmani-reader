@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- What the file provider may share: card audio waiting for AnkiDroid and the Refold file. -->
+<!-- What the file provider may share: card audio waiting for AnkiDroid, the Refold file and the reading summary image. -->
 <paths>
     <cache-path name="anki-audio" path="anki-audio/" />
     <cache-path name="refold" path="refold/" />
+    <cache-path name="summary" path="summary/" />
 </paths>

@@ -8,6 +8,7 @@ import androidx.room.Update
 import app.honmani.reader.data.merge.SyncKeys
 import app.honmani.reader.data.merge.TombstoneWriter
 import app.honmani.reader.data.merge.UpdateClock
+import app.honmani.reader.data.stats.TopLookup
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -28,6 +29,22 @@ interface WordDao : TombstoneWriter {
     /** Every word that is not ignored, learning ones first: one query, so a word moving between the two lists is never in both. */
     @Query("SELECT * FROM word WHERE ignored = 0 ORDER BY status = 'LEARNED', CASE WHEN status = 'LEARNED' THEN expression END, CASE WHEN status = 'LEARNED' THEN reading END, rank_key DESC, id DESC")
     fun observeAll(): Flow<List<WordEntity>>
+
+    /** Words looked up for the first time from [from] until before [until] (epoch ms), ignored ones left out. */
+    @Query("SELECT COUNT(*) FROM word WHERE ignored = 0 AND first_looked_up_at >= :from AND first_looked_up_at < :until")
+    fun observeNewWordCount(from: Long, until: Long): Flow<Int>
+
+    /**
+     * The word looked up most often from [from] until before [until], the latest on a tie. Counts the kept
+     * lookups ([WordRepository.KEPT_LOOKUPS] per word), enough to tell the most looked-up one.
+     */
+    @Query(
+        "SELECT word.expression AS expression, word.reading AS reading, COUNT(*) AS count FROM word_lookup " +
+            "JOIN word ON word.id = word_lookup.word_id " +
+            "WHERE word.ignored = 0 AND word_lookup.looked_up_at >= :from AND word_lookup.looked_up_at < :until " +
+            "GROUP BY word_lookup.word_id ORDER BY count DESC, MAX(word_lookup.looked_up_at) DESC LIMIT 1",
+    )
+    fun observeTopLookup(from: Long, until: Long): Flow<TopLookup?>
 
     /** Every word including the ignored ones, to work out [WordKnowledge]. */
     @Query("SELECT * FROM word")

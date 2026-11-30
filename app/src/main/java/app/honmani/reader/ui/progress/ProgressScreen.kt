@@ -198,6 +198,28 @@ private fun ProgressContent(
         GoalCard(current.goal)
         SkillSection(current, onOpenBook)
         if (current.reviews.any) ReviewTiles(current.reviews)
+        SummaryEntry()
+    }
+}
+
+/** Opens the reading summary of a month or year; only on a tap, never by itself. */
+@Composable
+private fun SummaryEntry() {
+    var open by rememberSaveable { mutableStateOf(false) }
+    if (open) SummaryDialog(onDismiss = { open = false })
+    Card(
+        onClick = { open = true },
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(16.dp)) {
+            Text(stringResource(R.string.summary_entry_title), style = MaterialTheme.typography.titleMedium)
+            Text(
+                stringResource(R.string.summary_entry_text),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 

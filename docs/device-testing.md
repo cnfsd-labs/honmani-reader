@@ -467,6 +467,13 @@ adb shell bmgr enable false
   them back at once.
 - Progress -> Milestones: the calendar fits the width, arrows step through older weeks, a swipe on it
   turns the page. Level and milestones each have their own info text.
+- Progress -> Overview -> Reading summary (bottom card; never opens by itself): Month shows this month,
+  the left arrow earlier months, the right arrow is off at the current period; Year likewise. Figures
+  match Statistics for the same days (time, characters), books finished in the period, new words (first
+  looked up then), most looked-up word, best streak inside the period, level "before -> after", busiest
+  day. A period without reading says "No reading in this period" and Share is off. Share -> the share
+  sheet shows a picture preview of the card (period, figures, "Read with Honmani"); send it to e.g. Files
+  or a chat and check the image. Back closes the summary.
 - Settings -> Appearance -> random accent: Every launch changes on a cold start only, Every day with the
   day ("Day starts at"), never the same twice; choosing a colour by hand turns it off.
 

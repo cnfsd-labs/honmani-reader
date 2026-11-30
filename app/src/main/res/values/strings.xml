@@ -1281,6 +1281,29 @@
     <string name="lookup_open_dictionaries">Dictionaries</string>
     <!-- Progress: reading level and milestones -->
     <string name="progress_overview">Overview</string>
+    <string name="summary_entry_title">Reading summary</string>
+    <string name="summary_entry_text">Your month or year in reading, as a picture to share</string>
+    <string name="summary_title">Reading summary</string>
+    <string name="summary_close">Close</string>
+    <string name="summary_share">Share</string>
+    <string name="summary_share_title">Share the reading summary</string>
+    <string name="summary_share_failed">The picture could not be made.</string>
+    <string name="summary_month">Month</string>
+    <string name="summary_year">Year</string>
+    <string name="summary_previous">Previous period</string>
+    <string name="summary_next">Next period</string>
+    <string name="summary_nothing">No reading in this period.</string>
+    <string name="summary_time">Time read</string>
+    <string name="summary_characters">Characters read</string>
+    <string name="summary_books">Books finished</string>
+    <string name="summary_new_words">New words looked up</string>
+    <string name="summary_top_word">Most looked-up word</string>
+    <string name="summary_streak">Best streak</string>
+    <string name="summary_level">Reading level</string>
+    <string name="summary_level_change">%1$d → %2$d</string>
+    <string name="summary_busiest">Busiest day</string>
+    <string name="summary_busiest_value">%1$s, %2$s</string>
+    <string name="summary_footer">Read with Honmani</string>
     <plurals name="progress_calendar">
         <item quantity="one">%1$d day of reading in the last year</item>
         <item quantity="other">%1$d days of reading in the last year</item>
@@ -1454,6 +1477,14 @@
     <string name="stats_chart_previous">Previous value</string>
     <string name="stats_chart_next">Next value</string>
     <string name="stats_speed_trend_empty">Weeks with at least 10 minutes of reading show here.</string>
+    <plurals name="summary_streak_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <plurals name="summary_lookups">
+        <item quantity="one">%1$s (%2$d lookup)</item>
+        <item quantity="other">%1$s (%2$d lookups)</item>
+    </plurals>
     <plurals name="stats_characters">
         <item quantity="one">%1$s character</item>
         <item quantity="other">%1$s characters</item>
