@@ -27,7 +27,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -81,14 +80,8 @@ internal fun LookupGroupItem(
     adding: Boolean,
     onAddToAnki: () -> Unit,
     starred: Boolean,
-    onSetStarred: ((Boolean) -> Unit)?,
     onLookupWord: (String) -> Unit,
     showAnki: Boolean = true,
-    ignored: Boolean = false,
-    onSetIgnored: ((Boolean) -> Unit)? = null,
-    /** Whether the word is known already: then it offers no "Mark as learned". */
-    learned: Boolean = false,
-    onMarkLearned: (() -> Unit)? = null,
     onListen: () -> Unit = {},
     onLearn: (() -> Unit)? = null,
     /** Removes the saved word from Words; offered from the "In Words" label. */
@@ -101,8 +94,6 @@ internal fun LookupGroupItem(
     onShowKanji: (String) -> Unit = {},
     /** The reader's furigana correction of this word (see [FuriganaOverride]); empty if none. */
     furigana: String = "",
-    /** Opens the furigana editor; null (a word reached from a reference, or kana only) shows no such entry. */
-    onCorrectFurigana: (() -> Unit)? = null,
 ) {
     val folded = detail == Detail.FOLDED
     val expandLabel = stringResource(R.string.lookup_expand)
@@ -111,7 +102,7 @@ internal fun LookupGroupItem(
     val expandedState = stringResource(R.string.lookup_examples_expanded)
     Column(
         // A folded entry opens from a tap anywhere on its row, not only on its text. It has no
-        // other targets: its kanji, star and menu come when it is opened.
+        // other targets: its kanji and buttons come when it is opened.
         modifier = if (folded) {
             Modifier
                 .fillMaxWidth()
@@ -161,58 +152,6 @@ internal fun LookupGroupItem(
                                 ),
                                 tint = if (inAnki) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                        }
-                    }
-                }
-                val markLearned = onMarkLearned?.takeUnless { learned }
-                if (onSetStarred != null || onSetIgnored != null || onCorrectFurigana != null || markLearned != null) {
-                    // Used now and then, so out of the way: the star shows beside the word once set.
-                    var menu by remember { mutableStateOf(false) }
-                    Box {
-                        IconButton(onClick = { menu = true }) {
-                            Icon(
-                                Icons.Filled.MoreVert,
-                                contentDescription = stringResource(R.string.action_more_options),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            if (onSetStarred != null) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(if (starred) R.string.action_unstar_word else R.string.action_star_word)) },
-                                    onClick = {
-                                        menu = false
-                                        onSetStarred(!starred)
-                                    },
-                                )
-                            }
-                            if (markLearned != null) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.action_mark_learned)) },
-                                    onClick = {
-                                        menu = false
-                                        markLearned()
-                                    },
-                                )
-                            }
-                            if (onCorrectFurigana != null) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.furigana_correct)) },
-                                    onClick = {
-                                        menu = false
-                                        onCorrectFurigana()
-                                    },
-                                )
-                            }
-                            if (onSetIgnored != null) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(if (ignored) R.string.action_unignore_word else R.string.action_ignore_word)) },
-                                    onClick = {
-                                        menu = false
-                                        onSetIgnored(!ignored)
-                                    },
-                                )
-                            }
                         }
                     }
                 }

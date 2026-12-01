@@ -190,6 +190,10 @@ fun LookupPanel(
     LaunchedEffect(groups) { if (groups != null) listState.scrollToItem(0) }
     // How much of each result is shown, by position; reset for every new word.
     val details = remember(groups) { mutableStateMapOf<Int, Detail>() }
+    // The best match opens with its first meanings; the others are folded to a line each until tapped.
+    val detailOf = { i: Int -> details[i] ?: if (i == 0) Detail.BRIEF else Detail.FOLDED }
+    // The entry opened last: the panel menu's word actions act on it while it stays open.
+    var lastOpened by remember(groups) { mutableStateOf<Int?>(null) }
     // The word whose furigana is being corrected.
     var correcting by remember { mutableStateOf<LookupGroup?>(null) }
     val correct = correcting
@@ -365,6 +369,25 @@ fun LookupPanel(
                             } else {
                                 null
                             },
+                            // The word actions act on the open entry (see currentEntry); a referenced word has none.
+                            word = (state as? LookupPanelState.Results)?.takeIf { it.previous == null && it.groups.isNotEmpty() }?.let { results ->
+                                val count = results.groups.size
+                                val group = results.groups[currentEntry(count, lastOpened, detailOf)]
+                                val key = WordRepository.key(group.expression, group.reading)
+                                WordActions(
+                                    word = group.expression.takeIf { currentEntryAmbiguous(count, detailOf) },
+                                    starred = key in results.starred,
+                                    onSetStarred = { onSetStarred(group, it) },
+                                    onMarkLearned = onMarkLearned?.takeUnless { key in results.learned }?.let { { it(group) } },
+                                    onCorrectFurigana = if (onSetFurigana != null && FuriganaOverride.canCorrect(group.expression)) {
+                                        { correcting = group }
+                                    } else {
+                                        null
+                                    },
+                                    ignored = key in results.ignored,
+                                    onSetIgnored = { onSetIgnored(group, it) },
+                                )
+                            },
                         )
                         IconButton(onClick = onClose) {
                             Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.lookup_close))
@@ -414,35 +437,19 @@ fun LookupPanel(
                                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
                                     )
                                 }
-                                // The best match opens with its first meanings; the others are folded
-                                // to a line each until tapped.
-                                val detail = details[i] ?: if (i == 0) Detail.BRIEF else Detail.FOLDED
+                                val detail = detailOf(i)
                                 LookupGroupItem(
                                     group = group,
                                     detail = detail,
-                                    onDetail = { details[i] = it },
+                                    onDetail = {
+                                        details[i] = it
+                                        if (it != Detail.FOLDED) lastOpened = i
+                                    },
                                     inAnki = WordRepository.key(group.expression, group.reading) in state.inAnki,
                                     adding = WordRepository.key(group.expression, group.reading) in state.addingToAnki,
                                     onAddToAnki = { onAddToAnki(group) },
                                     showAnki = showAnki,
                                     starred = WordRepository.key(group.expression, group.reading) in state.starred,
-                                    onSetStarred = if (state.previous == null) {
-                                        { onSetStarred(group, it) }
-                                    } else {
-                                        null
-                                    },
-                                    ignored = WordRepository.key(group.expression, group.reading) in state.ignored,
-                                    onSetIgnored = if (state.previous == null) {
-                                        { onSetIgnored(group, it) }
-                                    } else {
-                                        null
-                                    },
-                                    learned = WordRepository.key(group.expression, group.reading) in state.learned,
-                                    onMarkLearned = if (onMarkLearned != null && state.previous == null) {
-                                        { onMarkLearned(group) }
-                                    } else {
-                                        null
-                                    },
                                     onListen = { onListen(group) },
                                     onLookupWord = onLookupWord,
                                     onLearn = if (onLearn != null && state.previous == null) {
@@ -462,11 +469,6 @@ fun LookupPanel(
                                     kanji = state.kanji,
                                     onShowKanji = onShowKanji,
                                     furigana = state.furigana[WordRepository.key(group.expression, group.reading)].orEmpty(),
-                                    onCorrectFurigana = if (onSetFurigana != null && state.previous == null && FuriganaOverride.canCorrect(group.expression)) {
-                                        { correcting = group }
-                                    } else {
-                                        null
-                                    },
                                 )
                             }
                         }

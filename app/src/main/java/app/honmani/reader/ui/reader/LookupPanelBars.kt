@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.material3.Icon
@@ -247,7 +248,37 @@ private fun BubbleButton(label: String, onClick: () -> Unit, enabled: Boolean = 
     }
 }
 
-/** The panel's overflow menu; a null action leaves its entry out, and without any there is no menu. */
+/**
+ * The actions on one entry of the results, shown first in [PanelMenu]; a null action leaves its item out.
+ * [word] names the entry above its items, set only when it is unclear which entry they act on.
+ */
+internal class WordActions(
+    val word: String?,
+    val starred: Boolean,
+    val onSetStarred: ((Boolean) -> Unit)?,
+    val onMarkLearned: (() -> Unit)?,
+    val onCorrectFurigana: (() -> Unit)?,
+    val ignored: Boolean,
+    val onSetIgnored: ((Boolean) -> Unit)?,
+)
+
+/**
+ * Which entry the panel menu's word actions act on: the one last opened while it stays open, else the
+ * first open one, else the first. [detailOf] gives each entry's detail by position.
+ */
+internal fun currentEntry(count: Int, lastOpened: Int?, detailOf: (Int) -> Detail): Int {
+    if (lastOpened != null && lastOpened < count && detailOf(lastOpened) != Detail.FOLDED) return lastOpened
+    return (0 until count).firstOrNull { detailOf(it) != Detail.FOLDED } ?: 0
+}
+
+/** Whether the menu must name the entry its word actions act on: more than one entry, and not exactly one open. */
+internal fun currentEntryAmbiguous(count: Int, detailOf: (Int) -> Detail): Boolean =
+    count > 1 && (0 until count).count { detailOf(it) != Detail.FOLDED } != 1
+
+/**
+ * The panel's overflow menu: [word]'s actions, a divider, then the panel's. A null action leaves its
+ * entry out, and without any there is no menu.
+ */
 @Composable
 internal fun PanelMenu(
     onReadSentence: (() -> Unit)?,
@@ -255,6 +286,7 @@ internal fun PanelMenu(
     onDontCount: (() -> Unit)?,
     onCopyWord: (() -> Unit)?,
     onCopySentence: (() -> Unit)?,
+    word: WordActions? = null,
 ) {
     val entries = listOfNotNull(
         onReadSentence?.let { R.string.lookup_read_sentence to it },
@@ -263,7 +295,22 @@ internal fun PanelMenu(
         onCopyWord?.let { R.string.lookup_copy_word to it },
         onCopySentence?.let { R.string.lookup_copy_sentence to it },
     )
-    if (entries.isEmpty()) return
+    val markLearned = word?.onMarkLearned
+    val wordEntries = if (word == null) {
+        emptyList()
+    } else {
+        listOfNotNull(
+            word.onSetStarred?.let { set ->
+                (if (word.starred) R.string.action_unstar_word else R.string.action_star_word) to { set(!word.starred) }
+            },
+            markLearned?.let { R.string.action_mark_learned to it },
+            word.onCorrectFurigana?.let { R.string.furigana_correct to it },
+            word.onSetIgnored?.let { set ->
+                (if (word.ignored) R.string.action_unignore_word else R.string.action_ignore_word) to { set(!word.ignored) }
+            },
+        )
+    }
+    if (entries.isEmpty() && wordEntries.isEmpty()) return
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) {
@@ -274,6 +321,24 @@ internal fun PanelMenu(
             )
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            if (wordEntries.isNotEmpty() && word?.word != null) {
+                Text(
+                    text = word.word,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                )
+            }
+            for ((label, action) in wordEntries) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(label)) },
+                    onClick = {
+                        open = false
+                        action()
+                    },
+                )
+            }
+            if (wordEntries.isNotEmpty() && entries.isNotEmpty()) HorizontalDivider()
             for ((label, action) in entries) {
                 DropdownMenuItem(
                     text = { Text(stringResource(label)) },
