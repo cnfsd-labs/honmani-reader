@@ -226,6 +226,19 @@ class WordRepositoryTest {
     }
 
     @Test
+    fun theFirstLookupOfAPreparedWordIsItsFirstLookupTime() = runTest {
+        repository.prepare(lookup("猫"))
+        now += 60_000
+
+        repository.record(lookup("猫", sentence = "本の文。"))
+
+        assertEquals(now, repository.find("猫", "よみ")!!.firstLookedUpAt)
+        now += 60_000
+        repository.record(lookup("猫", sentence = "別の文。"))
+        assertEquals(now - 60_000, repository.find("猫", "よみ")!!.firstLookedUpAt)
+    }
+
+    @Test
     fun undoingTheFirstLookupOfAKnownWordRestoresItsFirstLookupTime() = runTest {
         val id = database.wordDao().insert(
             WordEntity(

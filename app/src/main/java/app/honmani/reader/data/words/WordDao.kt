@@ -30,19 +30,24 @@ interface WordDao : TombstoneWriter {
     @Query("SELECT * FROM word WHERE ignored = 0 ORDER BY status = 'LEARNED', CASE WHEN status = 'LEARNED' THEN expression END, CASE WHEN status = 'LEARNED' THEN reading END, rank_key DESC, id DESC")
     fun observeAll(): Flow<List<WordEntity>>
 
-    /** Words looked up for the first time from [from] until before [until] (epoch ms), ignored ones left out. */
-    @Query("SELECT COUNT(*) FROM word WHERE ignored = 0 AND first_looked_up_at >= :from AND first_looked_up_at < :until")
+    /**
+     * Words looked up for the first time from [from] until before [until] (epoch ms), ignored ones
+     * left out, and prepared ones never looked up (no lookup count) too.
+     */
+    @Query("SELECT COUNT(*) FROM word WHERE ignored = 0 AND lookup_count > 0 AND first_looked_up_at >= :from AND first_looked_up_at < :until")
     fun observeNewWordCount(from: Long, until: Long): Flow<Int>
 
     /**
-     * The word looked up most often from [from] until before [until], the latest on a tie. Counts the kept
-     * lookups ([WordRepository.KEPT_LOOKUPS] per word), enough to tell the most looked-up one.
+     * The word looked up most often from [from] until before [until]. Counts the kept lookups, which
+     * stop at [WordRepository.KEPT_LOOKUPS] per word, so busy words can tie: then the one with more
+     * lookups in all wins, then the latest. Prepared words ([LookupOrigin.PREPARE]) are no lookups.
      */
     @Query(
         "SELECT word.expression AS expression, word.reading AS reading, COUNT(*) AS count FROM word_lookup " +
             "JOIN word ON word.id = word_lookup.word_id " +
-            "WHERE word.ignored = 0 AND word_lookup.looked_up_at >= :from AND word_lookup.looked_up_at < :until " +
-            "GROUP BY word_lookup.word_id ORDER BY count DESC, MAX(word_lookup.looked_up_at) DESC LIMIT 1",
+            "WHERE word.ignored = 0 AND word_lookup.origin != 'PREPARE' " +
+            "AND word_lookup.looked_up_at >= :from AND word_lookup.looked_up_at < :until " +
+            "GROUP BY word_lookup.word_id ORDER BY count DESC, word.lookup_count DESC, MAX(word_lookup.looked_up_at) DESC LIMIT 1",
     )
     fun observeTopLookup(from: Long, until: Long): Flow<TopLookup?>
 

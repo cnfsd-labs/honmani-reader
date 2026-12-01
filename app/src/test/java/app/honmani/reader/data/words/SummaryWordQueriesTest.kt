@@ -33,24 +33,32 @@ class SummaryWordQueriesTest {
         database.close()
     }
 
-    private suspend fun word(expression: String, firstAt: Long, ignored: Boolean = false, lookups: List<Long> = emptyList()): Long {
+    private suspend fun word(
+        expression: String,
+        firstAt: Long,
+        ignored: Boolean = false,
+        lookups: List<Long> = emptyList(),
+        lookupCount: Int = lookups.size,
+        origin: LookupOrigin = LookupOrigin.READER,
+    ): Long {
         val id = dao.insert(
             WordEntity(
-                expression = expression, reading = "よみ", gloss = "", lookupCount = lookups.size, ignored = ignored,
+                expression = expression, reading = "よみ", gloss = "", lookupCount = lookupCount, ignored = ignored,
                 firstLookedUpAt = firstAt, lastLookedUpAt = firstAt, rankKey = 0.0, lastSentence = "", lastSurfaceStart = 0, lastSurfaceEnd = 0,
             ),
         )
-        dao.insertLookups(lookups.map { WordLookupEntity(wordId = id, surface = expression, sentence = "", surfaceStart = 0, surfaceEnd = 0, lookedUpAt = it) })
+        dao.insertLookups(lookups.map { WordLookupEntity(wordId = id, surface = expression, sentence = "", surfaceStart = 0, surfaceEnd = 0, lookedUpAt = it, origin = origin) })
         return id
     }
 
     @Test
     fun newWordsCountFirstLookupsInThePeriodOnly() = runTest {
-        word("前", firstAt = 99)
-        word("中", firstAt = 100)
-        word("後", firstAt = 199)
-        word("外", firstAt = 200)
-        word("無視", firstAt = 150, ignored = true)
+        word("前", firstAt = 99, lookupCount = 1)
+        word("中", firstAt = 100, lookupCount = 1)
+        word("後", firstAt = 199, lookupCount = 1)
+        word("外", firstAt = 200, lookupCount = 1)
+        word("無視", firstAt = 150, ignored = true, lookupCount = 1)
+        word("準備", firstAt = 150, lookupCount = 0)
 
         assertEquals(2, dao.observeNewWordCount(100, 200).first())
     }
@@ -65,5 +73,21 @@ class SummaryWordQueriesTest {
         assertEquals(TopLookup("犬", "よみ", 2), dao.observeTopLookup(100, 145).first())
         assertEquals(TopLookup("犬", "よみ", 3), dao.observeTopLookup(100, 200).first())
         assertNull(dao.observeTopLookup(500, 600).first())
+    }
+
+    @Test
+    fun preparedSentencesAreNoLookups() = runTest {
+        word("猫", firstAt = 0, lookups = listOf(110))
+        word("準備", firstAt = 0, lookupCount = 0, lookups = listOf(120, 130), origin = LookupOrigin.PREPARE)
+
+        assertEquals(TopLookup("猫", "よみ", 1), dao.observeTopLookup(100, 200).first())
+    }
+
+    @Test
+    fun onATieOfKeptLookupsTheWordWithMoreLookupsInAllWins() = runTest {
+        word("猫", firstAt = 0, lookups = listOf(110, 120), lookupCount = 30)
+        word("犬", firstAt = 0, lookups = listOf(130, 140), lookupCount = 12)
+
+        assertEquals(TopLookup("猫", "よみ", 2), dao.observeTopLookup(100, 200).first())
     }
 }
