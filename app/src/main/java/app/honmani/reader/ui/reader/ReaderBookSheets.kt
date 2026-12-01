@@ -151,10 +151,10 @@ internal fun ReaderBookSheets(
         BookSearchScreen(
             loadText = { container.searchableBook(searchedBook) },
             initialQuery = overlays.searchQuery,
-            onOpenHit = { hit, total ->
+            onOpenHit = { hit, text ->
                 overlays.searchShown = false
                 jumper.jump(
-                    searchedBook, hit.characters.toLong(), total.toLong(), hit.hint, hit.match, null,
+                    searchedBook, hit.characters.toLong(), text.total.toLong(), hit.hint, hit.match, text,
                     resources.getString(R.string.jump_back_message, hit.percent), backLabel,
                 )
             },

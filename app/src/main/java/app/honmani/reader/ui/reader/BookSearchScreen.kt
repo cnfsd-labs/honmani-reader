@@ -6,11 +6,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.KeyboardOptions
@@ -66,12 +70,12 @@ private sealed interface Loaded {
 /**
  * Search in the open book: a field and the list of matches in reading order, each with its
  * surroundings (the match in bold) and where in the book it is. A tap on one opens the book
- * there ([onOpenHit] with the book's character total); Back closes the search.
+ * there ([onOpenHit] with the book's [BookText]); Back closes the search.
  */
 @Composable
 fun BookSearchScreen(
     loadText: suspend () -> BookText?,
-    onOpenHit: (hit: SearchHit, total: Int) -> Unit,
+    onOpenHit: (hit: SearchHit, text: BookText) -> Unit,
     onClose: () -> Unit,
     /** The search to start with (a word from the lookup panel); empty for a blank field. */
     initialQuery: String = "",
@@ -83,7 +87,7 @@ fun BookSearchScreen(
     var query by rememberSaveable { mutableStateOf(initialQuery) }
     var results by remember { mutableStateOf<SearchResults?>(null) }
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    LaunchedEffect(Unit) { if (initialQuery.isEmpty()) focus.requestFocus() }
     LaunchedEffect(query, loaded) {
         val ready = loaded as? Loaded.Ready
         if (ready == null || query.isBlank()) {
@@ -96,7 +100,12 @@ fun BookSearchScreen(
     }
 
     Surface(modifier = Modifier.fillMaxSize()) {
-        Column(modifier = Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)),
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(end = 12.dp, top = 4.dp, bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -132,7 +141,7 @@ fun BookSearchScreen(
                         modifier = Modifier.align(Alignment.Center).padding(24.dp),
                         textAlign = TextAlign.Center,
                     )
-                    is Loaded.Ready -> ResultList(results, query.isNotBlank()) { onOpenHit(it, state.text.total) }
+                    is Loaded.Ready -> ResultList(results, query.isNotBlank()) { onOpenHit(it, state.text) }
                 }
             }
         }
