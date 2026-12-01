@@ -488,7 +488,7 @@ adb shell bmgr enable false
   it: a dialog asks "Refresh every hour?" with "Every hour" and "Only when I use Honmani"; either answer
   (or Back) adds the widget, and the answer shows in Settings -> Reading -> "Refresh the widget every hour".
 - Content: the book opened last (cover in the larger size, title, % read), "N cards due" and, in the larger
-  size, today's minutes against the daily goal ("No daily goal" while it is off). Resize it: below about
+  size, today's minutes against the daily goal ("Set a goal in Progress" while it is off). Resize it: below about
   3x2 cells the cover and goal go away.
 - Taps: the book opens that book in the reader (also from inside another open book); the due count opens
   the review; the goal line refreshes the widget; the rest opens the app.

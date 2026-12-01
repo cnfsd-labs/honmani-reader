@@ -249,7 +249,7 @@ private fun GoalPart(goal: WidgetGoal?, modifier: GlanceModifier) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (goal == null) {
-            Text(context.getString(R.string.widget_goal_off), style = bodyStyle(), maxLines = 3)
+            Text(context.getString(R.string.widget_goal_off), style = bodyStyle(), maxLines = 2)
             return@Column
         }
         Text(

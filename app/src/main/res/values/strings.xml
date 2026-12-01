@@ -947,7 +947,7 @@
     </plurals>
     <string name="widget_goal_progress">Today: %1$d of %2$d min</string>
     <string name="widget_goal_met">Goal reached: %1$d min today</string>
-    <string name="widget_goal_off">No daily goal. Set one in Progress.</string>
+    <string name="widget_goal_off">Set a goal in Progress</string>
     <string name="widget_config_title">Refresh every hour?</string>
     <string name="widget_config_text">The widget updates whenever you use Honmani. It can also update once an hour, so the cards due and today\'s goal stay current while you don\'t. You can change this in Settings → Reading.</string>
     <string name="widget_config_hourly">Every hour</string>
