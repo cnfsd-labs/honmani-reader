@@ -98,6 +98,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -846,7 +847,14 @@ private fun Finished(
         Spacer(Modifier.height(8.dp))
         Text(
             if (answered > 0) {
-                stringResource(R.string.review_done_counts, state.forgotten, state.remembered)
+                // The positive first; a part that is zero is left out.
+                val remembered = pluralStringResource(R.plurals.review_done_remembered, state.remembered, state.remembered)
+                val again = pluralStringResource(R.plurals.review_done_again, state.forgotten, state.forgotten)
+                when {
+                    state.forgotten == 0 -> remembered
+                    state.remembered == 0 -> again
+                    else -> stringResource(R.string.review_done_counts, remembered, again)
+                }
             } else {
                 stringResource(R.string.review_done_empty)
             },

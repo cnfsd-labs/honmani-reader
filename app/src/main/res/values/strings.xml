@@ -168,6 +168,7 @@
     <string name="library_empty_title">No books yet</string>
     <string name="library_empty_message">Add an EPUB or a text file from your phone, or start with the sample book. Then open it and tap any word to look it up.</string>
     <string name="action_add_book">Add book</string>
+    <string name="library_opening">Opening…</string>
     <string name="library_adding">Adding %1$s…</string>
     <string name="library_progress">%1$d%%</string>
     <string name="library_already_added">“%1$s” is already in your library.</string>
@@ -1220,13 +1221,22 @@
     <string name="review_no_meaning">No meaning saved. Look it up or edit the meaning.</string>
     <string name="review_from_book">From %1$s</string>
     <string name="review_done_title">Done for now</string>
-    <string name="review_done_counts">Forgot %1$d, got it %2$d.</string>
+    <!-- Joins review_done_remembered and review_done_again when both are above zero. -->
+    <string name="review_done_counts">%1$s · %2$s</string>
+    <plurals name="review_done_remembered">
+        <item quantity="one">%1$d remembered</item>
+        <item quantity="other">%1$d remembered</item>
+    </plurals>
+    <plurals name="review_done_again">
+        <item quantity="one">%1$d to practise again</item>
+        <item quantity="other">%1$d to practise again</item>
+    </plurals>
     <string name="review_done_empty">Nothing more is due right now. Words in Learning show up here as new words, except those you sent to Anki.</string>
     <string name="review_done_close">Close</string>
     <string name="review_continue_reading">Continue reading %1$s</string>
     <string name="review_go_to_library">Go to Library</string>
     <string name="review_bury">Bury until tomorrow</string>
-    <string name="review_mark_known">Mark known</string>
+    <string name="review_mark_known">Mark as learned</string>
     <string name="review_suspend">Don\'t review</string>
     <string name="review_now">Review now</string>
     <string name="review_edit_meaning">Edit meaning</string>
@@ -1247,7 +1257,7 @@
     <string name="review_edit_label">Meaning</string>
     <string name="review_buried">%1$s hidden until tomorrow</string>
     <string name="review_suspended">%1$s won\'t be reviewed</string>
-    <string name="review_known">%1$s marked known</string>
+    <string name="review_known">%1$s marked as learned</string>
     <string name="review_asked_again">%1$s comes back at the end</string>
     <string name="review_settings_new_per_day">New words a day</string>
     <string name="review_settings_new_per_day_details">New words from your Learning list each day, best ranked first.</string>

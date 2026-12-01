@@ -175,7 +175,7 @@ Format: do -> expect. Run what a change touches; the Release pass for every rele
   of a session give a soft haptic (system touch feedback) and, with Sounds on (see Appearance below), a
   sound. The end screen shows the result and animates in. Front = sentence with
   the word marked; tap = answer; Forgot / Got it (or swipe); Undo; Back mid-session keeps answers.
-- ⋮: Bury until tomorrow, Mark known, Don't review, Review now, Edit meaning, Correct furigana (field per
+- ⋮: Bury until tomorrow, Mark as learned, Don't review, Review now, Edit meaning, Correct furigana (field per
   kanji part, kana only, Reset; also in the panel ⋮; changes only Honmani's built furigana, never the
   book), Add/Edit note (max 500 chars; back of the card; empty removes; survives re-lookup, remove and
   take back, restore; Words shows it), Look up, Open in book (at the sentence; Back -> Words), Not a

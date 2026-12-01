@@ -73,6 +73,7 @@ internal fun BookCard(
     val interactions = remember { MutableInteractionSource() }
     val selectedState = stringResource(R.string.library_book_selected)
     val notSelectedState = stringResource(R.string.library_book_not_selected)
+    val openingState = stringResource(R.string.library_opening)
     Column(
         modifier = modifier
             .combinedClickable(
@@ -88,6 +89,8 @@ internal fun BookCard(
                 if (selecting) {
                     this.selected = selected
                     stateDescription = if (selected) selectedState else notSelectedState
+                } else if (opening) {
+                    stateDescription = openingState
                 }
             },
     ) {

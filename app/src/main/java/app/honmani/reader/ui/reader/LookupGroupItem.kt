@@ -10,6 +10,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.draw.alpha
@@ -239,11 +240,12 @@ private fun BookCount(group: LookupGroup) {
         ),
         style = style,
         color = MaterialTheme.colorScheme.primary,
+        // A 48dp touch target; its extra height replaces the 6dp gap below.
         modifier = Modifier
+            .minimumInteractiveComponentSize()
             .clickable(onClickLabel = stringResource(R.string.lookup_book_count_search), role = Role.Button) {
                 occurrences.onSearch(uses.searchForm)
-            }
-            .padding(bottom = 6.dp),
+            },
     )
 }
 
