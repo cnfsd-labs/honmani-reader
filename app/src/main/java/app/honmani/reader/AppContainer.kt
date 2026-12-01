@@ -124,6 +124,7 @@ import app.honmani.reader.readaloud.SentenceClips
 import app.honmani.reader.data.words.BookCoverage
 import app.honmani.reader.data.words.Ahead
 import app.honmani.reader.data.words.ChapterAhead
+import app.honmani.reader.data.words.ChapterLengths
 import app.honmani.reader.data.words.UnknownWords
 import app.honmani.reader.data.words.ReadStretchStore
 import app.honmani.reader.data.words.ReadStretches
@@ -879,6 +880,8 @@ class AppContainer(context: Context) {
     fun unknownWords(contentHash: String): Flow<UnknownWords?> =
         bookWordsFlow(contentHash) { words, knowledge -> UnknownWords.of(words, knowledge) }
 
+    private val chapterLengths = ChapterLengths()
+
     /**
      * Like [unknownWords], only the words of the chapter ahead of the reading point (see
      * [ChapterAhead]); "Learn" then takes their sentences from it too, as [prepareBook] looks from
@@ -886,7 +889,9 @@ class AppContainer(context: Context) {
      */
     fun unknownWordsAhead(contentHash: String): Flow<UnknownWords?> = flow {
         val book = bookDao.findByHash(contentHash)
-        val lengths = book?.let { withContext(Dispatchers.IO) { bookTexts(it)?.map { text -> text.text.length }?.toList() } }.orEmpty()
+        val lengths = book?.let {
+            withContext(Dispatchers.IO) { chapterLengths.get(contentHash) { bookTexts(it)?.map { text -> text.text.length }?.toList() } }
+        }.orEmpty()
         // Without the book's row or chapters: the rest of the book (all of it without a reading point).
         val step = book?.let { Relevance.step(it.progress) } ?: 0
         val range = ChapterAhead.of(lengths, step)
