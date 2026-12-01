@@ -19,6 +19,7 @@ import app.honmani.reader.data.words.LookupUndo
 import app.honmani.reader.data.words.WordRepository
 import app.honmani.reader.data.words.WordStatus
 import app.honmani.reader.diagnostics.ReaderDiagnostics
+import app.honmani.reader.lookup.FuriganaOverride
 import app.honmani.reader.lookup.KanjiInfo
 import app.honmani.reader.lookup.LookupGroup
 import app.honmani.reader.lookup.LookupGroups
@@ -285,10 +286,13 @@ class ReaderViewModel(
     /** Why a word couldn't be said, to tell the reader. */
     val voiceProblems: Flow<VoiceProblem> = _voiceProblems.receiveAsFlow()
 
-    /** Says [group]'s word: its reading, which a voice can't misread. */
+    /** Says [group]'s word: its corrected reading if any, else its reading, which a voice can't misread. */
     fun listen(group: LookupGroup) {
+        val state = _panel.value as? LookupPanelState.Results
+        val override = state?.furigana?.get(WordRepository.key(group.expression, group.reading)).orEmpty()
+        val spoken = FuriganaOverride.reading(group.expression, group.reading, override).ifEmpty { group.expression }
         viewModelScope.launch {
-            say(group.reading.ifEmpty { group.expression })?.let { _voiceProblems.send(it) }
+            say(spoken)?.let { _voiceProblems.send(it) }
         }
     }
 

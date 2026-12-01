@@ -5,6 +5,7 @@ import app.honmani.reader.diagnostics.logWarning
 import app.honmani.reader.data.words.WordEntity
 import app.honmani.reader.data.words.WordLookupEntity
 import app.honmani.reader.data.words.WordRepository
+import app.honmani.reader.lookup.FuriganaOverride
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
@@ -116,7 +117,8 @@ class AnkiExporter(
                         }
                         if (voice != null && problem == null) {
                             try {
-                                wordAudio = packageSound(voice, content.reading.ifEmpty { content.expression }, dir, media)
+                                val spoken = FuriganaOverride.reading(content.expression, content.reading, content.furigana).ifEmpty { content.expression }
+                                wordAudio = packageSound(voice, spoken, dir, media)
                                 // Too long for the voice: this card's sentence goes without audio, the rest go on.
                                 if (sentenceAudio.isEmpty() && content.sentence.isNotBlank() &&
                                     content.sentence.length <= voice.maxInputLength
@@ -241,9 +243,10 @@ class AnkiExporter(
             val voice = if (!speak) null else settings.voice(phoneVoice)?.takeIf { custom == null || custom.usesWordAudio || custom.usesSentenceAudio }
             if (voice != null) {
                 try {
-                    // The reading, not the written form: a voice can misread kanji, never kana.
+                    // The reading (or corrected furigana), not the written form: a voice can misread kanji, never kana.
                     if (custom == null || custom.usesWordAudio) {
-                        wordAudio = sound(voice, content.reading.ifEmpty { content.expression }, made)
+                        val spoken = FuriganaOverride.reading(content.expression, content.reading, content.furigana).ifEmpty { content.expression }
+                        wordAudio = sound(voice, spoken, made)
                     }
                     // A sentence too long for the voice goes without audio; the card still gets its word.
                     if ((custom == null || custom.usesSentenceAudio) && sentenceAudio.isEmpty() &&

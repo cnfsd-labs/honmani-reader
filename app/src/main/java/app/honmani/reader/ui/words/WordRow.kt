@@ -48,6 +48,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.R
 import app.honmani.reader.data.words.WordEntity
+import app.honmani.reader.lookup.FuriganaOverride
 import app.honmani.reader.data.words.WordLookupEntity
 import app.honmani.reader.data.words.WordProgress
 import app.honmani.reader.data.words.WordStatus
@@ -183,9 +184,10 @@ internal fun WordRow(
                 modifier = Modifier.weight(1f),
             ) {
                 Text(word.expression, style = MaterialTheme.typography.titleLarge)
-                if (word.reading.isNotEmpty() && word.reading != word.expression) {
+                val reading = FuriganaOverride.reading(word.expression, word.reading, word.furigana)
+                if (reading.isNotEmpty() && reading != word.expression) {
                     Text(
-                        text = word.reading,
+                        text = reading,
                         style = MaterialTheme.typography.bodyMedium,
                         color = muted,
                         modifier = Modifier

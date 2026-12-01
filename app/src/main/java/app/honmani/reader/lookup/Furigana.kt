@@ -181,4 +181,8 @@ object FuriganaOverride {
 
     /** What the reader would read aloud: the kana and rubies of [segments] together. */
     fun reading(segments: List<RubySegment>): String = segments.joinToString("") { it.ruby ?: it.text }
+
+    /** The reading spelled by [furigana] when it fits [expression], else [reading]. */
+    fun reading(expression: String, reading: String, furigana: String): String =
+        parse(furigana, expression)?.let { reading(it) } ?: reading
 }

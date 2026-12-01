@@ -30,6 +30,7 @@ import app.honmani.reader.R
 import app.honmani.reader.ui.PullDownSheet
 import app.honmani.reader.data.words.SessionWords
 import app.honmani.reader.data.words.WordEntity
+import app.honmani.reader.lookup.FuriganaOverride
 import app.honmani.reader.ui.lookup.LookupActivity
 
 /**
@@ -84,8 +85,9 @@ fun SessionSheet(session: SessionWords, onDismiss: () -> Unit, onBack: (() -> Un
 
 @Composable
 private fun SessionRow(word: WordEntity, onClick: () -> Unit) {
-    val title = if (word.reading.isNotEmpty() && word.reading != word.expression) {
-        "${word.expression}  ${word.reading}"
+    val reading = FuriganaOverride.reading(word.expression, word.reading, word.furigana)
+    val title = if (reading.isNotEmpty() && reading != word.expression) {
+        "${word.expression}  $reading"
     } else {
         word.expression
     }

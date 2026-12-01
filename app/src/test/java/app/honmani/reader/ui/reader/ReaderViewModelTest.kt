@@ -1101,4 +1101,33 @@ class ReaderViewModelTest {
         assertEquals(listOf("東京へ" to ruby), lookups)
         assertFalse((model.panel.value as LookupPanelState.Results).highlight.fromRubyBase)
     }
+
+    @Test
+    fun listenUsesCorrectedFuriganaReadingWhenPresent() {
+        val spoken = mutableListOf<String>()
+        val model = ReaderViewModel(
+            lookup = { _, _ ->
+                LookupResult(
+                    listOf(
+                        entry("雨宮", "雨宮").let {
+                            it.copy(term = it.term.copy(reading = "あめみや"))
+                        },
+                    ),
+                )
+            },
+            compute = Dispatchers.Unconfined,
+            furiganaAmong = { mapOf(WordRepository.key("雨宮", "あめみや") to "雨宮[あまみや]") },
+            say = { spoken += it; null },
+        )
+        model.onTap(tap("雨宮"))
+        val group = (model.panel.value as LookupPanelState.Results).groups.single()
+
+        model.listen(group)
+        assertEquals(listOf("あまみや"), spoken)
+
+        // Removing the correction falls back to the dictionary reading.
+        model.setFurigana(group, "")
+        model.listen(group)
+        assertEquals(listOf("あまみや", "あめみや"), spoken)
+    }
 }

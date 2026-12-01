@@ -117,5 +117,8 @@ class FuriganaTest {
         assertFalse(FuriganaOverride.isReading("かん字"))
         assertFalse(FuriganaOverride.isReading("[か]"))
         assertEquals("とびちる", FuriganaOverride.reading(Furigana.segments("飛び散る", "とびちる")))
+        assertEquals("ひびちる", FuriganaOverride.reading("飛び散る", "とびちる", "飛[ひ]び 散[ち]る"))
+        assertEquals("とびちる", FuriganaOverride.reading("飛び散る", "とびちる", ""))
+        assertEquals("とびちる", FuriganaOverride.reading("飛び散る", "とびちる", "飛[ひ]び 散[ち]ら"))
     }
 }

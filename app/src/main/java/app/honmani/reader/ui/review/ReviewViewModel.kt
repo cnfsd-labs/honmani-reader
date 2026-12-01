@@ -53,7 +53,7 @@ data class ReviewCardUi(
 ) {
     /** The reading to show: the one the furigana correction spells, else the word's own. */
     val shownReading: String
-        get() = FuriganaOverride.parse(furigana, expression)?.let(FuriganaOverride::reading) ?: reading
+        get() = FuriganaOverride.reading(expression, reading, furigana)
 }
 
 data class ReviewUiState(

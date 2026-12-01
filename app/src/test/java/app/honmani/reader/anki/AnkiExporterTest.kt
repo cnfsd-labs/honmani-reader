@@ -485,6 +485,21 @@ class AnkiExporterTest {
     }
 
     @Test
+    fun correctedFuriganaIsSpokenForAnkiDroidAndPackageWordAudio() {
+        runBlocking {
+            val corrected = content.copy(expression = "雨宮", reading = "あめみや", furigana = "雨宮[あまみや]", sentence = "")
+            assertTrue(exporter.add(corrected) is AnkiResult.Added)
+            assertEquals(listOf("あまみや"), voice.spoken)
+
+            voice.spoken.clear()
+            val word = savedWord().copy(expression = "雨宮", reading = "あめみや", furigana = "雨宮[あまみや]", lastSentence = "")
+            val out = java.io.ByteArrayOutputStream()
+            exporter.ankiPackage(listOf(word), out)
+            assertEquals(listOf("あまみや"), voice.spoken)
+        }
+    }
+
+    @Test
     fun theSentencePackageHasItsOwnNoteTypeAndUnmarkedSentences() = runBlocking {
         settings.setCardStyle(CardStyle.SENTENCE)
         val out = java.io.ByteArrayOutputStream()
