@@ -171,13 +171,13 @@ object LookupGroups {
         return if (start > 0) title.substring(0, start) else title
     }
 
-    /** JMdict lists a word's spellings as an entry of its own ("forms"); the headword shows them. */
     /** Jiten's mark for a rank of the word written in kana ("615㋕"). */
     private const val KANA_RANK_MARK = '\u32D5'
 
     private fun TermEntity.isUsuallyKana(): Boolean =
         "${definitionTags.orEmpty()} ${termTags.orEmpty()}".split(' ').contains("uk")
 
+    /** JMdict lists a word's spellings as an entry of its own ("forms"); the headword shows them. */
     private fun TermEntity.isFormsList(): Boolean = definitionTags?.split(' ')?.contains("forms") == true
 
     /**
