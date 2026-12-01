@@ -116,6 +116,7 @@ import app.honmani.reader.ui.anki.showAnkiResult
 import app.honmani.reader.ui.anki.showVoiceProblem
 import app.honmani.reader.ui.theme.HonmaniTheme
 import app.honmani.reader.ui.theme.LocalMotionEnabled
+import app.honmani.reader.ui.theme.motionSpring
 import app.honmani.reader.ui.theme.motionScrollToPage
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -799,11 +800,23 @@ private fun WordList(
             }
             if (filter == WordFilter.LEARNING && offerKnown) {
                 item(key = "offerKnown") {
-                    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                        Text(stringResource(R.string.anki_known_offer), style = MaterialTheme.typography.bodyMedium)
-                        Row {
+                    // Fades out when closed; still in E-ink mode. Settings > Anki and Words ⋮ keep the action.
+                    Row(
+                        modifier = (
+                            if (LocalMotionEnabled.current) {
+                                Modifier.animateItem(fadeInSpec = motionSpring(), placementSpec = motionSpring(), fadeOutSpec = motionSpring())
+                            } else {
+                                Modifier
+                            }
+                            )
+                            .padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(stringResource(R.string.anki_known_offer), style = MaterialTheme.typography.bodyMedium)
                             TextButton(onClick = onOfferKnown) { Text(stringResource(R.string.anki_known_choose)) }
-                            TextButton(onClick = onDismissOffer) { Text(stringResource(R.string.anki_known_not_now)) }
+                        }
+                        IconButton(onClick = onDismissOffer) {
+                            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.words_card_hide))
                         }
                     }
                 }

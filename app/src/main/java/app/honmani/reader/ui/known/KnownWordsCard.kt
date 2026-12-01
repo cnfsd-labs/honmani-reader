@@ -1,6 +1,14 @@
 package app.honmani.reader.ui.known
 
 import android.content.Context
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -22,6 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.HonmaniApplication
 import app.honmani.reader.R
+import app.honmani.reader.ui.theme.motionSpring
 
 /** Below this many Known words, the Words screen offers [KnownWordsSheet]. */
 private const val CARD_BELOW = 50
@@ -39,18 +48,24 @@ fun KnownWordsCard(onOpenDictionaries: (() -> Unit)? = null) {
         .collectAsState(initial = Int.MAX_VALUE)
     var open by rememberSaveable { mutableStateOf(false) }
     if (open) KnownWordsSheet(onDismiss = { open = false }, onOpenDictionaries = onOpenDictionaries)
-    if (dismissed || known >= CARD_BELOW) return
-    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Text(stringResource(R.string.known_card_text), style = MaterialTheme.typography.titleSmall)
-        Text(stringResource(R.string.known_card_details), style = MaterialTheme.typography.bodyMedium)
-        Row {
-            TextButton(onClick = { open = true }) { Text(stringResource(R.string.known_card_open)) }
-            TextButton(
+    // Shrinks away when closed (a jump without animations); Words ⋮ and Settings keep the sheet.
+    AnimatedVisibility(
+        visible = !dismissed && known < CARD_BELOW,
+        enter = EnterTransition.None,
+        exit = shrinkVertically(motionSpring()) + fadeOut(motionSpring()),
+    ) {
+        Row(modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp)) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.known_card_text), style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.known_card_details), style = MaterialTheme.typography.bodyMedium)
+                TextButton(onClick = { open = true }) { Text(stringResource(R.string.known_card_open)) }
+            }
+            IconButton(
                 onClick = {
                     preferences.edit().putBoolean(KEY_CARD_DISMISSED, true).apply()
                     dismissed = true
                 },
-            ) { Text(stringResource(R.string.known_card_dismiss)) }
+            ) { Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.words_card_hide)) }
         }
     }
 }

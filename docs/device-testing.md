@@ -112,7 +112,7 @@ Format: do -> expect. Run what a change touches; the Release pass for every rele
 ## Word marks and known words
 
 - **"Tell Honmani what you already know"** (Words ⋮, Settings, or the Learning card while under 50
-  Known; "Not now" hides it): top 500-5000 words (needs a frequency dictionary, e.g. Jiten), a text/CSV
+  Known; its X hides it for good): top 500-5000 words (needs a frequency dictionary, e.g. Jiten), a text/CSV
   list (one word per line, optional reading after tab/comma, `#` ignored, over 5 MB refused) or an Anki
   deck -> preview (matched, new, already known, not found) before "Mark as known". "Earlier steps" Undo
   removes what the step added, moves back what it moved, keeps words changed since. Top 1000 -> Known

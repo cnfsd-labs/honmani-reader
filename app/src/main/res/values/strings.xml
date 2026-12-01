@@ -730,7 +730,7 @@
     <string name="anki_known_summary">Words learned in AnkiDroid show as known here.</string>
     <string name="anki_known_offer">Already learn with Anki? Words from one of your decks can be marked as known.</string>
     <string name="anki_known_choose">Choose a deck</string>
-    <string name="anki_known_not_now">Not now</string>
+    <string name="words_card_hide">Hide this suggestion</string>
     <string name="anki_known_pick_deck">Which deck?</string>
     <string name="anki_known_no_decks">AnkiDroid has no decks to read. Open AnkiDroid once, then try again.</string>
     <string name="anki_known_failed">Could not read the deck. Open AnkiDroid once, then try again.</string>
@@ -840,7 +840,6 @@
     <string name="known_card_text">Tell Honmani what you already know</string>
     <string name="known_card_details">Mark the most common words, a word list or an Anki deck as known, so new words stand out.</string>
     <string name="known_card_open">Choose</string>
-    <string name="known_card_dismiss">Not now</string>
     <string name="anki_failed">The card could not be added. Open AnkiDroid once, then try again.</string>
     <string name="anki_failed_no_space">The card could not be added: there is not enough free space on this phone.</string>
     <string name="anki_added_without_audio">%1$s added to Anki, without audio: %2$s</string>
