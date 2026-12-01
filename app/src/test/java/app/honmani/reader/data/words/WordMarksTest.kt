@@ -233,4 +233,25 @@ class WordMarksTest {
         assertEquals(true, ignored.isIgnored("鼬"))
         assertEquals(false, ignored.isKnown("食べる"))
     }
+
+    @Test
+    fun dueTintOnLookedUpFormsChecksTheOwningWordInsteadOfFirstToken() {
+        val looked = WordKnowledge(
+            read = emptyMap(),
+            progress = emptyMap(),
+            learning = setOf("猫", "食べ過ぎる", "食べる"),
+            learningForms = setOf("ねこ", "食べ過ぎた"),
+            learningFormKeys = mapOf("ねこ" to setOf("猫"), "食べ過ぎた" to setOf("食べ過ぎる")),
+        )
+        val text = "私はねこを食べ過ぎた"
+        // 猫 (written ねこ) and 食べ過ぎる (starting with 食べる) are due: both get DUE.
+        val bothDue = WordMarks.of(text, segmenter, looked, WordMarksMode.LEARNING, due = setOf("猫", "食べ過ぎる"))
+            .map { text.substring(it.start, it.start + it.length) to it.kind }
+        assertEquals(listOf("ねこ" to WordMark.Kind.DUE, "食べ過ぎた" to WordMark.Kind.DUE), bothDue)
+
+        // Only 食べる (the first token of 食べ過ぎた) is due: 食べ過ぎた stays LEARNING, not DUE.
+        val onlyFirstTokenDue = WordMarks.of(text, segmenter, looked, WordMarksMode.LEARNING, due = setOf("食べる"))
+            .map { text.substring(it.start, it.start + it.length) to it.kind }
+        assertEquals(listOf("ねこ" to WordMark.Kind.LEARNING, "食べ過ぎた" to WordMark.Kind.LEARNING), onlyFirstTokenDue)
+    }
 }

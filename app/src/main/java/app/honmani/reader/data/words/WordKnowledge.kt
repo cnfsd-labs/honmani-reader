@@ -48,6 +48,8 @@ class WordKnowledge(
      * the other sets, and are neither marked nor counted by anything built on this.
      */
     val ignored: Set<String> = emptySet(),
+    /** Dictionary forms of the learning words that produced each form in [learningForms]. */
+    val learningFormKeys: Map<String, Set<String>> = emptyMap(),
 ) {
     /** Whether [key], or another spelling of it, is ignored. */
     fun isIgnored(key: String): Boolean = ignored.isNotEmpty() && (key in ignored || variants.of(key).any { it in ignored })
@@ -82,6 +84,9 @@ class WordKnowledge(
     /** The longest of [learningForms] written in [text] at [index] that [fits], if any. */
     fun learningFormAt(text: String, index: Int, fits: (String) -> Boolean = { true }): String? =
         formsByFirst[text[index]]?.firstOrNull { text.startsWith(it, index) && fits(it) }
+
+    /** Dictionary forms of the learning words that were looked up as [form]; empty if unmapped. */
+    fun expressionsOfForm(form: String): Set<String> = learningFormKeys[form].orEmpty()
 
     fun steps(word: WordEntity): Int = progress[word.id]?.steps ?: 0
 
@@ -275,13 +280,19 @@ class WordKnowledgeTracker(
         val shown = if (ignoredIds.isEmpty()) updated else updated.filterKeys { it !in ignoredIds }
         val notKnown = words.filter { !it.ignored && (updated[it.id]?.steps ?: 0) < WordProgress.KNOWN }
         val learning = notKnown.mapTo(HashSet()) { it.expression }
-        val forms = notKnown.mapNotNullTo(HashSet()) { word ->
-            word.lastSentence.takeIf { 0 <= word.lastSurfaceStart && word.lastSurfaceStart < word.lastSurfaceEnd && word.lastSurfaceEnd <= it.length }
+        val forms = HashSet<String>()
+        val formKeys = HashMap<String, MutableSet<String>>()
+        for (word in notKnown) {
+            val surface = word.lastSentence
+                .takeIf { 0 <= word.lastSurfaceStart && word.lastSurfaceStart < word.lastSurfaceEnd && word.lastSurfaceEnd <= it.length }
                 ?.substring(word.lastSurfaceStart, word.lastSurfaceEnd)
                 ?.takeIf { it.isNotBlank() }
+                ?: continue
+            forms += surface
+            formKeys.getOrPut(surface) { HashSet() } += word.expression
         }
         val known = words.filter { !it.ignored && (updated[it.id]?.steps ?: 0) >= WordProgress.KNOWN }.mapTo(HashSet()) { it.expression }
-        return WordKnowledge(read, shown, learning, shares, forms, spellings, known, ignored)
+        return WordKnowledge(read, shown, learning, shares, forms, spellings, known, ignored, formKeys)
     }
 
     /**

@@ -81,7 +81,13 @@ object WordMarks {
             }
             if (form != null) {
                 // A due word gets its own tint instead of the Learning one.
-                if (isDue(token.key, due, knowledge)) {
+                val keys = knowledge.expressionsOfForm(form)
+                val formDue = if (keys.isNotEmpty()) {
+                    keys.any { isDue(it, due, knowledge) }
+                } else {
+                    isDue(token.key, due, knowledge) || isDue(form, due, knowledge)
+                }
+                if (formDue) {
                     marks += WordMark(token.start, form.length, WordMark.Kind.DUE)
                 } else if (tint) {
                     marks += WordMark(token.start, form.length, WordMark.Kind.LEARNING)

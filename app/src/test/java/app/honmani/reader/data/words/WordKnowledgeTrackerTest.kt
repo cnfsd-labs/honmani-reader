@@ -189,4 +189,24 @@ class WordKnowledgeTrackerTest {
         assertEquals(true, back.isKnown("分かる"))
         assertEquals(12, back.progress[1]?.reads)
     }
+
+    @Test
+    fun learningFormsRecordTheirOwningWordExpressions() {
+        runBlocking {
+            val tracker = WordKnowledgeTracker(
+                books = flowOf(emptyList()),
+                stretches = flowOf(emptyMap()),
+                grades = flowOf(emptyMap()),
+                words = flowOf(listOf(word("よくわかった。", 2, 5))),
+                bookWords = { null },
+                store = store(),
+                variants = { SpellingVariants.EMPTY },
+                context = Dispatchers.Unconfined,
+                settleMillis = 0,
+            )
+            val knowledge = tracker.knowledge.first()
+            assertEquals(setOf("わかっ"), knowledge.learningForms)
+            assertEquals(setOf("分かる"), knowledge.expressionsOfForm("わかっ"))
+        }
+    }
 }
