@@ -334,7 +334,7 @@ fun LookupPanel(
                             .matchParentSize()
                             .clickable(onClickLabel = handleLabel, role = Role.Button) {
                                 scope.launch {
-                                    animate(extra, if (expanded) 0f else maxExtra.value) { value, _ -> extra = value }
+                                    animate(extra, if (expanded) 0f else maxExtra.value, animationSpec = settleSpec) { value, _ -> extra = value }
                                 }
                             }
                             .semantics { contentDescription = handleLabel },

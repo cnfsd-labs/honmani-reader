@@ -1,5 +1,6 @@
 package app.honmani.reader.ui
 
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.animate
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -33,6 +34,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import app.honmani.reader.ui.theme.motionSpring
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -65,10 +67,11 @@ fun PullDownSheet(
         WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val maxHeight = minOf(screenHeight * MAX_HEIGHT_FRACTION, screenHeight - bars)
     val closeDistance = with(density) { CLOSE_DISTANCE.toPx() }
+    val snapSpec = motionSpring<Float>()
     // How far the sheet is pulled down, following the finger.
     var pull by remember { mutableFloatStateOf(0f) }
-    val pullDown = remember(sheetState, closeDistance) {
-        pullDownConnection(closeDistance, { pull }, { pull = it }) { launchClose(scope, sheetState, onDismiss) }
+    val pullDown = remember(sheetState, closeDistance, snapSpec) {
+        pullDownConnection(closeDistance, snapSpec, { pull }, { pull = it }) { launchClose(scope, sheetState, onDismiss) }
     }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -87,7 +90,7 @@ fun PullDownSheet(
                             if (pull > closeDistance || velocity > closeDistance * 10) {
                                 launchClose(scope, sheetState, onDismiss)
                             } else {
-                                animate(pull, 0f) { value, _ -> pull = value }
+                                animate(pull, 0f, animationSpec = snapSpec) { value, _ -> pull = value }
                             }
                         },
                     ),
@@ -110,6 +113,7 @@ private fun launchClose(scope: CoroutineScope, state: SheetState, onDismiss: () 
  */
 private fun pullDownConnection(
     closeDistance: Float,
+    snapSpec: FiniteAnimationSpec<Float>,
     pull: () -> Float,
     setPull: (Float) -> Unit,
     close: () -> Unit,
@@ -134,7 +138,7 @@ private fun pullDownConnection(
         if (pull() > closeDistance || available.y > closeDistance * 10) {
             close()
         } else {
-            animate(pull(), 0f) { value, _ -> setPull(value) }
+            animate(pull(), 0f, animationSpec = snapSpec) { value, _ -> setPull(value) }
         }
         return available
     }
