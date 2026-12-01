@@ -155,6 +155,7 @@ internal fun HomeTabs(
                     )
                     HomeTab.WORDS -> WordsScreen(
                         bottomBar = tabBar,
+                        onOpenLibrary = { tab = HomeTab.LIBRARY },
                         onOpenDictionaries = {
                             tab = HomeTab.SETTINGS
                             overlays.dictionariesShown = true

@@ -137,7 +137,9 @@ import app.honmani.reader.ui.reader.FuriganaDialog
 import app.honmani.reader.ui.reader.LookupPanel
 import app.honmani.reader.ui.reader.ReaderViewModel
 import kotlin.math.abs
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.compose.material3.CircularProgressIndicator
 
 /**
  * The review: one card at a time. Tap to show the answer, then Forgot or Got it (or swipe left
@@ -315,6 +317,8 @@ fun ReviewScreen(
                     }
                 } else if (!state.loading) {
                     Finished(state, onClose, continueBook, { onOpenBook(it, null) }, modifier = Modifier.weight(1f))
+                } else {
+                    LoadingSpinner(Modifier.weight(1f).fillMaxWidth())
                 }
             }
         }
@@ -893,3 +897,18 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     is ContextWrapper -> baseContext.findActivity()
     else -> null
 }
+
+/** A centred spinner that shows only once loading takes a moment, so a fast load doesn't flash it. */
+@Composable
+private fun LoadingSpinner(modifier: Modifier = Modifier) {
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(SPINNER_DELAY_MS)
+        shown = true
+    }
+    Box(modifier, contentAlignment = Alignment.Center) {
+        if (shown) CircularProgressIndicator()
+    }
+}
+
+private const val SPINNER_DELAY_MS = 300L

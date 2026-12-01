@@ -58,6 +58,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -147,6 +148,8 @@ fun WordsScreen(
     /** Ids of the books in the library: a word's sentence from one of them offers "Open in book". */
     libraryBookIds: Set<Long> = emptySet(),
     onOpenBook: (bookId: Long, position: Long?) -> Unit = { _, _ -> },
+    /** Goes to the Library tab, from an empty word list. */
+    onOpenLibrary: () -> Unit = {},
     viewModel: WordsViewModel = viewModel(factory = WordsViewModel.Factory),
     search: SearchViewModel = viewModel(factory = SearchViewModel.Factory),
     // Its own lookup panel, apart from the reader's: a search saves no word by itself.
@@ -408,6 +411,7 @@ fun WordsScreen(
                     libraryBookIds = libraryBookIds,
                     onOpenBook = onOpenBook,
                     onOpenDictionaries = onOpenDictionaries,
+                    onOpenLibrary = onOpenLibrary,
                 )
                 WordsPage.REVIEW -> ReviewPage(
                     due = reviewDue,
@@ -536,6 +540,7 @@ private fun WordsContent(
     libraryBookIds: Set<Long> = emptySet(),
     onOpenBook: (bookId: Long, position: Long?) -> Unit = { _, _ -> },
     onOpenDictionaries: (() -> Unit)? = null,
+    onOpenLibrary: () -> Unit = {},
 ) {
     // Above the keyboard when the filter field is typed in.
     Column(modifier = Modifier.fillMaxSize().consumeWindowInsets(padding).imePadding()) {
@@ -692,6 +697,7 @@ private fun WordsContent(
             libraryBookIds = libraryBookIds,
             onOpenBook = onOpenBook,
             onOpenDictionaries = onOpenDictionaries,
+            onOpenLibrary = onOpenLibrary,
         )
     }
 }
@@ -735,23 +741,39 @@ private fun WordList(
     libraryBookIds: Set<Long> = emptySet(),
     onOpenBook: (bookId: Long, position: Long?) -> Unit = { _, _ -> },
     onOpenDictionaries: (() -> Unit)? = null,
+    onOpenLibrary: () -> Unit = {},
 ) {
     when {
         words == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             CircularProgressIndicator()
         }
-        words.isEmpty() && knownByReading.isEmpty() -> Text(
-            text = when {
-                uiState.query.isNotBlank() -> stringResource(R.string.words_search_empty, uiState.query.trim())
-                uiState.book != null -> stringResource(R.string.words_book_empty, uiState.book.title)
-                else -> stringResource(emptyText(filter))
-            },
+        words.isEmpty() && knownByReading.isEmpty() && uiState.query.isNotBlank() -> Text(
+            text = stringResource(R.string.words_search_empty, uiState.query.trim()),
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(32.dp),
         )
+        // A way forward, as on the empty Statistics page: words come from reading.
+        words.isEmpty() && knownByReading.isEmpty() -> Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(32.dp),
+        ) {
+            Text(
+                text = if (uiState.book != null) {
+                    stringResource(R.string.words_book_empty, uiState.book.title)
+                } else {
+                    stringResource(emptyText(filter))
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+            )
+            Button(onClick = onOpenLibrary) { Text(stringResource(R.string.stats_open_library)) }
+        }
         else -> LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 8.dp), modifier = Modifier.fillMaxSize()) {
             if (filter == WordFilter.LEARNING && ankiEnabled) {
                 item(key = "ankiActions") {

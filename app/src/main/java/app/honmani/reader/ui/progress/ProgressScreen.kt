@@ -33,6 +33,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -163,7 +164,7 @@ fun ProgressTab(
                 .fillMaxSize(),
         ) { page ->
             when (ProgressSection.entries[page]) {
-                ProgressSection.OVERVIEW -> ProgressContent(onOpenBook = onOpenBook)
+                ProgressSection.OVERVIEW -> ProgressContent(onOpenBook = onOpenBook, onOpenLibrary = onOpenLibrary)
                 ProgressSection.MILESTONES -> MilestonesContent()
                 ProgressSection.STATISTICS -> StatisticsContent(onOpenLibrary = onOpenLibrary)
             }
@@ -176,6 +177,7 @@ fun ProgressTab(
 private fun ProgressContent(
     modifier: Modifier = Modifier,
     onOpenBook: (Long) -> Unit = {},
+    onOpenLibrary: () -> Unit = {},
     viewModel: ProgressViewModel = viewModel(factory = ProgressViewModel.Factory),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -193,6 +195,7 @@ private fun ProgressContent(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            Button(onClick = onOpenLibrary) { Text(stringResource(R.string.stats_open_library)) }
         }
         LevelCard(current)
         GoalCard(current.goal)

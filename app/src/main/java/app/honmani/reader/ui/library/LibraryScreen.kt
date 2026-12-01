@@ -684,9 +684,11 @@ private fun LibraryContent(
                 uiState.totalBooks == 0 -> if (uiState.adding == null) {
                     Box(Modifier.padding(bottom = bottomInset)) { EmptyLibrary(onAdd, onFreeBooks, onSample) }
                 }
+                // Centred like the first-start empty library and the spinner.
                 books.isEmpty() -> Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+                    modifier = Modifier.fillMaxSize().padding(bottom = bottomInset),
                 ) {
                     val statusFilter = uiState.filter
                     Text(

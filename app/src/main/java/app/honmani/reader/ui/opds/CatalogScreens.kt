@@ -150,7 +150,24 @@ fun CatalogBrowser(
             val error = state.error
             when {
                 error != null -> CatalogError(error, onRetry, onChangeLogin)
-                page == null -> Unit
+                // The first load: more than the thin bar above, or the screen looks empty.
+                page == null -> if (state.loading) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(32.dp),
+                    ) {
+                        CircularProgressIndicator()
+                        Text(
+                            text = stringResource(R.string.catalog_loading),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
                 page.entries.isEmpty() && !page.japaneseOnly -> Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(16.dp),
