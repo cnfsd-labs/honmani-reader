@@ -87,9 +87,10 @@ class HonmaniWidget : GlanceAppWidget() {
         val SMALL = DpSize(110.dp, 110.dp)
         // A 3x2 widget is about 250x180 dp on common launchers (less on some): the large layout
         // fits from 2 rows, the small one stays for 1-row and narrow widgets.
-        // Height: padding 24 + book 72 (cover, or three text lines) + 8 + due 20 + 8 + goal 24
-        // (a line, 4 and the bar) = 156 dp, so it shows from 170 dp.
-        val LARGE = DpSize(180.dp, 170.dp)
+        // Height: padding 16 + book 72 (cover, or three text lines) + 6 + due 20 + 6 + goal 24
+        // (a line, 4 and the bar) = 144 dp, so it shows from 150 dp: a 2-row widget on the
+        // OnePlus launcher is a little over 150 dp tall.
+        val LARGE = DpSize(180.dp, 150.dp)
 
         /** Bumped by [update]: a running session reloads its figures on each change. */
         private val updates = MutableStateFlow(0L)
@@ -166,13 +167,13 @@ private fun Content(model: WidgetModel, cover: Bitmap?) {
     val openApp = actionStartActivity(Intent(context, MainActivity::class.java))
     Column(
         modifier = GlanceModifier.fillMaxSize().background(GlanceTheme.colors.widgetBackground).cornerRadius(16.dp)
-            .padding(12.dp).clickable(openApp),
+            .padding(horizontal = 12.dp, vertical = 8.dp).clickable(openApp),
     ) {
         BookPart(model.book, if (large) cover else null, large)
-        Spacer(GlanceModifier.height(8.dp))
+        Spacer(GlanceModifier.height(6.dp))
         DuePart(model.due)
         if (large) {
-            Spacer(GlanceModifier.height(8.dp))
+            Spacer(GlanceModifier.height(6.dp))
             GoalPart(model.goal)
         }
     }
