@@ -55,7 +55,7 @@ fun PronunciationsSheet(
     items: List<PronunciationEntity>,
     /** Corrected furigana of the Words list as (text, reading), minus what is already here. */
     suggestions: List<Pair<String, String>>,
-    onSave: (text: String, reading: String) -> Unit,
+    onSave: (text: String, reading: String, replacing: PronunciationEntity?) -> Unit,
     onDelete: (PronunciationEntity) -> Unit,
     onUndoDelete: (PronunciationEntity) -> Unit,
     onDismiss: () -> Unit,
@@ -66,8 +66,8 @@ fun PronunciationsSheet(
     val scope = rememberCoroutineScope()
     val removed = stringResource(R.string.pronunciation_removed)
     val undo = stringResource(R.string.action_undo)
-    // The pair being edited; ("" to "") is a new one.
-    var editing by remember { mutableStateOf<Pair<String, String>?>(null) }
+    // The entry being edited; existing == null is a new one.
+    var editing by remember { mutableStateOf<EditingPronunciation?>(null) }
     PullDownSheet(onDismiss = onDismiss, properties = menuReturnSheetProperties(onBack)) {
         MenuReturnBack(onBack)
         Box(modifier = Modifier.navigationBarsPadding()) {
@@ -77,7 +77,7 @@ fun PronunciationsSheet(
                         headlineContent = { Text(stringResource(R.string.pronunciation_title), style = MaterialTheme.typography.titleMedium) },
                         supportingContent = { Text(stringResource(R.string.pronunciation_explain)) },
                         trailingContent = {
-                            IconButton(onClick = { editing = "" to "" }) {
+                            IconButton(onClick = { editing = EditingPronunciation(null, "", "") }) {
                                 Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.pronunciation_add))
                             }
                         },
@@ -100,7 +100,7 @@ fun PronunciationsSheet(
                             }
                         },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        modifier = Modifier.clickable { editing = item.text to item.reading },
+                        modifier = Modifier.clickable { editing = EditingPronunciation(item, item.text, item.reading) },
                     )
                 }
                 if (suggestions.isNotEmpty()) {
@@ -116,7 +116,7 @@ fun PronunciationsSheet(
                         ListItem(
                             headlineContent = { Text("$text → $reading", maxLines = 2, overflow = TextOverflow.Ellipsis) },
                             trailingContent = {
-                                TextButton(onClick = { onSave(text, reading) }) { Text(stringResource(R.string.action_add)) }
+                                TextButton(onClick = { onSave(text, reading, null) }) { Text(stringResource(R.string.action_add)) }
                             },
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                         )
@@ -126,18 +126,20 @@ fun PronunciationsSheet(
             SnackbarHost(snackbar, modifier = Modifier.align(Alignment.BottomCenter))
         }
     }
-    editing?.let { (text, reading) ->
+    editing?.let { edit ->
         PronunciationDialog(
-            initialText = text,
-            initialReading = reading,
+            initialText = edit.text,
+            initialReading = edit.reading,
             onSave = { t, r ->
-                onSave(t, r)
+                onSave(t, r, edit.existing)
                 editing = null
             },
             onDismiss = { editing = null },
         )
     }
 }
+
+private data class EditingPronunciation(val existing: PronunciationEntity?, val text: String, val reading: String)
 
 @Composable
 private fun PronunciationDialog(initialText: String, initialReading: String, onSave: (String, String) -> Unit, onDismiss: () -> Unit) {

@@ -123,8 +123,22 @@ internal fun ReaderBookSheets(
         PronunciationsSheet(
             items = current.pronunciations,
             suggestions = corrected.filter { (text, _) -> current.pronunciations.none { it.text == text } },
-            onSave = { text, reading ->
-                if (hash != null) scope.launch { container.pronunciationDao.put(PronunciationEntity(contentHash = hash, text = text, reading = reading, createdAt = System.currentTimeMillis())) }
+            onSave = { text, reading, replacing ->
+                if (hash != null) {
+                    scope.launch {
+                        val entity = PronunciationEntity(
+                            contentHash = hash,
+                            text = text,
+                            reading = reading,
+                            createdAt = replacing?.createdAt ?: System.currentTimeMillis(),
+                        )
+                        if (replacing != null) {
+                            container.pronunciationDao.replace(replacing.id, entity)
+                        } else {
+                            container.pronunciationDao.put(entity)
+                        }
+                    }
+                }
             },
             onDelete = { item -> scope.launch { container.pronunciationDao.delete(item.id) } },
             onUndoDelete = { item -> scope.launch { container.pronunciationDao.put(item) } },

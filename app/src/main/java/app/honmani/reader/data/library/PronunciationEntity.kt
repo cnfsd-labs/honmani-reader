@@ -53,6 +53,19 @@ interface PronunciationDao : TombstoneWriter {
         return putRow(pronunciation.copy(updatedAt = UpdateClock.now()))
     }
 
+    /**
+     * Replaces the reading at [oldId] with [pronunciation] in one transaction; if the text changed,
+     * the old text is deleted with its sync marker so no duplicate rule stays behind.
+     */
+    @Transaction
+    suspend fun replace(oldId: Long, pronunciation: PronunciationEntity): Long {
+        val old = byId(oldId)
+        if (old != null && old.text != pronunciation.text) {
+            delete(oldId)
+        }
+        return put(pronunciation)
+    }
+
     @Query("SELECT * FROM pronunciation WHERE id = :id")
     suspend fun byId(id: Long): PronunciationEntity?
 
