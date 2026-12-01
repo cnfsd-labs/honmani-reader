@@ -393,6 +393,14 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
             overlays.reviewShown = true
         }
     }
+    // The widget's goal cell when no goal is set: Progress, where the goal card sets one.
+    LaunchedEffect(container) {
+        container.searchRequests.progressReceived.collect {
+            if (!atLibrary) viewModel.closeBook()
+            overlays.reviewShown = false
+            tab = HomeTab.PROGRESS
+        }
+    }
     // "Open card settings" from the dialog about the reader's own Anki note type.
     LaunchedEffect(container) {
         container.searchRequests.ankiSettingsReceived.collect {

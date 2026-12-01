@@ -244,8 +244,14 @@ private fun DuePart(due: Int, modifier: GlanceModifier, maxLines: Int) {
 @Composable
 private fun GoalPart(goal: WidgetGoal?, modifier: GlanceModifier) {
     val context = LocalContext.current
+    // No goal yet: the cell says to set one in Progress, so a tap opens Progress; otherwise it refreshes.
+    val action = if (goal == null) {
+        actionStartActivity(Intent(context, MainActivity::class.java).setAction(SearchRequests.ACTION_PROGRESS))
+    } else {
+        actionRunCallback<RefreshWidgetAction>()
+    }
     Column(
-        modifier = modifier.height(TAP_HEIGHT).clickable(actionRunCallback<RefreshWidgetAction>()),
+        modifier = modifier.height(TAP_HEIGHT).clickable(action),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (goal == null) {
