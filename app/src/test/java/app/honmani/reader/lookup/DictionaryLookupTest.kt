@@ -295,6 +295,53 @@ class DictionaryLookupTest {
     }
 
     @Test
+    fun inKanaAParticleBeforeACommonWordBeatsARareLongerMatch() = runTest {
+        install(
+            "JMdict",
+            listOf("は", "は", "", 10, "topic marker"),
+            listOf("浜", "はま", "n", 10, "beach"),
+            listOf("未だ", "まだ", "", 10, "still"),
+            listOf("だ", "だ", "", 10, "be"),
+            listOf("が", "が", "", 10, "subject marker"),
+            listOf("害", "がい", "n", 10, "harm"),
+            listOf("居る", "いる", "v1", 10, "to be"),
+            listOf("に", "に", "", 10, "to"),
+            listOf("兄", "にい", "n", 10, "older brother"),
+            listOf("行く", "いく", "v5", 10, "to go"),
+            listOf("も", "も", "", 10, "also"),
+            listOf("もう", "もう", "", 10, "already"),
+            listOf("臼", "うす", "n", 10, "mortar"),
+            listOf("直ぐ", "すぐ", "", 10, "soon"),
+            listOf("橋", "はし", "n", 10, "bridge"),
+            listOf("為る", "する", "vs", 10, "to do"),
+            listOf("を", "を", "", 10, "object marker"),
+            listOf("庭", "にわ", "n", 10, "garden"),
+            listOf("鶏", "にわとり", "n", 10, "chicken"),
+            listOf("鳥", "とり", "n", 10, "bird"),
+        )
+        // Without ranks the longest match comes first, as in Yomitan.
+        assertEquals("浜" to "はま", first("はまだ学校に"))
+        jiten(
+            Triple("は", "は", "2㋕"), Triple("浜", "はま", "5000"), Triple("未だ", "まだ", "150㋕"),
+            Triple("だ", "だ", "4㋕"), Triple("が", "が", "3㋕"), Triple("害", "がい", "3000"),
+            Triple("居る", "いる", "37㋕"), Triple("に", "に", "5㋕"), Triple("兄", "にい", "8000"),
+            Triple("行く", "いく", "60㋕"), Triple("も", "も", "6㋕"), Triple("もう", "もう", "30㋕"),
+            Triple("臼", "うす", "20000"), Triple("直ぐ", "すぐ", "200㋕"), Triple("橋", "はし", "2000"),
+            Triple("為る", "する", "10㋕"), Triple("を", "を", "1㋕"), Triple("庭", "にわ", "4000"),
+            Triple("鶏", "にわとり", "9000"), Triple("鳥", "とり", "3000"),
+        )
+
+        // 私はまだ is は + まだ, not 浜 + だ; 彼がいた, 町にいく the same.
+        assertEquals("は" to "は", first("はまだ学校に"))
+        assertEquals("が" to "が", first("がいたので"))
+        assertEquals("に" to "に", first("にいく。"))
+        // The longer match stays first when the split is less likely, or nothing runs past its end.
+        assertEquals("もう" to "もう", first("もうすぐ"))
+        assertEquals("橋" to "はし", first("はしをわたる"))
+        assertEquals("鶏" to "にわとり", first("にわとりが"))
+    }
+
+    @Test
     fun anEntryWithoutWordClassesBorrowsThoseOfTheSameWordInAnotherDictionary() = runTest {
         jmdict()
         install("Plain", listOf("食べる", "たべる", "", 1, "eat (plain)"))

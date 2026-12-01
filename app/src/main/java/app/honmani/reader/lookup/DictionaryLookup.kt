@@ -259,13 +259,22 @@ class DictionaryLookup(
             notDerived = notDerived + moreNotDerived
         }
         val meta = meta(entries, dictionaries)
+        // The words after each match in kana, to weigh where kana text splits (below).
+        val kanaEnds = entries.map { it.source }.filter { it.all(JapaneseText::isKana) }.map { it.length }.distinct()
+        val nextWords = if (kanaEnds.size < 2 || meta.values.none { it.kanaRank != null }) {
+            emptyMap()
+        } else {
+            kanaEnds.filter { it < text.length }
+                .associateWith { end -> match(candidates(text.substring(end), maxLength)) }
+        }
+        val nextMeta = metaOfWords(nextWords.values.flatten().map { it.term.expression to it.term.reading }.distinct(), dictionaries)
         // An entry the book's furigana contradicts ranks below every entry it agrees with, even a
         // shorter one: 誰が with だれ over 誰 is 誰 + が, not the archaic 誰が (たが). With no
         // entry agreeing, the longest match still comes first.
         val furiganaDecides = entries.any { it.matchesFurigana }
         fun contradicted(entry: LookupEntry) =
             furiganaDecides && !entry.matchesFurigana && readingPrefix(entry.source) != null
-        fun metaOf(entry: LookupEntry) = meta[metaKey(entry.term.expression, entry.term.reading)]
+        fun metaOf(entry: LookupEntry) = metaKey(entry.term.expression, entry.term.reading).let { meta[it] ?: nextMeta[it] }
         // In kana a word is as likely as it is common in kana, and somewhat less the more grammar
         // has to be undone: いた is the past of いる, not 板 or 痛. Only with a list that says how
         // common words are in kana.
@@ -286,8 +295,21 @@ class DictionaryLookup(
         // The rank of 或る in kana says nothing about 或る.
         fun rankAsWritten(entry: LookupEntry): Double = metaOf(entry)
             ?.let { if (entry.source.all(JapaneseText::isKana)) it.rank else it.writtenRank ?: it.rank } ?: Double.MAX_VALUE
+        // In kana, a match ranks below a shorter one when the word after the shorter one runs past
+        // its end and the two are more common in kana than the match and the word after it: は +
+        // まだ in 私はまだ, not 浜 + だ; が + いた, not 害 + た. Only with kana ranks.
+        fun cheapest(found: List<LookupEntry>) = found.filter { it.source.all(JapaneseText::isKana) }
+            .groupBy { it.source.length }.mapValues { (_, same) -> same.minOf(::kanaCost) }
+        val firstCosts = cheapest(entries)
+        val nextCosts = nextWords.mapValues { (_, found) -> cheapest(found) }
+        val splitInside = firstCosts.keys.filterTo(HashSet()) { long ->
+            val withNext = firstCosts.getValue(long) + (nextCosts[long]?.values?.minOrNull() ?: 0.0)
+            firstCosts.any { (short, cost) ->
+                short < long && nextCosts[short].orEmpty().any { (length, next) -> short + length > long && cost + next < withNext }
+            }
+        }
         val order = compareBy<LookupEntry> { contradicted(it) }
-            .thenBy { cutsNextWord(it.source, text) || it.term.id in notDerived }
+            .thenBy { cutsNextWord(it.source, text) || it.term.id in notDerived || it.source.length in splitInside }
             .thenByDescending { it.source.length }
             // A pointer whose target is missing says nothing itself.
             .thenBy { it.term.id in pointers }
