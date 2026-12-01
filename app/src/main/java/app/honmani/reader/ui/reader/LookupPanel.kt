@@ -375,7 +375,7 @@ fun LookupPanel(
                                 val group = results.groups[currentEntry(count, lastOpened, detailOf)]
                                 val key = WordRepository.key(group.expression, group.reading)
                                 WordActions(
-                                    word = group.expression.takeIf { currentEntryAmbiguous(count, detailOf) },
+                                    word = menuWordLabel(group.expression, group.reading).takeIf { currentEntryAmbiguous(count, detailOf) },
                                     starred = key in results.starred,
                                     onSetStarred = { onSetStarred(group, it) },
                                     onMarkLearned = onMarkLearned?.takeUnless { key in results.learned }?.let { { it(group) } },

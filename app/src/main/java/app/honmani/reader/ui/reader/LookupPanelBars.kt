@@ -271,6 +271,13 @@ internal fun currentEntry(count: Int, lastOpened: Int?, detailOf: (Int) -> Detai
     return (0 until count).firstOrNull { detailOf(it) != Detail.FOLDED } ?: 0
 }
 
+/**
+ * How the panel menu names an entry: spelling and reading ("生 なま"), so readings of one spelling are
+ * told apart; the spelling alone when the reading is empty or the same (kana words).
+ */
+internal fun menuWordLabel(expression: String, reading: String): String =
+    if (reading.isEmpty() || reading == expression) expression else "$expression $reading"
+
 /** Whether the menu must name the entry its word actions act on: more than one entry, and not exactly one open. */
 internal fun currentEntryAmbiguous(count: Int, detailOf: (Int) -> Detail): Boolean =
     count > 1 && (0 until count).count { detailOf(it) != Detail.FOLDED } != 1

@@ -27,6 +27,15 @@ class CurrentEntryTest {
     }
 
     @Test
+    fun namesTheEntryBySpellingAndReading() {
+        assertEquals("生 なま", menuWordLabel("生", "なま"))
+        assertEquals("生 せい", menuWordLabel("生", "せい"))
+        // Kana words, or no reading: the spelling once.
+        assertEquals("もの", menuWordLabel("もの", "もの"))
+        assertEquals("生", menuWordLabel("生", ""))
+    }
+
+    @Test
     fun namesTheEntryOnlyWhenUnclear() {
         assertFalse(currentEntryAmbiguous(1, details(Detail.FOLDED)))
         assertFalse(currentEntryAmbiguous(3, details(Detail.BRIEF, Detail.FOLDED, Detail.FOLDED)))

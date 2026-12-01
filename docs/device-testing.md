@@ -89,7 +89,7 @@ Format: do -> expect. Run what a change touches; the Release pass for every rele
   learn". Words ⋮ -> "Ignored words"; "Stop ignoring" restores state. Lookup works; backup keeps it.
 - **Panel ⋮ (one menu)**: word actions (Star, Mark as learned, Correct furigana, Ignore word) for the open
   entry (the one opened last; first if all folded), a divider, then Read sentence ... Copy sentence. No ⋮ on
-  entries. Two entries open (or all folded): the word is named above its actions; one open: no name.
+  entries. Two entries open (or all folded): the word is named above its actions with its reading ("生 なま"); one open: no name.
 - **Mark as learned**: open a result that is not the tapped word, panel ⋮ -> "Mark as learned": toast
   "<word> moved to Known", word in Words -> Known, the entry gone from that ⋮. The tapped word (just moved
   back to Learning by the lookup) offers it too; tapping that word again later moves it back to Learning.
