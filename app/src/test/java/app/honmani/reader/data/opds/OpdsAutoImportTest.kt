@@ -279,6 +279,21 @@ class OpdsAutoImportTest {
     }
 
     @Test
+    fun cancel_endsTheRunningImport() = runBlocking {
+        pages = listOf(listOf(book("a", "jpn"), book("b", "jpn")))
+        addCatalog()
+        onDownload = { name -> if (name.startsWith("a")) autoImport.cancel() }
+
+        autoImport.start(force = true)
+        autoImport.join()
+
+        // a was being downloaded when Cancel was tapped; b was never asked for.
+        assertTrue(libraryIds().isEmpty())
+        assertFalse(requests.any { it.startsWith("/download/b") })
+        assertNull(autoImport.status.value)
+    }
+
+    @Test
     fun deletingTheCatalogue_stopsTheRunningImport() = runBlocking {
         pages = listOf(listOf(book("a", "jpn"), book("b", "jpn")))
         val id = addCatalog()

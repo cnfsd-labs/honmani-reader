@@ -339,6 +339,7 @@ fun LibraryScreen(
             onFreeBooks = { freeBooks = true },
             onSample = viewModel::addSample,
             onCancelBatch = viewModel::cancelBatch,
+            onCancelAutoImport = viewModel::cancelAutoImport,
             onOpen = { viewModel.open(it) },
             onOpenListening = { viewModel.open(it, listen = true) },
             onRemove = viewModel::remove,
@@ -458,6 +459,7 @@ private fun LibraryContent(
     onFreeBooks: () -> Unit = {},
     onSample: () -> Unit = {},
     onCancelBatch: () -> Unit = {},
+    onCancelAutoImport: () -> Unit = {},
     onOpen: (id: Long) -> Unit,
     /** Opens the book and starts its audiobook ("Continue listening"). */
     onOpenListening: (id: Long) -> Unit = onOpen,
@@ -675,6 +677,7 @@ private fun LibraryContent(
                     } else {
                         null
                     },
+                    onCancel = onCancelAutoImport,
                 )
             }
             when {

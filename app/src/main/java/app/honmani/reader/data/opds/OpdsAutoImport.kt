@@ -121,6 +121,16 @@ class OpdsAutoImport(
     }
 
     /**
+     * Ends the running import (the reader tapped Cancel), including a book being downloaded; the
+     * next run comes on a later start as usual. Older books asked for are asked for again.
+     */
+    fun cancel() {
+        rerun = false
+        olderWanted.clear()
+        job?.cancel()
+    }
+
+    /**
      * Imports the books of catalogue [catalogId] older than its newest page (the reader tapped
      * "Import older books"), on any network: the reader asked for it.
      */

@@ -57,20 +57,26 @@ internal fun BatchRow(batch: BatchProgress, onCancel: () -> Unit) {
 }
 
 @Composable
-internal fun AddingRow(text: String, progress: Float? = null, detail: String? = null) {
+internal fun AddingRow(text: String, progress: Float? = null, detail: String? = null, onCancel: (() -> Unit)? = null) {
     Column(modifier = Modifier.fillMaxWidth()) {
         if (progress != null) {
             ProgressBar(progress = { progress }, modifier = Modifier.fillMaxWidth())
         } else {
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         }
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = if (detail == null) 8.dp else 0.dp),
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(start = 16.dp, end = if (onCancel == null) 16.dp else 8.dp),
+        ) {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(top = 8.dp, bottom = if (detail == null) 8.dp else 0.dp),
+            )
+            onCancel?.let { TextButton(onClick = it) { Text(stringResource(R.string.action_cancel)) } }
+        }
         detail?.let {
             Text(
                 text = it,

@@ -228,6 +228,8 @@ class LibraryViewModel(
     private val takePassedWhileReading: () -> Int = { 0 },
     /** What the automatic import from book servers is doing, if it runs. */
     val autoImport: StateFlow<AutoImportStatus?> = MutableStateFlow(null),
+    /** Ends the running automatic import. */
+    private val cancelAutoImport: () -> Unit = {},
     /** How a title reads in kana (with the dictionary), for romaji search. */
     private val reading: suspend (String) -> String = { it },
     /** A sample book that comes with the app. */
@@ -730,6 +732,8 @@ class LibraryViewModel(
      * Stops what the progress bar shows: the folder import, or else the export. An export started
      * in Settings while the folder import runs keeps running (Settings has its own Cancel).
      */
+    fun cancelAutoImport() = cancelAutoImport.invoke()
+
     fun cancelBatch() {
         val import = batchJob
         if (import?.isActive == true) import.cancel() else exporter?.cancel()
@@ -1044,6 +1048,7 @@ class LibraryViewModel(
                         runCatching { PickedFile(sample.fileName, application.assets.open(sample.asset)) }.getOrNull()
                     },
                     autoImport = container.opdsAutoImport.status,
+                    cancelAutoImport = container.opdsAutoImport::cancel,
                     grades = container.difficultyStore.grades,
                     folders = container.folders,
                     folderView = container.libraryFolderView,
