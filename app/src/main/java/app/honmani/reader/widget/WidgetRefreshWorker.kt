@@ -2,7 +2,6 @@ package app.honmani.reader.widget
 
 import android.content.Context
 import androidx.glance.appwidget.GlanceAppWidgetManager
-import androidx.glance.appwidget.updateAll
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
@@ -18,7 +17,7 @@ import java.util.concurrent.TimeUnit
  */
 class WidgetRefreshWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result {
-        HonmaniWidget().updateAll(applicationContext)
+        HonmaniWidget.update(applicationContext)
         return Result.success()
     }
 

@@ -5,6 +5,9 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -50,7 +53,11 @@ import app.honmani.reader.data.review.ReviewScope
 import app.honmani.reader.data.stats.ReadingGoal
 import app.honmani.reader.ui.search.SearchRequests
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -64,12 +71,15 @@ class HonmaniWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Responsive(setOf(SMALL, LARGE))
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val (model, cover) = withContext(Dispatchers.IO) {
-            val model = load(context)
-            model to model.book?.coverPath?.let(::thumbnail)
-        }
+        // A running session (about 45 s) is only recomposed by later updates, never started
+        // again: it reloads on each [update], so a refresh shows the new figures.
+        val loadedAt = updates.value
+        val first = loadShown(context)
         provideContent {
-            GlanceTheme { Content(model, cover) }
+            val shown by remember {
+                updates.dropWhile { it == loadedAt }.map { loadShown(context) }
+            }.collectAsState(first)
+            GlanceTheme { Content(shown.first, shown.second) }
         }
     }
 
@@ -77,7 +87,23 @@ class HonmaniWidget : GlanceAppWidget() {
         val SMALL = DpSize(110.dp, 110.dp)
         // A 3x2 widget is about 250x180 dp on common launchers (less on some): the large layout
         // fits from 2 rows, the small one stays for 1-row and narrow widgets.
-        val LARGE = DpSize(180.dp, 150.dp)
+        // Height: padding 24 + book 72 (cover, or three text lines) + 8 + due 20 + 8 + goal 24
+        // (a line, 4 and the bar) = 156 dp, so it shows from 170 dp.
+        val LARGE = DpSize(180.dp, 170.dp)
+
+        /** Bumped by [update]: a running session reloads its figures on each change. */
+        private val updates = MutableStateFlow(0L)
+
+        /** Reloads every placed widget, including a session that is still running. */
+        suspend fun update(context: Context) {
+            updates.update { it + 1 }
+            HonmaniWidget().updateAll(context)
+        }
+
+        private suspend fun loadShown(context: Context): Pair<WidgetModel, Bitmap?> = withContext(Dispatchers.IO) {
+            val model = load(context)
+            model to model.book?.coverPath?.let(::thumbnail)
+        }
 
         /**
          * Brings every placed widget up to date (nothing to do when none is placed): after
@@ -89,7 +115,7 @@ class HonmaniWidget : GlanceAppWidget() {
             app.container.applicationScope.launch {
                 runCatching {
                     if (GlanceAppWidgetManager(app).getGlanceIds(HonmaniWidget::class.java).isNotEmpty()) {
-                        HonmaniWidget().updateAll(app)
+                        update(app)
                     }
                 }
             }
@@ -129,7 +155,7 @@ class HonmaniWidget : GlanceAppWidget() {
 /** A tap on the goal: the widget refreshes. */
 class RefreshWidgetAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
-        HonmaniWidget().updateAll(context)
+        HonmaniWidget.update(context)
     }
 }
 
