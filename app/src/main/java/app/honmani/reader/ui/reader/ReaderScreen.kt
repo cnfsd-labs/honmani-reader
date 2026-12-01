@@ -579,11 +579,11 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
                 val occurrences = remember(bookHash, showBookCount) {
                     bookHash?.takeIf { showBookCount }?.let { hash ->
                         BookOccurrences(
-                            count = { expression -> container.bookWordCounts.count(hash, expression) },
-                            onSearch = { expression ->
+                            count = { expression, reading -> container.bookWordCounts.count(hash, expression, reading) },
+                            onSearch = { form ->
                                 viewModel.dismiss()
                                 overlays.openedFromMenu = false
-                                overlays.searchQuery = expression
+                                overlays.searchQuery = form
                                 overlays.searchShown = true
                             },
                         )

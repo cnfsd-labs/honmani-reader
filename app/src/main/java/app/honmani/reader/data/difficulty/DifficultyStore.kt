@@ -39,6 +39,11 @@ class DifficultyStore(private val directory: File) {
         _grades.update { it + (contentHash to grade) }
     }
 
+    /** Changes whenever kept words are written or dropped, so caches of them ([BookWordCounts]) reload. */
+    @Volatile
+    var wordsVersion: Long = 0L
+        private set
+
     /** Keeps a book's words; save them before the grade, so a graded book has its words. */
     fun saveWords(contentHash: String, words: BookWords) {
         directory.mkdirs()
@@ -55,6 +60,7 @@ class DifficultyStore(private val directory: File) {
                 }
             }
         }
+        wordsVersion++
     }
 
     /** A book's words; null if it has none (not graded, or graded before words were kept). Off the main thread. */
@@ -82,6 +88,7 @@ class DifficultyStore(private val directory: File) {
     fun forget(contentHash: String) {
         File(directory, contentHash + SUFFIX).delete()
         File(directory, contentHash + WORDS_SUFFIX).delete()
+        wordsVersion++
         _grades.update { it - contentHash }
     }
 

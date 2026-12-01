@@ -546,7 +546,7 @@ class AppContainer(context: Context) {
     val difficultyStore: DifficultyStore by lazy { DifficultyStore(File(appContext.filesDir, "difficulty")) }
 
     /** How often a word occurs in the open book, for the lookup panel (see [BookWordCounts]). */
-    val bookWordCounts: BookWordCounts by lazy { BookWordCounts(difficultyStore::words) }
+    val bookWordCounts: BookWordCounts by lazy { BookWordCounts(difficultyStore::words, version = { difficultyStore.wordsVersion }) }
 
     /** Each book's audiobook pairing and the subtitle matching, on this phone only (reader menu → Audiobook). */
     val audiobookStore: AudiobookStore by lazy { AudiobookStore(devicePreferences, File(appContext.filesDir, "audiobook")) }

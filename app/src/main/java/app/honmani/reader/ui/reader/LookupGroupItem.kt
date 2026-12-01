@@ -50,6 +50,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.R
+import app.honmani.reader.data.difficulty.BookUses
 import app.honmani.reader.lookup.FuriganaOverride
 import app.honmani.reader.lookup.GlossLine
 import app.honmani.reader.lookup.KanjiInfo
@@ -195,24 +196,25 @@ internal fun LookupGroupItem(
             brief && hidden -> DetailLink(stringResource(R.string.lookup_show_more)) { onDetail(Detail.FULL) }
             detail == Detail.FULL -> DetailLink(stringResource(R.string.lookup_show_less)) { onDetail(Detail.BRIEF) }
         }
-        BookCountRow(group.expression)
+        BookCountRow(group.expression, group.reading)
         ExamplesRow(group.expression, group.reading, onLookupWord)
     }
 }
 
 /**
  * "N× in this book": how often the word occurs in the open book ([LocalBookOccurrences]); a tap
- * opens the in-book search for it. Comes when counted; nothing for 0, an ungraded book or no book.
+ * opens the in-book search for the form it is written in most (こと for 事). Comes when counted;
+ * nothing for 0, an ungraded book or no book.
  */
 @Composable
-private fun BookCountRow(expression: String) {
+private fun BookCountRow(expression: String, reading: String) {
     val occurrences = LocalBookOccurrences.current ?: return
-    val count by produceState<Int?>(null, occurrences, expression) { value = occurrences.count(expression) }
-    val uses = count?.takeIf { it > 0 } ?: return
+    val counted by produceState<BookUses?>(null, occurrences, expression, reading) { value = occurrences.count(expression, reading) }
+    val uses = counted?.takeIf { it.count > 0 } ?: return
     DetailLink(
-        text = pluralStringResource(R.plurals.lookup_book_count, uses, uses),
+        text = pluralStringResource(R.plurals.lookup_book_count, uses.count, uses.count),
         clickLabel = stringResource(R.string.lookup_book_count_search),
-    ) { occurrences.onSearch(expression) }
+    ) { occurrences.onSearch(uses.searchForm) }
 }
 
 /**
