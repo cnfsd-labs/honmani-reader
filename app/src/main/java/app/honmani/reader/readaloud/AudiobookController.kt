@@ -68,6 +68,9 @@ class AudiobookController(
     private var openToken = 0
     private var resumeAfterPanel = false
 
+    /** Paused while still [AudiobookPhase.LOADING]: stay paused once the audio opens instead of playing. */
+    private var startPaused = false
+
     /** Paused because another app needs the audio for a moment: the focus coming back continues. */
     private var resumeAfterFocus = false
 
@@ -116,13 +119,18 @@ class AudiobookController(
             player.setRate(_state.value.rate)
             player.seekTo(resumeMs.coerceAtLeast(0))
             _state.value = _state.value.copy(phase = AudiobookPhase.PAUSED)
-            play()
+            if (startPaused) {
+                startPaused = false
+            } else {
+                play()
+            }
         }
     }
 
     // The reader's controls.
 
     fun play() {
+        startPaused = false
         if (phase != AudiobookPhase.PAUSED && phase != AudiobookPhase.ENDED) return
         resumeAfterPanel = false
         resumeAfterFocus = false
@@ -140,6 +148,10 @@ class AudiobookController(
 
     fun pause() {
         resumeAfterFocus = false
+        if (phase == AudiobookPhase.LOADING) {
+            startPaused = true
+            return
+        }
         if (phase != AudiobookPhase.PLAYING) return
         player.pause()
         _state.value = _state.value.copy(phase = AudiobookPhase.PAUSED)
@@ -219,6 +231,7 @@ class AudiobookController(
     fun close() {
         openToken++
         resumeAfterPanel = false
+        startPaused = false
         resumeAfterFocus = false
         waitingForPage = false
         val had = phase
@@ -238,13 +251,17 @@ class AudiobookController(
     fun panelChanged(open: Boolean) {
         if (open) {
             resumeAfterFocus = false
-            if (phase == AudiobookPhase.PLAYING) {
+            if (phase == AudiobookPhase.PLAYING || (phase == AudiobookPhase.LOADING && !startPaused)) {
                 resumeAfterPanel = true
                 pause()
             }
         } else if (resumeAfterPanel) {
             resumeAfterPanel = false
-            if (phase == AudiobookPhase.PAUSED) play()
+            when (phase) {
+                AudiobookPhase.LOADING -> startPaused = false
+                AudiobookPhase.PAUSED -> play()
+                else -> Unit
+            }
         }
     }
 

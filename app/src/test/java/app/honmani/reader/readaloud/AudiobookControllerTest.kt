@@ -266,6 +266,38 @@ class AudiobookControllerTest {
     }
 
     @Test
+    fun stoppingOrOpeningLookupWhileLoadingStartsPausedOnceReady() {
+        player.deferOpen = true
+        start(resumeMs = 1_000)
+        controller.appStopped()
+        player.pendingOpen!!(null)
+        assertEquals(AudiobookPhase.PAUSED, controller.state.value.phase)
+        assertFalse(player.playing)
+        assertEquals(1_000L, player.positionMs)
+
+        // Opening the lookup panel while loading also holds playback until the panel closes.
+        controller.close()
+        start(resumeMs = 2_000)
+        controller.panelChanged(open = true)
+        player.pendingOpen!!(null)
+        assertEquals(AudiobookPhase.PAUSED, controller.state.value.phase)
+        assertFalse(player.playing)
+        controller.panelChanged(open = false)
+        assertEquals(AudiobookPhase.PLAYING, controller.state.value.phase)
+        assertTrue(player.playing)
+
+        // Opening and closing the panel after loading was already paused must not start playback.
+        controller.close()
+        start(resumeMs = 3_000)
+        controller.appStopped()
+        controller.panelChanged(open = true)
+        controller.panelChanged(open = false)
+        player.pendingOpen!!(null)
+        assertEquals(AudiobookPhase.PAUSED, controller.state.value.phase)
+        assertFalse(player.playing)
+    }
+
+    @Test
     fun closeSavesThePositionClearsThePageAndKeepsTheSpeed() {
         start()
         controller.setRate(1.5f)
