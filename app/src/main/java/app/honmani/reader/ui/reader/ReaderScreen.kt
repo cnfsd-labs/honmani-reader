@@ -768,18 +768,26 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
                         val ttu = viewModel.ttuLibrary
                         var moved: Pair<Long, Double>? = null
                         sync.takePlaceBefore(ttuId)
+                        var ttuFailed = false
                         val pulled = try {
                             sync.pull(book, ttuId, bookmark = { ttu.bookmark(ttuId) }, setBookmark = { c, p -> moved = c to p }, ask = library::askSync)
                         } catch (_: TtuLibraryException) {
+                            ttuFailed = true
                             null
                         }
-                        val (characters, progress) = moved ?: return@launch
-                        if (pulled == null) return@launch
+                        val destination = moved
+                        if (destination == null || pulled == null) {
+                            val failed = ttuFailed || container.koSyncStatus.state.value.failure != null
+                            jumpSnackbar.showSnackbar(resources.getString(if (failed) R.string.sync_still_failed else R.string.sync_done))
+                            return@launch
+                        }
+                        val (characters, progress) = destination
                         val text = container.searchableBook(ttuId)
                         val spot = text?.around(characters.toInt())
                         try {
                             ttu.openHit(ttuId, characters, progress, spot?.hint.orEmpty(), spot?.match.orEmpty())
                         } catch (_: TtuLibraryException) {
+                            jumpSnackbar.showSnackbar(resources.getString(R.string.sync_still_failed))
                             return@launch
                         }
                         val message = resources.getString(R.string.sync_continued, pulled.percent, pulled.device)
