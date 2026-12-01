@@ -135,18 +135,17 @@ private fun FolderBackupRow() {
         headlineContent = { Text(stringResource(R.string.backup_folder_title)) },
         supportingContent = {
             Column {
-                Text(
-                    when (val current = state) {
-                        FolderBackupState.Off -> stringResource(R.string.backup_folder_summary)
-                        FolderBackupState.Unavailable -> stringResource(R.string.backup_folder_unavailable)
-                        is FolderBackupState.On -> current.lastAt?.let {
-                            stringResource(
-                                R.string.backup_folder_last,
-                                DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it)),
-                            )
-                        } ?: stringResource(R.string.backup_folder_waiting)
-                    },
-                )
+                Text(stringResource(R.string.backup_folder_summary))
+                when (val current = state) {
+                    FolderBackupState.Off -> null
+                    FolderBackupState.Unavailable -> stringResource(R.string.backup_folder_unavailable)
+                    is FolderBackupState.On -> current.lastAt?.let {
+                        stringResource(
+                            R.string.backup_folder_last,
+                            DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it)),
+                        )
+                    } ?: stringResource(R.string.backup_folder_waiting)
+                }?.let { Text(it) }
                 if (state == FolderBackupState.Unavailable) {
                     TextButton(onClick = folderBackup::disable) { Text(stringResource(R.string.backup_folder_switch_off)) }
                 }
@@ -204,6 +203,7 @@ private fun SyncFolderRow() {
         headlineContent = { Text(stringResource(R.string.sync_folder_title)) },
         supportingContent = {
             Column {
+                Text(stringResource(R.string.sync_folder_summary))
                 when (val current = state) {
                     SyncFolderState.Off -> Unit
                     is SyncFolderState.On -> {
@@ -237,7 +237,6 @@ private fun SyncFolderRow() {
                         Text(stringResource(R.string.sync_folder_unavailable))
                     }
                 }
-                Text(stringResource(R.string.sync_folder_summary))
                 if (state is SyncFolderState.Unavailable) {
                     TextButton(onClick = syncFolder::disable) { Text(stringResource(R.string.backup_folder_switch_off)) }
                 }

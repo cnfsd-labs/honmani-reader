@@ -287,7 +287,7 @@
     <string name="add_book_folder_details">Adds every EPUB and text file in it and its subfolders, once</string>
     <string name="library_export">Export library</string>
     <string name="library_export_details">Saves a copy of every book in a folder you choose</string>
-    <string name="library_export_backup_details">Saves a copy of every book in a folder you choose. The backup file doesn\'t include books.</string>
+    <string name="library_export_backup_details">For keeping your books outside Honmani: copies every book file into a folder you choose. Backups don\'t include books.</string>
     <string name="library_folder_searching">Looking for books…</string>
     <string name="library_folder_importing">Importing %1$d of %2$d: %3$s</string>
     <string name="library_exporting_start">Getting ready to export…</string>
@@ -1784,7 +1784,7 @@
     <string name="auto_backup_restore">Restore</string>
     <string name="auto_backup_start_fresh">Start fresh</string>
     <string name="backup_folder_title">Back up to a folder</string>
-    <string name="backup_folder_summary">Also copy the automatic backup to a folder you choose.</string>
+    <string name="backup_folder_summary">For a new phone or a reinstall: keeps a copy of the automatic backup in a folder you choose (SD card, cloud app).</string>
     <string name="backup_folder_details">Also copies the automatic backup into a folder you choose, such as one on an SD card or in a cloud app. One file, replaced each time. A backup already in the folder from another phone or an earlier install is kept under a dated name and offered for restoring.</string>
     <string name="backup_folder_now">Back up now</string>
     <string name="backup_folder_now_working">Backing up…</string>
@@ -1798,7 +1798,7 @@
     <string name="backup_folder_unavailable">Folder not available, choose it again</string>
     <string name="backup_folder_switch_off">Switch off</string>
     <string name="sync_folder_title">Sync folder</string>
-    <string name="sync_folder_summary">Your progress, words, reading time, bookmarks and highlights, kept in step between your phones through a shared folder (not the books; files not encrypted).</string>
+    <string name="sync_folder_summary">For reading on more than one phone: keeps progress, words, reading time, bookmarks and highlights in step through a shared folder (not the books; files not encrypted).</string>
     <string name="sync_folder_details">Keeps your phones in step through a folder you choose: progress, words, reviews, reading time, bookmarks and highlights. Each phone writes one file there and reads the others\' when the app opens, so it works with a Syncthing, Nextcloud or Drive folder. The files are readable (not encrypted). Honmani itself makes no network calls.</string>
     <string name="sync_folder_folder">Folder: %1$s</string>
     <string name="sync_folder_waiting">Waiting for the first write.</string>
