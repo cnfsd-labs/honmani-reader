@@ -44,6 +44,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.receiveAsFlow
 
@@ -137,11 +140,9 @@ internal fun rememberReaderAudio(container: AppContainer, tracker: ReadingTracke
     DisposableEffect(readAloud) { onDispose { readAloud.close() } }
     DisposableEffect(audiobook) { onDispose { audiobook.close() } }
     // About five times a second while the audio plays, the page is told which subtitle is heard.
-    LaunchedEffect(audiobookState.running) {
-        while (audiobookState.running) {
-            audiobook.controller.tick()
-            delay(AUDIOBOOK_TICK_MS)
-        }
+    // Follows the controller's own flow, not the screen's state, which stops updating with the screen off.
+    LaunchedEffect(audiobook) {
+        tickAudiobookWhileRunning(audiobook.controller.state, audiobook.controller::tick)
     }
     // The screen stays on while the book is read aloud, and not a moment longer.
     val rootView = LocalView.current
@@ -273,6 +274,23 @@ private fun openVoiceSettings(context: Context) {
             // No settings app: nothing more to offer.
         }
     }
+}
+
+/** Calls [tick] every [intervalMs] while [state] reports running, following the flow directly. */
+internal suspend fun tickAudiobookWhileRunning(
+    state: Flow<AudiobookState>,
+    tick: () -> Unit,
+    intervalMs: Long = AUDIOBOOK_TICK_MS,
+) {
+    state
+        .map { it.running }
+        .distinctUntilChanged()
+        .collectLatest { running ->
+            while (running) {
+                tick()
+                delay(intervalMs)
+            }
+        }
 }
 
 /** How often the audiobook checks where the audio is, in milliseconds. */
