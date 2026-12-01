@@ -335,7 +335,6 @@ private fun SettingsContent(
                         )
                     }
                     item { KeepPlayingSection() }
-                    item { WidgetRefreshSection() }
                     item {
                         ListItem(
                             headlineContent = { Text(stringResource(R.string.settings_previous_sentence)) },
@@ -345,18 +344,6 @@ private fun SettingsContent(
                                 showPreviousSentence,
                                 role = Role.Switch,
                                 onValueChange = onShowPreviousSentenceChange,
-                            ),
-                        )
-                    }
-                    item {
-                        ListItem(
-                            headlineContent = { Text(stringResource(R.string.settings_word_frequency)) },
-                            supportingContent = { Text(stringResource(R.string.settings_word_frequency_details)) },
-                            trailingContent = { Switch(checked = showWordFrequency, onCheckedChange = null) },
-                            modifier = Modifier.toggleable(
-                                showWordFrequency,
-                                role = Role.Switch,
-                                onValueChange = onShowWordFrequencyChange,
                             ),
                         )
                     }
@@ -390,6 +377,18 @@ private fun SettingsContent(
                             modifier = Modifier.toggleable(showDifficulty, role = Role.Switch, onValueChange = onShowDifficultyChange),
                         )
                     }
+                    item {
+                        ListItem(
+                            headlineContent = { Text(stringResource(R.string.settings_word_frequency)) },
+                            supportingContent = { Text(stringResource(R.string.settings_word_frequency_details)) },
+                            trailingContent = { Switch(checked = showWordFrequency, onCheckedChange = null) },
+                            modifier = Modifier.toggleable(
+                                showWordFrequency,
+                                role = Role.Switch,
+                                onValueChange = onShowWordFrequencyChange,
+                            ),
+                        )
+                    }
                 }
                 SettingsPage.FLASHCARDS -> {
                     item { review() }
@@ -401,6 +400,7 @@ private fun SettingsContent(
                     item { goal() }
                     item { dayStart() }
                     item { readingTime() }
+                    item { WidgetRefreshSection() }
                 }
                 SettingsPage.BOOKS -> {
                     items(catalogs, key = { it.id }) { catalog ->

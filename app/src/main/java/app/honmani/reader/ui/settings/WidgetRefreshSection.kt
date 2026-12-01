@@ -16,7 +16,7 @@ import app.honmani.reader.HonmaniApplication
 import app.honmani.reader.R
 import app.honmani.reader.widget.WidgetRefreshWorker
 
-/** Settings → Reading: "Refresh the widget every hour" (off by default; also asked as a widget is placed). */
+/** Settings → Goal and time: "Refresh the widget every hour" (off by default; also asked as a widget is placed). */
 @Composable
 fun WidgetRefreshSection() {
     val context = LocalContext.current

@@ -487,7 +487,7 @@ adb shell bmgr enable false
 
 - Long press the home screen -> Widgets -> Honmani: the picker shows a preview and the description. Place
   it: a dialog asks "Refresh every hour?" with "Every hour" and "Only when I use Honmani"; either answer
-  (or Back) adds the widget, and the answer shows in Settings -> Reading -> "Refresh the widget every hour".
+  (or Back) adds the widget, and the answer shows in Settings -> Goal and time -> "Refresh the widget every hour".
 - Content: the book opened last (cover in the larger size, title, % read), "N cards due" and, in the larger
   size, today's minutes against the daily goal ("Set a goal in Progress" while it is off). Resize it: below about
   3x2 cells the cover and goal go away.

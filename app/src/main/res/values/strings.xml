@@ -341,9 +341,9 @@
     <string name="settings_section_help">Help and about</string>
     <string name="settings_section_goal">Goal and time</string>
     <string name="settings_reading_summary">Reader, keep playing, lookup panel, sample books</string>
-    <string name="settings_appearance_summary">Accent colour, difficulty on covers</string>
+    <string name="settings_appearance_summary">Accent colour, difficulty on covers, word frequency</string>
     <string name="settings_flashcards_summary">Anki cards, review, known words</string>
-    <string name="settings_goal_summary">Daily goal, day starts at, reading time</string>
+    <string name="settings_goal_summary">Daily goal, day starts at, reading time, widget</string>
     <string name="settings_watched_title">Watched folder</string>
     <string name="settings_watched_none">Optional. Adds new EPUB and text files from a folder you choose.</string>
     <string name="settings_watched_watching">Watching %1$s (and its subfolders). New books are added when the library opens.</string>
@@ -950,7 +950,7 @@
     <string name="widget_goal_met">Goal reached: %1$d min today</string>
     <string name="widget_goal_off">Set a goal in Progress</string>
     <string name="widget_config_title">Refresh every hour?</string>
-    <string name="widget_config_text">The widget updates whenever you use Honmani. It can also update once an hour, so the cards due and today\'s goal stay current while you don\'t. You can change this in Settings → Reading.</string>
+    <string name="widget_config_text">The widget updates whenever you use Honmani. It can also update once an hour, so the cards due and today\'s goal stay current while you don\'t. You can change this in Settings → Goal and time.</string>
     <string name="widget_config_hourly">Every hour</string>
     <string name="widget_config_on_use">Only when I use Honmani</string>
     <string name="audiobook_notification_title">Audiobook</string>
