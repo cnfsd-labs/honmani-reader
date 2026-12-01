@@ -56,7 +56,11 @@ import app.honmani.reader.data.stats.SummarySpan
 import app.honmani.reader.ui.stats.characters
 import app.honmani.reader.ui.stats.duration
 import app.honmani.reader.ui.stats.number
+import android.text.format.DateFormat
+import androidx.compose.ui.platform.LocalConfiguration
+import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import java.time.format.FormatStyle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -86,7 +90,7 @@ fun SummaryDialog(
                     },
                     actions = {
                         IconButton(
-                            enabled = summary?.anyReading == true,
+                            enabled = canShare(summary, period),
                             onClick = {
                                 scope.launch {
                                     try {
@@ -167,11 +171,19 @@ fun SummaryDialog(
     }
 }
 
+/** Share only the summary of the period shown, never one still on screen while the next loads. */
+internal fun canShare(summary: ReadingSummary?, shown: SummaryPeriod): Boolean =
+    summary != null && summary.period == shown && summary.anyReading
+
 @Composable
 private fun periodName(period: SummaryPeriod): String = when (period.span) {
-    SummarySpan.MONTH -> period.start.format(DateTimeFormatter.ofPattern("LLLL yyyy"))
+    SummarySpan.MONTH -> monthName(period.start, LocalConfiguration.current.locales[0])
     SummarySpan.YEAR -> period.start.year.toString()
 }
+
+/** "December 2026" on an English phone, "2026年12月" on a Japanese one: the locale's own month-and-year pattern. */
+internal fun monthName(day: LocalDate, locale: Locale): String =
+    day.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "MMMMyyyy"), locale))
 
 /** The figures of [summary]; also the picture that is shared, so it names the period and the app. */
 @Composable
