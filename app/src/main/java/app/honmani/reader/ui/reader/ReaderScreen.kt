@@ -142,7 +142,6 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
     val anki = rememberAnkiAccess()
     val ankiEnabled = rememberAnkiEnabled()
     val container = remember { (context.applicationContext as HonmaniApplication).container }
-    val dictionaryUpdates by remember { container.dictionaryUpdateChecker.updates }.collectAsStateWithLifecycle(emptyList())
     // Reading time counts while a book is on screen and the app is in front.
     val tracker = remember { container.readingTracker }
     val showPreviousSentence by container.appearanceSettings.showPreviousSentence.collectAsStateWithLifecycle()
@@ -680,7 +679,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
             homeState.SaveableStateProvider("home") {
                 HomeTabs(
                     tabState, focusSearchState, addBookOnStartState, overlays, library, container, viewModel.diagnostics,
-                    dictionaryUpdates.isNotEmpty(), dueToday, reviewNew, reviewScope, reviewBooks,
+                    dueToday, reviewNew, reviewScope, reviewBooks,
                 )
             }
         }

@@ -107,7 +107,8 @@ private fun TabLabel(tab: HomeTab, count: Int) {
 }
 
 /**
- * [badges]: tabs with something new, such as dictionary updates, marked with a dot. [counts]: a
+ * [badges]: tabs with something new, marked with a dot (dictionary updates don't count: they
+ * show quietly on the Dictionaries page). [counts]: a
  * dot on a tab with a count above 0, announced with the number.
  */
 @Composable

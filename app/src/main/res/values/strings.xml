@@ -36,10 +36,6 @@
         <item quantity="one">%1$d installed</item>
         <item quantity="other">%1$d installed</item>
     </plurals>
-    <plurals name="settings_dictionary_updates">
-        <item quantity="one">%1$d update available</item>
-        <item quantity="other">%1$d updates available</item>
-    </plurals>
     <string name="action_sort">Order</string>
     <string name="sort_recent">Recently opened</string>
     <string name="sort_best_fit">Best fit for you</string>

@@ -55,7 +55,7 @@ import app.honmani.reader.ui.words.WordsScreen
 
 /**
  * The Library, Words, Progress and Settings tabs, shown over ttu's book list while no book is open.
- * [dueToday] are the words with a review due (the badge on Words), [dictionaryUpdate] marks Settings.
+ * [dueToday] are the words with a review due (the badge on Words).
  */
 @Composable
 internal fun HomeTabs(
@@ -66,7 +66,6 @@ internal fun HomeTabs(
     library: LibraryViewModel,
     container: AppContainer,
     diagnostics: ReaderDiagnostics,
-    dictionaryUpdate: Boolean,
     dueToday: List<ReviewWord>,
     reviewNew: Int,
     reviewScope: ReviewScope,
@@ -100,7 +99,6 @@ internal fun HomeTabs(
         overlays.dictionariesShown = false
         overlays.ankiSettingsShown = false
     }
-    val badges = if (dictionaryUpdate) setOf(HomeTab.SETTINGS) else emptySet()
     val counts = mapOf(HomeTab.WORDS to reviewDue)
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         // In landscape (wider than tall) the tabs go at the side and the screens get no bottom bar.
@@ -108,12 +106,12 @@ internal fun HomeTabs(
         val motionOn = LocalMotionEnabled.current
         val firstTab = remember { booleanArrayOf(true) }
         val bottomBar = @Composable {
-            if (!atTheSide) HomeNavigationBar(selected = tab, onSelect = onSelectTab, badges = badges, counts = counts)
+            if (!atTheSide) HomeNavigationBar(selected = tab, onSelect = onSelectTab, counts = counts)
             // With the tabs at the side: what a screen pins above the bar stays clear of the system's.
             else Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
         }
         Row(modifier = Modifier.fillMaxSize()) {
-            if (atTheSide) HomeNavigationRail(selected = tab, onSelect = onSelectTab, badges = badges, counts = counts)
+            if (atTheSide) HomeNavigationRail(selected = tab, onSelect = onSelectTab, counts = counts)
             Box(
                 modifier = Modifier
                     .weight(1f)
