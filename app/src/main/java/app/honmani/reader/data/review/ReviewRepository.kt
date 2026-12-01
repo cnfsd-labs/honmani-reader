@@ -83,6 +83,18 @@ class ReviewRepository(
         return ReviewLimit.apply(all, { it.word.id }, perDay, dao.reviewedSince(ReviewRules.startOfDay(now(), zone(), startHour = startHour())))
     }
 
+    /** The size of [dueCardsToday], counted in the database without loading the cards ([ReviewLimit.apply]'s rule). */
+    suspend fun dueCountToday(perDay: Int): Int {
+        val time = now()
+        val cutoff = ReviewRules.dueCutoff(time, zone(), startHour())
+        val due = dao.dueCount(cutoff, time)
+        if (perDay == ReviewLimit.NO_LIMIT) return due
+        val from = ReviewRules.startOfDay(time, zone(), startHour = startHour())
+        val reviewedToday = dao.dueCountReviewedSince(cutoff, time, from)
+        val room = (perDay - dao.carriedReviewCountSince(from)).coerceAtLeast(0)
+        return reviewedToday + minOf(room, due - reviewedToday)
+    }
+
     /**
      * How many cards a session on the review screen opens with ([ReviewSession.start] without a
      * chip), counted without introducing anything: the due cards within [perDay], then, if
@@ -90,7 +102,7 @@ class ReviewRepository(
      * new cards plus the Learning words that could still be introduced.
      */
     suspend fun sessionSize(perDay: Int, newPerDay: Int, withNew: Boolean): Int {
-        val due = dueCardsToday(perDay).size
+        val due = dueCountToday(perDay)
         if (!withNew) return due
         val time = now()
         val left = maxOf(newPerDay - newWordsToday(), 0)

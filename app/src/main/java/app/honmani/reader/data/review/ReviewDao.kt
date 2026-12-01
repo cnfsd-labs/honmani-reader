@@ -103,6 +103,17 @@ interface ReviewDao : TombstoneWriter {
     @Query("SELECT COUNT(*) FROM review_card c JOIN word w ON w.id = c.word_id WHERE $DUE")
     suspend fun dueCount(cutoff: Long, now: Long): Int
 
+    /** [dueCount] limited to words reviewed since [from] (the start of today): the daily limit always lets these through. */
+    @Query(
+        "SELECT COUNT(*) FROM review_card c JOIN word w ON w.id = c.word_id WHERE $DUE " +
+            "AND c.word_id IN (SELECT word_id FROM review_log WHERE at >= :from)",
+    )
+    suspend fun dueCountReviewedSince(cutoff: Long, now: Long, from: Long): Int
+
+    /** Words reviewed since [from] that had a review before: the `carried` rows of [reviewedSince], counted. */
+    @Query("SELECT COUNT(*) FROM (SELECT word_id FROM review_log GROUP BY word_id HAVING MIN(at) < :from AND MAX(at) >= :from)")
+    suspend fun carriedReviewCountSince(from: Long): Int
+
     /** The due cards' words, most overdue first (the daily limit cuts this list). */
     @Query("SELECT w.id AS id, w.expression AS expression FROM review_card c JOIN word w ON w.id = c.word_id WHERE $DUE ORDER BY c.due, c.word_id")
     fun observeDueWords(cutoff: Long, now: Long): Flow<List<ReviewWord>>

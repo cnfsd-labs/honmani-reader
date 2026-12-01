@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- What the launcher's widget picker shows (Android 12+): the large widget's layout, sample text. -->
+<!-- What the launcher's widget picker shows (Android 12+): the large widget's layout, sample text,
+     in the widget's colours (light or dark, dynamic on Android 12+). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@android:drawable/screen_background_light"
+    android:background="@drawable/widget_preview_background"
     android:orientation="vertical"
     android:padding="12dp">
 
@@ -11,12 +12,14 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="@string/widget_continue_reading"
+        android:textColor="@color/widget_preview_accent"
         android:textSize="12sp" />
 
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="@string/widget_label"
+        android:textColor="@color/widget_preview_text"
         android:textSize="14sp"
         android:textStyle="bold" />
 
@@ -25,6 +28,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
         android:text="@string/widget_no_cards_due"
+        android:textColor="@color/widget_preview_text"
         android:textSize="14sp" />
 
     <TextView
@@ -32,5 +36,6 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
         android:text="@string/widget_goal_off"
+        android:textColor="@color/widget_preview_text_secondary"
         android:textSize="12sp" />
 </LinearLayout>

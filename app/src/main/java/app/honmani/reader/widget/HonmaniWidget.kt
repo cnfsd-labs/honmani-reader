@@ -50,7 +50,7 @@ import app.honmani.reader.HonmaniApplication
 import app.honmani.reader.MainActivity
 import app.honmani.reader.R
 import app.honmani.reader.data.review.ReviewScope
-import app.honmani.reader.data.stats.ReadingGoal
+import app.honmani.reader.data.stats.GoalProgress
 import app.honmani.reader.ui.search.SearchRequests
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -87,9 +87,10 @@ class HonmaniWidget : GlanceAppWidget() {
         val SMALL = DpSize(110.dp, 110.dp)
         // A 3x2 widget is about 250x180 dp on common launchers (less on some): the large layout
         // fits from 2 rows, the small one stays for 1-row and narrow widgets.
-        // Height: padding 16 + book 72 (cover, or three text lines) + 6 + due 20 + 6 + goal 24
-        // (a line, 4 and the bar) = 144 dp, so it shows from 150 dp: a 2-row widget on the
-        // OnePlus launcher is a little over 150 dp tall.
+        // Height: padding 16 + book 72 (cover, or three text lines) + 6 + one row of due and goal
+        // side by side, each a 48 dp tap target = 142 dp, so it shows from 150 dp: a 2-row
+        // widget on the OnePlus launcher is a little over 150 dp tall. Stacked 48 dp rows would
+        // not fit there.
         val LARGE = DpSize(180.dp, 150.dp)
 
         /** Bumped by [update]: a running session reloads its figures on each change. */
@@ -131,8 +132,9 @@ class HonmaniWidget : GlanceAppWidget() {
                 container.reviewSettings.newPerDay.value,
                 withNew = container.reviewScope.value != ReviewScope.DueOnly,
             )
+            // Only today's sum: the widget shows no streak, so no need to load all history.
             val goal = container.readingGoalSettings.goalMinutes.first()?.let { minutes ->
-                ReadingGoal.progress(container.readingDao.observeAll().first(), container.dayClock.today(), minutes)
+                GoalProgress(minutes.coerceAtLeast(1), container.readingDao.secondsOn(container.dayClock.today().toString()), streak = 0)
             }
             return WidgetModel.assemble(books, { container.bookImporter.coverFile(it)?.path }, due, goal)
         }
@@ -170,11 +172,15 @@ private fun Content(model: WidgetModel, cover: Bitmap?) {
             .padding(horizontal = 12.dp, vertical = 8.dp).clickable(openApp),
     ) {
         BookPart(model.book, if (large) cover else null, large)
-        Spacer(GlanceModifier.height(6.dp))
-        DuePart(model.due)
         if (large) {
             Spacer(GlanceModifier.height(6.dp))
-            GoalPart(model.goal)
+            Row(modifier = GlanceModifier.fillMaxWidth()) {
+                DuePart(model.due, GlanceModifier.defaultWeight(), maxLines = 2)
+                Spacer(GlanceModifier.width(8.dp))
+                GoalPart(model.goal, GlanceModifier.defaultWeight())
+            }
+        } else {
+            DuePart(model.due, GlanceModifier.fillMaxWidth(), maxLines = 1)
         }
     }
 }
@@ -217,7 +223,7 @@ private fun BookPart(book: WidgetBook?, cover: Bitmap?, large: Boolean) {
 }
 
 @Composable
-private fun DuePart(due: Int) {
+private fun DuePart(due: Int, modifier: GlanceModifier, maxLines: Int) {
     val context = LocalContext.current
     val review = actionStartActivity(Intent(context, MainActivity::class.java).setAction(SearchRequests.ACTION_REVIEW))
     val text = if (due == 0) {
@@ -225,20 +231,25 @@ private fun DuePart(due: Int) {
     } else {
         context.resources.getQuantityString(R.plurals.widget_cards_due, due, due)
     }
-    Text(
-        text,
-        style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Medium),
-        maxLines = 1,
-        modifier = GlanceModifier.fillMaxWidth().clickable(review),
-    )
+    // At least 48 dp high: a tap target, the text centred in it.
+    Box(modifier = modifier.height(TAP_HEIGHT).clickable(review), contentAlignment = Alignment.CenterStart) {
+        Text(
+            text,
+            style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Medium),
+            maxLines = maxLines,
+        )
+    }
 }
 
 @Composable
-private fun GoalPart(goal: WidgetGoal?) {
+private fun GoalPart(goal: WidgetGoal?, modifier: GlanceModifier) {
     val context = LocalContext.current
-    Column(modifier = GlanceModifier.fillMaxWidth().clickable(actionRunCallback<RefreshWidgetAction>())) {
+    Column(
+        modifier = modifier.height(TAP_HEIGHT).clickable(actionRunCallback<RefreshWidgetAction>()),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         if (goal == null) {
-            Text(context.getString(R.string.widget_goal_off), style = bodyStyle(), maxLines = 2)
+            Text(context.getString(R.string.widget_goal_off), style = bodyStyle(), maxLines = 3)
             return@Column
         }
         Text(
@@ -248,7 +259,7 @@ private fun GoalPart(goal: WidgetGoal?) {
                 context.getString(R.string.widget_goal_progress, goal.minutesToday, goal.goalMinutes)
             },
             style = bodyStyle(),
-            maxLines = 1,
+            maxLines = 2,
         )
         Spacer(GlanceModifier.height(4.dp))
         Box(modifier = GlanceModifier.fillMaxWidth()) {
@@ -261,6 +272,9 @@ private fun GoalPart(goal: WidgetGoal?) {
         }
     }
 }
+
+/** The height of the due and goal rows: Android's minimum tap target. */
+private val TAP_HEIGHT = 48.dp
 
 @Composable
 private fun bodyStyle() = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 12.sp)

@@ -48,4 +48,8 @@ interface ReadingDao {
 
     @Query("SELECT * FROM reading_day WHERE book_id = :bookId ORDER BY day")
     fun observeBook(bookId: Long): Flow<List<ReadingDayEntity>>
+
+    /** Seconds read on [day] (`yyyy-MM-dd`), all books and phones together; 0 without a row. */
+    @Query("SELECT COALESCE(SUM(seconds), 0) FROM reading_day WHERE day = :day")
+    suspend fun secondsOn(day: String): Long
 }

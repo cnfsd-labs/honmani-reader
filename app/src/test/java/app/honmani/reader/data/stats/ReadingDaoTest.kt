@@ -81,4 +81,13 @@ class ReadingDaoTest {
         dao.add(1, "2026-10-17", 5, 0)
         assertEquals(60L, dao.observeBook(1).first().first().refoldSeconds)
     }
+
+    @Test
+    fun secondsOnAddsUpOneDayOnly() = runTest {
+        add(1, "2026-10-16", 100, 0)
+        add(1, "2026-10-17", 60, 0)
+        add(2, "2026-10-17", 30, 0)
+        assertEquals(90L, dao.secondsOn("2026-10-17"))
+        assertEquals(0L, dao.secondsOn("2026-10-18"))
+    }
 }

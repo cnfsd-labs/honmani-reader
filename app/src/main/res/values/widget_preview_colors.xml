@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The widget picker preview's colours (widget_preview). Android 12+ (the only versions that show
+     a previewLayout) takes them from the wallpaper's dynamic colours, light or dark (values-v31,
+     values-night-v31); these neutral ones are the fallback. -->
+<resources>
+    <color name="widget_preview_background">#FFF3F1F4</color>
+    <color name="widget_preview_text">#FF1B1B1F</color>
+    <color name="widget_preview_text_secondary">#FF46464F</color>
+    <color name="widget_preview_accent">#FF46464F</color>
+</resources>

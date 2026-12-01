@@ -139,14 +139,20 @@ class ReviewRepositoryTest {
         assertEquals(setOf("一", "二"), repository.dueExpressions(2))
         assertEquals(ids.take(2), repository.dueCardsToday(2).map { it.word.id })
         assertEquals(5, repository.dueCards(Int.MAX_VALUE).size)
+        assertEquals(2, repository.dueCountToday(2))
+        assertEquals(5, repository.dueCountToday(ReviewLimit.NO_LIMIT))
 
         // A card answered today counts: one left of two after one review, none after two.
         repository.record(ids[0], Grade.GOOD)
         assertEquals(listOf(ids[1]), repository.dueToday(2).map { it.id })
         assertEquals(listOf(ids[1]), repository.dueCardsToday(2).map { it.word.id })
+        assertEquals(1, repository.dueCountToday(2))
         repository.record(ids[1], Grade.GOOD)
         assertEquals(emptyList<Long>(), repository.dueToday(2).map { it.id })
         assertEquals(emptyList<Long>(), repository.dueCardsToday(2).map { it.word.id })
+        assertEquals(0, repository.dueCountToday(2))
+        assertEquals(3, repository.dueCountToday(5))
+        assertEquals(2, repository.dueCountToday(4))
         // A bigger limit shows the rest: the three still due, minus none beyond its room.
         assertEquals(ids.drop(2), repository.dueToday(5).map { it.id })
         assertEquals(ids.slice(2..3), repository.dueToday(4).map { it.id })
