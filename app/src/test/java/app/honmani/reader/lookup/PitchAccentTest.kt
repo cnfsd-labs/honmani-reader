@@ -1,6 +1,8 @@
 package app.honmani.reader.lookup
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PitchAccentTest {
@@ -35,5 +37,19 @@ class PitchAccentTest {
             """<span class="h d">ひ</span>と・ひ<span class="h">と</span>""",
             PitchAccent.html("ひと", listOf(1, 0)),
         )
+    }
+
+    @Test
+    fun accentGoesOnTheHeadwordOnlyWhenItIsTheReading() {
+        assertTrue(PitchAccent.fitsHeadword(Furigana.segments("は", "は"), "は"))
+        assertTrue(PitchAccent.fitsHeadword(Furigana.segments("コーヒー", "コーヒー"), "コーヒー"))
+        // Kanji words keep their reading beside them.
+        assertFalse(PitchAccent.fitsHeadword(Furigana.segments("猫", "ねこ"), "ねこ"))
+        // A katakana word whose reading is given in hiragana isn't written as its reading.
+        assertFalse(PitchAccent.fitsHeadword(Furigana.segments("カメラ", "かめら"), "かめら"))
+        // Furigana over a kana word (a correction from the book) stays as it is.
+        assertFalse(PitchAccent.fitsHeadword(listOf(RubySegment("は", "わ")), "は"))
+        assertFalse(PitchAccent.fitsHeadword(listOf(RubySegment("ABC")), "ABC"))
+        assertFalse(PitchAccent.fitsHeadword(emptyList(), ""))
     }
 }

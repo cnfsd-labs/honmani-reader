@@ -29,6 +29,17 @@ object PitchAccent {
         return morae
     }
 
+    /**
+     * Whether the accent can be drawn over the headword itself: a word in kana (hiragana or
+     * katakana) shown without furigana and written exactly as [reading], so the reading beside
+     * it would only repeat it (は then は).
+     */
+    fun fitsHeadword(segments: List<RubySegment>, reading: String): Boolean =
+        reading.isNotEmpty() &&
+            segments.all { it.ruby == null } &&
+            segments.joinToString("") { it.text } == reading &&
+            reading.all(Furigana::isKana)
+
     /** The morae of [reading] with their pitch for [downstep]; empty if it doesn't fit the word. */
     fun pattern(reading: String, downstep: Int): List<PitchMora> {
         val morae = morae(reading)

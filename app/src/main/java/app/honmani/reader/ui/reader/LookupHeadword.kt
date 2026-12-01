@@ -13,6 +13,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.material.icons.filled.Star
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
@@ -98,7 +100,8 @@ internal fun Headword(
 
 /**
  * The word, and its reading with the pitch accent drawn over it beside the word when there is
- * room (below it otherwise).
+ * room (below it otherwise). A kana word written as its reading gets the accent over the word
+ * itself instead ([PitchAccent.fitsHeadword]); further accents stay beside it.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -123,7 +126,10 @@ internal fun HeadwordWithPitch(
         val segments = remember(group.expression, group.reading, furigana) {
             Furigana.shown(group.expression, group.reading, furigana)
         }
-        Headword(segments, tappableKanji, onKanji)
+        // A kana word written as its reading carries the (first) accent itself, not a copy beside it.
+        val pitchOnHeadword = !plain && LocalShowPitch.current && patterns.isNotEmpty() &&
+            PitchAccent.fitsHeadword(segments, reading)
+        if (pitchOnHeadword) PitchHeadword(group.expression, patterns.first()) else Headword(segments, tappableKanji, onKanji)
         if (starred) {
             Icon(
                 Icons.Filled.Star,
@@ -133,7 +139,9 @@ internal fun HeadwordWithPitch(
             )
         }
         if (plain) return@FlowRow
-        if (LocalShowPitch.current) patterns.forEach { PitchReading(it, Modifier.padding(bottom = 4.dp)) }
+        if (LocalShowPitch.current) {
+            patterns.drop(if (pitchOnHeadword) 1 else 0).forEach { PitchReading(it, Modifier.padding(bottom = 4.dp)) }
+        }
         // Readings merged into this entry (same meanings), after the main one.
         if (group.otherReadings.isNotEmpty()) {
             Text(
@@ -215,9 +223,33 @@ internal fun InflectionLabels(group: LookupGroup) {
     )
 }
 
+/**
+ * A kana headword with its accent drawn over it, laid out like [Headword] (an empty ruby line
+ * above) so it sits on the same baseline. TalkBack reads the word once, not mora by mora.
+ */
+@Composable
+private fun PitchHeadword(word: String, pattern: List<PitchMora>) {
+    Column {
+        Text(
+            text = "",
+            style = MaterialTheme.typography.labelMedium.copy(lineHeight = 14.sp),
+            maxLines = 1,
+        )
+        PitchReading(
+            pattern,
+            Modifier.clearAndSetSemantics { contentDescription = word },
+            MaterialTheme.typography.headlineSmall,
+        )
+    }
+}
+
 /** Kana with a line above the high morae and a step down after the downstep. */
 @Composable
-private fun PitchReading(pattern: List<PitchMora>, modifier: Modifier = Modifier) {
+private fun PitchReading(
+    pattern: List<PitchMora>,
+    modifier: Modifier = Modifier,
+    style: TextStyle = MaterialTheme.typography.bodyMedium,
+) {
     val color = MaterialTheme.colorScheme.primary
     val stroke = with(LocalDensity.current) { 1.5.dp.toPx() }
     Row(modifier = modifier.padding(top = 3.dp)) {
@@ -225,7 +257,7 @@ private fun PitchReading(pattern: List<PitchMora>, modifier: Modifier = Modifier
             val rises = mora.high && i > 0 && !pattern[i - 1].high
             Text(
                 text = mora.text,
-                style = MaterialTheme.typography.bodyMedium,
+                style = style,
                 modifier = Modifier.drawBehind {
                     val top = -stroke
                     if (mora.high) drawLine(color, Offset(0f, top), Offset(size.width, top), stroke)
