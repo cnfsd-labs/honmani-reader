@@ -1023,6 +1023,8 @@
     <string name="catalog_details">About %1$d MB · %2$s</string>
     <string name="catalog_jitendex">Detailed English definitions with example sentences, based on JMdict.</string>
     <string name="catalog_jmdict_english">The classic Japanese–English dictionary. Smaller and faster to install.</string>
+    <string name="catalog_jitendex_instead">Instead of JMdict: detailed English definitions with example sentences. Lookups show both until you delete one.</string>
+    <string name="catalog_jmdict_english_instead">Instead of Jitendex: the classic Japanese–English dictionary, smaller. Lookups show both until you delete one.</string>
     <string name="catalog_jiten_frequency">How common each word is in novels, anime and games, so you know what is worth learning. Also puts the common reading of a word first.</string>
     <string name="catalog_kanjium_pitch">Pitch accent of 124,000 words, drawn over the reading.</string>
     <string name="catalog_kind_frequency">Word frequency</string>

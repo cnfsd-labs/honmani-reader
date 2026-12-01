@@ -178,12 +178,13 @@ private fun DictionariesContent(
                     }
                 }
                 if (uiState.catalog.any { it.state != CatalogItem.State.INSTALLED }) {
+                    val installed = uiState.catalog.filter { it.state == CatalogItem.State.INSTALLED }.mapTo(HashSet()) { it.dictionary.id }
                     item(key = "catalog-title") { SectionTitle(stringResource(R.string.catalog_title)) }
                     items(
                         uiState.catalog.filter { it.state != CatalogItem.State.INSTALLED },
                         key = { "catalog-${it.dictionary.id}" },
                     ) { item ->
-                        CatalogRow(item, onDownload = { onDownload(item.dictionary) })
+                        CatalogRow(item, installed, onDownload = { onDownload(item.dictionary) })
                     }
                 }
                 if (uiState.dictionaries.isNotEmpty()) {
@@ -297,7 +298,7 @@ private fun UpdateCheckButton(uiState: DictionariesUiState.Loaded, onCheckUpdate
 }
 
 @Composable
-private fun CatalogRow(item: CatalogItem, onDownload: () -> Unit) {
+private fun CatalogRow(item: CatalogItem, installed: Set<String>, onDownload: () -> Unit) {
     val dictionary = item.dictionary
     val overline = listOfNotNull(
         when (dictionary.kind) {
@@ -319,7 +320,7 @@ private fun CatalogRow(item: CatalogItem, onDownload: () -> Unit) {
         headlineContent = { Text(dictionary.name) },
         supportingContent = {
             Column {
-                catalogDescription(dictionary)?.let { Text(stringResource(it)) }
+                catalogDescription(dictionary.id, installed)?.let { Text(stringResource(it)) }
                 Text(
                     text = stringResource(R.string.catalog_details, dictionary.sizeMb, dictionary.license),
                     style = MaterialTheme.typography.bodySmall,
@@ -338,9 +339,14 @@ private fun CatalogRow(item: CatalogItem, onDownload: () -> Unit) {
     )
 }
 
-private fun catalogDescription(dictionary: CatalogDictionary): Int? = when (dictionary.id) {
-    "jitendex" -> R.string.catalog_jitendex
-    "jmdict-english" -> R.string.catalog_jmdict_english
+/**
+ * The catalogue's line for dictionary [id]. Jitendex and JMdict are alternatives as the main
+ * dictionary: with one [installed] the other says it is one instead, and that both show until one
+ * is deleted (there is no switch between them).
+ */
+internal fun catalogDescription(id: String, installed: Set<String>): Int? = when (id) {
+    "jitendex" -> if ("jmdict-english" in installed) R.string.catalog_jitendex_instead else R.string.catalog_jitendex
+    "jmdict-english" -> if ("jitendex" in installed) R.string.catalog_jmdict_english_instead else R.string.catalog_jmdict_english
     "jmnedict" -> R.string.catalog_jmnedict
     "kanjidic-english" -> R.string.catalog_kanjidic
     "wiktionary-japanese" -> R.string.catalog_wiktionary_japanese
