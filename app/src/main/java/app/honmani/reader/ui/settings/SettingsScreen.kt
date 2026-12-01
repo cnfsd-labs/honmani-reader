@@ -42,6 +42,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -86,6 +87,8 @@ fun SettingsScreen(
     bottomBar: @Composable () -> Unit,
     onOpenReaderSettings: () -> Unit,
     onShareDiagnostics: () -> Unit,
+    /** Counts taps on the Settings tab while it is open: each one returns to the main list. */
+    resetToMain: Int = 0,
     /** The Dictionaries screen, kept by the caller so a lookup without dictionaries can open it. */
     showingDictionaries: Boolean = false,
     onShowDictionaries: (Boolean) -> Unit = {},
@@ -112,6 +115,10 @@ fun SettingsScreen(
             .orEmpty()
     }
     var page by rememberSaveable { mutableStateOf(SettingsPage.MAIN) }
+    val firstReset = remember { resetToMain }
+    LaunchedEffect(resetToMain) {
+        if (resetToMain != firstReset) page = SettingsPage.MAIN
+    }
     val back = { page = page.parent ?: SettingsPage.MAIN }
     when (page) {
         SettingsPage.ABOUT -> {

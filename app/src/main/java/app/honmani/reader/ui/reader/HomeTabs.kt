@@ -85,13 +85,14 @@ internal fun HomeTabs(
     var libraryTaps by remember { mutableIntStateOf(0) }
     var wordsTaps by remember { mutableIntStateOf(0) }
     var progressTaps by remember { mutableIntStateOf(0) }
+    var settingsTaps by remember { mutableIntStateOf(0) }
     val onSelectTab = { selected: HomeTab ->
         if (selected == tab) {
             when (selected) {
                 HomeTab.LIBRARY -> libraryTaps++
                 HomeTab.WORDS -> wordsTaps++
                 HomeTab.PROGRESS -> progressTaps++
-                else -> Unit
+                HomeTab.SETTINGS -> settingsTaps++
             }
         }
         tab = selected
@@ -196,6 +197,7 @@ internal fun HomeTabs(
                     )
                     HomeTab.SETTINGS -> SettingsScreen(
                         bottomBar = tabBar,
+                        resetToMain = settingsTaps,
                         showingDictionaries = overlays.dictionariesShown,
                         onShowDictionaries = { overlays.dictionariesShown = it },
                         showingAnkiSettings = overlays.ankiSettingsShown,
