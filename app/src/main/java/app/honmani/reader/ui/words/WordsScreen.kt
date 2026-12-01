@@ -14,7 +14,10 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.sp
 import app.honmani.reader.data.library.BookEntity
 import app.honmani.reader.ui.reader.LookupPanel
 import app.honmani.reader.ui.reader.PanelUndo
@@ -368,7 +371,7 @@ fun WordsScreen(
                                         stringResource(page.label)
                                     },
                                     maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                                    autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = LocalTextStyle.current.fontSize),
                                 )
                             },
                         )

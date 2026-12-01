@@ -234,7 +234,7 @@ fun ReviewPage(
     }
     if (settings) {
         PullDownSheet(onDismiss = { settings = false }) {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState(), overscrollEffect = null).padding(bottom = 24.dp)) {
                 ReviewSettingsSection()
             }
         }
