@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
 import app.honmani.reader.data.library.BookEntity
 import app.honmani.reader.ui.reader.LookupPanel
 import app.honmani.reader.ui.reader.PanelUndo
@@ -561,6 +564,8 @@ private fun WordsContent(
         ) {
             if (searchOpen) {
                 val focus = remember { FocusRequester() }
+                val keyboard = LocalSoftwareKeyboardController.current
+                val focusManager = LocalFocusManager.current
                 LaunchedEffect(Unit) { focus.requestFocus() }
                 OutlinedTextField(
                     value = uiState.query,
@@ -572,6 +577,11 @@ private fun WordsContent(
                             Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.words_search_close))
                         }
                     },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = {
+                        keyboard?.hide()
+                        focusManager.clearFocus()
+                    }),
                     modifier = Modifier.weight(1f).padding(vertical = 4.dp).focusRequester(focus),
                 )
             } else {
