@@ -73,7 +73,7 @@ fun SessionSheet(session: SessionWords, onDismiss: () -> Unit, onBack: (() -> Un
                 )
                 LazyColumn(overscrollEffect = null) {
                     items(session.words, key = { it.id }) { word ->
-                        SessionRow(word, onClick = { openInDictionary(context, word.expression) })
+                        SessionRow(word, onClick = { openInDictionary(context, word.expression, preview = true) })
                         HorizontalDivider()
                     }
                 }
