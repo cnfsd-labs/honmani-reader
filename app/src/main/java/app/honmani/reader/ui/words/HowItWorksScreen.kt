@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.dp
 import app.honmani.reader.R
 import app.honmani.reader.ui.HonmaniTopAppBar
 
-/** The words explained in plain language: from the menu of the Words page. */
+/** The words explained in plain language: from the menu of the Words page and Settings > Help and about. */
 @Composable
 fun HowItWorksScreen(onBack: () -> Unit) {
     BackHandler(onBack = onBack)

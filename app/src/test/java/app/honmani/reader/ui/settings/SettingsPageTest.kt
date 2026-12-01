@@ -25,6 +25,7 @@ class SettingsPageTest {
         assertEquals(SettingsPage.FLASHCARDS, SettingsPage.ANKI.parent)
         assertEquals(SettingsPage.HELP, SettingsPage.ABOUT.parent)
         assertEquals(SettingsPage.HELP, SettingsPage.NETWORK.parent)
+        assertEquals(SettingsPage.HELP, SettingsPage.HOW_IT_WORKS.parent)
     }
 
     @Test

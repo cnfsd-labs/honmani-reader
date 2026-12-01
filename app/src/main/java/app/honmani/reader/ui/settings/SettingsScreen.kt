@@ -74,6 +74,7 @@ import app.honmani.reader.data.settings.customAccentColor
 import app.honmani.reader.ui.HonmaniTopAppBar
 import app.honmani.reader.ui.dictionaries.DictionariesScreen
 import app.honmani.reader.ui.known.KnownWordsSettingsRow
+import app.honmani.reader.ui.words.HowItWorksScreen
 import app.honmani.reader.ui.theme.HonmaniTheme
 import kotlinx.coroutines.launch
 
@@ -117,6 +118,10 @@ fun SettingsScreen(
     when (page) {
         SettingsPage.ABOUT -> {
             AboutScreen(version, onBack = back)
+            return
+        }
+        SettingsPage.HOW_IT_WORKS -> {
+            HowItWorksScreen(onBack = back)
             return
         }
         SettingsPage.NETWORK -> {
@@ -416,6 +421,13 @@ private fun SettingsContent(
                 SettingsPage.HELP -> {
                     item {
                         ListItem(
+                            headlineContent = { Text(stringResource(R.string.how_title)) },
+                            supportingContent = { Text(stringResource(R.string.settings_how_details)) },
+                            modifier = Modifier.clickable { onOpenPage(SettingsPage.HOW_IT_WORKS) },
+                        )
+                    }
+                    item {
+                        ListItem(
                             headlineContent = { Text(stringResource(R.string.action_share_diagnostics)) },
                             supportingContent = { Text(stringResource(R.string.settings_diagnostics_details)) },
                             modifier = Modifier.clickable(onClick = onShareDiagnostics),
@@ -437,7 +449,7 @@ private fun SettingsContent(
                     }
                 }
                 // Shown by SettingsScreen on their own, without the list.
-                SettingsPage.ANKI, SettingsPage.VOICE, SettingsPage.NETWORK, SettingsPage.ABOUT -> Unit
+                SettingsPage.ANKI, SettingsPage.VOICE, SettingsPage.HOW_IT_WORKS, SettingsPage.NETWORK, SettingsPage.ABOUT -> Unit
             }
         }
     }
