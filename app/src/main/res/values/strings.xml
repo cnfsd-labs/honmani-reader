@@ -101,6 +101,10 @@
         <item quantity="one">%1$d× in this book</item>
         <item quantity="other">%1$d× in this book</item>
     </plurals>
+    <plurals name="lookup_book_count_forms">
+        <item quantity="one">%1$d× in this book, all forms</item>
+        <item quantity="other">%1$d× in this book, all forms</item>
+    </plurals>
     <string name="lookup_book_count_search">Search the book for this word</string>
     <string name="lookup_examples_expanded">Expanded</string>
     <string name="lookup_examples_collapsed">Collapsed</string>

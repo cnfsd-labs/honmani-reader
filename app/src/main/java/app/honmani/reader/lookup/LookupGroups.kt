@@ -29,6 +29,13 @@ data class LookupGroup(
     val pitches: List<Int> = emptyList(),
     /** Further readings of the word with the same meanings, merged into this entry. */
     val otherReadings: List<String> = emptyList(),
+    /**
+     * Usually written in kana: a dictionary tags it `uk` (JMdict) or a frequency list ranks its
+     * kana form (Jiten's ㋕). Its uses in kana then count as its own ("N× in this book").
+     */
+    val usuallyKana: Boolean = false,
+    /** Its word classes from all dictionaries ([WordClass] flags; 0 if none given). */
+    val wordClasses: Int = 0,
 )
 
 object LookupGroups {
@@ -73,6 +80,9 @@ object LookupGroups {
                         },
                     frequencies = meta.frequencies,
                     pitches = meta.pitches,
+                    usuallyKana = entries.any { it.term.isUsuallyKana() } ||
+                        meta.frequencies.any { it.display.trimEnd().endsWith(KANA_RANK_MARK) },
+                    wordClasses = entries.fold(0) { classes, entry -> classes or WordClass.fromRules(entry.term.rules) },
                 )
             }
         return mergeReadings(groups)
@@ -162,6 +172,12 @@ object LookupGroups {
     }
 
     /** JMdict lists a word's spellings as an entry of its own ("forms"); the headword shows them. */
+    /** Jiten's mark for a rank of the word written in kana ("615㋕"). */
+    private const val KANA_RANK_MARK = '\u32D5'
+
+    private fun TermEntity.isUsuallyKana(): Boolean =
+        "${definitionTags.orEmpty()} ${termTags.orEmpty()}".split(' ').contains("uk")
+
     private fun TermEntity.isFormsList(): Boolean = definitionTags?.split(' ')?.contains("forms") == true
 
     /**

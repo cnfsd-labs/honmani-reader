@@ -11,6 +11,8 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -126,7 +128,12 @@ internal fun LookupGroupItem(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    HeadwordWithPitch(group, furigana, kanji.keys, onShowKanji, starred = starred)
+                    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Box(modifier = Modifier.weight(1f, fill = false)) {
+                            HeadwordWithPitch(group, furigana, kanji.keys, onShowKanji, starred = starred)
+                        }
+                        BookCount(group)
+                    }
                     group.frequencies.firstOrNull()?.let { FrequencyBadge(it, quiet = true) }
                 }
                 IconButton(onClick = onListen) {
@@ -196,26 +203,52 @@ internal fun LookupGroupItem(
             brief && hidden -> DetailLink(stringResource(R.string.lookup_show_more)) { onDetail(Detail.FULL) }
             detail == Detail.FULL -> DetailLink(stringResource(R.string.lookup_show_less)) { onDetail(Detail.BRIEF) }
         }
-        BookCountRow(group.expression, group.reading)
         ExamplesRow(group.expression, group.reading, onLookupWord)
     }
 }
 
 /**
- * "N× in this book": how often the word occurs in the open book ([LocalBookOccurrences]); a tap
- * opens the in-book search for the form it is written in most (こと for 事). Comes when counted;
- * nothing for 0, an ungraded book or no book.
+ * "N× in this book", small after the headword: how often the word occurs in the open book
+ * ([LocalBookOccurrences]; "all forms" for a verb or adjective); a tap opens the in-book search for
+ * the form it is written in most (こと for 事), or the stem of an inflecting word. Its space is kept
+ * while it is counted, so the line doesn't shift; nothing for 0, an ungraded book or no book.
  */
 @Composable
-private fun BookCountRow(expression: String, reading: String) {
+private fun BookCount(group: LookupGroup) {
     val occurrences = LocalBookOccurrences.current ?: return
-    val counted by produceState<BookUses?>(null, occurrences, expression, reading) { value = occurrences.count(expression, reading) }
-    val uses = counted?.takeIf { it.count > 0 } ?: return
-    DetailLink(
-        text = pluralStringResource(R.plurals.lookup_book_count, uses.count, uses.count),
-        clickLabel = stringResource(R.string.lookup_book_count_search),
-    ) { occurrences.onSearch(uses.searchForm) }
+    val counted by produceState<BookUses?>(COUNTING, occurrences, group) {
+        value = COUNTING
+        value = occurrences.count(group)
+    }
+    val uses = counted ?: return
+    val style = MaterialTheme.typography.labelMedium
+    if (uses === COUNTING) {
+        Text(
+            pluralStringResource(R.plurals.lookup_book_count, 0, 0),
+            style = style,
+            modifier = Modifier.padding(bottom = 6.dp).alpha(0f).clearAndSetSemantics {},
+        )
+        return
+    }
+    if (uses.count <= 0) return
+    Text(
+        text = pluralStringResource(
+            if (uses.allForms) R.plurals.lookup_book_count_forms else R.plurals.lookup_book_count,
+            uses.count,
+            uses.count,
+        ),
+        style = style,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier
+            .clickable(onClickLabel = stringResource(R.string.lookup_book_count_search), role = Role.Button) {
+                occurrences.onSearch(uses.searchForm)
+            }
+            .padding(bottom = 6.dp),
+    )
 }
+
+/** Stands for a count not known yet. */
+private val COUNTING = BookUses(-1, "")
 
 /**
  * A word due for review offers its review here, in a quiet line: Forgot or Got it, graded as on

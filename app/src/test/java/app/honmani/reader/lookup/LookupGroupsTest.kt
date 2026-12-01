@@ -187,4 +187,27 @@ class LookupGroupsTest {
         assertEquals("JMdict", LookupGroups.shortTitle("JMdict"))
         assertEquals("[x]", LookupGroups.shortTitle("[x]"))
     }
+
+    @Test
+    fun aWordIsUsuallyKanaWhenTaggedUk_orRankedInKana_andGathersItsWordClasses() {
+        fun tagged(expression: String, reading: String, tags: String?, rules: String) =
+            entry(jmdict, expression, reading, "x").let { it.copy(term = it.term.copy(definitionTags = tags, rules = rules)) }
+        val result = LookupResult(
+            listOf(
+                tagged("事", "こと", "n uk", ""),
+                tagged("食べる", "たべる", "v1 vt", "v1"),
+                tagged("橋", "はし", "n", ""),
+                tagged("時", "とき", null, ""),
+            ),
+            meta = mapOf(metaKey("時", "とき") to WordMeta(frequencies = listOf(Frequency("Jiten", "50\u32D5", 50.0)))),
+        )
+
+        val groups = LookupGroups.from(result).associateBy { it.expression }
+
+        assertEquals(true, groups.getValue("事").usuallyKana)
+        assertEquals(true, groups.getValue("時").usuallyKana)
+        assertEquals(false, groups.getValue("橋").usuallyKana)
+        assertEquals(WordClass.V1, groups.getValue("食べる").wordClasses)
+        assertEquals(0, groups.getValue("橋").wordClasses)
+    }
 }

@@ -36,7 +36,7 @@ conjugated: 食べさせられなかった leads straight to 食べる.
 - Readings, definitions, word frequency, pitch accent and kanji details for every tap; tap a Japanese
   word inside a definition or example sentence to look it up in turn (Back steps out, nothing counted);
   Settings → Reading can hide the pitch accent (dictionaries stay installed) and resize the panel's text
-- "N× in this book" under a word in a graded book: how often the book uses it (all its forms); a tap
+- "N× in this book" next to a word in a graded book: how often the book uses it (all its forms); a tap
   searches the book for it (Settings → Reading can hide it)
 - Marks in the book on words you are learning or have not met yet, and a list of the words a book (or the
   chapter ahead) holds that you don't know; "Ignore word" sets aside names and wrongly split words (no mark, no card, not

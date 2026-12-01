@@ -98,11 +98,12 @@ Format: do -> expect. Run what a change touches; the Release pass for every rele
   other readings and everything else unchanged; dictionaries still listed. Kill and reopen: stays off.
   Anki card of a word with pitch still has the Pitch field. Backup + restore keeps the switch.
 - **Uses in this book** (Settings -> Reading "Show uses in this book", on by default): in a graded book
-  (difficulty shown in the library) tap a word used several times: under its meanings "N× in this book"
-  (all inflected forms counted, and uses written in kana: 事 counts こと); nothing for an ungraded book or a
-  word it never uses. A tap closes the panel and opens Search with the form the book uses most filled in
-  (こと for 事 in a book that writes it in kana) and its hits listed (an inflecting word may have fewer
-  hits than N: search finds the written form). Switch off -> no line. Backup + restore keeps the switch.
+  (difficulty shown in the library) tap a word used several times: small after the headword "N× in this book"
+  (its space kept while counting, so the headword doesn't move; a verb or adjective says "N× in this book,
+  all forms"); uses in kana count only for a kana headword or a word usually in kana (事 counts こと,
+  橋 not はし); nothing for an ungraded book or a word it never uses. A tap closes the panel and opens Search
+  with the form the book uses most filled in (こと for 事 in a book that writes it in kana), for a verb or
+  adjective its stem (食べ for 食べる: hits take in 食べた, 食べない, and the odd 食べ物), and its hits listed. Switch off -> no line. Backup + restore keeps the switch.
 - **Lookup text size** (Settings -> Reading, slider 85-150 %, 100 % default): headword, reading, glossary,
   tags and kanji card follow it; header, handle and highlight bar stay. At 150 % with a long word and
   furigana, and with the system's largest font: nothing cut, the panel keeps its height and scrolls, buttons
