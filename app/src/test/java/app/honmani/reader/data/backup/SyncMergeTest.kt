@@ -24,6 +24,7 @@ import app.honmani.reader.data.words.WordEntity
 import app.honmani.reader.data.words.WordLookupEntity
 import app.honmani.reader.data.words.WordProgressStore
 import app.honmani.reader.data.words.WordRepository
+import app.honmani.reader.data.words.WordStatus
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.Dispatchers
@@ -287,6 +288,23 @@ class SyncMergeTest {
             assertEquals(setOf(10L, 20L), p.db.wordDao().allLookups(word.id).map { it.lookedUpAt }.toSet())
             assertEquals(listOf(5), p.db.backupDao().readDays().map { it.count })
         }
+    }
+
+    @Test
+    fun theLearnedDateGoesWithTheKnownMark_andAnUnmarkClearsIt() = runBlocking<Unit> {
+        val a = phone("a")
+        val b = phone("b")
+        val id = a.addWord()
+        clock = 2_000
+        a.db.wordDao().markLearned(id)
+        settle(a, b)
+        assertEquals(2_000L, b.findWord()!!.learnedAt)
+
+        clock = 3_000
+        b.db.wordDao().markLearning(b.findWord()!!.id)
+        settle(b, a)
+        assertNull(a.findWord()!!.learnedAt)
+        assertEquals(WordStatus.LEARNING, a.findWord()!!.status)
     }
 
     @Test

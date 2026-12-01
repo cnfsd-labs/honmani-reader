@@ -49,6 +49,8 @@ data class ReadingSummary(
     /** Words looked up for the first time in the period. */
     val newWords: Int,
     val topLookup: TopLookup?,
+    /** Words made Known by hand or by review in the period (not those marked from lists or Anki). */
+    val wordsLearned: Int = 0,
     /** The longest run of reading days inside the period. */
     val bestStreak: Int,
     /** The reading level before the period and at its end ([Progression.level]). */
@@ -58,13 +60,13 @@ data class ReadingSummary(
     val busiestDay: LocalDate?,
     val busiestSeconds: Long,
 ) {
-    val anyReading: Boolean get() = seconds > 0 || characters > 0 || booksFinished > 0 || newWords > 0
+    val anyReading: Boolean get() = seconds > 0 || characters > 0 || booksFinished > 0 || newWords > 0 || wordsLearned > 0
 }
 
 object ReadingSummaries {
     /**
      * Sums [rows] (every phone's reading) for [period]. [finished] holds one entry per finished book: the
-     * day it was finished, null where unknown (not counted). [newWords] and [topLookup] come from the word
+     * day it was finished, null where unknown (not counted). [newWords], [topLookup] and [wordsLearned] come from the word
      * store for the same period.
      */
     fun summarize(
@@ -73,6 +75,7 @@ object ReadingSummaries {
         finished: List<LocalDate?>,
         newWords: Int,
         topLookup: TopLookup?,
+        wordsLearned: Int = 0,
     ): ReadingSummary {
         val days = rows.groupBy { LocalDate.parse(it.day) }
             .mapValues { (day, list) -> DayTotal(day, list.sumOf { it.seconds }, list.sumOf { it.characters }) }
@@ -87,6 +90,7 @@ object ReadingSummaries {
             booksFinished = finished.count { it != null && it in period },
             newWords = newWords,
             topLookup = topLookup,
+            wordsLearned = wordsLearned,
             bestStreak = bestStreak(inPeriod.values.filter(ReadingStats::isReadingDay).map { it.day }),
             levelBefore = Progression.level(before).level,
             levelAfter = Progression.level(before + characters).level,

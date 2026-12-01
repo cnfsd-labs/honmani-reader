@@ -175,7 +175,7 @@ class KnownBatchRepository(
                         created++
                     }
                     existing.status == WordStatus.LEARNING && !existing.ignored -> {
-                        words.markLearned(existing.id)
+                        words.markLearned(existing.id, learnedAt = null)
                         changes += { batch -> KnownBatchWordEntity(batch, existing.id, created = false, previousStatus = existing.status, lookupCount = existing.lookupCount) }
                         upgraded++
                     }

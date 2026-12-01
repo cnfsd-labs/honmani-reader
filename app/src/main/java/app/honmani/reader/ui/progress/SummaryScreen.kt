@@ -199,6 +199,7 @@ private fun SummaryCard(summary: ReadingSummary) {
             Figure(R.string.summary_characters, characters(summary.characters))
             Figure(R.string.summary_books, number(summary.booksFinished.toLong()))
             Figure(R.string.summary_new_words, number(summary.newWords.toLong()))
+            Figure(R.string.summary_words_learned, number(summary.wordsLearned.toLong()))
             summary.topLookup?.let { top ->
                 val word = if (top.reading.isEmpty() || top.reading == top.expression) top.expression else "${top.expression}【${top.reading}】"
                 Figure(R.string.summary_top_word, pluralStringResource(R.plurals.summary_lookups, top.count, word, top.count))

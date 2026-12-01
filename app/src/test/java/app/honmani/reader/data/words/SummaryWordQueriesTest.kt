@@ -90,4 +90,23 @@ class SummaryWordQueriesTest {
 
         assertEquals(TopLookup("猫", "よみ", 2), dao.observeTopLookup(100, 200).first())
     }
+
+    @Test
+    fun wordsLearnedCountKnownMarksInThePeriod_notBulkOnesOrUnmarkedOnes() = runTest {
+        dao.markLearned(word("前", firstAt = 0), now = 99)
+        dao.markLearned(word("中", firstAt = 0), now = 150)
+        dao.markLearned(word("一括", firstAt = 0), now = 150, learnedAt = null)
+        val back = word("戻", firstAt = 0)
+        dao.markLearned(back, now = 160)
+        dao.markLearning(back, now = 170)
+        dao.markLearned(word("無視", firstAt = 0, ignored = true), now = 150)
+        val again = word("再", firstAt = 0)
+        dao.markLearned(again, now = 120)
+        // Marking a Known word again keeps its date.
+        dao.markLearned(again, now = 500)
+
+        assertEquals(2, dao.observeLearnedCount(100, 200).first())
+        assertNull(dao.find(back)!!.learnedAt)
+        assertEquals(120L, dao.find(again)!!.learnedAt)
+    }
 }

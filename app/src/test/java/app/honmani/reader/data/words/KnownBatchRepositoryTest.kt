@@ -54,7 +54,11 @@ class KnownBatchRepositoryTest {
         assertNotNull(id)
         assertEquals(KnownChange(created = 1, upgraded = 1, unchanged = 1), change)
         assertEquals(WordStatus.LEARNED, find("猫")!!.status)
+        // Bulk marks carry no learned date (the summary counts words learned one by one).
+        assertNull(find("猫")!!.learnedAt)
+        assertNotNull(find("犬")!!.learnedAt)
         val bird = find("鳥")!!
+        assertNull(bird.learnedAt)
         assertEquals(WordStatus.LEARNED, bird.status)
         assertEquals(0, bird.lookupCount)
         assertEquals(0L, bird.lastLookedUpAt)

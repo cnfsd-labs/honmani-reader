@@ -197,6 +197,7 @@ class Backup(
                 note = word.note,
                 furigana = word.furigana,
                 updatedAt = if (sync != null) word.updatedAt else 0,
+                learnedAt = word.learnedAt,
                 progress = progress[word.id]?.let { BackupWordStep(it.steps, it.reads, it.lookups, it.learned, it.kana) },
                 lookups = lookups[word.id].orEmpty().map { lookup ->
                     BackupWordLookup(
@@ -759,7 +760,19 @@ class Backup(
             lastBookTitle = word.lastBookTitle,
             note = word.note.take(WordRepository.MAX_NOTE_LENGTH),
             furigana = validFurigana(word),
+            learnedAt = word.learnedAt.takeIf { status(word.status) == WordStatus.LEARNED },
         )
+
+        /** The date a merged word was learned: the later of the Known sides' dates; none unless [status] is Known. */
+        fun learnedAt(status: WordStatus, word: WordEntity, backup: BackupWord): Long? =
+            if (status != WordStatus.LEARNED) {
+                null
+            } else {
+                listOfNotNull(
+                    word.learnedAt.takeIf { word.status == WordStatus.LEARNED },
+                    backup.learnedAt.takeIf { status(backup.status) == WordStatus.LEARNED },
+                ).maxOrNull()
+            }
 
         /** The backup's correction of the furigana, empty unless it still fits the word. */
         fun validFurigana(word: BackupWord): String =
@@ -782,6 +795,7 @@ class Backup(
                 note = word.note.ifEmpty { backup.note.take(WordRepository.MAX_NOTE_LENGTH) },
                 furigana = word.furigana.ifEmpty { validFurigana(backup) },
                 status = status,
+                learnedAt = learnedAt(status, word, backup),
                 starred = word.starred || backup.starred,
                 ignored = word.ignored || backup.ignored,
                 lookupCount = maxOf(word.lookupCount, backup.lookupCount),

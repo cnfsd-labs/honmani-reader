@@ -224,6 +224,8 @@ data class BackupWord(
     val furigana: String = "",
     /** When a field the reader sets last changed (`WordEntity.updatedAt`); 0 in older backups. */
     val updatedAt: Long = 0,
+    /** When the word was made Known by hand or by review (`WordEntity.learnedAt`); null in older backups. */
+    val learnedAt: Long? = null,
     /**
      * Older backups carry the AnkiDroid note id; it is neither written nor restored now: it is
      * only valid in the AnkiDroid it was made in, and on another phone it would show "in Anki"

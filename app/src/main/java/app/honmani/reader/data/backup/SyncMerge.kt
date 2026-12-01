@@ -373,6 +373,7 @@ class SyncMerge(
             note = current.note,
             furigana = current.furigana,
             status = current.status,
+            learnedAt = Backup.learnedAt(current.status, current, word),
             starred = current.starred,
             ignored = current.ignored,
         )
@@ -382,6 +383,7 @@ class SyncMerge(
             note = word.note.take(WordRepository.MAX_NOTE_LENGTH),
             furigana = Backup.validFurigana(word),
             status = Backup.status(word.status),
+            learnedAt = Backup.learnedAt(Backup.status(word.status), current, word),
             starred = word.starred,
             ignored = word.ignored,
             updatedAt = word.updatedAt,

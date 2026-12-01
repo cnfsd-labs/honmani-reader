@@ -50,6 +50,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -592,6 +593,41 @@ class BackupTest {
         Phone("other").also {
             it.backup.restore(loaded)
             assertEquals("", it.words.find("鳥", "とり")!!.note)
+        }
+    }
+
+    @Test
+    fun theLearnedDateGoesThroughABackup_andAnOldBackupWithoutOneLoads() = runTest {
+        val old = oldPhone()
+        val learnedAt = old.words.find("犬", "よみ")!!.learnedAt
+        assertNotNull(learnedAt)
+        val backup = throughFile(old.backup.export(readerSettings = null))
+        assertEquals(learnedAt, backup.words.single { it.expression == "犬" }.learnedAt)
+        assertNull(backup.words.single { it.expression == "猫" }.learnedAt)
+
+        val new = Phone("new")
+        new.backup.restore(backup)
+        assertEquals(learnedAt, new.words.find("犬", "よみ")!!.learnedAt)
+        assertNull(new.words.find("猫", "よみ")!!.learnedAt)
+
+        // A file made before learned dates existed: the Known word restores without one.
+        val json = """{"format":"honmani-backup","version":1,"exportedAt":1,"words":[{"expression":"鳥","reading":"とり","gloss":"bird",""" +
+            """"status":"LEARNED","lookupCount":1,"firstLookedUpAt":1,"lastLookedUpAt":1,"rankKey":1.0,"lastSentence":"",""" +
+            """"lastSurfaceStart":0,"lastSurfaceEnd":0}]}"""
+        val bytes = ByteArrayOutputStream().also { output ->
+            ZipOutputStream(output).use { zip ->
+                zip.putNextEntry(ZipEntry(BackupCodec.ENTRY))
+                zip.write(json.toByteArray())
+                zip.closeEntry()
+            }
+        }.toByteArray()
+        val loaded = BackupCodec.read(ByteArrayInputStream(bytes))
+        assertNull(loaded.words.single().learnedAt)
+        Phone("other").also {
+            it.backup.restore(loaded)
+            val bird = it.words.find("鳥", "とり")!!
+            assertEquals(WordStatus.LEARNED, bird.status)
+            assertNull(bird.learnedAt)
         }
     }
 

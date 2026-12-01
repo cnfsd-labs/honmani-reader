@@ -57,6 +57,11 @@ data class WordEntity(
      * word by max([updatedAt], [lastLookedUpAt]); counters and dates keep their max/min rules.
      */
     @ColumnInfo(name = "updated_at", defaultValue = "0") val updatedAt: Long = 0,
+    /**
+     * When the reader made this word Known by hand or by review, for the summary's "Words learned";
+     * null while Learning and for words marked Known in bulk (word lists, Anki imports).
+     */
+    @ColumnInfo(name = "learned_at") val learnedAt: Long? = null,
 )
 
 enum class WordScheduler {

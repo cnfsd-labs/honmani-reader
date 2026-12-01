@@ -35,6 +35,7 @@ class SummaryViewModel(
     private val recordedFinished: Flow<List<FinishedBookEntity>>,
     private val newWords: (from: Long, until: Long) -> Flow<Int>,
     private val topLookup: (from: Long, until: Long) -> Flow<TopLookup?>,
+    private val learnedWords: (from: Long, until: Long) -> Flow<Int>,
     private val dayClock: DayClock,
 ) : ViewModel() {
     val today: LocalDate get() = dayClock.today()
@@ -45,13 +46,15 @@ class SummaryViewModel(
     val summary: StateFlow<ReadingSummary?> = _period.flatMapLatest { period ->
         val from = dayClock.start(period.start)
         val until = dayClock.start(period.end)
-        combine(days, books, recordedFinished, newWords(from, until), topLookup(from, until)) { rows, books, recorded, words, top ->
+        val words = combine(newWords(from, until), topLookup(from, until), learnedWords(from, until)) { new, top, learned -> Triple(new, top, learned) }
+        combine(days, books, recordedFinished, words) { rows, books, recorded, (new, top, learned) ->
             ReadingSummaries.summarize(
                 period = period,
                 rows = rows,
                 finished = FinishedBooks.merge(books, recorded).map { book -> book.finishedAt?.let(dayClock::date) },
-                newWords = words,
+                newWords = new,
                 topLookup = top,
+                wordsLearned = learned,
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -78,6 +81,7 @@ class SummaryViewModel(
                     recordedFinished = container.finishedBookDao.observeAll(),
                     newWords = container.wordDao::observeNewWordCount,
                     topLookup = container.wordDao::observeTopLookup,
+                    learnedWords = container.wordDao::observeLearnedCount,
                     dayClock = container.dayClock,
                 )
             }

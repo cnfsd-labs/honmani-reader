@@ -1301,6 +1301,7 @@
     <string name="summary_characters">Characters read</string>
     <string name="summary_books">Books finished</string>
     <string name="summary_new_words">New words looked up</string>
+    <string name="summary_words_learned">Words learned</string>
     <string name="summary_top_word">Most looked-up word</string>
     <string name="summary_streak">Best streak</string>
     <string name="summary_level">Reading level</string>

@@ -37,6 +37,10 @@ interface WordDao : TombstoneWriter {
     @Query("SELECT COUNT(*) FROM word WHERE ignored = 0 AND lookup_count > 0 AND first_looked_up_at >= :from AND first_looked_up_at < :until")
     fun observeNewWordCount(from: Long, until: Long): Flow<Int>
 
+    /** Words made Known by hand or by review in [from, until) (bulk marks have no date); ignored ones left out. */
+    @Query("SELECT COUNT(*) FROM word WHERE ignored = 0 AND status = 'LEARNED' AND learned_at >= :from AND learned_at < :until")
+    fun observeLearnedCount(from: Long, until: Long): Flow<Int>
+
     /**
      * The word looked up most often from [from] until before [until]. Counts the kept lookups, which
      * stop at [WordRepository.KEPT_LOOKUPS] per word, so busy words can tie: then the one with more
@@ -213,10 +217,14 @@ interface WordDao : TombstoneWriter {
     @Query("SELECT * FROM word WHERE anki_note_id IS NOT NULL AND expression IN (:expressions)")
     suspend fun inAnki(expressions: List<String>): List<WordEntity>
 
-    @Query("UPDATE word SET status = 'LEARNED', updated_at = :now WHERE id = :id")
-    suspend fun markLearned(id: Long, now: Long = UpdateClock.now())
+    /**
+     * Moves the word to Known. [learnedAt] dates it for the summary (null for bulk marks); a word
+     * already Known keeps its date.
+     */
+    @Query("UPDATE word SET learned_at = CASE WHEN status = 'LEARNED' THEN learned_at ELSE :learnedAt END, status = 'LEARNED', updated_at = :now WHERE id = :id")
+    suspend fun markLearned(id: Long, now: Long = UpdateClock.now(), learnedAt: Long? = now)
 
-    @Query("UPDATE word SET status = 'LEARNING', updated_at = :now WHERE id = :id")
+    @Query("UPDATE word SET status = 'LEARNING', learned_at = NULL, updated_at = :now WHERE id = :id")
     suspend fun markLearning(id: Long, now: Long = UpdateClock.now())
 
     @Query("DELETE FROM word WHERE id = :id")
