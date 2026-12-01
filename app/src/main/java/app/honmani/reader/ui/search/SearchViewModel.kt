@@ -14,14 +14,18 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -52,6 +56,8 @@ class SearchViewModel(
     private val compute: CoroutineDispatcher = Dispatchers.Default,
     /** Whether the gloss index is being built: when it is done, English search finds more. */
     indexBuilding: StateFlow<Boolean> = MutableStateFlow(false),
+    /** Whether at least one dictionary is installed; false reports that even before anything is typed. */
+    dictionariesAvailable: Flow<Boolean> = flowOf(true),
 ) : ViewModel() {
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query.asStateFlow()
@@ -66,8 +72,14 @@ class SearchViewModel(
         viewModelScope.launch {
             @OptIn(FlowPreview::class)
             val debounced = _query.debounce { if (it.isBlank()) 0L else DEBOUNCE_MS }
-            combine(debounced, rerun) { text, _ -> text }.collectLatest { text ->
-                _results.value = if (text.isBlank()) SearchResults() else run(text)
+            combine(debounced, rerun, dictionariesAvailable.distinctUntilChanged()) { text, _, available ->
+                text to available
+            }.collectLatest { (text, available) ->
+                _results.value = when {
+                    !available -> SearchResults(text, dictionariesAvailable = false)
+                    text.isBlank() -> SearchResults()
+                    else -> run(text)
+                }
             }
         }
         viewModelScope.launch {
@@ -133,6 +145,7 @@ class SearchViewModel(
                     clearHistory = history::clear,
                     restoreHistory = history::restore,
                     indexBuilding = container.glossIndex.building,
+                    dictionariesAvailable = container.dictionaryRepository.dictionaries.map { it.isNotEmpty() },
                 )
             }
         }

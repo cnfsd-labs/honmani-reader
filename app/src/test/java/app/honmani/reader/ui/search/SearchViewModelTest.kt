@@ -149,4 +149,27 @@ class SearchViewModelTest {
         viewModel.undoForgetAll()
         assertEquals(null, restored)
     }
+
+    @Test
+    fun reportsMissingDictionariesBeforeAnythingIsTyped_andRecoversOnceInstalled() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        val available = MutableStateFlow(false)
+        val viewModel = SearchViewModel(
+            search = { LookupResult(listOf(entry(1, "猫"))) },
+            compute = dispatcher,
+            dictionariesAvailable = available,
+        )
+        advanceUntilIdle()
+        assertFalse(viewModel.results.value.dictionariesAvailable)
+
+        viewModel.setQuery("猫")
+        advanceUntilIdle()
+        assertFalse(viewModel.results.value.dictionariesAvailable)
+
+        available.value = true
+        advanceUntilIdle()
+        assertTrue(viewModel.results.value.dictionariesAvailable)
+        assertEquals(listOf("猫"), viewModel.results.value.groups.map { it.expression })
+    }
 }

@@ -176,6 +176,17 @@ fun SearchContent(
     val listState = rememberSaveable(results.query, saver = LazyListState.Saver) { LazyListState() }
     // From the top: the first result is the most relevant one (the order of [LookupGroups]).
     LazyColumn(modifier = modifier, state = listState) {
+        if (!results.dictionariesAvailable) {
+            item(key = "none") {
+                Column {
+                    Message(stringResource(R.string.lookup_no_dictionaries))
+                    TextButton(onClick = onOpenDictionaries, modifier = Modifier.padding(start = 8.dp)) {
+                        Text(stringResource(R.string.lookup_open_dictionaries))
+                    }
+                }
+            }
+            return@LazyColumn
+        }
         if (query.isBlank()) {
             if (history.isNotEmpty()) {
                 item(key = "history") {
@@ -212,14 +223,6 @@ fun SearchContent(
             return@LazyColumn
         }
         when {
-            !results.dictionariesAvailable -> item(key = "none") {
-                Column {
-                    Message(stringResource(R.string.lookup_no_dictionaries))
-                    TextButton(onClick = onOpenDictionaries, modifier = Modifier.padding(start = 8.dp)) {
-                        Text(stringResource(R.string.lookup_open_dictionaries))
-                    }
-                }
-            }
             results.failed && results.query == query -> item(key = "failed") {
                 Column {
                     Message(stringResource(R.string.search_failed))
