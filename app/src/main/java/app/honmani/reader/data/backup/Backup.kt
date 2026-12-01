@@ -785,7 +785,7 @@ class Backup(
                 starred = word.starred || backup.starred,
                 ignored = word.ignored || backup.ignored,
                 lookupCount = maxOf(word.lookupCount, backup.lookupCount),
-                firstLookedUpAt = minOf(word.firstLookedUpAt, backup.firstLookedUpAt),
+                firstLookedUpAt = firstLookedUpAt(word, backup),
                 lastLookedUpAt = maxOf(word.lastLookedUpAt, backup.lastLookedUpAt),
                 rankKey = maxOf(word.rankKey, backup.rankKey),
                 lastSentence = if (newer) backup.lastSentence else word.lastSentence,
@@ -793,6 +793,16 @@ class Backup(
                 lastSurfaceEnd = if (newer) backup.lastSurfaceEnd else word.lastSurfaceEnd,
                 lastBookTitle = if (newer) backup.lastBookTitle else word.lastBookTitle,
             )
+        }
+
+        /**
+         * The earlier first lookup of the two copies, but a copy never looked up (a word prepared
+         * or marked from a list: lookup count 0) has no first lookup to give unless neither has.
+         */
+        private fun firstLookedUpAt(word: WordEntity, backup: BackupWord): Long = when {
+            word.lookupCount > 0 && backup.lookupCount <= 0 -> word.firstLookedUpAt
+            word.lookupCount <= 0 && backup.lookupCount > 0 -> backup.firstLookedUpAt
+            else -> minOf(word.firstLookedUpAt, backup.firstLookedUpAt)
         }
     }
 }
