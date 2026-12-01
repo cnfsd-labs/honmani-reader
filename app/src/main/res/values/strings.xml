@@ -907,12 +907,12 @@
 
     <string name="dictionaries_title">Dictionaries</string>
     <string name="dictionaries_empty">No dictionary installed yet. Download one above, or import a Yomitan dictionary (.zip) from your files.</string>
-    <string name="dictionaries_details">Revision %1$s · %2$s terms</string>
-    <string name="dictionaries_details_meta">Revision %1$s · %2$s words (frequency and pitch accent)</string>
-    <string name="dictionaries_details_kanji">Revision %1$s · %2$s kanji</string>
+    <string name="dictionaries_details">Version %1$s · %2$s terms</string>
+    <string name="dictionaries_details_meta">Version %1$s · %2$s words (frequency and pitch accent)</string>
+    <string name="dictionaries_details_kanji">Version %1$s · %2$s kanji</string>
     <string name="dictionary_update_available">New version: %1$s</string>
     <string name="dictionary_updating">Updating…</string>
-    <string name="dictionary_menu">Dictionary options</string>
+    <string name="dictionary_menu">Options for %1$s</string>
     <string name="action_move_up">Move up</string>
     <string name="action_move_down">Move down</string>
     <string name="dictionaries_order_hint">Lookups show the dictionaries in this order.</string>
@@ -1273,8 +1273,8 @@
     <string name="review_settings_auto_play_summary">Play a card\'s audio by itself. Needs speakers on cards.</string>
     <string name="review_settings_auto_play_details">Needs speakers on cards. The word is always said with the phone\'s voice. A sentence plays from the book\'s paired audiobook if there is one, otherwise with the phone\'s voice; a card without a sentence plays its word. Stays quiet when the phone is on silent or vibrate. Playing when a card shows gives away the reading.</string>
     <string name="review_settings_auto_play_off">Off</string>
-    <string name="review_settings_auto_play_reveal">On reveal (suggested)</string>
-    <string name="review_settings_auto_play_show">On card show</string>
+    <string name="review_settings_auto_play_reveal">When the answer shows (suggested)</string>
+    <string name="review_settings_auto_play_show">When the card shows</string>
     <string name="review_settings_auto_play_content">What to play</string>
     <string name="review_settings_auto_play_word">Word</string>
     <string name="review_settings_auto_play_sentence">Sentence</string>

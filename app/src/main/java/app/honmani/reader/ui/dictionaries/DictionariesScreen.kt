@@ -509,7 +509,7 @@ private fun DictionaryRow(
                             // Read out with the dictionary's name, not just "switch".
                             modifier = Modifier.semantics { contentDescription = dictionary.title },
                         )
-                        DictionaryMenu(canMoveUp, canMoveDown, onMove, onDelete)
+                        DictionaryMenu(dictionary.title, canMoveUp, canMoveDown, onMove, onDelete)
                     }
                 }
                 if (update != null && !deleting) {
@@ -532,6 +532,7 @@ private fun DictionaryRow(
 /** Order (the first dictionary's definitions show first in lookups) and delete. */
 @Composable
 private fun DictionaryMenu(
+    title: String,
     canMoveUp: Boolean,
     canMoveDown: Boolean,
     onMove: (up: Boolean) -> Unit,
@@ -540,7 +541,7 @@ private fun DictionaryMenu(
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) {
-            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.dictionary_menu))
+            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.dictionary_menu, title))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             if (canMoveUp) {
