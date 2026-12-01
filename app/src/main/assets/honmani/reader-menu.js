@@ -182,7 +182,8 @@
   }
 
   function closeBar() {
-    if (!document.querySelector(READER_BAR)) return false;
+    // ttu's settings and statistics pages have a header that matches READER_BAR too.
+    if (!window.location.pathname.startsWith('/b') || !document.querySelector(READER_BAR)) return false;
     // ttu closes its bar and dropdown on a click outside them.
     document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     return true;

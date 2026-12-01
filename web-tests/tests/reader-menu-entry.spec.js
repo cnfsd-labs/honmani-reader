@@ -124,3 +124,12 @@ test('closeBar closes the bar and its dropdown and reports whether it did (the a
   expect(new URL(page.url()).pathname).toBe('/b');
   expect(await close()).toBe(false);
 });
+
+test('closeBar leaves ttu\'s settings and statistics pages alone, whose header looks like the bar (Back goes back)', async ({ page }) => {
+  await openBook(page, { viewMode: 'paginated', writingMode: 'horizontal-tb' });
+  for (const route of ['/settings', '/statistics']) {
+    await page.goto(`${server.url}${route}`);
+    await expect(page.locator(BAR).first()).toBeAttached({ timeout: 10_000 });
+    expect(await page.evaluate(() => window.honmaniReaderMenu.closeBar())).toBe(false);
+  }
+});
