@@ -64,6 +64,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -79,6 +80,7 @@ import app.honmani.reader.ui.dictionaries.DictionariesViewModel
 import app.honmani.reader.ui.theme.HonmaniTheme
 import app.honmani.reader.ui.rememberWithNotifications
 import app.honmani.reader.ui.theme.LocalMotionEnabled
+import app.honmani.reader.ui.theme.motionSpring
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -268,6 +270,8 @@ private fun OnboardingContent(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 val motion = LocalMotionEnabled.current
+                val slideSpec = motionSpring<IntOffset>()
+                val fadeSpec = motionSpring<Float>()
                 AnimatedContent(
                     targetState = page,
                     transitionSpec = {
@@ -275,8 +279,8 @@ private fun OnboardingContent(
                         if (!motion) {
                             EnterTransition.None togetherWith ExitTransition.None
                         } else {
-                            (slideInHorizontally { if (forward) it / 4 else -it / 4 } + fadeIn()) togetherWith
-                                (slideOutHorizontally { if (forward) -it / 4 else it / 4 } + fadeOut())
+                            (slideInHorizontally(slideSpec) { if (forward) it / 4 else -it / 4 } + fadeIn(fadeSpec)) togetherWith
+                                (slideOutHorizontally(slideSpec) { if (forward) -it / 4 else it / 4 } + fadeOut(fadeSpec))
                         }
                     },
                     label = "onboarding page",

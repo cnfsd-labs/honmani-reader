@@ -116,6 +116,7 @@ import app.honmani.reader.ui.anki.showAnkiResult
 import app.honmani.reader.ui.anki.showVoiceProblem
 import app.honmani.reader.ui.theme.HonmaniTheme
 import app.honmani.reader.ui.theme.LocalMotionEnabled
+import app.honmani.reader.ui.theme.motionScrollToPage
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -309,9 +310,10 @@ fun WordsScreen(
         }
     }
     // A tap on the Words tab while it is open: on to the next page.
+    val motion = LocalMotionEnabled.current
     val firstPageCycle = remember { pageCycle }
     LaunchedEffect(pageCycle) {
-        if (pageCycle != firstPageCycle) pager.animateScrollToPage(nextPageInCycle(pager.currentPage, WordsPage.entries.size))
+        if (pageCycle != firstPageCycle) pager.motionScrollToPage(nextPageInCycle(pager.currentPage, WordsPage.entries.size), motion)
     }
     LaunchedEffect(searchPanel) {
         searchPanel.ankiResults.collect { (expression, result) -> showAnkiResult(context, expression, result) }
@@ -324,7 +326,7 @@ fun WordsScreen(
     PanelUndo(searchPanel, panelSnackbar)
     // Back from Words or Dictionary goes to Review, the page the tab opens on, as Progress's sections go to the first.
     BackHandler(enabled = panel == null && pager.currentPage != WordsPage.REVIEW.ordinal) {
-        scope.launch { pager.animateScrollToPage(WordsPage.REVIEW.ordinal) }
+        scope.launch { pager.motionScrollToPage(WordsPage.REVIEW.ordinal, motion) }
     }
     val searchWords = remember(searchQuery, uiState.learning, uiState.known) {
         searchWords(uiState.learning.orEmpty() + uiState.known.orEmpty(), searchQuery).take(MAX_WORDS_IN_SEARCH)
@@ -352,7 +354,7 @@ fun WordsScreen(
                             selected = index == pager.currentPage,
                             onClick = {
                                 if (page == WordsPage.DICTIONARY) focusWanted = true
-                                scope.launch { pager.animateScrollToPage(index) }
+                                scope.launch { pager.motionScrollToPage(index, motion) }
                             },
                             text = {
                                 Text(

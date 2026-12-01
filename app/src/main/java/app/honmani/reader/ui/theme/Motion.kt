@@ -12,6 +12,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.Composable
@@ -67,6 +68,21 @@ fun <T> motionSpring(
     stiffness: Float = Spring.StiffnessMediumLow,
 ): FiniteAnimationSpec<T> =
     if (LocalMotionEnabled.current) spring(dampingRatio, stiffness) else snap()
+
+/**
+ * A spring with a little overshoot, for something arriving or celebrating (a banner sliding in,
+ * the finished review session's pop); a jump when animations are off.
+ */
+@Composable
+fun <T> motionBounce(
+    dampingRatio: Float = Spring.DampingRatioLowBouncy,
+    stiffness: Float = Spring.StiffnessMediumLow,
+): FiniteAnimationSpec<T> = motionSpring(dampingRatio, stiffness)
+
+/** Goes to [page], sliding there only when [animate] ([LocalMotionEnabled], read in composition). */
+suspend fun PagerState.motionScrollToPage(page: Int, animate: Boolean) {
+    if (animate) animateScrollToPage(page) else scrollToPage(page)
+}
 
 /** A timed animation; a jump when animations are off. */
 @Composable

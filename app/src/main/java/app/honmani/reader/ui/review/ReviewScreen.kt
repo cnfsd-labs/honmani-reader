@@ -12,8 +12,6 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.Canvas
@@ -33,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import app.honmani.reader.widget.HonmaniWidget
 import app.honmani.reader.ui.theme.LocalMotionEnabled
+import app.honmani.reader.ui.theme.motionBounce
 import app.honmani.reader.ui.theme.motionSpring
 import app.honmani.reader.ui.theme.motionTween
 import kotlin.math.PI
@@ -518,7 +517,8 @@ private fun CardFace(
     val enter = remember { Animatable(if (entering && motionOn) 0f else 1f) }
     val leaveSpec = motionTween<Float>(LEAVE_MS)
     val leaveProgress = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { enter.animateTo(1f, tween(ENTER_MS)) }
+    val enterSpec = motionTween<Float>(ENTER_MS)
+    LaunchedEffect(Unit) { enter.animateTo(1f, enterSpec) }
     val frontText = sentence?.text ?: card.expression
     val description = if (revealed) {
         val meaning = card.gloss.ifBlank { stringResource(R.string.review_no_meaning) }
@@ -635,7 +635,7 @@ private fun CardFace(
                 AnimatedVisibility(
                     visible = revealed,
                     enter = if (motionOn) {
-                        fadeIn(tween(REVEAL_MS)) + slideInVertically(tween(REVEAL_MS)) { it / 12 }
+                        fadeIn(motionTween(REVEAL_MS)) + slideInVertically(motionTween(REVEAL_MS)) { it / 12 }
                     } else {
                         EnterTransition.None
                     },
@@ -784,11 +784,14 @@ private fun Finished(
     val rewarding = motionOn && !played && answered > 0
     val pop = remember { Animatable(if (rewarding) 0f else 1f) }
     val burst = remember { Animatable(if (rewarding) 0f else 1f) }
+    // The pop overshoots on purpose: the session's reward.
+    val popSpec = motionBounce<Float>(Spring.DampingRatioMediumBouncy)
+    val burstSpec = motionTween<Float>(BURST_MS, LinearOutSlowInEasing)
     LaunchedEffect(Unit) {
         if (rewarding) {
             played = true
-            launch { pop.animateTo(1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow)) }
-            burst.animateTo(1f, tween(BURST_MS, easing = LinearOutSlowInEasing))
+            launch { pop.animateTo(1f, popSpec) }
+            burst.animateTo(1f, burstSpec)
         }
     }
     val accents = listOf(

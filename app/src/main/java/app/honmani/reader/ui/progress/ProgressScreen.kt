@@ -100,6 +100,7 @@ import app.honmani.reader.ui.stats.duration
 import app.honmani.reader.ui.stats.characters
 import app.honmani.reader.ui.stats.number
 import app.honmani.reader.ui.theme.LocalMotionEnabled
+import app.honmani.reader.ui.theme.motionScrollToPage
 import app.honmani.reader.ui.theme.motionTween
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -124,12 +125,13 @@ fun ProgressTab(
     val pager = rememberPagerState { ProgressSection.entries.size }
     val scope = rememberCoroutineScope()
     // A tap on the Progress tab while it is open: on to the next section, the first after the last.
+    val motion = LocalMotionEnabled.current
     val firstPageCycle = remember { pageCycle }
     LaunchedEffect(pageCycle) {
-        if (pageCycle != firstPageCycle) pager.animateScrollToPage(nextPageInCycle(pager.currentPage, ProgressSection.entries.size))
+        if (pageCycle != firstPageCycle) pager.motionScrollToPage(nextPageInCycle(pager.currentPage, ProgressSection.entries.size), motion)
     }
     // Back from Milestones or Statistics goes to the overview first, then on to the Library.
-    BackHandler(enabled = pager.currentPage != 0) { scope.launch { pager.animateScrollToPage(0) } }
+    BackHandler(enabled = pager.currentPage != 0) { scope.launch { pager.motionScrollToPage(0, motion) } }
     Scaffold(
         // No title: the bottom bar names the tab.
         topBar = {
@@ -141,7 +143,7 @@ fun ProgressTab(
                     ProgressSection.entries.forEachIndexed { index, entry ->
                         Tab(
                             selected = index == pager.currentPage,
-                            onClick = { scope.launch { pager.animateScrollToPage(index) } },
+                            onClick = { scope.launch { pager.motionScrollToPage(index, motion) } },
                             // One line that shrinks at a large font rather than "Milesto…" (two lines break the word).
                             text = {
                                 Text(

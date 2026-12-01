@@ -3,9 +3,6 @@ package app.honmani.reader.ui.library
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -44,6 +41,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.R
 import app.honmani.reader.ui.theme.LocalMotionEnabled
+import app.honmani.reader.ui.theme.motionBounce
+import app.honmani.reader.ui.theme.motionTween
 
 /**
  * A milestone or level-up, as a card sliding in at the top of the screen. It takes no focus and
@@ -68,11 +67,11 @@ fun MomentBanner(
         visible = text != null,
         modifier = modifier,
         enter = if (motionOn) {
-            slideInVertically(spring(Spring.DampingRatioLowBouncy, Spring.StiffnessMediumLow)) { -it } + fadeIn(tween(120))
+            slideInVertically(motionBounce()) { -it } + fadeIn(motionTween(120))
         } else {
             EnterTransition.None
         },
-        exit = if (motionOn) slideOutVertically(tween(180)) { -it } + fadeOut(tween(180)) else ExitTransition.None,
+        exit = if (motionOn) slideOutVertically(motionTween(180)) { -it } + fadeOut(motionTween(180)) else ExitTransition.None,
     ) {
         // A fresh swipe state for each banner.
         androidx.compose.runtime.key(text) {

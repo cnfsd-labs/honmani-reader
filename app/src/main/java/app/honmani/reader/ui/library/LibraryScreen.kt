@@ -87,6 +87,7 @@ import app.honmani.reader.ui.progress.milestoneTitle
 import app.honmani.reader.ui.rememberWithNotifications
 import app.honmani.reader.ui.theme.HonmaniTheme
 import app.honmani.reader.ui.theme.LocalMotionEnabled
+import app.honmani.reader.ui.theme.motionSpring
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import app.honmani.reader.data.stats.LevelTitles
@@ -565,8 +566,8 @@ private fun LibraryContent(
                     uiState.continueBook?.let { lastContinue[0] = it }
                     AnimatedVisibility(
                         visible = uiState.continueBook != null && !searching && !selecting,
-                        enter = if (LocalMotionEnabled.current) fadeIn() + expandVertically() else EnterTransition.None,
-                        exit = if (LocalMotionEnabled.current) fadeOut() + shrinkVertically() else ExitTransition.None,
+                        enter = if (LocalMotionEnabled.current) fadeIn(motionSpring()) + expandVertically(motionSpring()) else EnterTransition.None,
+                        exit = if (LocalMotionEnabled.current) fadeOut(motionSpring()) + shrinkVertically(motionSpring()) else ExitTransition.None,
                     ) {
                         lastContinue[0]?.let { book ->
                             val listening = uiState.continueListening
