@@ -44,6 +44,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.honmani.reader.R
+import app.honmani.reader.data.words.Ahead
 import app.honmani.reader.data.words.UnknownWords
 import app.honmani.reader.ui.PullDownSheet
 import app.honmani.reader.ui.stats.StatisticsViewModel
@@ -91,7 +92,14 @@ fun UnknownWordsSheet(contentHash: String, viewModel: StatisticsViewModel, onDis
                         .padding(32.dp),
                 )
                 found.words.isEmpty() -> Text(
-                    text = stringResource(if (ofChapter) R.string.unknown_words_chapter_none else R.string.book_coverage_all),
+                    text = stringResource(
+                        when (found.ahead) {
+                            null -> R.string.book_coverage_all
+                            Ahead.CHAPTER -> R.string.unknown_words_chapter_none
+                            Ahead.REST_OF_BOOK -> R.string.unknown_words_rest_none
+                            Ahead.END_OF_BOOK -> R.string.unknown_words_end_of_book
+                        },
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(32.dp),
@@ -106,12 +114,20 @@ fun UnknownWordsSheet(contentHash: String, viewModel: StatisticsViewModel, onDis
                         Text(
                             text = when {
                                 found.total > found.words.size -> stringResource(
-                                    if (ofChapter) R.string.unknown_words_chapter_capped else R.string.unknown_words_capped,
+                                    when (found.ahead) {
+                                        null -> R.string.unknown_words_capped
+                                        Ahead.CHAPTER -> R.string.unknown_words_chapter_capped
+                                        else -> R.string.unknown_words_rest_capped
+                                    },
                                     number(found.words.size.toLong()),
                                     number(found.total.toLong()),
                                 )
                                 else -> pluralStringResource(
-                                    if (ofChapter) R.plurals.unknown_words_chapter_all else R.plurals.unknown_words_all,
+                                    when (found.ahead) {
+                                        null -> R.plurals.unknown_words_all
+                                        Ahead.CHAPTER -> R.plurals.unknown_words_chapter_all
+                                        else -> R.plurals.unknown_words_rest_all
+                                    },
                                     found.total,
                                     number(found.total.toLong()),
                                 )

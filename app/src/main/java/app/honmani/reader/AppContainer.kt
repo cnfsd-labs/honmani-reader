@@ -122,6 +122,7 @@ import app.honmani.reader.readaloud.ClipBook
 import app.honmani.reader.readaloud.MediaClipCutter
 import app.honmani.reader.readaloud.SentenceClips
 import app.honmani.reader.data.words.BookCoverage
+import app.honmani.reader.data.words.Ahead
 import app.honmani.reader.data.words.ChapterAhead
 import app.honmani.reader.data.words.UnknownWords
 import app.honmani.reader.data.words.ReadStretchStore
@@ -884,11 +885,18 @@ class AppContainer(context: Context) {
      * the reading point on.
      */
     fun unknownWordsAhead(contentHash: String): Flow<UnknownWords?> = flow {
-        val range = bookDao.findByHash(contentHash)?.let { book ->
-            val lengths = withContext(Dispatchers.IO) { bookTexts(book)?.map { it.text.length }?.toList() }
-            ChapterAhead.of(lengths.orEmpty(), Relevance.step(book.progress))
-        } ?: (0..BookWords.POSITIONS)
-        emitAll(bookWordsFlow(contentHash) { words, knowledge -> UnknownWords.of(words, knowledge, range = range) })
+        val book = bookDao.findByHash(contentHash)
+        val lengths = book?.let { withContext(Dispatchers.IO) { bookTexts(it)?.map { text -> text.text.length }?.toList() } }.orEmpty()
+        // Without the book's row or chapters: the rest of the book (all of it without a reading point).
+        val step = book?.let { Relevance.step(it.progress) } ?: 0
+        val range = ChapterAhead.of(lengths, step)
+        val ahead = ChapterAhead.kind(lengths, step)
+        emitAll(
+            bookWordsFlow(contentHash) { words, knowledge ->
+                if (ahead == Ahead.END_OF_BOOK) UnknownWords(emptyList(), 0, ahead)
+                else UnknownWords.of(words, knowledge, range = range).copy(ahead = ahead)
+            },
+        )
     }
 
     private fun <T : Any> bookWordsFlow(

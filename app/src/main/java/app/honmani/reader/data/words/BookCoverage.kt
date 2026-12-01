@@ -37,7 +37,12 @@ data class UnknownWord(val key: String, val uses: Int)
  * ([total]). With a [range] (of [BookWords.POSITIONS] steps, such as [ChapterAhead]) only the
  * words used there, counted by their uses there.
  */
-data class UnknownWords(val words: List<UnknownWord>, val total: Int) {
+data class UnknownWords(
+    val words: List<UnknownWord>,
+    val total: Int,
+    /** Which part of the book ahead the list is of; null for the whole book. */
+    val ahead: Ahead? = null,
+) {
     companion object {
         /** A list this long is read before a book; more only slows the sheet down. */
         const val LIMIT = 200
@@ -81,6 +86,16 @@ object ChapterAhead {
     const val MIN_CHARACTERS = 2_000
 
     /**
+     * What [of] gives for these [lengths] and [step]: the chapter ahead, the rest of the book when
+     * its chapters are unknown, or nothing when the book is finished.
+     */
+    fun kind(lengths: List<Int>, step: Int): Ahead = when {
+        step >= BookWords.POSITIONS -> Ahead.END_OF_BOOK
+        lengths.sumOf { it.toLong() } == 0L -> Ahead.REST_OF_BOOK
+        else -> Ahead.CHAPTER
+    }
+
+    /**
      * [lengths]: the chapters' lengths as the grader counts them (`Difficulty.measure`, whose
      * word positions are shares of their sum); [step]: the reading point.
      */
@@ -98,3 +113,6 @@ object ChapterAhead {
         return step..maxOf(step, last)
     }
 }
+
+/** The part ahead of the reading point a list of unknown words is of (see [ChapterAhead]). */
+enum class Ahead { CHAPTER, REST_OF_BOOK, END_OF_BOOK }

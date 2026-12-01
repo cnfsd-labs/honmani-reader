@@ -1540,6 +1540,13 @@
     </plurals>
     <string name="unknown_words_chapter_capped">The %1$s most used of the %2$s new words from where you are to the end of the chapter. Tap a word to select it.</string>
     <string name="unknown_words_chapter_none">You know all words from where you are to the end of the chapter, or are learning them.</string>
+    <plurals name="unknown_words_rest_all">
+        <item quantity="one">The one new word from where you are to the end of the book. Tap it to select it.</item>
+        <item quantity="other">All %1$s new words from where you are to the end of the book, the most used first. Tap a word to select it.</item>
+    </plurals>
+    <string name="unknown_words_rest_capped">The %1$s most used of the %2$s new words from where you are to the end of the book. Tap a word to select it.</string>
+    <string name="unknown_words_rest_none">You know all words from where you are to the end of the book, or are learning them.</string>
+    <string name="unknown_words_end_of_book">You have reached the end of the book: no chapter is left ahead.</string>
     <string name="unknown_words_look_up">Look up %1$s</string>
     <plurals name="unknown_words_uses">
         <item quantity="one">%1$s time</item>

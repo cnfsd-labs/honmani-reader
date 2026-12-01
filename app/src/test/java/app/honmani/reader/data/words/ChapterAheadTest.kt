@@ -42,4 +42,13 @@ class ChapterAheadTest {
         assertEquals(1234..p, ChapterAhead.of(emptyList(), 1234))
         assertEquals(p..p, ChapterAhead.of(listOf(5_000, 5_000), p))
     }
+
+    @Test
+    fun theKindTellsAChapterFromTheRestOfTheBookAndAFinishedBook() {
+        assertEquals(Ahead.CHAPTER, ChapterAhead.kind(listOf(10_000, 10_000), 3000))
+        // No chapter lengths: the range runs to the end of the book.
+        assertEquals(Ahead.REST_OF_BOOK, ChapterAhead.kind(emptyList(), 3000))
+        assertEquals(3000..p, ChapterAhead.of(emptyList(), 3000))
+        assertEquals(Ahead.END_OF_BOOK, ChapterAhead.kind(listOf(10_000), p))
+    }
 }
