@@ -414,8 +414,8 @@
 
     <string name="words_filter_learning">Learning (%1$d)</string>
     <string name="words_filter_known">Known (%1$d)</string>
-    <string name="words_empty_learning">Words you look up while reading appear here, starred ones first. Each read without a lookup moves a word up; after 9 it is known.</string>
-    <string name="words_empty_known">Words you have read 9 times without looking them up appear here, and words you mark as learned (✓).</string>
+    <string name="words_empty_learning">Words you look up while reading appear here.</string>
+    <string name="words_empty_known">Words you have learned appear here.</string>
     <string name="words_read_no_entry">Your dictionaries have no entry for this word.</string>
     <string name="word_progress">%1$d%%</string>
     <plurals name="word_read_times">
