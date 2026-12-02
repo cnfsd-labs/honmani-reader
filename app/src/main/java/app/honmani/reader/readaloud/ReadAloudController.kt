@@ -387,7 +387,7 @@ class ReadAloudController(
         voice.stop()
         awaiting = false
         onConnected = null
-        if (problem == VoiceProblem.NO_ENGINE || problem == VoiceProblem.NO_JAPANESE) {
+        if (problem == VoiceProblem.NO_ENGINE || problem == VoiceProblem.NO_JAPANESE || problem == VoiceProblem.FAILED) {
             voice.shutdown()
             connected = false
             connecting = false

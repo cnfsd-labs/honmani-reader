@@ -1106,7 +1106,11 @@ class LibraryViewModel(
                     forgetPronunciations = container.pronunciationDao::deleteForBook,
                     forgetDerivedData = { hash ->
                         container.difficultyStore.forget(hash)
+                        val pairedAudio = container.audiobookStore.pairing(hash)?.audio
                         container.audiobookStore.forget(hash)
+                        if (pairedAudio != null) {
+                            app.honmani.reader.ui.reader.AudiobookSession.releaseIfUnused(application, container.audiobookStore, pairedAudio)
+                        }
                         // A generated audiobook: stop the job, then delete generated/<hash>/ (and its pairing).
                         container.audiobookScheduler.cancel(hash)
                         container.audiobookMaker.delete(hash)

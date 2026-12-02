@@ -87,6 +87,8 @@ object CueAligner {
 
         fun find(cue: IntArray, cursor: Int, global: Boolean): CueSpan? {
             val m = cue.size
+            // Guard against a malformed subtitle file with an entire book merged into one cue.
+            if (m > MAX_CUE_LENGTH) return null
             val from = maxOf(0, cursor - OVERLAP)
             near(m)?.let { limit ->
                 best(cue, from, minOf(book.size, cursor + m * 2 + NEAR_WINDOW), limit)?.let { return it }
@@ -213,6 +215,7 @@ object CueAligner {
         private companion object {
             const val BUCKET = 16
             const val MAX_OCCURRENCES = 40
+            const val MAX_CUE_LENGTH = 2_000
         }
     }
 }

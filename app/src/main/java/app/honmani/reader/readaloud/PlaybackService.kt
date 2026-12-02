@@ -13,7 +13,9 @@ import android.media.MediaMetadata
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
 import android.os.Build
+import android.os.Bundle
 import android.os.IBinder
+import android.os.PowerManager
 import android.util.Log
 import app.honmani.reader.HonmaniApplication
 import app.honmani.reader.R
@@ -49,6 +51,9 @@ class PlaybackService : Service() {
     /** [finish] ran and no new start came since: nothing may post the notification again (it would stay behind). */
     private var stopping = false
 
+    /** Keeps the CPU awake across silent gaps (e.g. chapter turns) while actively playing. */
+    private var wakeLock: PowerManager.WakeLock? = null
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
@@ -72,10 +77,17 @@ class PlaybackService : Service() {
                     override fun onStop() {
                         hub.controls?.stop()
                     }
+
+                    override fun onCustomAction(action: String, extras: Bundle?) {
+                        if (action == CUSTOM_ACTION_STOP) hub.controls?.stop()
+                    }
                 },
             )
             isActive = true
         }
+        wakeLock = getSystemService(PowerManager::class.java)
+            ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Honmani:playback")
+            ?.apply { setReferenceCounted(false) }
         scope.launch {
             hub.now.collect { now ->
                 if (now == null) {
@@ -96,6 +108,7 @@ class PlaybackService : Service() {
         started = true
         // A warm restart after finish() drops hub emissions while stopping is true; catch up the session here.
         if (now != null && hub.controls != null && now != shown) updateSession(now)
+        updateWakeLock(now?.playing == true)
         when (intent?.action) {
             ACTION_PLAY -> hub.controls?.play()
             ACTION_PAUSE -> hub.controls?.pause()
@@ -112,6 +125,7 @@ class PlaybackService : Service() {
     }
 
     override fun onDestroy() {
+        updateWakeLock(false)
         scope.cancel()
         session.release()
         super.onDestroy()
@@ -134,7 +148,17 @@ class PlaybackService : Service() {
     private fun show(now: NowPlaying) {
         if (stopping || now == shown) return
         updateSession(now)
+        updateWakeLock(now.playing)
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(now))
+    }
+
+    private fun updateWakeLock(playing: Boolean) {
+        val lock = wakeLock ?: return
+        if (playing) {
+            if (!lock.isHeld) lock.acquire(WAKE_LOCK_TIMEOUT_MS)
+        } else {
+            if (lock.isHeld) lock.release()
+        }
     }
 
     private fun updateSession(now: NowPlaying) {
@@ -146,12 +170,18 @@ class PlaybackService : Service() {
                 .putString(MediaMetadata.METADATA_KEY_ARTIST, getString(R.string.app_name))
                 .build(),
         )
+        val stopAction = PlaybackState.CustomAction.Builder(
+            CUSTOM_ACTION_STOP,
+            getString(R.string.playback_stop),
+            R.drawable.ic_stop,
+        ).build()
         session.setPlaybackState(
             PlaybackState.Builder()
                 .setActions(
                     PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or
                         PlaybackState.ACTION_STOP,
                 )
+                .addCustomAction(stopAction)
                 .setState(
                     if (now.playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED,
                     PlaybackState.PLAYBACK_POSITION_UNKNOWN,
@@ -164,6 +194,7 @@ class PlaybackService : Service() {
     private fun finish() {
         stopping = true
         shown = null
+        updateWakeLock(false)
         session.isActive = false
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
@@ -205,6 +236,10 @@ class PlaybackService : Service() {
         private const val ACTION_PLAY = "app.honmani.reader.playback.PLAY"
         private const val ACTION_PAUSE = "app.honmani.reader.playback.PAUSE"
         private const val ACTION_STOP = "app.honmani.reader.playback.STOP"
+        private const val CUSTOM_ACTION_STOP = "app.honmani.reader.playback.CUSTOM_STOP"
+
+        /** Safety ceiling in case playback is never stopped cleanly (re-acquired on every resume). */
+        private const val WAKE_LOCK_TIMEOUT_MS = 6L * 60 * 60 * 1000
 
         /** Starts the service when something begins to play (the app is in front then). */
         fun start(context: Context) {

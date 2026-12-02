@@ -506,4 +506,16 @@ class ReadAloudControllerTest {
         controller.resume()
         assertEquals(listOf("readAloud.seek"), types())
     }
+
+    @Test
+    fun retryAfterEngineFailureReconnectsTheVoice() {
+        startAndReceive(0, 1, 2)
+        val connectsBefore = voice.connects
+        repeat(3) { i -> controller.onError(id(i)) }
+        assertEquals(ReadAloudPhase.PROBLEM, controller.state.value.phase)
+        assertEquals(VoiceProblem.FAILED, controller.state.value.problem)
+
+        controller.togglePlay()
+        assertEquals(connectsBefore + 1, voice.connects)
+    }
 }

@@ -19,6 +19,8 @@
     <!-- Read aloud and the audiobook go on with the screen off ("Keep playing with the screen off",
          PlaybackService). Needs a foreground service declaration in the Play Console. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- Keeps the CPU awake during brief silent gaps (such as chapter turns) while read aloud is playing. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <!-- Progress of dictionary downloads and imports (asked for when one starts, Android 13+). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -53,6 +55,7 @@
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|density|uiMode|fontScale|fontWeightAdjustment|colorMode|touchscreen|locale|layoutDirection"
             android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -76,7 +79,7 @@
                 <data android:mimeType="application/epub+zip" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
-            <!-- "Share" of EPUB files (shared text goes to the lookup). -->
+            <!-- "Share" of EPUB files (shared text is handled separately below as a book or by LookupActivity). -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <action android:name="android.intent.action.SEND_MULTIPLE" />

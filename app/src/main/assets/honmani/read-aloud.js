@@ -443,6 +443,9 @@
     await window.honmaniFollow.auto(() => advanceTurns(message, gen, root, before, last));
   }
 
+  const HIDDEN_POLL_MS = 50;
+  const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
   async function advanceTurns(message, gen, root, before, last) {
     for (let turns = 0; turns < MAX_ADVANCE_TURNS; turns++) {
       window.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowDown', key: 'ArrowDown', bubbles: true }));
@@ -457,7 +460,9 @@
       // longer while ttu's counts say this is not the last chapter (a slow phone).
       for (let waits = 1; ; waits++) {
         for (const deadline = performance.now() + SECTION_LOAD_MS; unmoved() && performance.now() < deadline; ) {
-          await nextFrame();
+          // While hidden, sentence-follow's rAF shim runs as immediate MessageChannel tasks;
+          // pace the wait loop so chapter changes don't busy-spin the CPU.
+          await (document.hidden ? pause(HIDDEN_POLL_MS) : nextFrame());
           if (!session || session.gen !== gen) return;
           now = rootElement();
           token = now && firstTokenOf(now);

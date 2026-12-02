@@ -10,6 +10,7 @@ import app.honmani.reader.data.sync.EpubPositions
 import app.honmani.reader.readaloud.AudiobookController
 import app.honmani.reader.readaloud.AudiobookLoad
 import app.honmani.reader.readaloud.AudiobookProblem
+import app.honmani.reader.readaloud.AudiobookStore
 import app.honmani.reader.readaloud.CueSpan
 import app.honmani.reader.readaloud.MediaAudiobookPlayer
 import kotlinx.coroutines.CancellationException
@@ -123,13 +124,7 @@ class AudiobookSession(
     }
 
     private fun release(audio: String) {
-        // Another book may play the same file.
-        if (store.isPaired(audio)) return
-        try {
-            context.contentResolver.releasePersistableUriPermission(Uri.parse(audio), Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        } catch (_: Exception) {
-            // It was never persisted, or is already gone.
-        }
+        releaseIfUnused(context, store, audio)
     }
 
     /** All of [input], or null when it is longer than [MAX_SUBTITLE_BYTES]. */
@@ -145,9 +140,19 @@ class AudiobookSession(
         return out.toByteArray()
     }
 
-    private companion object {
+    companion object {
         /** A subtitle file for a long book is a few hundred KB: more than this is not one. */
-        const val MAX_SUBTITLE_BYTES = 8 * 1024 * 1024
+        private const val MAX_SUBTITLE_BYTES = 8 * 1024 * 1024
+
+        /** Releases Honmani's persisted read grant for [audio] unless another book is still paired with it. */
+        fun releaseIfUnused(context: Context, store: AudiobookStore, audio: String) {
+            if (store.isPaired(audio)) return
+            try {
+                context.contentResolver.releasePersistableUriPermission(Uri.parse(audio), Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (_: Exception) {
+                // It was never persisted, or is already gone.
+            }
+        }
     }
 }
 
