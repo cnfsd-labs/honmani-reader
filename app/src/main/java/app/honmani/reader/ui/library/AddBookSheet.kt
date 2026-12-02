@@ -4,6 +4,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Edit
@@ -14,7 +16,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -25,6 +26,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.R
 import app.honmani.reader.data.opds.OpdsCatalog
+import app.honmani.reader.ui.PullDownSheet
 
 /** Where to add a book from: files on the phone, or one of the user's book catalogues. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -41,9 +43,14 @@ fun AddBookSheet(
     onAddCatalog: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    PullDownSheet(onDismiss = onDismiss) {
         val colors = ListItemDefaults.colors(containerColor = Color.Transparent)
-        Column(modifier = Modifier.navigationBarsPadding().padding(bottom = 8.dp)) {
+        Column(
+            modifier = Modifier
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState(), overscrollEffect = null)
+                .padding(bottom = 8.dp),
+        ) {
             ListItem(
                 leadingContent = { Icon(painterResource(R.drawable.ic_book_file), contentDescription = null) },
                 headlineContent = { Text(stringResource(R.string.add_book_files)) },

@@ -38,7 +38,6 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -73,6 +72,7 @@ import app.honmani.reader.data.aozora.AozoraWork
 import app.honmani.reader.ui.DifficultyBadge
 import app.honmani.reader.ui.HonmaniTopAppBar
 import app.honmani.reader.ui.ProgressBar
+import app.honmani.reader.ui.PullDownSheet
 import app.honmani.reader.ui.difficultyBand
 
 /** The free books catalogue: an explanation until the user loads the list, then search and download. */
@@ -140,7 +140,7 @@ private fun AozoraContent(
         }
     }
     state.selected?.let { work ->
-        ModalBottomSheet(onDismissRequest = onDeselect) {
+        PullDownSheet(onDismiss = onDeselect) {
             WorkDetails(work, state.download, onAdd, onCancel = onDeselect)
         }
     }
@@ -294,7 +294,11 @@ private fun subtitle(work: AozoraWork): String {
 @Composable
 private fun WorkDetails(work: AozoraWork, download: AozoraDownload?, onAdd: () -> Unit, onCancel: () -> Unit) {
     Column(
-        modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 24.dp, vertical = 8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .verticalScroll(rememberScrollState(), overscrollEffect = null)
+            .padding(horizontal = 24.dp, vertical = 8.dp),
     ) {
         Text(work.title, style = MaterialTheme.typography.titleLarge)
         if (work.author.isNotEmpty()) {
