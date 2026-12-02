@@ -163,18 +163,23 @@
    * reader pages further on, so the turns are taken back.
    */
   async function turnToHit(hit) {
-    let turns = 0;
-    let shown = pageText();
-    while (turns < MAX_TURNS) {
-      await turnPage('ArrowDown');
-      const now = pageText();
-      if (now === shown) break; // The end of the book.
-      shown = now;
-      turns++;
-      if (markOnScreen(hit)) return true;
+    window.__honmaniIgnoreBookmarkSaves = (window.__honmaniIgnoreBookmarkSaves || 0) + 1;
+    try {
+      let turns = 0;
+      let shown = pageText();
+      while (turns < MAX_TURNS) {
+        await turnPage('ArrowDown');
+        const now = pageText();
+        if (now === shown) break; // The end of the book.
+        shown = now;
+        turns++;
+        if (markOnScreen(hit)) return true;
+      }
+      for (; turns > 0; turns--) await turnPage('ArrowUp');
+      return false;
+    } finally {
+      window.__honmaniIgnoreBookmarkSaves = Math.max(0, (window.__honmaniIgnoreBookmarkSaves || 1) - 1);
     }
-    for (; turns > 0; turns--) await turnPage('ArrowUp');
-    return false;
   }
 
   /** After a reload from reload(): waits for the book, then marks the hit. */

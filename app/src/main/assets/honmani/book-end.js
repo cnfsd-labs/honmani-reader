@@ -126,7 +126,7 @@
   function endByCount(root) {
     const paginated = !!root.querySelector(PAGINATED_SELECTOR);
     // Continuous mode holds the whole book: there unknown counts don't block.
-    if (explored === null || total === null || total <= 0) return !paginated;
+    if (countsFor !== bookId() || explored === null || total === null || total <= 0) return !paginated;
     const left = paginated ? total - explored - charsOnScreen(root) : total - explored;
     if (left <= (paginated ? END_SLACK_CHARS : MAX_PAGE_CHARS)) return true;
     if (refusedLogged !== explored) {

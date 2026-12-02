@@ -43,9 +43,13 @@
   for (const method of ['put', 'add']) {
     const original = IDBObjectStore.prototype[method];
     IDBObjectStore.prototype[method] = function (value, ...rest) {
+      const ignored = (window.__honmaniIgnoreBookmarkSaves || 0) > 0;
       const request = original.call(this, value, ...rest);
-      if (this.name === 'bookmark') {
-        request.addEventListener('success', () => onBookmarkSaved(value));
+      if (this.name === 'bookmark' && !ignored) {
+        request.addEventListener('success', () => {
+          if ((window.__honmaniIgnoreBookmarkSaves || 0) > 0) return;
+          onBookmarkSaved(value);
+        });
       }
       return request;
     };

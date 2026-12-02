@@ -1130,3 +1130,19 @@ test.describe('chapter ends', () => {
     }
   });
 });
+
+test('setBookmark does not emit a reader.position event through reading-activity.js', async ({ page }) => {
+  await setUp(page);
+  await page.addInitScript({ path: path.join(ASSETS, 'reading-activity.js') });
+  await page.goto(`${server.url}/manage`);
+  const book = await ensure(page, 'neko.epub');
+  await page.goto(`${server.url}/b?id=${book.id}`);
+  await expect(page.locator('div.fixed.inset-0.text-7xl')).toHaveCount(0, { timeout: 5_000 });
+  await page.evaluate(() => { window.__messages = []; });
+
+  await call(page, 'setBookmark', { ttuId: book.id, characters: 123, progress: 0.5 });
+  await page.waitForTimeout(100);
+
+  const positions = await page.evaluate(() => window.__messages.filter((m) => m.type === 'reader.position'));
+  expect(positions).toEqual([]);
+});

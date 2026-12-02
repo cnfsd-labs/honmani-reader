@@ -321,12 +321,18 @@
           // A position that is not a number would make ttu open the book nowhere: keep the old one.
           if (!Number.isFinite(characters) || !db.objectStoreNames.contains('bookmark')) return;
           const transaction = db.transaction('bookmark', 'readwrite');
-          transaction.objectStore('bookmark').put({
-            dataId: ttuId,
-            exploredCharCount: Math.max(0, Math.floor(characters)),
-            progress: Number.isFinite(progress) ? Math.min(1, Math.max(0, progress)) : 0,
-            lastBookmarkModified: Number.isFinite(modified) && modified > 0 ? modified : Date.now(),
-          });
+          // Bridge writes come from sync pulls, jumps, or restores, not the reader turning a page.
+          window.__honmaniIgnoreBookmarkSaves = (window.__honmaniIgnoreBookmarkSaves || 0) + 1;
+          try {
+            transaction.objectStore('bookmark').put({
+              dataId: ttuId,
+              exploredCharCount: Math.max(0, Math.floor(characters)),
+              progress: Number.isFinite(progress) ? Math.min(1, Math.max(0, progress)) : 0,
+              lastBookmarkModified: Number.isFinite(modified) && modified > 0 ? modified : Date.now(),
+            });
+          } finally {
+            window.__honmaniIgnoreBookmarkSaves = Math.max(0, (window.__honmaniIgnoreBookmarkSaves || 1) - 1);
+          }
           await committed(transaction);
         });
       } catch (error) {
