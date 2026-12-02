@@ -169,7 +169,8 @@ class ReviewSession(
         if (only != null && lastAction != only) return false
         val action = actions.removeLastOrNull() ?: return false
         if (action.requeued && queue.isNotEmpty() && queue.last().word.id == action.item.word.id) queue.removeLast()
-        action.deleted?.let { words.restore(it) }
+        val restored = action.deleted?.let { words.restore(it) } ?: true
+        if (!restored) return false
         if (action.ignored) words.setIgnored(action.item.word.id, false)
         if (action.review != null) reviews.undo(action.review) else reviews.restore(action.before)
         if (action.wasLearning) words.markLearning(action.item.word.id)

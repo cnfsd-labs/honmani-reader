@@ -669,6 +669,19 @@ class AnkiExporterTest {
         assertTrue(words.forAnki.first().isEmpty())
     }
 
+    @Test
+    fun editedHonmaniNoteTypeWithMissingFieldIsNotReused() = runBlocking {
+        val editedId = anki.oldNoteType(AnkiCard.MODEL.name, AnkiCard.MODEL.fields.filterNot { it == "Pitch" })
+        settings.setNoteTypeId(CardStyle.HONMANI, editedId)
+
+        val result = exporter.add(savedWord())
+
+        assertTrue(result is AnkiResult.Added)
+        assertEquals(1, anki.noteTypesAdded)
+        assertTrue(settings.noteTypeId(CardStyle.HONMANI) != editedId)
+        assertEquals(AnkiCard.MODEL.fields.size, anki.notes.single().fields.size)
+    }
+
     private class FakeVoice : CardVoice {
         val spoken = mutableListOf<String>()
         val rates = mutableListOf<Double>()

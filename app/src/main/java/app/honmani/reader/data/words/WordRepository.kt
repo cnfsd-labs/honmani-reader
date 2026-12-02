@@ -368,13 +368,12 @@ class WordRepository(
         DeletedWord(word, lookups)
     }
 
-    /** Puts back a word removed by [delete] (undo), unless it has been looked up again since. */
-    suspend fun restore(deleted: DeletedWord) {
-        database.withTransaction {
-            if (dao.find(deleted.word.expression, deleted.word.reading) != null) return@withTransaction
-            dao.insert(deleted.word)
-            dao.insertLookups(deleted.lookups)
-        }
+    /** Puts back a word removed by [delete] (undo), unless it has been looked up again since; true if restored. */
+    suspend fun restore(deleted: DeletedWord): Boolean = database.withTransaction {
+        if (dao.find(deleted.word.expression, deleted.word.reading) != null) return@withTransaction false
+        dao.insert(deleted.word)
+        dao.insertLookups(deleted.lookups)
+        true
     }
 
     companion object {

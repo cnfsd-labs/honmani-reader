@@ -461,4 +461,16 @@ class ReviewSessionTest {
         assertEquals("", session.current!!.word.furigana)
         assertEquals("", words.find(id)!!.furigana)
     }
+
+    @Test
+    fun undoingRemoveAfterWordWasLookedUpAgainDoesNotRequeueGhostCard() = runTest {
+        dueWord("猫")
+        val session = session()
+        assertTrue(session.removeWord())
+        // Same word is looked up again under a new row id before Undo is tapped.
+        word("猫")
+
+        assertFalse(session.undo())
+        assertNull(session.current)
+    }
 }

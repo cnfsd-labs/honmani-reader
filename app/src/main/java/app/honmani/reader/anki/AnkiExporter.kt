@@ -319,7 +319,7 @@ class AnkiExporter(
 
     private fun noteType(style: CardStyle): Long? {
         val model = style.model
-        val id = settings.noteTypeId(style)?.takeIf { anki.noteTypeExists(it) }
+        val id = settings.noteTypeId(style)?.takeIf { anki.noteTypeExists(it) && noteTypeMatches(it, model) }
             ?: anki.findNoteType(model)
             ?: anki.addNoteType(
                 name = model.name,
@@ -334,6 +334,17 @@ class AnkiExporter(
         checkCard(id, model)
         addMissingFields(id, model)
         return id
+    }
+
+    /**
+     * Whether [noteType] still has [model]'s exact field list (with or without [NoteModel.addedFields]):
+     * if the user deleted, renamed, or reordered fields in AnkiDroid, stop reusing it so cards don't
+     * fail with an argument-count error or land in the wrong fields.
+     */
+    private fun noteTypeMatches(noteType: Long, model: NoteModel): Boolean {
+        val present = anki.fieldNames(noteType)
+        if (present.isEmpty()) return true
+        return present == model.fields || present == model.fields - model.addedFields.toSet()
     }
 
     /** Note types whose missing fields were already tried once in this run. */
@@ -366,7 +377,8 @@ class AnkiExporter(
     }
 
     private fun existingNoteType(style: CardStyle): Long? =
-        settings.noteTypeId(style)?.takeIf { anki.noteTypeExists(it) } ?: anki.findNoteType(style.model)
+        settings.noteTypeId(style)?.takeIf { anki.noteTypeExists(it) && noteTypeMatches(it, style.model) }
+            ?: anki.findNoteType(style.model)
 
     /**
      * Once per note type: if its card doesn't show the sentence (AnkiDroid's placeholder card,

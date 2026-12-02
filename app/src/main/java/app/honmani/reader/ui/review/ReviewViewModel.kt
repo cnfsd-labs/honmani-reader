@@ -166,6 +166,7 @@ class ReviewViewModel(
                 session = null
                 shownWordId = null
                 autoPlayed.clear()
+                _state.value = initialState()
             }
         }
     }

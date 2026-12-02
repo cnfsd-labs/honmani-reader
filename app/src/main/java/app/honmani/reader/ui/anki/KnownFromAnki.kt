@@ -110,7 +110,15 @@ class KnownFromAnki internal constructor(
         reading = scope.launch {
             when (val result = container.ankiSync.deckWords(deck)) {
                 is DeckWords.Found -> {
-                    val plan = container.knownWords.planDeck(deck, result.forms, result.skipped)
+                    val plan = try {
+                        container.knownWords.planDeck(deck, result.forms, result.skipped)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        logWarning("Honmani.known", "Planning known words from Anki deck failed", e)
+                        finish(context.getString(R.string.anki_known_failed))
+                        return@launch
+                    }
                     if (plan.change.changed == 0) {
                         step = null
                         toast(context.resources.getQuantityString(R.plurals.anki_known_none, result.notes, result.notes, deck))
