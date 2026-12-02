@@ -48,6 +48,7 @@ enum class LicenceText(@StringRes val title: Int, val asset: String, /** Where t
     /** Written by the build from ttu's bundle (see `BuildTtuTask`). */
     TTU_LIBRARIES(R.string.about_ttu_libraries, "licenses/ttu-libraries.txt", "https://github.com/ttu-ttu/ebook-reader"),
     APACHE(R.string.about_android_libraries, "licenses/apache-2.0.txt", "https://www.apache.org/licenses/LICENSE-2.0"),
+    PROTOBUF(R.string.about_protobuf, "licenses/protobuf.txt", "https://github.com/protocolbuffers/protobuf/blob/main/LICENSE"),
     UNICODE(R.string.about_unihan, "licenses/unicode.txt", "https://www.unicode.org/license.txt"),
     ;
 
@@ -114,6 +115,11 @@ fun AboutScreen(version: String, onBack: () -> Unit) {
             item {
                 Entry(R.string.about_android_libraries, stringResource(R.string.about_android_libraries_details), R.string.about_read_licence) {
                     open = LicenceText.APACHE
+                }
+            }
+            item {
+                Entry(R.string.about_protobuf, stringResource(R.string.about_protobuf_details), R.string.about_read_licence) {
+                    open = LicenceText.PROTOBUF
                 }
             }
             item {

@@ -118,8 +118,9 @@ class OpdsRepository(
         password: String?,
         autoImport: Boolean? = null,
     ): Long {
+        val cleanUrl = stripUserInfo(url)
         val user = username?.trim()?.ifEmpty { null }
-        val existing = if (id != null) dao.find(id) else dao.observeAll().first().firstOrNull { sameServer(it, url, user) }
+        val existing = if (id != null) dao.find(id) else dao.observeAll().first().firstOrNull { sameServer(it, cleanUrl, user) }
         val passwordCipher = when {
             user == null -> null
             password == null -> existing?.passwordCipher
@@ -133,7 +134,7 @@ class OpdsRepository(
             dao.insert(
                 OpdsCatalogEntity(
                     title = title,
-                    url = url,
+                    url = cleanUrl,
                     username = user,
                     passwordCipher = passwordCipher,
                     addedAt = now(),
@@ -144,13 +145,13 @@ class OpdsRepository(
             dao.update(
                 existing.copy(
                     title = title,
-                    url = url,
+                    url = cleanUrl,
                     username = user,
                     passwordCipher = passwordCipher,
                     autoImport = autoImport ?: existing.autoImport,
                     // Another server or login: the next import looks through everything again.
-                    autoImportComplete = existing.autoImportComplete && existing.url == url && existing.username == user,
-                    olderBooksImported = existing.olderBooksImported && existing.url == url && existing.username == user,
+                    autoImportComplete = existing.autoImportComplete && existing.url == cleanUrl && existing.username == user,
+                    olderBooksImported = existing.olderBooksImported && existing.url == cleanUrl && existing.username == user,
                 ),
             )
             existing.id
@@ -159,8 +160,9 @@ class OpdsRepository(
 
     /** The listed catalogue that [save] without an id would update for [url] and [username]; null if none. */
     suspend fun listedId(url: String, username: String?): Long? {
+        val cleanUrl = stripUserInfo(url)
         val user = username?.trim()?.ifEmpty { null }
-        return dao.observeAll().first().firstOrNull { sameServer(it, url, user) }?.id
+        return dao.observeAll().first().firstOrNull { sameServer(it, cleanUrl, user) }?.id
     }
 
     suspend fun delete(id: Long) = dao.delete(id)
@@ -180,11 +182,22 @@ class OpdsRepository(
             return catalog.username == user && key(catalog.url) == key(url)
         }
 
+        /** Removes any `user:pass@` embedded in [url] so credentials aren't stored or backed up. */
+        internal fun stripUserInfo(url: String): String {
+            val schemeEnd = url.indexOf("://")
+            if (schemeEnd < 0) return url
+            val authorityStart = schemeEnd + 3
+            val authorityEnd = url.indexOfAny(charArrayOf('/', '?', '#'), authorityStart).let { if (it < 0) url.length else it }
+            val at = url.lastIndexOf('@', authorityEnd - 1)
+            if (at < authorityStart) return url
+            return url.substring(0, authorityStart) + url.substring(at + 1)
+        }
+
         /** The URLs to try for what the user typed, most likely first. */
         internal fun candidateUrls(address: String): List<String> {
             val trimmed = address.trim().trimEnd('/')
             if (trimmed.isEmpty()) return emptyList()
-            val url = if (hasScheme(trimmed)) trimmed else "https://$trimmed"
+            val url = stripUserInfo(if (hasScheme(trimmed)) trimmed else "https://$trimmed")
             return if (url.endsWith("/opds")) listOf(url) else listOf(url, "$url/opds")
         }
     }

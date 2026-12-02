@@ -7,7 +7,8 @@ this file and shown in the app under Settings → Help and about → About Honma
 
 | Component | License |
 |---|---|
-| AndroidX / Jetpack libraries (Compose, Glance, Room, Navigation, Lifecycle, Activity, Core, WebKit, WorkManager) | Apache-2.0 |
+| AndroidX / Jetpack libraries (Compose, Glance, Room, Lifecycle, Activity, Core, WebKit, WorkManager) | Apache-2.0 |
+| Protocol Buffers (shaded in AndroidX Glance) | BSD-3-Clause |
 | Kotlin standard library, kotlinx.coroutines, kotlinx.serialization | Apache-2.0 |
 | Material Icons (`app/src/main/res/drawable/ic_*.xml`) | Apache-2.0 |
 

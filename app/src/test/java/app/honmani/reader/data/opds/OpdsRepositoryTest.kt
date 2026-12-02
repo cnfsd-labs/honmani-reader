@@ -132,6 +132,14 @@ class OpdsRepositoryTest {
         assertNull(dao.find(id)!!.passwordCipher)
         assertTrue(repository.catalogs.first().none { it.hasPassword })
     }
+
+    @Test
+    fun embeddedCredentialsInAddressAreStripped() = runTest {
+        val id = repository.save(null, "Home", "https://user:p@ss@nas.local:8080/opds?x=1", "user", "pw")
+        assertEquals("https://nas.local:8080/opds?x=1", dao.find(id)!!.url)
+        assertEquals(id, repository.listedId("http://other:secret@nas.local:8080/opds?x=1", "user"))
+        assertEquals(listOf("https://nas.local/opds"), OpdsRepository.candidateUrls("https://u:p@nas.local/opds"))
+    }
 }
 
 /** Stands in for the Keystore, which unit tests don't have. */

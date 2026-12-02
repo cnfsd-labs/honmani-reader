@@ -23,6 +23,7 @@
         <domain includeSubdomains="true">github.io</domain>
         <domain includeSubdomains="true">aozora.gr.jp</domain>
         <domain includeSubdomains="true">wanikani.com</domain>
+        <domain includeSubdomains="true">koreader.rocks</domain>
         <trust-anchors>
             <certificates src="system" />
         </trust-anchors>

@@ -27,6 +27,7 @@ import app.honmani.reader.data.backup.SyncMerge
 import app.honmani.reader.data.backup.SyncSettings
 import app.honmani.reader.data.backup.Backup
 import app.honmani.reader.data.backup.RestoredBooks
+import app.honmani.reader.data.backup.withoutCatalogs
 import app.honmani.reader.data.dictionary.DictionaryDownloader
 import app.honmani.reader.data.dictionary.DictionaryImportScheduler
 import app.honmani.reader.data.dictionary.DictionaryImporter
@@ -1018,7 +1019,9 @@ class AppContainer(context: Context) {
             } catch (_: TtuLibraryException) {
                 null
             }
-            backup.export(readerSettings)
+            // Leave book servers out of automatic backups: servers such as Kavita put an API key
+            // in the address path, and AutoBackup goes to Android's cloud backup.
+            backup.export(readerSettings).withoutCatalogs()
         }
         // The same file, also into the folder the reader chose (if any); not into the sync
         // folder: that has the sync files, and one copy of the backup per phone isn't wanted there.
