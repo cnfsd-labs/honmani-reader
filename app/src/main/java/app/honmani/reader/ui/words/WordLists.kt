@@ -4,6 +4,7 @@ import app.honmani.reader.data.words.WordEntity
 import app.honmani.reader.data.words.WordKnowledge
 import app.honmani.reader.data.words.WordProgress
 import app.honmani.reader.data.words.WordStatus
+import app.honmani.reader.lookup.FuriganaOverride
 import app.honmani.reader.lookup.JapaneseText
 import app.honmani.reader.lookup.LookupGroup
 import app.honmani.reader.lookup.SearchQuery
@@ -72,9 +73,12 @@ data class ReadWordDetails(val expression: String, val loading: Boolean = true, 
 fun filterWords(words: List<WordEntity>, query: String): List<WordEntity> {
     val wanted = query.trim().lowercase()
     if (wanted.isEmpty()) return words
-    return words.filter {
-        it.expression.lowercase().contains(wanted) || it.reading.lowercase().contains(wanted) ||
-            it.gloss.lowercase().contains(wanted)
+    return words.filter { word ->
+        val corrected = FuriganaOverride.reading(word.expression, word.reading, word.furigana)
+        word.expression.lowercase().contains(wanted) ||
+            word.reading.lowercase().contains(wanted) ||
+            corrected.lowercase().contains(wanted) ||
+            word.gloss.lowercase().contains(wanted)
     }
 }
 
@@ -88,7 +92,12 @@ fun searchWords(words: List<WordEntity>, query: String): List<WordEntity> {
     val starts = (parsed.exact + parsed.prefixes).map(JapaneseText::toHiragana).distinct()
     val plain = filterWords(words, query).toHashSet()
     return words.filter { word ->
-        word in plain || starts.any { JapaneseText.toHiragana(word.reading).startsWith(it) || word.expression.startsWith(it) }
+        val corrected = FuriganaOverride.reading(word.expression, word.reading, word.furigana)
+        word in plain || starts.any {
+            JapaneseText.toHiragana(word.reading).startsWith(it) ||
+                JapaneseText.toHiragana(corrected).startsWith(it) ||
+                word.expression.startsWith(it)
+        }
     }
 }
 

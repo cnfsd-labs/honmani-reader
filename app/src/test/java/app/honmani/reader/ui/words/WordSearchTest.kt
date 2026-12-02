@@ -54,4 +54,15 @@ class WordSearchTest {
         assertEquals(listOf(words[1]), searchWords(words, "dog"))
         assertEquals(emptyList<WordEntity>(), searchWords(words, " "))
     }
+
+    @Test
+    fun matchesCorrectedFuriganaReadingInFilterAndRomajiSearch() {
+        val corrected = word(4, "雨宮", "あめみや", "Amamiya").copy(furigana = "雨宮[あまみや]")
+        val all = words + corrected
+
+        assertEquals(listOf(4L), filterWords(all, "あまみや").map { it.id })
+        assertEquals(listOf(4L), filterWords(all, "あめみや").map { it.id })
+        assertEquals(listOf(corrected), searchWords(all, "amamiya"))
+        assertEquals(listOf(corrected), searchWords(all, "amemiya"))
+    }
 }
