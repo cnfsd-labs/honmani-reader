@@ -15,9 +15,11 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -27,12 +29,14 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -43,6 +47,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -50,6 +55,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
@@ -369,7 +375,13 @@ fun KnownWordsSheet(onDismiss: () -> Unit, onOpenDictionaries: (() -> Unit)? = n
     val batches by container.knownWords.batches.batches.collectAsState(initial = emptyList())
 
     PullDownSheet(onDismiss = onDismiss) {
-        Column(modifier = Modifier.verticalScroll(rememberScrollState(), overscrollEffect = null).padding(bottom = 24.dp)) {
+        val itemColors = ListItemDefaults.colors(containerColor = Color.Transparent)
+        Column(
+            modifier = Modifier
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState(), overscrollEffect = null)
+                .padding(bottom = 24.dp),
+        ) {
             Text(
                 text = stringResource(R.string.known_title),
                 style = MaterialTheme.typography.titleLarge,
@@ -396,25 +408,30 @@ fun KnownWordsSheet(onDismiss: () -> Unit, onOpenDictionaries: (() -> Unit)? = n
             ListItem(
                 headlineContent = { Text(stringResource(R.string.known_word_list)) },
                 supportingContent = { Text(stringResource(R.string.known_word_list_details)) },
+                colors = itemColors,
                 modifier = Modifier.clickable { picker.launch(arrayOf("text/*", "application/octet-stream")) },
             )
             ListItem(
                 headlineContent = { Text(stringResource(R.string.known_paste)) },
+                colors = itemColors,
                 modifier = Modifier.clickable(onClick = flow::showPaste),
             )
             ListItem(
                 headlineContent = { Text(stringResource(R.string.known_anki_deck)) },
                 supportingContent = { Text(stringResource(R.string.known_anki_deck_details)) },
+                colors = itemColors,
                 modifier = Modifier.clickable(onClick = knownFromAnki::start),
             )
             ListItem(
                 headlineContent = { Text(stringResource(R.string.known_wanikani)) },
                 supportingContent = { Text(stringResource(R.string.known_wanikani_details)) },
+                colors = itemColors,
                 modifier = Modifier.clickable(onClick = flow::showWaniKani),
             )
             ListItem(
                 headlineContent = { Text(stringResource(R.string.known_quiz)) },
                 supportingContent = { Text(stringResource(R.string.known_quiz_details)) },
+                colors = itemColors,
                 modifier = Modifier.clickable(onClick = flow::startQuiz),
             )
             if (batches.isNotEmpty()) {
@@ -434,6 +451,7 @@ fun KnownWordsSheet(onDismiss: () -> Unit, onOpenDictionaries: (() -> Unit)? = n
                             )
                         },
                         trailingContent = { TextButton(onClick = { flow.undo(batch) }) { Text(stringResource(R.string.known_undo)) } },
+                        colors = itemColors,
                     )
                 }
             }
@@ -487,6 +505,8 @@ private fun KnownWordsDialogs(flow: KnownWordsFlow, onOpenDictionaries: (() -> U
                         value = text,
                         onValueChange = { text = it },
                         label = { Text(stringResource(R.string.known_paste_hint)) },
+                        minLines = 3,
+                        maxLines = 8,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 },
@@ -513,7 +533,12 @@ private fun KnownWordsDialogs(flow: KnownWordsFlow, onOpenDictionaries: (() -> U
                             singleLine = true,
                             visualTransformation = PasswordVisualTransformation(),
                             // A secret: no suggestions, nothing learnt by the keyboard.
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Password,
+                                autoCorrectEnabled = false,
+                                imeAction = ImeAction.Done,
+                            ),
+                            keyboardActions = KeyboardActions(onDone = { if (token.isNotBlank()) flow.waniKani() }),
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Row(
@@ -542,8 +567,10 @@ private fun KnownWordsDialogs(flow: KnownWordsFlow, onOpenDictionaries: (() -> U
                 properties = DialogProperties(dismissOnClickOutside = false),
                 title = { Text(stringResource(R.string.known_quiz_title, step.answers.size + 1, questions.size)) },
                 text = {
+                    val quizScroll = rememberScrollState()
+                    LaunchedEffect(step.answers.size) { quizScroll.scrollTo(0) }
                     Column(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().verticalScroll(quizScroll),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
@@ -567,7 +594,10 @@ private fun KnownWordsDialogs(flow: KnownWordsFlow, onOpenDictionaries: (() -> U
                 properties = DialogProperties(dismissOnClickOutside = false),
                 title = { Text(stringResource(R.string.known_quiz_result, "%,d".format(n))) },
                 text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(
+                        modifier = Modifier.verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         Text(stringResource(R.string.known_quiz_result_text))
                         val label = stringResource(R.string.known_quiz_slider)
                         val value = stringResource(R.string.known_quiz_slider_value, "%,d".format(n))
