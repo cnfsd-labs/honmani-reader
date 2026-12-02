@@ -124,6 +124,39 @@ test('a section turned to by the keyboard is followed', async ({ page }) => {
   expect(await page.evaluate(() => window.__messages.some((m) => m.type === 'audiobook.lost'))).toBe(false);
 });
 
+test('an asynchronous section swap is waited for before reporting lost', async ({ page }) => {
+  await openBook(page, '<div id="ttu-a"><p>吾輩は猫である。</p><p>名前はまだ無い。</p></div>');
+  await page.evaluate(() => {
+    window.addEventListener('keydown', (event) => {
+      if (event.code !== 'ArrowDown') return;
+      setTimeout(() => {
+        document.querySelector('.book-content').innerHTML = '<div id="ttu-b"><p>どこで生れたか。</p></div>';
+      }, 100);
+    });
+  });
+  await sections(page, A_B);
+  await send(page, { type: 'audiobook.mark', gen: 4, start: 14, end: 18 });
+  await expect.poll(() => marked(page)).toEqual(['どこで生']);
+  expect(await page.evaluate(() => window.__messages.some((m) => m.type === 'audiobook.lost'))).toBe(false);
+});
+
+test('a section cleared before the next arrives is still followed', async ({ page }) => {
+  await openBook(page, '<div id="ttu-a"><p>吾輩は猫である。</p><p>名前はまだ無い。</p></div>');
+  await page.evaluate(() => {
+    window.addEventListener('keydown', (event) => {
+      if (event.code !== 'ArrowDown') return;
+      document.querySelector('.book-content').innerHTML = '';
+      setTimeout(() => {
+        document.querySelector('.book-content').innerHTML = '<div id="ttu-b"><p>どこで生れたか。</p></div>';
+      }, 100);
+    });
+  });
+  await sections(page, A_B);
+  await send(page, { type: 'audiobook.mark', gen: 5, start: 14, end: 18 });
+  await expect.poll(() => marked(page)).toEqual(['どこで生']);
+  expect(await page.evaluate(() => window.__messages.some((m) => m.type === 'audiobook.lost'))).toBe(false);
+});
+
 // With the screen off the page is hidden and draws no frames (the audio plays on); ttu shows the
 // next section on a frame, and the page turns wait for frames too.
 test('a section turned to with the screen off is followed', async ({ page }) => {
