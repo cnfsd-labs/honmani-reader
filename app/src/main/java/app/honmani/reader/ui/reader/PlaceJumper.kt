@@ -67,8 +67,10 @@ class PlaceJumper(
         scope.launch {
             val result = snackbar.showSnackbar(message, backLabel, duration = SnackbarDuration.Long)
             if (result != SnackbarResult.ActionPerformed) return@launch
-            // The place the reader came from is a place read before: it is saved like a page turn.
             try {
+                // Reloading at the earlier spot fires an immediate bookmark save from ttu: treat it
+                // as a jump so glancing back does not overwrite a further position on the sync server.
+                sync.onJump(ttuId, from)
                 ttu.openHit(ttuId, from, fraction(from, total), fromSpot?.hint.orEmpty(), fromSpot?.match.orEmpty())
             } catch (e: CancellationException) {
                 throw e

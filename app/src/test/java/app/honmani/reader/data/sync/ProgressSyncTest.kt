@@ -158,6 +158,14 @@ class ProgressSyncTest {
         assertEquals(7L, arguments["characters"]!!.jsonPrimitive.long)
         ttu.onMessage(LibraryMessage.BookmarkSet(arguments["requestId"]!!.jsonPrimitive.long))
         withTimeout(5_000) { while (scripts.none { "honmaniSearch" in it }) delay(10) }
+
+        // Reloading at the earlier spot fires a bookmark save; it must not overwrite Kindle's place.
+        val putsBefore = server.requests.count { it.method == "PUT" }
+        sync.onPosition(5, 7)
+        sync.flush()
+        delay(50)
+        assertEquals(putsBefore, server.requests.count { it.method == "PUT" })
+        assertEquals(0.58, server.progress[document]!!["percentage"]!!.jsonPrimitive.double, 0.001)
     }
 
     @Test

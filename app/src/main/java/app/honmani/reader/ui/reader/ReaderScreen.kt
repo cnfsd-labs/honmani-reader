@@ -159,6 +159,8 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
                     audio.readAloud.appStopped()
                     audio.audiobook.controller.appStopped()
                 }
+                // Screen-off playback is pure listening rather than reading the page, so reading
+                // statistics pause here (keeping Refold "Interactive Reading w/ Audio" and speed accurate).
                 tracker.setAudioPlaying(false)
                 // The state collection is stopped too, so the flag is cleared here, not by the effect.
                 context.findActivity()?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
