@@ -82,7 +82,7 @@ data class TermKey(
  * Search rows of enabled dictionaries only, so a large disabled one can't use up the row limit.
  * The `+` keeps SQLite on the expression and reading indexes.
  */
-private const val ENABLED = "+dictionary_id IN (SELECT id FROM dictionary WHERE enabled = 1)"
+private const val ENABLED = "+dictionary_id IN (SELECT id FROM dictionary WHERE enabled = 1 AND status = 'READY')"
 
 @Dao
 interface TermDao {

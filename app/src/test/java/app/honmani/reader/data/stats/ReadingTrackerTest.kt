@@ -236,6 +236,35 @@ class ReadingTrackerTest {
         assertEquals(800L + 60 * ReadingTracker.MAX_CHARACTERS_PER_SECOND + ReadingTracker.SLACK_CHARACTERS, store.characters[7L to DAY])
     }
 
+    @Test
+    fun firstPositionReportForUnknownBook_remembersPositionWithoutCountingCharacters() = runTest {
+        val tracker = tracker()
+        tracker.onPositions(mapOf(42L to 12_345L))
+        advanceUntilIdle()
+        assertEquals(12_345L, store.positions[42])
+        assertEquals(null, store.characters[42L to DAY])
+    }
+
+    @Test
+    fun unchangedPositionReport_keepsAccumulatedReadingTimeForNextTurn() = runTest {
+        val tracker = tracker()
+        store.positions[7] = 1_000
+        tracker.setForeground(true)
+        tracker.setVisible(true)
+        tracker.setBook(7)
+        minutes(1)
+        tracker.setVisible(false)
+        // Book left without turning a page: report comes back at the same position.
+        tracker.onPositions(mapOf(7L to 1_000L))
+        advanceUntilIdle()
+        assertEquals(0L, store.characters[7L to DAY])
+
+        // Next turn still has the earlier minute of reading time available.
+        tracker.onPositions(mapOf(7L to 1_800L))
+        advanceUntilIdle()
+        assertEquals(800L, store.characters[7L to DAY])
+    }
+
     private fun seconds(count: Int) {
         now += count * 1_000L
     }

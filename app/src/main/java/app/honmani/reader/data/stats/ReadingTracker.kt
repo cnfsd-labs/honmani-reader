@@ -188,12 +188,20 @@ class ReadingTracker(
         track(scope.launch {
             writes.withLock {
                 for ((ttuId, characters) in positions) {
-                    val before = store.position(ttuId) ?: 0L
-                    if (characters == before) continue
+                    val before = store.position(ttuId)
+                    if (before != null && characters == before) continue
                     val byDay = synchronized(lock) { sinceReport.remove(ttuId).orEmpty().sumWith(carried.remove(ttuId).orEmpty()) }
+                    if (before == null && byDay.isEmpty()) {
+                        // First time Honmani sees this book's position with no reading time spent (e.g.
+                        // after a restore): remember it without awarding SLACK_CHARACTERS phantom reading.
+                        safely { store.setPosition(ttuId, characters) }
+                        continue
+                    }
+                    val start = before ?: 0L
+                    if (characters == start) continue
                     val seconds = byDay.values.sum() / 1_000
                     val allowed = seconds * MAX_CHARACTERS_PER_SECOND + SLACK_CHARACTERS
-                    val read = (characters - before).coerceIn(0L, allowed)
+                    val read = (characters - start).coerceIn(0L, allowed)
                     if (read > 0) addCharacters(ttuId, read, byDay)
                     safely { store.setPosition(ttuId, characters) }
                 }

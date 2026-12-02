@@ -529,7 +529,11 @@ internal class CountingInputStream(input: InputStream) : FilterInputStream(input
 }
 
 /** Bytes still allowed to be unpacked, shared by the entries that count against it. */
-internal class UnpackBudget(var remaining: Long)
+internal class UnpackBudget(remaining: Long) {
+    private val left = java.util.concurrent.atomic.AtomicLong(remaining)
+
+    fun take(n: Long): Long = left.addAndGet(-n)
+}
 
 /**
  * Stops reading a zip entry that inflates to more than the [limit] bytes it declared, or, with a
@@ -558,9 +562,8 @@ internal class LimitedInputStream(
     private fun add(n: Long) {
         count += n
         if (count > limit) throw InvalidDictionaryException("$name is larger than the archive says")
-        if (budget != null) {
-            budget.remaining -= n
-            if (budget.remaining < 0) throw YomitanDictionaryReader.tooLargeUnpacked()
+        if (budget != null && budget.take(n) < 0) {
+            throw YomitanDictionaryReader.tooLargeUnpacked()
         }
     }
 }

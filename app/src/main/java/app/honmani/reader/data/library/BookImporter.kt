@@ -9,6 +9,7 @@ import java.io.InputStream
 import java.security.MessageDigest
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -121,11 +122,14 @@ class BookImporter(
             if (!temp.renameTo(bookFile)) return Result.Unreadable
             val coverFileName = metadata?.cover?.let { cover ->
                 val name = "$hash.${cover.extension}"
+                val part = File(coversDir, "$name.tmp")
                 try {
-                    File(coversDir, name).writeBytes(cover.bytes)
-                    name
+                    part.writeBytes(cover.bytes)
+                    if (part.renameTo(File(coversDir, name))) name else null
                 } catch (_: IOException) {
                     null
+                } finally {
+                    part.delete()
                 }
             }
 
@@ -195,13 +199,27 @@ class BookImporter(
     }
 
     /**
-     * Deletes copies an import left behind when the app was killed half way. Waits for a running
-     * import, so it never removes the file of one in progress.
+     * Deletes copies an import left behind when the app was killed half way (both temp files and
+     * hashed book/cover files with no database row). Waits for a running import, so it never
+     * removes the file of one in progress.
      */
     suspend fun sweepTemporaryFiles() = mutex.withLock {
+        val books = dao.observeAll().first()
+        val keptBooks = books.mapTo(HashSet()) { it.fileName }
+        val keptCovers = books.mapNotNullTo(HashSet()) { it.coverFileName }
         withContext(Dispatchers.IO) {
-            booksDir.listFiles { file -> file.name.startsWith("import") && file.name.endsWith(".tmp") }
-                ?.forEach { it.delete() }
+            booksDir.listFiles()?.forEach { file ->
+                if (!file.isFile) return@forEach
+                val isTemp = file.name.startsWith("import") && file.name.endsWith(".tmp")
+                val isOrphan = HASH_FILE.matches(file.name) && file.name !in keptBooks
+                if (isTemp || isOrphan) file.delete()
+            }
+            coversDir.listFiles()?.forEach { file ->
+                if (!file.isFile) return@forEach
+                val isTemp = file.name.endsWith(".tmp")
+                val isOrphan = HASH_FILE.matches(file.name) && file.name !in keptCovers
+                if (isTemp || isOrphan) file.delete()
+            }
         }
     }
 
@@ -250,6 +268,9 @@ class BookImporter(
             }
             return digest.digest().joinToString("") { "%02x".format(it) } to head
         }
+
+        /** Matches `<sha256>.<ext>` book and cover files written by [import]. */
+        private val HASH_FILE = Regex("^[0-9a-f]{64}\\.[a-z0-9]+$")
 
         /** By extension; a file without a known one counts as an EPUB if it is a zip. */
         internal fun formatOf(displayName: String, head: ByteArray): BookFormat? {

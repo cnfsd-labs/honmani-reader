@@ -102,6 +102,86 @@ class DictionaryImporter(
     private var waitNanos = 0L
 
     /**
+     * Deletes any leftover `IMPORTING` dictionaries in batches so a killed import does not keep
+     * hundreds of megabytes of rows around until the next import. With [onlyIfIdle], skips when an
+     * import is already running in this process.
+     */
+    suspend fun deleteIncomplete(onlyIfIdle: Boolean = false) {
+        if (onlyIfIdle) {
+            if (!mutex.tryLock()) return
+            try {
+                deleteIncompleteLocked()
+            } finally {
+                mutex.unlock()
+            }
+        } else {
+            mutex.withLock { deleteIncompleteLocked() }
+        }
+    }
+
+    /**
+     * Deletes installed dictionary [id] atomically from lookups/UI (marked `IMPORTING` first so a
+     * mid-delete kill is finished by the startup sweep), removes its rows in batches, and reclaims
+     * disk space when worthwhile.
+     */
+    suspend fun deleteDictionary(id: Long) = withContext(Dispatchers.IO) {
+        database.withTransaction {
+            database.openHelper.writableDatabase.execSQL(
+                "UPDATE dictionary SET status = 'IMPORTING' WHERE id = ?",
+                arrayOf<Any>(id),
+            )
+        }
+        deleteBatched(id)
+        reclaimSpace()
+    }
+
+    private suspend fun deleteIncompleteLocked() = withContext(Dispatchers.IO) {
+        val db = database.openHelper.writableDatabase
+        val ids = ArrayList<Long>()
+        db.query("SELECT id FROM dictionary WHERE status = 'IMPORTING'").use { cursor ->
+            while (cursor.moveToNext()) ids += cursor.getLong(0)
+        }
+        if (ids.isEmpty()) return@withContext
+        for (id in ids) deleteBatched(id)
+        reclaimSpace()
+    }
+
+    private suspend fun deleteBatched(id: Long) {
+        val db = database.openHelper.writableDatabase
+        for (table in CHILD_TABLES) {
+            while (true) {
+                val removed = db.compileStatement(
+                    "DELETE FROM $table WHERE rowid IN (SELECT rowid FROM $table WHERE dictionary_id = ? LIMIT $DELETE_BATCH_SIZE)",
+                ).use { stmt ->
+                    stmt.bindLong(1, id)
+                    stmt.executeUpdateDelete()
+                }
+                if (removed < DELETE_BATCH_SIZE) break
+            }
+        }
+        dictionaryDao.delete(id)
+    }
+
+    private fun reclaimSpace() {
+        val db = database.openHelper.writableDatabase
+        val path = db.path ?: return
+        if (path == ":memory:" || db.inTransaction()) return
+        val file = File(path)
+        if (!file.isFile) return
+        val freelist = db.query("PRAGMA freelist_count").use { c -> if (c.moveToFirst()) c.getLong(0) else 0L }
+        val pageSize = db.query("PRAGMA page_size").use { c -> if (c.moveToFirst()) c.getLong(0) else 4096L }
+        if (freelist * pageSize < VACUUM_MIN_RECLAIM_BYTES) return
+        val free = file.parentFile?.usableSpace ?: 0L
+        // In WAL mode VACUUM can temporarily require roughly twice the database file size.
+        if (free < file.length() * 2 + VACUUM_HEADROOM_BYTES) return
+        runCatching {
+            db.execSQL("VACUUM")
+        }.onFailure { e ->
+            Log.w(TAG, "Skipping VACUUM after dictionary removal", e)
+        }
+    }
+
+    /**
      * Imports the dictionary in [file], waiting for any import already running. Nothing is left
      * in the database if this fails or is cancelled.
      *
@@ -123,7 +203,7 @@ class DictionaryImporter(
     ): DictionaryEntity = mutex.withLock {
         withContext(Dispatchers.IO) {
             // Imports are serialized, so any IMPORTING row is from an interrupted one.
-            dictionaryDao.deleteIncomplete()
+            deleteIncompleteLocked()
             packNanos.set(0L)
             insertNanos = 0L
             waitNanos = 0L
@@ -201,12 +281,29 @@ class DictionaryImporter(
             write(id) { metaCount += it }
             if (termCount == 0 && metaCount == 0 && kanjiCount == 0) throw NoTermsException(pending.title)
             // A switch, move or delete of the old version while the update ran wins over the copy taken at the start.
+            // Mark the old version IMPORTING atomically during the swap so lookups stop using it at
+            // once, then batch-delete its rows outside the transaction so WAL doesn't balloon.
+            var oldIdToDelete: Long? = null
             val final = database.withTransaction {
                 val old = replaced?.let { dictionaryDao.findById(it.id) ?: throw ReplacedDictionaryGoneException(it.title) }
-                if (old != null) dictionaryDao.setEnabledAndPriority(id, old.enabled, old.priority)
+                if (old != null) {
+                    dictionaryDao.setEnabledAndPriority(id, old.enabled, old.priority)
+                    database.openHelper.writableDatabase.execSQL(
+                        "UPDATE dictionary SET status = 'IMPORTING' WHERE id = ?",
+                        arrayOf<Any>(old.id),
+                    )
+                    oldIdToDelete = old.id
+                }
                 dictionaryDao.markReady(id, termCount, metaCount, kanjiCount)
-                if (old != null) dictionaryDao.delete(old.id)
                 if (old != null) placed.copy(enabled = old.enabled, priority = old.priority) else placed
+            }
+            oldIdToDelete?.let { oldId ->
+                runCatching {
+                    deleteBatched(oldId)
+                    reclaimSpace()
+                }.onFailure { e ->
+                    Log.w(TAG, "Cleaning up replaced dictionary $oldId failed; will retry on next sweep", e)
+                }
             }
             meter.finish()
             return final.copy(
@@ -217,7 +314,9 @@ class DictionaryImporter(
                 kanjiCount = kanjiCount,
             )
         } catch (e: Throwable) {
-            withContext(NonCancellable) { dictionaryDao.delete(id) }
+            withContext(NonCancellable) {
+                runCatching { deleteBatched(id) }.onFailure { cleanupError -> e.addSuppressed(cleanupError) }
+            }
             throw e
         }
     }
@@ -453,5 +552,17 @@ class DictionaryImporter(
 
         /** Terms a reader holds unpacked: glossaries are large, and [MAX_READERS] hold this many at once. */
         const val READER_CHUNK_SIZE = 1_000
+
+        /** Child rows deleted per transaction so deleting a large dictionary doesn't fill WAL or disk. */
+        const val DELETE_BATCH_SIZE = 20_000
+
+        /** Child tables holding foreign keys to `dictionary(id)`, emptied in batches before deleting the parent. */
+        val CHILD_TABLES = listOf("term", "term_meta", "kanji", "tag", "glossary_preset")
+
+        /** Only run VACUUM when at least this many bytes of freed pages can be reclaimed. */
+        const val VACUUM_MIN_RECLAIM_BYTES = 8L * 1024 * 1024
+
+        /** Extra free space kept on disk beyond the database size before running VACUUM. */
+        const val VACUUM_HEADROOM_BYTES = 64L * 1024 * 1024
     }
 }

@@ -114,6 +114,9 @@ class DictionaryImportWorker(
         } catch (e: SQLException) {
             // Typically a full disk.
             return failure(ImportError.FAILED, e.message, FailureReason.ofStorage(e))
+        } catch (e: OutOfMemoryError) {
+            // A huge dictionary entry can exhaust heap on low-RAM phones: report failed instead of crashing.
+            return failure(ImportError.FAILED, e.message)
         } catch (e: RuntimeException) {
             // Anything else, e.g. a zip with malformed entry names: still report a failure.
             return failure(ImportError.FAILED, e.message)

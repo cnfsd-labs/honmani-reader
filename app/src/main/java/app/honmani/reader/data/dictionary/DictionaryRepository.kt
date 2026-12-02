@@ -2,13 +2,16 @@ package app.honmani.reader.data.dictionary
 
 import kotlinx.coroutines.flow.Flow
 
-class DictionaryRepository(private val dao: DictionaryDao) {
+class DictionaryRepository(
+    private val dao: DictionaryDao,
+    private val deleteById: suspend (Long) -> Unit = { dao.delete(it) },
+) {
     /** Installed dictionaries; imports in progress are not included. */
     val dictionaries: Flow<List<DictionaryEntity>> = dao.observeReady()
 
     suspend fun setEnabled(id: Long, enabled: Boolean) = dao.setEnabled(id, enabled)
 
-    suspend fun delete(id: Long) = dao.delete(id)
+    suspend fun delete(id: Long) = deleteById(id)
 
     /**
      * Moves dictionary [id] one place up ([by] -1) or down (+1) in the order lookups show

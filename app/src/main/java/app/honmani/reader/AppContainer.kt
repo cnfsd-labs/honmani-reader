@@ -180,7 +180,7 @@ class AppContainer(context: Context) {
     val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     val dictionaryRepository: DictionaryRepository by lazy {
-        DictionaryRepository(database.dictionaryDao())
+        DictionaryRepository(database.dictionaryDao()) { dictionaryImporter.deleteDictionary(it) }
     }
 
     val dictionaryImporter: DictionaryImporter by lazy { DictionaryImporter(database) }
@@ -1056,6 +1056,7 @@ class AppContainer(context: Context) {
     fun sweepLeftovers() {
         applicationScope.launch {
             bookImporter.sweepTemporaryFiles()
+            dictionaryImporter.deleteIncomplete(onlyIfIdle = true)
             withContext(Dispatchers.IO) {
                 OpdsAutoImport.sweepStaleDownloads(downloadsDir, createdAt)
                 DictionaryDownloader.sweepStalePartials(appContext.cacheDir)

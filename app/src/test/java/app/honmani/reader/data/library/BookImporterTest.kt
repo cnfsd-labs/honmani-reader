@@ -53,10 +53,17 @@ class BookImporterTest {
     @Test
     fun sweepRemovesImportLeftoversOnly() = runTest {
         booksDir.mkdirs()
+        coversDir.mkdirs()
         val stale = File(booksDir, "import123.tmp").apply { writeText("x") }
+        val orphanBook = File(booksDir, "${"a".repeat(64)}.epub").apply { writeText("x") }
+        val orphanCover = File(coversDir, "${"b".repeat(64)}.png").apply { writeText("x") }
+        val staleCover = File(coversDir, "${"c".repeat(64)}.png.tmp").apply { writeText("x") }
         val book = File(booksDir, "abc.epub").apply { writeText("x") }
         importer.sweepTemporaryFiles()
         assertFalse(stale.exists())
+        assertFalse(orphanBook.exists())
+        assertFalse(orphanCover.exists())
+        assertFalse(staleCover.exists())
         assertTrue(book.exists())
     }
 
