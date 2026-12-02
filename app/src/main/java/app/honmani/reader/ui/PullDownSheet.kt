@@ -20,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -34,6 +35,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import app.honmani.reader.ui.theme.LocalMotionEnabled
 import app.honmani.reader.ui.theme.motionSpring
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -65,13 +67,18 @@ fun PullDownSheet(
     val screenHeight = with(density) { LocalWindowInfo.current.containerSize.height.toDp() }
     val bars = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() +
         WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val maxHeight = minOf(screenHeight * MAX_HEIGHT_FRACTION, screenHeight - bars)
+    val handleHeight = if (dragHandle != null) HANDLE_HEIGHT else 0.dp
+    val maxHeight = (minOf(screenHeight * MAX_HEIGHT_FRACTION, screenHeight - bars) - handleHeight).coerceAtLeast(0.dp)
     val closeDistance = with(density) { CLOSE_DISTANCE.toPx() }
     val snapSpec = motionSpring<Float>()
+    val motion = LocalMotionEnabled.current
+    val currentOnDismiss by rememberUpdatedState(onDismiss)
     // How far the sheet is pulled down, following the finger.
     var pull by remember { mutableFloatStateOf(0f) }
-    val pullDown = remember(sheetState, closeDistance, snapSpec) {
-        pullDownConnection(closeDistance, snapSpec, { pull }, { pull = it }) { launchClose(scope, sheetState, onDismiss) }
+    val pullDown = remember(sheetState, closeDistance, snapSpec, motion) {
+        pullDownConnection(closeDistance, snapSpec, { pull }, { pull = it }) {
+            launchClose(scope, sheetState, motion) { currentOnDismiss() }
+        }
     }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -88,7 +95,7 @@ fun PullDownSheet(
                         state = rememberDraggableState { pull = (pull + it).coerceAtLeast(0f) },
                         onDragStopped = { velocity ->
                             if (pull > closeDistance || velocity > closeDistance * 10) {
-                                launchClose(scope, sheetState, onDismiss)
+                                launchClose(scope, sheetState, motion) { currentOnDismiss() }
                             } else {
                                 animate(pull, 0f, animationSpec = snapSpec) { value, _ -> pull = value }
                             }
@@ -103,8 +110,12 @@ fun PullDownSheet(
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-private fun launchClose(scope: CoroutineScope, state: SheetState, onDismiss: () -> Unit) {
-    scope.launch { state.hide() }.invokeOnCompletion { onDismiss() }
+private fun launchClose(scope: CoroutineScope, state: SheetState, motion: Boolean, onDismiss: () -> Unit) {
+    if (!motion) {
+        onDismiss()
+    } else {
+        scope.launch { state.hide() }.invokeOnCompletion { onDismiss() }
+    }
 }
 
 /**
@@ -145,6 +156,9 @@ private fun pullDownConnection(
 }
 
 private const val MAX_HEIGHT_FRACTION = 0.92f
+
+/** Room for Material 3's default DragHandle (22dp vertical padding + 4dp bar) above the sheet content. */
+private val HANDLE_HEIGHT = 48.dp
 
 /** How far a pull down closes the sheet (or a fling at ten times that per second). */
 private val CLOSE_DISTANCE = 56.dp
