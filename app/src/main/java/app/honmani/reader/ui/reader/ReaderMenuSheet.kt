@@ -29,7 +29,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -42,6 +41,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.R
+import app.honmani.reader.ui.PullDownSheet
 import app.honmani.reader.ui.stats.duration
 
 /**
@@ -79,9 +79,9 @@ fun ReaderMenuSheet(
     onSetShowProgress: (Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    PullDownSheet(onDismiss = onDismiss) {
         val colors = ListItemDefaults.colors(containerColor = Color.Transparent)
-        Column(modifier = Modifier.navigationBarsPadding().verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) {
+        Column(modifier = Modifier.navigationBarsPadding().verticalScroll(rememberScrollState(), overscrollEffect = null).padding(bottom = 8.dp)) {
             syncFailure?.let {
                 Row(modifier = Modifier.padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -94,10 +94,19 @@ fun ReaderMenuSheet(
                 }
             }
             PlaceSlider(place, onJump)
+            val bookmarkColors = if (place != null) {
+                colors
+            } else {
+                ListItemDefaults.colors(
+                    containerColor = Color.Transparent,
+                    headlineColor = MaterialTheme.colorScheme.onSurface.copy(alpha = DISABLED_ALPHA),
+                    leadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = DISABLED_ALPHA),
+                )
+            }
             ListItem(
                 leadingContent = { Icon(painterResource(R.drawable.ic_bookmark_add), contentDescription = null) },
                 headlineContent = { Text(stringResource(R.string.reader_menu_add_bookmark)) },
-                colors = colors,
+                colors = bookmarkColors,
                 modifier = Modifier.clickable(enabled = place != null, role = Role.Button, onClick = onAddBookmark),
             )
             ListItem(
@@ -227,3 +236,5 @@ private fun PlaceSlider(place: MenuPlace?, onJump: (Long) -> Unit) {
         )
     }
 }
+
+private const val DISABLED_ALPHA = 0.38f
