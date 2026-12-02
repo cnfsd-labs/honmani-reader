@@ -130,4 +130,19 @@ class StarterPackStateTest {
         // Finished: all installed.
         assertNull(StarterPackState.failedDownload(state(4)))
     }
+
+    @Test
+    fun inProgressStarterDownloadIsDetectedAfterSwipeAway() {
+        val japanesePack = DictionaryCatalog.starterPack(japanese = true)
+        val japaneseOnly = (japanesePack - pack.toSet()).first()
+        val loaded = DictionariesUiState.Loaded(
+            dictionaries = emptyList(),
+            catalog = DictionaryCatalog.dictionaries.map {
+                CatalogItem(it, if (it == japaneseOnly) CatalogItem.State.IN_PROGRESS else CatalogItem.State.AVAILABLE)
+            },
+            imports = listOf(ImportStatus.Running("r", null, dictionaryId = japaneseOnly.id)),
+        )
+        assertEquals(true, StarterPackState.activePackJapanese(loaded))
+        assertEquals(StarterPackState.Downloading(0, japanesePack.size), StarterPackState.of(japanesePack, loaded, started = false))
+    }
 }

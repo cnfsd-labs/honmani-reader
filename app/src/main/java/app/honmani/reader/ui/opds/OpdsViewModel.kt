@@ -29,6 +29,7 @@ import app.honmani.reader.ui.library.BookAdder
 import app.honmani.reader.ui.reader.TtuLibraryException
 import java.io.File
 import java.util.UUID
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -372,13 +373,22 @@ class OpdsViewModel(
         }
     }
 
+    private val downloadJobs = HashMap<String, Job>()
+
+    /** Cancels an in-progress book download for [entryId], if any. */
+    fun cancelDownload(entryId: String) {
+        downloadJobs.remove(entryId)?.cancel()
+        setDownload(entryId, null)
+    }
+
     /** Downloads the entry's book and adds it to the library. */
     fun download(entry: OpdsEntry) {
         val acquisition = entry.book ?: return
         val server = server ?: return
         if (downloads.value[entry.id] is DownloadState.Running) return
         setDownload(entry.id, DownloadState.Running(null))
-        viewModelScope.launch {
+        lateinit var job: Job
+        job = viewModelScope.launch {
             downloadsDir.mkdirs()
             val temp = File(downloadsDir, "${UUID.randomUUID()}.part")
             try {
@@ -414,6 +424,9 @@ class OpdsViewModel(
                     is BookAdder.Result.ReaderFailed ->
                         setDownload(entry.id, DownloadState.Failed(DownloadFailure.READER))
                 }
+            } catch (e: CancellationException) {
+                if (downloadJobs[entry.id] === job) setDownload(entry.id, null)
+                throw e
             } catch (e: OpdsException) {
                 val failure = if (FailureReason.ofStorage(e) == FailureReason.NO_SPACE) DownloadFailure.NO_SPACE else when (e.reason) {
                     OpdsException.Reason.UNAUTHORIZED -> DownloadFailure.UNAUTHORIZED
@@ -424,9 +437,11 @@ class OpdsViewModel(
                 }
                 setDownload(entry.id, DownloadState.Failed(failure))
             } finally {
-                withContext(Dispatchers.IO) { temp.delete() }
+                if (downloadJobs[entry.id] === job) downloadJobs.remove(entry.id)
+                withContext(NonCancellable + Dispatchers.IO) { temp.delete() }
             }
         }
+        downloadJobs[entry.id] = job
     }
 
     private fun setDownload(entryId: String, state: DownloadState?) {

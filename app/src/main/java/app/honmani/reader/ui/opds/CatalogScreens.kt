@@ -88,6 +88,7 @@ fun CatalogBrowser(
     /** "Japanese books" on the start page, with the page's title. */
     onOpenJapanese: (title: String) -> Unit,
     onDownload: (OpdsEntry) -> Unit,
+    onCancelDownload: (OpdsEntry) -> Unit = {},
     /** Opens the library book of an entry already in the library. */
     onOpenBook: (OpdsEntry) -> Unit,
     onSearch: (String) -> Unit,
@@ -227,6 +228,7 @@ fun CatalogBrowser(
                                 download = downloads[entry.id],
                                 inLibrary = entry.id in inLibrary,
                                 onDownload = { onDownload(entry) },
+                                onCancelDownload = { onCancelDownload(entry) },
                                 onOpen = { onOpenBook(entry) },
                                 thumbnail = thumbnail,
                             )
@@ -382,6 +384,7 @@ private fun BookRow(
     download: DownloadState?,
     inLibrary: Boolean,
     onDownload: () -> Unit,
+    onCancelDownload: () -> Unit,
     onOpen: () -> Unit,
     thumbnail: suspend (String) -> ImageBitmap?,
 ) {
@@ -421,12 +424,19 @@ private fun BookRow(
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                 )
-                download is DownloadState.Running -> Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                    val progress = download.progress
-                    if (progress == null) {
-                        CircularProgressIndicator(modifier = Modifier.size(24.dp))
-                    } else {
-                        CircularProgressIndicator(progress = { progress }, modifier = Modifier.size(24.dp))
+                download is DownloadState.Running -> IconButton(onClick = onCancelDownload) {
+                    Box(contentAlignment = Alignment.Center) {
+                        val progress = download.progress
+                        if (progress == null) {
+                            CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 2.dp)
+                        } else {
+                            CircularProgressIndicator(progress = { progress }, modifier = Modifier.size(28.dp), strokeWidth = 2.dp)
+                        }
+                        Icon(
+                            Icons.Filled.Close,
+                            contentDescription = stringResource(R.string.download_cancel_description, entry.title),
+                            modifier = Modifier.size(16.dp),
+                        )
                     }
                 }
                 // The row already offers the download to TalkBack: one focus stop, not two.
@@ -502,7 +512,7 @@ fun CatalogDialog(
     var password by remember { mutableStateOf("") }
     var autoImport by rememberSaveable { mutableStateOf(editor.autoImport) }
     var syncProgress by rememberSaveable { mutableStateOf(editor.syncProgress) }
-    var confirmDelete by remember { mutableStateOf(false) }
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
     // Sync needs a login: without a user name the switch is off and hidden.
     val withSync = syncProgress && username.isNotBlank()
     val save = { if (address.isNotBlank()) onSave(address, username, password, autoImport, withSync) }

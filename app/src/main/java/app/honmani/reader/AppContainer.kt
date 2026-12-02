@@ -282,7 +282,7 @@ class AppContainer(context: Context) {
     /** The optional example sentences (Settings → Example sentences), in `files/examples/`. */
     val exampleStore: ExampleStore by lazy {
         ExampleStore(File(appContext.filesDir, "examples"), applicationScope, download = { url, destination, onProgress ->
-            dictionaryDownloader.download(url, destination, onProgress = onProgress)
+            dictionaryDownloader.download(url, destination, NetworkPurpose.EXAMPLES, onProgress = onProgress)
         })
     }
 

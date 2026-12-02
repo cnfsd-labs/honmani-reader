@@ -110,14 +110,33 @@ sealed interface StarterPackState {
             val packFailure = loaded.imports.filterIsInstance<ImportStatus.Failed>().firstOrNull { it.dictionaryId in packIds }
             return when {
                 installed == pack.size -> Ready
-                !started -> NotStarted
-                // Failed only once nothing is left running; a failure beside running downloads waits.
+                // Failed only once nothing is left running; also catches a pack still running after swipe-away.
                 items.any { it.state == CatalogItem.State.IN_PROGRESS } -> downloading
+                !started -> NotStarted
                 // Only the pack's own downloads: a failed import of a file or an update is not the pack's.
                 packFailure != null -> Failed(packFailure.reason)
                 // Requested before the process was stopped: still on its way only while queued or running.
                 loaded.imports.any { it is ImportStatus.Queued || it is ImportStatus.Running } -> downloading
                 else -> NotStarted
+            }
+        }
+
+        /**
+         * Which starter pack (Japanese vs English) currently has a unique dictionary downloading,
+         * or null when neither does (used to restore the language choice after a swipe-away).
+         */
+        fun activePackJapanese(state: DictionariesUiState): Boolean? {
+            val loaded = state as? DictionariesUiState.Loaded ?: return null
+            val inProgress = loaded.catalog
+                .filter { it.state == CatalogItem.State.IN_PROGRESS }
+                .mapTo(HashSet()) { it.dictionary.id }
+            if (inProgress.isEmpty()) return null
+            val enIds = DictionaryCatalog.starterPack(false).mapTo(HashSet()) { it.id }
+            val jaIds = DictionaryCatalog.starterPack(true).mapTo(HashSet()) { it.id }
+            return when {
+                inProgress.any { it in jaIds && it !in enIds } -> true
+                inProgress.any { it in enIds && it !in jaIds } -> false
+                else -> null
             }
         }
 
@@ -189,7 +208,8 @@ fun OnboardingScreen(
     var japanese by rememberSaveable { mutableStateOf(false) }
     var started by rememberSaveable { mutableStateOf(false) }
     var page by rememberSaveable { mutableStateOf(OnboardingPage.DICTIONARIES) }
-    val pack = DictionaryCatalog.starterPack(japanese)
+    val effectiveJapanese = StarterPackState.activePackJapanese(dictionariesState) ?: japanese
+    val pack = DictionaryCatalog.starterPack(effectiveJapanese)
     val withNotifications = rememberWithNotifications()
     val download = {
         dictionaries.dismissFailures()
@@ -204,7 +224,7 @@ fun OnboardingScreen(
     BackHandler(enabled = page.back() != null) { page.back()?.let { page = it } }
     OnboardingContent(
         page = page,
-        japanese = japanese,
+        japanese = effectiveJapanese,
         onJapaneseChange = { japanese = it },
         sizeMb = pack.sumOf { it.sizeMb },
         pack = StarterPackState.of(pack, dictionariesState, started),

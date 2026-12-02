@@ -218,7 +218,10 @@
     <string name="aozora_load">Load the list</string>
     <string name="aozora_search">Search by title or author</string>
     <string name="aozora_include_old">Include old spelling (旧仮名・旧字)</string>
-    <string name="aozora_count">%1$,d works · list of %2$s</string>
+    <plurals name="aozora_count">
+        <item quantity="one">%1$,d work · list of %2$s</item>
+        <item quantity="other">%1$,d works · list of %2$s</item>
+    </plurals>
     <string name="aozora_no_results">No works match.</string>
     <string name="aozora_old_kana">旧仮名</string>
     <string name="aozora_old_kana_details">Old kana usage (旧仮名遣い)</string>
@@ -437,7 +440,7 @@
     <string name="ignored_words_empty">No ignored words. Ignore a name or a wrong split from the lookup panel (\u22EE) or a word in this list.</string>
     <string name="word_ignored">%1$s ignored</string>
     <string name="action_mark_learned">Mark as learned</string>
-    <string name="action_mark_learning">Move back to “Looking up”</string>
+    <string name="action_mark_learning">Move back to “Learning”</string>
     <string name="action_undo">Undo</string>
     <string name="download_cancel_description">Cancel download of %1$s</string>
     <string name="word_moved_to_learned">%1$s moved to Known</string>
@@ -491,8 +494,8 @@
     <string name="anki_export_file_name">Honmani words.txt</string>
     <string name="network_activity_title">Network activity</string>
     <string name="network_activity_summary">What Honmani has contacted since it started</string>
-    <string name="network_activity_details">The latest requests Honmani made: dictionary downloads, book servers, progress sync and Google voices. Only the server name is listed, never addresses, logins or keys. The list stays on this phone and is cleared when the app stops.</string>
-    <string name="network_activity_empty">Nothing yet. Honmani only uses the network for what you ask for or set up: downloads, book servers (when the app starts, too, if one downloads new books automatically) and progress sync.</string>
+    <string name="network_activity_details">The latest requests Honmani made: downloads (dictionaries, fonts, example sentences and free books), book servers, progress sync, WaniKani and Google voices. Only the server name is listed, never addresses, logins or keys. The list stays on this phone and is cleared when the app stops.</string>
+    <string name="network_activity_empty">Nothing yet. Honmani only uses the network for what you ask for or set up: downloads, book servers (when the app starts, too, if one downloads new books automatically), progress sync, WaniKani and Google voices.</string>
     <string name="network_activity_clear">Clear</string>
     <string name="network_result_answered">Answered</string>
     <string name="network_result_sign_in_refused">Sign-in refused</string>
@@ -516,6 +519,7 @@
     <string name="network_purpose_free_books_list">Free books list</string>
     <string name="network_purpose_free_books_book">Free book download</string>
     <string name="network_purpose_font">Reader font download</string>
+    <string name="network_purpose_examples">Example sentences download</string>
     <string name="reader_menu_contents">Contents</string>
     <string name="reader_menu_hint">Swipe up or tap the bottom edge for the reader menu</string>
     <string name="reader_menu_settings">Reader appearance and behaviour</string>
@@ -815,12 +819,18 @@
         <item quantity="one">Marks %1$d word as known: %2$d new to your list, %3$d moved from Learning.</item>
         <item quantity="other">Marks %1$d words as known: %2$d new to your list, %3$d moved from Learning.</item>
     </plurals>
-    <string name="known_review_already" tools:ignore="PluralsCandidate">%1$d were known already.</string>
+    <plurals name="known_review_already">
+        <item quantity="one">%1$d was known already.</item>
+        <item quantity="other">%1$d were known already.</item>
+    </plurals>
     <plurals name="known_review_names">
         <item quantity="one">%1$d name was left out.</item>
         <item quantity="other">%1$d names were left out.</item>
     </plurals>
-    <string name="known_review_skipped" tools:ignore="PluralsCandidate">%1$d without a word were skipped.</string>
+    <plurals name="known_review_skipped">
+        <item quantity="one">%1$d without a word was skipped.</item>
+        <item quantity="other">%1$d without a word were skipped.</item>
+    </plurals>
     <string name="known_review_unmatched" tools:ignore="PluralsCandidate">%1$d not found in your dictionaries: %2$s</string>
     <string name="known_review_undo">You can undo this.</string>
     <plurals name="known_done">

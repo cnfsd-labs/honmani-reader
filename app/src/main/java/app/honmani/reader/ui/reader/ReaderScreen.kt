@@ -354,6 +354,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
     // Books opened with Honmani from other apps: added in the library, a single one opened.
     LaunchedEffect(library) {
         container.openedBooks.received.collect { uris ->
+            container.onboardingSettings.finish()
             tab = HomeTab.LIBRARY
             library.addOpened(uris)
         }
@@ -361,6 +362,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
     // Text shared from other apps becomes a book and opens.
     LaunchedEffect(library) {
         container.openedBooks.receivedText.collect { shared ->
+            container.onboardingSettings.finish()
             tab = HomeTab.LIBRARY
             library.addText(shared.text, shared.title)
         }

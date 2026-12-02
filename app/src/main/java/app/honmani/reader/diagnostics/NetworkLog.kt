@@ -18,6 +18,7 @@ enum class NetworkPurpose {
     FREE_BOOKS_LIST,
     FREE_BOOKS_BOOK,
     FONT,
+    EXAMPLES,
 }
 
 /** How a request went, in words a reader understands (the screen names each one). */

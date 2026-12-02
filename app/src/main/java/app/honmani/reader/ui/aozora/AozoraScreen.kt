@@ -58,6 +58,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalFocusManager
@@ -250,7 +251,7 @@ private fun Browser(
         )
     }
     Text(
-        stringResource(R.string.aozora_count, state.results.size, state.generated),
+        pluralStringResource(R.plurals.aozora_count, state.results.size, state.results.size, state.generated),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
@@ -341,7 +342,7 @@ private fun WorkDetails(work: AozoraWork, download: AozoraDownload?, onAdd: () -
                     ProgressBar(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(top = 16.dp))
                 }
                 OutlinedButton(onClick = onCancel, modifier = Modifier.padding(top = 12.dp, bottom = 16.dp)) {
-                    Text(stringResource(android.R.string.cancel))
+                    Text(stringResource(R.string.action_cancel))
                 }
             }
             else -> {
