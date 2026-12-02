@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -28,7 +29,9 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -62,6 +65,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -698,7 +702,7 @@ private fun LibraryContent(
                 books.isEmpty() -> Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
-                    modifier = Modifier.fillMaxSize().padding(bottom = bottomInset),
+                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = bottomInset),
                 ) {
                     val statusFilter = uiState.filter
                     Text(
@@ -830,8 +834,12 @@ private fun LibraryContent(
     pendingReset?.let { book ->
         AlertDialog(
             onDismissRequest = { pendingReset = null },
-            title = { Text(stringResource(R.string.reset_progress_title, book.title)) },
-            text = { Text(stringResource(R.string.reset_progress_message)) },
+            title = { Text(stringResource(R.string.reset_progress_title, book.title), maxLines = 3, overflow = TextOverflow.Ellipsis) },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    Text(stringResource(R.string.reset_progress_message))
+                }
+            },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -852,14 +860,16 @@ private fun LibraryContent(
         var deleteStatistics by remember(book.id) { mutableStateOf(false) }
         AlertDialog(
             onDismissRequest = { pendingRemove = null },
-            title = { Text(stringResource(R.string.remove_book_title, book.title)) },
+            title = { Text(stringResource(R.string.remove_book_title, book.title), maxLines = 3, overflow = TextOverflow.Ellipsis) },
             text = {
-                Column {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     Text(stringResource(R.string.remove_book_message))
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
+                            .fillMaxWidth()
                             .padding(top = 12.dp)
+                            .heightIn(min = 48.dp)
                             .toggleable(deleteStatistics, role = Role.Checkbox) { deleteStatistics = it },
                     ) {
                         Checkbox(checked = deleteStatistics, onCheckedChange = null)
@@ -898,12 +908,14 @@ private fun LibraryContent(
             onDismissRequest = { pendingRemoveMany = null },
             title = { Text(pluralStringResource(R.plurals.remove_books_title, count, count)) },
             text = {
-                Column {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     Text(stringResource(R.string.remove_books_message))
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
+                            .fillMaxWidth()
                             .padding(top = 12.dp)
+                            .heightIn(min = 48.dp)
                             .toggleable(deleteStatistics, role = Role.Checkbox) { deleteStatistics = it },
                     ) {
                         Checkbox(checked = deleteStatistics, onCheckedChange = null)

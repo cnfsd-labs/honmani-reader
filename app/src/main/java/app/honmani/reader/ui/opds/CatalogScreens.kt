@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -173,6 +174,7 @@ fun CatalogBrowser(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
                         .padding(32.dp),
                 ) {
                     Text(
@@ -300,6 +302,9 @@ private fun SearchBar(onSearch: (String) -> Unit, onClose: () -> Unit) {
                 .weight(1f)
                 .focusRequester(focus),
         )
+        IconButton(onClick = { onSearch(terms) }, enabled = terms.isNotBlank()) {
+            Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.action_search))
+        }
         IconButton(onClick = onClose) {
             Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.action_close_search))
         }
@@ -314,6 +319,7 @@ private fun CatalogError(reason: OpdsException.Reason, onRetry: () -> Unit, onCh
         verticalArrangement = Arrangement.spacedBy(16.dp),
         modifier = Modifier
             .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
             .padding(32.dp),
     ) {
         Text(
@@ -609,15 +615,21 @@ fun CatalogDialog(
                     )
                 }
                 if (editor.id != null) {
-                    TextButton(onClick = { confirmDelete = true }, enabled = !editor.checking) {
-                        Text(stringResource(R.string.catalog_delete), color = MaterialTheme.colorScheme.error)
+                    TextButton(
+                        onClick = { confirmDelete = true },
+                        enabled = !editor.checking,
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    ) {
+                        Text(stringResource(R.string.catalog_delete))
                     }
                 }
             }
         },
         confirmButton = {
             if (editor.checking) {
-                CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                }
             } else {
                 TextButton(onClick = save, enabled = address.isNotBlank()) {
                     Text(stringResource(R.string.action_save))

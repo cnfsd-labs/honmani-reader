@@ -193,11 +193,12 @@ fun OnboardingScreen(
     val withNotifications = rememberWithNotifications()
     val download = {
         dictionaries.dismissFailures()
-        // Marked started only when the downloads are queued: the permission question can outlive
-        // the activity, and "started" without a queue would show a download that never runs.
+        // Marked started and advanced only when the downloads are queued: the permission question
+        // can outlive the activity, and advancing early would flash "No dictionaries yet" behind it.
         withNotifications {
             started = true
             pack.forEach(dictionaries::download)
+            page = page.next()
         }
     }
     BackHandler(enabled = page.back() != null) { page.back()?.let { page = it } }
@@ -207,10 +208,7 @@ fun OnboardingScreen(
         onJapaneseChange = { japanese = it },
         sizeMb = pack.sumOf { it.sizeMb },
         pack = StarterPackState.of(pack, dictionariesState, started),
-        onDownload = {
-            download()
-            page = page.next()
-        },
+        onDownload = download,
         onRetry = { dictionaries.retryFailed(pack) },
         onSkipDictionaries = { page = page.next() },
         onBackToDictionaries = { page.back()?.let { page = it } },
@@ -262,7 +260,11 @@ private fun OnboardingContent(
                             scaleY = ADAPTIVE_ICON_ZOOM
                         },
                 )
-                Text(stringResource(R.string.onboarding_title), style = MaterialTheme.typography.headlineMedium)
+                Text(
+                    stringResource(R.string.onboarding_title),
+                    style = MaterialTheme.typography.headlineMedium,
+                    textAlign = TextAlign.Center,
+                )
                 Text(
                     stringResource(R.string.onboarding_message),
                     style = MaterialTheme.typography.bodyLarge,
