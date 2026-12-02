@@ -534,4 +534,36 @@ class ReviewViewModelTest {
         assertEquals(listOf("word:ねこ"), played(1))
         assertEquals(null, runBlocking { withTimeoutOrNull(300) { model.voiceProblems.first() } })
     }
+
+    @Test
+    fun startIfNeededKeepsActiveSessionAcrossConfigChange() {
+        autoPlay(ReviewAutoPlay.ON_SHOW)
+        val model = started()
+        assertEquals(listOf("word:ねこ"), played(1))
+
+        model.reveal()
+        model.gotIt()
+        waitFor(model) { it.card?.expression == "犬" && it.canUndo && it.remembered == 1 }
+        model.reveal()
+
+        model.startIfNeeded()
+
+        assertEquals("犬", model.state.value.card?.expression)
+        assertTrue(model.state.value.revealed)
+        assertTrue(model.state.value.canUndo)
+        assertEquals(1, model.state.value.remembered)
+        assertEquals(listOf("word:ねこ", "word:いぬ"), playedAfterAWhile())
+    }
+
+    @Test
+    fun endSessionAllowsFreshSessionAndAutoPlayOnReopen() {
+        autoPlay(ReviewAutoPlay.ON_SHOW)
+        val model = started()
+        assertEquals(listOf("word:ねこ"), played(1))
+
+        model.endSession()
+        model.startIfNeeded()
+
+        assertEquals(listOf("word:ねこ", "word:ねこ"), played(2))
+    }
 }

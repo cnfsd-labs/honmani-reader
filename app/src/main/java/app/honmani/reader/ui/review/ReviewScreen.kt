@@ -58,6 +58,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -103,6 +105,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
@@ -164,7 +168,7 @@ fun ReviewScreen(
     val snackbar = remember { SnackbarHostState() }
     val anki = rememberAnkiAccess()
     val ankiEnabled = rememberAnkiEnabled()
-    LaunchedEffect(viewModel) { viewModel.start() }
+    LaunchedEffect(viewModel) { viewModel.startIfNeeded() }
     // The action the snackbar on screen names; a newer action (or an undo) closes it.
     var noticeAction by remember { mutableStateOf<Long?>(null) }
     LaunchedEffect(viewModel) {
@@ -214,7 +218,7 @@ fun ReviewScreen(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
-            if (activity?.isChangingConfigurations != true) viewModel.stopAudio("closed")
+            if (activity?.isChangingConfigurations != true) viewModel.endSession()
         }
     }
     LaunchedEffect(panelModel) {
@@ -371,9 +375,9 @@ private fun ReviewTopBar(
     onOpenBook: (Long, Long?) -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
-    var editing by remember { mutableStateOf(false) }
-    var editingNote by remember { mutableStateOf(false) }
-    var editingFurigana by remember { mutableStateOf(false) }
+    var editing by rememberSaveable { mutableStateOf(false) }
+    var editingNote by rememberSaveable { mutableStateOf(false) }
+    var editingFurigana by rememberSaveable { mutableStateOf(false) }
     val card = state.card
     Surface(color = MaterialTheme.colorScheme.surface) {
         Row(
@@ -427,23 +431,30 @@ private fun ReviewTopBar(
         }
     }
     if (editing && card != null) {
-        var text by remember(card.wordId) { mutableStateOf(card.gloss) }
+        var text by rememberSaveable(card.wordId) { mutableStateOf(card.gloss) }
+        val save = {
+            editing = false
+            viewModel.editMeaning(text.trim())
+        }
         AlertDialog(
             onDismissRequest = { editing = false },
+            properties = DialogProperties(dismissOnClickOutside = text == card.gloss),
             title = { Text(stringResource(R.string.review_edit_title, card.expression)) },
             text = {
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    label = { Text(stringResource(R.string.review_edit_label)) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    OutlinedTextField(
+                        value = text,
+                        onValueChange = { text = it },
+                        label = { Text(stringResource(R.string.review_edit_label)) },
+                        maxLines = 6,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { save() }),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    editing = false
-                    viewModel.editMeaning(text.trim())
-                }) { Text(stringResource(R.string.action_save)) }
+                TextButton(onClick = save) { Text(stringResource(R.string.action_save)) }
             },
             dismissButton = { TextButton(onClick = { editing = false }) { Text(stringResource(R.string.action_cancel)) } },
         )
@@ -461,20 +472,23 @@ private fun ReviewTopBar(
         )
     }
     if (editingNote && card != null) {
-        var text by remember(card.wordId) { mutableStateOf(card.note) }
+        var text by rememberSaveable(card.wordId) { mutableStateOf(card.note) }
         AlertDialog(
             onDismissRequest = { editingNote = false },
+            properties = DialogProperties(dismissOnClickOutside = text == card.note),
             title = { Text(stringResource(R.string.review_note_title, card.expression)) },
             text = {
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it.take(WordRepository.MAX_NOTE_LENGTH) },
-                    label = { Text(stringResource(R.string.review_note_label)) },
-                    supportingText = { Text("${text.length}/${WordRepository.MAX_NOTE_LENGTH}") },
-                    minLines = 3,
-                    maxLines = 8,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    OutlinedTextField(
+                        value = text,
+                        onValueChange = { text = it.take(WordRepository.MAX_NOTE_LENGTH) },
+                        label = { Text(stringResource(R.string.review_note_label)) },
+                        supportingText = { Text("${text.length}/${WordRepository.MAX_NOTE_LENGTH}") },
+                        minLines = 3,
+                        maxLines = 8,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             },
             confirmButton = {
                 TextButton(onClick = {
@@ -573,7 +587,7 @@ private fun CardFace(
                         Modifier.clearAndSetSemantics {}
                     } else {
                         Modifier
-                            .pointerInput(Unit) {
+                            .pointerInput(distance) {
                                 detectHorizontalDragGestures(
                                     onDragEnd = {
                                         val moved = offset.value
@@ -594,8 +608,10 @@ private fun CardFace(
                             }
                             .clearAndSetSemantics {
                                 contentDescription = description
-                                role = Role.Button
-                                if (!revealed) onClick(label = showLabel) { onReveal(); true }
+                                if (!revealed) {
+                                    role = Role.Button
+                                    onClick(label = showLabel) { onReveal(); true }
+                                }
                                 if (revealed) {
                                     customActions = listOf(
                                         CustomAccessibilityAction(forgotLabel) { answerNow(false, 0f); true },
@@ -653,12 +669,20 @@ private fun CardFace(
                     Spacer(Modifier.height(16.dp))
                     HorizontalDivider()
                     Spacer(Modifier.height(16.dp))
-                    Text(
-                        if (sentence != null) "${card.expression} · ${card.shownReading}" else card.shownReading,
-                        style = MaterialTheme.typography.titleLarge,
-                        textAlign = TextAlign.Center,
-                    )
-                    Spacer(Modifier.height(8.dp))
+                    val reading = card.shownReading.takeIf { it.isNotEmpty() && it != card.expression }
+                    val heading = when {
+                        sentence != null && reading != null -> "${card.expression} · $reading"
+                        sentence != null -> card.expression
+                        else -> reading
+                    }
+                    if (heading != null) {
+                        Text(
+                            heading,
+                            style = MaterialTheme.typography.titleLarge,
+                            textAlign = TextAlign.Center,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                    }
                     Text(
                         card.gloss.ifBlank { stringResource(R.string.review_no_meaning) },
                         style = MaterialTheme.typography.bodyLarge,
@@ -807,11 +831,15 @@ private fun Finished(
         MaterialTheme.colorScheme.tertiary,
         MaterialTheme.colorScheme.secondary,
     )
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .heightIn(min = maxHeight),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
         Box(Modifier.size(BURST_AREA), contentAlignment = Alignment.Center) {
             // Dots fly out from behind the check; with motion off (or on the way back) there are none.
             if (motionOn && burst.value < 1f) {
@@ -881,6 +909,7 @@ private fun Finished(
             OutlinedButton(onClick = onClose) { Text(stringResource(R.string.review_done_close)) }
         } else {
             Button(onClick = onClose) { Text(stringResource(R.string.review_done_close)) }
+        }
         }
     }
 }

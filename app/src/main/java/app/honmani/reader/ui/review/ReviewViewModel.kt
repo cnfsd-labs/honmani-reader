@@ -141,19 +141,43 @@ class ReviewViewModel(
     private fun initialState() =
         ReviewUiState(showSentence = settings.showSentence.value, speakers = settings.speakers.value, swipeHint = swipeHint?.shown == true)
 
-    /** Builds a fresh queue; the screen calls it each time it opens. */
+    /** Builds a fresh queue. */
     fun start() {
         viewModelScope.launch {
+            lock.withLock { startLocked() }
+        }
+    }
+
+    /** Starts a session when none is active; a rotation keeps the current card, undo stack and counts. */
+    fun startIfNeeded() {
+        viewModelScope.launch {
             lock.withLock {
-                _state.value = initialState()
-                val next = ReviewSession(
-                    reviews, words, settings.newPerDay.value, settings.knownAfterDays.value, settings.reviewsPerDay.value,
-                )
-                next.start(filter(), withNew())
-                session = next
-                publish(next, restart = true)
+                if (session != null) return@withLock
+                startLocked()
             }
         }
+    }
+
+    /** Ends the current session when the review screen actually closes (not on a config change). */
+    fun endSession() {
+        stopAudio("closed")
+        viewModelScope.launch {
+            lock.withLock {
+                session = null
+                shownWordId = null
+                autoPlayed.clear()
+            }
+        }
+    }
+
+    private suspend fun startLocked() {
+        _state.value = initialState()
+        val next = ReviewSession(
+            reviews, words, settings.newPerDay.value, settings.knownAfterDays.value, settings.reviewsPerDay.value,
+        )
+        next.start(filter(), withNew())
+        session = next
+        publish(next, restart = true)
     }
 
     fun reveal() {
