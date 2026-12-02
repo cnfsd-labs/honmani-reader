@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -20,10 +21,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import app.honmani.reader.R
 import app.honmani.reader.lookup.RadicalIndex
 import app.honmani.reader.lookup.RadicalMatch
+import app.honmani.reader.ui.PullDownSheet
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -67,11 +67,8 @@ fun RadicalPicker(onPick: (String) -> Unit, onDismiss: () -> Unit) {
     val match = remember(loaded, picked) {
         loaded?.search(picked.map(Char::toString)) ?: RadicalMatch(emptyList(), emptySet())
     }
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-    ) {
-        Column(modifier = Modifier.fillMaxHeight(0.92f)) {
+    PullDownSheet(onDismiss = onDismiss) {
+        Column(modifier = Modifier.fillMaxHeight().navigationBarsPadding()) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 24.dp, end = 8.dp)) {
                 Text(
                     stringResource(R.string.radical_search),
@@ -100,6 +97,7 @@ fun RadicalPicker(onPick: (String) -> Unit, onDismiss: () -> Unit) {
                 )
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(CELL),
+                    overscrollEffect = null,
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = RESULT_HEIGHT)
@@ -112,6 +110,7 @@ fun RadicalPicker(onPick: (String) -> Unit, onDismiss: () -> Unit) {
             val radicals = loaded?.radicals.orEmpty()
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(CELL),
+                overscrollEffect = null,
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
