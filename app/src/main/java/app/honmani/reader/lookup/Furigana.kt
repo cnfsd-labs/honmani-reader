@@ -46,8 +46,8 @@ object Furigana {
         return runs
     }
 
-    /** Hiragana, katakana and the long vowel mark, as in the kana runs of [segments]. */
-    fun isKana(c: Char) = c in '\u3041'..'\u309F' || c in '\u30A0'..'\u30FF'
+    /** Hiragana, katakana and the long vowel mark (excluding counter ヵ/ヶ), as in the kana runs of [segments]. */
+    fun isKana(c: Char) = c in '\u3041'..'\u309F' || (c in '\u30A0'..'\u30FF' && c != '\u30F5' && c != '\u30F6')
 
     /**
      * What to show for a word: the saved correction ([override], see [FuriganaOverride]) if it

@@ -270,10 +270,13 @@ private suspend fun PointerInputScope.onTapDo(action: () -> Unit) = onTapAnywher
 private fun tokens(text: String): List<String> {
     val tokens = mutableListOf<String>()
     val word = StringBuilder()
-    for (char in text) {
-        if (char.code < 0x3000) {
-            word.append(char)
-            if (char == ' ') {
+    var i = 0
+    while (i < text.length) {
+        val codePoint = text.codePointAt(i)
+        val count = Character.charCount(codePoint)
+        if (codePoint < 0x3000) {
+            word.append(text, i, i + count)
+            if (codePoint == ' '.code) {
                 tokens += word.toString()
                 word.clear()
             }
@@ -282,8 +285,9 @@ private fun tokens(text: String): List<String> {
                 tokens += word.toString()
                 word.clear()
             }
-            tokens += char.toString()
+            tokens += text.substring(i, i + count)
         }
+        i += count
     }
     if (word.isNotEmpty()) tokens += word.toString()
     return tokens

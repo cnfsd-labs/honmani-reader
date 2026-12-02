@@ -78,12 +78,15 @@ object GlossaryFormatter {
         return listOf(Sense(text.lines().map { it.trim() }.filter { it.isNotEmpty() }))
     }
 
-    private fun collectGlossaryLists(node: JsonElement?, into: MutableList<JsonObject>, role: String = "glossary") {
+    private const val MAX_DEPTH = 64
+
+    private fun collectGlossaryLists(node: JsonElement?, into: MutableList<JsonObject>, role: String = "glossary", depth: Int = 0) {
+        if (depth >= MAX_DEPTH) return
         when (node) {
-            is JsonArray -> node.forEach { collectGlossaryLists(it, into, role) }
+            is JsonArray -> node.forEach { collectGlossaryLists(it, into, role, depth + 1) }
             is JsonObject -> {
                 val data = node["data"] as? JsonObject
-                if (data?.string("content") == role) into += node else collectGlossaryLists(node["content"], into, role)
+                if (data?.string("content") == role) into += node else collectGlossaryLists(node["content"], into, role, depth + 1)
             }
             else -> Unit
         }
@@ -104,17 +107,18 @@ object GlossaryFormatter {
     private fun flatten(node: JsonElement?, skipDetails: Boolean = false): String =
         buildString { appendText(node, skipDetails) }.replace(blankLines, "\n").trim()
 
-    private fun StringBuilder.appendText(node: JsonElement?, skipDetails: Boolean) {
+    private fun StringBuilder.appendText(node: JsonElement?, skipDetails: Boolean, depth: Int = 0) {
+        if (depth >= MAX_DEPTH) return
         when (node) {
             is JsonPrimitive -> if (node.isString) append(node.content)
-            is JsonArray -> node.forEach { appendText(it, skipDetails) }
+            is JsonArray -> node.forEach { appendText(it, skipDetails, depth + 1) }
             is JsonObject -> {
                 val tag = node.string("tag")
                 if (tag in skippedTags) return
                 if (skipDetails && (tag == "details" || (node["data"] as? JsonObject)?.string("content") in skippedInSense)) return
                 val block = tag in blockTags
                 if (block && isNotEmpty() && last() != '\n') append('\n')
-                appendText(node["content"], skipDetails)
+                appendText(node["content"], skipDetails, depth + 1)
                 if (block && isNotEmpty() && last() != '\n') append('\n')
             }
             else -> Unit

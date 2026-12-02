@@ -207,6 +207,8 @@ class ReaderViewModel(
     val highlight: StateFlow<Highlight?> = _highlight.asStateFlow()
 
     private var lookupJob: Job? = null
+    private var enrichJob: Job? = null
+    private var activeTap: TapLookup? = null
     private var lookupCount = 0L
 
     /** What the lookups of one tap in the book changed, by the saved word's key, until the tap is replaced. */
@@ -319,6 +321,8 @@ class ReaderViewModel(
 
     fun onTap(tapped: TapLookup) {
         lookupJob?.cancel()
+        enrichJob?.cancel()
+        activeTap = tapped
         counted = null
         discarded = null
         _countedTap.value = tapped.takeIf { recordsOnOpen(it) }
@@ -339,6 +343,7 @@ class ReaderViewModel(
                 return@launch
             }
             if (tap != tapped) {
+                activeTap = tap
                 _countedTap.value = tap.takeIf { recordsOnOpen(it) }
                 tapStarted = tap to start
             }
@@ -382,39 +387,44 @@ class ReaderViewModel(
             })
             log("Panel shown ${start.elapsedNow()} after the tap's message")
             // Which words are in Anki (another app's content provider) and the kanji come a moment
-            // later, while the panel slides in: waiting for them made every lookup slower.
+            // later, while the panel slides in: waiting for them made every lookup slower. Run in
+            // its own job so opening a referenced word or kanji doesn't drop the root word's marks.
             val groups = (_panel.value as? LookupPanelState.Results)?.takeIf { it.tap == tap }?.groups ?: return@launch
             val records = recordsMatch(tap, groups.first())
-            // Check local word marks first so the Learning accent updates right away without waiting
-            // on AnkiDroid's content provider.
-            val ignored = ignoredWords(groups)
-            val learned = learnedWords(groups, recorded = records)
-            val bestKey = WordRepository.key(groups.first().expression, groups.first().reading)
-            val learningHighlight = if (records && bestKey !in ignored && bestKey !in learned) {
-                _highlight.value?.takeIf { it.lookupId == lookupId }?.copy(learning = true)
-            } else {
-                null
-            }
-            if (learningHighlight != null) {
-                updateResults(tap) { it.copy(highlight = learningHighlight, ignored = ignored, learned = learned) }
-                _highlight.value = learningHighlight
-            }
-            val inAnki = wordsInAnki(groups)
-            val starred = starredWords(groups)
-            val furigana = furiganaOf(groups)
-            val kanji = kanjiOf(groups)
-            updateResults(tap) {
-                it.copy(
-                    inAnki = inAnki,
-                    starred = starred,
-                    ignored = ignored,
-                    learned = learned,
-                    furigana = furigana,
-                    kanji = kanji,
-                )
-            }
-            offerReview(tap)
+            enrichJob = viewModelScope.launch { enrichRoot(tap, groups, lookupId, records) }
         }
+    }
+
+    private suspend fun enrichRoot(tap: TapLookup, groups: List<LookupGroup>, lookupId: Long, records: Boolean) {
+        // Check local word marks first so the Learning accent updates right away without waiting
+        // on AnkiDroid's content provider.
+        val ignored = ignoredWords(groups)
+        val learned = learnedWords(groups, recorded = records)
+        val bestKey = WordRepository.key(groups.first().expression, groups.first().reading)
+        val learningHighlight = if (records && bestKey !in ignored && bestKey !in learned) {
+            _highlight.value?.takeIf { it.lookupId == lookupId }?.copy(learning = true)
+        } else {
+            null
+        }
+        if (learningHighlight != null) {
+            updateRootResults(tap) { it.copy(highlight = learningHighlight, ignored = ignored, learned = learned) }
+            _highlight.value = learningHighlight
+        }
+        val inAnki = wordsInAnki(groups)
+        val starred = starredWords(groups)
+        val furigana = furiganaOf(groups)
+        val kanji = kanjiOf(groups)
+        updateRootResults(tap) {
+            it.copy(
+                inAnki = inAnki,
+                starred = starred,
+                ignored = ignored,
+                learned = learned,
+                furigana = furigana,
+                kanji = kanji,
+            )
+        }
+        offerReview(tap)
     }
 
     /**
@@ -447,6 +457,7 @@ class ReaderViewModel(
         }
         if (candidates.isEmpty()) return
         lookupJob?.cancel()
+        enrichJob?.cancel()
         val lookupId = ++lookupCount
         lookupJob = viewModelScope.launch {
             var found: LookupResult? = null
@@ -484,33 +495,7 @@ class ReaderViewModel(
             // keeps its spinner.
             updateResults(tap) { it.copy(groups = groups, highlight = highlight, inAnki = emptySet(), starred = emptySet(), ignored = emptySet(), learned = emptySet(), furigana = emptyMap(), kanji = emptyMap(), due = null) }
             _highlight.value = highlight
-            val ignored = ignoredWords(groups)
-            val learned = learnedWords(groups, recorded = records)
-            val bestKey = WordRepository.key(groups.first().expression, groups.first().reading)
-            val learningHighlight = if (records && bestKey !in ignored && bestKey !in learned) {
-                _highlight.value?.takeIf { it.lookupId == lookupId }?.copy(learning = true)
-            } else {
-                null
-            }
-            if (learningHighlight != null) {
-                updateResults(tap) { it.copy(highlight = learningHighlight, ignored = ignored, learned = learned) }
-                _highlight.value = learningHighlight
-            }
-            val inAnki = wordsInAnki(groups)
-            val starred = starredWords(groups)
-            val furigana = furiganaOf(groups)
-            val kanji = kanjiOf(groups)
-            updateResults(tap) {
-                it.copy(
-                    inAnki = inAnki,
-                    starred = starred,
-                    ignored = ignored,
-                    learned = learned,
-                    furigana = furigana,
-                    kanji = kanji,
-                )
-            }
-            offerReview(tap)
+            enrichJob = viewModelScope.launch { enrichRoot(tap, groups, lookupId, records) }
         }
     }
 
@@ -520,6 +505,8 @@ class ReaderViewModel(
      */
     fun showSearched(group: LookupGroup) {
         lookupJob?.cancel()
+        enrichJob?.cancel()
+        activeTap = null
         stopReading()
         lookupJob = viewModelScope.launch { showGroups(listOf(group)) }
     }
@@ -530,6 +517,8 @@ class ReaderViewModel(
      */
     fun showSearched(expression: String, reading: String) {
         lookupJob?.cancel()
+        enrichJob?.cancel()
+        activeTap = null
         stopReading()
         lookupJob = viewModelScope.launch {
             val groups = try {
@@ -604,6 +593,7 @@ class ReaderViewModel(
     fun lookupWord(word: String) {
         val current = _panel.value as? LookupPanelState.Results ?: return
         lookupJob?.cancel()
+        activeTap = current.tap
         lookupJob = viewModelScope.launch {
             val groups = try {
                 val result = withContext(compute) { lookup(word, emptyList()) }
@@ -616,19 +606,32 @@ class ReaderViewModel(
                 log("Looking up a referenced word failed: $e")
                 return@launch
             }
+            val inAnki = wordsInAnki(groups)
+            val starred = starredWords(groups)
+            val ignored = ignoredWords(groups)
+            val learned = learnedWords(groups, recorded = false)
+            val saved = savedWords(groups)
+            val furigana = furiganaOf(groups)
+            val kanji = kanjiOf(groups)
+            // Take the latest panel as previous so root enrichment that landed while this nested
+            // lookup was running is preserved when going back.
+            val latest = (_panel.value as? LookupPanelState.Results)
+                ?.takeIf { it.tap == current.tap && it.groups == current.groups }
+                ?: current
             show(
-                current.copy(
+                latest.copy(
                     groups = groups,
-                    inAnki = wordsInAnki(groups),
+                    inAnki = inAnki,
                     // The marks of these words, not of the words the panel showed before.
-                    starred = starredWords(groups),
-                    ignored = ignoredWords(groups),
-                    learned = learnedWords(groups, recorded = false),
-                    saved = savedWords(groups),
-                    furigana = furiganaOf(groups),
+                    starred = starred,
+                    ignored = ignored,
+                    learned = learned,
+                    saved = saved,
+                    furigana = furigana,
                     addingToAnki = emptySet(),
-                    previous = current,
-                    kanji = kanjiOf(groups),
+                    due = null,
+                    previous = latest,
+                    kanji = kanji,
                 ),
             )
         }
@@ -639,6 +642,7 @@ class ReaderViewModel(
         val current = _panel.value as? LookupPanelState.Results ?: return
         val kanji = current.kanji[character] ?: return
         lookupJob?.cancel()
+        activeTap = current.tap
         show(LookupPanelState.Kanji(current.tap, kanji, previous = current))
     }
 
@@ -650,6 +654,7 @@ class ReaderViewModel(
             else -> null
         } ?: return false
         lookupJob?.cancel()
+        activeTap = previous.tap
         show(previous)
         return true
     }
@@ -825,7 +830,7 @@ class ReaderViewModel(
      */
     private suspend fun offerReview(tap: TapLookup) {
         val (recordedTap, key, recording) = tapRecording?.takeIf { it.first == tap } ?: return
-        val group = (_panel.value as? LookupPanelState.Results)?.takeIf { it.tap == recordedTap }?.groups?.firstOrNull() ?: return
+        val group = rootResults(recordedTap)?.groups?.firstOrNull() ?: return
         if (WordRepository.key(group.expression, group.reading) != key) return
         val due = try {
             dueInReview(group.expression, group.reading, recording.await())
@@ -836,9 +841,9 @@ class ReaderViewModel(
             false
         }
         if (!due) return
-        updateResults(tap) { panel ->
+        updateRootResults(tap) { panel ->
             val first = panel.groups.firstOrNull()
-            if (panel.previous == null && first != null && WordRepository.key(first.expression, first.reading) == key) panel.copy(due = key) else panel
+            if (first != null && WordRepository.key(first.expression, first.reading) == key) panel.copy(due = key) else panel
         }
     }
 
@@ -1072,6 +1077,33 @@ class ReaderViewModel(
         }
     }
 
+    /** The root [LookupPanelState.Results] for [tap], even if a referenced word or kanji is open over it. */
+    private fun rootResults(tap: TapLookup): LookupPanelState.Results? {
+        var cur: LookupPanelState.Results? = when (val panel = _panel.value) {
+            is LookupPanelState.Results -> panel
+            is LookupPanelState.Kanji -> panel.previous
+            else -> null
+        }
+        while (cur?.previous != null) cur = cur.previous
+        return cur?.takeIf { it.tap == tap }
+    }
+
+    /** Updates the root [LookupPanelState.Results] for [tap], even through a nested back stack. */
+    private fun updateRootResults(tap: TapLookup, change: (LookupPanelState.Results) -> LookupPanelState.Results) {
+        fun LookupPanelState.Results.updateRoot(): LookupPanelState.Results = when {
+            previous != null -> copy(previous = previous.updateRoot())
+            this.tap == tap -> change(this)
+            else -> this
+        }
+        _panel.update { panel ->
+            when (panel) {
+                is LookupPanelState.Results -> panel.updateRoot()
+                is LookupPanelState.Kanji -> panel.copy(previous = panel.previous?.updateRoot())
+                else -> panel
+            }
+        }
+    }
+
     /** ttu opened a book (or closed it: null); lookups are recorded with the library book. */
     fun onBookChanged(ttuId: Long?) {
         // Not cancelled: a lookup tapped just before still waits for it.
@@ -1126,9 +1158,17 @@ class ReaderViewModel(
         }
     }
 
+    /** Closes the panel only if no newer tap has taken over (e.g. a swipe-close finishing mid-lookup). */
+    fun dismiss(tap: TapLookup) {
+        if (activeTap != null && activeTap != tap) return
+        dismiss()
+    }
+
     fun dismiss() {
+        activeTap = null
         stopReading()
         lookupJob?.cancel()
+        enrichJob?.cancel()
         show(null)
     }
 

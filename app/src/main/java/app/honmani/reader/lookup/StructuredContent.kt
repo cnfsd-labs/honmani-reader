@@ -65,22 +65,28 @@ object StructuredContent {
         }
     }
 
+    private const val MAX_DEPTH = 64
+
     private fun block(vararg children: GlossNode) = GlossNode.Element("div", children.toList())
 
-    private fun nodes(content: JsonElement?): List<GlossNode> = when (content) {
-        null -> emptyList()
-        is JsonPrimitive -> listOfNotNull(content.takeIf { it.isString }?.content?.takeIf { it.isNotEmpty() }?.let(GlossNode::Text))
-        is JsonArray -> content.flatMap(::nodes)
-        is JsonObject -> listOfNotNull(element(content))
+    private fun nodes(content: JsonElement?, depth: Int = 0): List<GlossNode> {
+        if (depth >= MAX_DEPTH) return emptyList()
+        return when (content) {
+            null -> emptyList()
+            is JsonPrimitive -> listOfNotNull(content.takeIf { it.isString }?.content?.takeIf { it.isNotEmpty() }?.let(GlossNode::Text))
+            is JsonArray -> content.flatMap { nodes(it, depth + 1) }
+            is JsonObject -> listOfNotNull(element(content, depth + 1))
+        }
     }
 
-    private fun element(obj: JsonObject): GlossNode? {
+    private fun element(obj: JsonObject, depth: Int): GlossNode? {
+        if (depth >= MAX_DEPTH) return null
         val tag = obj.string("tag") ?: return null
         if (tag in skippedTags) return null
         val data = obj["data"] as? JsonObject
         val role = data?.string("content")
         if (role in skippedRoles) return null
-        val children = nodes(obj["content"])
+        val children = nodes(obj["content"], depth + 1)
         if (children.isEmpty() && tag != "br") return null
         return GlossNode.Element(
             tag = tag,

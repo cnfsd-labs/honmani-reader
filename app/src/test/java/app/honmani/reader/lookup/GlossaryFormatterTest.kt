@@ -82,4 +82,18 @@ class GlossaryFormatterTest {
         assertEquals(emptyList<Sense>(), GlossaryFormatter.format("""{"not":"an array"}"""))
         assertEquals(emptyList<Sense>(), GlossaryFormatter.format("""["", "  "]"""))
     }
+
+    @Test
+    fun deeplyNestedStructuredContentDoesNotOverflowStack() {
+        val depth = 500
+        val nested = buildString {
+            append("""[{"type":"structured-content","content":""")
+            repeat(depth) { append("""{"tag":"div","content":""") }
+            append("\"deep\"")
+            repeat(depth) { append("}") }
+            append("}]")
+        }
+        GlossaryFormatter.format(nested)
+        StructuredContent.parse(nested)
+    }
 }

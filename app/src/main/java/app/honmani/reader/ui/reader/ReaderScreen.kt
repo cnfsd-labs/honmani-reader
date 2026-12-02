@@ -628,7 +628,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
                 CompositionLocalProvider(LocalBookOccurrences provides occurrences) {
                     LookupPanel(
                         state = state,
-                        onClose = viewModel::dismiss,
+                        onClose = { viewModel.dismiss(state.tap) },
                         onAddToAnki = { group -> anki.whenReady { viewModel.addToAnki(group) } },
                         showAnki = ankiEnabled,
                         onSetStarred = viewModel::setStarred,

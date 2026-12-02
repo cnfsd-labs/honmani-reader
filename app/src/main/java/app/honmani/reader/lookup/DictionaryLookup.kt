@@ -169,7 +169,7 @@ class DictionaryLookup(
         // The word classes the first dictionary that names any gives a word (expression and reading).
         val firstClasses = HashMap<Pair<String, String>, Pair<DictionaryEntity, Int>>()
 
-        suspend fun match(candidates: List<Candidate>): List<LookupEntry> {
+        suspend fun match(candidates: List<Candidate>, base: String = text): List<LookupEntry> {
             val candidatesByText = candidates.groupBy { it.deinflection.text }
             val terms = candidatesByText.keys.chunked(MAX_LOOKUP_TEXTS)
                 .flatMap { termDao.findByExpressionOrReading(it) }
@@ -204,7 +204,7 @@ class DictionaryLookup(
                 matches
                     .filter { (candidate, _) -> candidate.deinflection.fits(termClasses) }
                     .maxWithOrNull(
-                        compareBy<Pair<Candidate, Boolean>> { !cutsNextWord(it.first.source, text) }.then(matchOrder),
+                        compareBy<Pair<Candidate, Boolean>> { !cutsNextWord(it.first.source, base) }.then(matchOrder),
                     )
                     ?.let { (candidate, matchedExpression) ->
                         LookupEntry(
@@ -265,7 +265,10 @@ class DictionaryLookup(
             emptyMap()
         } else {
             kanaEnds.filter { it < text.length }
-                .associateWith { end -> match(candidates(text.substring(end), maxLength)) }
+                .associateWith { end ->
+                    val rest = text.substring(end)
+                    match(candidates(rest, maxLength), base = rest)
+                }
         }
         val nextMeta = metaOfWords(nextWords.values.flatten().map { it.term.expression to it.term.reading }.distinct(), dictionaries)
         // An entry the book's furigana contradicts ranks below every entry it agrees with, even a

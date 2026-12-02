@@ -121,4 +121,11 @@ class FuriganaTest {
         assertEquals("とびちる", FuriganaOverride.reading("飛び散る", "とびちる", ""))
         assertEquals("とびちる", FuriganaOverride.reading("飛び散る", "とびちる", "飛[ひ]び 散[ち]ら"))
     }
+
+    @Test
+    fun smallCounterKeIsNotTreatedAsKana() {
+        assertEquals(listOf("一ヶ月"), Furigana.runs("一ヶ月"))
+        assertEquals("一ヶ月[いっかげつ]", FuriganaOverride.build("一ヶ月", listOf("いっかげつ")))
+        assertEquals("いっかげつ", FuriganaOverride.reading("一ヶ月", "いっかげつ", "一ヶ月[いっかげつ]"))
+    }
 }

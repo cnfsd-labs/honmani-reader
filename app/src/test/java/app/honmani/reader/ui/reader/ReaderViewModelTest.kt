@@ -1164,4 +1164,74 @@ class ReaderViewModelTest {
         model.onTap(tap("猫"))
         assertFalse(model.highlight.value!!.learning)
     }
+
+    @Test
+    fun dismissingOldTapWhileNewTapLoads_doesNotCancelNewTap() = runTest {
+        val secondReady = CompletableDeferred<LookupResult>()
+        val model = ReaderViewModel(
+            lookup = { text, _ ->
+                if (text == "猫") LookupResult(listOf(entry("猫", "猫"))) else secondReady.await()
+            },
+            compute = Dispatchers.Unconfined,
+        )
+        val first = tap("猫").copy(tapNumber = 1)
+        val second = tap("犬").copy(tapNumber = 2)
+        model.onTap(first)
+        assertEquals(first, model.panel.value?.tap)
+
+        // Tap B starts loading while panel A is still shown; panel A's swipe-close finishes mid-load.
+        model.onTap(second)
+        model.dismiss(first)
+
+        secondReady.complete(LookupResult(listOf(entry("犬", "犬"))))
+        assertEquals(second, model.panel.value?.tap)
+    }
+
+    @Test
+    fun openingReferencedWordBeforeEnrichmentFinishes_stillPopulatesRootMarks() = runTest {
+        val ankiReady = CompletableDeferred<Set<String>>()
+        val catKey = WordRepository.key("猫", "猫")
+        val model = ReaderViewModel(
+            lookup = { text, _ -> LookupResult(listOf(entry(text, text))) },
+            compute = Dispatchers.Unconfined,
+            inAnki = { words -> if ("猫" in words) ankiReady.await() else emptySet() },
+            starredAmong = { words -> if (words.any { it.first == "猫" }) setOf(catKey) else emptySet() },
+        )
+        model.onTap(tap("猫"))
+        // Immediately open a referenced word before the slow Anki check finishes.
+        model.lookupWord("犬")
+        assertEquals("犬", (model.panel.value as LookupPanelState.Results).groups.single().expression)
+
+        ankiReady.complete(setOf(catKey))
+        assertTrue(model.back())
+        val root = model.panel.value as LookupPanelState.Results
+        assertEquals("猫", root.groups.single().expression)
+        assertTrue(catKey in root.inAnki)
+        assertTrue(catKey in root.starred)
+    }
+
+    @Test
+    fun rootEnrichmentLandingWhileReferencedWordIsLoading_isPreservedOnBack() = runTest {
+        val rootAnkiReady = CompletableDeferred<Set<String>>()
+        val refAnkiReady = CompletableDeferred<Set<String>>()
+        val catKey = WordRepository.key("猫", "猫")
+        val model = ReaderViewModel(
+            lookup = { text, _ -> LookupResult(listOf(entry(text, text))) },
+            compute = Dispatchers.Unconfined,
+            inAnki = { words -> if ("猫" in words) rootAnkiReady.await() else refAnkiReady.await() },
+            starredAmong = { words -> if (words.any { it.first == "猫" }) setOf(catKey) else emptySet() },
+        )
+        model.onTap(tap("猫"))
+        model.lookupWord("犬")
+        // Root enrichment finishes BEFORE the referenced word finishes loading.
+        rootAnkiReady.complete(setOf(catKey))
+        refAnkiReady.complete(emptySet())
+
+        assertEquals("犬", (model.panel.value as LookupPanelState.Results).groups.single().expression)
+        assertTrue(model.back())
+        val root = model.panel.value as LookupPanelState.Results
+        assertEquals("猫", root.groups.single().expression)
+        assertTrue(catKey in root.inAnki)
+        assertTrue(catKey in root.starred)
+    }
 }
