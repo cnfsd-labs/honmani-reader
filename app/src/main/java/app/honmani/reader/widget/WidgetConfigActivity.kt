@@ -5,10 +5,14 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.honmani.reader.HonmaniApplication
@@ -40,7 +44,11 @@ class WidgetConfigActivity : ComponentActivity() {
                 AlertDialog(
                     onDismissRequest = { answer(null) },
                     title = { Text(stringResource(R.string.widget_config_title)) },
-                    text = { Text(stringResource(R.string.widget_config_text)) },
+                    text = {
+                        Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                            Text(stringResource(R.string.widget_config_text))
+                        }
+                    },
                     confirmButton = { TextButton(onClick = { answer(true) }) { Text(stringResource(R.string.widget_config_hourly)) } },
                     dismissButton = { TextButton(onClick = { answer(false) }) { Text(stringResource(R.string.widget_config_on_use)) } },
                 )

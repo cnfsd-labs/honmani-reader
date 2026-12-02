@@ -32,6 +32,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.R
@@ -50,6 +53,7 @@ internal fun ContinueBubble(book: LibraryBook, listening: Boolean, onOpen: () ->
     val dismissAt = width * DISMISS_FRACTION
     val drag = rememberDraggableState { delta -> offset = (offset + delta).coerceAtLeast(0f) }
     val settle = motionSpring<Float>()
+    val dismissLabel = stringResource(R.string.action_dismiss)
     Row(
         horizontalArrangement = Arrangement.End,
         modifier = Modifier
@@ -64,6 +68,14 @@ internal fun ContinueBubble(book: LibraryBook, listening: Boolean, onOpen: () ->
             shadowElevation = 4.dp,
             modifier = Modifier
                 .widthIn(max = 480.dp)
+                .semantics {
+                    customActions = listOf(
+                        CustomAccessibilityAction(dismissLabel) {
+                            onDismiss()
+                            true
+                        },
+                    )
+                }
                 .onSizeChanged { width = it.width }
                 .offset { IntOffset(offset.roundToInt(), 0) }
                 .graphicsLayer { alpha = 1f - (offset / (width.coerceAtLeast(1) * 1.2f)).coerceIn(0f, 1f) }

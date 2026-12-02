@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -56,60 +57,72 @@ private fun SkillCard(skill: SkillEstimate) {
         InfoDialog(stringResource(R.string.progress_skill), stringResource(R.string.skill_how), onDismiss = { explaining = false })
     }
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-        Box {
-            InfoButton(stringResource(R.string.progress_skill), onClick = { explaining = true }, modifier = Modifier.align(Alignment.TopEnd))
-            Column(
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(20.dp),
-            ) {
-                val value = skill.current
-                if (value != null) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 20.dp),
+        ) {
+            val value = skill.current
+            if (value != null) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                     Text(
                         stringResource(R.string.skill_value, value),
                         style = MaterialTheme.typography.headlineMedium,
                         color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.weight(1f),
                     )
-                    Text(difficultyBand(value), style = MaterialTheme.typography.titleMedium)
-                    val vocabulary = skill.vocabulary
-                    if (vocabulary != null && skill.fluency != null) {
-                        Text(
-                            stringResource(R.string.skill_parts, vocabulary.score, number(vocabulary.estimate.words.toLong()), skill.fluency),
-                            style = MaterialTheme.typography.bodyLarge,
-                        )
-                    } else if (skill.gradedCharacters < Skill.VOCABULARY_MIN_CHARACTERS) {
-                        Text(
-                            stringResource(
-                                R.string.skill_vocabulary_waiting,
-                                number(Skill.VOCABULARY_MIN_CHARACTERS),
-                                number(skill.gradedCharacters),
-                            ),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                    InfoButton(stringResource(R.string.progress_skill), onClick = { explaining = true })
+                }
+                Text(difficultyBand(value), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(end = 12.dp))
+                val vocabulary = skill.vocabulary
+                if (vocabulary != null && skill.fluency != null) {
                     Text(
-                        stringResource(R.string.skill_based_on, duration(skill.gradedSeconds)),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        stringResource(R.string.skill_parts, vocabulary.score, number(vocabulary.estimate.words.toLong()), skill.fluency),
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.padding(end = 12.dp),
                     )
-                } else {
-                    Text(stringResource(R.string.progress_skill), style = MaterialTheme.typography.titleMedium)
+                } else if (skill.gradedCharacters < Skill.VOCABULARY_MIN_CHARACTERS) {
                     Text(
                         stringResource(
-                            R.string.skill_measuring,
-                            skill.gradedSeconds / 60,
-                            Skill.MIN_SECONDS / 60,
+                            R.string.skill_vocabulary_waiting,
+                            number(Skill.VOCABULARY_MIN_CHARACTERS),
+                            number(skill.gradedCharacters),
                         ),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    ProgressBar(
-                        progress = { (skill.gradedSeconds.toFloat() / Skill.MIN_SECONDS).coerceIn(0f, 1f) },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.padding(end = 12.dp),
                     )
                 }
+                Text(
+                    stringResource(R.string.skill_based_on, duration(skill.gradedSeconds)),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(end = 12.dp),
+                )
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        stringResource(R.string.progress_skill),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    InfoButton(stringResource(R.string.progress_skill), onClick = { explaining = true })
+                }
+                Text(
+                    stringResource(
+                        R.string.skill_measuring,
+                        skill.gradedSeconds / 60,
+                        Skill.MIN_SECONDS / 60,
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(end = 12.dp),
+                )
+                ProgressBar(
+                    progress = { (skill.gradedSeconds.toFloat() / Skill.MIN_SECONDS).coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth().padding(end = 12.dp),
+                )
             }
         }
     }
@@ -189,6 +202,7 @@ private fun FittingBooks(books: List<FittingBook>, onOpen: (Long) -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(min = 48.dp)
                         .clickable { onOpen(book.id) }
                         .padding(horizontal = 20.dp, vertical = 10.dp),
                 ) {

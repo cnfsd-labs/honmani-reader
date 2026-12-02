@@ -21,6 +21,7 @@ import app.honmani.reader.R
 fun HonmaniTopAppBar(
     title: String,
     onBack: (() -> Unit)? = null,
+    backDescription: String = stringResource(R.string.action_back),
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     TopAppBar(
@@ -30,7 +31,7 @@ fun HonmaniTopAppBar(
                 IconButton(onClick = onBack) {
                     Icon(
                         Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(R.string.action_back),
+                        contentDescription = backDescription,
                     )
                 }
             }

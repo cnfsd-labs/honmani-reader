@@ -102,9 +102,11 @@ import app.honmani.reader.ui.stats.number
 import app.honmani.reader.ui.theme.LocalMotionEnabled
 import app.honmani.reader.ui.theme.motionScrollToPage
 import app.honmani.reader.ui.theme.motionTween
+import android.text.format.DateFormat
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlinx.coroutines.launch
 
 /** Sections of the Progress tab. */
@@ -498,7 +500,7 @@ private fun MilestoneTile(milestone: Milestone, dateFormat: DateTimeFormatter, r
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(date ?: "–", style = MaterialTheme.typography.labelSmall, maxLines = 1)
+            Text(date ?: "–", style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -545,7 +547,10 @@ private fun ReadingCalendar(calendar: Map<LocalDate, Long>, today: LocalDate) {
     val days = calendar.count { (day, seconds) -> day >= firstMonday && seconds >= 60 }
     // How many weeks the newest shown week is from this one.
     var newerBy by rememberSaveable { mutableIntStateOf(0) }
-    val monthFormat = remember { DateTimeFormatter.ofPattern("MMM yyyy") }
+    val locale = Locale.getDefault()
+    val monthFormat = remember(locale) {
+        DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "MMMyyyy"), locale)
+    }
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
         Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(

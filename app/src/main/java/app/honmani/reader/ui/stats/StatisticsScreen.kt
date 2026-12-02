@@ -197,19 +197,24 @@ private fun RefoldDialog(viewModel: StatisticsViewModel, onDismiss: () -> Unit) 
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.refold_export)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+            ) {
                 Text(stringResource(R.string.refold_detail))
                 Text(stringResource(R.string.refold_again_warning), style = MaterialTheme.typography.bodySmall)
-                val last = current?.lastExport
-                val status = buildList {
-                    add(if (last == null) stringResource(R.string.refold_never) else stringResource(R.string.refold_last, last.format(dateFormat)))
-                    if (current != null && current.newRows == 0) add(stringResource(R.string.refold_nothing))
+                if (current != null) {
+                    val last = current.lastExport
+                    val status = buildList {
+                        add(if (last == null) stringResource(R.string.refold_never) else stringResource(R.string.refold_last, last.format(dateFormat)))
+                        if (current.newRows == 0) add(stringResource(R.string.refold_nothing))
+                    }
+                    Text(
+                        text = status.joinToString(" "),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
-                Text(
-                    text = status.joinToString(" "),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
         },
         confirmButton = {
@@ -224,10 +229,13 @@ private fun RefoldDialog(viewModel: StatisticsViewModel, onDismiss: () -> Unit) 
                     val rows = current?.newRows ?: 0
                     Text(pluralStringResource(R.plurals.refold_new, rows, rows))
                 }
-                TextButton(onClick = {
-                    viewModel.exportRefold(again = true)
-                    onDismiss()
-                }) { Text(stringResource(R.string.refold_all)) }
+                TextButton(
+                    enabled = current != null,
+                    onClick = {
+                        viewModel.exportRefold(again = true)
+                        onDismiss()
+                    },
+                ) { Text(stringResource(R.string.refold_all)) }
                 TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
             }
         },
@@ -456,8 +464,11 @@ internal fun StatTile(label: String, value: String, modifier: Modifier = Modifie
 @Composable
 private fun BooksToday(books: List<Pair<Long, DayTotal>>, titles: Map<Long, String>) {
     if (books.isEmpty()) return
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-        Column(modifier = Modifier.padding(vertical = 8.dp)) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
             Text(
                 stringResource(R.string.stats_books_today),
                 style = MaterialTheme.typography.labelMedium,
@@ -498,8 +509,11 @@ private fun BarChart(title: String, bars: List<DayTotal>, label: @Composable (Da
     val description = pluralStringResource(R.plurals.stats_chart_description, bars.size, title, bars.size)
     val previousLabel = stringResource(R.string.stats_chart_previous)
     val nextLabel = stringResource(R.string.stats_chart_next)
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
                 text = readout,
@@ -564,8 +578,11 @@ private fun SpeedTrend(weeks: List<WeekSpeed>) {
     val color = MaterialTheme.colorScheme.primary
     val grid = MaterialTheme.colorScheme.outlineVariant
     val dateFormat = remember { mediumDateFormat() }
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 stringResource(R.string.stats_speed_trend),
                 style = MaterialTheme.typography.labelMedium,
