@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import app.honmani.reader.R
 import app.honmani.reader.ui.PullDownSheet
 import app.honmani.reader.data.words.WordEntity
+import app.honmani.reader.lookup.FuriganaOverride
 
 /** The ignored words ([WordEntity.ignored]), each with "Stop ignoring", which brings it back as it was. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -50,8 +51,9 @@ fun IgnoredSheet(words: List<WordEntity>, onUnignore: (id: Long) -> Unit, onDism
             } else {
                 LazyColumn(overscrollEffect = null) {
                     items(words, key = { it.id }) { word ->
-                        val title = if (word.reading.isNotEmpty() && word.reading != word.expression) {
-                            "${word.expression}  ${word.reading}"
+                        val reading = FuriganaOverride.reading(word.expression, word.reading, word.furigana)
+                        val title = if (reading.isNotEmpty() && reading != word.expression) {
+                            "${word.expression}  $reading"
                         } else {
                             word.expression
                         }
