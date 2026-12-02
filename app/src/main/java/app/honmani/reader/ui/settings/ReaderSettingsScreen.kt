@@ -300,10 +300,14 @@ private fun ReaderSettingsContent(
     }
 }
 
-/** How the text will look: the theme's colours, the font, size and line spacing. */
+/** How the text will look: the theme's colours (black on white in E-ink mode), the font, size and line spacing. */
 @Composable
 private fun Preview(settings: ReaderSettings, fonts: ReaderFonts) {
-    val (background, text) = colorsOf(settings.theme ?: ReaderTheme.AUTO)
+    val (background, text) = if (settings.eInk) {
+        Color.White to Color.Black
+    } else {
+        colorsOf(settings.theme ?: ReaderTheme.AUTO)
+    }
     val density = LocalDensity.current
     // ttu sizes text in CSS pixels, which are dp in the WebView.
     val fontSize = with(density) { settings.fontSize.dp.toSp() }
