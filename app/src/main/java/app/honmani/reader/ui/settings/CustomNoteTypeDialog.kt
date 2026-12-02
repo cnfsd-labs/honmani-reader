@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.R
 import app.honmani.reader.anki.AnkiNoteTypeInfo
@@ -153,7 +154,7 @@ private fun Choice(label: String, current: String, description: String, options:
             OutlinedButton(
                 onClick = { open = true },
                 modifier = Modifier.fillMaxWidth().semantics { contentDescription = description },
-            ) { Text(current) }
+            ) { Text(current, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                 options.forEachIndexed { index, option ->
                     DropdownMenuItem(

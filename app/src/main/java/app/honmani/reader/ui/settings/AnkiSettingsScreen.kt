@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -40,6 +42,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -296,22 +299,28 @@ private fun SentenceEndsRow(ends: String, onChange: (String) -> Unit) {
     )
     if (open) {
         var draft by rememberSaveable { mutableStateOf(ends) }
+        val save = {
+            onChange(draft)
+            open = false
+        }
         AlertDialog(
             onDismissRequest = { open = false },
             title = { Text(stringResource(R.string.sentence_ends)) },
             text = {
-                Column {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     Text(stringResource(R.string.sentence_ends_details), style = MaterialTheme.typography.bodySmall)
                     OutlinedTextField(
                         value = draft,
                         onValueChange = { draft = it },
                         singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { save() }),
                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                     )
                 }
             },
             confirmButton = {
-                TextButton(onClick = { onChange(draft); open = false }) { Text(stringResource(R.string.sentence_ends_save)) }
+                TextButton(onClick = save) { Text(stringResource(R.string.sentence_ends_save)) }
             },
             dismissButton = {
                 Row {
