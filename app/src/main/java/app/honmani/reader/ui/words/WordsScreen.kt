@@ -219,7 +219,7 @@ fun WordsScreen(
             }
         }
     }
-    val knownFromAnki = rememberKnownFromAnki()
+    val knownFromAnki = rememberKnownFromAnki("words")
     KnownFromAnkiDialogs(knownFromAnki)
     val ankiSettings = remember { (context.applicationContext as HonmaniApplication).container.ankiSettings }
     val offered by ankiSettings.knownFromAnkiOffered.collectAsStateWithLifecycle()

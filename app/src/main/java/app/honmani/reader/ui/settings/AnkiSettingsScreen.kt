@@ -120,7 +120,7 @@ private fun AnkiSettingsContent() {
     val customName by settings.customNoteTypeName.collectAsStateWithLifecycle()
     var customTypes by remember { mutableStateOf<List<AnkiNoteTypeInfo>?>(null) }
     val anki = rememberAnkiAccess()
-    val knownFromAnki = rememberKnownFromAnki()
+    val knownFromAnki = rememberKnownFromAnki("anki_settings")
     val scope = rememberCoroutineScope()
 
     fun showListFailed() {

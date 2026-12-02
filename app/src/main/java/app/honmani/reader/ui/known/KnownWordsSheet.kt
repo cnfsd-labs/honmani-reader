@@ -1,5 +1,6 @@
 package app.honmani.reader.ui.known
 
+import android.app.Application
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -46,9 +47,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -373,6 +379,30 @@ internal fun fileProblem(e: Exception): Int? = when (e) {
 }
 
 /**
+ * Holds [KnownWordsFlow] in a ViewModel so an in-progress 45-word placement quiz or review step
+ * survives configuration changes (rotation, font-size changes) without writing secrets to saved state.
+ */
+internal class KnownWordsViewModel(application: Application) : ViewModel() {
+    val flow = KnownWordsFlow(
+        context = application,
+        scope = viewModelScope,
+        container = (application as HonmaniApplication).container,
+    )
+
+    override fun onCleared() {
+        flow.cancel()
+    }
+
+    companion object {
+        val Factory = viewModelFactory {
+            initializer {
+                KnownWordsViewModel(this[APPLICATION_KEY] as Application)
+            }
+        }
+    }
+}
+
+/**
  * "Tell Honmani what you already know": mark the most common words, a word list or an Anki
  * deck as Known in one step, and undo any earlier step. From the Words screen and the settings.
  */
@@ -381,13 +411,18 @@ internal fun fileProblem(e: Exception): Int? = when (e) {
 fun KnownWordsSheet(onDismiss: () -> Unit, onOpenDictionaries: (() -> Unit)? = null) {
     val context = LocalContext.current
     val container = remember { (context.applicationContext as HonmaniApplication).container }
-    val scope = rememberCoroutineScope()
-    val flow = remember { KnownWordsFlow(context, scope, container) }
-    val knownFromAnki = rememberKnownFromAnki()
+    val viewModel: KnownWordsViewModel = viewModel(factory = KnownWordsViewModel.Factory)
+    val flow = viewModel.flow
+    val knownFromAnki = rememberKnownFromAnki("known_sheet")
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(flow::file) }
     val batches by container.knownWords.batches.batches.collectAsState(initial = emptyList())
+    val dismiss = {
+        flow.cancel()
+        knownFromAnki.cancel()
+        onDismiss()
+    }
 
-    PullDownSheet(onDismiss = onDismiss) {
+    PullDownSheet(onDismiss = dismiss) {
         val itemColors = ListItemDefaults.colors(containerColor = Color.Transparent)
         Column(
             modifier = Modifier
@@ -479,8 +514,7 @@ fun KnownWordsSheet(onDismiss: () -> Unit, onOpenDictionaries: (() -> Unit)? = n
         flow,
         onOpenDictionaries = onOpenDictionaries?.let { open ->
             {
-                flow.cancel()
-                onDismiss()
+                dismiss()
                 open()
             }
         },

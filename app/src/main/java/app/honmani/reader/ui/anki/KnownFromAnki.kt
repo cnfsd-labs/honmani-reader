@@ -1,5 +1,6 @@
 package app.honmani.reader.ui.anki
 
+import android.app.Application
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.clickable
@@ -16,17 +17,21 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import app.honmani.reader.AppContainer
 import app.honmani.reader.HonmaniApplication
 import app.honmani.reader.R
@@ -50,8 +55,10 @@ class KnownFromAnki internal constructor(
     private val context: Context,
     private val scope: CoroutineScope,
     private val container: AppContainer,
-    private val access: AnkiAccess,
 ) {
+    /** Attached from the active composition so permission prompts use the current launcher without leaking it. */
+    internal var access: AnkiAccess? = null
+
     sealed interface Step {
         data object ListingDecks : Step
 
@@ -68,7 +75,8 @@ class KnownFromAnki internal constructor(
     /** Lists AnkiDroid's decks, once AnkiDroid is ready (installed and allowed). */
     fun start() {
         if (step != null || reading?.isActive == true) return
-        access.whenReady {
+        val currentAccess = access ?: return
+        currentAccess.whenReady {
             if (step != null || reading?.isActive == true) return@whenReady
             step = Step.ListingDecks
             reading = scope.launch {
@@ -145,13 +153,39 @@ class KnownFromAnki internal constructor(
     }
 }
 
+/** Keeps [KnownFromAnki] deck listing, reading, and confirmation alive across configuration changes. */
+internal class KnownFromAnkiViewModel(application: Application) : ViewModel() {
+    val state = KnownFromAnki(
+        context = application,
+        scope = viewModelScope,
+        container = (application as HonmaniApplication).container,
+    )
+
+    override fun onCleared() {
+        state.cancel()
+        state.access = null
+    }
+
+    companion object {
+        val Factory = viewModelFactory {
+            initializer {
+                KnownFromAnkiViewModel(this[APPLICATION_KEY] as Application)
+            }
+        }
+    }
+}
+
 @Composable
-fun rememberKnownFromAnki(): KnownFromAnki {
-    val context = LocalContext.current
-    val container = remember { (context.applicationContext as HonmaniApplication).container }
+fun rememberKnownFromAnki(key: String = "default"): KnownFromAnki {
     val access = rememberAnkiAccess()
-    val scope = rememberCoroutineScope()
-    return remember(access, scope) { KnownFromAnki(context, scope, container, access) }
+    val viewModel: KnownFromAnkiViewModel = viewModel(key = "known-from-anki-$key", factory = KnownFromAnkiViewModel.Factory)
+    DisposableEffect(viewModel, access) {
+        viewModel.state.access = access
+        onDispose {
+            if (viewModel.state.access === access) viewModel.state.access = null
+        }
+    }
+    return viewModel.state
 }
 
 @Composable

@@ -118,7 +118,7 @@ Format: do -> expect. Run what a change touches; the Release pass for every rele
   removes what the step added, moves back what it moved, keeps words changed since. Top 1000 -> Known
   filter and book "% known" rise; Undo -> fall.
 - **WaniKani** (same sheet; needs a read-only API token from wanikani.com, no permissions): paste
-  token (masked; not kept after the dialog closes or on rotation) -> preview of vocabulary at Guru
+  token (masked; cleared when the dialog closes, never saved to disk) -> preview of vocabulary at Guru
   (stage 5) and above; kanji off by default, tick it for kanji too. Bad token -> readable message;
   airplane mode -> "Could not reach WaniKani". Batch "WaniKani vocabulary", Undo removes it. Settings
   -> Help and about -> Network activity lists "WaniKani" with host api.wanikani.com only. Backup/restore carries no token.
