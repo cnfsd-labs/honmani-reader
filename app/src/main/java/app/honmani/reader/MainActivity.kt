@@ -32,8 +32,11 @@ class MainActivity : ComponentActivity(), AnkiProblemHost {
      */
     var volumePageTurn: ((next: Boolean) -> Unit)? = null
 
+    private var lastNightMode = Configuration.UI_MODE_NIGHT_UNDEFINED
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
+        lastNightMode = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
         super.onCreate(savedInstanceState)
         val container = (application as HonmaniApplication).container
         val appearance = container.appearanceSettings
@@ -101,7 +104,11 @@ class MainActivity : ComponentActivity(), AnkiProblemHost {
      */
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        enableEdgeToEdge()
+        val nightMode = newConfig.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        if (nightMode != lastNightMode) {
+            lastNightMode = nightMode
+            enableEdgeToEdge()
+        }
     }
 
     // Volume keys reach the activity: neither the WebView nor Compose uses them.

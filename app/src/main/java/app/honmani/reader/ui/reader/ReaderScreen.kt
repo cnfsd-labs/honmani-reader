@@ -58,6 +58,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
@@ -479,9 +480,14 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
 
     // The book's background, also behind the status and navigation bars while a book is shown.
     var bookBackground by remember { mutableStateOf<Color?>(null) }
-    val frame = bookBackground.takeIf { !atLibrary && !overlays.readerSettings }
+    val appOverlay = overlays.readerSettings || overlays.searchShown || overlays.reviewShown
+    val frame = when {
+        atLibrary || appOverlay -> null
+        picture != null -> Color.Black
+        else -> bookBackground
+    }
     BarIcons(background = frame)
-    ImmersiveBars(hidden = appSettings.hidesBars(atLibrary, overlays.readerSettings))
+    ImmersiveBars(hidden = appSettings.hidesBars(atLibrary, appOverlay))
 
     // The room the read-aloud bar takes: the book lays itself out above it, since a bar over the
     // page would cut the end off every column of vertical text.
@@ -536,6 +542,9 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
                     atLibrary = it
                     if (it) {
                         bookShown = false
+                        picture = null
+                        setup.discardPickedAudio()
+                        overlays.closeBookOverlays()
                         viewModel.dismiss()
                         library.bookClosed()
                     }
@@ -900,7 +909,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
                 onDismiss = viewModel::closeMenu,
             )
         }
-        ReaderAudiobookDialogs(setup, audio, current, overlays, container, scope, jumpSnackbar, backToMenu)
+        ReaderAudiobookDialogs(setup, audio, current, overlays, container, scope, jumpSnackbar, atLibrary, backToMenu)
         ReaderBookSheets(overlays, current, container, scope, jumpSnackbar, jumper, bookText, atLibrary, backToMenu, viewModel::openMenu)
         if (overlays.reviewShown) {
             val libraryState by library.uiState.collectAsStateWithLifecycle()
@@ -925,7 +934,12 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
             // On top of everything; closing it reloads the reader if anything changed.
             ReaderSettingsScreen(onClose = { overlays.readerSettings = false; if (overlays.openedFromMenu) viewModel.openMenu() })
         }
-        SnackbarHost(jumpSnackbar, modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+        SnackbarHost(
+            jumpSnackbar,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .then(if (bookBottom > 0.dp) Modifier.padding(bottom = bookBottom) else Modifier.navigationBarsPadding()),
+        )
         // Above the home screen's navigation bar.
         if (atLibrary) {
             SnackbarHost(sessionSnackbar, modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 80.dp))
@@ -940,7 +954,8 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
 @Composable
 private fun BarIcons(background: Color?) {
     val view = LocalView.current
-    DisposableEffect(view, background) {
+    val uiMode = LocalConfiguration.current.uiMode
+    DisposableEffect(view, background, uiMode) {
         val window = view.context.findActivity()?.window
         if (background == null || window == null) return@DisposableEffect onDispose {}
         val controller = WindowCompat.getInsetsController(window, view)

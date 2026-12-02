@@ -148,6 +148,7 @@ internal fun ReaderAudiobookDialogs(
     container: AppContainer,
     scope: CoroutineScope,
     jumpSnackbar: SnackbarHostState,
+    atLibrary: Boolean,
     backToMenu: (() -> Unit) -> (() -> Unit)?,
 ) {
     val audiobookRemoved = stringResource(R.string.audiobook_removed)
@@ -159,7 +160,7 @@ internal fun ReaderAudiobookDialogs(
     val exportPicker = setup.exportPicker
     val audioPicker = setup.audioPicker
     val subtitlePicker = setup.subtitlePicker
-    overlays.audiobookStep?.let { step ->
+    if (!atLibrary) overlays.audiobookStep?.let { step ->
         AudiobookDialog(
             step = step,
             onChooseAudio = {
@@ -236,7 +237,7 @@ internal fun ReaderAudiobookDialogs(
         )
     }
     val make = generatedModel
-    if (overlays.makeShown && make != null) {
+    if (!atLibrary && overlays.makeShown && make != null) {
         AudiobookMakeDialog(
             title = current.book?.title.orEmpty(),
             state = makeState,

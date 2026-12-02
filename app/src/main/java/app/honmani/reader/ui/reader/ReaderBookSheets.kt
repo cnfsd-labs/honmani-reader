@@ -44,7 +44,7 @@ internal fun ReaderBookSheets(
     val resources = LocalResources.current
     val jumpMessage = { percent: Int -> resources.getString(R.string.jump_back_message, percent) }
     val backLabel = stringResource(R.string.jump_back_action)
-    overlays.bookmarkDraft?.let { draft ->
+    if (!atLibrary) overlays.bookmarkDraft?.let { draft ->
         val added = stringResource(R.string.bookmark_added)
         BookmarkNameDialog(
             title = stringResource(R.string.bookmark_dialog_title),

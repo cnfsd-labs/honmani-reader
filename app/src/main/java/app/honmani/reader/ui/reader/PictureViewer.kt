@@ -18,9 +18,9 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -36,6 +36,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.R
+import app.honmani.reader.ui.keepTaps
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -47,12 +48,14 @@ import kotlinx.coroutines.withContext
 internal fun PictureViewer(bytes: ByteArray, onClose: () -> Unit, modifier: Modifier = Modifier) {
     // Composed after the lookup panel's handler, so back closes the picture first.
     BackHandler(onBack = onClose)
-    val bitmap by produceState<ImageBitmap?>(null, bytes) {
-        value = withContext(Dispatchers.Default) { decodePicture(bytes) }
+    var bitmap by remember(bytes) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(bytes) {
+        val decoded = withContext(Dispatchers.Default) { decodePicture(bytes) }
+        if (decoded == null) onClose() else bitmap = decoded
     }
     var zoom by remember(bytes) { mutableStateOf(Zoom()) }
     var size by remember { mutableStateOf(IntSize.Zero) }
-    Box(modifier.fillMaxSize().background(Color.Black).onSizeChanged { size = it }) {
+    Box(modifier.fillMaxSize().background(Color.Black).keepTaps().onSizeChanged { size = it }) {
         val image = bitmap
         if (image != null && size.width > 0 && size.height > 0) {
             val viewWidth = size.width.toFloat()

@@ -68,6 +68,20 @@ internal class ReaderOverlays(bookmarkDraft: MutableState<BookmarkDraft?>) {
     /** The review screen, from Words or the launcher's "Review" shortcut. */
     var reviewShown by mutableStateOf(false)
 
+    /** Closes every sheet, dialog, or sub-screen that belongs to an open book. */
+    fun closeBookOverlays() {
+        openedFromMenu = false
+        contentsFromMenu = false
+        sessionShown = false
+        searchShown = false
+        bookmarksShown = false
+        bookmarkDraft = null
+        highlightsShown = false
+        pronunciationsShown = false
+        audiobookStep = null
+        makeShown = false
+    }
+
     companion object {
         /**
          * Keeps only what makes sense without an open book. The activity handles configuration
