@@ -7,6 +7,10 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
@@ -30,11 +34,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.R
@@ -66,8 +72,9 @@ fun PronunciationsSheet(
     val scope = rememberCoroutineScope()
     val removed = stringResource(R.string.pronunciation_removed)
     val undo = stringResource(R.string.action_undo)
-    // The entry being edited; existing == null is a new one.
-    var editing by remember { mutableStateOf<EditingPronunciation?>(null) }
+    // Kept saveable by id (null = new rule) so an edit in progress survives backgrounding.
+    var editingOpen by rememberSaveable { mutableStateOf(false) }
+    var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
     PullDownSheet(onDismiss = onDismiss, properties = menuReturnSheetProperties(onBack)) {
         MenuReturnBack(onBack)
         Box(modifier = Modifier.navigationBarsPadding()) {
@@ -77,7 +84,10 @@ fun PronunciationsSheet(
                         headlineContent = { Text(stringResource(R.string.pronunciation_title), style = MaterialTheme.typography.titleMedium) },
                         supportingContent = { Text(stringResource(R.string.pronunciation_explain)) },
                         trailingContent = {
-                            IconButton(onClick = { editing = EditingPronunciation(null, "", "") }) {
+                            IconButton(onClick = {
+                                editingId = null
+                                editingOpen = true
+                            }) {
                                 Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.pronunciation_add))
                             }
                         },
@@ -100,7 +110,10 @@ fun PronunciationsSheet(
                             }
                         },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        modifier = Modifier.clickable { editing = EditingPronunciation(item, item.text, item.reading) },
+                        modifier = Modifier.clickable {
+                            editingId = item.id
+                            editingOpen = true
+                        },
                     )
                 }
                 if (suggestions.isNotEmpty()) {
@@ -126,47 +139,57 @@ fun PronunciationsSheet(
             SnackbarHost(snackbar, modifier = Modifier.align(Alignment.BottomCenter))
         }
     }
-    editing?.let { edit ->
-        PronunciationDialog(
-            initialText = edit.text,
-            initialReading = edit.reading,
-            onSave = { t, r ->
-                onSave(t, r, edit.existing)
-                editing = null
-            },
-            onDismiss = { editing = null },
-        )
+    if (editingOpen) {
+        val existing = editingId?.let { id -> items.find { it.id == id } }
+        if (editingId == null || existing != null) {
+            PronunciationDialog(
+                initialText = existing?.text.orEmpty(),
+                initialReading = existing?.reading.orEmpty(),
+                onSave = { t, r ->
+                    onSave(t, r, existing)
+                    editingOpen = false
+                    editingId = null
+                },
+                onDismiss = {
+                    editingOpen = false
+                    editingId = null
+                },
+            )
+        }
     }
 }
 
-private data class EditingPronunciation(val existing: PronunciationEntity?, val text: String, val reading: String)
-
 @Composable
 private fun PronunciationDialog(initialText: String, initialReading: String, onSave: (String, String) -> Unit, onDismiss: () -> Unit) {
-    var text by remember { mutableStateOf(initialText) }
-    var reading by remember { mutableStateOf(initialReading) }
+    var text by rememberSaveable { mutableStateOf(initialText) }
+    var reading by rememberSaveable { mutableStateOf(initialReading) }
+    val canSave = text.isNotBlank() && reading.isNotBlank()
+    val submit = { if (canSave) onSave(text.trim(), reading.trim()) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.pronunciation_title)) },
         text = {
-            Column {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 OutlinedTextField(
                     value = text,
                     onValueChange = { text = it.take(PRONUNCIATION_TEXT_MAX) },
                     label = { Text(stringResource(R.string.pronunciation_text_label)) },
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                 )
                 OutlinedTextField(
                     value = reading,
                     onValueChange = { reading = it.take(PRONUNCIATION_READING_MAX) },
                     label = { Text(stringResource(R.string.pronunciation_reading_label)) },
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { submit() }),
                     modifier = Modifier.padding(top = 8.dp),
                 )
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(text.trim(), reading.trim()) }, enabled = text.isNotBlank() && reading.isNotBlank()) {
+            TextButton(onClick = submit, enabled = canSave) {
                 Text(stringResource(R.string.action_save))
             }
         },
