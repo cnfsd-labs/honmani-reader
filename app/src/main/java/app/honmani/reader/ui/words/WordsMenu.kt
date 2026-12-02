@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,7 +51,7 @@ internal fun WordsMenu(
     onOpenDictionaries: (() -> Unit)? = null,
 ) {
     var open by remember { mutableStateOf(false) }
-    var showKnown by remember { mutableStateOf(false) }
+    var showKnown by rememberSaveable { mutableStateOf(false) }
     if (showKnown) KnownWordsSheet(onDismiss = { showKnown = false }, onOpenDictionaries = onOpenDictionaries)
     Box {
         IconButton(onClick = { open = true }) {

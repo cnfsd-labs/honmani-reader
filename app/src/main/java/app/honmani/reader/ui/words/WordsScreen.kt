@@ -6,9 +6,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -28,7 +30,6 @@ import app.honmani.reader.ui.nextPageInCycle
 import app.honmani.reader.ui.search.SearchViewModel
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -246,7 +247,7 @@ fun WordsScreen(
     val offered by ankiSettings.knownFromAnkiOffered.collectAsStateWithLifecycle()
     // Only for readers who have AnkiDroid at all.
     val offerKnown = !offered && remember { (context.applicationContext as HonmaniApplication).container.ankiDroid.packageName() != null }
-    var confirmAddAll by remember { mutableStateOf(false) }
+    var confirmAddAll by rememberSaveable { mutableStateOf(false) }
     if (confirmAddAll) {
         AlertDialog(
             onDismissRequest = { confirmAddAll = false },
@@ -272,9 +273,9 @@ fun WordsScreen(
         }
     }
 
-    var showSession by remember { mutableStateOf(false) }
+    var showSession by rememberSaveable { mutableStateOf(false) }
     if (showSession) SessionSheet(uiState.session, onDismiss = { showSession = false })
-    var showIgnored by remember { mutableStateOf(false) }
+    var showIgnored by rememberSaveable { mutableStateOf(false) }
     if (showIgnored) {
         val ignored by viewModel.ignoredWords.collectAsStateWithLifecycle()
         IgnoredSheet(ignored, onUnignore = viewModel::unignore, onDismiss = { showIgnored = false })
@@ -557,8 +558,10 @@ private fun WordsContent(
     // Above the keyboard when the filter field is typed in.
     Column(modifier = Modifier.fillMaxSize().consumeWindowInsets(padding).imePadding()) {
         var searchOpen by rememberSaveable { mutableStateOf(uiState.query.isNotEmpty()) }
+        var requestFilterFocus by remember { mutableStateOf(false) }
         val closeSearch = {
             searchOpen = false
+            requestFilterFocus = false
             onQuery("")
         }
         BackHandler(enabled = searchOpen, onBack = closeSearch)
@@ -572,7 +575,12 @@ private fun WordsContent(
                 val focus = remember { FocusRequester() }
                 val keyboard = LocalSoftwareKeyboardController.current
                 val focusManager = LocalFocusManager.current
-                LaunchedEffect(Unit) { focus.requestFocus() }
+                LaunchedEffect(requestFilterFocus) {
+                    if (requestFilterFocus) {
+                        requestFilterFocus = false
+                        focus.requestFocus()
+                    }
+                }
                 OutlinedTextField(
                     value = uiState.query,
                     onValueChange = onQuery,
@@ -591,7 +599,10 @@ private fun WordsContent(
                     modifier = Modifier.weight(1f).padding(vertical = 4.dp).focusRequester(focus),
                 )
             } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                ) {
                     WordFilter.entries.forEach { filter ->
                         val selected = uiState.filter == filter
                         FilterChip(
@@ -616,7 +627,10 @@ private fun WordsContent(
                         )
                     }
                 }
-                IconButton(onClick = { searchOpen = true }) {
+                IconButton(onClick = {
+                    searchOpen = true
+                    requestFilterFocus = true
+                }) {
                     Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.words_search_open))
                 }
             }
@@ -637,23 +651,23 @@ private fun WordsContent(
         // The book the lists are narrowed to: a tap picks another, the cross shows all books.
         val book = uiState.book
         if (book != null) {
-            // The cross is drawn inside the chip; a 48dp button laid over it takes the taps, so the
-            // chip keeps its 32dp look. The offset centres the button on the cross (8dp end padding).
-            Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(start = 16.dp, end = 4.dp),
+            ) {
                 InputChip(
                     selected = true,
                     onClick = { pickBook = true },
                     label = { Text(book.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    trailingIcon = { Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    modifier = Modifier.weight(1f, fill = false),
                 )
-                val allBooks = stringResource(R.string.words_all_books_description)
-                IconButton(
-                    onClick = { onBook(null) },
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .offset(x = 7.dp)
-                        .semantics { contentDescription = allBooks },
-                ) {}
+                IconButton(onClick = { onBook(null) }) {
+                    Icon(
+                        Icons.Filled.Close,
+                        contentDescription = stringResource(R.string.words_all_books_description),
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
             }
         }
         if (pickBook) {
@@ -689,9 +703,14 @@ private fun WordsContent(
         }
         val listStates = WordFilter.entries.map { rememberLazyListState() }
         val filter = uiState.filter
+        val activeListState = if (uiState.query.isNotEmpty() || uiState.book != null) {
+            remember(filter, uiState.query, uiState.book?.id) { LazyListState() }
+        } else {
+            listStates[filter.ordinal]
+        }
         WordList(
             filter = filter,
-            listState = listStates[filter.ordinal],
+            listState = activeListState,
             words = (if (filter == WordFilter.LEARNING) uiState.learning else uiState.known)
                 ?.let { filterByBook(filterWords(it, uiState.query), uiState.bookWords) },
             // Known from reading alone: never looked up, so in no book.
@@ -774,27 +793,9 @@ private fun WordList(
                 .fillMaxSize()
                 .padding(32.dp),
         )
-        // A way forward, as on the empty Statistics page: words come from reading.
-        words.isEmpty() && knownByReading.isEmpty() -> Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(32.dp),
-        ) {
-            Text(
-                text = if (uiState.book != null) {
-                    stringResource(R.string.words_book_empty, uiState.book.title)
-                } else {
-                    stringResource(emptyText(filter))
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                textAlign = TextAlign.Center,
-            )
-            Button(onClick = onOpenLibrary) { Text(stringResource(R.string.stats_open_library)) }
-        }
         else -> LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 8.dp), modifier = Modifier.fillMaxSize()) {
-            if (filter == WordFilter.LEARNING && ankiEnabled) {
+            val isEmpty = words.isEmpty() && knownByReading.isEmpty()
+            if (!isEmpty && filter == WordFilter.LEARNING && ankiEnabled) {
                 item(key = "ankiActions") {
                     // Wraps below the first button on a narrow screen or with large text.
                     FlowRow(
@@ -814,7 +815,7 @@ private fun WordList(
                     }
                 }
             }
-            if (filter == WordFilter.LEARNING && offerKnown) {
+            if (filter == WordFilter.LEARNING && uiState.query.isBlank() && uiState.book == null && offerKnown) {
                 item(key = "offerKnown") {
                     // Fades out when closed; still in E-ink mode. Settings > Anki and Words ⋮ keep the action.
                     Row(
@@ -837,8 +838,31 @@ private fun WordList(
                     }
                 }
             }
-            if (filter == WordFilter.LEARNING) {
+            if (filter == WordFilter.LEARNING && uiState.query.isBlank() && uiState.book == null) {
                 item(key = "knownCard") { KnownWordsCard(onOpenDictionaries) }
+            }
+            if (isEmpty) {
+                // A way forward, as on the empty Statistics page: words come from reading.
+                item(key = "empty") {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(32.dp),
+                    ) {
+                        Text(
+                            text = if (uiState.book != null) {
+                                stringResource(R.string.words_book_empty, uiState.book.title)
+                            } else {
+                                stringResource(emptyText(filter))
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            textAlign = TextAlign.Center,
+                        )
+                        Button(onClick = onOpenLibrary) { Text(stringResource(R.string.stats_open_library)) }
+                    }
+                }
             }
             items(words, key = { it.id }) { word ->
                 val expanded = word.id == uiState.expanded

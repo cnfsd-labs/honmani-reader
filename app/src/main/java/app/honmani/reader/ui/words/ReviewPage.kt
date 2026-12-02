@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -211,7 +212,9 @@ fun ReviewPage(
                 chip(ReviewScope.DueOnly, stringResource(R.string.review_chip_due_only))
                 chip(ReviewScope.ThisBook, stringResource(R.string.review_chip_this_book))
                 val book = choice.scope as? ReviewScope.Book
-                chip(book ?: ReviewScope.Book(-1, ""), book?.title ?: stringResource(R.string.review_chip_a_book)) { pickBook = true }
+                if (choice.books.isNotEmpty() || book != null) {
+                    chip(book ?: ReviewScope.Book(-1, ""), book?.title ?: stringResource(R.string.review_chip_a_book)) { pickBook = true }
+                }
                 chip(ReviewScope.Starred, stringResource(R.string.review_chip_starred))
                 chip(ReviewScope.AllLearning, stringResource(R.string.review_chip_all_learning))
             }
@@ -234,8 +237,13 @@ fun ReviewPage(
     }
     if (settings) {
         PullDownSheet(onDismiss = { settings = false }) {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState(), overscrollEffect = null).padding(bottom = 24.dp)) {
-                ReviewSettingsSection()
+            Column(
+                modifier = Modifier
+                    .navigationBarsPadding()
+                    .verticalScroll(rememberScrollState(), overscrollEffect = null)
+                    .padding(bottom = 24.dp),
+            ) {
+                ReviewSettingsSection(inSheet = true)
             }
         }
     }

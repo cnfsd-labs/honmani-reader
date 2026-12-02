@@ -266,7 +266,7 @@ internal fun WordRow(
                         }
                     }
                 }
-            } else {
+            } else if (word.lastSentence.isNotBlank()) {
                 Sentence(
                     sentence = sentenceText(word.lastSentence, word.lastSurfaceStart, word.lastSurfaceEnd, highlight),
                     source = null,
