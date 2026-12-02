@@ -172,20 +172,23 @@ fun LibraryScreen(
     }
 
     // Notices are shown one at a time; each waits until the previous snackbar is gone.
-    var notice by remember { mutableStateOf<LibraryNotice?>(null) }
+    // Paired with a sequence number so consecutive identical messages still restart the effect.
+    var notice by remember { mutableStateOf<Pair<Long, LibraryNotice>?>(null) }
     LaunchedEffect(viewModel) {
+        var nextId = 0L
         viewModel.notices.collect {
-            notice = it
+            notice = ++nextId to it
             snapshotFlow { notice }.first { current -> current == null }
         }
     }
-    val noticeText = notice?.let { noticeText(it) }
+    val currentNotice = notice
+    val noticeText = currentNotice?.second?.let { noticeText(it) }
     val retryLabel = stringResource(R.string.onboarding_retry)
     val undoLabel = stringResource(R.string.action_undo)
-    LaunchedEffect(noticeText) {
-        if (noticeText != null) {
+    LaunchedEffect(currentNotice?.first) {
+        if (currentNotice != null && noticeText != null) {
             // A failure that can be repeated gets a Retry action; failures stay up longer than a plain notice.
-            val failed = notice
+            val failed = currentNotice.second
             val retry: (() -> Unit)? = when (failed) {
                 is LibraryNotice.ReaderFailed -> failed.bookId?.let { id -> { viewModel.open(id) } }
                 is LibraryNotice.ResetFailed -> failed.bookId?.let { id -> { viewModel.resetProgress(id) } }
@@ -254,7 +257,7 @@ fun LibraryScreen(
 
     // Milestones reached since the library was last on screen, quietly, once the books show.
     val milestones by progress.pending.collectAsStateWithLifecycle()
-    val milestoneText = milestones.takeIf { browsing == null && it.isNotEmpty() }?.let {
+    val milestoneText = milestones.takeIf { !freeBooks && browsing == null && it.isNotEmpty() }?.let {
         if (it.size == 1) {
             stringResource(R.string.milestone_reached, milestoneTitle(it.single()))
         } else {
@@ -267,7 +270,7 @@ fun LibraryScreen(
     val uiSounds = remember { (appContext as HonmaniApplication).container.uiSounds }
     // A level reached since the last one announced: after the milestones, so one banner at a time.
     val levelMoment by progress.levelMoment.collectAsStateWithLifecycle()
-    val levelText = levelMoment?.takeIf { browsing == null && milestoneText == null }?.let {
+    val levelText = levelMoment?.takeIf { !freeBooks && browsing == null && milestoneText == null }?.let {
         if (it.newTitle) {
             stringResource(R.string.level_reached_title, it.level, stringResource(LevelTitles.titleFor(it.level)))
         } else {
@@ -524,9 +527,12 @@ private fun LibraryContent(
     val gridState = rememberLazyGridState()
     // A new order or filter starts at the top; coming back from a book keeps the place.
     var shownOrder by rememberSaveable { mutableStateOf(uiState.sort to uiState.filter) }
+    val motion = LocalMotionEnabled.current
     val firstScrollToTop = remember { scrollToTop }
     LaunchedEffect(scrollToTop) {
-        if (scrollToTop != firstScrollToTop) gridState.animateScrollToItem(0)
+        if (scrollToTop != firstScrollToTop) {
+            if (motion) gridState.animateScrollToItem(0) else gridState.scrollToItem(0)
+        }
     }
     LaunchedEffect(uiState.sort, uiState.filter) {
         val order = uiState.sort to uiState.filter
@@ -637,7 +643,7 @@ private fun LibraryContent(
                             searching = searching,
                             onStartSearch = {
                                 searching = true
-                                onFilter(null)
+                                if (!uiState.showHidden) onFilter(null)
                             },
                             onEndSearch = {
                                 searching = false
@@ -712,6 +718,7 @@ private fun LibraryContent(
                     if (statusFilter != null || (uiState.folderId != null && uiState.query.isBlank()) || uiState.searchNarrowed) {
                         OutlinedButton(
                             onClick = {
+                                onShowHidden(false)
                                 onFilter(null)
                                 onSelectFolder(null)
                             },

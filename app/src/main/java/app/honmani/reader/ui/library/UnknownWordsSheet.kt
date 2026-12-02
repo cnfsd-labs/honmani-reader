@@ -28,6 +28,7 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -72,6 +73,10 @@ fun UnknownWordsSheet(contentHash: String, viewModel: StatisticsViewModel, onDis
     // Words ticked to learn before reading ("Prepare"), most used first like the list.
     val chosen = remember(contentHash) { mutableStateListOf<String>() }
     var preparing by remember { mutableStateOf(false) }
+    LaunchedEffect(unknown?.words) {
+        val visible = unknown?.words?.mapTo(HashSet()) { it.key } ?: return@LaunchedEffect
+        chosen.removeAll { it !in visible }
+    }
     PullDownSheet(onDismiss = onDismiss) {
         Column(modifier = Modifier.navigationBarsPadding()) {
             Text(
@@ -102,9 +107,10 @@ fun UnknownWordsSheet(contentHash: String, viewModel: StatisticsViewModel, onDis
                     ),
                     style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(32.dp),
+                    modifier = Modifier.fillMaxWidth().padding(32.dp),
                 )
                 else -> {
+                    val selectedKeys = found.words.map { it.key }.filter { it in chosen }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
@@ -138,7 +144,7 @@ fun UnknownWordsSheet(contentHash: String, viewModel: StatisticsViewModel, onDis
                                 .weight(1f)
                                 .padding(vertical = 4.dp),
                         )
-                        if (chosen.isNotEmpty()) {
+                        if (selectedKeys.isNotEmpty()) {
                             TextButton(onClick = { chosen.clear() }) { Text(stringResource(R.string.action_clear)) }
                         }
                         TextButton(onClick = {
@@ -181,13 +187,12 @@ fun UnknownWordsSheet(contentHash: String, viewModel: StatisticsViewModel, onDis
                             HorizontalDivider()
                         }
                     }
-                    if (chosen.isNotEmpty()) {
+                    if (selectedKeys.isNotEmpty()) {
                         Button(
                             enabled = !preparing,
                             onClick = {
                                 preparing = true
-                                val order = found.words.map { it.key }.filter { it in chosen }
-                                viewModel.prepare(contentHash, order) { added ->
+                                viewModel.prepare(contentHash, selectedKeys) { added ->
                                     preparing = false
                                     chosen.clear()
                                     Toast.makeText(
@@ -200,7 +205,7 @@ fun UnknownWordsSheet(contentHash: String, viewModel: StatisticsViewModel, onDis
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 24.dp, vertical = 12.dp),
-                        ) { Text(pluralStringResource(R.plurals.prepare_button, chosen.size, chosen.size)) }
+                        ) { Text(pluralStringResource(R.plurals.prepare_button, selectedKeys.size, selectedKeys.size)) }
                     }
                 }
             }
