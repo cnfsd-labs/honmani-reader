@@ -162,12 +162,33 @@ class OpdsViewModelTest {
         assertEquals(listOf(id), stopped.toList())
         assertFalse(database.opdsCatalogDao().find(id)!!.autoImport)
     }
+
+    @Test
+    fun dismissingEditorCancelsInFlightSave() = runBlocking {
+        val gate = CountDownLatch(1)
+        server.holdConnect = gate
+        viewModel.startAdding()
+        viewModel.saveCatalog(address, "", "", autoImport = false)
+        eventually { server.connectHeld }
+
+        viewModel.dismissEditor()
+        gate.countDown()
+        delay(100)
+
+        assertEquals(emptyList<Any>(), database.opdsCatalogDao().observeAll().first())
+        assertEquals(null, viewModel.uiState.value.browsing)
+    }
 }
 
 /** Serves a catalogue whose start feed lists books on two pages, each request on its own thread. */
 private class FeedServer {
     private val socket = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
     val port = socket.localPort
+
+    /** Set: the next request for /opds waits for it. */
+    @Volatile var holdConnect: CountDownLatch? = null
+
+    @Volatile var connectHeld = false
 
     /** Set: the next request for page 2 waits for it. */
     @Volatile var holdNextPage: CountDownLatch? = null
@@ -192,7 +213,14 @@ private class FeedServer {
         val path = reader.readLine()?.split(' ')?.getOrNull(1) ?: return
         while (!reader.readLine().isNullOrEmpty()) Unit
         val body = when (path) {
-            "/opds" -> feed(book("a", "jpn") + book("b", "eng"), """<link rel="next" href="/opds?page=2" type="$NAV"/>""")
+            "/opds" -> {
+                val latch = holdConnect
+                if (latch != null && !connectHeld) {
+                    connectHeld = true
+                    latch.await(10, TimeUnit.SECONDS)
+                }
+                feed(book("a", "jpn") + book("b", "eng"), """<link rel="next" href="/opds?page=2" type="$NAV"/>""")
+            }
             "/opds?page=2" -> {
                 val latch = holdNextPage
                 if (latch != null && !held) {

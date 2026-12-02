@@ -103,11 +103,7 @@ class AozoraViewModel(
         }
         viewModelScope.launch {
             val kept = repository.cached()
-            if (kept != null) {
-                show(kept)
-                // The kept list is on screen only with its first results, not for a moment without them.
-                searchJob?.join()
-            }
+            if (kept != null) show(kept)
             state.update { it.copy(starting = false) }
         }
     }
@@ -129,17 +125,25 @@ class AozoraViewModel(
         }
     }
 
-    private fun show(list: AozoraIndex) {
+    private suspend fun show(list: AozoraIndex) {
         index = list
+        val current = state.value
+        val found = withContext(worker) {
+            AozoraSearch.filter(list.works, current.query, current.includeOld, current.sort, current.skill)
+        }
+        val stale = state.value.let {
+            it.query != current.query || it.includeOld != current.includeOld || it.sort != current.sort || it.skill != current.skill
+        }
         state.update {
             it.copy(
                 hasList = true,
                 generated = list.generated,
                 total = list.works.size,
                 hasDifficulty = list.works.any { work -> work.difficulty != null },
+                results = if (stale) it.results else found,
             )
         }
-        filter(0)
+        if (stale) filter(0)
     }
 
     fun setQuery(query: String) {

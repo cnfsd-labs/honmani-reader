@@ -31,6 +31,8 @@ import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -431,11 +433,17 @@ class OpdsViewModel(
         downloads.update { if (state == null) it - entryId else it + (entryId to state) }
     }
 
+    private var saveJob: Job? = null
+
     fun startAdding() {
+        saveJob?.cancel()
+        saveJob = null
         editor.value = CatalogEditor(otherSyncServer = catalogSync?.otherServer("", null))
     }
 
     fun startEditing(catalog: OpdsCatalog) {
+        saveJob?.cancel()
+        saveJob = null
         editor.value = CatalogEditor(
             id = catalog.id,
             address = catalog.url,
@@ -448,6 +456,8 @@ class OpdsViewModel(
     }
 
     fun dismissEditor() {
+        saveJob?.cancel()
+        saveJob = null
         editor.value = null
     }
 
@@ -459,7 +469,7 @@ class OpdsViewModel(
         val current = editor.value ?: return
         if (current.checking) return
         editor.value = current.copy(address = address, username = username, checking = true, error = null, syncError = null)
-        viewModelScope.launch {
+        saveJob = viewModelScope.launch {
             val user = username.trim().ifEmpty { null }
             val keepPassword = current.id != null && current.hasPassword && password.isEmpty() && user != null
             val loginPassword = if (keepPassword) {
@@ -474,16 +484,19 @@ class OpdsViewModel(
                 // An empty password field keeps the listed server's stored password.
                 val keepStored = keepPassword || (user != null && password.isEmpty() && before?.password != null)
                 val syncPassword = if (keepStored) before?.password ?: loginPassword else loginPassword
+                ensureActive()
                 if (!updateSync(syncProgress, url, user, syncPassword, password.isNotEmpty())) return@launch
                 val title = feed.title.ifBlank { url.substringAfter("://").substringBefore('/') }
-                val id = repository.save(
-                    id = current.id,
-                    title = title,
-                    url = url,
-                    username = user,
-                    password = if (keepStored) null else password,
-                    autoImport = autoImport,
-                )
+                val id = withContext(NonCancellable) {
+                    repository.save(
+                        id = current.id,
+                        title = title,
+                        url = url,
+                        username = user,
+                        password = if (keepStored) null else password,
+                        autoImport = autoImport,
+                    )
+                }
                 editor.value = null
                 if (before != null && (!autoImport || before.url != url || before.username != user)) stopAutoImport(id)
                 if (autoImport) startAutoImport()
@@ -523,6 +536,8 @@ class OpdsViewModel(
     }
 
     fun deleteCatalog(id: Long) {
+        saveJob?.cancel()
+        saveJob = null
         editor.value = null
         if (browsing.value?.catalog?.id == id) close()
         viewModelScope.launch {
