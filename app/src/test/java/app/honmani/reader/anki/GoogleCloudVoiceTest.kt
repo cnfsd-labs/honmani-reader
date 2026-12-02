@@ -155,6 +155,11 @@ class GoogleCloudVoiceTest {
     }
 
     @Test
+    fun idUsesFixedPrefixInsteadOfClassName() {
+        assertEquals("google:ja-JP-Chirp3-HD-Aoede", GoogleCloudVoice("k", "ja-JP-Chirp3-HD-Aoede").id)
+    }
+
+    @Test
     fun noKeyFailsWithoutARequest() = runBlocking {
         try {
             GoogleCloudVoice("", "v", baseUrl).speak("あ", File(folder.root, "x.mp3"))

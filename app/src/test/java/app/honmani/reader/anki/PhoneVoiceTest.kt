@@ -108,6 +108,11 @@ class PhoneVoiceTest {
         assertTrue(out.length() > 0)
     }
 
+    @Test
+    fun idUsesFixedPrefixInsteadOfClassName() = runTest {
+        assertTrue(voice().id.startsWith("phone:"))
+    }
+
     private companion object {
         const val CONNECT_MS = 1_000L
         const val SPEAK_MS = 5_000L

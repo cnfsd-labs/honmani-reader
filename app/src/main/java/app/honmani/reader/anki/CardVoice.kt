@@ -60,7 +60,9 @@ interface CardVoice {
 
     /**
      * What makes this voice's recordings differ from another's (engine, voice name): part of the
-     * cache key and the sound file name, so a changed voice doesn't reuse old audio.
+     * cache key and the sound file name, so a changed voice doesn't reuse old audio. Production
+     * implementations must override this with a fixed prefix so R8 class renaming does not change
+     * file names between releases.
      */
     val id: String get() = javaClass.name
 
@@ -97,9 +99,9 @@ class PhoneVoice(
 
     override val extension = "wav"
 
-    // The default engine is part of the identity: a recording differs after switching it.
+    // Fixed prefix (never javaClass.name, which R8 renames) plus the default engine.
     override val id: String
-        get() = "${javaClass.name}:" + (runCatching { Settings.Secure.getString(context.contentResolver, "tts_default_synth") }.getOrNull() ?: "")
+        get() = "phone:" + (runCatching { Settings.Secure.getString(context.contentResolver, "tts_default_synth") }.getOrNull() ?: "")
 
     override val maxInputLength: Int get() = TextToSpeech.getMaxSpeechInputLength()
 
