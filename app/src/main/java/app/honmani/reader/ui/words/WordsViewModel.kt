@@ -177,7 +177,7 @@ class WordsViewModel(
         { _, _, _ -> null },
     /** Deletes a document the reader picked (a package that failed half way); failures are swallowed. */
     private val deleteDocument: suspend (uri: String) -> Unit = {},
-    /** Tells the result of a package export that finished after the screen was left. */
+    /** Tells the result of a bulk Anki action or package export that finished after the screen was left. */
     private val reportAway: (AnkiOutcome) -> Unit = {},
     /** Compares the "in Anki" marks with AnkiDroid's notes. */
     private val checkAnki: suspend () -> AnkiCheck = { AnkiCheck.NotInstalled },
@@ -455,7 +455,8 @@ class WordsViewModel(
                 flushMarks()
                 ankiProgress.value = null
             }
-            _ankiOutcomes.send(AnkiOutcome.Many(added, stopped, audioProblem, leftOut))
+            val outcome = AnkiOutcome.Many(added, stopped, audioProblem, leftOut)
+            if (cleared) reportAway(outcome) else _ankiOutcomes.send(outcome)
         }
     }
 

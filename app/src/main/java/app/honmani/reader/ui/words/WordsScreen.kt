@@ -206,29 +206,7 @@ fun WordsScreen(
         viewModel.ankiOutcomes.collect { outcome ->
             when (outcome) {
                 is AnkiOutcome.One -> showAnkiResult(context, outcome.expression, outcome.result)
-                is AnkiOutcome.Many -> {
-                    val stopped = outcome.stopped
-                    if (stopped != null && outcome.added == 0) {
-                        showAnkiResult(context, "", stopped)
-                    } else if (outcome.added == 0 && outcome.leftOut > 0) {
-                        val text = resources.getQuantityString(R.plurals.anki_only_grammar_left, outcome.leftOut, outcome.leftOut)
-                        Toast.makeText(context, text, Toast.LENGTH_LONG).show()
-                    } else {
-                        val added = resources.getQuantityString(
-                            R.plurals.anki_added_many,
-                            outcome.added,
-                            outcome.added,
-                        )
-                        val leftOut = if (outcome.leftOut > 0) {
-                            " – " + resources.getQuantityString(R.plurals.anki_left_out, outcome.leftOut, outcome.leftOut)
-                        } else {
-                            ""
-                        }
-                        val audio = outcome.audioProblem?.let { " – " + resources.getString(it.label()) }.orEmpty()
-                        Toast.makeText(context, added + leftOut + audio, Toast.LENGTH_LONG).show()
-                        if (stopped != null) showAnkiResult(context, "", stopped)
-                    }
-                }
+                is AnkiOutcome.Many -> showAnkiMany(context, outcome)
                 is AnkiOutcome.Exported -> Toast.makeText(context, exportedMessage(resources, outcome), Toast.LENGTH_LONG).show()
                 is AnkiOutcome.CsvExported -> Toast.makeText(
                     context,
@@ -975,14 +953,40 @@ private fun exportedMessage(resources: android.content.res.Resources, outcome: A
     return saved + outcome.audioProblem?.let { " – " + resources.getString(it.label()) }.orEmpty()
 }
 
-/** Tells the result of an export that finished after the Words screen was left (from any thread). */
-internal fun showAwayOutcome(context: Context, outcome: AnkiOutcome) {
-    val text = when (outcome) {
-        is AnkiOutcome.Exported -> exportedMessage(context.resources, outcome)
-        AnkiOutcome.ExportFailed -> context.getString(R.string.anki_export_failed)
-        else -> return
-    }
-    android.os.Handler(android.os.Looper.getMainLooper()).post {
+/** Shows the result of "Add all to Anki", including any skipped grammar words or problems. */
+private fun showAnkiMany(context: Context, outcome: AnkiOutcome.Many) {
+    val resources = context.resources
+    val stopped = outcome.stopped
+    if (stopped != null && outcome.added == 0) {
+        showAnkiResult(context, "", stopped)
+    } else if (outcome.added == 0 && outcome.leftOut > 0) {
+        val text = resources.getQuantityString(R.plurals.anki_only_grammar_left, outcome.leftOut, outcome.leftOut)
         Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+    } else {
+        val added = resources.getQuantityString(
+            R.plurals.anki_added_many,
+            outcome.added,
+            outcome.added,
+        )
+        val leftOut = if (outcome.leftOut > 0) {
+            " – " + resources.getQuantityString(R.plurals.anki_left_out, outcome.leftOut, outcome.leftOut)
+        } else {
+            ""
+        }
+        val audio = outcome.audioProblem?.let { " – " + resources.getString(it.label()) }.orEmpty()
+        Toast.makeText(context, added + leftOut + audio, Toast.LENGTH_LONG).show()
+        if (stopped != null) showAnkiResult(context, "", stopped)
+    }
+}
+
+/** Tells the result of a bulk Anki action or export that finished after the Words screen was left (from any thread). */
+internal fun showAwayOutcome(context: Context, outcome: AnkiOutcome) {
+    android.os.Handler(android.os.Looper.getMainLooper()).post {
+        when (outcome) {
+            is AnkiOutcome.Exported -> Toast.makeText(context, exportedMessage(context.resources, outcome), Toast.LENGTH_LONG).show()
+            AnkiOutcome.ExportFailed -> Toast.makeText(context, R.string.anki_export_failed, Toast.LENGTH_LONG).show()
+            is AnkiOutcome.Many -> showAnkiMany(context, outcome)
+            else -> Unit
+        }
     }
 }

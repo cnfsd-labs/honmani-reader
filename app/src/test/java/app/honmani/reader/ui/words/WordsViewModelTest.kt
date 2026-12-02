@@ -309,4 +309,28 @@ class WordsViewModelTest {
 
         assertEquals(listOf("content://x/p"), deleted)
     }
+
+    @Test
+    fun addAllToAnkiGoesOnAfterTheScreenIsLeft_andTellsItsResult() = runTest {
+        repository.record(lookedUp("猫"))
+        val scope = CoroutineScope(SupervisorJob() + UnconfinedTestDispatcher(testScheduler))
+        val gate = CompletableDeferred<Unit>()
+        val reported = CompletableDeferred<AnkiOutcome>()
+        val viewModel = viewModel(
+            addCardDeferred = { word, marks, _ ->
+                gate.await()
+                marks[word.id] = 42L
+                AnkiResult.Added(42L)
+            },
+            reportAway = { reported.complete(it) },
+            longRunning = scope,
+        )
+
+        viewModel.addAllToAnki()
+        store.clear()
+        gate.complete(Unit)
+
+        assertEquals(AnkiOutcome.Many(added = 1), reported.await())
+        scope.cancel()
+    }
 }
