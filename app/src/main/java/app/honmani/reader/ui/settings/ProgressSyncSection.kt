@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -72,23 +73,20 @@ fun ProgressSyncSection() {
                     val failure = status.failure
                     val ok = status.lastSuccessAt
                     if (failure != null) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                stringResource(R.string.sync_status_failed, syncAgo(failure.at), syncFailureReason(failure)),
-                                color = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.weight(1f),
-                            )
-                            TextButton(enabled = !syncing, onClick = {
-                                syncing = true
-                                scope.launch {
-                                    try {
-                                        if (!container.progressSync.syncNow()) container.progressSync.checkServer()
-                                    } finally {
-                                        syncing = false
-                                    }
+                        Text(
+                            stringResource(R.string.sync_status_failed, syncAgo(failure.at), syncFailureReason(failure)),
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                        TextButton(enabled = !syncing, onClick = {
+                            syncing = true
+                            scope.launch {
+                                try {
+                                    if (!container.progressSync.syncNow()) container.progressSync.checkServer()
+                                } finally {
+                                    syncing = false
                                 }
-                            }) { Text(stringResource(if (syncing) R.string.sync_running else R.string.sync_now)) }
-                        }
+                            }
+                        }) { Text(stringResource(if (syncing) R.string.sync_running else R.string.sync_now)) }
                     }
                     if (ok != null) {
                         Text(stringResource(R.string.sync_status_ok, syncAgo(ok)))
@@ -184,7 +182,12 @@ private fun SignInDialog(onDismiss: () -> Unit, initialServer: String = "", init
                     label = { Text(stringResource(R.string.sync_server)) },
                     placeholder = { Text(stringResource(R.string.sync_server_hint)) },
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Uri,
+                        capitalization = KeyboardCapitalization.None,
+                        autoCorrectEnabled = false,
+                        imeAction = ImeAction.Next,
+                    ),
                     enabled = !checking,
                 )
                 OutlinedTextField(
@@ -192,7 +195,11 @@ private fun SignInDialog(onDismiss: () -> Unit, initialServer: String = "", init
                     onValueChange = { username = it },
                     label = { Text(stringResource(R.string.sync_username)) },
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.None,
+                        autoCorrectEnabled = false,
+                        imeAction = ImeAction.Next,
+                    ),
                     enabled = !checking,
                 )
                 OutlinedTextField(

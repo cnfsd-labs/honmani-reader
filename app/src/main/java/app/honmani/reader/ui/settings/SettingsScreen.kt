@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -76,6 +77,7 @@ import app.honmani.reader.ui.dictionaries.DictionariesScreen
 import app.honmani.reader.ui.known.KnownWordsSettingsRow
 import app.honmani.reader.ui.words.HowItWorksScreen
 import app.honmani.reader.ui.theme.HonmaniTheme
+import app.honmani.reader.ui.theme.readableOn
 import kotlinx.coroutines.launch
 
 /**
@@ -552,7 +554,7 @@ private fun AccentPicker(
 @Composable
 private fun HueSlider(hue: Float, onHueChange: (Float) -> Unit) {
     val label = stringResource(R.string.accent_custom_hue)
-    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth().height(40.dp)) {
+    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -606,7 +608,7 @@ private fun AccentSwatch(
                     shape = CircleShape,
                 ),
         ) {
-            val tint = if (color.luminance() > 0.4f) Color.Black else Color.White
+            val tint = readableOn(color)
             if (isSelected) {
                 Icon(Icons.Filled.Check, contentDescription = null, tint = tint)
             } else if (adjustable) {

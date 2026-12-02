@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -25,6 +24,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
@@ -232,7 +232,12 @@ private fun ReaderSettingsContent(
         }
         HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
         SwitchRow(R.string.reader_settings_furigana, null, settings.furigana) { onChange(settings.copy(furigana = it)) }
-        SwitchRow(R.string.reader_settings_hide_known_furigana, R.string.reader_settings_hide_known_furigana_details, settings.hideKnownFurigana) {
+        SwitchRow(
+            R.string.reader_settings_hide_known_furigana,
+            R.string.reader_settings_hide_known_furigana_details,
+            settings.hideKnownFurigana,
+            enabled = settings.furigana,
+        ) {
             onChange(settings.copy(hideKnownFurigana = it))
         }
         SwitchRow(R.string.reader_settings_tint_one_unknown, R.string.reader_settings_tint_one_unknown_details, settings.tintOneUnknown) {
@@ -290,7 +295,7 @@ private fun ReaderSettingsContent(
             stringResource(R.string.reader_settings_applied),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).navigationBarsPadding(),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         )
     }
 }
@@ -334,11 +339,15 @@ class ReaderFonts(
     }
 }
 
-/** Compose reads a font file once per file. */
+/** Compose reads a font file once per file; failures aren't cached so a re-download loads cleanly. */
 private val fileFamilies = mutableMapOf<String, FontFamily>()
 
-private fun fileFamily(file: File): FontFamily =
-    fileFamilies.getOrPut(file.path) { runCatching { FontFamily(Font(file)) }.getOrDefault(FontFamily.Serif) }
+private fun fileFamily(file: File): FontFamily {
+    fileFamilies[file.path]?.let { return it }
+    val loaded = runCatching { FontFamily(Font(file)) }.getOrNull() ?: return FontFamily.Serif
+    fileFamilies[file.path] = loaded
+    return loaded
+}
 
 /**
  * The phone's serif and sans-serif fonts, then the downloadable ones: each name in its own font
@@ -376,13 +385,23 @@ private fun FontList(selected: String, fonts: ReaderFonts, onSelect: (String) ->
                 onSelect = if (installed) ({ onSelect(font.family) }) else null,
                 trailing = {
                     when (state) {
-                        FontState.Installed -> TextButton(onClick = { fonts.onDelete(font) }) {
+                        FontState.Installed -> TextButton(onClick = {
+                            fileFamilies.remove(fonts.file(font).path)
+                            fonts.onDelete(font)
+                        }) {
                             Text(stringResource(R.string.action_delete))
                         }
-                        is FontState.Downloading -> CircularProgressIndicator(
-                            progress = { state.progress ?: 0f },
-                            modifier = Modifier.size(24.dp),
-                        )
+                        is FontState.Downloading -> {
+                            val progress = state.progress
+                            if (progress == null) {
+                                CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                            } else {
+                                CircularProgressIndicator(
+                                    progress = { progress },
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            }
+                        }
                         else -> TextButton(onClick = { fonts.onDownload(font) }) {
                             Text(stringResource(R.string.action_download))
                         }
@@ -507,7 +526,15 @@ private fun <T> Choice(options: List<Pair<T, Int>>, selected: T?, onSelect: (T) 
 }
 
 @Composable
-private fun SwitchRow(title: Int, details: Int?, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+private fun SwitchRow(title: Int, details: Int?, checked: Boolean, enabled: Boolean = true, onCheckedChange: (Boolean) -> Unit) {
+    val colors = if (enabled) {
+        ListItemDefaults.colors()
+    } else {
+        ListItemDefaults.colors(
+            headlineColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+            supportingColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
+        )
+    }
     ListItem(
         headlineContent = { Text(stringResource(title)) },
         supportingContent = if (details != null) {
@@ -515,7 +542,8 @@ private fun SwitchRow(title: Int, details: Int?, checked: Boolean, onCheckedChan
         } else {
             null
         },
-        trailingContent = { Switch(checked = checked, onCheckedChange = null) },
-        modifier = Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
+        trailingContent = { Switch(checked = checked, onCheckedChange = null, enabled = enabled) },
+        colors = colors,
+        modifier = Modifier.toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange),
     )
 }

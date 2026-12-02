@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardActions
@@ -11,10 +12,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -112,9 +113,16 @@ private fun GoalMinutesDialog(onChosen: (Int) -> Unit, onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.settings_daily_goal_custom_title)) },
         text = {
-            TextField(
+            OutlinedTextField(
                 value = text,
-                onValueChange = { typed -> text = typed.filter(Char::isDigit).take(MAX_TYPED_DIGITS) },
+                onValueChange = { typed ->
+                    text = buildString {
+                        for (c in typed) {
+                            val d = Character.digit(c, 10)
+                            if (d >= 0) append('0' + d)
+                        }
+                    }.take(MAX_TYPED_DIGITS)
+                },
                 singleLine = true,
                 isError = invalid,
                 supportingText = {
@@ -128,7 +136,7 @@ private fun GoalMinutesDialog(onChosen: (Int) -> Unit, onDismiss: () -> Unit) {
                 },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { submit() }),
-                modifier = Modifier.focusRequester(focus),
+                modifier = Modifier.fillMaxWidth().focusRequester(focus),
             )
             LaunchedEffect(Unit) { focus.requestFocus() }
         },

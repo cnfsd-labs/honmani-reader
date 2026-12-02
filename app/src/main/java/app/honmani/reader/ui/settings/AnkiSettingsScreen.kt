@@ -313,7 +313,7 @@ private fun SentenceEndsRow(ends: String, onChange: (String) -> Unit) {
                         value = draft,
                         onValueChange = { draft = it },
                         singleLine = true,
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { save() }),
                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                     )
