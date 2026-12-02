@@ -225,6 +225,7 @@ internal fun BoxScope.ReaderAudioBars(
             onNext = audio.audiobook.controller::next,
             onSpeed = { audio.audiobook.controller.setRate(ReadAloudSettings.nextRate(audio.audiobookState.rate)) },
             onClose = audio.audiobook::close,
+            controlsEnabled = audiobookPhase != AudiobookPhase.LOADING && audiobookPhase != AudiobookPhase.PROBLEM,
             message = when {
                 audiobookPhase == AudiobookPhase.PROBLEM && problem != null ->
                     stringResource(R.string.audiobook_problem, stringResource(problem.label()))

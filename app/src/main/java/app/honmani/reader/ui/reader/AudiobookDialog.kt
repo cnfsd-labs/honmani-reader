@@ -6,6 +6,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -15,11 +19,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.R
 import app.honmani.reader.readaloud.generate.AudiobookJobState
@@ -71,8 +77,8 @@ fun AudiobookDialog(
         GeneratedManageDialog(generated, generatedActions, onPlay, onDismiss, onBack, onExport.takeIf { generated.partial == null })
         return
     }
-    var keyHelp by remember { mutableStateOf(false) }
-    var confirmRemove by remember { mutableStateOf(false) }
+    var keyHelp by rememberSaveable { mutableStateOf(false) }
+    var confirmRemove by rememberSaveable { mutableStateOf(false) }
     if (confirmRemove) {
         AlertDialog(
             onDismissRequest = { confirmRemove = false },
@@ -91,7 +97,7 @@ fun AudiobookDialog(
         text = {
             MenuReturnBack(onBack)
             when (step) {
-                AudiobookStep.INTRO -> Column {
+                AudiobookStep.INTRO -> Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     Text(stringResource(R.string.audiobook_intro))
                     Spacer(Modifier.height(16.dp))
                     OutlinedButton(
@@ -107,8 +113,13 @@ fun AudiobookDialog(
                         Text(stringResource(R.string.audiobook_make_no_key), style = MaterialTheme.typography.bodyMedium)
                     }
                 }
-                AudiobookStep.SUBTITLES -> Text(stringResource(R.string.audiobook_next_step))
-                AudiobookStep.MANAGE -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                AudiobookStep.SUBTITLES -> Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    Text(stringResource(R.string.audiobook_next_step))
+                }
+                AudiobookStep.MANAGE -> Column(
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                ) {
                     Text(stringResource(R.string.audiobook_menu_paired))
                     if (onExport != null) ExportButton(onExport)
                 }
@@ -152,8 +163,9 @@ private fun GeneratedManageDialog(
     val partial = generated.partial
     val job = generated.job
     val stoppedForCap = job is AudiobookJobState.Stopped && job.capReached
-    var capText by remember(partial?.capUsd, stoppedForCap) { mutableStateOf(partial?.takeIf { stoppedForCap }?.let { GeneratedManage.raisedCapText(it) }.orEmpty()) }
-    var confirmDelete by remember { mutableStateOf(false) }
+    var capText by rememberSaveable(partial?.capUsd, stoppedForCap) { mutableStateOf(partial?.takeIf { stoppedForCap }?.let { GeneratedManage.raisedCapText(it) }.orEmpty()) }
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    val capValid = partial != null && (MakeState.parseDecimal(capText) ?: 0.0) > partial.capUsd
     val working = job is AudiobookJobState.Running || job is AudiobookJobState.Waiting || job is AudiobookJobState.Paused
     if (confirmDelete) {
         AlertDialog(
@@ -174,7 +186,10 @@ private fun GeneratedManageDialog(
         title = { Text(stringResource(R.string.audiobook_title)) },
         text = {
             MenuReturnBack(onBack)
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+            ) {
                 if (partial == null) {
                     Text(stringResource(R.string.audiobook_generated_finished))
                 } else {
@@ -191,7 +206,14 @@ private fun GeneratedManageDialog(
                             value = capText,
                             onValueChange = { capText = it },
                             label = { Text(stringResource(R.string.audiobook_generated_new_cap)) },
+                            isError = capText.isNotBlank() && !capValid,
                             singleLine = true,
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Decimal,
+                                autoCorrectEnabled = false,
+                                imeAction = ImeAction.Done,
+                            ),
+                            keyboardActions = KeyboardActions(onDone = { if (capValid) actions.onContinue(capText) }),
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
@@ -206,7 +228,7 @@ private fun GeneratedManageDialog(
                 working -> TextButton(onClick = actions.onCancel) { Text(stringResource(R.string.audiobook_generated_cancel)) }
                 stoppedForCap -> TextButton(
                     onClick = { actions.onContinue(capText) },
-                    enabled = (MakeState.parseDecimal(capText) ?: 0.0) > partial.capUsd,
+                    enabled = capValid,
                 ) { Text(stringResource(R.string.audiobook_generated_raise)) }
                 else -> TextButton(onClick = { actions.onContinue(null) }) { Text(stringResource(R.string.audiobook_generated_continue)) }
             }

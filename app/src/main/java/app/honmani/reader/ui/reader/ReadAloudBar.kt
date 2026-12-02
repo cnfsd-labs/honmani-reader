@@ -55,6 +55,7 @@ fun ReadAloudBar(
     onSpeed: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    controlsEnabled: Boolean = true,
     message: String? = null,
     messageAction: String? = null,
     onMessageAction: () -> Unit = {},
@@ -93,12 +94,12 @@ fun ReadAloudBar(
                     }
                 }
                 Cell {
-                    IconButton(onClick = onPrevious) {
+                    IconButton(onClick = onPrevious, enabled = controlsEnabled) {
                         Icon(painterResource(R.drawable.ic_skip_previous), contentDescription = previousDescription)
                     }
                 }
                 Cell {
-                    IconButton(onClick = onPlayPause) {
+                    IconButton(onClick = onPlayPause, enabled = controlsEnabled) {
                         if (playing) {
                             Icon(painterResource(R.drawable.ic_pause), contentDescription = stringResource(R.string.read_aloud_pause))
                         } else {
@@ -107,7 +108,7 @@ fun ReadAloudBar(
                     }
                 }
                 Cell {
-                    IconButton(onClick = onNext) {
+                    IconButton(onClick = onNext, enabled = controlsEnabled) {
                         Icon(painterResource(R.drawable.ic_skip_next), contentDescription = nextDescription)
                     }
                 }

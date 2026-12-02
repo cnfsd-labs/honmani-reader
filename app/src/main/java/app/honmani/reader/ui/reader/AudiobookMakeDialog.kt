@@ -7,11 +7,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -32,9 +35,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -115,13 +122,21 @@ private fun Details(state: MakeState, model: GeneratedAudiobookModel, readerSpea
         stringResource(if (readerSpeaking) R.string.audiobook_make_listen_busy else R.string.audiobook_make_listen_note),
         style = MaterialTheme.typography.bodySmall,
     )
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
     if (state.needsPrice) {
         Text(stringResource(R.string.audiobook_make_price_help), style = MaterialTheme.typography.bodySmall)
         OutlinedTextField(
             value = state.typedPrice,
             onValueChange = model::typePrice,
             label = { Text(stringResource(R.string.audiobook_make_price_field)) },
+            isError = state.typedPrice.isNotBlank() && state.price == null,
             singleLine = true,
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Decimal,
+                autoCorrectEnabled = false,
+                imeAction = ImeAction.Next,
+            ),
             modifier = Modifier.fillMaxWidth(),
         )
     }
@@ -136,8 +151,17 @@ private fun Details(state: MakeState, model: GeneratedAudiobookModel, readerSpea
         onValueChange = model::typeCap,
         label = { Text(stringResource(R.string.audiobook_make_cap)) },
         supportingText = { Text(stringResource(R.string.audiobook_make_cap_help)) },
-        isError = state.overCap,
+        isError = state.overCap || (state.capText.isNotBlank() && state.cap == null),
         singleLine = true,
+        keyboardOptions = KeyboardOptions(
+            keyboardType = KeyboardType.Decimal,
+            autoCorrectEnabled = false,
+            imeAction = ImeAction.Done,
+        ),
+        keyboardActions = KeyboardActions(onDone = {
+            keyboard?.hide()
+            focusManager.clearFocus()
+        }),
         modifier = Modifier.fillMaxWidth(),
     )
     if (state.overCap) Text(stringResource(R.string.audiobook_make_over_cap), color = MaterialTheme.colorScheme.error)
@@ -146,7 +170,10 @@ private fun Details(state: MakeState, model: GeneratedAudiobookModel, readerSpea
     }
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().toggleable(state.mobileData, role = Role.Checkbox, onValueChange = model::setMobileData),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .toggleable(state.mobileData, role = Role.Checkbox, onValueChange = model::setMobileData),
     ) {
         Checkbox(checked = state.mobileData, onCheckedChange = null)
         Text(stringResource(R.string.audiobook_make_mobile), modifier = Modifier.padding(start = 8.dp))
