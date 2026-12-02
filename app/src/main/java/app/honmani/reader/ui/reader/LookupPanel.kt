@@ -36,6 +36,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.material.icons.filled.Close
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.material3.HorizontalDivider
@@ -174,15 +175,24 @@ fun LookupPanel(
         roomAbove = with(density) { (BUBBLE_TOUCH_HEIGHT - BUBBLE_INSET + BUBBLE_GAP).toPx() },
     )
     val maxExtra = rememberUpdatedState(heights.extra)
+    val settleJob = remember { arrayOf<Job?>(null) }
+    LaunchedEffect(heights.extra) {
+        if (extra > heights.extra) extra = heights.extra
+    }
     // A new tap opens collapsed; navigation inside the panel keeps the tap and so the state.
     val shownTap = remember { arrayOf(state.tap) }
     if (shownTap[0] != state.tap) {
         shownTap[0] = state.tap
+        settleJob[0]?.cancel()
+        settleJob[0] = null
         extra = 0f
+        offset = 0f
     }
     val scope = rememberCoroutineScope()
     // The drag's settle: the usual spring, a jump in E-ink mode.
-    val settleSpec = motionSpring<Float>(stiffness = Spring.StiffnessMedium)
+    val settleSpec = rememberUpdatedState(motionSpring<Float>(stiffness = Spring.StiffnessMedium))
+    val currentOnClose = rememberUpdatedState(onClose)
+    val currentTap = rememberUpdatedState(state.tap)
     val listState = rememberLazyListState()
     val swipe = remember { SwipeState() }
     // A new word (a referenced one, or back) starts at the top.
@@ -212,6 +222,8 @@ fun LookupPanel(
 
     // Up grows the panel (after bringing it back to its place), down shrinks it, then pushes it away.
     fun dragBy(delta: Float) {
+        settleJob[0]?.cancel()
+        settleJob[0] = null
         if (delta < 0f) {
             val back = maxOf(delta, -offset)
             offset += back
@@ -225,24 +237,32 @@ fun LookupPanel(
 
     suspend fun settleExtra(velocity: Float) {
         val target = if (PanelSizing.settlesExpanded(extra, maxExtra.value, velocity, closeVelocity)) maxExtra.value else 0f
-        animate(extra, target, initialVelocity = -velocity, animationSpec = settleSpec) { value, _ -> extra = value }
+        animate(extra, target, initialVelocity = -velocity, animationSpec = settleSpec.value) { value, _ ->
+            extra = value.coerceIn(0f, maxExtra.value)
+        }
     }
 
     suspend fun settle(velocity: Float) {
-        if (offset <= 0f) {
-            settleExtra(velocity)
-            return
-        }
-        val closes = offset > closeDistance || offset > height[0] * CLOSE_FRACTION ||
-            (velocity > closeVelocity && offset > 0f)
-        if (closes) {
-            animate(offset, maxOf(height[0], offset), initialVelocity = maxOf(velocity, 0f), animationSpec = settleSpec) { value, _ ->
-                offset = value
+        val tap = currentTap.value
+        val job = scope.launch {
+            if (offset <= 0f) {
+                settleExtra(velocity)
+                return@launch
             }
-            onClose()
-        } else {
-            animate(offset, 0f, initialVelocity = velocity, animationSpec = settleSpec) { value, _ -> offset = value }
+            val closes = offset > closeDistance || offset > height[0] * CLOSE_FRACTION ||
+                (velocity > closeVelocity && offset > 0f)
+            if (closes) {
+                animate(offset, maxOf(height[0], offset), initialVelocity = maxOf(velocity, 0f), animationSpec = settleSpec.value) { value, _ ->
+                    offset = value
+                }
+                if (shownTap[0] == tap) currentOnClose.value()
+            } else {
+                animate(offset, 0f, initialVelocity = velocity, animationSpec = settleSpec.value) { value, _ -> offset = value }
+            }
         }
+        settleJob[0]?.cancel()
+        settleJob[0] = job
+        job.join()
     }
 
     val listConnection = remember {
@@ -307,7 +327,7 @@ fun LookupPanel(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .height(with(density) { (heights.collapsed + extra).toDp() })
+            .height(with(density) { (heights.collapsed + extra.coerceIn(0f, heights.extra)).toDp() })
             .onSizeChanged { height[0] = it.height.toFloat() },
         shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
         tonalElevation = 3.dp,
@@ -333,8 +353,11 @@ fun LookupPanel(
                         modifier = Modifier
                             .matchParentSize()
                             .clickable(onClickLabel = handleLabel, role = Role.Button) {
-                                scope.launch {
-                                    animate(extra, if (expanded) 0f else maxExtra.value, animationSpec = settleSpec) { value, _ -> extra = value }
+                                settleJob[0]?.cancel()
+                                settleJob[0] = scope.launch {
+                                    animate(extra, if (expanded) 0f else maxExtra.value, animationSpec = settleSpec.value) { value, _ ->
+                                        extra = value.coerceIn(0f, maxExtra.value)
+                                    }
                                 }
                             }
                             .semantics { contentDescription = handleLabel },
@@ -472,13 +495,24 @@ fun LookupPanel(
                                 )
                             }
                         }
-                        is LookupPanelState.Kanji -> KanjiCard(
-                            kanji = state.kanji,
-                            modifier = Modifier
-                                .weight(1f)
-                                .verticalScroll(rememberScrollState())
-                                .padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
-                        )
+                        is LookupPanelState.Kanji -> {
+                            val kanjiScroll = rememberScrollState()
+                            LaunchedEffect(state.kanji) { kanjiScroll.scrollTo(0) }
+                            KanjiCard(
+                                kanji = state.kanji,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .pointerInput(kanjiScroll) {
+                                        awaitEachGesture {
+                                            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                            swipe.startedAtTop = !kanjiScroll.canScrollBackward
+                                        }
+                                    }
+                                    .nestedScroll(listConnection)
+                                    .verticalScroll(kanjiScroll)
+                                    .padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
+                            )
+                        }
                         is LookupPanelState.NothingFound -> Column(modifier = Modifier.weight(1f)) {
                             if (showsNothingFound(state.tap, highlightBar = highlight != null)) {
                                 Message(
