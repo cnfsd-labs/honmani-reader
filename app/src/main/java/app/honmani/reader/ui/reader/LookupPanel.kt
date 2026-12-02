@@ -118,8 +118,8 @@ fun LookupPanel(
     onSetStarred: (LookupGroup, Boolean) -> Unit = { _, _ -> },
     /** "Correct furigana" in a word's overflow menu: save the corrected furigana (blank removes it); null shows no such entry. */
     onSetFurigana: ((LookupGroup, String) -> Unit)? = null,
-    /** "Ignore word" in a word's overflow menu: ignore it (true) or stop ignoring it. */
-    onSetIgnored: (LookupGroup, Boolean) -> Unit = { _, _ -> },
+    /** "Ignore word" in a word's overflow menu: ignore it (true) or stop ignoring it; null shows no such entry. */
+    onSetIgnored: ((LookupGroup, Boolean) -> Unit)? = null,
     /** "Mark as learned" in a word's overflow menu: move it to Known; null shows no such entry. */
     onMarkLearned: ((LookupGroup) -> Unit)? = null,
     /** Opens the search screen with a text filled in, when nothing was found; null shows no such button. */
@@ -385,7 +385,7 @@ fun LookupPanel(
                                         null
                                     },
                                     ignored = key in results.ignored,
-                                    onSetIgnored = { onSetIgnored(group, it) },
+                                    onSetIgnored = onSetIgnored?.let { set -> { set(group, it) } },
                                 )
                             },
                         )

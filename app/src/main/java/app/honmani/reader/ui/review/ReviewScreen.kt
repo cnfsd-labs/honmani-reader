@@ -218,6 +218,9 @@ fun ReviewScreen(
     LaunchedEffect(panelModel) {
         panelModel.ankiResults.collect { (expression, result) -> showAnkiResult(context, expression, result) }
     }
+    LaunchedEffect(panelModel) {
+        panelModel.voiceProblems.collect { showVoiceProblem(context, it) }
+    }
     BackHandler(onBack = onClose)
 
     // A card answered with motion on leaves as a ghost while the next one is already shown; the answer
