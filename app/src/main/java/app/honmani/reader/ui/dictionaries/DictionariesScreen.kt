@@ -41,11 +41,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -70,7 +71,6 @@ import app.honmani.reader.ui.onboarding.messageRes
 import app.honmani.reader.ui.rememberWithNotifications
 import app.honmani.reader.ui.theme.HonmaniTheme
 import java.text.NumberFormat
-import kotlinx.coroutines.launch
 
 /** MIME types file managers use for Yomitan's .zip files. */
 private val DICTIONARY_MIME_TYPES =
@@ -83,12 +83,21 @@ fun DictionariesScreen(
 ) {
     BackHandler(onBack = onBack)
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(viewModel) {
+        viewModel.deleted.collect { title ->
+            // Deleting can't be undone cheaply (the entries go): a confirmation once it finishes.
+            snackbarHostState.showSnackbar(context.getString(R.string.dictionary_deleted, title))
+        }
+    }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { viewModel.import(it.toString()) }
     }
     val withNotifications = rememberWithNotifications()
     DictionariesContent(
         uiState = uiState,
+        snackbarHostState = snackbarHostState,
         onBack = onBack,
         onImport = { withNotifications { picker.launch(DICTIONARY_MIME_TYPES) } },
         onDownload = { dictionary -> withNotifications { viewModel.download(dictionary) } },
@@ -115,11 +124,10 @@ private fun DictionariesContent(
     onMove: (id: Long, up: Boolean) -> Unit,
     onUpdate: (DictionaryUpdate) -> Unit,
     onCheckUpdates: () -> Unit,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
-    var pendingDelete by remember { mutableStateOf<DictionaryEntity?>(null) }
-    val snackbarHostState = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
-    val deletedMessage = pendingDelete?.let { stringResource(R.string.dictionary_deleted, it.title) }
+    var pendingDeleteId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val pendingDelete = (uiState as? DictionariesUiState.Loaded)?.dictionaries?.find { it.id == pendingDeleteId }
 
     // The cards come above the rows in view, which a keyed list keeps in place even at its very top:
     // without this a failed download showed nothing.
@@ -215,7 +223,7 @@ private fun DictionariesContent(
                         update = uiState.updates[dictionary.id],
                         updating = dictionary.id in uiState.updating,
                         onSetEnabled = { onSetEnabled(dictionary.id, it) },
-                        onDelete = { pendingDelete = dictionary },
+                        onDelete = { pendingDeleteId = dictionary.id },
                         onUpdate = onUpdate,
                     )
                 }
@@ -233,21 +241,19 @@ private fun DictionariesContent(
 
     pendingDelete?.let { dictionary ->
         AlertDialog(
-            onDismissRequest = { pendingDelete = null },
+            onDismissRequest = { pendingDeleteId = null },
             title = { Text(stringResource(R.string.delete_dictionary_title, dictionary.title)) },
             text = { Text(stringResource(R.string.delete_dictionary_message)) },
             confirmButton = {
                 TextButton(
                     onClick = {
                         onDelete(dictionary.id)
-                        pendingDelete = null
-                        // Deleting can't be undone cheaply (the entries go): a confirmation only.
-                        if (deletedMessage != null) scope.launch { snackbarHostState.showSnackbar(deletedMessage) }
+                        pendingDeleteId = null
                     },
                 ) { Text(stringResource(R.string.action_delete)) }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) {
+                TextButton(onClick = { pendingDeleteId = null }) {
                     Text(stringResource(R.string.action_cancel))
                 }
             },

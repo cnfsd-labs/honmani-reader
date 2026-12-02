@@ -324,19 +324,19 @@ class WorkManagerDictionaryImportScheduler(private val context: Context) : Dicti
         workManager.getWorkInfosByTagFlow(TAG).map { infos ->
             infos.mapNotNull { info ->
                 val id = info.id.toString()
+                val dictionaryId = info.tags.firstOrNull { it.startsWith(DICTIONARY_TAG) }?.removePrefix(DICTIONARY_TAG)
                 val replaces = info.tags.firstOrNull { it.startsWith(UPDATE_TAG) }?.removePrefix(UPDATE_TAG)?.toLongOrNull()
                 when (info.state) {
-                    WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED -> ImportStatus.Queued(id, replaces)
+                    WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED -> ImportStatus.Queued(id, replaces, dictionaryId)
                     WorkInfo.State.RUNNING -> ImportStatus.Running(
                         id = id,
                         progress = DictionaryImportWorker.progressOf(info.progress),
                         download = DictionaryImportWorker.downloadOf(info.progress),
                         replaces = replaces,
+                        dictionaryId = dictionaryId,
                     )
                     WorkInfo.State.FAILED -> {
                         val (error, detail) = DictionaryImportWorker.errorOf(info.outputData)
-                        val dictionaryId = info.tags.firstOrNull { it.startsWith(DICTIONARY_TAG) }
-                            ?.removePrefix(DICTIONARY_TAG)
                         ImportStatus.Failed(id, error, detail, dictionaryId, DictionaryImportWorker.reasonOf(info.outputData), replaces)
                     }
                     // Kept (not shown) so a cancelled catalog download is offered again.
@@ -344,7 +344,7 @@ class WorkManagerDictionaryImportScheduler(private val context: Context) : Dicti
                         id,
                         ImportError.CANCELLED,
                         null,
-                        info.tags.firstOrNull { it.startsWith(DICTIONARY_TAG) }?.removePrefix(DICTIONARY_TAG),
+                        dictionaryId,
                         replaces = replaces,
                     )
                     WorkInfo.State.SUCCEEDED -> null

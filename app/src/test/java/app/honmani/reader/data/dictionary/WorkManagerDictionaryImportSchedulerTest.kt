@@ -57,13 +57,15 @@ class WorkManagerDictionaryImportSchedulerTest {
         .getWorkInfosForUniqueWork(WorkManagerDictionaryImportScheduler.DICTIONARY_TAG + dictionary.id).get()
 
     @Test
-    fun aSecondTapKeepsTheDownloadOnItsWay() {
+    fun aSecondTapKeepsTheDownloadOnItsWay() = runBlocking {
         val scheduler = WorkManagerDictionaryImportScheduler(context)
         scheduler.download(dictionary)
         val first = works().single()
         scheduler.download(dictionary)
 
         assertEquals(first.id, works().single().id)
+        val status = scheduler.imports.first().single()
+        assertEquals(dictionary.id, status.dictionaryId)
     }
 
     @Test

@@ -14,10 +14,14 @@ import app.honmani.reader.data.dictionary.DictionaryRepository
 import app.honmani.reader.data.dictionary.DictionaryUpdate
 import app.honmani.reader.data.dictionary.DictionaryUpdateChecker
 import app.honmani.reader.data.dictionary.ImportStatus
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -60,6 +64,15 @@ class DictionariesViewModel(
     /** Updates requested in this session, by installed dictionary id, until the import shows them. */
     private val requestedUpdates = MutableStateFlow<Set<Long>>(emptySet())
 
+    /** Latest raw statuses (including cancelled ones) so clearing failures drops only finished requests. */
+    @Volatile
+    private var latestImports: List<ImportStatus> = emptyList()
+
+    private val _deleted = Channel<String>(Channel.BUFFERED)
+
+    /** Titles of dictionaries whose deletion finished, for a confirmation snackbar. */
+    val deleted: Flow<String> = _deleted.receiveAsFlow()
+
     private val updateCheck = combine(updateChecker.checking, updateChecker.checked) { checking, checked ->
         when {
             checking -> UpdateCheck.CHECKING
@@ -75,7 +88,7 @@ class DictionariesViewModel(
     val uiState: StateFlow<DictionariesUiState> =
         combine(
             repository.dictionaries,
-            importScheduler.imports,
+            importScheduler.imports.onEach { latestImports = it },
             deleting,
             requested,
             updateState,
@@ -84,9 +97,10 @@ class DictionariesViewModel(
             val catalog = DictionaryCatalog.dictionaries.map { dictionary ->
                 val state = when {
                     DictionaryCatalog.isInstalled(dictionary, titles) -> CatalogItem.State.INSTALLED
-                    // Only this dictionary's own failure puts it back on offer; the others go on.
-                    dictionary.id in requested &&
-                        imports.none { it is ImportStatus.Failed && it.dictionaryId == dictionary.id } ->
+                    // On its way while its import is queued or running (also after reopening the screen),
+                    // or just requested in this session unless its own import failed or was cancelled.
+                    imports.any { it.dictionaryId == dictionary.id && it !is ImportStatus.Failed } ||
+                        (dictionary.id in requested && imports.none { it is ImportStatus.Failed && it.dictionaryId == dictionary.id }) ->
                         CatalogItem.State.IN_PROGRESS
                     else -> CatalogItem.State.AVAILABLE
                 }
@@ -144,7 +158,7 @@ class DictionariesViewModel(
     fun retryFailed(pack: List<CatalogDictionary>) {
         val failed = (uiState.value as? DictionariesUiState.Loaded)?.imports
             .orEmpty().filterIsInstance<ImportStatus.Failed>().mapNotNull { it.dictionaryId }.toSet()
-        requested.update { it - failed }
+        clearFinishedRequests()
         importScheduler.clearFailures()
         pack.filter { it.id in failed }.forEach(::download)
     }
@@ -153,10 +167,17 @@ class DictionariesViewModel(
     var announcedFailure: String? = null
 
     fun dismissFailures() {
-        // A failed download may be retried.
-        requested.value = emptySet()
-        requestedUpdates.value = emptySet()
+        // Only failed or cancelled downloads and updates may be retried; running ones stay tracked.
+        clearFinishedRequests()
         importScheduler.clearFailures()
+    }
+
+    private fun clearFinishedRequests() {
+        val finished = latestImports.filterIsInstance<ImportStatus.Failed>()
+        val finishedCatalog = finished.mapNotNull { it.dictionaryId }.toSet()
+        val finishedUpdates = finished.mapNotNull { it.replaces }.toSet()
+        requested.update { it - finishedCatalog }
+        requestedUpdates.update { it - finishedUpdates }
     }
 
     fun setEnabled(id: Long, enabled: Boolean) {
@@ -183,6 +204,7 @@ class DictionariesViewModel(
         viewModelScope.launch {
             try {
                 repository.delete(id)
+                if (title != null) _deleted.trySend(title)
             } finally {
                 deleting.update { it - id }
             }

@@ -112,6 +112,8 @@ class DictionariesViewModelTest {
     @Test
     fun deleteShowsProgress_andIgnoresARepeatedRequest() = runTest {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+        val deleted = mutableListOf<String>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.deleted.collect { deleted += it } }
         val id = dao.insert(dictionary("JMdict"))
         dao.blockDeletes()
 
@@ -120,12 +122,14 @@ class DictionariesViewModelTest {
 
         assertEquals(setOf(id), (viewModel.uiState.value as DictionariesUiState.Loaded).deleting)
         assertEquals(1, dao.deleteCalls)
+        assertEquals(emptyList<String>(), deleted)
 
         dao.releaseDeletes()
 
         val state = viewModel.uiState.value as DictionariesUiState.Loaded
         assertEquals(emptySet<Long>(), state.deleting)
         assertEquals(emptyList<DictionaryEntity>(), state.dictionaries)
+        assertEquals(listOf("JMdict"), deleted)
     }
 
     @Test
@@ -268,6 +272,42 @@ class DictionariesViewModelTest {
         assertTrue(state().updating.isEmpty())
     }
 
+    @Test
+    fun aCatalogDownloadStillRunningShowsAfterReopening_andDismissingOtherFailuresKeepsItTracked() = runTest {
+        val jmdict = DictionaryCatalog.dictionaries.single { it.id == "jmdict-english" }
+        val other = DictionaryCatalog.dictionaries.first { it.id != jmdict.id }
+        val cancelled = DictionaryCatalog.dictionaries.first { it.id != jmdict.id && it.id != other.id }
+        val queued = DictionaryCatalog.dictionaries.first { it.id != jmdict.id && it.id != other.id && it.id != cancelled.id }
+
+        // Running from an earlier screen: only the running import tells.
+        scheduler.imports.value = listOf(ImportStatus.Running("r", progress = null, dictionaryId = other.id))
+        val reopened = DictionariesViewModel(DictionaryRepository(dao), scheduler, checker)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { reopened.uiState.collect {} }
+        fun state(id: String) = (reopened.uiState.value as DictionariesUiState.Loaded).catalog
+            .single { it.dictionary.id == id }.state
+
+        assertEquals(CatalogItem.State.IN_PROGRESS, state(other.id))
+        reopened.download(other)
+        assertTrue(scheduler.downloads.isEmpty())
+
+        // Request three more downloads: one fails, one is cancelled, one hasn't been reported yet.
+        // Dismissing failures drops only the failed and cancelled ones.
+        reopened.download(jmdict)
+        reopened.download(cancelled)
+        reopened.download(queued)
+        scheduler.imports.value = listOf(
+            ImportStatus.Running("r", progress = null, dictionaryId = other.id),
+            ImportStatus.Failed("f", ImportError.DOWNLOAD_FAILED, "offline", dictionaryId = jmdict.id),
+            ImportStatus.Failed("c", ImportError.CANCELLED, null, dictionaryId = cancelled.id),
+        )
+        reopened.dismissFailures()
+
+        assertEquals(CatalogItem.State.IN_PROGRESS, state(other.id))
+        assertEquals(CatalogItem.State.IN_PROGRESS, state(queued.id))
+        assertEquals(CatalogItem.State.AVAILABLE, state(jmdict.id))
+        assertEquals(CatalogItem.State.AVAILABLE, state(cancelled.id))
+    }
+
     private fun dictionary(title: String) =
         DictionaryEntity(title = title, revision = "1", formatVersion = 3, importedAt = 0)
 }
@@ -297,7 +337,13 @@ private class FakeImportScheduler : DictionaryImportScheduler {
 
     override fun cancel(id: String) {
         imports.update { list ->
-            list.map { if (it.id == id) ImportStatus.Failed(id, ImportError.CANCELLED, null, replaces = it.replaces) else it }
+            list.map {
+                if (it.id == id) {
+                    ImportStatus.Failed(id, ImportError.CANCELLED, null, dictionaryId = it.dictionaryId, replaces = it.replaces)
+                } else {
+                    it
+                }
+            }
         }
     }
 }
