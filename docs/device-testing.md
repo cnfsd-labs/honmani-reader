@@ -11,7 +11,7 @@ Format: do -> expect. Run what a change touches; the Release pass for every rele
 - Timing: `adb logcat -s Honmani.lookup` prints each lookup's duration.
 - **Reader looks wrong** (blank page): open the book, wait 5 s, back to the library, Settings -> Help and about -> **Share
   diagnostics**, send to cnfsd.labs@gmail.com or an issue. Nothing is sent automatically.
-- Test files: `docs/samples/tebukuro.epub` (also on first start; Settings -> Help and about -> Sample books has
+- Test files: `docs/samples/tebukuro.epub` (also on first start; Settings -> Reading -> Sample books has
   eight more; no text = app bug), any DRM-free Japanese EPUB, an Aozora `.txt` (unzip the ルビあり zip).
 
 ## Release pass (fresh install of the release build, ~10 min)
@@ -41,7 +41,7 @@ Format: do -> expect. Run what a change touches; the Release pass for every rele
   shown in library/tabs/Settings; top-edge swipe shows them briefly over the page; position does not move
   (bar show, switch, rotate, reopen); menu, panel, volume, Back work; hidden again after leaving the app.
 - **E-ink** (off): page black on white in any theme (`getComputedStyle(document.body).backgroundColor`,
-  `.book-content` via DevTools socket), no animations/shadows, flat grey word marks, lookup mark black
+  `.book-content` via DevTools socket), Reader Settings preview also switches to black on white, no animations/shadows, flat grey word marks, lookup mark black
   with white text; panel opens. Library keeps colours. Off restores the theme exactly
   (`localStorage.theme` unchanged; Auto follows system).
 - **Custom CSS** (empty): field with byte counter (max 20 KB), Save/Clear/Cancel; mismatched braces or
@@ -122,7 +122,7 @@ Format: do -> expect. Run what a change touches; the Release pass for every rele
   (stage 5) and above; kanji off by default, tick it for kanji too. Bad token -> readable message;
   airplane mode -> "Could not reach WaniKani". Batch "WaniKani vocabulary", Undo removes it. Settings
   -> Help and about -> Network activity lists "WaniKani" with host api.wanikani.com only. Backup/restore carries no token.
-- **Quick quiz** (~45 content words, no particles or pronouns; I know it / I don't, Undo last) -> "You seem to know about N words" +
+- **Quick quiz** (~45 content words, no particles or pronouns; I know it / I don't, Undo last, close button in title) -> "You seem to know about N words" +
   slider; Continue -> preview, nothing marked before "Mark as known". "Don't know" never marked, "know"
   always. Know up to a point: estimate near it; batch "Quick quiz: about N words", Undo removes it.
 - **Mark words**: "Learning" (default): look up, turn a page -> word and forms (食べた, 食べない) tinted;
@@ -428,7 +428,7 @@ adb shell bmgr enable false
 
 - Airplane mode, Library -> + -> **Free books (Aozora Bunko)** (or "Browse free books" in an empty
   library): the intro names cnfsd-labs.github.io and www.aozora.gr.jp. Nothing is listed under Settings ->
-  Network activity before you tap **Load the list**. Tap it: a readable "could not be loaded, check your
+  Help and about -> Network activity before you tap **Load the list** (the screen updates live as requests run). Tap it: a readable "could not be loaded, check your
   internet connection" message, no crash, the button still there.
 - Internet back, Load the list: about 17,000 works ("17,xxx works · list of <date>"), Network activity lists
   one request to cnfsd-labs.github.io. Close the screen and open it again offline: the list is still there.

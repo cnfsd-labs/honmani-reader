@@ -24,7 +24,7 @@ them nowhere.
 If Android's backup to your Google account is on (or you move to a new phone with
 Android's transfer), Android includes Honmani's settings (such as the accent colour and the Anki
 deck) and a copy Honmani keeps of its own backup file (see below: your saved words with their
-sentences, your flashcard reviews, reading progress, statistics, bookmarks and highlights, the titles of your books
+sentences, your flashcard reviews, reading progress, statistics, bookmarks and highlights, the titles of your books,
 the addresses and user names of your book servers, and your phone's model). On a new phone Honmani
 offers to restore it. Books, dictionaries, passwords and keys are never part of it.
 

@@ -1,7 +1,7 @@
 # Sample books
 
 The books in `app/src/main/assets/samples/`, offered on the first-start screen (手袋を買いに) and in
-Settings → Sample books. `SampleBook.kt` lists them, roughly easiest first.
+Settings → Reading → Sample books. `SampleBook.kt` lists them, roughly easiest first.
 
 ## Licences
 
