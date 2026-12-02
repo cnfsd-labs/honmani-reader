@@ -247,6 +247,33 @@ test('a font size change leaves the highlight on the same text', async ({ page }
   await expect.poll(() => drawn(page, 0)).toEqual(['猫である。名前']);
 });
 
+test('switching to another book clears the previous book highlights, while a same-book root swap keeps them', async ({ page }) => {
+  await openBook(page, TWO_SECTIONS);
+  await send(page, A_B, [{ id: 1, start: 3, end: 9, color: 0 }]);
+  await expect.poll(() => drawn(page, 0)).toEqual(['猫である。名前']);
+
+  // Replacing .book-content within the same book redraws immediately without waiting for the app.
+  await page.evaluate((html) => {
+    const old = document.querySelector('.book-content');
+    const next = document.createElement('div');
+    next.className = 'book-content';
+    next.innerHTML = html;
+    old.replaceWith(next);
+  }, TWO_SECTIONS);
+  await expect.poll(() => drawn(page, 0)).toEqual(['猫である。名前']);
+
+  // Opening another book clears the previous book's tables even if it reuses the same section ids.
+  await page.evaluate((html) => {
+    history.pushState(null, '', '/b?id=2');
+    const old = document.querySelector('.book-content');
+    const next = document.createElement('div');
+    next.className = 'book-content';
+    next.innerHTML = html;
+    old.replaceWith(next);
+  }, TWO_SECTIONS);
+  await expect.poll(() => drawn(page, 0)).toEqual([]);
+});
+
 test('paginated: only the section on the page is drawn, and a turn to the next one draws its own', async ({ page }) => {
   await openBook(page, '<div class="book-content-container" id="ttu-a"><p>吾輩は猫である。</p></div>');
   await send(page, A_B.map(([id, start], i) => [id, i === 0 ? 0 : 7]), [

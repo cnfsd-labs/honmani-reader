@@ -454,7 +454,7 @@
    * Marks `length` characters of book text from the last tap, skipping furigana; from the start of
    * the tapped ruby base when the app looked that up (`fromBase`).
    */
-  function highlight(length, color, fromBase) {
+  function highlight(length, color, fromBase, learning) {
     clearHighlight();
     if (!lastTap || !lastTap.node.isConnected) return;
     const start = fromBase && lastTap.base ? { ...lastTap.base, skip: 0 } : lastTap;
@@ -494,9 +494,11 @@
     if (ranges.length === 0) return;
     // The word is being learned now: word-marks.js marks it at once, so its accent stays when
     // this mark goes, before the app's fresh word marks arrive.
-    window.dispatchEvent(
-      new CustomEvent(LOOKED_UP_EVENT, { detail: { ranges: ranges.map((range) => range.cloneRange()), color } }),
-    );
+    if (learning !== false) {
+      window.dispatchEvent(
+        new CustomEvent(LOOKED_UP_EVENT, { detail: { ranges: ranges.map((range) => range.cloneRange()), color } }),
+      );
+    }
     showMark(ranges, color);
     logTiming(performance.now());
   }
@@ -522,7 +524,7 @@
     if (message.type === 'highlight' && Number.isInteger(message.length)) {
       // A reply that comes after a newer tap would mark the wrong text.
       if (Number.isInteger(message.tap) && message.tap < tapNumber) return;
-      highlight(message.length, message.color, message.fromRubyBase === true);
+      highlight(message.length, message.color, message.fromRubyBase === true, message.learning !== false);
     } else if (message.type === 'clear') {
       clearHighlight();
     }

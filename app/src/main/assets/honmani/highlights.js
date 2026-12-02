@@ -51,6 +51,7 @@
   });
 
   /** id -> start, from the app; null until it answers. */
+  let bookId = null;
   let sections = null;
   let sectionStarts = [];
   let items = [];
@@ -400,13 +401,15 @@
   }
 
   function start() {
+    const id = window.honmaniText.bookId();
     const content = document.querySelector(BOOK_ROOT_SELECTOR);
-    if (!isBookPage() || !content) {
-      if (!isBookPage() && root) stop();
+    if (id === null || !content) {
+      if (id === null && (root || sections)) stop(true);
       return;
     }
-    if (content === root) return;
-    stop();
+    if (content === root && id === bookId) return;
+    stop(id !== bookId);
+    bookId = id;
     root = content;
     for (let i = 0; i < COLORS; i++) CSS.highlights.set(NAMES[i], highlights[i]);
     writeStyle();
@@ -416,7 +419,7 @@
     if (sections) rebuild();
   }
 
-  function stop() {
+  function stop(clearBook = false) {
     if (mutations) mutations.disconnect();
     mutations = null;
     root = null;
@@ -425,6 +428,12 @@
     for (const highlight of highlights) highlight.clear();
     drawn = [];
     requested = false;
+    if (clearBook) {
+      bookId = null;
+      sections = null;
+      sectionStarts = [];
+      items = [];
+    }
   }
 
   function request() {
@@ -461,7 +470,7 @@
     start();
   };
   const pageObserver = new MutationObserver(() => {
-    if (!root || !root.isConnected || !isBookPage()) check();
+    if (!root || !root.isConnected || !isBookPage() || window.honmaniText.bookId() !== bookId) check();
   });
   const watchPage = () => {
     pageObserver.observe(document.documentElement, { childList: true, subtree: true });

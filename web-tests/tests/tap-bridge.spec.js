@@ -494,6 +494,18 @@ test('the highlighted word is announced to the word marks, with its colour', asy
   expect(await page.evaluate(() => window.__lookedUp)).toEqual([{ text: ['猫', 'であ'], color: '#8A5CF5' }]);
 });
 
+test('a highlight with learning: false marks the text without announcing honmani-looked-up', async ({ page }) => {
+  await page.evaluate(() => {
+    window.__lookedUp = [];
+    window.addEventListener('honmani-looked-up', (event) => window.__lookedUp.push(event.detail));
+  });
+  await tapChar(page, '#v1', '猫');
+  await reply(page, { type: 'highlight', length: 3, color: '#8A5CF5', learning: false });
+
+  expect(await highlighted(page)).toEqual(['猫', 'であ']);
+  expect(await page.evaluate(() => window.__lookedUp)).toEqual([]);
+});
+
 test('the highlight takes the app\'s accent colour', async ({ page }) => {
   await tapChar(page, '#v2', 'ど');
   await reply(page, { type: 'highlight', length: 2, color: '#8A5CF5' });

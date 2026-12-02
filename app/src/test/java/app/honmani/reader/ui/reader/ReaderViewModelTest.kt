@@ -1053,7 +1053,7 @@ class ReaderViewModelTest {
         assertEquals(listOf("東京へ行く。" to listOf(RubySpan(0, 2, "とうきょう"))), lookups)
         val panel = model.panel.value as LookupPanelState.Results
         assertEquals("東京", panel.groups.first().expression)
-        assertEquals(Highlight(panel.highlight.lookupId, 2, 3, fromRubyBase = true), panel.highlight)
+        assertEquals(Highlight(panel.highlight.lookupId, 2, 3, fromRubyBase = true, learning = true), panel.highlight)
         assertEquals("東京へ行く。", panel.tap.text)
         assertEquals(0, panel.tap.sentenceOffset)
         assertEquals(100L, panel.tap.position)
@@ -1129,5 +1129,39 @@ class ReaderViewModelTest {
         model.setFurigana(group, "")
         model.listen(group)
         assertEquals(listOf("あまみや", "あめみや"), spoken)
+    }
+
+    @Test
+    fun highlightMarksLearningOnlyForRecordedNonIgnoredWords() {
+        var ignoredKeys = emptySet<String>()
+        val model = ReaderViewModel(
+            lookup = { text, _ ->
+                if (text == "の") {
+                    val particle = entry("の", "の")
+                    LookupResult(listOf(particle.copy(term = particle.term.copy(definitionTags = "prt"))))
+                } else {
+                    LookupResult(listOf(entry("猫", "猫")))
+                }
+            },
+            compute = Dispatchers.Unconfined,
+            ignoredAmong = { ignoredKeys },
+        )
+
+        // Normal tap on a content word marks Learning immediately.
+        model.onTap(tap("猫"))
+        assertTrue(model.highlight.value!!.learning)
+
+        // Long-press selection does not record or mark Learning.
+        model.onTap(tap("猫").copy(bySelection = true))
+        assertFalse(model.highlight.value!!.learning)
+
+        // Grammar word does not record or mark Learning.
+        model.onTap(tap("の"))
+        assertFalse(model.highlight.value!!.learning)
+
+        // Already-ignored word does not mark Learning.
+        ignoredKeys = setOf(WordRepository.key("猫", "猫"))
+        model.onTap(tap("猫"))
+        assertFalse(model.highlight.value!!.learning)
     }
 }

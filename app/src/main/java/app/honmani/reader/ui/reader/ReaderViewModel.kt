@@ -384,13 +384,35 @@ class ReaderViewModel(
             // Which words are in Anki (another app's content provider) and the kanji come a moment
             // later, while the panel slides in: waiting for them made every lookup slower.
             val groups = (_panel.value as? LookupPanelState.Results)?.takeIf { it.tap == tap }?.groups ?: return@launch
+            val records = recordsMatch(tap, groups.first())
+            // Check local word marks first so the Learning accent updates right away without waiting
+            // on AnkiDroid's content provider.
+            val ignored = ignoredWords(groups)
+            val learned = learnedWords(groups, recorded = records)
+            val bestKey = WordRepository.key(groups.first().expression, groups.first().reading)
+            val learningHighlight = if (records && bestKey !in ignored && bestKey !in learned) {
+                _highlight.value?.takeIf { it.lookupId == lookupId }?.copy(learning = true)
+            } else {
+                null
+            }
+            if (learningHighlight != null) {
+                updateResults(tap) { it.copy(highlight = learningHighlight, ignored = ignored, learned = learned) }
+                _highlight.value = learningHighlight
+            }
             val inAnki = wordsInAnki(groups)
             val starred = starredWords(groups)
-            val ignored = ignoredWords(groups)
-            val learned = learnedWords(groups, recorded = recordsMatch(tap, groups.first()))
             val furigana = furiganaOf(groups)
             val kanji = kanjiOf(groups)
-            updateResults(tap) { it.copy(inAnki = inAnki, starred = starred, ignored = ignored, learned = learned, furigana = furigana, kanji = kanji) }
+            updateResults(tap) {
+                it.copy(
+                    inAnki = inAnki,
+                    starred = starred,
+                    ignored = ignored,
+                    learned = learned,
+                    furigana = furigana,
+                    kanji = kanji,
+                )
+            }
             offerReview(tap)
         }
     }
@@ -462,13 +484,32 @@ class ReaderViewModel(
             // keeps its spinner.
             updateResults(tap) { it.copy(groups = groups, highlight = highlight, inAnki = emptySet(), starred = emptySet(), ignored = emptySet(), learned = emptySet(), furigana = emptyMap(), kanji = emptyMap(), due = null) }
             _highlight.value = highlight
-            val inAnki = wordsInAnki(groups)
-            val starred = starredWords(groups)
             val ignored = ignoredWords(groups)
             val learned = learnedWords(groups, recorded = records)
+            val bestKey = WordRepository.key(groups.first().expression, groups.first().reading)
+            val learningHighlight = if (records && bestKey !in ignored && bestKey !in learned) {
+                _highlight.value?.takeIf { it.lookupId == lookupId }?.copy(learning = true)
+            } else {
+                null
+            }
+            if (learningHighlight != null) {
+                updateResults(tap) { it.copy(highlight = learningHighlight, ignored = ignored, learned = learned) }
+                _highlight.value = learningHighlight
+            }
+            val inAnki = wordsInAnki(groups)
+            val starred = starredWords(groups)
             val furigana = furiganaOf(groups)
             val kanji = kanjiOf(groups)
-            updateResults(tap) { it.copy(inAnki = inAnki, starred = starred, ignored = ignored, learned = learned, furigana = furigana, kanji = kanji) }
+            updateResults(tap) {
+                it.copy(
+                    inAnki = inAnki,
+                    starred = starred,
+                    ignored = ignored,
+                    learned = learned,
+                    furigana = furigana,
+                    kanji = kanji,
+                )
+            }
             offerReview(tap)
         }
     }
