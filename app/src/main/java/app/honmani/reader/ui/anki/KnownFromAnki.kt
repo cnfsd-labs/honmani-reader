@@ -3,8 +3,10 @@ package app.honmani.reader.ui.anki
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -19,6 +21,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
@@ -50,6 +53,8 @@ class KnownFromAnki internal constructor(
     private val access: AnkiAccess,
 ) {
     sealed interface Step {
+        data object ListingDecks : Step
+
         data class Decks(val names: List<String>) : Step
 
         data class Reading(val deck: String) : Step
@@ -62,19 +67,28 @@ class KnownFromAnki internal constructor(
 
     /** Lists AnkiDroid's decks, once AnkiDroid is ready (installed and allowed). */
     fun start() {
+        if (step != null || reading?.isActive == true) return
         access.whenReady {
-            scope.launch {
+            if (step != null || reading?.isActive == true) return@whenReady
+            step = Step.ListingDecks
+            reading = scope.launch {
                 val names = withContext(Dispatchers.IO) {
                     try {
-                        container.ankiDroid.deckNames()
+                        Result.success(container.ankiDroid.deckNames())
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
                         logWarning("Honmani.anki", "Could not list the AnkiDroid decks", e)
-                        emptyList()
+                        Result.failure(e)
                     }
                 }
-                if (names.isEmpty()) toast(context.getString(R.string.anki_known_no_decks)) else step = Step.Decks(names.sorted())
+                names.fold(
+                    onSuccess = { list ->
+                        if (list.isEmpty()) finish(context.getString(R.string.anki_known_no_decks))
+                        else step = Step.Decks(list.sorted())
+                    },
+                    onFailure = { finish(context.getString(R.string.anki_known_failed)) },
+                )
             }
         }
     }
@@ -144,20 +158,32 @@ fun rememberKnownFromAnki(): KnownFromAnki {
 fun KnownFromAnkiDialogs(state: KnownFromAnki) {
     when (val step = state.step) {
         null -> Unit
+        KnownFromAnki.Step.ListingDecks -> AlertDialog(
+            onDismissRequest = state::cancel,
+            title = { Text(stringResource(R.string.anki_known_pick_deck)) },
+            text = { CircularProgressIndicator() },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = state::cancel) { Text(stringResource(R.string.action_cancel)) } },
+        )
         is KnownFromAnki.Step.Decks -> AlertDialog(
             onDismissRequest = state::cancel,
             title = { Text(stringResource(R.string.anki_known_pick_deck)) },
             text = {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     for (name in step.names) {
-                        Text(
-                            text = name,
-                            style = MaterialTheme.typography.bodyLarge,
+                        Box(
+                            contentAlignment = Alignment.CenterStart,
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .heightIn(min = 48.dp)
                                 .clickable { state.pick(name) }
-                                .padding(vertical = 12.dp),
-                        )
+                                .padding(vertical = 8.dp),
+                        ) {
+                            Text(
+                                text = name,
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                        }
                     }
                 }
             },
@@ -177,16 +203,18 @@ fun KnownFromAnkiDialogs(state: KnownFromAnki) {
                 onDismissRequest = state::cancel,
                 title = { Text(pluralStringResource(R.plurals.anki_known_title, change.changed, change.changed)) },
                 text = {
-                    Text(
-                        stringResource(
-                            R.string.anki_known_text,
-                            step.plan.detail,
-                            step.notes,
-                            change.upgraded,
-                            change.created,
-                            step.plan.skipped,
-                        ),
-                    )
+                    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                        Text(
+                            stringResource(
+                                R.string.anki_known_text,
+                                step.plan.detail,
+                                step.notes,
+                                change.upgraded,
+                                change.created,
+                                step.plan.skipped,
+                            ),
+                        )
+                    }
                 },
                 confirmButton = {
                     TextButton(onClick = { state.confirm(step.plan) }) { Text(stringResource(R.string.anki_known_mark)) }

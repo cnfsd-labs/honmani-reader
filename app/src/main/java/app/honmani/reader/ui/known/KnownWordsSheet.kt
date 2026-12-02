@@ -22,12 +22,16 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -321,11 +325,20 @@ internal class KnownWordsFlow(
         waniKaniKanji = false
     }
 
+    var undoing by mutableStateOf(emptySet<Long>())
+        private set
+
     fun undo(batch: KnownBatchEntity) {
+        if (batch.id in undoing) return
+        undoing += batch.id
         scope.launch {
-            val undone = withContext(NonCancellable) { container.knownWords.batches.undo(batch.id) }
-            val text = context.resources.getQuantityString(R.plurals.known_undone, undone.removed + undone.restored, undone.removed + undone.restored)
-            toast(if (undone.leftAlone > 0) text + " " + context.resources.getQuantityString(R.plurals.known_left_alone, undone.leftAlone, undone.leftAlone) else text)
+            try {
+                val undone = withContext(NonCancellable) { container.knownWords.batches.undo(batch.id) }
+                val text = context.resources.getQuantityString(R.plurals.known_undone, undone.removed + undone.restored, undone.removed + undone.restored)
+                toast(if (undone.leftAlone > 0) text + " " + context.resources.getQuantityString(R.plurals.known_left_alone, undone.leftAlone, undone.leftAlone) else text)
+            } finally {
+                undoing -= batch.id
+            }
         }
     }
 
@@ -450,7 +463,11 @@ fun KnownWordsSheet(onDismiss: () -> Unit, onOpenDictionaries: (() -> Unit)? = n
                                     DateUtils.getRelativeTimeSpanString(batch.createdAt, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS),
                             )
                         },
-                        trailingContent = { TextButton(onClick = { flow.undo(batch) }) { Text(stringResource(R.string.known_undo)) } },
+                        trailingContent = {
+                            TextButton(onClick = { flow.undo(batch) }, enabled = batch.id !in flow.undoing) {
+                                Text(stringResource(R.string.known_undo))
+                            }
+                        },
                         colors = itemColors,
                     )
                 }
@@ -565,7 +582,17 @@ private fun KnownWordsDialogs(flow: KnownWordsFlow, onOpenDictionaries: (() -> U
                 // Back undoes the last answer (leaves at the first question); a stray tap outside does nothing.
                 onDismissRequest = flow::quizBack,
                 properties = DialogProperties(dismissOnClickOutside = false),
-                title = { Text(stringResource(R.string.known_quiz_title, step.answers.size + 1, questions.size)) },
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            stringResource(R.string.known_quiz_title, step.answers.size + 1, questions.size),
+                            modifier = Modifier.weight(1f),
+                        )
+                        IconButton(onClick = flow::cancel) {
+                            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.action_cancel))
+                        }
+                    }
+                },
                 text = {
                     val quizScroll = rememberScrollState()
                     LaunchedEffect(step.answers.size) { quizScroll.scrollTo(0) }
