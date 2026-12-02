@@ -189,4 +189,18 @@ class GeneratedAudiobookModelTest {
         assertEquals("3.00", GeneratedManage.raisedCapText(MakerStatus.Partial(90, 100, 1.0, 2.0)))
         assertEquals("3.00", GeneratedManage.raisedCapText(MakerStatus.Partial(0, 100, 0.0, 2.0)))
     }
+
+    @Test
+    fun reopeningRefreshesFreeBytesWithoutReFetchingVoices() {
+        free = 100L
+        val model = model()
+        model.open()
+        assertFalse(model.state.value.canStart)
+        assertEquals(1, voicesCalled)
+
+        free = Long.MAX_VALUE
+        model.open()
+        assertTrue(model.state.value.canStart)
+        assertEquals(1, voicesCalled)
+    }
 }

@@ -139,7 +139,11 @@ class GeneratedAudiobookModel(
 
     /** Opens the sheet: counts and lists the voices; does nothing again while it is loading or done. */
     fun open() {
-        if (block() != null || loadJob?.isActive == true || plan != null && _state.value.problem == null) return
+        if (block() != null || loadJob?.isActive == true) return
+        if (plan != null && _state.value.problem == null) {
+            _state.update { it.copy(freeBytes = freeBytes()) }
+            return
+        }
         val apiKey = key() ?: return
         _state.update { MakeState(loading = true, mobileData = it.mobileData) }
         capEdited = false

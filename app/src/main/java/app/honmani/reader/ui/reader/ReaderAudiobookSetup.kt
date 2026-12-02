@@ -40,6 +40,8 @@ internal class AudiobookSetup(
     val subtitlePicker: ManagedActivityResultLauncher<Array<String>, Uri?>,
     /** The book's pairing or its generated audio was added or removed. */
     val pairingChanged: () -> Unit,
+    /** Drops a picked audio file if the reader cancels before choosing subtitles. */
+    val discardPickedAudio: () -> Unit,
 )
 
 @Composable
@@ -58,7 +60,9 @@ internal fun rememberAudiobookSetup(
     val audiobookPaired = remember(current.hash, pairingVersion) { current.hash?.let { container.audiobookStore.pairing(it) } != null }
     val subtitlesUnreadable = stringResource(R.string.audiobook_subtitles_unreadable)
     // The audiobook made with a Google voice: the confirmation, and what the manage step shows of it.
-    val generatedModel = remember(current.book?.contentHash) {
+    // Re-keyed on pairingVersion (e.g. after deleting a generated audiobook) and pronunciations so
+    // the plan and started flag are fresh when the dialog reopens.
+    val generatedModel = remember(current.book?.contentHash, pairingVersion, current.pronunciations) {
         current.book?.let { book ->
             GeneratedAudiobookModel(
                 bookHash = book.contentHash,
@@ -121,7 +125,17 @@ internal fun rememberAudiobookSetup(
             }
         }
     }
-    return AudiobookSetup(audiobookPaired, generated, generatedModel, makeState, exportPicker, audioPicker, subtitlePicker) { pairingVersion++ }
+    val discardPickedAudio = {
+        val picked = pickedAudio
+        val hash = current.hash
+        pickedAudio = null
+        if (picked != null && hash != null) audio.audiobook.discard(hash, picked)
+    }
+    return AudiobookSetup(
+        audiobookPaired, generated, generatedModel, makeState, exportPicker, audioPicker, subtitlePicker,
+        pairingChanged = { pairingVersion++ },
+        discardPickedAudio = discardPickedAudio,
+    )
 }
 
 /** The audiobook's dialog (pair, play, export, remove) and the one that makes an audiobook with a Google voice. */
@@ -179,8 +193,14 @@ internal fun ReaderAudiobookDialogs(
                     }
                 }
             },
-            onDismiss = { overlays.audiobookStep = null },
-            onBack = backToMenu { overlays.audiobookStep = null },
+            onDismiss = {
+                if (step == AudiobookStep.SUBTITLES) setup.discardPickedAudio()
+                overlays.audiobookStep = null
+            },
+            onBack = backToMenu {
+                if (step == AudiobookStep.SUBTITLES) setup.discardPickedAudio()
+                overlays.audiobookStep = null
+            },
             makeBlock = generatedModel?.block(),
             onMake = {
                 overlays.audiobookStep = null
