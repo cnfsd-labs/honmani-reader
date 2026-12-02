@@ -25,6 +25,7 @@ import app.honmani.reader.data.fonts.FontCatalog
 import app.honmani.reader.data.dictionary.FailureReason
 import app.honmani.reader.data.fonts.FontState
 import app.honmani.reader.data.settings.ReaderFont
+import app.honmani.reader.data.settings.ReaderSettings
 import app.honmani.reader.ui.reader.TtuLibraryException
 import java.io.File
 import java.io.IOException
@@ -168,6 +169,9 @@ class BackupViewModel(
                 // into a failed restore.
                 try {
                     ttu.writeSettings(values)
+                    if (ReaderSettings.EINK in values) {
+                        container.appearanceSettings.setEInk(ReaderSettings.fromStorage(values).eInk)
+                    }
                     ttu.reload()
                 } catch (e: TtuLibraryException) {
                     logWarning("Honmani.backup", "Reader settings could not be restored", e)

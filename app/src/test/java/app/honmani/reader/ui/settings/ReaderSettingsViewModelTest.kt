@@ -141,4 +141,18 @@ class ReaderSettingsViewModelTest {
         viewModel.update(loaded.copy(edgeTaps = true))
         assertFalse(viewModel.edgeTapsHint.value)
     }
+
+    @Test
+    fun eInkChangesNotifyAppearanceImmediatelyOnLoadAndUpdate() = runTest {
+        val seen = mutableListOf<Boolean>()
+        val viewModel = ReaderSettingsViewModel(ttu, fonts, onEInkChanged = { seen += it })
+        viewModel.load()
+        answerRead(mapOf("honmaniEInk" to "1"))
+        val loaded = (viewModel.state.value as ReaderSettingsState.Loaded).settings
+        assertEquals(listOf(true), seen)
+
+        viewModel.update(loaded.copy(eInk = false))
+        viewModel.update(loaded.copy(eInk = false, fontSize = 30))
+        assertEquals(listOf(true, false), seen)
+    }
 }

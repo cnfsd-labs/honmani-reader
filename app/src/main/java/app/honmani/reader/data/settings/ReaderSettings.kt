@@ -141,7 +141,7 @@ data class ReaderSettings(
         private const val TINT_ONE_UNKNOWN = "honmaniTintOneUnknown"
         private const val MARK_DUE = "honmaniMarkDue"
         private const val IMMERSIVE = "honmaniImmersive"
-        private const val EINK = "honmaniEInk"
+        internal const val EINK = "honmaniEInk"
         private const val BOOK_GOTHIC = "honmaniBookGothic"
         private const val CUSTOM_CSS = "honmaniCustomCss"
         private const val VERTICAL = "vertical-rl"

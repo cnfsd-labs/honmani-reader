@@ -40,6 +40,8 @@ class ReaderSettingsViewModel(
     private val fonts: FontStore,
     /** True only the first time ever that edge taps are turned on ([app.honmani.reader.data.settings.EdgeTapsHint]). */
     private val takeEdgeTapsHint: () -> Boolean = { false },
+    /** Mirrors the reader's E-ink setting into app-wide appearance so native animations follow right away. */
+    private val onEInkChanged: (Boolean) -> Unit = {},
 ) : ViewModel() {
     private val _state = MutableStateFlow<ReaderSettingsState>(ReaderSettingsState.Loading)
     val state: StateFlow<ReaderSettingsState> = _state.asStateFlow()
@@ -96,6 +98,7 @@ class ReaderSettingsViewModel(
         viewModelScope.launch {
             _state.value = try {
                 val settings = ReaderSettings.fromStorage(ttu.readSettings())
+                onEInkChanged(settings.eInk)
                 // ttu's list may have been reset (its data cleared); this changes nothing otherwise.
                 writeFonts()
                 stored = settings.toStorage()
@@ -115,6 +118,7 @@ class ReaderSettingsViewModel(
         val differing = values.filter { (key, value) -> stored[key] != value }
         if (differing.isEmpty()) return
         ttu.writeSettings(differing)
+        if (settings.eInk != previous.eInk) onEInkChanged(settings.eInk)
         stored = values
         changed = true
     }
@@ -135,7 +139,12 @@ class ReaderSettingsViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val container = (this[APPLICATION_KEY] as HonmaniApplication).container
-                ReaderSettingsViewModel(container.ttuLibrary, container.fontStore, container.edgeTapsHint::take)
+                ReaderSettingsViewModel(
+                    container.ttuLibrary,
+                    container.fontStore,
+                    container.edgeTapsHint::take,
+                    container.appearanceSettings::setEInk,
+                )
             }
         }
     }
