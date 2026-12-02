@@ -102,7 +102,7 @@ enum class WordStatus {
             onDelete = ForeignKey.CASCADE,
         ),
     ],
-    indices = [Index(value = ["word_id", "looked_up_at"])],
+    indices = [Index(value = ["word_id", "looked_up_at"]), Index(value = ["book_id"])],
 )
 data class WordLookupEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,

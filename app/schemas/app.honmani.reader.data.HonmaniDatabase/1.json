@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "272a8b1ac8188c4fbf8cb1d6ebd117c4",
+    "identityHash": "12ea7b278477731b1181ef0c44daba90",
     "entities": [
       {
         "tableName": "dictionary",
@@ -1125,6 +1125,15 @@
             ],
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_word_lookup_word_id_looked_up_at` ON `${TABLE_NAME}` (`word_id`, `looked_up_at`)"
+          },
+          {
+            "name": "index_word_lookup_book_id",
+            "unique": false,
+            "columnNames": [
+              "book_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_word_lookup_book_id` ON `${TABLE_NAME}` (`book_id`)"
           }
         ],
         "foreignKeys": [
@@ -1808,7 +1817,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '272a8b1ac8188c4fbf8cb1d6ebd117c4')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '12ea7b278477731b1181ef0c44daba90')"
     ]
   }
 }
