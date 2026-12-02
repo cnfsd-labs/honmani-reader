@@ -38,8 +38,10 @@ import kotlinx.coroutines.launch
 class PlaybackService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var hub: PlaybackHub
-    private lateinit var session: MediaSession
-    private var shown: NowPlaying? = null
+    internal lateinit var session: MediaSession
+        private set
+    internal var shown: NowPlaying? = null
+        private set
 
     /** [onStartCommand] ran: before that the service may not stop (it must reach the front first). */
     private var started = false
@@ -92,6 +94,8 @@ class PlaybackService : Service() {
         stopping = false
         startInFront(now ?: shown ?: NowPlaying("", false))
         started = true
+        // A warm restart after finish() drops hub emissions while stopping is true; catch up the session here.
+        if (now != null && hub.controls != null && now != shown) updateSession(now)
         when (intent?.action) {
             ACTION_PLAY -> hub.controls?.play()
             ACTION_PAUSE -> hub.controls?.pause()
@@ -129,6 +133,11 @@ class PlaybackService : Service() {
 
     private fun show(now: NowPlaying) {
         if (stopping || now == shown) return
+        updateSession(now)
+        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(now))
+    }
+
+    private fun updateSession(now: NowPlaying) {
         shown = now
         session.isActive = true
         session.setMetadata(
@@ -150,7 +159,6 @@ class PlaybackService : Service() {
                 )
                 .build(),
         )
-        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(now))
     }
 
     private fun finish() {
