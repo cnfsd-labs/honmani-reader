@@ -3,6 +3,8 @@ package app.honmani.reader.ui.search
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.CircleShape
@@ -38,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -51,6 +54,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.R
 import app.honmani.reader.data.words.WordEntity
+import app.honmani.reader.lookup.FuriganaOverride
 import app.honmani.reader.lookup.LookupGroup
 
 /**
@@ -131,9 +135,16 @@ fun SearchField(
                 }
             }
             val radicalSearch = stringResource(R.string.radical_search)
-            IconButton(onClick = { picking = true }, modifier = Modifier.semantics { contentDescription = radicalSearch }) {
+            val keyboard = LocalSoftwareKeyboardController.current
+            IconButton(
+                onClick = {
+                    keyboard?.hide()
+                    picking = true
+                },
+                modifier = Modifier.semantics { contentDescription = radicalSearch },
+            ) {
                 // 部, as in 部首 (radical): no icon says it better.
-                Text("部", style = MaterialTheme.typography.titleMedium)
+                Text("部", style = MaterialTheme.typography.titleMedium, modifier = Modifier.clearAndSetSemantics {})
             }
         }
     }
@@ -256,7 +267,11 @@ fun SearchContent(
                 }
             }
             items(words, key = { "w:${it.id}" }) { word ->
-                ResultRow(word.expression, word.reading, word.gloss) { onOpenWord(word) }
+                ResultRow(
+                    word.expression,
+                    FuriganaOverride.reading(word.expression, word.reading, word.furigana),
+                    word.gloss,
+                ) { onOpenWord(word) }
             }
         }
     }
@@ -285,6 +300,7 @@ private fun Message(text: String) {
 }
 
 /** A word: written form and reading on one line, its first meanings below; [prominent] for the best match. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ResultRow(expression: String, reading: String, meaning: String, prominent: Boolean = false, onClick: () -> Unit) {
     Column(
@@ -294,8 +310,16 @@ private fun ResultRow(expression: String, reading: String, meaning: String, prom
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
-        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(expression, style = if (prominent) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            itemVerticalAlignment = Alignment.Bottom,
+        ) {
+            Text(
+                expression,
+                style = if (prominent) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleMedium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
             if (reading.isNotEmpty() && reading != expression) {
                 Text(
                     reading,

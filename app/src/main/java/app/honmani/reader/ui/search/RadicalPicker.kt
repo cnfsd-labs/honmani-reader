@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.selection.toggleable
@@ -38,6 +40,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -68,7 +71,9 @@ fun RadicalPicker(onPick: (String) -> Unit, onDismiss: () -> Unit) {
         loaded?.search(picked.map(Char::toString)) ?: RadicalMatch(emptyList(), emptySet())
     }
     PullDownSheet(onDismiss = onDismiss) {
-        Column(modifier = Modifier.fillMaxHeight().navigationBarsPadding()) {
+        BoxWithConstraints(modifier = Modifier.fillMaxHeight().navigationBarsPadding()) {
+            val resultMaxHeight = minOf(RESULT_HEIGHT, maxHeight * 0.35f)
+            Column(modifier = Modifier.fillMaxHeight()) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 24.dp, end = 8.dp)) {
                 Text(
                     stringResource(R.string.radical_search),
@@ -95,12 +100,14 @@ fun RadicalPicker(onPick: (String) -> Unit, onDismiss: () -> Unit) {
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
                 )
+                val resultGridState = rememberSaveable(picked, saver = LazyGridState.Saver) { LazyGridState() }
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(CELL),
+                    state = resultGridState,
                     overscrollEffect = null,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = RESULT_HEIGHT)
+                        .heightIn(max = resultMaxHeight)
                         .padding(horizontal = 16.dp),
                 ) {
                     items(match.kanji, key = { it }) { kanji -> KanjiCell(kanji, onClick = { onPick(kanji) }) }
@@ -145,6 +152,7 @@ fun RadicalPicker(onPick: (String) -> Unit, onDismiss: () -> Unit) {
                     }
                 }
             }
+            }
         }
     }
 }
@@ -172,6 +180,7 @@ private fun RadicalCell(glyph: String, strokes: Int, selected: Boolean, enabled:
             style = MaterialTheme.typography.titleLarge,
             color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
+            modifier = Modifier.clearAndSetSemantics {},
         )
     }
 }
@@ -187,7 +196,12 @@ private fun KanjiCell(kanji: String, onClick: () -> Unit) {
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = kanji },
     ) {
-        Text(kanji, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
+        Text(
+            kanji,
+            style = MaterialTheme.typography.headlineSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.clearAndSetSemantics {},
+        )
     }
 }
 
