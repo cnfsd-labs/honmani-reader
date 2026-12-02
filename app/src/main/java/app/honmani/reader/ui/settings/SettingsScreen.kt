@@ -120,6 +120,19 @@ fun SettingsScreen(
         if (resetToMain != firstReset) page = SettingsPage.MAIN
     }
     val back = { page = page.parent ?: SettingsPage.MAIN }
+    if (showingAnkiSettings) {
+        AnkiSettingsScreen(
+            onBack = {
+                onShowAnkiSettings(false)
+                if (page == SettingsPage.ANKI) back()
+            },
+        )
+        return
+    }
+    if (showingDictionaries) {
+        DictionariesScreen(onBack = { onShowDictionaries(false) })
+        return
+    }
     when (page) {
         SettingsPage.ABOUT -> {
             AboutScreen(version, onBack = back)
@@ -142,14 +155,6 @@ fun SettingsScreen(
             return
         }
         else -> Unit
-    }
-    if (showingAnkiSettings) {
-        AnkiSettingsScreen(onBack = { onShowAnkiSettings(false) })
-        return
-    }
-    if (showingDictionaries) {
-        DictionariesScreen(onBack = { onShowDictionaries(false) })
-        return
     }
     // Back from a group returns to the list; from the list it is the caller's.
     BackHandler(enabled = page != SettingsPage.MAIN, onBack = back)

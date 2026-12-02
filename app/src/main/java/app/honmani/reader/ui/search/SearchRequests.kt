@@ -16,6 +16,8 @@ class SearchRequests {
 
     private val ankiSettings = Channel<Unit>(Channel.CONFLATED)
 
+    private val dictionaries = Channel<Unit>(Channel.CONFLATED)
+
     private val books = Channel<Long>(Channel.CONFLATED)
 
     private val progress = Channel<Unit>(Channel.CONFLATED)
@@ -26,6 +28,9 @@ class SearchRequests {
 
     /** "Open card settings" in the dialog about the reader's own note type (here or in the lookup window). */
     val ankiSettingsReceived: Flow<Unit> = ankiSettings.receiveAsFlow()
+
+    /** "Open dictionaries" from the lookup window when no dictionaries are installed. */
+    val dictionariesReceived: Flow<Unit> = dictionaries.receiveAsFlow()
 
     /** The home-screen widget's "Continue reading": the book (its id) to open in the reader. */
     val bookReceived: Flow<Long> = books.receiveAsFlow()
@@ -39,6 +44,7 @@ class SearchRequests {
             ACTION_SEARCH -> requests.trySend(Unit)
             ACTION_REVIEW -> reviews.trySend(Unit)
             ACTION_ANKI_SETTINGS -> ankiSettings.trySend(Unit)
+            ACTION_DICTIONARIES -> dictionaries.trySend(Unit)
             ACTION_PROGRESS -> progress.trySend(Unit)
             ACTION_OPEN_BOOK -> {
                 // Reopened from the recent apps: the book was opened already.
@@ -55,6 +61,7 @@ class SearchRequests {
         const val ACTION_SEARCH = "app.honmani.reader.action.SEARCH"
         const val ACTION_REVIEW = "app.honmani.reader.action.REVIEW"
         const val ACTION_ANKI_SETTINGS = "app.honmani.reader.action.ANKI_SETTINGS"
+        const val ACTION_DICTIONARIES = "app.honmani.reader.action.DICTIONARIES"
         const val ACTION_PROGRESS = "app.honmani.reader.action.PROGRESS"
         const val ACTION_OPEN_BOOK = "app.honmani.reader.action.OPEN_BOOK"
         const val EXTRA_BOOK_ID = "app.honmani.reader.extra.BOOK_ID"

@@ -9,12 +9,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -75,6 +75,7 @@ import app.honmani.reader.ui.reader.TapLookup
 fun LookupScreen(
     initialText: String,
     onDone: () -> Unit,
+    onOpenDictionaries: () -> Unit = onDone,
     /** A peek at a word: the lookup is not recorded, as in a dictionary search. */
     preview: Boolean = false,
     viewModel: ReaderViewModel = viewModel(factory = if (preview) ReaderViewModel.SearchFactory else ReaderViewModel.Factory),
@@ -101,7 +102,7 @@ fun LookupScreen(
     LaunchedEffect(Unit) {
         if (initialText.isNotEmpty()) {
             if (start < 0) lookUp(initialText, 0)
-        } else {
+        } else if (start < 0) {
             focus.requestFocus()
         }
     }
@@ -185,7 +186,7 @@ fun LookupScreen(
                     onRemove = if (preview) viewModel::removeWord else null,
                     onShorterMatch = { viewModel.changeMatch(longer = false) },
                     onLongerMatch = { viewModel.changeMatch(longer = true) },
-                    onOpenDictionaries = onDone,
+                    onOpenDictionaries = onOpenDictionaries,
                     availableHeight = maxHeight,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
@@ -212,7 +213,7 @@ private fun TextCharacters(text: String, selected: Int, onTap: (Int) -> Unit) {
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(CHARACTER_TOUCH_SIZE)
+                    .defaultMinSize(minWidth = CHARACTER_TOUCH_SIZE, minHeight = CHARACTER_TOUCH_SIZE)
                     .clickable(role = Role.Button) { onTap(at) }
                     .semantics { contentDescription = "$character, $description" }
                     .padding((CHARACTER_TOUCH_SIZE - CHARACTER_SIZE) / 2)

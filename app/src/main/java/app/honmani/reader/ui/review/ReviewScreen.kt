@@ -150,6 +150,8 @@ fun ReviewScreen(
     onClose: () -> Unit,
     /** Opens the book (by its library id) a card's sentence came from, at the sentence's place (ttu's character count) if known. */
     onOpenBook: (bookId: Long, position: Long?) -> Unit,
+    /** Opens Settings → Dictionaries from the lookup panel when no dictionaries are installed. */
+    onOpenDictionaries: () -> Unit = {},
     /** The book read last, offered when the session is done; null: only Close. */
     continueBook: ReadNext.Continue? = null,
     viewModel: ReviewViewModel = viewModel(factory = ReviewViewModel.Factory),
@@ -341,7 +343,10 @@ fun ReviewScreen(
                 state = shown,
                 availableHeight = maxHeight,
                 onClose = panelModel::dismiss,
-                onOpenDictionaries = panelModel::dismiss,
+                onOpenDictionaries = {
+                    panelModel.dismiss()
+                    onOpenDictionaries()
+                },
                 onAddToAnki = { group -> anki.whenReady { panelModel.addToAnki(group) } },
                 showAnki = ankiEnabled,
                 onSetStarred = panelModel::setStarred,

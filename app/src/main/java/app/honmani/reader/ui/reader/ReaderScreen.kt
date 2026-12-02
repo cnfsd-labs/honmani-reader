@@ -368,6 +368,8 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
     LaunchedEffect(container) {
         container.searchRequests.received.collect {
             if (!atLibrary) viewModel.closeBook()
+            overlays.readerSettings = false
+            overlays.reviewShown = false
             tab = HomeTab.WORDS
             focusSearch = true
         }
@@ -379,6 +381,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
                 viewModel.closeBook()
                 withTimeoutOrNull(5_000) { snapshotFlow { atLibrary }.first { it } }
             }
+            overlays.readerSettings = false
             overlays.reviewShown = false
             tab = HomeTab.LIBRARY
             library.open(id)
@@ -388,6 +391,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
     LaunchedEffect(container) {
         container.searchRequests.reviewReceived.collect {
             if (!atLibrary) viewModel.closeBook()
+            overlays.readerSettings = false
             tab = HomeTab.WORDS
             overlays.reviewShown = true
         }
@@ -396,6 +400,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
     LaunchedEffect(container) {
         container.searchRequests.progressReceived.collect {
             if (!atLibrary) viewModel.closeBook()
+            overlays.readerSettings = false
             overlays.reviewShown = false
             tab = HomeTab.PROGRESS
         }
@@ -404,9 +409,22 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
     LaunchedEffect(container) {
         container.searchRequests.ankiSettingsReceived.collect {
             if (!atLibrary) viewModel.closeBook()
+            overlays.readerSettings = false
             overlays.reviewShown = false
+            overlays.dictionariesShown = false
             tab = HomeTab.SETTINGS
             overlays.ankiSettingsShown = true
+        }
+    }
+    // "Open dictionaries" from the lookup window when no dictionaries are installed.
+    LaunchedEffect(container) {
+        container.searchRequests.dictionariesReceived.collect {
+            if (!atLibrary) viewModel.closeBook()
+            overlays.readerSettings = false
+            overlays.reviewShown = false
+            overlays.ankiSettingsShown = false
+            tab = HomeTab.SETTINGS
+            overlays.dictionariesShown = true
         }
     }
     // Words due, for the badge on the Words tab, and the new words a session would start.
@@ -889,6 +907,12 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
             ReviewScreen(
                 continueBook = ReadNext.of(libraryState) as? ReadNext.Continue,
                 onClose = { overlays.reviewShown = false },
+                onOpenDictionaries = {
+                    overlays.reviewShown = false
+                    overlays.ankiSettingsShown = false
+                    tab = HomeTab.SETTINGS
+                    overlays.dictionariesShown = true
+                },
                 onOpenBook = { id, position ->
                     // Back from the book returns to Words and its review card.
                     overlays.reviewShown = false

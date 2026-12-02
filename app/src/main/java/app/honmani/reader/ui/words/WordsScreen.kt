@@ -480,7 +480,10 @@ fun WordsScreen(
                 state = state,
                 availableHeight = maxHeight,
                 onClose = searchPanel::dismiss,
-                onOpenDictionaries = searchPanel::dismiss,
+                onOpenDictionaries = {
+                    searchPanel.dismiss()
+                    onOpenDictionaries()
+                },
                 onAddToAnki = { group -> anki.whenReady { searchPanel.addToAnki(group) } },
                 showAnki = ankiEnabled,
                 onSetStarred = searchPanel::setStarred,

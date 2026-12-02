@@ -46,7 +46,15 @@ class LookupActivity : ComponentActivity(), AnkiProblemHost {
             val animations by appearance.animations.collectAsStateWithLifecycle()
             HonmaniTheme(accent = accent, customHue = customHue, eInk = eInk, animations = animations) {
                 CompositionLocalProvider(LocalExampleSentences provides container.exampleSentences) {
-                    LookupScreen(initialText = text, onDone = ::finish, preview = isPreview(intent))
+                    LookupScreen(
+                        initialText = text,
+                        onDone = ::finish,
+                        onOpenDictionaries = {
+                            startActivity(Intent(this, MainActivity::class.java).setAction(SearchRequests.ACTION_DICTIONARIES))
+                            finish()
+                        },
+                        preview = isPreview(intent),
+                    )
                     AnkiProblemDialog(this, onOpenCardSettings = {
                         startActivity(Intent(this, MainActivity::class.java).setAction(SearchRequests.ACTION_ANKI_SETTINGS))
                         finish()
