@@ -66,64 +66,66 @@ fun CustomNoteTypeDialog(noteTypes: List<AnkiNoteTypeInfo>, settings: AnkiSettin
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.custom_note_type)) },
         text = {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                Text(stringResource(R.string.custom_note_type_intro), style = MaterialTheme.typography.bodySmall)
-                if (noteTypes.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.custom_note_type_none_found),
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(top = 12.dp),
-                    )
-                } else {
-                    Choice(
-                        label = stringResource(R.string.custom_note_type_pick),
-                        current = selected?.name ?: stringResource(R.string.custom_note_type_none_chosen),
-                        description = stringResource(
-                            R.string.custom_field_row,
-                            stringResource(R.string.custom_note_type_pick),
-                            selected?.name ?: stringResource(R.string.custom_note_type_none_chosen),
-                        ),
-                        options = noteTypes.map { it.name },
-                        onSelect = { index -> selectedId = noteTypes[index].id },
-                    )
-                }
-                if (selected != null) {
-                    guess?.preset?.let {
+            Column {
+                Column(modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                    Text(stringResource(R.string.custom_note_type_intro), style = MaterialTheme.typography.bodySmall)
+                    if (noteTypes.isEmpty()) {
                         Text(
-                            text = stringResource(R.string.custom_note_type_looks_like, it.label),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(top = 8.dp),
-                        )
-                    }
-                    Text(
-                        text = stringResource(R.string.custom_note_type_fields),
-                        style = MaterialTheme.typography.titleSmall,
-                        modifier = Modifier.padding(top = 12.dp),
-                    )
-                    val emptyLabel = stringResource(R.string.custom_source_empty)
-                    val sources = CardSource.entries
-                    for (field in selected.fields) {
-                        val current = edits[field]?.let { stringResource(it.label()) } ?: emptyLabel
-                        Choice(
-                            label = field,
-                            current = current,
-                            description = stringResource(R.string.custom_field_row, field, current),
-                            options = listOf(emptyLabel) + sources.map { stringResource(it.label()) },
-                            onSelect = { index ->
-                                if (index == 0) edits.remove(field) else edits[field] = sources[index - 1]
-                            },
-                        )
-                    }
-                    if (!hasWord) {
-                        Text(
-                            text = stringResource(R.string.custom_note_type_needs_word),
-                            style = MaterialTheme.typography.bodyMedium,
+                            text = stringResource(R.string.custom_note_type_none_found),
                             color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodyMedium,
                             modifier = Modifier.padding(top = 12.dp),
                         )
+                    } else {
+                        Choice(
+                            label = stringResource(R.string.custom_note_type_pick),
+                            current = selected?.name ?: stringResource(R.string.custom_note_type_none_chosen),
+                            description = stringResource(
+                                R.string.custom_field_row,
+                                stringResource(R.string.custom_note_type_pick),
+                                selected?.name ?: stringResource(R.string.custom_note_type_none_chosen),
+                            ),
+                            options = noteTypes.map { it.name },
+                            onSelect = { index -> selectedId = noteTypes[index].id },
+                        )
                     }
+                    if (selected != null) {
+                        guess?.preset?.let {
+                            Text(
+                                text = stringResource(R.string.custom_note_type_looks_like, it.label),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(top = 8.dp),
+                            )
+                        }
+                        Text(
+                            text = stringResource(R.string.custom_note_type_fields),
+                            style = MaterialTheme.typography.titleSmall,
+                            modifier = Modifier.padding(top = 12.dp),
+                        )
+                        val emptyLabel = stringResource(R.string.custom_source_empty)
+                        val sources = CardSource.entries
+                        for (field in selected.fields) {
+                            val current = edits[field]?.let { stringResource(it.label()) } ?: emptyLabel
+                            Choice(
+                                label = field,
+                                current = current,
+                                description = stringResource(R.string.custom_field_row, field, current),
+                                options = listOf(emptyLabel) + sources.map { stringResource(it.label()) },
+                                onSelect = { index ->
+                                    if (index == 0) edits.remove(field) else edits[field] = sources[index - 1]
+                                },
+                            )
+                        }
+                    }
+                }
+                if (selected != null && !hasWord) {
+                    Text(
+                        text = stringResource(R.string.custom_note_type_needs_word),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(top = 12.dp),
+                    )
                 }
             }
         },

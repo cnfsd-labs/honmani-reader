@@ -103,6 +103,12 @@ class VoiceSamplePlayer(
         release()
         playing = false
     }
+
+    /** Stops playback and clears any previous error (e.g. when switching voices). */
+    fun reset() {
+        stop()
+        error = null
+    }
 }
 
 /** A [VoiceSamplePlayer] that stops when the screen or dialog leaves the composition. */

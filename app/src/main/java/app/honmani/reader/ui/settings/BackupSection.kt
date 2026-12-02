@@ -1,11 +1,14 @@
 package app.honmani.reader.ui.settings
 
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -81,7 +84,11 @@ fun BackupSection(viewModel: BackupViewModel = viewModel(factory = BackupViewMod
         AlertDialog(
             onDismissRequest = { choosing = false },
             title = { Text(stringResource(R.string.backup_title)) },
-            text = { Text(stringResource(R.string.backup_message)) },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    Text(stringResource(R.string.backup_message))
+                }
+            },
             confirmButton = {
                 TextButton(onClick = {
                     choosing = false
@@ -128,7 +135,13 @@ private fun FolderBackupRow() {
     var backingUp by remember { mutableStateOf(false) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         // Right away, so the folder has a copy before the next automatic backup is due.
-        if (uri != null && folderBackup.choose(uri.toString())) container.saveAutoBackup(force = true)
+        if (uri != null) {
+            if (folderBackup.choose(uri.toString())) {
+                container.saveAutoBackup(force = true)
+            } else {
+                Toast.makeText(context, R.string.settings_watched_failed, Toast.LENGTH_LONG).show()
+            }
+        }
     }
     val on = state != FolderBackupState.Off
     ListItem(
@@ -196,7 +209,13 @@ private fun SyncFolderRow() {
     val state by syncFolder.state.collectAsStateWithLifecycle()
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         // Right away, so the folder has the file before the app next goes to the background.
-        if (uri != null && syncFolder.choose(uri.toString())) container.syncWithFolder()
+        if (uri != null) {
+            if (syncFolder.choose(uri.toString())) {
+                container.syncWithFolder()
+            } else {
+                Toast.makeText(context, R.string.settings_watched_failed, Toast.LENGTH_LONG).show()
+            }
+        }
     }
     val on = state != SyncFolderState.Off
     ListItem(
@@ -290,14 +309,16 @@ fun BackupStateDialog(
                 )
             },
             text = {
-                when (current) {
-                    BackupState.Saved -> Text(stringResource(R.string.backup_saved))
-                    is BackupState.Restored -> RestoredText(current.summary)
-                    BackupState.NotABackup -> Text(stringResource(R.string.backup_not_a_backup))
-                    is BackupState.Failed -> Text(
-                        stringResource(if (current.noSpace) R.string.backup_failed_no_space else R.string.backup_failed),
-                    )
-                    else -> Text(stringResource(R.string.backup_failed))
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    when (current) {
+                        BackupState.Saved -> Text(stringResource(R.string.backup_saved))
+                        is BackupState.Restored -> RestoredText(current.summary)
+                        BackupState.NotABackup -> Text(stringResource(R.string.backup_not_a_backup))
+                        is BackupState.Failed -> Text(
+                            stringResource(if (current.noSpace) R.string.backup_failed_no_space else R.string.backup_failed),
+                        )
+                        else -> Text(stringResource(R.string.backup_failed))
+                    }
                 }
             },
             confirmButton = {
@@ -328,14 +349,16 @@ fun AutoBackupOffer(viewModel: BackupViewModel = viewModel(factory = BackupViewM
     val state by viewModel.state.collectAsStateWithLifecycle()
     // Its own restore's progress and result only: Settings shows those of its own.
     var restoring by rememberSaveable { mutableStateOf(false) }
-    offer?.let { found ->
+    if (!restoring) offer?.let { found ->
         val date = remember(found) { DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(found.madeAt)) }
         AlertDialog(
             onDismissRequest = {},
             title = { Text(stringResource(R.string.auto_backup_offer_title)) },
             text = {
-                val device = found.deviceName
-                Text(if (device.isNullOrBlank()) stringResource(R.string.auto_backup_offer, date) else stringResource(R.string.auto_backup_offer_device, date, device))
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    val device = found.deviceName
+                    Text(if (device.isNullOrBlank()) stringResource(R.string.auto_backup_offer, date) else stringResource(R.string.auto_backup_offer_device, date, device))
+                }
             },
             confirmButton = {
                 TextButton(onClick = {
@@ -389,7 +412,10 @@ private fun RestoreConfirmDialog(state: BackupState.Confirm, onConfirm: (BackupS
                     }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.toggleable(withCatalogs, role = Role.Checkbox) { withCatalogs = it },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .toggleable(withCatalogs, role = Role.Checkbox) { withCatalogs = it },
                     ) {
                         Checkbox(checked = withCatalogs, onCheckedChange = null)
                         Text(

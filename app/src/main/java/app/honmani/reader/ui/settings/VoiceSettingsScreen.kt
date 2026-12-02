@@ -119,6 +119,7 @@ private fun VoiceSettingsContent() {
     val keyCheck = remember { GoogleKeyCheck(settings, scope) }
     val check = keyCheck.state
     val sample = rememberVoiceSamplePlayer()
+    LaunchedEffect(audio) { sample.reset() }
 
     LaunchedEffect(audio, hasKey) {
         if (audio == CardAudio.GOOGLE && hasKey && keyCheck.state == null) keyCheck.check()

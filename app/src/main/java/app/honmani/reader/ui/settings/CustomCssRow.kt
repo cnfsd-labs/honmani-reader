@@ -3,7 +3,10 @@ package app.honmani.reader.ui.settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -52,7 +55,7 @@ private fun CustomCssDialog(css: String, onDismiss: () -> Unit, onSave: (String)
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.reader_settings_custom_css)) },
         text = {
-            Column {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 Text(stringResource(R.string.reader_settings_custom_css_help), style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(
                     value = draft,
@@ -70,6 +73,7 @@ private fun CustomCssDialog(css: String, onDismiss: () -> Unit, onSave: (String)
                             },
                         )
                     },
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         },
