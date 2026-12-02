@@ -3,6 +3,7 @@ package app.honmani.reader.ui.reader
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -78,7 +79,8 @@ fun PronunciationsSheet(
     PullDownSheet(onDismiss = onDismiss, properties = menuReturnSheetProperties(onBack)) {
         MenuReturnBack(onBack)
         Box(modifier = Modifier.navigationBarsPadding()) {
-            LazyColumn(modifier = Modifier.padding(bottom = 48.dp), overscrollEffect = null) {
+            val uniqueSuggestions = remember(suggestions) { suggestions.distinct() }
+            LazyColumn(contentPadding = PaddingValues(bottom = 48.dp), overscrollEffect = null) {
                 item {
                     ListItem(
                         headlineContent = { Text(stringResource(R.string.pronunciation_title), style = MaterialTheme.typography.titleMedium) },
@@ -116,7 +118,7 @@ fun PronunciationsSheet(
                         },
                     )
                 }
-                if (suggestions.isNotEmpty()) {
+                if (uniqueSuggestions.isNotEmpty()) {
                     item {
                         HorizontalDivider()
                         Text(
@@ -125,7 +127,7 @@ fun PronunciationsSheet(
                             modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp),
                         )
                     }
-                    items(suggestions, key = { it.first }) { (text, reading) ->
+                    items(uniqueSuggestions, key = { "suggest:${it.first}:${it.second}" }) { (text, reading) ->
                         ListItem(
                             headlineContent = { Text("$text → $reading", maxLines = 2, overflow = TextOverflow.Ellipsis) },
                             trailingContent = {

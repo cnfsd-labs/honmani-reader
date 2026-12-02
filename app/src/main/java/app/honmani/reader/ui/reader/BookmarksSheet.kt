@@ -3,6 +3,7 @@ package app.honmani.reader.ui.reader
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -79,10 +80,10 @@ fun BookmarksSheet(
                     stringResource(R.string.bookmark_list_empty),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(16.dp),
+                    modifier = Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 64.dp),
                 )
             } else {
-                LazyColumn(modifier = Modifier.padding(bottom = 48.dp), overscrollEffect = null) {
+                LazyColumn(contentPadding = PaddingValues(bottom = 48.dp), overscrollEffect = null) {
                     items(bookmarks, key = { it.id }) { bookmark ->
                         ListItem(
                             headlineContent = { Text(bookmark.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },

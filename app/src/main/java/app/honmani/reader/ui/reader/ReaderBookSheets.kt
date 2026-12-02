@@ -118,7 +118,9 @@ internal fun ReaderBookSheets(
     if (overlays.pronunciationsShown && !atLibrary) {
         val hash = current.hash
         val corrected by produceState(emptyList<Pair<String, String>>(), overlays.pronunciationsShown) {
-            value = container.wordRepository.withCorrectedFurigana().mapNotNull { PronunciationRules.fromFurigana(it.expression, it.furigana) }
+            value = container.wordRepository.withCorrectedFurigana()
+                .mapNotNull { PronunciationRules.fromFurigana(it.expression, it.furigana) }
+                .distinct()
         }
         PronunciationsSheet(
             items = current.pronunciations,

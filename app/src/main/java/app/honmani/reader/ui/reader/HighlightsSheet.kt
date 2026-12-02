@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -74,10 +75,10 @@ fun HighlightsSheet(
                     stringResource(R.string.highlight_list_empty),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(16.dp),
+                    modifier = Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 64.dp),
                 )
             } else {
-                LazyColumn(modifier = Modifier.padding(bottom = 48.dp), overscrollEffect = null) {
+                LazyColumn(contentPadding = PaddingValues(bottom = 48.dp), overscrollEffect = null) {
                     item(key = "share-all") {
                         Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.End) {
                             TextButton(onClick = { onShare(highlights) }) {
