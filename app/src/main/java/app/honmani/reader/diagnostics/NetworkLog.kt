@@ -3,6 +3,9 @@ package app.honmani.reader.diagnostics
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /** What a network request was for. */
 enum class NetworkPurpose {
@@ -98,6 +101,10 @@ data class NetworkEntry(
  */
 class NetworkLog(private val limit: Int = MAX_ENTRIES, private val now: () -> Long = System::currentTimeMillis) {
     private val entries = ArrayDeque<NetworkEntry>()
+    private val _flow = MutableStateFlow<List<NetworkEntry>>(emptyList())
+
+    /** Live list of requests, newest first. */
+    val flow: StateFlow<List<NetworkEntry>> = _flow.asStateFlow()
 
     /** A request that was answered with HTTP [status]. */
     fun answered(purpose: NetworkPurpose, url: String, status: Int, bytes: Long? = null) =
@@ -111,6 +118,7 @@ class NetworkLog(private val limit: Int = MAX_ENTRIES, private val now: () -> Lo
     private fun add(purpose: NetworkPurpose, url: String, result: String, bytes: Long?) {
         entries.addFirst(NetworkEntry(now(), purpose, hostOf(url), result, bytes?.takeIf { it >= 0 }))
         while (entries.size > limit) entries.removeLast()
+        _flow.value = entries.toList()
     }
 
     /** The requests, newest first. */
@@ -118,7 +126,10 @@ class NetworkLog(private val limit: Int = MAX_ENTRIES, private val now: () -> Lo
     fun entries(): List<NetworkEntry> = entries.toList()
 
     @Synchronized
-    fun clear() = entries.clear()
+    fun clear() {
+        entries.clear()
+        _flow.value = emptyList()
+    }
 
     companion object {
         const val MAX_ENTRIES = 200

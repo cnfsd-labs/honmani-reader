@@ -13,9 +13,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -23,7 +20,7 @@ import androidx.compose.ui.unit.dp
 import android.text.format.DateUtils
 import android.text.format.Formatter
 import app.honmani.reader.R
-import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.honmani.reader.diagnostics.NetworkEntry
 import app.honmani.reader.diagnostics.NetworkLog
 import app.honmani.reader.diagnostics.NetworkOutcome
@@ -70,11 +67,7 @@ private fun NetworkEntry.readableResult(): String {
 fun NetworkActivityScreen(onBack: () -> Unit, log: NetworkLog = NetworkLog.shared) {
     BackHandler(onBack = onBack)
     val context = LocalContext.current
-    var entries by remember { mutableStateOf(log.entries()) }
-    LifecycleResumeEffect(log) {
-        entries = log.entries()
-        onPauseOrDispose {}
-    }
+    val entries by log.flow.collectAsStateWithLifecycle()
     Scaffold(
         topBar = {
             HonmaniTopAppBar(
@@ -82,10 +75,7 @@ fun NetworkActivityScreen(onBack: () -> Unit, log: NetworkLog = NetworkLog.share
                 onBack = onBack,
                 actions = {
                     TextButton(
-                        onClick = {
-                            log.clear()
-                            entries = log.entries()
-                        },
+                        onClick = log::clear,
                         enabled = entries.isNotEmpty(),
                     ) { Text(stringResource(R.string.network_activity_clear)) }
                 },

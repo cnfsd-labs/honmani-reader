@@ -79,8 +79,10 @@ class NetworkLogTest {
     @Test
     fun clearEmptiesTheList() {
         log.answered(NetworkPurpose.DICTIONARY, "https://a.example/", 200)
+        assertEquals(listOf("a.example"), log.flow.value.map { it.host })
         log.clear()
 
         assertTrue(log.entries().isEmpty())
+        assertTrue(log.flow.value.isEmpty())
     }
 }

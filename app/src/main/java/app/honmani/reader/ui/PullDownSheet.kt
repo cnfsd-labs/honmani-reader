@@ -157,7 +157,7 @@ private fun pullDownConnection(
 
 private const val MAX_HEIGHT_FRACTION = 0.92f
 
-/** Room for Material 3's default DragHandle (22dp vertical padding + 4dp bar) above the sheet content. */
+/** Room for Material 3's default DragHandle (22dp padding above and below + 4dp bar) above the sheet content. */
 private val HANDLE_HEIGHT = 48.dp
 
 /** How far a pull down closes the sheet (or a fling at ten times that per second). */
