@@ -143,7 +143,7 @@ fun ReaderMenuSheet(
                 modifier = Modifier.clickable(role = Role.Button, onClick = onReadAloud),
             )
             ListItem(
-                leadingContent = { Icon(painterResource(R.drawable.ic_listen), contentDescription = null) },
+                leadingContent = { Icon(painterResource(R.drawable.ic_pronunciations), contentDescription = null) },
                 headlineContent = { Text(stringResource(R.string.reader_menu_pronunciations)) },
                 supportingContent = {
                     Text(

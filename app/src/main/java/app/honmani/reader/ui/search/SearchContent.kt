@@ -199,7 +199,11 @@ fun SearchContent(
             return@LazyColumn
         }
         if (query.isBlank()) {
-            if (history.isNotEmpty()) {
+            if (history.isEmpty()) {
+                item(key = "hint") {
+                    Message(stringResource(R.string.search_empty_hint))
+                }
+            } else {
                 item(key = "history") {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 16.dp, end = 8.dp)) {
                         SectionTitle(stringResource(R.string.search_history), Modifier.weight(1f))

@@ -536,7 +536,7 @@ fun LookupPanel(
                                 )
                             }
                             if (onEditLookup != null) {
-                                TextButton(onClick = { onEditLookup(state.tap.text) }, modifier = Modifier.padding(start = 8.dp)) {
+                                TextButton(onClick = { onEditLookup(editLookupText(state.tap.text)) }, modifier = Modifier.padding(start = 8.dp)) {
                                     Text(stringResource(R.string.lookup_edit))
                                 }
                             }
@@ -589,6 +589,22 @@ private val PUNCTUATION_TYPES = setOf(
     Character.CONNECTOR_PUNCTUATION, Character.DASH_PUNCTUATION, Character.START_PUNCTUATION, Character.END_PUNCTUATION,
     Character.INITIAL_QUOTE_PUNCTUATION, Character.FINAL_QUOTE_PUNCTUATION, Character.OTHER_PUNCTUATION,
 ).map { it.toInt() }.toSet()
+
+/**
+ * Trims a tap's 20-character slice for "Edit and look up" before the first sentence or clause
+ * boundary, line break, space, or bracket so trailing text does not fill the field (mid-word
+ * punctuation such as ・ stays intact).
+ */
+internal fun editLookupText(text: String): String {
+    val trimmed = text.trim()
+    for (i in 1 until trimmed.length) {
+        val ch = trimmed[i]
+        if (ch.isWhitespace() || ch in EDIT_LOOKUP_STOPS) return trimmed.substring(0, i)
+    }
+    return trimmed
+}
+
+private const val EDIT_LOOKUP_STOPS = "。、！？!?.,;:；：…‥「」『』（）()【】《》〈〉〔〕［］[]{}”“‘’\""
 
 /** The header row: the height of its buttons, for the thumb at the bottom of a tall phone. */
 private val HEADER_HEIGHT = 48.dp

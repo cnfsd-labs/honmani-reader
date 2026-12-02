@@ -138,7 +138,7 @@
     <string name="about_ttu_libraries">Libraries in the reader</string>
     <string name="about_ttu_libraries_details">Svelte, RxJS, zip.js and others · MIT, Apache 2.0, BSD and ISC licences</string>
     <string name="about_android_libraries">Android libraries</string>
-    <string name="about_android_libraries_details">Kotlin, AndroidX, Jetpack Compose, Glance, Room, WorkManager, kotlinx · Apache License 2.0</string>
+    <string name="about_android_libraries_details">Kotlin, AndroidX, Jetpack Compose, Glance, Room, WorkManager, kotlinx, Material Icons · Apache License 2.0</string>
     <string name="about_unihan">Unihan database</string>
     <string name="about_unihan_details">JIS X 0213 kanji for Aozora Bunko texts · Unicode 18.0.0 · Unicode License v3 · © Unicode, Inc.</string>
     <string name="about_downloads">Downloaded content</string>
@@ -1126,6 +1126,7 @@
     <string name="action_more_options">More options</string>
     <string name="words_search_hint">Search saved words</string>
     <string name="search_hint">Search dictionaries</string>
+    <string name="search_empty_hint">Type Japanese, romaji or English, or tap 部 to find a kanji by its parts.</string>
     <string name="radical_search">Search by radical</string>
     <string name="radical_reset">Reset</string>
     <string name="radical_hint">Pick the parts of a kanji to find it. Radicals that lead nowhere are dimmed.</string>

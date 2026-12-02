@@ -32,4 +32,16 @@ class NothingFoundTextTest {
         assertTrue(showsNothingFound(tap, highlightBar = false))
         assertTrue(showsNothingFound(tap, highlightBar = true))
     }
+
+    @Test
+    fun editLookupTextCutsAtSentenceAndClauseBoundaries() {
+        assertEquals("未知語", editLookupText("未知語。次の文が始まる"))
+        assertEquals("未知語", editLookupText("未知語、それから"))
+        assertEquals("未知語", editLookupText("未知語」と言った"))
+        assertEquals("未知語", editLookupText("未知語\n次の段落"))
+        assertEquals("未知語", editLookupText("  未知語 次の語  "))
+        assertEquals("ハリー・ポッター", editLookupText("ハリー・ポッター。次"))
+        assertEquals("「未知語", editLookupText("「未知語」と言った"))
+        assertEquals("漢字だけ続く長い言葉そのまま", editLookupText("漢字だけ続く長い言葉そのまま"))
+    }
 }
