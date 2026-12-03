@@ -9,7 +9,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -576,7 +575,6 @@ private fun LibraryContent(
                 // tabs so the buttons stay readable (solid background on E-ink).
                 val fade = MaterialTheme.colorScheme.background
                 val eInk = LocalEInk.current
-                val toolbarResize = motionSpatial<androidx.compose.ui.unit.IntSize>()
                 Column(
                     modifier = Modifier
                         .then(
@@ -591,8 +589,7 @@ private fun LibraryContent(
                                     ),
                                 )
                             },
-                        )
-                        .then(if (motion) Modifier.animateContentSize(toolbarResize) else Modifier),
+                        ),
                 ) {
                     // Kept for the exit animation when it goes (a book finished, or searching).
                     val lastContinue = remember { arrayOfNulls<LibraryBook>(1) }
@@ -614,25 +611,40 @@ private fun LibraryContent(
                     }
                     // Only once there is a folder: without one the library looks as it always did.
                     // Closed, the chosen folder still shows as one small chip: a filter is never invisible.
+                    // Animate only this row (never the whole bottom bar) so the toolbar stays anchored below.
                     val foldersShown = uiState.totalBooks > 0 && uiState.folders.isNotEmpty() && !uiState.showHidden && !selecting
-                    if (foldersShown && uiState.foldersOpen) {
-                        FolderBar(
-                            folders = uiState.folders,
-                            chosen = uiState.folderId,
-                            allCount = uiState.totalBooks - uiState.hiddenCount,
-                            onChoose = onSelectFolder,
-                            onRename = { renamingFolder = it },
-                            onDelete = { deletingFolder = it },
-                            onNew = { creatingFolder = true },
-                        )
-                    } else if (foldersShown) {
-                        uiState.folders.firstOrNull { it.id == uiState.folderId }?.let { folder ->
-                            ActiveFolderChip(
-                                name = folder.name,
-                                onClear = { onSelectFolder(null) },
-                                onRename = { renamingFolder = folder },
-                                onDelete = { deletingFolder = folder },
+                    val activeFolder = uiState.folders.firstOrNull { it.id == uiState.folderId }
+                    val folderRowVisible = foldersShown && (uiState.foldersOpen || activeFolder != null)
+                    val lastFolderBarOpen = remember { BooleanArray(1) }
+                    val lastActiveFolder = remember { arrayOfNulls<LibraryFolder>(1) }
+                    if (folderRowVisible) {
+                        lastFolderBarOpen[0] = uiState.foldersOpen
+                        lastActiveFolder[0] = activeFolder
+                    }
+                    AnimatedVisibility(
+                        visible = folderRowVisible,
+                        enter = if (motion) fadeIn(motionEffects()) + expandVertically(motionSpatial()) else EnterTransition.None,
+                        exit = if (motion) fadeOut(motionEffects()) + shrinkVertically(motionSpatial()) else ExitTransition.None,
+                    ) {
+                        if (lastFolderBarOpen[0]) {
+                            FolderBar(
+                                folders = uiState.folders,
+                                chosen = uiState.folderId,
+                                allCount = uiState.totalBooks - uiState.hiddenCount,
+                                onChoose = onSelectFolder,
+                                onRename = { renamingFolder = it },
+                                onDelete = { deletingFolder = it },
+                                onNew = { creatingFolder = true },
                             )
+                        } else {
+                            lastActiveFolder[0]?.let { folder ->
+                                ActiveFolderChip(
+                                    name = folder.name,
+                                    onClear = { onSelectFolder(null) },
+                                    onRename = { renamingFolder = folder },
+                                    onDelete = { deletingFolder = folder },
+                                )
+                            }
                         }
                     }
                     if (selecting) {
