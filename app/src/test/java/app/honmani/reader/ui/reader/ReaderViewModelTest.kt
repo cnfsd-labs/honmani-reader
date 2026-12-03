@@ -1234,4 +1234,23 @@ class ReaderViewModelTest {
         assertTrue(catKey in root.inAnki)
         assertTrue(catKey in root.starred)
     }
+
+    @Test
+    fun multiWordSelectionAppendsLaterWordsRankedLower() = runTest {
+        val model = ReaderViewModel(
+            lookup = { text, _ ->
+                when {
+                    text.startsWith("今度") -> LookupResult(listOf(entry("今度", "今度")))
+                    text.startsWith("学校") -> LookupResult(listOf(entry("学校", "学校")))
+                    else -> LookupResult(emptyList())
+                }
+            },
+            compute = Dispatchers.Unconfined,
+        )
+        model.onTap(tap("今度学校").copy(bySelection = true))
+        val results = model.panel.value as LookupPanelState.Results
+        assertEquals(listOf("今度", "学校"), results.groups.map { it.expression })
+        assertEquals(2, results.highlight.length)
+        assertEquals(2, results.longestMatch)
+    }
 }

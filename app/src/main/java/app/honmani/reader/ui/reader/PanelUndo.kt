@@ -29,7 +29,7 @@ fun PanelUndo(viewModel: ReaderViewModel, hostState: SnackbarHostState) {
                     resources.getString(R.string.panel_review_next_in_days, change.expression, change.undo.nextInDays)
                 }
             }
-            val result = hostState.showSnackbar(message, resources.getString(R.string.action_undo), duration = SnackbarDuration.Long)
+            val result = hostState.showSnackbar(message, resources.getString(R.string.action_undo), duration = SnackbarDuration.Short)
             if (result == SnackbarResult.ActionPerformed) viewModel.undo(change)
         }
     }

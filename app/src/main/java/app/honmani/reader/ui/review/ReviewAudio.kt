@@ -5,9 +5,14 @@ import app.honmani.reader.anki.VoiceProblem
 import app.honmani.reader.anki.WordAudio
 import java.io.File
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 /** What the speaker buttons of a review card play. Each call returns why it couldn't, or null once the sound plays. */
 interface ReviewAudio {
+    /** True while audio playback is currently running. */
+    val playing: StateFlow<Boolean> get() = NO_PLAYING
+
     /** Says a word (its reading); [phoneOnly]: with the phone's own voice, not the one chosen for cards. */
     suspend fun word(text: String, phoneOnly: Boolean = false): VoiceProblem?
 
@@ -27,6 +32,8 @@ class WordAudioReview(
     /** The recording of the sentence cut from the book's paired audiobook; null if there is none. */
     private val clip: suspend (bookId: Long?, bookTitle: String?, sentence: String) -> File? = { _, _, _ -> null },
 ) : ReviewAudio {
+    override val playing: StateFlow<Boolean> get() = audio.playingFlow
+
     override suspend fun word(text: String, phoneOnly: Boolean): VoiceProblem? =
         guarded("word") { audio.play(text, phoneOnly) }
 
@@ -74,3 +81,5 @@ class WordAudioReview(
         const val TAG = "ReviewAudio"
     }
 }
+
+private val NO_PLAYING: StateFlow<Boolean> = MutableStateFlow(false)

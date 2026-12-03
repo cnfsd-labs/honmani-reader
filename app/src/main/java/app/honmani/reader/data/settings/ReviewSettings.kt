@@ -53,6 +53,11 @@ class ReviewSettings(private val preferences: SharedPreferences) {
     /** A tap on a word due for review offers Forgot / Got it in the lookup panel. */
     val reviewInPanel: StateFlow<Boolean> = _reviewInPanel.asStateFlow()
 
+    private val _swipeBeforeReveal = MutableStateFlow(preferences.getBoolean(KEY_SWIPE_BEFORE_REVEAL, false))
+
+    /** Allows swiping Forgot / Got it on the front of a review card without revealing the answer first. */
+    val swipeBeforeReveal: StateFlow<Boolean> = _swipeBeforeReveal.asStateFlow()
+
     fun setNewPerDay(value: Int) {
         _newPerDay.value = value.coerceIn(0, MAX_NEW_PER_DAY)
         preferences.edit().putInt(KEY_NEW_PER_DAY, _newPerDay.value).apply()
@@ -93,6 +98,11 @@ class ReviewSettings(private val preferences: SharedPreferences) {
         preferences.edit().putBoolean(KEY_REVIEW_IN_PANEL, value).apply()
     }
 
+    fun setSwipeBeforeReveal(value: Boolean) {
+        _swipeBeforeReveal.value = value
+        preferences.edit().putBoolean(KEY_SWIPE_BEFORE_REVEAL, value).apply()
+    }
+
     /** Reads the stored values again (a backup was restored). */
     fun reload() {
         _newPerDay.value = storedNewPerDay()
@@ -103,6 +113,7 @@ class ReviewSettings(private val preferences: SharedPreferences) {
         _autoPlayContent.value = storedAutoPlayContent()
         _knownAfterDays.value = storedKnownAfter()
         _reviewInPanel.value = preferences.getBoolean(KEY_REVIEW_IN_PANEL, true)
+        _swipeBeforeReveal.value = preferences.getBoolean(KEY_SWIPE_BEFORE_REVEAL, false)
     }
 
     private fun storedAutoPlay() = ReviewAutoPlay.entries.firstOrNull { it.name == preferences.getString(KEY_AUTO_PLAY, null) }
@@ -128,6 +139,7 @@ class ReviewSettings(private val preferences: SharedPreferences) {
         const val KEY_AUTO_PLAY_CONTENT = "review_auto_play_content"
         const val KEY_KNOWN_AFTER = "review_known_after_days"
         const val KEY_REVIEW_IN_PANEL = "review_in_panel"
+        const val KEY_SWIPE_BEFORE_REVEAL = "review_swipe_before_reveal"
         const val DEFAULT_NEW_PER_DAY = 10
         const val MAX_NEW_PER_DAY = 200
         val NEW_PER_DAY_CHOICES = listOf(0, 5, 10, 20, 30, 50)

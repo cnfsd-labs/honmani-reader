@@ -92,12 +92,13 @@ class AudiobookStoreTest {
     }
 
     @Test
-    fun theSpeedIsKeptAndOnlyKnownSpeedsComeBack() {
+    fun theSpeedIsKeptWithinRangeAndSnapped() {
         val store = store()
         assertEquals(1f, store.rate(), 0f)
-        store.saveRate(1.25f)
-        assertEquals(1.25f, store().rate(), 0f)
+        store.saveRate(1.15f)
+        assertEquals(1.15f, store().rate(), 0f)
         store.saveRate(3.3f)
-        assertEquals(1f, store().rate(), 0f)
+        assertEquals(2f, store().rate(), 0f)
+        assertEquals(1f, app.honmani.reader.data.settings.ReadAloudSettings.parseRate(3.3f), 0f)
     }
 }

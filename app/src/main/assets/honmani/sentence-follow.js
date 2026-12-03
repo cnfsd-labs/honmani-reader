@@ -145,9 +145,11 @@
   function clear() {
     // The view went with the passage: that is where the reader is now, not the first character of
     // the page (a resize right after, such as the read aloud bar going away, keeps it on screen).
-    if (marked && !detachedNow && markedRange) {
-      document.dispatchEvent(new CustomEvent(FOLLOW_END, { detail: markedRange }));
-    }
+    // Even when detached or without a mark, notify keep-position.js so it locks the current page
+    // before the bar closing resizes the WebView.
+    document.dispatchEvent(
+      new CustomEvent(FOLLOW_END, { detail: marked && !detachedNow && markedRange ? markedRange : null }),
+    );
     marked = false;
     markedRange = null;
     detachedNow = false;

@@ -37,4 +37,18 @@ class ReadAloudSettingsTest {
         settings.reload()
         assertFalse(settings.keepPlaying.value)
     }
+
+    @Test
+    fun rateSnapsToFivePercentStepsWithinBoundsAndPersists() {
+        val settings = ReadAloudSettings(preferences())
+        settings.setRate(1.14f)
+        assertEquals(1.15f, settings.rate.value, 0.0001f)
+        assertEquals(1.15f, ReadAloudSettings(preferences()).rate.value, 0.0001f)
+
+        settings.setRate(3.0f)
+        assertEquals(ReadAloudSettings.MAX_RATE, settings.rate.value, 0.0001f)
+        settings.setRate(0.1f)
+        assertEquals(ReadAloudSettings.MIN_RATE, settings.rate.value, 0.0001f)
+        assertEquals(1f, ReadAloudSettings.parseRate(Float.NaN), 0f)
+    }
 }

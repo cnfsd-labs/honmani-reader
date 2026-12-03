@@ -566,4 +566,14 @@ class ReviewViewModelTest {
 
         assertEquals(listOf("word:ねこ", "word:ねこ"), played(2))
     }
+
+    @Test
+    fun swipeBeforeRevealDefaultsOffAndFollowsSettings() {
+        val model = started()
+        assertFalse(model.state.value.swipeBeforeReveal)
+
+        settings.setSwipeBeforeReveal(true)
+        waitFor(model) { it.swipeBeforeReveal }
+        assertTrue(model.state.value.swipeBeforeReveal)
+    }
 }

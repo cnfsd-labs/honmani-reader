@@ -982,6 +982,31 @@ test.describe('long press (own selection)', () => {
     expect(lookups[0].selection).toBeUndefined();
   });
 
+  test('a drag can shrink inside a segmented multi-kanji word or pick a single kanji', async ({ page }) => {
+    await page.evaluate(() => {
+      const p = document.createElement('p');
+      p.id = 'compound';
+      p.textContent = '今度学校に行く';
+      document.querySelector('#horizontal').prepend(p);
+      p.scrollIntoView({ block: 'center' });
+    });
+    // Hold on 今: initial hold marks the whole segmented word (e.g. 今度学校 or 今度).
+    const { cdp, x, y } = await touchDown(page, '#compound', '今');
+    await page.waitForTimeout(600);
+    expect(await marked(page)).toBe(true);
+    // Drag onto 度: narrows/sets selection to 今度.
+    const second = await charCenter(page, '#compound', '度');
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: second.x, y: second.y }] });
+    expect(await markedText(page)).toBe('今度');
+    // Drag back onto 今: shrinks down to the single kanji 今.
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y }] });
+    expect(await markedText(page)).toBe('今');
+    await touchUp(cdp);
+    const lookups = await messages(page);
+    expect(lookups.length).toBe(1);
+    expect(lookups[0]).toMatchObject({ type: 'lookup', selection: true, text: '今' });
+  });
+
   test('a long press on punctuation or off the text looks nothing up', async ({ page }) => {
     const { cdp } = await touchDown(page, '#v2', '。');
     await page.waitForTimeout(600);
@@ -1211,6 +1236,29 @@ test.describe('pictures (zoom viewer)', () => {
     await addPictures(page);
     const { x, y } = await center(page, '#cover svg');
     await page.mouse.click(x, y);
+    await expect.poll(async () => (await messages(page)).length).toBe(1);
+    expect((await messages(page))[0].type).toBe('image');
+  });
+
+  test('pinching out on an SVG cover page opens the zoom viewer', async ({ page }) => {
+    await addPictures(page);
+    const { x, y } = await center(page, '#cover svg');
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [
+        { x: x - 20, y, id: 0 },
+        { x: x + 20, y, id: 1 },
+      ],
+    });
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [
+        { x: x - 70, y, id: 0 },
+        { x: x + 70, y, id: 1 },
+      ],
+    });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await expect.poll(async () => (await messages(page)).length).toBe(1);
     expect((await messages(page))[0].type).toBe('image');
   });

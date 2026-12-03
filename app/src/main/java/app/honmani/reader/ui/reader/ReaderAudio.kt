@@ -35,7 +35,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -50,7 +49,6 @@ import app.honmani.reader.ui.theme.LocalMotionEnabled
 import app.honmani.reader.ui.theme.motionEffects
 import app.honmani.reader.ui.theme.motionSpatial
 import app.honmani.reader.ui.theme.motionSpatialFast
-import app.honmani.reader.data.settings.ReadAloudSettings
 import app.honmani.reader.data.stats.ReadingTracker
 import app.honmani.reader.readaloud.AudiobookPhase
 import app.honmani.reader.readaloud.AudiobookProblem
@@ -227,8 +225,9 @@ internal fun BoxScope.ReaderAudioBars(
             onPlayPause = audio.readAloud::togglePlay,
             onPrevious = audio.readAloud::previous,
             onNext = audio.readAloud::next,
-            onSpeed = { audio.readAloud.setRate(ReadAloudSettings.nextRate(audio.readAloudState.rate)) },
+            onRateChange = audio.readAloud::setRate,
             onClose = audio.readAloud::close,
+            onMainBarHeightPx = { if (readAloudBarShown) onBarHeight(with(density) { it.toDp() }) },
             message = when {
                 audio.readAloudState.phase == ReadAloudPhase.PROBLEM && problem != null ->
                     stringResource(R.string.read_aloud_problem, stringResource(problem.label()))
@@ -237,7 +236,6 @@ internal fun BoxScope.ReaderAudioBars(
             },
             messageAction = if (audio.readAloudState.phase == ReadAloudPhase.PROBLEM) stringResource(R.string.read_aloud_voice_settings) else null,
             onMessageAction = { openVoiceSettings(context) },
-            modifier = Modifier.onSizeChanged { if (readAloudBarShown) onBarHeight(with(density) { it.height.toDp() }) },
         )
     }
     // The audiobook's bar goes the same way: Back closes it, the book stays.
@@ -257,8 +255,9 @@ internal fun BoxScope.ReaderAudioBars(
             onPlayPause = audio.audiobook.controller::togglePlay,
             onPrevious = audio.audiobook.controller::previous,
             onNext = audio.audiobook.controller::next,
-            onSpeed = { audio.audiobook.controller.setRate(ReadAloudSettings.nextRate(audio.audiobookState.rate)) },
+            onRateChange = audio.audiobook.controller::setRate,
             onClose = audio.audiobook::close,
+            onMainBarHeightPx = { if (audiobookBarShown) onBarHeight(with(density) { it.toDp() }) },
             controlsEnabled = audiobookPhase != AudiobookPhase.LOADING && audiobookPhase != AudiobookPhase.PROBLEM,
             message = when {
                 audiobookPhase == AudiobookPhase.PROBLEM && problem != null ->
@@ -276,7 +275,6 @@ internal fun BoxScope.ReaderAudioBars(
             previousDescription = stringResource(R.string.audiobook_previous),
             nextDescription = stringResource(R.string.audiobook_next),
             closeDescription = stringResource(R.string.audiobook_close),
-            modifier = Modifier.onSizeChanged { if (audiobookBarShown) onBarHeight(with(density) { it.height.toDp() }) },
         )
     }
     // Over the bar, not in it: the book keeps its size when the button comes and goes. Above

@@ -333,7 +333,7 @@ class ReaderViewModel(
             tapStarted = tapped to start
             // Deinflection and matching take up to ~20 ms on older phones: not on the main thread,
             // where the reader draws.
-            val (tap, result) = try {
+            val (tap, result, prefixLongest) = try {
                 withContext(compute) { lookUpTap(tapped) }
             } catch (e: CancellationException) {
                 throw e
@@ -382,7 +382,7 @@ class ReaderViewModel(
                         tap = tap,
                         groups = groups,
                         highlight = Highlight(lookupId, result.matchedLength, tap.tapNumber, tap.fromRubyBase),
-                        longestMatch = result.entries.maxOf { it.source.length },
+                        longestMatch = prefixLongest,
                     )
                 }
             })
@@ -431,13 +431,87 @@ class ReaderViewModel(
     /**
      * The lookup of [tap]: from the start of its ruby base when a word there covers the whole base
      * with the base's furigana (東京 for a tap on 京 under とうきょう), else from the tapped character.
+     * For a multi-word drag selection (`bySelection`), entries for later words in the selected span
+     * are appended after the starting word's results (ranked lower). Returns the resolved tap,
+     * combined result, and the longest prefix match length from the start of the tap.
      */
-    private suspend fun lookUpTap(tap: TapLookup): Pair<TapLookup, LookupResult> {
+    private suspend fun lookUpTap(tap: TapLookup): Triple<TapLookup, LookupResult, Int> {
         tap.fromRubyBase()?.let { base ->
             val result = lookup(base.text, base.ruby)
-            if (base.foundWholeRubyBase(result)) return base to result
+            if (base.foundWholeRubyBase(result)) {
+                return Triple(base, result, result.entries.maxOfOrNull { it.source.length } ?: 0)
+            }
         }
-        return tap to lookup(tap.text, tap.ruby)
+        val first = lookup(tap.text, tap.ruby)
+        val prefixLongest = first.entries.maxOfOrNull { it.source.length } ?: 0
+        if (!tap.bySelection || first.entries.isEmpty() || first.matchedLength >= tap.text.length) {
+            return Triple(tap, first, prefixLongest)
+        }
+        return Triple(tap, withRemainderMatches(tap.text, tap.ruby, first), prefixLongest)
+    }
+
+    /**
+     * Appends dictionary matches for the part of a drag selection after the initial prefix match
+     * (e.g. 今度学校 → 今度 first, 学校 ranked lower below it), skipping duplicates and keeping
+     * the starting word's ranking intact.
+     */
+    private suspend fun withRemainderMatches(
+        text: String,
+        ruby: List<RubySpan>,
+        first: LookupResult,
+    ): LookupResult {
+        val entries = first.entries.toMutableList()
+        val meta = first.meta.toMutableMap()
+        val seenWords = entries.mapTo(HashSet()) { it.term.expression to it.term.reading }
+        var offset = first.matchedLength
+        var segments = 0
+        while (offset < text.length && segments < MAX_SELECTION_SEGMENTS) {
+            val cp = text.codePointAt(offset)
+            if (Character.isWhitespace(cp) || isPunctuationOrSymbol(cp)) {
+                offset += Character.charCount(cp)
+                continue
+            }
+            val rest = text.substring(offset)
+            val restRuby = ruby.mapNotNull { span ->
+                val s = span.start - offset
+                val e = span.end - offset
+                if (s >= 0 && e <= rest.length && e > s) RubySpan(s, e, span.reading) else null
+            }
+            val more = lookup(rest, restRuby)
+            if (more.entries.isEmpty()) {
+                offset += Character.charCount(cp)
+                continue
+            }
+            val addedWords = HashSet<Pair<String, String>>()
+            for (entry in more.entries) {
+                val word = entry.term.expression to entry.term.reading
+                if (word !in seenWords) {
+                    entries += entry
+                    addedWords += word
+                }
+            }
+            seenWords += addedWords
+            meta.putAll(more.meta)
+            offset += more.matchedLength.coerceAtLeast(Character.charCount(cp))
+            segments++
+        }
+        return first.copy(entries = entries, meta = meta)
+    }
+
+    private fun isPunctuationOrSymbol(cp: Int): Boolean = when (Character.getType(cp)) {
+        Character.CONNECTOR_PUNCTUATION.toInt(),
+        Character.DASH_PUNCTUATION.toInt(),
+        Character.START_PUNCTUATION.toInt(),
+        Character.END_PUNCTUATION.toInt(),
+        Character.INITIAL_QUOTE_PUNCTUATION.toInt(),
+        Character.FINAL_QUOTE_PUNCTUATION.toInt(),
+        Character.OTHER_PUNCTUATION.toInt(),
+        Character.MATH_SYMBOL.toInt(),
+        Character.CURRENCY_SYMBOL.toInt(),
+        Character.MODIFIER_SYMBOL.toInt(),
+        Character.OTHER_SYMBOL.toInt(),
+        -> true
+        else -> false
     }
 
     /**
@@ -1232,6 +1306,9 @@ class ReaderViewModel(
     }
 
     companion object {
+        /** Extra words looked up after the first match in a multi-word drag selection. */
+        private const val MAX_SELECTION_SEGMENTS = 3
+
         val Factory = factory(LookupOrigin.READER)
 
         /** For the dictionary search in Words: saves words only when asked. */

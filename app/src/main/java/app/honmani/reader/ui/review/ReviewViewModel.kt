@@ -56,6 +56,9 @@ data class ReviewCardUi(
         get() = FuriganaOverride.reading(expression, reading, furigana)
 }
 
+/** Which review speaker button is currently speaking or loading speech. */
+enum class ReviewSpeaking { NONE, WORD, SENTENCE }
+
 data class ReviewUiState(
     val loading: Boolean = true,
     val card: ReviewCardUi? = null,
@@ -70,6 +73,10 @@ data class ReviewUiState(
     val showSentence: Boolean = true,
     /** Settings: the card shows the speaker buttons. */
     val speakers: Boolean = true,
+    /** Settings: allow swiping Forgot / Got it on the front of a card without revealing it first. */
+    val swipeBeforeReveal: Boolean = false,
+    /** Which audio clip is currently speaking in review, so the active button can offer Stop. */
+    val speaking: ReviewSpeaking = ReviewSpeaking.NONE,
     /** The "swipe to answer" line shows under a revealed card ([ReviewSwipeHint]). */
     val swipeHint: Boolean = false,
 )
@@ -133,13 +140,27 @@ class ReviewViewModel(
     init {
         // The buttons follow the settings at once, so coming back from Settings agrees with the auto-play gate.
         viewModelScope.launch {
-            combine(settings.showSentence, settings.speakers) { sentence, speakers -> sentence to speakers }
-                .collect { (sentence, speakers) -> _state.update { it.copy(showSentence = sentence, speakers = speakers) } }
+            combine(settings.showSentence, settings.speakers, settings.swipeBeforeReveal) { sentence, speakers, swipeBefore ->
+                Triple(sentence, speakers, swipeBefore)
+            }.collect { (sentence, speakers, swipeBefore) ->
+                _state.update { it.copy(showSentence = sentence, speakers = speakers, swipeBeforeReveal = swipeBefore) }
+            }
+        }
+        viewModelScope.launch {
+            audio.playing.collect { isPlaying ->
+                if (!isPlaying && audioJob?.isActive != true) {
+                    _state.update { if (it.speaking == ReviewSpeaking.NONE) it else it.copy(speaking = ReviewSpeaking.NONE) }
+                }
+            }
         }
     }
 
-    private fun initialState() =
-        ReviewUiState(showSentence = settings.showSentence.value, speakers = settings.speakers.value, swipeHint = swipeHint?.shown == true)
+    private fun initialState() = ReviewUiState(
+        showSentence = settings.showSentence.value,
+        speakers = settings.speakers.value,
+        swipeBeforeReveal = settings.swipeBeforeReveal.value,
+        swipeHint = swipeHint?.shown == true,
+    )
 
     /** Builds a fresh queue. */
     fun start() {
@@ -224,23 +245,39 @@ class ReviewViewModel(
     // One job at a time: a recording that is still being made never plays over the next card.
     private var audioJob: Job? = null
 
-    /** The word's speaker button: says the reading as corrected by the reader's furigana. */
+    /** The word's speaker button: says the reading as corrected by the reader's furigana (or stops if already speaking it). */
     fun speakWord() {
+        if (_state.value.speaking == ReviewSpeaking.WORD) {
+            stopAudio("button")
+            return
+        }
         val card = _state.value.card ?: return
         val text = card.shownReading.ifBlank { card.expression }
-        playing { audio.word(text) }
+        playing(ReviewSpeaking.WORD) { audio.word(text) }
     }
 
-    /** The sentence's speaker button (only shown when the card shows a sentence). */
+    /** The sentence's speaker button (only shown when the card shows a sentence; stops if already speaking it). */
     fun speakSentence() {
+        if (_state.value.speaking == ReviewSpeaking.SENTENCE) {
+            stopAudio("button")
+            return
+        }
         val state = _state.value
         val sentence = state.card?.sentence?.takeIf { state.showSentence } ?: return
-        playing { audio.sentence(sentence.text, sentence.bookId, sentence.bookTitle) }
+        playing(ReviewSpeaking.SENTENCE) { audio.sentence(sentence.text, sentence.bookId, sentence.bookTitle) }
     }
 
-    private fun playing(play: suspend () -> VoiceProblem?) {
-        beginSound()
-        audioJob = viewModelScope.launch { play()?.let { _voiceProblems.send(it) } }
+    private fun playing(kind: ReviewSpeaking, play: suspend () -> VoiceProblem?) {
+        beginSound(kind)
+        audioJob = viewModelScope.launch {
+            val problem = play()
+            if (problem != null) {
+                _state.update { it.copy(speaking = ReviewSpeaking.NONE) }
+                _voiceProblems.send(problem)
+            } else if (!audio.playing.value) {
+                _state.update { it.copy(speaking = ReviewSpeaking.NONE) }
+            }
+        }
     }
 
     // Whether review has started a sound since it last stopped one. The player is shared with the lookup panel, so
@@ -248,9 +285,10 @@ class ReviewViewModel(
     private var reviewSound = false
 
     /** A new review sound replaces the one review made before, even while that is still being recorded. */
-    private fun beginSound() {
+    private fun beginSound(kind: ReviewSpeaking) {
         stopOwnAudio("replaced")
         reviewSound = true
+        _state.update { it.copy(speaking = kind) }
     }
 
     /** Ends review's own sound, if any; the panel's sound is left alone. */
@@ -259,6 +297,7 @@ class ReviewViewModel(
         audioJob = null
         if (reviewSound) audio.stopOwn(reason)
         reviewSound = false
+        _state.update { if (it.speaking == ReviewSpeaking.NONE) it else it.copy(speaking = ReviewSpeaking.NONE) }
     }
 
     private enum class AutoTrigger { SHOW, REVEAL }
@@ -286,11 +325,16 @@ class ReviewViewModel(
         val text = card.shownReading.ifBlank { card.expression }
         // A card with no sentence on show still has its word to say.
         val sayWord = settings.autoPlayContent.value == ReviewAutoPlayContent.WORD || sentence == null
-        beginSound()
+        beginSound(if (sayWord) ReviewSpeaking.WORD else ReviewSpeaking.SENTENCE)
         // A failed auto-play only goes to the log; the reader didn't ask for it.
         audioJob = viewModelScope.launch {
             val problem = if (sayWord) audio.word(text, phoneOnly = true) else audio.sentence(sentence!!.text, sentence.bookId, sentence.bookTitle)
-            problem?.let { Log.w(AUDIO_TAG, "auto-play failed: $it") }
+            if (problem != null) {
+                Log.w(AUDIO_TAG, "auto-play failed: $problem")
+                _state.update { it.copy(speaking = ReviewSpeaking.NONE) }
+            } else if (!audio.playing.value) {
+                _state.update { it.copy(speaking = ReviewSpeaking.NONE) }
+            }
         }
     }
 
@@ -300,6 +344,7 @@ class ReviewViewModel(
         audioJob = null
         reviewSound = false
         audio.stop(reason)
+        _state.update { if (it.speaking == ReviewSpeaking.NONE) it else it.copy(speaking = ReviewSpeaking.NONE) }
     }
 
     override fun onCleared() = stopAudio("cleared")

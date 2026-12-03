@@ -32,7 +32,6 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
@@ -79,6 +78,7 @@ import app.honmani.reader.data.settings.ReaderSettings
 import app.honmani.reader.ui.review.ReadNext
 import app.honmani.reader.ui.review.ReviewScreen
 import app.honmani.reader.ui.HomeTab
+import app.honmani.reader.ui.SwipeableSnackbarHost
 import app.honmani.reader.ui.anki.rememberAnkiAccess
 import app.honmani.reader.ui.anki.rememberAnkiEnabled
 import app.honmani.reader.ui.anki.showAnkiResult
@@ -940,7 +940,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
             // On top of everything; closing it reloads the reader if anything changed.
             ReaderSettingsScreen(onClose = { overlays.readerSettings = false; if (overlays.openedFromMenu) viewModel.openMenu() })
         }
-        SnackbarHost(
+        SwipeableSnackbarHost(
             jumpSnackbar,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -948,7 +948,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
         )
         // Above the home screen's navigation bar.
         if (atLibrary) {
-            SnackbarHost(sessionSnackbar, modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 80.dp))
+            SwipeableSnackbarHost(sessionSnackbar, modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 80.dp))
         }
     }
 }

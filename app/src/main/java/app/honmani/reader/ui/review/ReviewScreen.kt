@@ -35,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.style.TextDecoration
+import app.honmani.reader.ui.SwipeableSnackbarHost
 import app.honmani.reader.widget.HonmaniWidget
 import app.honmani.reader.ui.theme.CollectHaptics
 import app.honmani.reader.ui.theme.Haptic
@@ -90,7 +91,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
@@ -252,8 +252,8 @@ fun ReviewScreen(
 
     val answer: (Boolean, Float) -> Unit = { gotIt, from ->
         val shown = state.card
-        if (motionOn && shown != null && state.revealed) {
-            leaving = Leaving(shown, state.showSentence, cardKey(state), gotIt, from)
+        if (motionOn && shown != null && (state.revealed || state.swipeBeforeReveal)) {
+            leaving = Leaving(shown, state.revealed, state.showSentence, cardKey(state), gotIt, from)
         }
         if (from != 0f) viewModel.swiped()
         if (gotIt) viewModel.gotIt(swiped = from != 0f) else viewModel.forgot(swiped = from != 0f)
@@ -289,6 +289,7 @@ fun ReviewScreen(
                         if (state.speakers && card != null) {
                             Speakers(
                                 withSentence = state.showSentence && card.sentence != null,
+                                speaking = state.speaking,
                                 onWord = viewModel::speakWord,
                                 onSentence = viewModel::speakSentence,
                             )
@@ -303,7 +304,7 @@ fun ReviewScreen(
                     }
                 }
             },
-            snackbarHost = { SnackbarHost(snackbar) },
+            snackbarHost = { SwipeableSnackbarHost(snackbar) },
         ) { padding ->
             Column(
                 modifier = Modifier
@@ -325,6 +326,7 @@ fun ReviewScreen(
                                     card = card,
                                     revealed = state.revealed,
                                     showSentence = state.showSentence,
+                                    swipeBeforeReveal = state.swipeBeforeReveal,
                                     entering = entering,
                                     onReveal = viewModel::reveal,
                                     onAnswer = answer,
@@ -344,7 +346,7 @@ fun ReviewScreen(
                         key(gone) {
                             CardFace(
                                 card = gone.card,
-                                revealed = true,
+                                revealed = gone.revealed,
                                 showSentence = gone.showSentence,
                                 leave = gone,
                                 onLeft = { if (leaving === gone) leaving = null },
@@ -551,6 +553,8 @@ private fun CardFace(
     /** Graded: got it (right) or forgot (left), and how far the card had been dragged. */
     onAnswer: (gotIt: Boolean, from: Float) -> Unit,
     modifier: Modifier = Modifier,
+    /** Allow swiping Forgot / Got it from the front before revealing. */
+    swipeBeforeReveal: Boolean = false,
     /** Comes in with a small scale and fade (the card after an answered one). */
     entering: Boolean = false,
     /** Not a live card but the one that was just answered, leaving in the direction of its answer. */
@@ -562,7 +566,7 @@ private fun CardFace(
     val scope = rememberCoroutineScope()
     val haptics = rememberHaptics()
     val swipeThreshold = remember(card.wordId) { HapticThreshold() }
-    val revealedNow by rememberUpdatedState(revealed)
+    val canSwipeNow by rememberUpdatedState(revealed || swipeBeforeReveal)
     val answerNow by rememberUpdatedState(onAnswer)
     val settle = motionSpring<Float>(Spring.DampingRatioLowBouncy, Spring.StiffnessMedium)
     val settleNow by rememberUpdatedState(settle)
@@ -747,8 +751,8 @@ private fun CardFace(
                                 val moved = offset.value
                                 scope.launch {
                                     when {
-                                        revealedNow && moved <= -distance -> answerNow(false, moved)
-                                        revealedNow && moved >= distance -> answerNow(true, moved)
+                                        canSwipeNow && moved <= -distance -> answerNow(false, moved)
+                                        canSwipeNow && moved >= distance -> answerNow(true, moved)
                                         else -> offset.animateTo(0f, settleNow)
                                     }
                                 }
@@ -759,7 +763,7 @@ private fun CardFace(
                             },
                             onHorizontalDrag = { change, amount ->
                                 change.consume()
-                                if (revealedNow) {
+                                if (canSwipeNow) {
                                     val next = (offset.value + amount).coerceIn(-distance * 1.4f, distance * 1.4f)
                                     swipeThreshold.update(abs(next) >= distance)?.let(haptics::perform)
                                     scope.launch { offset.snapTo(next) }
@@ -773,7 +777,7 @@ private fun CardFace(
                             role = Role.Button
                             onClick(label = showLabel) { onReveal(); true }
                         }
-                        if (revealed) {
+                        if (revealed || swipeBeforeReveal) {
                             customActions = listOf(
                                 CustomAccessibilityAction(forgotLabel) { answerNow(false, 0f); true },
                                 CustomAccessibilityAction(gotItLabel) { answerNow(true, 0f); true },
@@ -809,15 +813,32 @@ private fun marked(sentence: ReviewSentence): AnnotatedString {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Speakers(withSentence: Boolean, onWord: () -> Unit, onSentence: () -> Unit) {
+private fun Speakers(
+    withSentence: Boolean,
+    speaking: ReviewSpeaking,
+    onWord: () -> Unit,
+    onSentence: () -> Unit,
+) {
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
         modifier = Modifier
             .fillMaxWidth()
             .padding(bottom = 8.dp),
     ) {
-        SpeakerButton(R.string.review_speaker_word, R.string.review_speak_word, onWord)
-        if (withSentence) SpeakerButton(R.string.review_speaker_sentence, R.string.review_speak_sentence, onSentence)
+        SpeakerButton(
+            label = R.string.review_speaker_word,
+            description = R.string.review_speak_word,
+            playing = speaking == ReviewSpeaking.WORD,
+            onClick = onWord,
+        )
+        if (withSentence) {
+            SpeakerButton(
+                label = R.string.review_speaker_sentence,
+                description = R.string.review_speak_sentence,
+                playing = speaking == ReviewSpeaking.SENTENCE,
+                onClick = onSentence,
+            )
+        }
     }
 }
 
@@ -825,13 +846,34 @@ private fun Speakers(withSentence: Boolean, onWord: () -> Unit, onSentence: () -
 private fun SpeakerButton(
     @androidx.annotation.StringRes label: Int,
     @androidx.annotation.StringRes description: Int,
+    playing: Boolean,
     onClick: () -> Unit,
 ) {
-    val spoken = stringResource(description)
-    TextButton(onClick = onClick, modifier = Modifier.semantics { contentDescription = spoken }) {
-        Icon(painterResource(R.drawable.ic_listen), contentDescription = null, modifier = Modifier.size(20.dp))
+    val spoken = stringResource(if (playing) R.string.review_stop_audio else description)
+    TextButton(
+        onClick = onClick,
+        colors = if (playing) {
+            ButtonDefaults.textButtonColors(
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            )
+        } else {
+            ButtonDefaults.textButtonColors()
+        },
+        modifier = Modifier.semantics { contentDescription = spoken },
+    ) {
+        Icon(
+            painterResource(if (playing) R.drawable.ic_stop else R.drawable.ic_listen),
+            contentDescription = null,
+            modifier = Modifier.size(20.dp),
+        )
         Spacer(Modifier.width(8.dp))
-        Text(stringResource(label), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+        Text(
+            stringResource(if (playing) R.string.review_speaker_stop else label),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
@@ -1009,6 +1051,7 @@ private fun Finished(
 /** A card that was just answered, kept on screen while it leaves. [key] is the card's [cardKey]. */
 private class Leaving(
     val card: ReviewCardUi,
+    val revealed: Boolean,
     val showSentence: Boolean,
     val key: Pair<Long, Int>,
     val gotIt: Boolean,

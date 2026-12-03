@@ -779,15 +779,27 @@
     return { start: position, end: position + (run ? run[0].length : character.length) };
   }
 
-  /** A Range over the word under (x, y) in the book, or null when the finger is not on a word. */
-  function wordRangeAt(x, y, target, root) {
+  /** A 1-character Range around `hit`, or null. */
+  function charRangeOf(hit) {
+    if (!hit) return null;
+    const end = hit.index + String.fromCodePoint(hit.node.data.codePointAt(hit.index)).length;
+    const range = document.createRange();
+    range.setStart(hit.node, hit.index);
+    range.setEnd(hit.node, end);
+    return range;
+  }
+
+  /** A Range over the word under (x, y) in the book, plus the single character under the finger, or null. */
+  function wordAndAnchorAt(x, y, target, root) {
     const hit = rubyBaseOf(target) || charAt(x, y);
     if (!hit || !root.contains(hit.node)) return null;
     const block = blockAncestor(hit.node, root);
     const { text, position } = blockText(block, hit.node, hit.index);
     if (position < 0 || position >= text.length) return null;
     const bounds = wordBounds(text, position);
-    return bounds ? rangeFromText(block, bounds.start, bounds.end) : null;
+    const word = bounds ? rangeFromText(block, bounds.start, bounds.end) : null;
+    const anchor = charRangeOf(hit);
+    return word && anchor ? { word, anchor } : null;
   }
 
   /** One Range per text node of the book text (furigana left out) a range holds. */
@@ -823,15 +835,17 @@
     const target = event.target;
     if (!selectionLookupOn() || !(target instanceof Element)) return;
     const root = target.closest(BOOK_ROOT_SELECTOR);
-    if (!root || target.closest(INTERACTIVE_SELECTOR) || pictureAt(target)) return;
-    const current = { x: event.clientX, y: event.clientY, time: event.timeStamp, target, root, word: null, range: null, timer: 0 };
+    if (!root || target.closest(INTERACTIVE_SELECTOR) || pictureAtPoint(event.clientX, event.clientY, target)) return;
+    const current = { x: event.clientX, y: event.clientY, time: event.timeStamp, target, root, word: null, anchor: null, range: null, dragged: false, timer: 0 };
     current.timer = setTimeout(() => {
       current.timer = 0;
       if (hold !== current) return;
-      const range = wordRangeAt(current.x, current.y, target, root);
+      const found = wordAndAnchorAt(current.x, current.y, target, root);
+      const range = found && found.word;
       const ranges = range ? textRanges(range, root) : [];
       if (ranges.length === 0) return;
       current.word = range;
+      current.anchor = found.anchor;
       current.range = range;
       current.endpoints = [range.startContainer, range.startOffset, range.endContainer, range.endOffset];
       const selection = window.getSelection();
@@ -843,20 +857,28 @@
     hold = current;
   }
 
-  /** The finger moved on a marked word: the mark now runs from the word to the character under it. */
+  /**
+   * The finger moved on a marked word: once the finger drags (to another character or beyond slop),
+   * selection switches from the initial word to character-by-character from the anchor character,
+   * so the reader can shrink inside a segmented word or pick a single kanji as well as extend.
+   */
   function extendHold(current, x, y) {
     const element = document.elementFromPoint(x, y);
     const hit = (element && rubyBaseOf(element)) || charAt(x, y);
     if (!hit || !current.root.contains(hit.node)) return;
-    const range = current.word.cloneRange();
-    if (current.word.comparePoint(hit.node, hit.index) < 0) {
+    const end = hit.index + String.fromCodePoint(hit.node.data.codePointAt(hit.index)).length;
+    const sameAsAnchor =
+      hit.node === current.anchor.startContainer && hit.index === current.anchor.startOffset;
+    if (!current.dragged && sameAsAnchor && Math.hypot(x - current.x, y - current.y) <= LONG_PRESS_SLOP) return;
+    const range = current.anchor.cloneRange();
+    if (current.anchor.comparePoint(hit.node, hit.index) < 0) {
       // A word starts no lookup on punctuation or a space: wait for the finger to reach a letter.
       if (/^[\s\p{P}\p{S}]/u.test(hit.node.data.slice(hit.index))) return;
       range.setStart(hit.node, hit.index);
-    } else {
-      const end = hit.index + String.fromCodePoint(hit.node.data.codePointAt(hit.index)).length;
-      if (current.word.comparePoint(hit.node, end) > 0) range.setEnd(hit.node, end);
+    } else if (current.anchor.comparePoint(hit.node, end) > 0) {
+      range.setEnd(hit.node, end);
     }
+    current.dragged = true;
     const ranges = textRanges(range, current.root);
     if (ranges.length === 0) return;
     current.range = range;
@@ -909,20 +931,44 @@
   syncNoSelect();
 
   /**
-   * The picture a tap landed on, for the zoom viewer: an <img> or an SVG <image> in the book (a
-   * cover page is one too). Not ttu's gaiji, not a picture in a link (the link wins), and not a
-   * tiny inline one (a character's picture, an emoji).
+   * The picture a tap or pinch landed on, for the zoom viewer: an <img> or an SVG <image> in the
+   * book (a cover page is one too). Not ttu's gaiji, not a picture in a link on tap (the link wins),
+   * and not a tiny inline one (a character's picture, an emoji).
    */
-  function pictureAt(target) {
-    if (target.closest(BOOK_ROOT_SELECTOR) === null) return null;
+  function pictureAt(target, allowLinked = false) {
+    if (!(target instanceof Element) || target.closest(BOOK_ROOT_SELECTOR) === null) return null;
     let picture = target.closest('img, image');
     if (!picture) {
       const svg = target.closest('svg');
       picture = svg && svg.querySelector('image');
     }
-    if (!picture || isGaiji(picture) || picture.closest('a[href]') !== null) return null;
+    if (!picture || isGaiji(picture) || (!allowLinked && picture.closest('a[href]') !== null)) return null;
     const box = (picture.closest('svg') || picture).getBoundingClientRect();
     return Math.max(box.width, box.height) < MIN_PICTURE_SIZE ? null : picture;
+  }
+
+  /**
+   * Finds a book picture at (x, y), even when a wrapper element or SVG container sits over it
+   * (common on EPUB cover pages).
+   */
+  function pictureAtPoint(x, y, target, allowLinked = false) {
+    const direct = pictureAt(target, allowLinked);
+    if (direct) return direct;
+    if (typeof document.elementsFromPoint === 'function') {
+      for (const el of document.elementsFromPoint(x, y)) {
+        const hit = pictureAt(el, allowLinked);
+        if (hit) return hit;
+      }
+    }
+    const root = target instanceof Element ? target.closest(BOOK_ROOT_SELECTOR) : document.querySelector(BOOK_ROOT_SELECTOR);
+    if (!root) return null;
+    for (const candidate of root.querySelectorAll('img, svg image')) {
+      const pic = pictureAt(candidate, allowLinked);
+      if (!pic) continue;
+      const box = (pic.closest('svg') || pic).getBoundingClientRect();
+      if (x >= box.left && x <= box.right && y >= box.top && y <= box.bottom) return pic;
+    }
+    return null;
   }
 
   let pictureBusy = false;
@@ -969,7 +1015,7 @@
     pictureBusy = true;
     try {
       const src = picture instanceof SVGElement
-        ? (picture.href && picture.href.baseVal) || picture.getAttribute('xlink:href') || ''
+        ? (picture.href && picture.href.baseVal) || picture.getAttribute('xlink:href') || picture.getAttribute('href') || ''
         : picture.currentSrc || picture.src;
       if (!src) return;
       let data = null;
@@ -998,7 +1044,7 @@
     if (selection && !selection.isCollapsed) return;
 
     // Before the edge taps and the lookup: a tap on a picture only opens the viewer.
-    const picture = pictureAt(target);
+    const picture = pictureAtPoint(x, y, target);
     if (picture) {
       clearHighlight();
       tapNumber++;
@@ -1082,11 +1128,52 @@
     },
     true,
   );
-  // Once a word is marked the finger belongs to the mark: the page must not scroll under it.
+  // Two-finger pinch-out on a picture (including cover art) opens the zoom viewer directly.
+  const PINCH_THRESHOLD = 20;
+  let pinch = null;
+  const touchDistance = (touches) =>
+    Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY);
+
+  window.addEventListener(
+    'touchstart',
+    (event) => {
+      if (event.touches.length !== 2) {
+        pinch = null;
+        return;
+      }
+      const t0 = event.touches[0];
+      const t1 = event.touches[1];
+      const mx = (t0.clientX + t1.clientX) / 2;
+      const my = (t0.clientY + t1.clientY) / 2;
+      const picture =
+        pictureAtPoint(mx, my, event.target, true) ||
+        pictureAtPoint(t0.clientX, t0.clientY, t0.target, true) ||
+        pictureAtPoint(t1.clientX, t1.clientY, t1.target, true);
+      if (picture) {
+        cancelHold();
+        tapStart = null;
+        pinch = { picture, startDistance: touchDistance(event.touches), opened: false };
+      } else {
+        pinch = null;
+      }
+    },
+    { capture: true, passive: true },
+  );
+  // Once a word is marked (or a pinch over a picture starts) the finger belongs to it: the page must not scroll.
   // Not passive, or the browser would not wait for the answer.
   window.addEventListener(
     'touchmove',
     (event) => {
+      if (pinch && event.touches.length === 2) {
+        if (event.cancelable) event.preventDefault();
+        if (!pinch.opened && touchDistance(event.touches) - pinch.startDistance >= PINCH_THRESHOLD) {
+          pinch.opened = true;
+          clearHighlight();
+          tapNumber++;
+          sendPicture(pinch.picture);
+        }
+        return;
+      }
       if (hold && hold.range && event.cancelable) event.preventDefault();
     },
     { capture: true, passive: false },
@@ -1095,9 +1182,17 @@
   window.addEventListener(
     'touchend',
     (event) => {
+      if (event.touches.length < 2) pinch = null;
       if (lastLongPress && event.cancelable) event.preventDefault();
     },
     { capture: true, passive: false },
+  );
+  window.addEventListener(
+    'touchcancel',
+    () => {
+      pinch = null;
+    },
+    true,
   );
   window.addEventListener(
     'pointerup',

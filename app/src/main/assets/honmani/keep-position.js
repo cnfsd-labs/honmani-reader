@@ -26,6 +26,8 @@
   const PAGE_CHANGE = 'ttsu:page.change';
   /** Quiet time after the last resize event; by then ttu has laid out the book again. */
   const SETTLE_MS = 700;
+  /** Quick restore right after ttu finishes its own resize scroll (pageChange), avoiding a visible jump. */
+  const QUICK_RESTORE_MS = 40;
   const REMEMBER_MS = 300;
   const MAX_TURNS = 50;
 
@@ -35,6 +37,7 @@
   let restoring = false;
   let rememberTimer = 0;
   let settleTimer = 0;
+  let quickTimer = 0;
   /** Counts restores and resizes: a restore still turning pages stops on the next resize (another rotation). */
   let restoreToken = 0;
 
@@ -162,31 +165,78 @@
     }
   }
 
+  /** First connected text character covered by `range`, or null. */
+  function firstTextPoint(range) {
+    if (!range) return null;
+    const node = range.startContainer;
+    if (node && node.nodeType === 3 && node.isConnected && range.startOffset < node.data.length) {
+      return { node, offset: range.startOffset };
+    }
+    const container = range.commonAncestorContainer;
+    const root = container && container.nodeType === 1 ? container : container && container.parentElement;
+    if (!root || !root.isConnected) return null;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode: (n) => (n.parentElement && n.parentElement.closest(SKIPPED_SELECTOR) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+    });
+    for (let current = walker.nextNode(); current; current = walker.nextNode()) {
+      if (current.data.length > 0 && range.intersectsNode(current)) {
+        const offset = current === node ? Math.min(range.startOffset, current.data.length - 1) : 0;
+        return { node: current, offset };
+      }
+    }
+    return null;
+  }
+
   function onResize() {
     if (!document.querySelector(BOOK_ROOT_SELECTOR)) return;
+    // Capture the visible page if we don't have a fresh anchor yet (e.g. opened a book and started/stopped).
+    if (!resizing && !restoring && (!anchor || !anchor.node.isConnected || !charOnScreen(anchor))) {
+      const current = firstCharOnScreen();
+      if (current) anchor = current;
+    }
     resizing = true;
     // A restore still turning pages for the last layout stops: the next one starts once this settles.
     restoreToken++;
     restoring = false;
     clearTimeout(rememberTimer);
     clearTimeout(settleTimer);
+    clearTimeout(quickTimer);
     settleTimer = setTimeout(() => {
       resizing = false;
       restore();
     }, SETTLE_MS);
   }
 
+  function scheduleQuickRestore() {
+    clearTimeout(quickTimer);
+    quickTimer = setTimeout(() => {
+      if (!resizing) return;
+      restore();
+    }, QUICK_RESTORE_MS);
+  }
+
   // Read aloud or the audiobook stopped while the view went with it: the passage last followed is
   // the reader's place. The first character of the page is not: Stop takes the bar away, the book
   // gets taller, and the page holding that character can end before the passage.
   document.addEventListener('honmani:follow.end', (event) => {
-    const range = event.detail;
-    const node = range && range.startContainer;
-    if (!node || node.nodeType !== 3 || !node.isConnected || range.startOffset >= node.data.length) return;
     clearTimeout(rememberTimer);
-    anchor = { node, offset: range.startOffset };
+    const point = firstTextPoint(event.detail);
+    if (point) {
+      anchor = point;
+      // If the bar resize already started before readAloud.stop arrived, restore against this anchor now.
+      if (resizing) scheduleQuickRestore();
+      else if (anchor && !charOnScreen(anchor)) restore();
+    } else if (!resizing && !restoring) {
+      const current = firstCharOnScreen();
+      if (current) anchor = current;
+    }
   });
-  document.addEventListener(PAGE_CHANGE, rememberLater);
+  document.addEventListener(PAGE_CHANGE, () => {
+    // ttu dispatches page.change right after its synchronous resize scroll: bring the anchor back
+    // right away instead of sitting on ttu's jumped position for SETTLE_MS.
+    if (resizing) scheduleQuickRestore();
+    else rememberLater();
+  });
   for (const type of ['click', 'keyup', 'touchend', 'wheel', 'scroll']) {
     window.addEventListener(type, rememberLater, { capture: true, passive: true });
   }

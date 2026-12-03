@@ -74,11 +74,11 @@ class AudiobookStore(
         preferences.edit().putString(key(bookHash, MODE), mode).apply()
     }
 
-    /** The playing speed, kept for all books (one of [app.honmani.reader.data.settings.ReadAloudSettings.RATES]). */
-    fun rate(): Float = preferences.getFloat(RATE, 1f).takeIf { it in app.honmani.reader.data.settings.ReadAloudSettings.RATES } ?: 1f
+    /** The playing speed, kept for all books (snapped within [app.honmani.reader.data.settings.ReadAloudSettings.MIN_RATE]..[app.honmani.reader.data.settings.ReadAloudSettings.MAX_RATE]). */
+    fun rate(): Float = app.honmani.reader.data.settings.ReadAloudSettings.parseRate(preferences.getFloat(RATE, 1f))
 
     fun saveRate(rate: Float) {
-        preferences.edit().putFloat(RATE, rate).apply()
+        preferences.edit().putFloat(RATE, app.honmani.reader.data.settings.ReadAloudSettings.snapRate(rate)).apply()
     }
 
     /** Removes the pairing and everything kept for it. */

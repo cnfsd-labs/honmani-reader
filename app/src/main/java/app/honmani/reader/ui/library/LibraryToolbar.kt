@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -47,9 +48,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -102,8 +108,10 @@ internal fun SelectionBar(
             .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape)
             .padding(horizontal = 4.dp),
     ) {
-        IconButton(onClick = onClear) {
-            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.action_clear_selection))
+        ActionTooltip(stringResource(R.string.action_clear_selection)) {
+            IconButton(onClick = onClear) {
+                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.action_clear_selection))
+            }
         }
         val label = pluralStringResource(R.plurals.library_selected, count, count)
         var compact by remember(label) { mutableStateOf(false) }
@@ -122,27 +130,38 @@ internal fun SelectionBar(
                     liveRegion = LiveRegionMode.Polite
                 },
         )
-        IconButton(onClick = { onDetails?.invoke() }, enabled = onDetails != null) {
-            Icon(Icons.Filled.Info, contentDescription = stringResource(R.string.library_selection_details))
+        ActionTooltip(stringResource(R.string.library_selection_details)) {
+            IconButton(onClick = { onDetails?.invoke() }, enabled = onDetails != null) {
+                Icon(Icons.Filled.Info, contentDescription = stringResource(R.string.library_selection_details))
+            }
         }
-        IconButton(onClick = onFolder) {
-            Icon(painterResource(R.drawable.ic_folder), contentDescription = stringResource(R.string.book_folder_add))
+        ActionTooltip(stringResource(R.string.book_folder_add)) {
+            IconButton(onClick = onFolder) {
+                Icon(painterResource(R.drawable.ic_folder), contentDescription = stringResource(R.string.book_folder_add))
+            }
         }
-        IconButton(onClick = onSetHidden) {
-            Icon(
-                painterResource(if (hiddenShelf) R.drawable.ic_visible else R.drawable.ic_hidden),
-                contentDescription = stringResource(if (hiddenShelf) R.string.action_unhide_book else R.string.action_hide_book),
-            )
+        val hideLabel = stringResource(if (hiddenShelf) R.string.action_unhide_book else R.string.action_hide_book)
+        ActionTooltip(hideLabel) {
+            IconButton(onClick = onSetHidden) {
+                Icon(
+                    painterResource(if (hiddenShelf) R.drawable.ic_visible else R.drawable.ic_hidden),
+                    contentDescription = hideLabel,
+                )
+            }
         }
-        IconButton(onClick = onMarkFinished) {
-            Icon(Icons.Filled.CheckCircle, contentDescription = stringResource(R.string.action_mark_finished))
+        ActionTooltip(stringResource(R.string.action_mark_finished)) {
+            IconButton(onClick = onMarkFinished) {
+                Icon(Icons.Filled.CheckCircle, contentDescription = stringResource(R.string.action_mark_finished))
+            }
         }
-        IconButton(onClick = onRemove) {
-            Icon(
-                Icons.Filled.Delete,
-                contentDescription = stringResource(R.string.action_remove),
-                tint = MaterialTheme.colorScheme.error,
-            )
+        ActionTooltip(stringResource(R.string.action_remove)) {
+            IconButton(onClick = onRemove) {
+                Icon(
+                    Icons.Filled.Delete,
+                    contentDescription = stringResource(R.string.action_remove),
+                    tint = MaterialTheme.colorScheme.error,
+                )
+            }
         }
     }
 }
@@ -243,26 +262,32 @@ internal fun LibraryToolbar(
                     if (uiState.folders.isNotEmpty() && !uiState.showHidden) {
                         // Tinted while a folder is chosen, open row or not.
                         val active = uiState.folderId != null
-                        FilledTonalIconButton(
-                            onClick = onToggleFolders,
-                            colors = if (active) {
-                                IconButtonDefaults.filledTonalIconButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.primary,
-                                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                                )
-                            } else {
-                                IconButtonDefaults.filledTonalIconButtonColors()
-                            },
-                        ) {
-                            Icon(painterResource(R.drawable.ic_folder), contentDescription = stringResource(R.string.library_folders))
+                        ActionTooltip(stringResource(R.string.library_folders)) {
+                            FilledTonalIconButton(
+                                onClick = onToggleFolders,
+                                colors = if (active) {
+                                    IconButtonDefaults.filledTonalIconButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.primary,
+                                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                                    )
+                                } else {
+                                    IconButtonDefaults.filledTonalIconButtonColors()
+                                },
+                            ) {
+                                Icon(painterResource(R.drawable.ic_folder), contentDescription = stringResource(R.string.library_folders))
+                            }
                         }
                     }
                     SortButton(uiState.sort, uiState.skill, onSort)
-                    FilledTonalIconButton(onClick = onStartSearch) {
-                        Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.action_search))
+                    ActionTooltip(stringResource(R.string.action_search)) {
+                        FilledTonalIconButton(onClick = onStartSearch) {
+                            Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.action_search))
+                        }
                     }
-                    FilledTonalIconButton(onClick = onAdd) {
-                        Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.action_add_book))
+                    ActionTooltip(stringResource(R.string.action_add_book)) {
+                        FilledTonalIconButton(onClick = onAdd) {
+                            Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.action_add_book))
+                        }
                     }
                 }
             }
@@ -275,8 +300,10 @@ internal fun LibraryToolbar(
 private fun SortButton(sort: LibrarySort, skill: Int?, onSort: (LibrarySort) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        FilledTonalIconButton(onClick = { open = true }, modifier = Modifier.size(48.dp)) {
-            Icon(painter = painterResource(R.drawable.ic_sort), contentDescription = stringResource(R.string.action_sort))
+        ActionTooltip(stringResource(R.string.action_sort)) {
+            FilledTonalIconButton(onClick = { open = true }, modifier = Modifier.size(48.dp)) {
+                Icon(painter = painterResource(R.drawable.ic_sort), contentDescription = stringResource(R.string.action_sort))
+            }
         }
         DropdownMenu(
             expanded = open,
@@ -364,41 +391,44 @@ private fun StatusFilters(uiState: LibraryUiState, onFilter: (ReadingStatus?) ->
                     )
                 }
                 val selected = uiState.filter == status
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .widthIn(min = 44.dp)
-                        .selectable(
-                            selected = selected,
-                            role = Role.Tab,
-                            onClick = { onFilter(if (selected) null else status) },
+                val label = stringResource(statusLabel(status))
+                ActionTooltip(label) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .widthIn(min = 44.dp)
+                            .selectable(
+                                selected = selected,
+                                role = Role.Tab,
+                                onClick = { onFilter(if (selected) null else status) },
+                            )
+                            .background(
+                                if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                            )
+                            .padding(horizontal = 6.dp, vertical = 10.dp),
+                    ) {
+                        Icon(
+                            painter = statusIcon(status),
+                            contentDescription = label,
+                            tint = if (selected) {
+                                MaterialTheme.colorScheme.onPrimary
+                            } else {
+                                MaterialTheme.colorScheme.primary
+                            },
+                            modifier = Modifier.size(18.dp),
                         )
-                        .background(
-                            if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                        Text(
+                            text = "${uiState.counts[status] ?: 0}",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (selected) {
+                                MaterialTheme.colorScheme.onPrimary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
                         )
-                        .padding(horizontal = 6.dp, vertical = 10.dp),
-                ) {
-                    Icon(
-                        painter = statusIcon(status),
-                        contentDescription = stringResource(statusLabel(status)),
-                        tint = if (selected) {
-                            MaterialTheme.colorScheme.onPrimary
-                        } else {
-                            MaterialTheme.colorScheme.primary
-                        },
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Text(
-                        text = "${uiState.counts[status] ?: 0}",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (selected) {
-                            MaterialTheme.colorScheme.onPrimary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                    )
+                    }
                 }
             }
         }
@@ -428,3 +458,15 @@ internal fun HiddenBooksLink(count: Int, onShow: () -> Unit) {
 private fun floatingChipColors() = FilterChipDefaults.filterChipColors(
     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
 )
+
+/** Shows [label] in a plain tooltip above the control on long press (and hover). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ActionTooltip(label: String, content: @Composable () -> Unit) {
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+        tooltip = { PlainTooltip { Text(label) } },
+        state = rememberTooltipState(),
+        content = content,
+    )
+}

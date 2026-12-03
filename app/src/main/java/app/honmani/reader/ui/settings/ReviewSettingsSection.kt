@@ -44,6 +44,7 @@ fun ReviewSettingsSection(inSheet: Boolean = false) {
     val autoPlayContent by settings.autoPlayContent.collectAsStateWithLifecycle()
     val knownAfter by settings.knownAfterDays.collectAsStateWithLifecycle()
     val reviewInPanel by settings.reviewInPanel.collectAsStateWithLifecycle()
+    val swipeBeforeReveal by settings.swipeBeforeReveal.collectAsStateWithLifecycle()
     ListItem(
         headlineContent = { Text(stringResource(R.string.review_settings_new_per_day)) },
         supportingContent = { Text(stringResource(R.string.review_settings_new_per_day_details)) },
@@ -157,6 +158,13 @@ fun ReviewSettingsSection(inSheet: Boolean = false) {
         trailingContent = { Switch(checked = reviewInPanel, onCheckedChange = null) },
         colors = itemColors,
         modifier = Modifier.toggleable(reviewInPanel, role = Role.Switch, onValueChange = settings::setReviewInPanel),
+    )
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.review_settings_swipe_before_reveal)) },
+        supportingContent = { Text(stringResource(R.string.review_settings_swipe_before_reveal_details)) },
+        trailingContent = { Switch(checked = swipeBeforeReveal, onCheckedChange = null) },
+        colors = itemColors,
+        modifier = Modifier.toggleable(swipeBeforeReveal, role = Role.Switch, onValueChange = settings::setSwipeBeforeReveal),
     )
 }
 

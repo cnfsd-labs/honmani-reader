@@ -1225,8 +1225,10 @@
     <string name="review_card_back_note">Card %1$s, reading %2$s, meaning %3$s, note %4$s.</string>
     <string name="review_speaker_word">Word</string>
     <string name="review_speaker_sentence">Sentence</string>
+    <string name="review_speaker_stop">Stop</string>
     <string name="review_speak_word">Say the word</string>
     <string name="review_speak_sentence">Read the sentence</string>
+    <string name="review_stop_audio">Stop reading aloud</string>
     <string name="review_swipe_hint">Swipe left: forgot. Swipe right: got it.</string>
     <string name="review_new_label">New</string>
     <string name="review_no_meaning">No meaning saved. Look it up or edit the meaning.</string>
@@ -1293,6 +1295,8 @@
     <string name="review_settings_known_after_details">A word is Known once its reviews are this far apart.</string>
     <string name="review_settings_in_panel">Review due words while reading</string>
     <string name="review_settings_in_panel_details">A word due today offers Forgot and Got it when you look it up in a book.</string>
+    <string name="review_settings_swipe_before_reveal">Swipe before showing answer</string>
+    <string name="review_settings_swipe_before_reveal_details">Swipe left for Forgot or right for Got it on the front of a card without revealing it first.</string>
     <string name="review_settings_days">%1$d days</string>
     <string name="words_search_clear">Clear search</string>
     <string name="words_search_empty">No saved words match \"%1$s\".</string>

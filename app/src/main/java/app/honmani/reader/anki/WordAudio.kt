@@ -9,6 +9,9 @@ import java.security.MessageDigest
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -43,6 +46,11 @@ class WordAudio(
 
     /** A recording is playing right now (UI sounds keep quiet meanwhile). */
     val playing: Boolean get() = player != null
+
+    private val _playingFlow = MutableStateFlow(false)
+
+    /** Reactive playing state so UI controls can show a Stop button while speech plays. */
+    val playingFlow: StateFlow<Boolean> = _playingFlow.asStateFlow()
 
     /** How many sounds have started; whoever started one can tell whether another has replaced it since. */
     @Volatile
@@ -83,6 +91,7 @@ class WordAudio(
     private fun release() {
         player?.release()
         player = null
+        _playingFlow.value = false
         focus.release()
     }
 
@@ -150,6 +159,7 @@ class WordAudio(
                     done.release()
                     if (player === done) {
                         player = null
+                        _playingFlow.value = false
                         focus.release()
                     }
                 }
@@ -158,12 +168,14 @@ class WordAudio(
                     broken.release()
                     if (player === broken) {
                         player = null
+                        _playingFlow.value = false
                         focus.release()
                     }
                     true
                 }
                 prepare()
                 start()
+                _playingFlow.value = true
             }
             null
         } catch (e: Exception) {
