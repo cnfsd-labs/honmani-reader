@@ -78,9 +78,8 @@ class ReviewSession(
     /** Grades the current card; an Again comes back at the end. False if there is none or it can't be graded. */
     suspend fun answer(grade: Grade): Boolean {
         val item = current ?: return false
+        val undo = reviews.record(item.word.id, grade) ?: return false
         queue.removeFirst()
-        val undo = reviews.record(item.word.id, grade)
-        if (undo == null) return false
         val requeue = grade == Grade.AGAIN
         val after = reviews.card(item.word.id)
         if (requeue) after?.let { queue.addLast(item.copy(card = it)) }

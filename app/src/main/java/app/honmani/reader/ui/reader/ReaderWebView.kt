@@ -11,8 +11,9 @@ import android.net.Uri
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
-import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
+import app.honmani.reader.ui.theme.Haptic
+import app.honmani.reader.ui.theme.Haptics
 import android.webkit.ConsoleMessage
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.ValueCallback
@@ -392,11 +393,9 @@ fun ReaderWebView(
                                 if (uncover[0] != null) uncoverWhenDrawn()
                             is BridgeMessage.ReadAloudSentences, is BridgeMessage.ReadAloudLost, is BridgeMessage.AudiobookLost, is BridgeMessage.FollowState -> currentOnReadAloud(message)
                             BridgeMessage.Activity -> currentOnActivity()
-                            // Predefined effect: follows the system's touch-feedback setting, needs no permission.
-                            BridgeMessage.LongPressMark -> webViewRef.view?.let {
-                                Log.d("Honmani.haptic", "long press mark")
-                                it.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                            }
+                            // Predefined effects: follow the system's touch-feedback setting, need no permission.
+                            BridgeMessage.LongPressMark -> webViewRef.view?.let { Haptics(it).perform(Haptic.LongPress) }
+                            BridgeMessage.LongPressExtend -> webViewRef.view?.let { Haptics(it).perform(Haptic.HandleMove) }
                             is BridgeMessage.Position -> currentOnPage(message.id, message.characters, message.progress)
                             BridgeMessage.OpenSettings -> currentOnOpenSettings()
                             BridgeMessage.OpenMenu -> currentOnOpenMenu()

@@ -63,6 +63,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.honmani.reader.R
 import app.honmani.reader.ui.dismissOnTap
+import app.honmani.reader.ui.theme.rememberHaptics
 import app.honmani.reader.ui.keepTaps
 import app.honmani.reader.ui.anki.rememberAnkiAccess
 import app.honmani.reader.ui.anki.rememberAnkiEnabled
@@ -113,8 +114,12 @@ fun LookupScreen(
             focus.requestFocus()
         }
     }
+    val haptics = rememberHaptics()
     LaunchedEffect(viewModel) {
         viewModel.ankiResults.collect { (expression, result) -> showAnkiResult(context, expression, result) }
+    }
+    LaunchedEffect(viewModel) {
+        viewModel.haptics.collect(haptics::perform)
     }
     LaunchedEffect(viewModel) {
         viewModel.voiceProblems.collect { showVoiceProblem(context, it) }

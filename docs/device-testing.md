@@ -171,8 +171,10 @@ Format: do -> expect. Run what a change touches; the Release pass for every rele
 
 - Look up words in a book; next day the Review tab (first in Words; Words always opens on it) shows
   "Review · n" and an icon badge. Page: small stats on top, chips and a large Start low down. With no
-  words yet: "No words yet", no Start button or chips; a Stats button opens Progress. Answers and the end
-  of a session give a soft haptic (system touch feedback) and, with Sounds on (see Appearance below), a
+  words yet: "No words yet", no Start button or chips; a Stats button opens Progress. Button answers,
+  swiping past the commit point, the end of a session, panel review/Mark as learned/Anki results,
+  long-press selection extension, panel close threshold, and milestones give predefined haptics
+  (system touch feedback, logged under `Honmani.haptic`) and, with Sounds on (see Appearance below), a
   sound. The end screen shows the result and animates in. Front = sentence with
   the word marked; tap = answer; Forgot / Got it (or swipe); Undo; Back mid-session keeps answers.
 - ⋮: Bury until tomorrow, Mark as learned, Don't review, Review now, Edit meaning, Correct furigana (field per

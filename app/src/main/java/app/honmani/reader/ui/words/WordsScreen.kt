@@ -123,6 +123,7 @@ import app.honmani.reader.ui.anki.showAnkiResult
 import app.honmani.reader.ui.anki.showVoiceProblem
 import app.honmani.reader.ui.theme.HonmaniTheme
 import app.honmani.reader.ui.theme.LocalMotionEnabled
+import app.honmani.reader.ui.theme.rememberHaptics
 import app.honmani.reader.ui.theme.motionSpring
 import app.honmani.reader.ui.theme.motionScrollToPage
 import kotlinx.coroutines.flow.first
@@ -301,8 +302,12 @@ fun WordsScreen(
     LaunchedEffect(pageCycle) {
         if (pageCycle != firstPageCycle) pager.motionScrollToPage(nextPageInCycle(pager.currentPage, WordsPage.entries.size), motion)
     }
+    val haptics = rememberHaptics()
     LaunchedEffect(searchPanel) {
         searchPanel.ankiResults.collect { (expression, result) -> showAnkiResult(context, expression, result) }
+    }
+    LaunchedEffect(searchPanel) {
+        searchPanel.haptics.collect(haptics::perform)
     }
     LaunchedEffect(searchPanel) {
         searchPanel.voiceProblems.collect { showVoiceProblem(context, it) }

@@ -21,6 +21,10 @@ internal object PanelSizing {
         return PanelHeights(collapsed, maxOf(collapsed, minOf(available * EXPANDED_FRACTION, available - roomAbove)))
     }
 
+    /** Distance past which a downward drag closes the panel when released slowly. */
+    fun closesAt(height: Float, closeDistance: Float, closeFraction: Float): Float =
+        if (height > 0f) minOf(closeDistance, height * closeFraction) else closeDistance
+
     /**
      * Whether a released drag settles expanded: a fling upward (negative [velocity]) faster than
      * [flingVelocity] opens, downward closes, otherwise the nearer end of [maxExtra] wins.

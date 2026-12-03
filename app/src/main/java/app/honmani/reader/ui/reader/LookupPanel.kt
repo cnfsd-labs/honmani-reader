@@ -97,7 +97,9 @@ import app.honmani.reader.lookup.Inflection
 import app.honmani.reader.lookup.LookupGroup
 import app.honmani.reader.lookup.Sense
 import app.honmani.reader.ui.theme.HonmaniTheme
+import app.honmani.reader.ui.theme.HapticThreshold
 import app.honmani.reader.ui.theme.LocalMotionEnabled
+import app.honmani.reader.ui.theme.rememberHaptics
 import app.honmani.reader.ui.theme.motionSpring
 import app.honmani.reader.ui.theme.motionTween
 
@@ -226,6 +228,9 @@ fun LookupPanel(
         )
     }
 
+    val haptics = rememberHaptics()
+    val closeThreshold = remember { HapticThreshold() }
+
     // Up grows the panel (after bringing it back to its place), down shrinks it, then pushes it away.
     fun dragBy(delta: Float) {
         settleJob[0]?.cancel()
@@ -239,6 +244,8 @@ fun LookupPanel(
             extra -= shrink
             offset += delta - shrink
         }
+        val closesAt = PanelSizing.closesAt(height[0], closeDistance, CLOSE_FRACTION)
+        closeThreshold.update(offset > closesAt)?.let(haptics::perform)
     }
 
     suspend fun settleExtra(velocity: Float) {
@@ -249,13 +256,14 @@ fun LookupPanel(
     }
 
     suspend fun settle(velocity: Float) {
+        closeThreshold.reset()
         val tap = currentTap.value
         val job = scope.launch {
             if (offset <= 0f) {
                 settleExtra(velocity)
                 return@launch
             }
-            val closes = offset > closeDistance || offset > height[0] * CLOSE_FRACTION ||
+            val closes = offset > PanelSizing.closesAt(height[0], closeDistance, CLOSE_FRACTION) ||
                 (velocity > closeVelocity && offset > 0f)
             if (closes) {
                 animate(offset, maxOf(height[0], offset), initialVelocity = maxOf(velocity, 0f), animationSpec = settleSpec.value) { value, _ ->

@@ -833,6 +833,7 @@
       if (ranges.length === 0) return;
       current.word = range;
       current.range = range;
+      current.length = range.toString().length;
       const selection = window.getSelection();
       if (selection) selection.removeAllRanges();
       clearHighlight();
@@ -860,6 +861,11 @@
     if (ranges.length === 0) return;
     current.range = range;
     showMark(ranges, null);
+    const length = range.toString().length;
+    if (length !== current.length) {
+      current.length = length;
+      post({ type: 'reader.longPressExtend' });
+    }
   }
 
   /**

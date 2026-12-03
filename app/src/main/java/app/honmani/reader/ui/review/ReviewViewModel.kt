@@ -75,7 +75,7 @@ data class ReviewUiState(
 )
 
 /** An answer the screen should let the reader feel (and, if switched on, hear); [finished] when it was the session's last card. */
-data class ReviewCue(val gotIt: Boolean, val finished: Boolean)
+data class ReviewCue(val gotIt: Boolean, val finished: Boolean, val swiped: Boolean = false)
 
 /** A line for the snackbar; an [action] (the one it names) adds the Undo button, which takes back only that one. */
 class ReviewNotice(@StringRes val message: Int, val word: String, val action: Long? = null) {
@@ -187,9 +187,10 @@ class ReviewViewModel(
         autoPlay(AutoTrigger.REVEAL, _state.value)
     }
 
-    fun answer(grade: Grade) = act(answered = true, gotIt = grade != Grade.AGAIN) { it.answer(grade) }
+    fun answer(grade: Grade, swiped: Boolean = false) =
+        act(answered = true, gotIt = grade != Grade.AGAIN, swiped = swiped) { it.answer(grade) }
 
-    fun forgot() = answer(Grade.AGAIN)
+    fun forgot(swiped: Boolean = false) = answer(Grade.AGAIN, swiped)
 
     /** A card was answered with a swipe (the answer itself comes through [forgot] or [gotIt]): the hint goes. */
     fun swiped() {
@@ -197,7 +198,7 @@ class ReviewViewModel(
         _state.update { it.copy(swipeHint = false) }
     }
 
-    fun gotIt() = answer(Grade.GOOD)
+    fun gotIt(swiped: Boolean = false) = answer(Grade.GOOD, swiped)
 
     fun bury() = act(R.string.review_buried) { it.bury() }
 
@@ -311,7 +312,7 @@ class ReviewViewModel(
      * dropped if another card (or the same one again) has been shown since: a quick double tap grades
      * one card, not the next one unseen. [staleOk] for Undo, which never targets the card.
      */
-    private fun act(notice: Int? = null, keepRevealed: Boolean = false, answered: Boolean = false, gotIt: Boolean = true, staleOk: Boolean = false, action: suspend (ReviewSession) -> Any?) {
+    private fun act(notice: Int? = null, keepRevealed: Boolean = false, answered: Boolean = false, gotIt: Boolean = true, swiped: Boolean = false, staleOk: Boolean = false, action: suspend (ReviewSession) -> Any?) {
         val asked = showing
         viewModelScope.launch {
             lock.withLock {
@@ -319,11 +320,12 @@ class ReviewViewModel(
                 if (!staleOk && asked != showing) return@withLock
                 val word = active.current?.word?.expression.orEmpty()
                 val before = active.lastAction
-                action(active)
+                val result = action(active)
+                val recorded = answered && result == true
                 // Counted before the finished state is published, so anything that sees it sees the count.
-                if (answered && active.current == null) swipeHint?.sessionFinished()
+                if (recorded && active.current == null) swipeHint?.sessionFinished()
                 publish(active, keepRevealed)
-                if (answered) _cues.send(ReviewCue(gotIt, finished = active.current == null))
+                if (recorded) _cues.send(ReviewCue(gotIt, finished = active.current == null, swiped = swiped))
                 val done = active.lastAction.takeIf { it != before }
                 if (notice != null && word.isNotEmpty()) _notices.send(ReviewNotice(notice, word, done))
             }

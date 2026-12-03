@@ -90,7 +90,9 @@ import app.honmani.reader.ui.progress.ProgressViewModel
 import app.honmani.reader.ui.progress.milestoneTitle
 import app.honmani.reader.ui.rememberWithNotifications
 import app.honmani.reader.ui.theme.HonmaniTheme
+import app.honmani.reader.ui.theme.Haptic
 import app.honmani.reader.ui.theme.LocalMotionEnabled
+import app.honmani.reader.ui.theme.rememberHaptics
 import app.honmani.reader.ui.theme.motionSpring
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -269,9 +271,10 @@ fun LibraryScreen(
         }
     }
     val viewProgress = stringResource(R.string.action_view_progress)
-    val haptics = LocalHapticFeedback.current
+    val haptics = rememberHaptics()
     val appContext = LocalContext.current.applicationContext
     val uiSounds = remember { (appContext as HonmaniApplication).container.uiSounds }
+    var buzzedMoments by rememberSaveable { mutableStateOf(emptyList<String>()) }
     // A level reached since the last one announced: after the milestones, so one banner at a time.
     val levelMoment by progress.levelMoment.collectAsStateWithLifecycle()
     val levelText = levelMoment?.takeIf { !freeBooks && browsing == null && milestoneText == null }?.let {
@@ -290,9 +293,16 @@ fun LibraryScreen(
         if (bannerText == null) {
             banner = null
         } else {
-            Log.d("Honmani.haptic", "milestone")
-            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-            uiSounds.play(UiSound.MILESTONE)
+            val momentKey = if (milestoneText != null) {
+                "m:" + milestones.joinToString(",") { it.id }
+            } else {
+                "l:${levelMoment?.level}"
+            }
+            if (momentKey !in buzzedMoments) {
+                buzzedMoments = buzzedMoments + momentKey
+                haptics.perform(Haptic.Confirm)
+                uiSounds.play(UiSound.MILESTONE)
+            }
             val showingMilestones = milestones
             val showingLevel = levelMoment
             bannerOpened = null

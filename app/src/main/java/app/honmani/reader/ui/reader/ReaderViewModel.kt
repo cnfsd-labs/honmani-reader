@@ -17,6 +17,7 @@ import app.honmani.reader.data.words.LookedUpWord
 import app.honmani.reader.data.words.LookupOrigin
 import app.honmani.reader.data.words.LookupUndo
 import app.honmani.reader.data.words.WordRepository
+import app.honmani.reader.ui.theme.Haptic
 import app.honmani.reader.data.words.WordStatus
 import app.honmani.reader.diagnostics.ReaderDiagnostics
 import app.honmani.reader.lookup.FuriganaOverride
@@ -868,6 +869,7 @@ class ReaderViewModel(
                     return@launch
                 }
                 if (undo.markedLearned) updateResults(tap) { it.copy(learned = it.learned + key) }
+                _haptics.send(if (gotIt) Haptic.Confirm else Haptic.Reject)
                 _changes.send(PanelChange.Reviewed(group.expression, group.reading, gotIt, undo, tap))
             } catch (e: CancellationException) {
                 throw e
@@ -892,6 +894,11 @@ class ReaderViewModel(
 
     /** Changes made from the panel (a word moved to Known or removed), to offer an undo for. */
     val changes: Flow<PanelChange> = _changes.receiveAsFlow()
+
+    private val _haptics = Channel<Haptic>(Channel.BUFFERED)
+
+    /** Tactile cues emitted immediately on confirmed panel actions (never delayed behind snackbars). */
+    val haptics: Flow<Haptic> = _haptics.receiveAsFlow()
 
     /**
      * "Mark as learned" for [group] of the tapped text: saves the word first if this lookup hasn't
@@ -918,6 +925,7 @@ class ReaderViewModel(
                 }
                 saveLearned(group.expression, group.reading)
                 if (!recordsTaps) updateResults(tap) { it.copy(saved = it.saved + key) }
+                _haptics.send(Haptic.Confirm)
                 _changes.send(PanelChange.Learned(group.expression, group.reading, lookup))
             } catch (e: CancellationException) {
                 throw e
@@ -1048,12 +1056,20 @@ class ReaderViewModel(
                 AnkiResult.Failed(FailureReason.of(e))
             }
             val added = result is AnkiResult.Added || result == AnkiResult.AlreadyInAnki
+            val stillVisible = _panel.value?.tap == tap
             _panel.update { panel ->
                 when (panel) {
                     is LookupPanelState.Results -> panel.settled(tap, key, added)
                     // Back from a kanji or a referenced word returns to the panel that was waiting.
                     is LookupPanelState.Kanji -> panel.copy(previous = panel.previous?.settled(tap, key, added))
                     else -> panel
+                }
+            }
+            if (stillVisible) {
+                when (result) {
+                    is AnkiResult.Added -> _haptics.send(Haptic.Confirm)
+                    AnkiResult.AlreadyInAnki -> Unit
+                    else -> _haptics.send(Haptic.Reject)
                 }
             }
             _ankiResults.send(group.expression to result)

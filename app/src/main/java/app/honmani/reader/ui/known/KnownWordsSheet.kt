@@ -75,6 +75,8 @@ import app.honmani.reader.AppContainer
 import app.honmani.reader.HonmaniApplication
 import app.honmani.reader.R
 import app.honmani.reader.ui.PullDownSheet
+import app.honmani.reader.ui.theme.Haptic
+import app.honmani.reader.ui.theme.rememberHaptics
 import app.honmani.reader.data.dictionary.CatalogDictionary
 import app.honmani.reader.data.dictionary.DictionaryCatalog
 import app.honmani.reader.data.dictionary.ImportStatus
@@ -413,6 +415,11 @@ fun KnownWordsSheet(onDismiss: () -> Unit, onOpenDictionaries: (() -> Unit)? = n
     val container = remember { (context.applicationContext as HonmaniApplication).container }
     val viewModel: KnownWordsViewModel = viewModel(factory = KnownWordsViewModel.Factory)
     val flow = viewModel.flow
+    val haptics = rememberHaptics()
+    val quizFinished = flow.step is KnownWordsFlow.Step.QuizResult
+    LaunchedEffect(quizFinished) {
+        if (quizFinished) haptics.perform(Haptic.Confirm)
+    }
     val knownFromAnki = rememberKnownFromAnki("known_sheet")
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(flow::file) }
     val batches by container.knownWords.batches.batches.collectAsState(initial = emptyList())

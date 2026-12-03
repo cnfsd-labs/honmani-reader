@@ -53,6 +53,9 @@ sealed interface BridgeMessage {
     /** A long press just marked its first word (`assets/honmani/tap-bridge.js`): the phone ticks once. */
     data object LongPressMark : BridgeMessage
 
+    /** The finger dragged a long-press mark across another character. */
+    data object LongPressExtend : BridgeMessage
+
     /** The book page's background colour, opaque ARGB (`assets/honmani/book-frame.js`). */
     data class Background(val color: Int) : BridgeMessage
 
@@ -124,6 +127,7 @@ sealed interface BridgeMessage {
                 "follow.attached" -> FollowState(false).takeIf { compact == FOLLOW_ATTACHED_MESSAGE }
                 "reader.activity" -> Activity.takeIf { compact == ACTIVITY_MESSAGE }
                 "reader.longPress" -> LongPressMark.takeIf { compact == LONG_PRESS_MESSAGE }
+                "reader.longPressExtend" -> LongPressExtend.takeIf { compact == LONG_PRESS_EXTEND_MESSAGE }
                 "pageShown" -> SettingsShown.takeIf { compact == SETTINGS_SHOWN_MESSAGE }
                 "reader.settings" -> OpenSettings.takeIf { compact == OPEN_SETTINGS_MESSAGE }
                 "reader.menu" -> OpenMenu.takeIf { compact == OPEN_MENU_MESSAGE }
@@ -293,6 +297,7 @@ sealed interface BridgeMessage {
         private const val FOLLOW_ATTACHED_MESSAGE = """{"type":"follow.attached"}"""
         private const val ACTIVITY_MESSAGE = """{"type":"reader.activity"}"""
         private const val LONG_PRESS_MESSAGE = """{"type":"reader.longPress"}"""
+        private const val LONG_PRESS_EXTEND_MESSAGE = """{"type":"reader.longPressExtend"}"""
     }
 }
 

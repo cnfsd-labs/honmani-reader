@@ -47,6 +47,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.R
+import app.honmani.reader.ui.theme.Haptic
+import app.honmani.reader.ui.theme.rememberHaptics
 import app.honmani.reader.data.words.WordEntity
 import app.honmani.reader.lookup.FuriganaOverride
 import app.honmani.reader.data.words.WordLookupEntity
@@ -313,7 +315,14 @@ internal fun WordRow(
                         )
                     }
                 } else {
-                    IconButton(onClick = onMarkLearned, modifier = Modifier.size(ACTION_SIZE)) {
+                    val haptics = rememberHaptics()
+                    IconButton(
+                        onClick = {
+                            haptics.perform(Haptic.Confirm)
+                            onMarkLearned()
+                        },
+                        modifier = Modifier.size(ACTION_SIZE),
+                    ) {
                         Icon(
                             Icons.Filled.Check,
                             contentDescription = stringResource(R.string.action_mark_learned),

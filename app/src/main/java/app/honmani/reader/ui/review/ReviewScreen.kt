@@ -30,7 +30,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import app.honmani.reader.widget.HonmaniWidget
+import app.honmani.reader.ui.theme.Haptic
+import app.honmani.reader.ui.theme.HapticThreshold
 import app.honmani.reader.ui.theme.LocalMotionEnabled
+import app.honmani.reader.ui.theme.rememberHaptics
 import app.honmani.reader.ui.theme.motionBounce
 import app.honmani.reader.ui.theme.motionSpring
 import app.honmani.reader.ui.theme.motionTween
@@ -95,9 +98,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -187,12 +188,14 @@ fun ReviewScreen(
         if (noticeAction != null && noticeAction != state.lastAction) snackbar.currentSnackbarData?.dismiss()
     }
     // Predefined haptic effects follow the system's touch-feedback setting; the sounds are off by default.
-    val haptics = LocalHapticFeedback.current
+    val haptics = rememberHaptics()
     val uiSounds = remember { (context.applicationContext as HonmaniApplication).container.uiSounds }
     LaunchedEffect(viewModel) {
         viewModel.cues.collect { cue ->
-            Log.d("Honmani.haptic", "review " + if (cue.gotIt) "confirm" else "reject")
-            haptics.performHapticFeedback(if (cue.gotIt) HapticFeedbackType.Confirm else HapticFeedbackType.Reject)
+            // Swiped answers already ticked when crossing the commit threshold; avoid a double buzz on release.
+            if (!cue.swiped || cue.finished) {
+                haptics.perform(if (cue.gotIt || cue.finished) Haptic.Confirm else Haptic.Reject)
+            }
             uiSounds.play(
                 when {
                     cue.finished -> UiSound.SESSION_DONE
@@ -225,6 +228,9 @@ fun ReviewScreen(
         panelModel.ankiResults.collect { (expression, result) -> showAnkiResult(context, expression, result) }
     }
     LaunchedEffect(panelModel) {
+        panelModel.haptics.collect(haptics::perform)
+    }
+    LaunchedEffect(panelModel) {
         panelModel.voiceProblems.collect { showVoiceProblem(context, it) }
     }
     BackHandler(onBack = onClose)
@@ -239,7 +245,7 @@ fun ReviewScreen(
             leaving = Leaving(shown, state.showSentence, cardKey(state), gotIt, from)
         }
         if (from != 0f) viewModel.swiped()
-        if (gotIt) viewModel.gotIt() else viewModel.forgot()
+        if (gotIt) viewModel.gotIt(swiped = from != 0f) else viewModel.forgot(swiped = from != 0f)
     }
 
     Surface(modifier = Modifier.fillMaxSize()) {
@@ -531,6 +537,8 @@ private fun CardFace(
     val sentence = card.sentence.takeIf { showSentence }
     val offset = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
+    val haptics = rememberHaptics()
+    val swipeThreshold = remember(card.wordId) { HapticThreshold() }
     val revealedNow by rememberUpdatedState(revealed)
     val answerNow by rememberUpdatedState(onAnswer)
     val settle = motionSpring<Float>()
@@ -590,6 +598,7 @@ private fun CardFace(
                             .pointerInput(distance) {
                                 detectHorizontalDragGestures(
                                     onDragEnd = {
+                                        swipeThreshold.reset()
                                         val moved = offset.value
                                         scope.launch {
                                             when {
@@ -599,10 +608,17 @@ private fun CardFace(
                                             }
                                         }
                                     },
-                                    onDragCancel = { scope.launch { offset.animateTo(0f, settleNow) } },
+                                    onDragCancel = {
+                                        swipeThreshold.reset()
+                                        scope.launch { offset.animateTo(0f, settleNow) }
+                                    },
                                     onHorizontalDrag = { change, amount ->
                                         change.consume()
-                                        if (revealedNow) scope.launch { offset.snapTo((offset.value + amount).coerceIn(-distance * 1.4f, distance * 1.4f)) }
+                                        if (revealedNow) {
+                                            val next = (offset.value + amount).coerceIn(-distance * 1.4f, distance * 1.4f)
+                                            swipeThreshold.update(abs(next) >= distance)?.let(haptics::perform)
+                                            scope.launch { offset.snapTo(next) }
+                                        }
                                     },
                                 )
                             }
