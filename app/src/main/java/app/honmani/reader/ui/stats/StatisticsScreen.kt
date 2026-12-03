@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -168,8 +169,9 @@ fun StatisticsContent(
                 StatsPeriod.TODAY -> BooksToday(summary.books, current.titles)
                 StatsPeriod.WEEK -> {
                     // The order of day and month is the language's, not a fixed European one.
-                    val dayFormat = remember {
-                        DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(Locale.getDefault(), "EEEMMMd"))
+                    val locale = LocalLocale.current.platformLocale
+                    val dayFormat = remember(locale) {
+                        DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEEMMMd"), locale)
                     }
                     BarChart(
                         title = stringResource(R.string.stats_day_chart),

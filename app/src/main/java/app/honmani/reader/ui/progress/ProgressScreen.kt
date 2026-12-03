@@ -71,6 +71,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -578,7 +579,7 @@ private fun ReadingCalendar(calendar: Map<LocalDate, Long>, today: LocalDate) {
     val days = calendar.count { (day, seconds) -> day >= firstMonday && seconds >= 60 }
     // How many weeks the newest shown week is from this one.
     var newerBy by rememberSaveable { mutableIntStateOf(0) }
-    val locale = Locale.getDefault()
+    val locale = LocalLocale.current.platformLocale
     val monthFormat = remember(locale) {
         DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "MMMyyyy"), locale)
     }
