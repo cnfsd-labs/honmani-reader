@@ -16,8 +16,6 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -88,17 +86,6 @@ fun <T> motionSpatialFast(): FiniteAnimationSpec<T> =
 @Composable
 fun <T> motionEffects(): FiniteAnimationSpec<T> =
     motionSpring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 1600f)
-
-/** Material 3 motion scheme used when animations are off or E-ink mode is active: every spec snaps. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-internal object StillMotionScheme : MotionScheme {
-    override fun <T> defaultSpatialSpec(): FiniteAnimationSpec<T> = snap()
-    override fun <T> fastSpatialSpec(): FiniteAnimationSpec<T> = snap()
-    override fun <T> slowSpatialSpec(): FiniteAnimationSpec<T> = snap()
-    override fun <T> defaultEffectsSpec(): FiniteAnimationSpec<T> = snap()
-    override fun <T> fastEffectsSpec(): FiniteAnimationSpec<T> = snap()
-    override fun <T> slowEffectsSpec(): FiniteAnimationSpec<T> = snap()
-}
 
 /**
  * A progress spinner that freezes to a still quarter-arc when [LocalMotionEnabled] is off so E-ink

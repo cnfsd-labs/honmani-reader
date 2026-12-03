@@ -616,9 +616,9 @@ private fun LookupPanelState.historyDepth(): Int {
 
 private fun LookupPanelState.pageKey(depth: Int): String = when (this) {
     is LookupPanelState.Results -> "r:$depth:${tap.text}:${groups.firstOrNull()?.expression.orEmpty()}"
-    is LookupPanelState.Kanji -> "k:$depth:${kanji.literal}"
+    is LookupPanelState.Kanji -> "k:$depth:${kanji.character}"
     is LookupPanelState.NothingFound -> "n:${tap.text}"
-    LookupPanelState.NoDictionaries -> "d"
+    is LookupPanelState.NoDictionaries -> "d"
 }
 
 private val DEFAULT_TEXT_PERCENT = MutableStateFlow(AppearanceSettings.LOOKUP_TEXT_DEFAULT)

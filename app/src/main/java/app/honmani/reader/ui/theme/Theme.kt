@@ -4,9 +4,7 @@ import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -41,7 +39,6 @@ private val HonmaniShapes = Shapes(
     extraLarge = RoundedCornerShape(28.dp),
 )
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun HonmaniTheme(
     accent: Accent = Accent.DEFAULT,
@@ -69,7 +66,6 @@ fun HonmaniTheme(
         MaterialTheme(
             colorScheme = colorScheme,
             shapes = HonmaniShapes,
-            motionScheme = if (animationsOn) MotionScheme.standard() else StillMotionScheme,
             content = content,
         )
     }

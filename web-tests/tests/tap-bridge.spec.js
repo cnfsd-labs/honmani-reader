@@ -48,9 +48,10 @@ async function tapChar(page, selector, char, occurrence = 0) {
   await page.mouse.click(x, y);
 }
 
-// The haptic cue of a long press ("reader.longPress") is checked on its own; lookups are what the rest asserts.
+// The haptic cues of a long press ("reader.longPress", "reader.longPressExtend") are checked on their own; lookups are what the rest asserts.
 const allMessages = (page) => page.evaluate(() => window.__messages);
-const messages = (page) => page.evaluate(() => window.__messages.filter((m) => m.type !== 'reader.longPress'));
+const messages = (page) =>
+  page.evaluate(() => window.__messages.filter((m) => m.type !== 'reader.longPress' && m.type !== 'reader.longPressExtend'));
 
 test('vertical text: scans forward from the tapped character, skipping furigana', async ({ page }) => {
   await tapChar(page, '#v1', '吾');
@@ -856,6 +857,9 @@ test.describe('long press (own selection)', () => {
     const cdp = await holdAndDrag(page, '#v2', 'と', 'が');
     expect(await markedText(page)).toBe('とんと見当が');
     expect(await messages(page)).toEqual([]);
+    const cues = (await allMessages(page)).map((m) => m.type);
+    expect(cues[0]).toBe('reader.longPress');
+    expect(cues.filter((type) => type === 'reader.longPressExtend').length).toBeGreaterThan(0);
     await touchUp(cdp);
     const lookups = await messages(page);
     expect(lookups.length).toBe(1);
