@@ -189,8 +189,9 @@
 
   function onResize() {
     if (!document.querySelector(BOOK_ROOT_SELECTOR)) return;
-    // Capture the visible page if we don't have a fresh anchor yet (e.g. opened a book and started/stopped).
-    if (!resizing && !restoring && (!anchor || !anchor.node.isConnected || !charOnScreen(anchor))) {
+    // Capture the visible page only when we have no valid anchor yet (e.g. opened a book without turning a page).
+    // Never overwrite a connected anchor here: by the time resize fires the browser has already reflowed.
+    if (!resizing && !restoring && (!anchor || !anchor.node.isConnected)) {
       const current = firstCharOnScreen();
       if (current) anchor = current;
     }
