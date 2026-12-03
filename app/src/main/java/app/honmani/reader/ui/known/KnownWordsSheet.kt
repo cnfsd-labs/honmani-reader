@@ -76,6 +76,7 @@ import app.honmani.reader.HonmaniApplication
 import app.honmani.reader.R
 import app.honmani.reader.ui.PullDownSheet
 import app.honmani.reader.ui.theme.Haptic
+import app.honmani.reader.ui.theme.ja
 import app.honmani.reader.ui.theme.rememberHaptics
 import app.honmani.reader.data.dictionary.CatalogDictionary
 import app.honmani.reader.data.dictionary.DictionaryCatalog
@@ -642,8 +643,8 @@ private fun KnownWordsDialogs(flow: KnownWordsFlow, onOpenDictionaries: (() -> U
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text(question.shown, style = MaterialTheme.typography.displaySmall, textAlign = TextAlign.Center)
-                        if (word.reading != question.shown) Text(word.reading, style = MaterialTheme.typography.titleMedium)
+                        Text(question.shown, style = MaterialTheme.typography.displaySmall.ja(), textAlign = TextAlign.Center)
+                        if (word.reading != question.shown) Text(word.reading, style = MaterialTheme.typography.titleMedium.ja())
                         TextButton(onClick = flow::undoAnswer, enabled = step.answers.isNotEmpty()) {
                             Text(stringResource(R.string.known_quiz_back))
                         }

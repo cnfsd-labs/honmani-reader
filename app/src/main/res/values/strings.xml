@@ -1611,6 +1611,12 @@
     <!-- First-start screen -->
     <string name="onboarding_title">Welcome to Honmani</string>
     <string name="onboarding_message">Read Japanese books and tap any word to look it up.</string>
+    <string name="onboarding_preview_prefix" translatable="false">子狐が</string>
+    <string name="onboarding_preview_word" translatable="false">手袋</string>
+    <string name="onboarding_preview_suffix" translatable="false">を買いに来た。</string>
+    <string name="onboarding_preview_reading" translatable="false">てぶくろ</string>
+    <string name="onboarding_preview_gloss_en">gloves; mittens</string>
+    <string name="onboarding_preview_gloss_ja" translatable="false">手にはめるもの</string>
     <string name="onboarding_step">%1$d · %2$s</string>
     <string name="onboarding_dictionaries_title">Get dictionaries</string>
     <string name="onboarding_english">English</string>

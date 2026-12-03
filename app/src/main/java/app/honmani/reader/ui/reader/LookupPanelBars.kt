@@ -2,6 +2,7 @@ package app.honmani.reader.ui.reader
 
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.height
@@ -54,6 +55,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.R
+import app.honmani.reader.ui.theme.ja
 
 /**
  * What the lookup panel offers for highlighting. [current] is the colour (0-3, see [HIGHLIGHT_SWATCHES])
@@ -109,7 +111,7 @@ internal fun HighlightBar(controls: HighlightControls) {
         }
         Text(
             text = controls.extents[extent].orEmpty(),
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodySmall.ja(),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -136,14 +138,25 @@ internal fun HighlightBar(controls: HighlightControls) {
                     .selectable(selected = controls.current == index, role = Role.RadioButton) { controls.onPick(index, extent) }
                     .semantics { contentDescription = names[index] },
             ) {
+                val chosen = controls.current == index
                 Box(
                     modifier = Modifier
-                        .size(if (controls.current == index) 30.dp else 26.dp)
-                        .background(color, CircleShape),
+                        .size(if (chosen) 34.dp else 28.dp)
+                        .then(
+                            if (chosen) {
+                                Modifier
+                                    .border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)
+                                    .padding(3.dp)
+                            } else {
+                                Modifier
+                            },
+                        )
+                        .background(color, CircleShape)
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (controls.current == index) {
-                        Icon(Icons.Filled.Check, contentDescription = null, tint = Color.Black, modifier = Modifier.size(18.dp))
+                    if (chosen) {
+                        Icon(Icons.Filled.Check, contentDescription = null, tint = Color.Black, modifier = Modifier.size(16.dp))
                     }
                 }
             }
@@ -207,7 +220,7 @@ internal fun SelectionBubbleRow(
                 }
                 Text(
                     text = bubble.text,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleMedium.ja(),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
@@ -331,7 +344,7 @@ internal fun PanelMenu(
             if (wordEntries.isNotEmpty() && word?.word != null) {
                 Text(
                     text = word.word,
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.labelLarge.ja(),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                 )

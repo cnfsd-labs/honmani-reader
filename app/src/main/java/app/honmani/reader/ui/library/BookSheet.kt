@@ -93,6 +93,8 @@ import app.honmani.reader.ui.PullDownSheet
 import app.honmani.reader.ui.difficultyBand
 import app.honmani.reader.ui.mediumDateFormat
 import app.honmani.reader.ui.progress.ProgressViewModel
+import app.honmani.reader.ui.theme.LocalEInk
+import app.honmani.reader.ui.theme.ja
 import app.honmani.reader.ui.stats.BookStatistics
 import app.honmani.reader.ui.stats.NO_VALUE
 import app.honmani.reader.ui.stats.StatisticsViewModel
@@ -253,14 +255,20 @@ private fun timeToRead(stats: BookStatistics, book: LibraryBook): String? {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Header(book: LibraryBook, timeToRead: String?) {
-    val tint by produceState<Color?>(null, book.cover) { value = CoverCache.averageColor(book.cover) }
+    val eInk = LocalEInk.current
+    val tint by produceState<Color?>(null, book.cover, eInk) {
+        value = if (eInk) null else CoverCache.averageColor(book.cover)
+    }
     // Without a cover, the placeholder's binding; with one, nothing until it is loaded.
-    val wash = tint ?: if (book.cover == null) CoverTitle.binding(book.title) else Color.Transparent
+    val wash = tint ?: if (!eInk && book.cover == null) CoverTitle.binding(book.title) else Color.Transparent
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(wash.copy(alpha = 0.32f), Color.Transparent))),
+            .then(
+                if (eInk) Modifier
+                else Modifier.background(Brush.verticalGradient(listOf(wash.copy(alpha = 0.32f), Color.Transparent))),
+            ),
     ) {
         BottomSheetDefaults.DragHandle()
         HeaderRow(book, timeToRead)
@@ -290,14 +298,14 @@ private fun HeaderRow(book: LibraryBook, timeToRead: String?) {
         ) {
             Text(
                 text = book.title,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleLarge.ja(),
                 maxLines = 4,
                 overflow = TextOverflow.Ellipsis,
             )
             book.author?.let {
                 Text(
                     text = it,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyMedium.ja(),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,

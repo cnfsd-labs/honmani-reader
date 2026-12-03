@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.ui.semantics.contentDescription
@@ -35,6 +36,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -63,6 +65,7 @@ import app.honmani.reader.lookup.LookupGroups
 import app.honmani.reader.lookup.Sense
 import app.honmani.reader.ui.theme.LocalMotionEnabled
 import app.honmani.reader.ui.theme.MotionSpinner
+import app.honmani.reader.ui.theme.ja
 import app.honmani.reader.ui.theme.motionSpatial
 import app.honmani.reader.ui.theme.motionSpring
 
@@ -246,7 +249,7 @@ private fun BookCount(group: LookupGroup) {
             uses.count,
         ),
         style = style,
-        color = MaterialTheme.colorScheme.primary,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         // A 48dp touch target; its extra height replaces the 6dp gap below.
         modifier = Modifier
             .minimumInteractiveComponentSize()
@@ -383,7 +386,7 @@ private fun FoldedMeaning(group: LookupGroup) {
     }.orEmpty()
     Text(
         text = meaning,
-        style = MaterialTheme.typography.bodyMedium,
+        style = MaterialTheme.typography.bodyMedium.ja(),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
@@ -399,25 +402,48 @@ private fun DictionarySectionItem(
     senseCount: Int,
     onLookupWord: (String) -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (title != null) {
-            Text(
-                text = LookupGroups.shortTitle(title),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.secondary,
-            )
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+            ) {
+                Text(
+                    text = LookupGroups.shortTitle(title),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                )
+            }
         }
         if (lines.isNotEmpty()) {
             GlossLines(lines, onLookup = onLookupWord)
             return@Column
         }
+        val bodyStyle = MaterialTheme.typography.bodyMedium.ja()
         senses.forEachIndexed { i, sense ->
             val glosses = sense.glosses.joinToString("; ")
-            ScanText(
-                text = AnnotatedString(if (senseCount > 1) "${i + 1}. $glosses" else glosses),
-                style = MaterialTheme.typography.bodyMedium,
-                onScan = onLookupWord,
-            )
+            if (senseCount > 1) {
+                Row {
+                    Text(
+                        text = "${i + 1}.",
+                        style = bodyStyle,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.widthIn(min = 20.dp),
+                    )
+                    ScanText(
+                        text = AnnotatedString(glosses),
+                        style = bodyStyle,
+                        onScan = onLookupWord,
+                    )
+                }
+            } else {
+                ScanText(
+                    text = AnnotatedString(glosses),
+                    style = bodyStyle,
+                    onScan = onLookupWord,
+                )
+            }
         }
     }
 }

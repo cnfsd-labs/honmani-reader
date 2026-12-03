@@ -14,6 +14,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import app.honmani.reader.ui.theme.ja
 
 /**
  * A book's title in the library. When it doesn't fit and ends in a volume number, the number moves
@@ -34,7 +35,7 @@ internal fun BookTitle(title: String, style: TextStyle, maxLines: Int, modifier:
     }
     Text(
         text = shown,
-        style = style,
+        style = style.ja(),
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
         modifier = modifier,

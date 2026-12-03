@@ -39,8 +39,30 @@ class ThemeContrastTest {
             val scheme = accentColorScheme(color, darkTheme = true)
             val label = contrastRatio(scheme.onPrimary, scheme.primary)
             val text = contrastRatio(scheme.primary, darkColorScheme().background)
+            val onSchemeBg = contrastRatio(scheme.primary, scheme.background)
             assertTrue("$name label: $label", label >= 4.5f)
             assertTrue("$name text: $text", text >= 4.5f)
+            assertTrue("$name on scheme bg: $onSchemeBg", onSchemeBg >= 4.5f)
+        }
+    }
+
+    @Test
+    fun lightTheme_primaryAsTextOnSchemeBackground_reaches4point5() {
+        for ((name, color) in cases) {
+            val scheme = accentColorScheme(color, darkTheme = false)
+            val ratio = contrastRatio(scheme.primary, scheme.background)
+            assertTrue("$name: $ratio", ratio >= 4.5f)
+        }
+    }
+
+    @Test
+    fun eInkSchemes_reach4point5() {
+        for (dark in listOf(false, true)) {
+            val scheme = eInkColorScheme(dark)
+            assertTrue(contrastRatio(scheme.onPrimary, scheme.primary) >= 4.5f)
+            assertTrue(contrastRatio(scheme.primary, scheme.background) >= 4.5f)
+            assertTrue(contrastRatio(scheme.onSurface, scheme.surface) >= 4.5f)
+            assertTrue(contrastRatio(scheme.onSurfaceVariant, scheme.surface) >= 4.5f)
         }
     }
 }

@@ -15,17 +15,15 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -49,7 +47,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.R
 import app.honmani.reader.ui.DifficultyBadge
-import app.honmani.reader.ui.ProgressBar
+import app.honmani.reader.ui.theme.MotionSpinner
+import app.honmani.reader.ui.theme.ja
 import app.honmani.reader.ui.theme.pressScale
 import java.io.File
 import kotlin.math.roundToInt
@@ -74,6 +73,11 @@ internal fun BookCard(
     val selectedState = stringResource(R.string.library_book_selected)
     val notSelectedState = stringResource(R.string.library_book_not_selected)
     val openingState = stringResource(R.string.library_opening)
+    val progressState = if (book.progress > 0f && book.status != ReadingStatus.FINISHED) {
+        stringResource(R.string.library_progress, (book.progress * 100).roundToInt())
+    } else {
+        null
+    }
     Column(
         modifier = modifier
             .combinedClickable(
@@ -91,11 +95,31 @@ internal fun BookCard(
                     stateDescription = if (selected) selectedState else notSelectedState
                 } else if (opening) {
                     stateDescription = openingState
+                } else if (progressState != null) {
+                    stateDescription = progressState
                 }
             },
     ) {
         Box(Modifier.pressScale(interactions)) {
             Cover(book, elevation = 3.dp)
+            // Crisp progress strip inside the cover's bottom edge so book titles align evenly across rows.
+            if (book.progress > 0f && book.status != ReadingStatus.FINISHED) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth()
+                        .height(3.dp)
+                        .clip(RoundedCornerShape(bottomStart = 10.dp, bottomEnd = 10.dp))
+                        .background(Color.Black.copy(alpha = 0.35f)),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(book.progress.coerceIn(0.04f, 1f))
+                            .height(3.dp)
+                            .background(MaterialTheme.colorScheme.primary),
+                    )
+                }
+            }
             if (selected) {
                 // A tint and an outline over the whole cover, and a check in its middle.
                 val shape = RoundedCornerShape(10.dp)
@@ -132,26 +156,7 @@ internal fun BookCard(
                 )
             }
             if (opening) {
-                CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
-            }
-        }
-        if (book.progress > 0f || book.status == ReadingStatus.FINISHED) {
-            val finished = book.status == ReadingStatus.FINISHED
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
-                ProgressBar(
-                    progress = { if (finished) 1f else book.progress },
-                    modifier = Modifier.weight(1f),
-                    growIn = false,
-                )
-                Text(
-                    text = if (finished) {
-                        stringResource(R.string.library_progress, 100)
-                    } else {
-                        stringResource(R.string.library_progress, (book.progress * 100).roundToInt())
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.padding(start = 6.dp),
-                )
+                MotionSpinner(modifier = Modifier.align(Alignment.Center))
             }
         }
         BookTitle(
@@ -163,7 +168,7 @@ internal fun BookCard(
         book.author?.let {
             Text(
                 text = it,
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodySmall.ja(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

@@ -90,6 +90,7 @@ import app.honmani.reader.ui.progress.milestoneTitle
 import app.honmani.reader.ui.rememberWithNotifications
 import app.honmani.reader.ui.theme.HonmaniTheme
 import app.honmani.reader.ui.theme.Haptic
+import app.honmani.reader.ui.theme.LocalEInk
 import app.honmani.reader.ui.theme.LocalMotionEnabled
 import app.honmani.reader.ui.theme.MotionSpinner
 import app.honmani.reader.ui.theme.motionEffects
@@ -572,17 +573,24 @@ private fun LibraryContent(
         bottomBar = {
             Column(modifier = Modifier.imePadding()) {
                 // No background: the buttons float over the covers, which fade out towards the
-                // tabs so the buttons stay readable.
+                // tabs so the buttons stay readable (solid background on E-ink).
                 val fade = MaterialTheme.colorScheme.background
+                val eInk = LocalEInk.current
                 val toolbarResize = motionSpatial<androidx.compose.ui.unit.IntSize>()
                 Column(
                     modifier = Modifier
-                        .background(
-                            Brush.verticalGradient(
-                                0f to fade.copy(alpha = 0f),
-                                0.55f to fade.copy(alpha = 0.85f),
-                                1f to fade,
-                            ),
+                        .then(
+                            if (eInk) {
+                                Modifier.background(fade)
+                            } else {
+                                Modifier.background(
+                                    Brush.verticalGradient(
+                                        0f to fade.copy(alpha = 0f),
+                                        0.55f to fade.copy(alpha = 0.85f),
+                                        1f to fade,
+                                    ),
+                                )
+                            },
                         )
                         .then(if (motion) Modifier.animateContentSize(toolbarResize) else Modifier),
                 ) {

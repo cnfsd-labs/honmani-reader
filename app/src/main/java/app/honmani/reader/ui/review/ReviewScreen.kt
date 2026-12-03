@@ -16,6 +16,7 @@ import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -36,6 +37,7 @@ import app.honmani.reader.ui.theme.Haptic
 import app.honmani.reader.ui.theme.HapticThreshold
 import app.honmani.reader.ui.theme.LocalMotionEnabled
 import app.honmani.reader.ui.theme.MotionSpinner
+import app.honmani.reader.ui.theme.ja
 import app.honmani.reader.ui.theme.rememberHaptics
 import app.honmani.reader.ui.theme.motionBounce
 import app.honmani.reader.ui.theme.motionSpring
@@ -679,11 +681,12 @@ private fun CardFace(
                 if (sentence != null) {
                     Text(
                         marked(sentence),
-                        style = MaterialTheme.typography.headlineSmall,
-                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.headlineSmall.ja(),
+                        textAlign = if (sentence.text.length > LONG_SENTENCE_CHARS) TextAlign.Start else TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 } else {
-                    Text(card.expression, style = MaterialTheme.typography.displaySmall, textAlign = TextAlign.Center)
+                    Text(card.expression, style = MaterialTheme.typography.displaySmall.ja(), textAlign = TextAlign.Center)
                 }
                 AnimatedVisibility(
                     visible = revealed,
@@ -707,14 +710,14 @@ private fun CardFace(
                     if (heading != null) {
                         Text(
                             heading,
-                            style = MaterialTheme.typography.titleLarge,
+                            style = MaterialTheme.typography.titleLarge.ja(),
                             textAlign = TextAlign.Center,
                         )
                         Spacer(Modifier.height(8.dp))
                     }
                     Text(
                         card.gloss.ifBlank { stringResource(R.string.review_no_meaning) },
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = MaterialTheme.typography.bodyLarge.ja(),
                         textAlign = TextAlign.Center,
                     )
                     if (card.note.isNotEmpty()) {
@@ -736,7 +739,7 @@ private fun CardFace(
                         Spacer(Modifier.height(12.dp))
                         Text(
                             stringResource(R.string.review_from_book, title),
-                            style = MaterialTheme.typography.labelMedium,
+                            style = MaterialTheme.typography.labelMedium.ja(),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
                         )
@@ -755,7 +758,6 @@ private fun marked(sentence: ReviewSentence): AnnotatedString {
     val highlight = SpanStyle(
         fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.primary,
-        background = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
     )
     return buildAnnotatedString {
         append(sentence.text.substring(0, sentence.start))
@@ -824,6 +826,7 @@ private fun AnswerButtons(revealed: Boolean, swipeHint: Boolean, onReveal: () ->
                     OutlinedButton(
                         onClick = onForgot,
                         enabled = gradeReady,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = if (gradeReady) 0.7f else 0.3f)),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
                         modifier = Modifier
                             .weight(1f)
@@ -980,6 +983,7 @@ private val LEAVE_EASING = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
 private const val ENTER_MS = 180
 private const val REVEAL_MS = 180
 private const val GRADE_GUARD_MS = 280L
+private const val LONG_SENTENCE_CHARS = 20
 private const val ENTER_SCALE = 0.96f
 private const val BURST_MS = 900
 private const val BURST_DOTS = 24

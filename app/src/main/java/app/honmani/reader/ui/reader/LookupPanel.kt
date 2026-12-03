@@ -99,6 +99,7 @@ import app.honmani.reader.lookup.Sense
 import app.honmani.reader.ui.theme.HonmaniTheme
 import app.honmani.reader.ui.theme.HapticThreshold
 import app.honmani.reader.ui.theme.LocalMotionEnabled
+import app.honmani.reader.ui.theme.ja
 import app.honmani.reader.ui.theme.rememberHaptics
 import app.honmani.reader.ui.theme.motionSpring
 import app.honmani.reader.ui.theme.motionTween
@@ -349,7 +350,7 @@ fun LookupPanel(
             .height(with(density) { (heights.collapsed + extra.coerceIn(0f, heights.extra)).toDp() })
             .onSizeChanged { height[0] = it.height.toFloat() },
         shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
-        tonalElevation = 3.dp,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         shadowElevation = 8.dp,
     ) {
         Box(
@@ -444,7 +445,7 @@ fun LookupPanel(
                 if (previousSentence.isNotBlank() && state is LookupPanelState.Results && state.previous == null) {
                     Text(
                         text = previousSentence,
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodySmall.ja(),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -499,19 +500,19 @@ fun LookupPanel(
                                 }
                                 .nestedScroll(listConnection),
                             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 16.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
                             itemsIndexed(
                                 items = state.groups,
                                 key = { i, group -> "$i:${group.expression}:${group.reading}" },
                             ) { i, group ->
-                                if (i > 0) {
+                                val detail = detailOf(i)
+                                if (i > 0 && (detail != Detail.FOLDED || detailOf(i - 1) != Detail.FOLDED)) {
                                     HorizontalDivider(
                                         modifier = Modifier.padding(bottom = 12.dp),
-                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
                                     )
                                 }
-                                val detail = detailOf(i)
                                 LookupGroupItem(
                                     group = group,
                                     detail = detail,

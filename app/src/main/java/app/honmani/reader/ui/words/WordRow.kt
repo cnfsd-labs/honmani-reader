@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
@@ -20,7 +21,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import app.honmani.reader.R
 import app.honmani.reader.ui.theme.Haptic
 import app.honmani.reader.ui.theme.MotionSpinner
+import app.honmani.reader.ui.theme.ja
 import app.honmani.reader.ui.theme.rememberHaptics
 import app.honmani.reader.data.words.WordEntity
 import app.honmani.reader.lookup.FuriganaOverride
@@ -76,7 +77,7 @@ internal fun ReadWordRow(expression: String, reads: Int, details: ReadWordDetail
             .padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(expression, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            Text(expression, style = MaterialTheme.typography.titleLarge.ja(), modifier = Modifier.weight(1f))
             Text(
                 text = pluralStringResource(R.plurals.word_read_times, reads, reads),
                 style = MaterialTheme.typography.labelMedium,
@@ -94,7 +95,7 @@ internal fun ReadWordRow(expression: String, reads: Int, details: ReadWordDetail
             )
             else -> {
                 if (entry.reading.isNotEmpty() && entry.reading != expression) {
-                    Text(entry.reading, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+                    Text(entry.reading, style = MaterialTheme.typography.bodyMedium.ja(), color = MaterialTheme.colorScheme.primary)
                 }
                 // The short meaning, as a lookup in the reader first shows it.
                 entry.sections.firstOrNull()?.let { section ->
@@ -102,12 +103,22 @@ internal fun ReadWordRow(expression: String, reads: Int, details: ReadWordDetail
                         GlossLines(LookupGroups.brief(section.lines), onLookup = {}, scanTaps = false)
                     } else {
                         val senses = section.senses.take(LookupGroups.BRIEF_SENSES)
+                        val bodyStyle = MaterialTheme.typography.bodyMedium.ja()
                         senses.forEachIndexed { i, sense ->
                             val glosses = sense.glosses.joinToString("; ")
-                            Text(
-                                text = if (section.senses.size > 1) "${i + 1}. $glosses" else glosses,
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
+                            if (section.senses.size > 1) {
+                                Row {
+                                    Text(
+                                        text = "${i + 1}.",
+                                        style = bodyStyle,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.widthIn(min = 20.dp),
+                                    )
+                                    Text(text = glosses, style = bodyStyle)
+                                }
+                            } else {
+                                Text(text = glosses, style = bodyStyle)
+                            }
                         }
                     }
                 }
@@ -188,12 +199,12 @@ internal fun WordRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text(word.expression, style = MaterialTheme.typography.titleLarge)
+                    Text(word.expression, style = MaterialTheme.typography.titleLarge.ja())
                     val reading = FuriganaOverride.reading(word.expression, word.reading, word.furigana)
                     if (reading.isNotEmpty() && reading != word.expression) {
                         Text(
                             text = reading,
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.bodyMedium.ja(),
                             color = muted,
                             modifier = Modifier
                                 .align(Alignment.Bottom)
@@ -226,7 +237,7 @@ internal fun WordRow(
             if (word.gloss.isNotEmpty()) {
                 Text(
                     text = word.gloss,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyMedium.ja(),
                     maxLines = if (expanded) Int.MAX_VALUE else 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -307,13 +318,19 @@ internal fun WordRow(
                     onCheckedChange = onSetStarred,
                     modifier = Modifier.size(ACTION_SIZE),
                 ) {
-                    Icon(
-                        imageVector = if (word.starred) Icons.Filled.Star else Icons.Outlined.Star,
-                        contentDescription = stringResource(
-                            if (word.starred) R.string.action_unstar_word else R.string.action_star_word,
-                        ),
-                        tint = if (word.starred) highlight else muted,
-                    )
+                    if (word.starred) {
+                        Icon(
+                            imageVector = Icons.Filled.Star,
+                            contentDescription = stringResource(R.string.action_unstar_word),
+                            tint = highlight,
+                        )
+                    } else {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_star_border),
+                            contentDescription = stringResource(R.string.action_star_word),
+                            tint = muted,
+                        )
+                    }
                 }
                 if (word.status == WordStatus.LEARNED) {
                     IconButton(onClick = onMarkLearning, modifier = Modifier.size(ACTION_SIZE)) {
@@ -386,7 +403,7 @@ private fun Sentence(sentence: AnnotatedString, source: String?, maxLines: Int) 
     Column(modifier = Modifier.padding(top = 6.dp)) {
         Text(
             text = sentence,
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyMedium.ja(),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = maxLines,
             overflow = TextOverflow.Ellipsis,
@@ -394,7 +411,7 @@ private fun Sentence(sentence: AnnotatedString, source: String?, maxLines: Int) 
         source?.let {
             Text(
                 text = it,
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelSmall.ja(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }

@@ -19,6 +19,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material.icons.filled.Star
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
@@ -51,6 +52,7 @@ import app.honmani.reader.lookup.LookupGroups
 import app.honmani.reader.lookup.PitchAccent
 import app.honmani.reader.lookup.PitchMora
 import app.honmani.reader.lookup.RubySegment
+import app.honmani.reader.ui.theme.ja
 
 /**
  * The word with furigana over its kanji, so it can be read at a glance. Kanji in [tappable]
@@ -64,7 +66,7 @@ internal fun Headword(
     onKanji: (String) -> Unit = {},
 ) {
     // Every segment reserves the ruby line, so kana and kanji share one baseline.
-    val rubyStyle = MaterialTheme.typography.labelMedium.copy(lineHeight = 14.sp)
+    val rubyStyle = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal, lineHeight = 14.sp).ja()
     // Wraps between segments, so a long expression stays readable at a large font size.
     val showKanji = stringResource(R.string.lookup_show_kanji)
     FlowRow(itemVerticalAlignment = Alignment.Bottom) {
@@ -101,7 +103,7 @@ internal fun Headword(
                         val isTappable = character in tappable
                         Text(
                             text = character,
-                            style = MaterialTheme.typography.headlineSmall,
+                            style = MaterialTheme.typography.headlineSmall.ja(),
                             modifier = if (isTappable) {
                                 Modifier
                                     .onGloballyPositioned { coords ->
@@ -179,7 +181,7 @@ internal fun HeadwordWithPitch(
         if (group.otherReadings.isNotEmpty()) {
             Text(
                 text = group.otherReadings.joinToString("・", prefix = "・"),
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyMedium.ja(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 6.dp),
             )
@@ -255,7 +257,7 @@ internal fun InflectionLabels(group: LookupGroup) {
     Text(
         text = inflections.map { stringResource(it.labelRes()) }.joinToString(" · "),
         style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.primary,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
 
@@ -274,7 +276,7 @@ private fun PitchHeadword(word: String, pattern: List<PitchMora>) {
         PitchReading(
             pattern,
             Modifier.clearAndSetSemantics { contentDescription = word },
-            MaterialTheme.typography.headlineSmall,
+            MaterialTheme.typography.headlineSmall.ja(),
         )
     }
 }
@@ -293,7 +295,7 @@ private fun PitchReading(
             val rises = mora.high && i > 0 && !pattern[i - 1].high
             Text(
                 text = mora.text,
-                style = style,
+                style = style.ja(),
                 modifier = Modifier.drawBehind {
                     val top = -stroke
                     if (mora.high) drawLine(color, Offset(0f, top), Offset(size.width, top), stroke)

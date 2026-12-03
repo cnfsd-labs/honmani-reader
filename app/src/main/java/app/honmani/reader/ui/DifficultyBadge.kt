@@ -1,5 +1,6 @@
 package app.honmani.reader.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -12,6 +13,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.R
+import app.honmani.reader.ui.theme.LocalEInk
 
 /**
  * A book's difficulty (1–100) as a small rounded label, for a cover corner or a list row.
@@ -23,10 +25,12 @@ fun DifficultyBadge(
     modifier: Modifier = Modifier,
     description: String = stringResource(R.string.book_difficulty, difficulty),
 ) {
+    val eInk = LocalEInk.current
     Surface(
         shape = RoundedCornerShape(8.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+        color = if (eInk) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
         contentColor = MaterialTheme.colorScheme.onSurface,
+        border = if (eInk) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null,
         modifier = modifier,
     ) {
         Text(

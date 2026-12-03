@@ -46,6 +46,7 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -75,6 +76,8 @@ import app.honmani.reader.data.stats.TodayHint
 import app.honmani.reader.data.stats.WeekSpeed
 import app.honmani.reader.ui.InfoButton
 import app.honmani.reader.ui.theme.Haptic
+import app.honmani.reader.ui.theme.LocalEInk
+import app.honmani.reader.ui.theme.ja
 import app.honmani.reader.ui.theme.rememberHaptics
 import app.honmani.reader.ui.InfoDialog
 import app.honmani.reader.ui.mediumDateFormat
@@ -482,7 +485,7 @@ private fun BooksToday(books: List<Pair<Long, DayTotal>>, titles: Map<Long, Stri
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                     Text(
                         titles[bookId] ?: stringResource(R.string.stats_removed_book),
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = MaterialTheme.typography.bodyLarge.ja(),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -525,6 +528,7 @@ private fun BarChart(title: String, bars: List<DayTotal>, label: @Composable (Da
                 modifier = Modifier.clearAndSetSemantics {},
             )
             val haptics = rememberHaptics()
+            val eInk = LocalEInk.current
             val maxMinutes = bars.maxOf { it.seconds / 60f }.coerceAtLeast(1f)
             Canvas(
                 modifier = Modifier
@@ -576,8 +580,26 @@ private fun BarChart(title: String, bars: List<DayTotal>, label: @Composable (Da
                     val height = size.height * (total.seconds / 60f) / maxMinutes
                     if (height <= 0f) return@forEachIndexed
                     val left = i * slot + (slot - width) / 2
-                    val barColor = if (i == selected) color else color.copy(alpha = 0.55f)
-                    roundedTopBar(left, width, height.coerceAtLeast(2.dp.toPx()), barColor)
+                    val barHeight = height.coerceAtLeast(2.dp.toPx())
+                    if (eInk && i != selected) {
+                        val path = Path().apply {
+                            val r = minOf(3.dp.toPx(), width / 2f, barHeight)
+                            addRoundRect(
+                                RoundRect(
+                                    left = left,
+                                    top = size.height - barHeight,
+                                    right = left + width,
+                                    bottom = size.height,
+                                    topLeftCornerRadius = CornerRadius(r),
+                                    topRightCornerRadius = CornerRadius(r),
+                                ),
+                            )
+                        }
+                        drawPath(path, color, style = Stroke(1.5.dp.toPx()))
+                    } else {
+                        val barColor = if (i == selected) color else color.copy(alpha = 0.55f)
+                        roundedTopBar(left, width, barHeight, barColor)
+                    }
                 }
                 drawLine(baseline, Offset(0f, size.height), Offset(size.width, size.height), strokeWidth = 1.dp.toPx())
             }

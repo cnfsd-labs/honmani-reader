@@ -16,8 +16,10 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -31,6 +33,7 @@ import app.honmani.reader.R
 import app.honmani.reader.lookup.JapaneseText
 import app.honmani.reader.lookup.KanjiInfo
 import app.honmani.reader.lookup.LookupGroups
+import app.honmani.reader.ui.theme.ja
 
 /** The kanji of the word with their meanings, in the full view; each opens its entry. */
 @Composable
@@ -54,7 +57,7 @@ internal fun KanjiOfWord(expression: String, kanji: Map<String, KanjiInfo>, onSh
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text(info.character, style = MaterialTheme.typography.titleLarge)
+                Text(info.character, style = MaterialTheme.typography.titleLarge.ja())
                 Text(
                     text = info.meanings.joinToString(", "),
                     style = MaterialTheme.typography.bodyMedium,
@@ -78,7 +81,10 @@ internal fun KanjiOfWord(expression: String, kanji: Map<String, KanjiInfo>, onSh
 internal fun KanjiCard(kanji: KanjiInfo, modifier: Modifier = Modifier) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text(kanji.character, fontSize = 64.sp, lineHeight = 72.sp)
+            Text(
+                kanji.character,
+                style = MaterialTheme.typography.displayLarge.copy(fontSize = 64.sp, lineHeight = 72.sp).ja(),
+            )
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(kanji.meanings.joinToString(", "), style = MaterialTheme.typography.titleMedium)
                 val facts = listOfNotNull(
@@ -117,11 +123,17 @@ internal fun KanjiCard(kanji: KanjiInfo, modifier: Modifier = Modifier) {
                 }
             },
         )
-        Text(
-            text = LookupGroups.shortTitle(kanji.dictionaryTitle),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.secondary,
-        )
+        Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        ) {
+            Text(
+                text = LookupGroups.shortTitle(kanji.dictionaryTitle),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+            )
+        }
     }
 }
 
@@ -144,7 +156,7 @@ private fun KanjiReadings(label: String, readings: List<AnnotatedString>) {
                     append(reading)
                 }
             },
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.bodyLarge.ja(),
         )
     }
 }
