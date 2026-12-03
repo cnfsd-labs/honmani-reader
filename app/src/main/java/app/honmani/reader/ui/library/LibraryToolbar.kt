@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -359,9 +360,10 @@ private fun StatusFilters(uiState: LibraryUiState, onFilter: (ReadingStatus?) ->
                 val selected = uiState.filter == status
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
                     modifier = Modifier
                         .heightIn(min = 48.dp)
+                        .widthIn(min = 48.dp)
                         .selectable(
                             selected = selected,
                             role = Role.Tab,

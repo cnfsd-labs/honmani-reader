@@ -798,6 +798,14 @@ private fun SpeakerButton(
 
 @Composable
 private fun AnswerButtons(revealed: Boolean, swipeHint: Boolean, onReveal: () -> Unit, onForgot: () -> Unit, onGotIt: () -> Unit) {
+    // Brief guard after reveal so an accidental double tap on "Show answer" never grades the card.
+    var gradeReady by remember(revealed) { mutableStateOf(false) }
+    LaunchedEffect(revealed) {
+        if (revealed) {
+            delay(GRADE_GUARD_MS)
+            gradeReady = true
+        }
+    }
     Crossfade(
         targetState = revealed,
         animationSpec = motionTween(REVEAL_MS),
@@ -815,6 +823,7 @@ private fun AnswerButtons(revealed: Boolean, swipeHint: Boolean, onReveal: () ->
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
                     OutlinedButton(
                         onClick = onForgot,
+                        enabled = gradeReady,
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
                         modifier = Modifier
                             .weight(1f)
@@ -822,6 +831,7 @@ private fun AnswerButtons(revealed: Boolean, swipeHint: Boolean, onReveal: () ->
                     ) { Text(stringResource(R.string.review_forgot), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center) }
                     Button(
                         onClick = onGotIt,
+                        enabled = gradeReady,
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = BUTTON_HEIGHT),
@@ -969,6 +979,7 @@ private const val LEAVE_MS = 200
 private val LEAVE_EASING = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
 private const val ENTER_MS = 180
 private const val REVEAL_MS = 180
+private const val GRADE_GUARD_MS = 280L
 private const val ENTER_SCALE = 0.96f
 private const val BURST_MS = 900
 private const val BURST_DOTS = 24

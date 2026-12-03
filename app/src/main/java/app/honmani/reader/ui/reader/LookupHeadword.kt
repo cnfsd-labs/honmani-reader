@@ -1,6 +1,10 @@
 package app.honmani.reader.ui.reader
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -28,6 +32,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -64,7 +69,24 @@ internal fun Headword(
     val showKanji = stringResource(R.string.lookup_show_kanji)
     FlowRow(itemVerticalAlignment = Alignment.Bottom) {
         segments.forEach { segment ->
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            val chars = remember(segment.text) { characters(segment.text) }
+            val tappableChars = remember(chars, tappable) { chars.filter { it in tappable } }
+            val singleTappable = tappableChars.singleOrNull().takeIf { chars.size == 1 }
+            // For multi-kanji segments, remember each kanji's horizontal centre so a tap on the
+            // furigana above it opens the nearest kanji instead of folding the whole entry.
+            val centers = remember(chars, tappable) { mutableMapOf<Int, Float>() }
+            val segmentModifier = when {
+                singleTappable != null -> Modifier.clickable(onClickLabel = showKanji, role = Role.Button) { onKanji(singleTappable) }
+                tappableChars.isNotEmpty() -> Modifier.pointerInput(chars, tappable) {
+                    detectTapGestures { offset ->
+                        val nearest = centers.minByOrNull { (_, cx) -> kotlin.math.abs(cx - offset.x) }?.key
+                        val target = nearest?.let { chars.getOrNull(it) } ?: tappableChars.first()
+                        onKanji(target)
+                    }
+                }
+                else -> Modifier
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = segmentModifier) {
                 Text(
                     text = segment.ruby.orEmpty(),
                     style = rubyStyle,
@@ -75,14 +97,25 @@ internal fun Headword(
                 Row {
                     val underline = MaterialTheme.colorScheme.primary
                     val stroke = with(LocalDensity.current) { 1.5.dp.toPx() }
-                    characters(segment.text).forEach { character ->
+                    chars.forEachIndexed { index, character ->
+                        val isTappable = character in tappable
                         Text(
                             text = character,
                             style = MaterialTheme.typography.headlineSmall,
-                            modifier = if (character in tappable) {
+                            modifier = if (isTappable) {
                                 Modifier
-                                    // Padding the glyph to 48 dp would push the word apart.
-                                    .clickable(onClickLabel = showKanji, role = Role.Button) { onKanji(character) }
+                                    .onGloballyPositioned { coords ->
+                                        centers[index] = coords.positionInParent().x + coords.size.width / 2f
+                                    }
+                                    // Padding the glyph to 48 dp would push the word apart; single-kanji
+                                    // segments put clickable on the full ruby+kanji Column above.
+                                    .then(
+                                        if (singleTappable == null) {
+                                            Modifier.clickable(onClickLabel = showKanji, role = Role.Button) { onKanji(character) }
+                                        } else {
+                                            Modifier
+                                        },
+                                    )
                                     .drawBehind {
                                         val y = size.height - stroke
                                         drawLine(underline, Offset(size.width * 0.1f, y), Offset(size.width * 0.9f, y), stroke)
@@ -189,6 +222,7 @@ internal fun FrequencyBadge(frequency: Frequency, quiet: Boolean = false) {
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
+                    .minimumInteractiveComponentSize()
                     .semantics { contentDescription = description }
                     .clickable(role = Role.Button) { scope.launch { tooltip.show() } }
                     .padding(end = 8.dp, top = 2.dp, bottom = 2.dp),
@@ -196,7 +230,9 @@ internal fun FrequencyBadge(frequency: Frequency, quiet: Boolean = false) {
         } else {
             Surface(
                 onClick = { scope.launch { tooltip.show() } },
-                modifier = Modifier.semantics { contentDescription = description },
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .semantics { contentDescription = description },
                 shape = RoundedCornerShape(8.dp),
                 color = MaterialTheme.colorScheme.secondaryContainer,
             ) {

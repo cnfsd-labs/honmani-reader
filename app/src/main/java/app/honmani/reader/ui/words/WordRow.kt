@@ -21,7 +21,6 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Star
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
@@ -48,6 +47,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.R
 import app.honmani.reader.ui.theme.Haptic
+import app.honmani.reader.ui.theme.MotionSpinner
 import app.honmani.reader.ui.theme.rememberHaptics
 import app.honmani.reader.data.words.WordEntity
 import app.honmani.reader.lookup.FuriganaOverride
@@ -86,7 +86,7 @@ internal fun ReadWordRow(expression: String, reads: Int, details: ReadWordDetail
         val entry = details?.entry
         when {
             details == null -> Unit
-            details.loading -> CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+            details.loading -> MotionSpinner(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
             entry == null -> Text(
                 text = stringResource(R.string.words_read_no_entry),
                 style = MaterialTheme.typography.bodyMedium,
@@ -172,125 +172,134 @@ internal fun WordRow(
     val highlight = MaterialTheme.colorScheme.primary
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val state = stringResource(if (expanded) R.string.lookup_examples_expanded else R.string.lookup_examples_collapsed)
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(role = Role.Button, onClick = onToggleExpanded)
-            .semantics { stateDescription = state }
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            // The reading follows the word, or moves below it when both don't fit on one line.
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.weight(1f),
-            ) {
-                Text(word.expression, style = MaterialTheme.typography.titleLarge)
-                val reading = FuriganaOverride.reading(word.expression, word.reading, word.furigana)
-                if (reading.isNotEmpty() && reading != word.expression) {
-                    Text(
-                        text = reading,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = muted,
+    Column(modifier = Modifier.fillMaxWidth()) {
+        // Only the word header and details toggle expansion; the action buttons sit below so a
+        // tap that misses between two icons doesn't fold the row.
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(role = Role.Button, onClick = onToggleExpanded)
+                .semantics { stateDescription = state }
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = if (expanded) 4.dp else 8.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // The reading follows the word, or moves below it when both don't fit on one line.
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(word.expression, style = MaterialTheme.typography.titleLarge)
+                    val reading = FuriganaOverride.reading(word.expression, word.reading, word.furigana)
+                    if (reading.isNotEmpty() && reading != word.expression) {
+                        Text(
+                            text = reading,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = muted,
+                            modifier = Modifier
+                                .align(Alignment.Bottom)
+                                .padding(bottom = 3.dp),
+                        )
+                    }
+                    if (expanded) frequency?.let { FrequencyBadge(it) }
+                }
+                if (word.starred) {
+                    Icon(
+                        Icons.Filled.Star,
+                        contentDescription = stringResource(R.string.word_starred),
+                        tint = highlight,
                         modifier = Modifier
-                            .align(Alignment.Bottom)
-                            .padding(bottom = 3.dp),
+                            .padding(start = 8.dp)
+                            .size(16.dp),
                     )
                 }
-                if (expanded) frequency?.let { FrequencyBadge(it) }
+                if (due) {
+                    val description = stringResource(R.string.word_due)
+                    Box(
+                        modifier = Modifier
+                            .padding(start = 8.dp)
+                            .size(8.dp)
+                            .background(highlight, CircleShape)
+                            .semantics { contentDescription = description },
+                    )
+                }
             }
-            if (word.starred) {
-                Icon(
-                    Icons.Filled.Star,
-                    contentDescription = stringResource(R.string.word_starred),
-                    tint = highlight,
-                    modifier = Modifier
-                        .padding(start = 8.dp)
-                        .size(16.dp),
-                )
-            }
-            if (due) {
-                val description = stringResource(R.string.word_due)
-                Box(
-                    modifier = Modifier
-                        .padding(start = 8.dp)
-                        .size(8.dp)
-                        .background(highlight, CircleShape)
-                        .semantics { contentDescription = description },
-                )
-            }
-        }
-        if (word.gloss.isNotEmpty()) {
-            Text(
-                text = word.gloss,
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = if (expanded) Int.MAX_VALUE else 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        if (steps != null || memory != null) WordProgressBar(WordProgress.shown(steps ?: 0, memory))
-        if (expanded) {
-            if (word.note.isNotEmpty()) {
+            if (word.gloss.isNotEmpty()) {
                 Text(
-                    text = stringResource(R.string.word_note_line, word.note),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = muted,
+                    text = word.gloss,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = if (expanded) Int.MAX_VALUE else 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (lookups.isNotEmpty()) {
-                for (lookup in lookups) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(modifier = Modifier.weight(1f)) {
-                            Sentence(
-                                sentence = sentenceText(
-                                    lookup.sentence,
-                                    lookup.surfaceStart,
-                                    lookup.surfaceEnd,
-                                    highlight,
-                                ),
-                                source = lookup.bookTitle,
-                                maxLines = Int.MAX_VALUE,
-                            )
-                        }
-                        // A card with this sentence instead of the latest one.
-                        if (ankiEnabled && word.ankiNoteId == null && lookups.size > 1) {
-                            IconButton(
-                                onClick = { onAddToAnki(lookup) },
-                                enabled = !adding,
-                                modifier = Modifier.size(ACTION_SIZE),
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_add_card),
-                                    contentDescription = stringResource(R.string.action_add_to_anki_with_sentence),
-                                    tint = muted,
+            if (steps != null || memory != null) WordProgressBar(WordProgress.shown(steps ?: 0, memory))
+            if (expanded) {
+                if (word.note.isNotEmpty()) {
+                    Text(
+                        text = stringResource(R.string.word_note_line, word.note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = muted,
+                    )
+                }
+                if (lookups.isNotEmpty()) {
+                    for (lookup in lookups) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(modifier = Modifier.weight(1f)) {
+                                Sentence(
+                                    sentence = sentenceText(
+                                        lookup.sentence,
+                                        lookup.surfaceStart,
+                                        lookup.surfaceEnd,
+                                        highlight,
+                                    ),
+                                    source = lookup.bookTitle,
+                                    maxLines = Int.MAX_VALUE,
                                 )
+                            }
+                            // A card with this sentence instead of the latest one.
+                            if (ankiEnabled && word.ankiNoteId == null && lookups.size > 1) {
+                                IconButton(
+                                    onClick = { onAddToAnki(lookup) },
+                                    enabled = !adding,
+                                    modifier = Modifier.size(ACTION_SIZE),
+                                ) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_add_card),
+                                        contentDescription = stringResource(R.string.action_add_to_anki_with_sentence),
+                                        tint = muted,
+                                    )
+                                }
                             }
                         }
                     }
+                } else if (word.lastSentence.isNotBlank()) {
+                    Sentence(
+                        sentence = sentenceText(word.lastSentence, word.lastSurfaceStart, word.lastSurfaceEnd, highlight),
+                        source = null,
+                        maxLines = Int.MAX_VALUE,
+                    )
                 }
-            } else if (word.lastSentence.isNotBlank()) {
-                Sentence(
-                    sentence = sentenceText(word.lastSentence, word.lastSurfaceStart, word.lastSurfaceEnd, highlight),
-                    source = null,
-                    maxLines = Int.MAX_VALUE,
+                Text(
+                    // The sentences above name their books already.
+                    text = details(word, now, withBook = lookups.isEmpty()),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = muted,
+                    modifier = Modifier.padding(top = 6.dp),
                 )
             }
-            Text(
-                // The sentences above name their books already.
-                text = details(word, now, withBook = lookups.isEmpty()),
-                style = MaterialTheme.typography.labelSmall,
-                color = muted,
-                modifier = Modifier.padding(top = 6.dp),
-            )
+        }
+        if (expanded) {
             if (onOpenBook != null) {
-                TextButton(onClick = onOpenBook) { Text(stringResource(R.string.review_open_in_book)) }
+                TextButton(
+                    onClick = onOpenBook,
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                ) { Text(stringResource(R.string.review_open_in_book)) }
             }
             Row(
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 4.dp),
+                    .padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
             ) {
                 if (ankiEnabled) AnkiButton(inAnki = word.ankiNoteId != null, adding = adding, onClick = { onAddToAnki(null) })
                 IconToggleButton(
@@ -339,7 +348,11 @@ internal fun WordRow(
                     )
                 }
                 IconButton(onClick = onDelete, modifier = Modifier.size(ACTION_SIZE)) {
-                    Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.action_delete), tint = muted)
+                    Icon(
+                        Icons.Filled.Delete,
+                        contentDescription = stringResource(R.string.action_delete),
+                        tint = MaterialTheme.colorScheme.error,
+                    )
                 }
             }
         }
@@ -354,7 +367,7 @@ internal fun WordRow(
 private fun AnkiButton(inAnki: Boolean, adding: Boolean, onClick: () -> Unit) {
     IconButton(onClick = onClick, enabled = !adding, modifier = Modifier.size(ACTION_SIZE)) {
         if (adding) {
-            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+            MotionSpinner(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
         } else {
             Icon(
                 painter = painterResource(if (inAnki) R.drawable.ic_in_anki else R.drawable.ic_add_card),

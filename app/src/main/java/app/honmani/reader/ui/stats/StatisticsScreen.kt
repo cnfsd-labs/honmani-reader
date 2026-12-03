@@ -6,6 +6,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -73,6 +74,8 @@ import app.honmani.reader.data.stats.StatsPeriod
 import app.honmani.reader.data.stats.TodayHint
 import app.honmani.reader.data.stats.WeekSpeed
 import app.honmani.reader.ui.InfoButton
+import app.honmani.reader.ui.theme.Haptic
+import app.honmani.reader.ui.theme.rememberHaptics
 import app.honmani.reader.ui.InfoDialog
 import app.honmani.reader.ui.mediumDateFormat
 
@@ -521,6 +524,7 @@ private fun BarChart(title: String, bars: List<DayTotal>, label: @Composable (Da
                 // The chart below says it (its state); TalkBack would read it twice.
                 modifier = Modifier.clearAndSetSemantics {},
             )
+            val haptics = rememberHaptics()
             val maxMinutes = bars.maxOf { it.seconds / 60f }.coerceAtLeast(1f)
             Canvas(
                 modifier = Modifier
@@ -542,9 +546,25 @@ private fun BarChart(title: String, bars: List<DayTotal>, label: @Composable (Da
                         )
                     }
                     .pointerInput(bars) {
-                        detectTapGestures { offset ->
+                        fun pick(x: Float) {
                             val slot = size.width.toFloat() / bars.size
-                            selected = (offset.x / slot).toInt().coerceIn(bars.indices)
+                            val next = (x / slot).toInt().coerceIn(bars.indices)
+                            if (next != selected) {
+                                selected = next
+                                haptics.perform(Haptic.Tick)
+                            }
+                        }
+                        detectTapGestures { offset -> pick(offset.x) }
+                    }
+                    .pointerInput(bars) {
+                        detectHorizontalDragGestures { change, _ ->
+                            change.consume()
+                            val slot = size.width.toFloat() / bars.size
+                            val next = (change.position.x / slot).toInt().coerceIn(bars.indices)
+                            if (next != selected) {
+                                selected = next
+                                haptics.perform(Haptic.Tick)
+                            }
                         }
                     },
             ) {
@@ -613,6 +633,7 @@ private fun SpeedTrend(weeks: List<WeekSpeed>) {
                 // The chart below says it (its state); TalkBack would read it twice.
                 modifier = Modifier.clearAndSetSemantics {},
             )
+            val haptics = rememberHaptics()
             val values = measured.map { it.value.charactersPerHour!!.toFloat() }
             // Some room above and below, so a flat line sits in the middle.
             val low = values.min() * 0.9f
@@ -640,8 +661,25 @@ private fun SpeedTrend(weeks: List<WeekSpeed>) {
                         detectTapGestures { offset ->
                             val slot = size.width.toFloat() / weeks.size
                             val tapped = (offset.x / slot).toInt().coerceIn(weeks.indices)
-                            // The nearest week with a speed.
-                            measured.minByOrNull { abs(it.index - tapped) }?.let { selected = it.index }
+                            measured.minByOrNull { abs(it.index - tapped) }?.let { next ->
+                                if (next.index != selected) {
+                                    selected = next.index
+                                    haptics.perform(Haptic.Tick)
+                                }
+                            }
+                        }
+                    }
+                    .pointerInput(weeks) {
+                        detectHorizontalDragGestures { change, _ ->
+                            change.consume()
+                            val slot = size.width.toFloat() / weeks.size
+                            val dragged = (change.position.x / slot).toInt().coerceIn(weeks.indices)
+                            measured.minByOrNull { abs(it.index - dragged) }?.let { next ->
+                                if (next.index != selected) {
+                                    selected = next.index
+                                    haptics.perform(Haptic.Tick)
+                                }
+                            }
                         }
                     },
             ) {

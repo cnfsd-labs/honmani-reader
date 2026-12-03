@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -109,11 +110,23 @@ fun ReadAloudBar(
                     }
                 }
                 Cell {
-                    IconButton(onClick = onPlayPause, enabled = controlsEnabled) {
+                    FilledTonalIconButton(
+                        onClick = onPlayPause,
+                        enabled = controlsEnabled,
+                        modifier = Modifier.size(52.dp),
+                    ) {
                         if (playing) {
-                            Icon(painterResource(R.drawable.ic_pause), contentDescription = stringResource(R.string.read_aloud_pause))
+                            Icon(
+                                painterResource(R.drawable.ic_pause),
+                                contentDescription = stringResource(R.string.read_aloud_pause),
+                                modifier = Modifier.size(28.dp),
+                            )
                         } else {
-                            Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.read_aloud_play))
+                            Icon(
+                                Icons.Filled.PlayArrow,
+                                contentDescription = stringResource(R.string.read_aloud_play),
+                                modifier = Modifier.size(28.dp),
+                            )
                         }
                     }
                 }

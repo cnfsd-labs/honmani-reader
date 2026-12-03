@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -78,6 +80,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.honmani.reader.HonmaniApplication
@@ -569,7 +572,10 @@ private fun Fact(label: String, value: String, modifier: Modifier = Modifier, de
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.primary,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                autoSize = TextAutoSize.StepBased(
+                    minFontSize = 14.sp,
+                    maxFontSize = MaterialTheme.typography.titleLarge.fontSize,
+                ),
             )
             if (detail != null) {
                 Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -674,17 +680,20 @@ private fun Actions(
             )
         }
     }
-    // With large text four tiles in a row cut their labels short: two per row instead.
-    val perRow = if (LocalDensity.current.fontScale >= 1.3f) 2 else tiles.size
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 24.dp)) {
-        tiles.chunked(perRow).forEach { row ->
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.height(IntrinsicSize.Min),
-            ) {
-                row.forEach { it(Modifier.weight(1f).fillMaxHeight()) }
-                // A short last row keeps its tiles the width of the others.
-                repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
+    // Wrap to two per row whenever four tiles don't each get enough horizontal room.
+    val minTileWidth = 84.dp * LocalDensity.current.fontScale
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
+        val perRow = if (tiles.size > 2 && maxWidth / tiles.size < minTileWidth) 2 else tiles.size
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            tiles.chunked(perRow).forEach { row ->
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.height(IntrinsicSize.Min),
+                ) {
+                    row.forEach { it(Modifier.weight(1f).fillMaxHeight()) }
+                    // A short last row keeps its tiles the width of the others.
+                    repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
+                }
             }
         }
     }

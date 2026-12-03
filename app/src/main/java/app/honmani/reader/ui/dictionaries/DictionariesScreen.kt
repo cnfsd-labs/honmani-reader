@@ -494,12 +494,16 @@ private fun DictionaryRow(
         headlineContent = { Text(dictionary.title) },
         supportingContent = {
             Column {
-                Text(stringResource(details, dictionary.revision, count))
-                if (update != null) {
-                    Text(
-                        text = stringResource(R.string.dictionary_update_available, update.revision),
-                        color = MaterialTheme.colorScheme.primary,
-                    )
+                if (deleting) {
+                    Text(stringResource(R.string.dictionary_deleting))
+                } else {
+                    Text(stringResource(details, dictionary.revision, count))
+                    if (update != null) {
+                        Text(
+                            text = stringResource(R.string.dictionary_update_available, update.revision),
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                 }
             }
         },
@@ -512,8 +516,7 @@ private fun DictionaryRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     if (deleting) {
-                        Text(stringResource(R.string.dictionary_deleting))
-                        CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                        app.honmani.reader.ui.theme.MotionSpinner(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                     } else {
                         Switch(
                             checked = dictionary.enabled,

@@ -1,5 +1,6 @@
 package app.honmani.reader.ui.reader
 
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
@@ -282,7 +283,11 @@ private fun DueReview(group: LookupGroup, onReview: (Boolean) -> Unit) {
         )
         Spacer(Modifier.weight(1f))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { onReview(false) }, modifier = Modifier.semantics { contentDescription = forgotLabel }) {
+            TextButton(
+                onClick = { onReview(false) },
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                modifier = Modifier.semantics { contentDescription = forgotLabel },
+            ) {
                 Text(stringResource(R.string.panel_review_forgot))
             }
             FilledTonalButton(onClick = { onReview(true) }, modifier = Modifier.semantics { contentDescription = gotItLabel }) {
@@ -304,9 +309,10 @@ private fun LearnButton(saved: Boolean, onLearn: () -> Unit, onRemove: (() -> Un
             Row(
                 modifier = if (onRemove != null) {
                     Modifier
+                        .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(8.dp))
                         .clickable(onClickLabel = stringResource(R.string.lookup_in_words_options)) { menu = true }
-                        .padding(vertical = 6.dp, horizontal = 4.dp)
+                        .padding(horizontal = 8.dp)
                 } else {
                     Modifier
                 },

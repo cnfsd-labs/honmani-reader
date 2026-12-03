@@ -82,7 +82,7 @@ internal fun HighlightBar(controls: HighlightControls) {
         mutableStateOf(HighlightExtent.initial(controls.extents.keys, controls.rememberedExtent))
     }
     if (controls.extents.size > 1) {
-        Row(
+        FlowRow(
             modifier = Modifier.padding(start = 20.dp, end = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
