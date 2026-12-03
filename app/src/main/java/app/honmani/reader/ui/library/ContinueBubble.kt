@@ -38,7 +38,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.R
-import app.honmani.reader.ui.theme.motionSpring
+import app.honmani.reader.ui.theme.motionSpatial
 import kotlin.math.roundToInt
 
 /**
@@ -52,7 +52,7 @@ internal fun ContinueBubble(book: LibraryBook, listening: Boolean, onOpen: () ->
     var width by remember { mutableIntStateOf(0) }
     val dismissAt = width * DISMISS_FRACTION
     val drag = rememberDraggableState { delta -> offset = (offset + delta).coerceAtLeast(0f) }
-    val settle = motionSpring<Float>()
+    val settle = motionSpatial<Float>()
     val dismissLabel = stringResource(R.string.action_dismiss)
     Row(
         horizontalArrangement = Arrangement.End,
@@ -84,10 +84,10 @@ internal fun ContinueBubble(book: LibraryBook, listening: Boolean, onOpen: () ->
                     orientation = Orientation.Horizontal,
                     onDragStopped = { velocity ->
                         if (offset > dismissAt || velocity > FLING_VELOCITY) {
-                            animate(offset, width * 1.5f, animationSpec = settle) { value, _ -> offset = value }
+                            animate(offset, width * 1.5f, initialVelocity = velocity, animationSpec = settle) { value, _ -> offset = value }
                             onDismiss()
                         } else {
-                            animate(offset, 0f, animationSpec = settle) { value, _ -> offset = value }
+                            animate(offset, 0f, initialVelocity = velocity, animationSpec = settle) { value, _ -> offset = value }
                         }
                     },
                 ),

@@ -48,6 +48,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
@@ -123,6 +124,7 @@ import app.honmani.reader.ui.anki.showAnkiResult
 import app.honmani.reader.ui.anki.showVoiceProblem
 import app.honmani.reader.ui.theme.HonmaniTheme
 import app.honmani.reader.ui.theme.LocalMotionEnabled
+import app.honmani.reader.ui.theme.motionSpatial
 import app.honmani.reader.ui.theme.rememberHaptics
 import app.honmani.reader.ui.theme.motionSpring
 import app.honmani.reader.ui.theme.motionScrollToPage
@@ -366,7 +368,11 @@ fun WordsScreen(
         bottomBar = bottomBar,
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { padding ->
-        HorizontalPager(state = pager, modifier = Modifier.padding(padding).fillMaxSize()) { index ->
+        HorizontalPager(
+            state = pager,
+            flingBehavior = PagerDefaults.flingBehavior(pager, snapAnimationSpec = motionSpatial()),
+            modifier = Modifier.padding(padding).fillMaxSize(),
+        ) { index ->
             when (WordsPage.entries[index]) {
                 WordsPage.WORDS -> WordsContent(
                     uiState = uiState,

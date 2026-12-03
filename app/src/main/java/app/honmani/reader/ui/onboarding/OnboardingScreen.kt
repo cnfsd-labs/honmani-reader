@@ -80,7 +80,8 @@ import app.honmani.reader.ui.dictionaries.DictionariesViewModel
 import app.honmani.reader.ui.theme.HonmaniTheme
 import app.honmani.reader.ui.rememberWithNotifications
 import app.honmani.reader.ui.theme.LocalMotionEnabled
-import app.honmani.reader.ui.theme.motionSpring
+import app.honmani.reader.ui.theme.motionEffects
+import app.honmani.reader.ui.theme.motionSpatial
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -292,14 +293,14 @@ private fun OnboardingContent(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 val motion = LocalMotionEnabled.current
-                val slideSpec = motionSpring<IntOffset>()
-                val fadeSpec = motionSpring<Float>()
+                val slideSpec = motionSpatial<IntOffset>()
+                val fadeSpec = motionEffects<Float>()
                 AnimatedContent(
                     targetState = page,
                     transitionSpec = {
                         val forward = targetState.ordinal > initialState.ordinal
                         if (!motion) {
-                            EnterTransition.None togetherWith ExitTransition.None
+                            EnterTransition.None togetherWith ExitTransition.None using null
                         } else {
                             (slideInHorizontally(slideSpec) { if (forward) it / 4 else -it / 4 } + fadeIn(fadeSpec)) togetherWith
                                 (slideOutHorizontally(slideSpec) { if (forward) -it / 4 else it / 4 } + fadeOut(fadeSpec))

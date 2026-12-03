@@ -36,7 +36,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.ui.theme.LocalMotionEnabled
-import app.honmani.reader.ui.theme.motionSpring
+import app.honmani.reader.ui.theme.motionSpatial
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -70,7 +70,7 @@ fun PullDownSheet(
     val handleHeight = if (dragHandle != null) HANDLE_HEIGHT else 0.dp
     val maxHeight = (minOf(screenHeight * MAX_HEIGHT_FRACTION, screenHeight - bars) - handleHeight).coerceAtLeast(0.dp)
     val closeDistance = with(density) { CLOSE_DISTANCE.toPx() }
-    val snapSpec = motionSpring<Float>()
+    val snapSpec = motionSpatial<Float>()
     val motion = LocalMotionEnabled.current
     val currentOnDismiss by rememberUpdatedState(onDismiss)
     // How far the sheet is pulled down, following the finger.

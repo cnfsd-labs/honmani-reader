@@ -52,7 +52,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import app.honmani.reader.ui.theme.motionEffects
+import app.honmani.reader.ui.theme.motionSpatial
 import app.honmani.reader.R
 import app.honmani.reader.data.library.BookEntity
 import app.honmani.reader.data.review.ReviewScope
@@ -145,15 +148,17 @@ fun ReviewPage(
             when (state.mode) {
                 ReviewPageMode.Due -> {
                     val motion = LocalMotionEnabled.current
+                    val slideSpec = motionSpatial<IntOffset>()
+                    val fadeSpec = motionEffects<Float>()
                     AnimatedContent(
                         targetState = due,
                         transitionSpec = {
                             if (!motion) {
-                                EnterTransition.None togetherWith ExitTransition.None
+                                EnterTransition.None togetherWith ExitTransition.None using null
                             } else {
                                 val up = targetState < initialState
-                                (fadeIn(tween(180)) + slideInVertically(tween(220)) { if (up) it / 2 else -it / 2 }) togetherWith
-                                    (fadeOut(tween(120)) + slideOutVertically(tween(220)) { if (up) -it / 2 else it / 2 })
+                                (fadeIn(fadeSpec) + slideInVertically(slideSpec) { if (up) it / 2 else -it / 2 }) togetherWith
+                                    (fadeOut(fadeSpec) + slideOutVertically(slideSpec) { if (up) -it / 2 else it / 2 })
                             }
                         },
                         label = "due count",

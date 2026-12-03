@@ -4,6 +4,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -30,7 +31,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -61,6 +61,8 @@ import app.honmani.reader.lookup.LookupGroup
 import app.honmani.reader.lookup.LookupGroups
 import app.honmani.reader.lookup.Sense
 import app.honmani.reader.ui.theme.LocalMotionEnabled
+import app.honmani.reader.ui.theme.MotionSpinner
+import app.honmani.reader.ui.theme.motionSpatial
 import app.honmani.reader.ui.theme.motionSpring
 
 /** How much of a result the panel shows. */
@@ -104,17 +106,21 @@ internal fun LookupGroupItem(
     val foldLabel = stringResource(R.string.lookup_fold)
     val collapsedState = stringResource(R.string.lookup_examples_collapsed)
     val expandedState = stringResource(R.string.lookup_examples_expanded)
+    val motion = LocalMotionEnabled.current
+    val resizeSpec = motionSpatial<androidx.compose.ui.unit.IntSize>()
     Column(
         // A folded entry opens from a tap anywhere on its row, not only on its text. It has no
         // other targets: its kanji and buttons come when it is opened.
-        modifier = if (folded) {
-            Modifier
-                .fillMaxWidth()
-                .semantics { stateDescription = collapsedState }
-                .clickable(onClickLabel = expandLabel) { onDetail(Detail.BRIEF) }
-        } else {
-            Modifier
-        },
+        modifier = (
+            if (folded) {
+                Modifier
+                    .fillMaxWidth()
+                    .semantics { stateDescription = collapsedState }
+                    .clickable(onClickLabel = expandLabel) { onDetail(Detail.BRIEF) }
+            } else {
+                Modifier
+            }
+            ).then(if (motion) Modifier.animateContentSize(resizeSpec) else Modifier),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         if (folded) {
@@ -149,7 +155,7 @@ internal fun LookupGroupItem(
                         if (adding) {
                             // Making the card (with audio) takes a few seconds.
                             val addingText = stringResource(R.string.anki_adding)
-                            CircularProgressIndicator(
+                            MotionSpinner(
                                 modifier = Modifier.size(20.dp).semantics { contentDescription = addingText },
                                 strokeWidth = 2.dp,
                             )

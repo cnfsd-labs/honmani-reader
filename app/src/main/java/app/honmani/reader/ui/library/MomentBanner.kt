@@ -73,8 +73,8 @@ fun MomentBanner(
         },
         exit = if (motionOn) slideOutVertically(motionTween(180)) { -it } + fadeOut(motionTween(180)) else ExitTransition.None,
     ) {
-        // A fresh swipe state for each banner.
-        androidx.compose.runtime.key(text) {
+        // A fresh swipe state for each banner; keyed on lastText so swiping away doesn't snap back before exiting.
+        androidx.compose.runtime.key(lastText) {
             val swipe = rememberSwipeToDismissBoxState(
                 confirmValueChange = { value ->
                     if (value != SwipeToDismissBoxValue.Settled) onDismiss()

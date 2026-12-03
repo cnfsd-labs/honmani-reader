@@ -456,13 +456,41 @@ fun LookupPanel(
                 // Only the results scale, not the header, the bubble or the highlight bar (their height is fixed):
                 // the font scale is multiplied, so dp sizes and the panel's height stay.
                 val scaled = Density(density.density, density.fontScale * textPercent / 100f)
+                val pageDepth = state.historyDepth()
+                val pageKey = state.pageKey(pageDepth)
+                val pageTransition = remember { Animatable(1f) }
+                var pageDirection by remember { mutableFloatStateOf(1f) }
+                val lastPage = remember { mutableStateOf(pageKey to pageDepth) }
+                LaunchedEffect(pageKey) {
+                    val (prevKey, prevDepth) = lastPage.value
+                    lastPage.value = pageKey to pageDepth
+                    if (prevKey != pageKey && motion) {
+                        pageDirection = if (pageDepth < prevDepth) -1f else 1f
+                        pageTransition.snapTo(0f)
+                        pageTransition.animateTo(1f, androidx.compose.animation.core.tween(PAGE_SHIFT_MS, easing = LinearOutSlowInEasing))
+                    } else {
+                        pageTransition.snapTo(1f)
+                    }
+                }
                 CompositionLocalProvider(LocalShowPitch provides showPitch, LocalDensity provides scaled) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .graphicsLayer {
+                                val v = pageTransition.value
+                                if (v < 1f) {
+                                    alpha = v
+                                    translationX = (1f - v) * pageDirection * PAGE_SHIFT_DP.toPx()
+                                }
+                            },
+                    ) {
                     when (state) {
                         is LookupPanelState.Results -> LazyColumn(
                             state = listState,
                             // Fills the panel below the header; a short list leaves empty space.
                             modifier = Modifier
-                                .weight(1f)
+                                .fillMaxSize()
                                 .pointerInput(Unit) {
                                     awaitEachGesture {
                                         awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -524,7 +552,7 @@ fun LookupPanel(
                             KanjiCard(
                                 kanji = state.kanji,
                                 modifier = Modifier
-                                    .weight(1f)
+                                    .fillMaxSize()
                                     .pointerInput(kanjiScroll) {
                                         awaitEachGesture {
                                             awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -536,7 +564,7 @@ fun LookupPanel(
                                     .padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
                             )
                         }
-                        is LookupPanelState.NothingFound -> Column(modifier = Modifier.weight(1f)) {
+                        is LookupPanelState.NothingFound -> Column(modifier = Modifier.fillMaxSize()) {
                             if (showsNothingFound(state.tap, highlightBar = highlight != null)) {
                                 Message(
                                     stringResource(R.string.lookup_nothing_found, nothingFoundText(state.tap.text)),
@@ -549,12 +577,13 @@ fun LookupPanel(
                                 }
                             }
                         }
-                        is LookupPanelState.NoDictionaries -> Column(modifier = Modifier.weight(1f).padding(bottom = 8.dp)) {
+                        is LookupPanelState.NoDictionaries -> Column(modifier = Modifier.fillMaxSize().padding(bottom = 8.dp)) {
                             Message(stringResource(R.string.lookup_no_dictionaries))
                             TextButton(onClick = onOpenDictionaries, modifier = Modifier.padding(start = 8.dp)) {
                                 Text(stringResource(R.string.lookup_open_dictionaries))
                             }
                         }
+                    }
                     }
                 }
             }
@@ -567,6 +596,29 @@ fun LookupPanel(
 internal val LocalShowPitch = compositionLocalOf { true }
 
 private val DEFAULT_SHOW_PITCH = MutableStateFlow(true)
+private const val PAGE_SHIFT_MS = 120
+private val PAGE_SHIFT_DP = 16.dp
+
+private fun LookupPanelState.historyDepth(): Int {
+    var depth = 0
+    var cur: LookupPanelState? = this
+    while (cur != null) {
+        cur = when (cur) {
+            is LookupPanelState.Results -> cur.previous
+            is LookupPanelState.Kanji -> cur.previous
+            else -> null
+        }
+        if (cur != null) depth++
+    }
+    return depth
+}
+
+private fun LookupPanelState.pageKey(depth: Int): String = when (this) {
+    is LookupPanelState.Results -> "r:$depth:${tap.text}:${groups.firstOrNull()?.expression.orEmpty()}"
+    is LookupPanelState.Kanji -> "k:$depth:${kanji.literal}"
+    is LookupPanelState.NothingFound -> "n:${tap.text}"
+    LookupPanelState.NoDictionaries -> "d"
+}
 
 private val DEFAULT_TEXT_PERCENT = MutableStateFlow(AppearanceSettings.LOOKUP_TEXT_DEFAULT)
 

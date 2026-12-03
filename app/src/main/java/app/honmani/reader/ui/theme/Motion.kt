@@ -15,6 +15,10 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MotionScheme
+import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -25,6 +29,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
 
 /**
  * Whether the interface may animate. Off by the Appearance switch, in E-ink mode (the screen smears) and when the phone's
@@ -68,6 +73,48 @@ fun <T> motionSpring(
     stiffness: Float = Spring.StiffnessMediumLow,
 ): FiniteAnimationSpec<T> =
     if (LocalMotionEnabled.current) spring(dampingRatio, stiffness) else snap()
+
+/** Spatial movement (sheets, panels, slides, size changes): crisp settle with a touch of give. */
+@Composable
+fun <T> motionSpatial(): FiniteAnimationSpec<T> =
+    motionSpring(dampingRatio = 0.9f, stiffness = 700f)
+
+/** Small spatial movement (badges, floating buttons, toggles): quick settle. */
+@Composable
+fun <T> motionSpatialFast(): FiniteAnimationSpec<T> =
+    motionSpring(dampingRatio = 0.9f, stiffness = 1400f)
+
+/** Non-spatial effects (opacity, colour): critically damped and brisk, never overshooting. */
+@Composable
+fun <T> motionEffects(): FiniteAnimationSpec<T> =
+    motionSpring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 1600f)
+
+/** Material 3 motion scheme used when animations are off or E-ink mode is active: every spec snaps. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+internal object StillMotionScheme : MotionScheme {
+    override fun <T> defaultSpatialSpec(): FiniteAnimationSpec<T> = snap()
+    override fun <T> fastSpatialSpec(): FiniteAnimationSpec<T> = snap()
+    override fun <T> slowSpatialSpec(): FiniteAnimationSpec<T> = snap()
+    override fun <T> defaultEffectsSpec(): FiniteAnimationSpec<T> = snap()
+    override fun <T> fastEffectsSpec(): FiniteAnimationSpec<T> = snap()
+    override fun <T> slowEffectsSpec(): FiniteAnimationSpec<T> = snap()
+}
+
+/**
+ * A progress spinner that freezes to a still quarter-arc when [LocalMotionEnabled] is off so E-ink
+ * screens and reduced-motion users don't get continuous full-frame repaints.
+ */
+@Composable
+fun MotionSpinner(
+    modifier: Modifier = Modifier,
+    strokeWidth: Dp = ProgressIndicatorDefaults.CircularStrokeWidth,
+) {
+    if (LocalMotionEnabled.current) {
+        CircularProgressIndicator(modifier = modifier, strokeWidth = strokeWidth)
+    } else {
+        CircularProgressIndicator(progress = { 0.25f }, modifier = modifier, strokeWidth = strokeWidth)
+    }
+}
 
 /**
  * A spring with a little overshoot, for something arriving or celebrating (a banner sliding in,

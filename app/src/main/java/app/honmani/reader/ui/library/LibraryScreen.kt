@@ -9,6 +9,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -57,10 +58,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -92,8 +91,10 @@ import app.honmani.reader.ui.rememberWithNotifications
 import app.honmani.reader.ui.theme.HonmaniTheme
 import app.honmani.reader.ui.theme.Haptic
 import app.honmani.reader.ui.theme.LocalMotionEnabled
+import app.honmani.reader.ui.theme.MotionSpinner
+import app.honmani.reader.ui.theme.motionEffects
+import app.honmani.reader.ui.theme.motionSpatial
 import app.honmani.reader.ui.theme.rememberHaptics
-import app.honmani.reader.ui.theme.motionSpring
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import app.honmani.reader.data.stats.LevelTitles
@@ -573,22 +574,25 @@ private fun LibraryContent(
                 // No background: the buttons float over the covers, which fade out towards the
                 // tabs so the buttons stay readable.
                 val fade = MaterialTheme.colorScheme.background
+                val toolbarResize = motionSpatial<androidx.compose.ui.unit.IntSize>()
                 Column(
-                    modifier = Modifier.background(
-                        Brush.verticalGradient(
-                            0f to fade.copy(alpha = 0f),
-                            0.55f to fade.copy(alpha = 0.85f),
-                            1f to fade,
-                        ),
-                    ),
+                    modifier = Modifier
+                        .background(
+                            Brush.verticalGradient(
+                                0f to fade.copy(alpha = 0f),
+                                0.55f to fade.copy(alpha = 0.85f),
+                                1f to fade,
+                            ),
+                        )
+                        .then(if (motion) Modifier.animateContentSize(toolbarResize) else Modifier),
                 ) {
                     // Kept for the exit animation when it goes (a book finished, or searching).
                     val lastContinue = remember { arrayOfNulls<LibraryBook>(1) }
                     uiState.continueBook?.let { lastContinue[0] = it }
                     AnimatedVisibility(
                         visible = uiState.continueBook != null && !searching && !selecting,
-                        enter = if (LocalMotionEnabled.current) fadeIn(motionSpring()) + expandVertically(motionSpring()) else EnterTransition.None,
-                        exit = if (LocalMotionEnabled.current) fadeOut(motionSpring()) + shrinkVertically(motionSpring()) else ExitTransition.None,
+                        enter = if (motion) fadeIn(motionEffects()) + expandVertically(motionSpatial()) else EnterTransition.None,
+                        exit = if (motion) fadeOut(motionEffects()) + shrinkVertically(motionSpatial()) else ExitTransition.None,
                     ) {
                         lastContinue[0]?.let { book ->
                             val listening = uiState.continueListening
@@ -704,7 +708,7 @@ private fun LibraryContent(
             }
             when {
                 books == null -> Box(Modifier.fillMaxSize().padding(bottom = bottomInset), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
+                    MotionSpinner()
                 }
                 uiState.totalBooks == 0 -> if (uiState.adding == null) {
                     Box(Modifier.padding(bottom = bottomInset)) { EmptyLibrary(onAdd, onFreeBooks, onSample) }

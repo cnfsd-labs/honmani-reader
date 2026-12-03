@@ -7,9 +7,11 @@ import android.content.ContextWrapper
 import android.util.Log
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.fadeIn
@@ -33,6 +35,7 @@ import app.honmani.reader.widget.HonmaniWidget
 import app.honmani.reader.ui.theme.Haptic
 import app.honmani.reader.ui.theme.HapticThreshold
 import app.honmani.reader.ui.theme.LocalMotionEnabled
+import app.honmani.reader.ui.theme.MotionSpinner
 import app.honmani.reader.ui.theme.rememberHaptics
 import app.honmani.reader.ui.theme.motionBounce
 import app.honmani.reader.ui.theme.motionSpring
@@ -170,6 +173,14 @@ fun ReviewScreen(
     val anki = rememberAnkiAccess()
     val ankiEnabled = rememberAnkiEnabled()
     LaunchedEffect(viewModel) { viewModel.startIfNeeded() }
+    // A card answered with motion on leaves as a ghost while the next one is already shown; the answer
+    // itself is recorded at once, so a tap during the animation works.
+    val motionOn = LocalMotionEnabled.current
+    var leaving by remember { mutableStateOf<Leaving?>(null) }
+    val undo: (Long?) -> Unit = { action ->
+        leaving = null
+        viewModel.undo(action)
+    }
     // The action the snackbar on screen names; a newer action (or an undo) closes it.
     var noticeAction by remember { mutableStateOf<Long?>(null) }
     LaunchedEffect(viewModel) {
@@ -181,7 +192,7 @@ fun ReviewScreen(
                 duration = SnackbarDuration.Short,
             )
             noticeAction = null
-            if (result == SnackbarResult.ActionPerformed) viewModel.undo(notice.action)
+            if (result == SnackbarResult.ActionPerformed) undo(notice.action)
         }
     }
     LaunchedEffect(state.lastAction, noticeAction) {
@@ -235,10 +246,6 @@ fun ReviewScreen(
     }
     BackHandler(onBack = onClose)
 
-    // A card answered with motion on leaves as a ghost while the next one is already shown; the answer
-    // itself is recorded at once, so a tap during the animation works.
-    val motionOn = LocalMotionEnabled.current
-    var leaving by remember { mutableStateOf<Leaving?>(null) }
     val answer: (Boolean, Float) -> Unit = { gotIt, from ->
         val shown = state.card
         if (motionOn && shown != null && state.revealed) {
@@ -254,6 +261,7 @@ fun ReviewScreen(
                 ReviewTopBar(
                     state = state,
                     viewModel = viewModel,
+                    onUndo = { undo(null) },
                     onClose = onClose,
                     onLookUp = { card -> panelModel.showSearched(card.expression, card.reading) },
                     onOpenBook = onOpenBook,
@@ -262,11 +270,13 @@ fun ReviewScreen(
             // The answer buttons sit in the bottom bar so a snackbar shows above them, never over them.
             bottomBar = {
                 if (state.card != null) {
+                    val bottomBarResize = motionTween<androidx.compose.ui.unit.IntSize>(REVEAL_MS)
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .windowInsetsPadding(WindowInsets.navigationBars)
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                            .then(if (motionOn) Modifier.animateContentSize(bottomBarResize) else Modifier),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         val card = state.card
@@ -297,9 +307,10 @@ fun ReviewScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 val card = state.card
-                if (card != null) {
-                    val shownKey = cardKey(state)
-                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                // Shared container so the last card's exit animation plays cleanly over Finished and clears leaving.
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    if (card != null) {
+                        val shownKey = cardKey(state)
                         // A fresh state per card; the one after an answered card comes in with a small scale and fade.
                         key(shownKey) {
                             val entering = remember { leaving != null }
@@ -315,25 +326,25 @@ fun ReviewScreen(
                                 )
                             }
                         }
-                        leaving?.let { gone ->
-                            key(gone) {
-                                CardFace(
-                                    card = gone.card,
-                                    revealed = true,
-                                    showSentence = gone.showSentence,
-                                    leave = gone,
-                                    onLeft = { if (leaving === gone) leaving = null },
-                                    onReveal = {},
-                                    onAnswer = { _, _ -> },
-                                    modifier = Modifier.fillMaxSize(),
-                                )
-                            }
+                    } else if (!state.loading) {
+                        Finished(state, onClose, continueBook, { onOpenBook(it, null) }, modifier = Modifier.fillMaxSize())
+                    } else {
+                        LoadingSpinner(Modifier.fillMaxSize())
+                    }
+                    leaving?.let { gone ->
+                        key(gone) {
+                            CardFace(
+                                card = gone.card,
+                                revealed = true,
+                                showSentence = gone.showSentence,
+                                leave = gone,
+                                onLeft = { if (leaving === gone) leaving = null },
+                                onReveal = {},
+                                onAnswer = { _, _ -> },
+                                modifier = Modifier.fillMaxSize(),
+                            )
                         }
                     }
-                } else if (!state.loading) {
-                    Finished(state, onClose, continueBook, { onOpenBook(it, null) }, modifier = Modifier.weight(1f))
-                } else {
-                    LoadingSpinner(Modifier.weight(1f).fillMaxWidth())
                 }
             }
         }
@@ -376,6 +387,7 @@ fun ReviewScreen(
 private fun ReviewTopBar(
     state: ReviewUiState,
     viewModel: ReviewViewModel,
+    onUndo: () -> Unit,
     onClose: () -> Unit,
     onLookUp: (ReviewCardUi) -> Unit,
     onOpenBook: (Long, Long?) -> Unit,
@@ -403,7 +415,7 @@ private fun ReviewTopBar(
             )
             // Only once there is something to take back.
             if (state.canUndo) {
-                TextButton(onClick = viewModel::undo) {
+                TextButton(onClick = onUndo) {
                     Text(stringResource(R.string.action_undo))
                 }
             }
@@ -541,11 +553,11 @@ private fun CardFace(
     val swipeThreshold = remember(card.wordId) { HapticThreshold() }
     val revealedNow by rememberUpdatedState(revealed)
     val answerNow by rememberUpdatedState(onAnswer)
-    val settle = motionSpring<Float>()
+    val settle = motionSpring<Float>(Spring.DampingRatioLowBouncy, Spring.StiffnessMedium)
     val settleNow by rememberUpdatedState(settle)
     val motionOn = LocalMotionEnabled.current
     val enter = remember { Animatable(if (entering && motionOn) 0f else 1f) }
-    val leaveSpec = motionTween<Float>(LEAVE_MS)
+    val leaveSpec = motionTween<Float>(LEAVE_MS, LEAVE_EASING)
     val leaveProgress = remember { Animatable(0f) }
     val enterSpec = motionTween<Float>(ENTER_MS)
     LaunchedEffect(Unit) { enter.animateTo(1f, enterSpec) }
@@ -588,7 +600,8 @@ private fun CardFace(
                     val appear = enter.value
                     scaleX = ENTER_SCALE + (1f - ENTER_SCALE) * appear
                     scaleY = scaleX
-                    alpha = appear * (1f - leaveProgress.value)
+                    val leaveAlpha = 1f - ((leaveProgress.value - 0.5f) * 2f).coerceIn(0f, 1f)
+                    alpha = appear * leaveAlpha
                 }
                 .then(
                     if (leave != null) {
@@ -785,35 +798,43 @@ private fun SpeakerButton(
 
 @Composable
 private fun AnswerButtons(revealed: Boolean, swipeHint: Boolean, onReveal: () -> Unit, onForgot: () -> Unit, onGotIt: () -> Unit) {
-    if (!revealed) {
-        Button(
-            onClick = onReveal,
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = BUTTON_HEIGHT),
-        ) { Text(stringResource(R.string.review_show_answer)) }
-    } else {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-            OutlinedButton(
-                onClick = onForgot,
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = BUTTON_HEIGHT),
-            ) { Text(stringResource(R.string.review_forgot), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center) }
+    Crossfade(
+        targetState = revealed,
+        animationSpec = motionTween(REVEAL_MS),
+        label = "answer buttons",
+    ) { isRevealed ->
+        if (!isRevealed) {
             Button(
-                onClick = onGotIt,
+                onClick = onReveal,
                 modifier = Modifier
-                    .weight(1f)
+                    .fillMaxWidth()
                     .heightIn(min = BUTTON_HEIGHT),
-            ) { Text(stringResource(R.string.review_got_it), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center) }
+            ) { Text(stringResource(R.string.review_show_answer)) }
+        } else {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = onForgot,
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = BUTTON_HEIGHT),
+                    ) { Text(stringResource(R.string.review_forgot), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center) }
+                    Button(
+                        onClick = onGotIt,
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = BUTTON_HEIGHT),
+                    ) { Text(stringResource(R.string.review_got_it), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center) }
+                }
+                if (swipeHint) Text(
+                    stringResource(R.string.review_swipe_hint),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
         }
-        if (swipeHint) Text(
-            stringResource(R.string.review_swipe_hint),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 8.dp),
-        )
     }
 }
 
@@ -944,7 +965,8 @@ private class Leaving(
 private fun cardKey(state: ReviewUiState): Pair<Long, Int> =
     (state.card?.wordId ?: 0L) to (state.forgotten + state.remembered)
 
-private const val LEAVE_MS = 160
+private const val LEAVE_MS = 200
+private val LEAVE_EASING = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
 private const val ENTER_MS = 180
 private const val REVEAL_MS = 180
 private const val ENTER_SCALE = 0.96f
@@ -971,7 +993,7 @@ private fun LoadingSpinner(modifier: Modifier = Modifier) {
         shown = true
     }
     Box(modifier, contentAlignment = Alignment.Center) {
-        if (shown) CircularProgressIndicator()
+        if (shown) MotionSpinner()
     }
 }
 

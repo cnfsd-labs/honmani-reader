@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -98,6 +99,7 @@ import app.honmani.reader.ui.stats.StatTile
 import app.honmani.reader.ui.stats.StatisticsContent
 import app.honmani.reader.ui.stats.duration
 import app.honmani.reader.ui.stats.characters
+import app.honmani.reader.ui.theme.motionSpatial
 import app.honmani.reader.ui.stats.number
 import app.honmani.reader.ui.theme.LocalMotionEnabled
 import app.honmani.reader.ui.theme.motionScrollToPage
@@ -163,6 +165,7 @@ fun ProgressTab(
     ) { padding ->
         HorizontalPager(
             state = pager,
+            flingBehavior = PagerDefaults.flingBehavior(pager, snapAnimationSpec = motionSpatial()),
             modifier = Modifier
                 .padding(padding)
                 .fillMaxSize(),

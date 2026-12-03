@@ -8,6 +8,15 @@ import android.provider.Settings
 import android.util.Log
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -32,10 +41,15 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.honmani.reader.AppContainer
 import app.honmani.reader.R
+import app.honmani.reader.ui.theme.LocalMotionEnabled
+import app.honmani.reader.ui.theme.motionEffects
+import app.honmani.reader.ui.theme.motionSpatial
+import app.honmani.reader.ui.theme.motionSpatialFast
 import app.honmani.reader.data.settings.ReadAloudSettings
 import app.honmani.reader.data.stats.ReadingTracker
 import app.honmani.reader.readaloud.AudiobookPhase
@@ -191,10 +205,20 @@ internal fun BoxScope.ReaderAudioBars(
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
+    val motion = LocalMotionEnabled.current
+    val barSlide = motionSpatial<IntOffset>()
+    val barFade = motionEffects<Float>()
+    val barEnter = if (motion) slideInVertically(barSlide) { it } + fadeIn(barFade) else EnterTransition.None
+    val barExit = if (motion) slideOutVertically(barSlide) { it } + fadeOut(barFade) else ExitTransition.None
     // Back ends read aloud first (composed after the WebView, so it comes before its back);
     // the lookup panel's own handler is composed later still and closes the panel before this.
     BackHandler(enabled = readAloudBarShown) { audio.readAloud.close() }
-    if (readAloudBarShown) {
+    AnimatedVisibility(
+        visible = readAloudBarShown,
+        enter = barEnter,
+        exit = barExit,
+        modifier = Modifier.align(Alignment.BottomCenter),
+    ) {
         val problem = audio.readAloudState.problem
         val ended = audio.readAloudState.phase == ReadAloudPhase.ENDED
         ReadAloudBar(
@@ -213,14 +237,17 @@ internal fun BoxScope.ReaderAudioBars(
             },
             messageAction = if (audio.readAloudState.phase == ReadAloudPhase.PROBLEM) stringResource(R.string.read_aloud_voice_settings) else null,
             onMessageAction = { openVoiceSettings(context) },
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .onSizeChanged { onBarHeight(with(density) { it.height.toDp() }) },
+            modifier = Modifier.onSizeChanged { onBarHeight(with(density) { it.height.toDp() }) },
         )
     }
     // The audiobook's bar goes the same way: Back closes it, the book stays.
     BackHandler(enabled = audiobookBarShown) { audio.audiobook.close() }
-    if (audiobookBarShown) {
+    AnimatedVisibility(
+        visible = audiobookBarShown,
+        enter = barEnter,
+        exit = barExit,
+        modifier = Modifier.align(Alignment.BottomCenter),
+    ) {
         val problem = audio.audiobookState.problem
         val audiobookPhase = audio.audiobookState.phase
         val needsFiles = audiobookPhase == AudiobookPhase.PROBLEM && problem != AudiobookProblem.BOOK_UNSUPPORTED
@@ -249,27 +276,30 @@ internal fun BoxScope.ReaderAudioBars(
             previousDescription = stringResource(R.string.audiobook_previous),
             nextDescription = stringResource(R.string.audiobook_next),
             closeDescription = stringResource(R.string.audiobook_close),
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .onSizeChanged { onBarHeight(with(density) { it.height.toDp() }) },
+            modifier = Modifier.onSizeChanged { onBarHeight(with(density) { it.height.toDp() }) },
         )
     }
     // Over the bar, not in it: the book keeps its size when the button comes and goes. Above
     // ttu's 32 px footer (page counter) too, which sits just over the bar.
     val following = readAloudBarShown && audio.readAloudState.detached || audiobookBarShown && audio.audiobookState.detached
-    if (following) {
+    val followScale = motionSpatialFast<Float>()
+    AnimatedVisibility(
+        visible = following,
+        enter = if (motion) scaleIn(followScale, initialScale = 0.85f) + fadeIn(barFade) else EnterTransition.None,
+        exit = if (motion) scaleOut(followScale, targetScale = 0.85f) + fadeOut(barFade) else ExitTransition.None,
+        modifier = Modifier
+            .align(Alignment.BottomEnd)
+            .windowInsetsPadding(
+                WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal)
+                    .union(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
+            )
+            .padding(end = 12.dp, bottom = readAloudBarHeight + FOOTER_HEIGHT + 8.dp),
+    ) {
         FollowButton(
             onClick = {
                 audio.readAloud.follow()
                 audio.audiobook.controller.follow()
             },
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .windowInsetsPadding(
-                    WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal)
-                        .union(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
-                )
-                .padding(end = 12.dp, bottom = readAloudBarHeight + FOOTER_HEIGHT + 8.dp),
         )
     }
 }

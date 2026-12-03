@@ -3,7 +3,9 @@ package app.honmani.reader.ui.theme
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -17,6 +19,7 @@ import androidx.compose.ui.platform.LocalContext
 import app.honmani.reader.data.settings.Accent
 import app.honmani.reader.data.settings.customAccentColor
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun HonmaniTheme(
     accent: Accent = Accent.DEFAULT,
@@ -37,7 +40,11 @@ fun HonmaniTheme(
     }
     val animationsOn = motionEnabled(eInk, rememberAnimatorScale(), animations)
     CompositionLocalProvider(LocalMotionEnabled provides animationsOn) {
-        MaterialTheme(colorScheme = colorScheme, content = content)
+        MaterialTheme(
+            colorScheme = colorScheme,
+            motionScheme = if (animationsOn) MotionScheme.standard() else StillMotionScheme,
+            content = content,
+        )
     }
 }
 
