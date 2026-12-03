@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.height
@@ -98,6 +99,7 @@ import app.honmani.reader.lookup.LookupGroup
 import app.honmani.reader.lookup.Sense
 import app.honmani.reader.ui.theme.HonmaniTheme
 import app.honmani.reader.ui.theme.HapticThreshold
+import app.honmani.reader.ui.theme.LocalEInk
 import app.honmani.reader.ui.theme.LocalMotionEnabled
 import app.honmani.reader.ui.theme.ja
 import app.honmani.reader.ui.theme.rememberHaptics
@@ -344,6 +346,7 @@ fun LookupPanel(
                 .padding(start = 12.dp, end = 12.dp, bottom = BUBBLE_GAP - BUBBLE_INSET),
         )
     }
+    val eInk = LocalEInk.current
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -351,7 +354,8 @@ fun LookupPanel(
             .onSizeChanged { height[0] = it.height.toFloat() },
         shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        shadowElevation = 8.dp,
+        border = if (eInk) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null,
+        shadowElevation = if (eInk) 0.dp else 8.dp,
     ) {
         Box(
             modifier = Modifier.windowInsetsPadding(
@@ -390,7 +394,10 @@ fun LookupPanel(
                         modifier = Modifier
                             .align(Alignment.Center)
                             .size(width = 32.dp, height = 4.dp)
-                            .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f), CircleShape),
+                            .background(
+                                if (eInk) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                                CircleShape,
+                            ),
                     )
                     val canGoBack = when (state) {
                         is LookupPanelState.Results -> state.previous != null
@@ -458,22 +465,23 @@ fun LookupPanel(
                 // the font scale is multiplied, so dp sizes and the panel's height stay.
                 val scaled = Density(density.density, density.fontScale * textPercent / 100f)
                 val pageDepth = state.historyDepth()
+                val rootTap = state.rootTap()
                 val pageKey = state.pageKey(pageDepth)
-                val pageTransition = remember { Animatable(1f) }
-                var pageDirection by remember { mutableFloatStateOf(1f) }
-                val lastPage = remember { mutableStateOf(pageKey to pageDepth) }
-                LaunchedEffect(pageKey) {
-                    val (prevKey, prevDepth) = lastPage.value
-                    lastPage.value = pageKey to pageDepth
-                    if (prevKey != pageKey && motion) {
-                        pageDirection = if (pageDepth < prevDepth) -1f else 1f
-                        pageTransition.snapTo(0f)
-                        pageTransition.animateTo(1f, androidx.compose.animation.core.tween(PAGE_SHIFT_MS, easing = LinearOutSlowInEasing))
-                    } else {
-                        pageTransition.snapTo(1f)
-                    }
-                }
+                // Only slide horizontally when drilling into a kanji/referenced word or stepping Back within
+                // the same root lookup (not on a fresh book tap or match-length step), keyed so frame 0 has no flicker.
+                val lastNav = remember { mutableStateOf(Triple(rootTap, pageDepth, pageKey)) }
+                val (prevTap, prevDepth, prevKey) = lastNav.value
+                val shouldShift = motion && prevKey != pageKey && rootTap == prevTap && pageDepth != prevDepth
+                val shiftDir = if (pageDepth < prevDepth) -1f else 1f
+                if (prevKey != pageKey) lastNav.value = Triple(rootTap, pageDepth, pageKey)
                 CompositionLocalProvider(LocalShowPitch provides showPitch, LocalDensity provides scaled) {
+                    androidx.compose.runtime.key(pageKey) {
+                        val pageTransition = remember { Animatable(if (shouldShift) 0f else 1f) }
+                        LaunchedEffect(Unit) {
+                            if (pageTransition.value < 1f) {
+                                pageTransition.animateTo(1f, androidx.compose.animation.core.tween(PAGE_SHIFT_MS, easing = LinearOutSlowInEasing))
+                            }
+                        }
                     Box(
                         modifier = Modifier
                             .weight(1f)
@@ -482,7 +490,7 @@ fun LookupPanel(
                                 val v = pageTransition.value
                                 if (v < 1f) {
                                     alpha = v
-                                    translationX = (1f - v) * pageDirection * PAGE_SHIFT_DP.toPx()
+                                    translationX = (1f - v) * shiftDir * PAGE_SHIFT_DP.toPx()
                                 }
                             },
                     ) {
@@ -510,7 +518,7 @@ fun LookupPanel(
                                 if (i > 0 && (detail != Detail.FOLDED || detailOf(i - 1) != Detail.FOLDED)) {
                                     HorizontalDivider(
                                         modifier = Modifier.padding(bottom = 12.dp),
-                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                                        color = if (eInk) MaterialTheme.colorScheme.outlineVariant else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
                                     )
                                 }
                                 LookupGroupItem(
@@ -586,6 +594,7 @@ fun LookupPanel(
                         }
                     }
                     }
+                    }
                 }
             }
         }
@@ -612,6 +621,19 @@ private fun LookupPanelState.historyDepth(): Int {
         if (cur != null) depth++
     }
     return depth
+}
+
+private fun LookupPanelState.rootTap(): TapLookup? {
+    var cur: LookupPanelState? = this
+    while (true) {
+        val prev = when (cur) {
+            is LookupPanelState.Results -> cur.previous
+            is LookupPanelState.Kanji -> cur.previous
+            else -> null
+        }
+        if (prev == null) return cur?.tap
+        cur = prev
+    }
 }
 
 private fun LookupPanelState.pageKey(depth: Int): String = when (this) {

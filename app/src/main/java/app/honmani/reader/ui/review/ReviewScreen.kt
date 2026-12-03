@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
-import android.util.Log
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -17,13 +16,14 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.key
@@ -31,10 +31,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.text.style.TextDecoration
 import app.honmani.reader.widget.HonmaniWidget
+import app.honmani.reader.ui.theme.CollectHaptics
 import app.honmani.reader.ui.theme.Haptic
 import app.honmani.reader.ui.theme.HapticThreshold
+import app.honmani.reader.ui.theme.LocalEInk
 import app.honmani.reader.ui.theme.LocalMotionEnabled
 import app.honmani.reader.ui.theme.MotionSpinner
 import app.honmani.reader.ui.theme.ja
@@ -149,7 +154,6 @@ import app.honmani.reader.ui.reader.ReaderViewModel
 import kotlin.math.abs
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import androidx.compose.material3.CircularProgressIndicator
 
 /**
  * The review: one card at a time. Tap to show the answer, then Forgot or Got it (or swipe left
@@ -240,9 +244,7 @@ fun ReviewScreen(
     LaunchedEffect(panelModel) {
         panelModel.ankiResults.collect { (expression, result) -> showAnkiResult(context, expression, result) }
     }
-    LaunchedEffect(panelModel) {
-        panelModel.haptics.collect(haptics::perform)
-    }
+    CollectHaptics(panelModel.haptics)
     LaunchedEffect(panelModel) {
         panelModel.voiceProblems.collect { showVoiceProblem(context, it) }
     }
@@ -270,18 +272,20 @@ fun ReviewScreen(
                 )
             },
             // The answer buttons sit in the bottom bar so a snackbar shows above them, never over them.
+            // Kept while the last card's leaving ghost is still flying off so the card height doesn't jump.
             bottomBar = {
-                if (state.card != null) {
+                if (state.card != null || leaving != null) {
                     val bottomBarResize = motionTween<androidx.compose.ui.unit.IntSize>(REVEAL_MS)
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .windowInsetsPadding(WindowInsets.navigationBars)
                             .padding(horizontal = 16.dp, vertical = 8.dp)
+                            .graphicsLayer { alpha = if (state.card == null) 0f else 1f }
                             .then(if (motionOn) Modifier.animateContentSize(bottomBarResize) else Modifier),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        val card = state.card
+                        val card = state.card ?: leaving?.card
                         if (state.speakers && card != null) {
                             Speakers(
                                 withSentence = state.showSentence && card.sentence != null,
@@ -290,8 +294,8 @@ fun ReviewScreen(
                             )
                         }
                         AnswerButtons(
-                            revealed = state.revealed,
-                            swipeHint = state.swipeHint,
+                            revealed = state.revealed || state.card == null,
+                            swipeHint = state.swipeHint && state.card != null,
                             onReveal = viewModel::reveal,
                             onForgot = { answer(false, 0f) },
                             onGotIt = { answer(true, 0f) },
@@ -329,7 +333,10 @@ fun ReviewScreen(
                             }
                         }
                     } else if (!state.loading) {
-                        Finished(state, onClose, continueBook, { onOpenBook(it, null) }, modifier = Modifier.fillMaxSize())
+                        // Wait for the last card's exit animation to clear before starting the Finished pop.
+                        if (leaving == null) {
+                            Finished(state, onClose, continueBook, { onOpenBook(it, null) }, modifier = Modifier.fillMaxSize())
+                        }
                     } else {
                         LoadingSpinner(Modifier.fillMaxSize())
                     }
@@ -459,12 +466,13 @@ private fun ReviewTopBar(
         AlertDialog(
             onDismissRequest = { editing = false },
             properties = DialogProperties(dismissOnClickOutside = text == card.gloss),
-            title = { Text(stringResource(R.string.review_edit_title, card.expression)) },
+            title = { Text(stringResource(R.string.review_edit_title, card.expression), style = LocalTextStyle.current.ja()) },
             text = {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     OutlinedTextField(
                         value = text,
                         onValueChange = { text = it },
+                        textStyle = LocalTextStyle.current.ja(),
                         label = { Text(stringResource(R.string.review_edit_label)) },
                         maxLines = 6,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
@@ -496,12 +504,13 @@ private fun ReviewTopBar(
         AlertDialog(
             onDismissRequest = { editingNote = false },
             properties = DialogProperties(dismissOnClickOutside = text == card.note),
-            title = { Text(stringResource(R.string.review_note_title, card.expression)) },
+            title = { Text(stringResource(R.string.review_note_title, card.expression), style = LocalTextStyle.current.ja()) },
             text = {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     OutlinedTextField(
                         value = text,
                         onValueChange = { text = it.take(WordRepository.MAX_NOTE_LENGTH) },
+                        textStyle = LocalTextStyle.current.ja(),
                         label = { Text(stringResource(R.string.review_note_label)) },
                         supportingText = { Text("${text.length}/${WordRepository.MAX_NOTE_LENGTH}") },
                         minLines = 3,
@@ -592,82 +601,48 @@ private fun CardFace(
             progress < 0 -> MaterialTheme.colorScheme.errorContainer
             else -> MaterialTheme.colorScheme.primaryContainer
         }
-        Card(
-            shape = RoundedCornerShape(28.dp),
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    translationX = x
-                    rotationZ = progress * 4f
-                    val appear = enter.value
-                    scaleX = ENTER_SCALE + (1f - ENTER_SCALE) * appear
-                    scaleY = scaleX
-                    val leaveAlpha = 1f - ((leaveProgress.value - 0.5f) * 2f).coerceIn(0f, 1f)
-                    alpha = appear * leaveAlpha
-                }
-                .then(
-                    if (leave != null) {
-                        Modifier.clearAndSetSemantics {}
-                    } else {
-                        Modifier
-                            .pointerInput(distance) {
-                                detectHorizontalDragGestures(
-                                    onDragEnd = {
-                                        swipeThreshold.reset()
-                                        val moved = offset.value
-                                        scope.launch {
-                                            when {
-                                                revealedNow && moved <= -distance -> answerNow(false, moved)
-                                                revealedNow && moved >= distance -> answerNow(true, moved)
-                                                else -> offset.animateTo(0f, settleNow)
-                                            }
-                                        }
-                                    },
-                                    onDragCancel = {
-                                        swipeThreshold.reset()
-                                        scope.launch { offset.animateTo(0f, settleNow) }
-                                    },
-                                    onHorizontalDrag = { change, amount ->
-                                        change.consume()
-                                        if (revealedNow) {
-                                            val next = (offset.value + amount).coerceIn(-distance * 1.4f, distance * 1.4f)
-                                            swipeThreshold.update(abs(next) >= distance)?.let(haptics::perform)
-                                            scope.launch { offset.snapTo(next) }
-                                        }
-                                    },
-                                )
-                            }
-                            .clearAndSetSemantics {
-                                contentDescription = description
-                                if (!revealed) {
-                                    role = Role.Button
-                                    onClick(label = showLabel) { onReveal(); true }
-                                }
-                                if (revealed) {
-                                    customActions = listOf(
-                                        CustomAccessibilityAction(forgotLabel) { answerNow(false, 0f); true },
-                                        CustomAccessibilityAction(gotItLabel) { answerNow(true, 0f); true },
-                                    )
-                                }
-                            }
-                    },
-                ),
-            colors = CardDefaults.cardColors(
-                containerColor = lerp(MaterialTheme.colorScheme.surfaceContainerHigh, tint, abs(progress) * 0.8f),
-            ),
-        ) {
+        val eInk = LocalEInk.current
+        val containerColor = lerp(MaterialTheme.colorScheme.surfaceContainerHigh, tint, abs(progress) * 0.8f)
+        val cardShape = RoundedCornerShape(28.dp)
+        val eInkBorder = if (eInk) {
+            BorderStroke(
+                width = if (abs(progress) >= 1f) 2.5.dp else 1.dp,
+                color = if (abs(progress) >= 1f) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+            )
+        } else {
+            null
+        }
+        val cardTransform = Modifier
+            .fillMaxSize()
+            .graphicsLayer {
+                translationX = x
+                rotationZ = progress * 4f
+                val appear = enter.value
+                scaleX = ENTER_SCALE + (1f - ENTER_SCALE) * appear
+                scaleY = scaleX
+                val leaveAlpha = 1f - ((leaveProgress.value - 0.5f) * 2f).coerceIn(0f, 1f)
+                alpha = appear * leaveAlpha
+            }
+        val cardBody: @Composable () -> Unit = {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(if (!revealed && leave == null) Modifier.clickable(onClickLabel = showLabel, onClick = onReveal) else Modifier)
-                    .verticalScroll(rememberScrollState())
+                    .then(
+                        if (leave == null) {
+                            Modifier
+                                .then(if (!revealed) Modifier.clickable(onClickLabel = showLabel, onClick = onReveal) else Modifier)
+                                .verticalScroll(rememberScrollState())
+                        } else {
+                            Modifier
+                        },
+                    )
                     .padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
               // The answer appears under the front with a fade and a small rise; the height eases with it.
               Column(
-                modifier = Modifier.animateContentSize(motionTween(REVEAL_MS)),
+                modifier = if (leave == null) Modifier.animateContentSize(motionTween(REVEAL_MS)) else Modifier,
                 horizontalAlignment = Alignment.CenterHorizontally,
               ) {
                 if (card.isNew) {
@@ -749,6 +724,67 @@ private fun CardFace(
               }
             }
         }
+        if (leave != null) {
+            // Non-interactive ghost: plain Box without Surface/Card or verticalScroll so taps pass straight to the next card.
+            Box(
+                modifier = cardTransform
+                    .clip(cardShape)
+                    .background(containerColor, cardShape)
+                    .then(if (eInkBorder != null) Modifier.border(eInkBorder, cardShape) else Modifier)
+                    .clearAndSetSemantics {},
+            ) {
+                cardBody()
+            }
+        } else {
+            Card(
+                shape = cardShape,
+                border = eInkBorder,
+                modifier = cardTransform
+                    .pointerInput(distance) {
+                        detectHorizontalDragGestures(
+                            onDragEnd = {
+                                swipeThreshold.reset()
+                                val moved = offset.value
+                                scope.launch {
+                                    when {
+                                        revealedNow && moved <= -distance -> answerNow(false, moved)
+                                        revealedNow && moved >= distance -> answerNow(true, moved)
+                                        else -> offset.animateTo(0f, settleNow)
+                                    }
+                                }
+                            },
+                            onDragCancel = {
+                                swipeThreshold.reset()
+                                scope.launch { offset.animateTo(0f, settleNow) }
+                            },
+                            onHorizontalDrag = { change, amount ->
+                                change.consume()
+                                if (revealedNow) {
+                                    val next = (offset.value + amount).coerceIn(-distance * 1.4f, distance * 1.4f)
+                                    swipeThreshold.update(abs(next) >= distance)?.let(haptics::perform)
+                                    scope.launch { offset.snapTo(next) }
+                                }
+                            },
+                        )
+                    }
+                    .clearAndSetSemantics {
+                        contentDescription = description
+                        if (!revealed) {
+                            role = Role.Button
+                            onClick(label = showLabel) { onReveal(); true }
+                        }
+                        if (revealed) {
+                            customActions = listOf(
+                                CustomAccessibilityAction(forgotLabel) { answerNow(false, 0f); true },
+                                CustomAccessibilityAction(gotItLabel) { answerNow(true, 0f); true },
+                            )
+                        }
+                    },
+                colors = CardDefaults.cardColors(containerColor = containerColor),
+            ) {
+                cardBody()
+            }
+        }
     }
 }
 
@@ -758,6 +794,7 @@ private fun marked(sentence: ReviewSentence): AnnotatedString {
     val highlight = SpanStyle(
         fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.primary,
+        textDecoration = if (LocalEInk.current) TextDecoration.Underline else TextDecoration.None,
     )
     return buildAnnotatedString {
         append(sentence.text.substring(0, sentence.start))
@@ -801,13 +838,16 @@ private fun SpeakerButton(
 @Composable
 private fun AnswerButtons(revealed: Boolean, swipeHint: Boolean, onReveal: () -> Unit, onForgot: () -> Unit, onGotIt: () -> Unit) {
     // Brief guard after reveal so an accidental double tap on "Show answer" never grades the card.
-    var gradeReady by remember(revealed) { mutableStateOf(false) }
+    // Guarded in onClick rather than enabled so outgoing buttons never flash disabled during Crossfade.
+    var gradeReady by remember { mutableStateOf(revealed) }
     LaunchedEffect(revealed) {
         if (revealed) {
+            gradeReady = false
             delay(GRADE_GUARD_MS)
             gradeReady = true
         }
     }
+    val eInk = LocalEInk.current
     Crossfade(
         targetState = revealed,
         animationSpec = motionTween(REVEAL_MS),
@@ -815,7 +855,7 @@ private fun AnswerButtons(revealed: Boolean, swipeHint: Boolean, onReveal: () ->
     ) { isRevealed ->
         if (!isRevealed) {
             Button(
-                onClick = onReveal,
+                onClick = { if (!revealed) onReveal() },
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = BUTTON_HEIGHT),
@@ -824,17 +864,15 @@ private fun AnswerButtons(revealed: Boolean, swipeHint: Boolean, onReveal: () ->
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
                     OutlinedButton(
-                        onClick = onForgot,
-                        enabled = gradeReady,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = if (gradeReady) 0.7f else 0.3f)),
+                        onClick = { if (revealed && gradeReady) onForgot() },
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = if (eInk) 1f else 0.7f)),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = BUTTON_HEIGHT),
                     ) { Text(stringResource(R.string.review_forgot), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center) }
                     Button(
-                        onClick = onGotIt,
-                        enabled = gradeReady,
+                        onClick = { if (revealed && gradeReady) onGotIt() },
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = BUTTON_HEIGHT),
@@ -890,48 +928,46 @@ private fun Finished(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-        Box(Modifier.size(BURST_AREA), contentAlignment = Alignment.Center) {
-            // Dots fly out from behind the check; with motion off (or on the way back) there are none.
-            if (motionOn && burst.value < 1f) {
-                Canvas(Modifier.fillMaxSize()) {
-                    val t = burst.value
-                    val centre = Offset(size.width / 2f, size.height / 2f)
-                    val from = CHECK_SIZE.toPx() / 4f
-                    val reach = size.minDimension / 2f
-                    for (i in 0 until BURST_DOTS) {
-                        val angle = i * (2f * PI.toFloat() / BURST_DOTS) + (i % 3) * 0.07f
-                        val far = from + (reach - from) * (0.65f + 0.35f * ((i * 7) % 5) / 4f)
-                        val r = from + (far - from) * t
-                        drawCircle(
-                            color = accents[i % accents.size],
-                            radius = (if (i % 2 == 0) 4.dp else 3.dp).toPx() * (1f - 0.5f * t),
-                            center = Offset(centre.x + cos(angle) * r, centre.y + sin(angle) * r),
-                            alpha = (1f - t * t).coerceIn(0f, 1f),
-                        )
+        // Burst dots draw unclipped behind the check circle so the layout doesn't waste 128 dp of dead height.
+        Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier
+                .padding(bottom = 16.dp)
+                .size(CHECK_SIZE)
+                .drawBehind {
+                    if (motionOn && burst.value < 1f) {
+                        val t = burst.value
+                        val centre = Offset(size.width / 2f, size.height / 2f)
+                        val from = size.minDimension / 4f
+                        val reach = BURST_AREA.toPx() / 2f
+                        for (i in 0 until BURST_DOTS) {
+                            val angle = i * (2f * PI.toFloat() / BURST_DOTS) + (i % 3) * 0.07f
+                            val far = from + (reach - from) * (0.65f + 0.35f * ((i * 7) % 5) / 4f)
+                            val r = from + (far - from) * t
+                            drawCircle(
+                                color = accents[i % accents.size],
+                                radius = (if (i % 2 == 0) 4.dp else 3.dp).toPx() * (1f - 0.5f * t),
+                                center = Offset(centre.x + cos(angle) * r, centre.y + sin(angle) * r),
+                                alpha = (1f - t * t).coerceIn(0f, 1f),
+                            )
+                        }
                     }
                 }
-            }
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier
-                    .size(CHECK_SIZE)
-                    .graphicsLayer {
-                        scaleX = pop.value
-                        scaleY = pop.value
-                    },
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        Icons.Filled.Check,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(CHECK_SIZE / 2),
-                    )
-                }
+                .graphicsLayer {
+                    scaleX = pop.value
+                    scaleY = pop.value
+                },
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    Icons.Filled.Check,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(CHECK_SIZE / 2),
+                )
             }
         }
-        Spacer(Modifier.height(8.dp))
         Text(stringResource(R.string.review_done_title), style = MaterialTheme.typography.headlineSmall)
         Spacer(Modifier.height(8.dp))
         Text(
@@ -953,7 +989,13 @@ private fun Finished(
         Spacer(Modifier.height(24.dp))
         if (continueBook != null) {
             Button(onClick = { onOpenBook(continueBook.bookId) }) {
-                Text(stringResource(R.string.review_continue_reading, continueBook.title), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                Text(
+                    stringResource(R.string.review_continue_reading, continueBook.title),
+                    style = LocalTextStyle.current.ja(),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                )
             }
             Spacer(Modifier.height(8.dp))
             OutlinedButton(onClick = onClose) { Text(stringResource(R.string.review_done_close)) }

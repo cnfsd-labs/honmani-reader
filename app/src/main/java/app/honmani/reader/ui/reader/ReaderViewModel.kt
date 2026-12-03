@@ -869,7 +869,7 @@ class ReaderViewModel(
                     return@launch
                 }
                 if (undo.markedLearned) updateResults(tap) { it.copy(learned = it.learned + key) }
-                _haptics.send(if (gotIt) Haptic.Confirm else Haptic.Reject)
+                _haptics.tryEmit(if (gotIt) Haptic.Confirm else Haptic.Reject)
                 _changes.send(PanelChange.Reviewed(group.expression, group.reading, gotIt, undo, tap))
             } catch (e: CancellationException) {
                 throw e
@@ -895,10 +895,10 @@ class ReaderViewModel(
     /** Changes made from the panel (a word moved to Known or removed), to offer an undo for. */
     val changes: Flow<PanelChange> = _changes.receiveAsFlow()
 
-    private val _haptics = Channel<Haptic>(Channel.BUFFERED)
+    private val _haptics = MutableSharedFlow<Haptic>(extraBufferCapacity = 1)
 
-    /** Tactile cues emitted immediately on confirmed panel actions (never delayed behind snackbars). */
-    val haptics: Flow<Haptic> = _haptics.receiveAsFlow()
+    /** Tactile cues emitted immediately on confirmed panel actions (never delayed behind snackbars or replayed). */
+    val haptics: SharedFlow<Haptic> = _haptics.asSharedFlow()
 
     /**
      * "Mark as learned" for [group] of the tapped text: saves the word first if this lookup hasn't
@@ -925,7 +925,7 @@ class ReaderViewModel(
                 }
                 saveLearned(group.expression, group.reading)
                 if (!recordsTaps) updateResults(tap) { it.copy(saved = it.saved + key) }
-                _haptics.send(Haptic.Confirm)
+                _haptics.tryEmit(Haptic.Confirm)
                 _changes.send(PanelChange.Learned(group.expression, group.reading, lookup))
             } catch (e: CancellationException) {
                 throw e
@@ -1067,9 +1067,9 @@ class ReaderViewModel(
             }
             if (stillVisible) {
                 when (result) {
-                    is AnkiResult.Added -> _haptics.send(Haptic.Confirm)
+                    is AnkiResult.Added -> _haptics.tryEmit(Haptic.Confirm)
                     AnkiResult.AlreadyInAnki -> Unit
-                    else -> _haptics.send(Haptic.Reject)
+                    else -> _haptics.tryEmit(Haptic.Reject)
                 }
             }
             _ankiResults.send(group.expression to result)

@@ -141,18 +141,19 @@ internal fun HighlightBar(controls: HighlightControls) {
                 val chosen = controls.current == index
                 Box(
                     modifier = Modifier
-                        .size(if (chosen) 34.dp else 28.dp)
+                        .size(if (chosen) 36.dp else 28.dp)
                         .then(
                             if (chosen) {
                                 Modifier
                                     .border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)
-                                    .padding(3.dp)
+                                    .padding(4.dp)
+                                    .background(color, CircleShape)
                             } else {
                                 Modifier
+                                    .background(color, CircleShape)
+                                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
                             },
-                        )
-                        .background(color, CircleShape)
-                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (chosen) {

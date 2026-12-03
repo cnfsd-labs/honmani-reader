@@ -322,6 +322,8 @@ class ReviewViewModel(
                 val before = active.lastAction
                 val result = action(active)
                 val recorded = answered && result == true
+                // A refused answer (database write failed) leaves the card revealed in place.
+                if (answered && !recorded) return@withLock
                 // Counted before the finished state is published, so anything that sees it sees the count.
                 if (recorded && active.current == null) swipeHint?.sessionFinished()
                 publish(active, keepRevealed)

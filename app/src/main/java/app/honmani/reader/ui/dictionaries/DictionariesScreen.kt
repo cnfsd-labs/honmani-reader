@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -30,6 +31,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -57,6 +59,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.honmani.reader.R
+import app.honmani.reader.ui.theme.MotionSpinner
+import app.honmani.reader.ui.theme.ja
 import app.honmani.reader.data.dictionary.CatalogDictionary
 import app.honmani.reader.data.dictionary.DictionaryCatalog
 import app.honmani.reader.data.dictionary.DictionaryEntity
@@ -162,7 +166,7 @@ private fun DictionariesContent(
             .padding(padding)
         when (uiState) {
             DictionariesUiState.Loading -> Box(modifier, contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
+                MotionSpinner()
             }
             is DictionariesUiState.Loaded -> LazyColumn(
                 state = listState,
@@ -242,7 +246,7 @@ private fun DictionariesContent(
     pendingDelete?.let { dictionary ->
         AlertDialog(
             onDismissRequest = { pendingDeleteId = null },
-            title = { Text(stringResource(R.string.delete_dictionary_title, dictionary.title)) },
+            title = { Text(stringResource(R.string.delete_dictionary_title, dictionary.title), style = LocalTextStyle.current.ja()) },
             text = { Text(stringResource(R.string.delete_dictionary_message)) },
             confirmButton = {
                 TextButton(
@@ -250,6 +254,7 @@ private fun DictionariesContent(
                         onDelete(dictionary.id)
                         pendingDeleteId = null
                     },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
                 ) { Text(stringResource(R.string.action_delete)) }
             },
             dismissButton = {
@@ -491,7 +496,7 @@ private fun DictionaryRow(
     }
     val count = remember(number) { NumberFormat.getIntegerInstance().format(number) }
     ListItem(
-        headlineContent = { Text(dictionary.title) },
+        headlineContent = { Text(dictionary.title, style = LocalTextStyle.current.ja()) },
         supportingContent = {
             Column {
                 if (deleting) {
@@ -516,7 +521,7 @@ private fun DictionaryRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     if (deleting) {
-                        app.honmani.reader.ui.theme.MotionSpinner(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                        MotionSpinner(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                     } else {
                         Switch(
                             checked = dictionary.enabled,

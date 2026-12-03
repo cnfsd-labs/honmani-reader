@@ -6,7 +6,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -261,6 +261,10 @@ private fun PeriodPicker(period: StatsPeriod, onPick: (StatsPeriod) -> Unit) {
                 selected = entry == period,
                 onClick = { onPick(entry) },
                 shape = SegmentedButtonDefaults.itemShape(index, StatsPeriod.entries.size),
+                colors = SegmentedButtonDefaults.colors(
+                    activeContainerColor = MaterialTheme.colorScheme.primary,
+                    activeContentColor = MaterialTheme.colorScheme.onPrimary,
+                ),
                 // No check mark (the fill shows the choice) and two lines at a large font, not "Last 7 d…".
                 icon = {},
                 label = { Text(periodName(entry), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center) },
@@ -370,10 +374,16 @@ private fun Tiles(state: StatisticsUiState) {
     val summary = state.summary
     val speedLabel = stringResource(if (summary.period == StatsPeriod.ALL) R.string.stats_speed_recent else R.string.stats_speed)
     val speedTile: @Composable (Modifier) -> Unit = { modifier ->
+        val speedValue = summary.charactersPerHour
+        val speedDetail = if (speedValue != null) {
+            listOfNotNull(stringResource(R.string.book_per_hour), comparison(summary)).joinToString("\n")
+        } else {
+            null
+        }
         StatTile(
             label = speedLabel,
-            value = summary.charactersPerHour?.let { speed(it) } ?: NO_VALUE,
-            detail = comparison(summary),
+            value = speedValue?.let { number(it) } ?: NO_VALUE,
+            detail = speedDetail,
             modifier = modifier,
         )
     }
@@ -550,26 +560,36 @@ private fun BarChart(title: String, bars: List<DayTotal>, label: @Composable (Da
                         )
                     }
                     .pointerInput(bars) {
-                        fun pick(x: Float) {
+                        detectTapGestures { offset ->
                             val slot = size.width.toFloat() / bars.size
-                            val next = (x / slot).toInt().coerceIn(bars.indices)
+                            val next = (offset.x / slot).toInt().coerceIn(bars.indices)
                             if (next != selected) {
                                 selected = next
                                 haptics.perform(Haptic.Tick)
                             }
                         }
-                        detectTapGestures { offset -> pick(offset.x) }
                     }
                     .pointerInput(bars) {
-                        detectHorizontalDragGestures { change, _ ->
-                            change.consume()
-                            val slot = size.width.toFloat() / bars.size
-                            val next = (change.position.x / slot).toInt().coerceIn(bars.indices)
-                            if (next != selected) {
-                                selected = next
-                                haptics.perform(Haptic.Tick)
-                            }
-                        }
+                        // Long-press drag scrubs bars without hijacking HorizontalPager swipes between Progress tabs.
+                        detectDragGesturesAfterLongPress(
+                            onDragStart = { offset ->
+                                val slot = size.width.toFloat() / bars.size
+                                val next = (offset.x / slot).toInt().coerceIn(bars.indices)
+                                if (next != selected) {
+                                    selected = next
+                                    haptics.perform(Haptic.Tick)
+                                }
+                            },
+                            onDrag = { change, _ ->
+                                change.consume()
+                                val slot = size.width.toFloat() / bars.size
+                                val next = (change.position.x / slot).toInt().coerceIn(bars.indices)
+                                if (next != selected) {
+                                    selected = next
+                                    haptics.perform(Haptic.Tick)
+                                }
+                            },
+                        )
                     },
             ) {
                 val slot = size.width / bars.size
@@ -684,7 +704,7 @@ private fun SpeedTrend(weeks: List<WeekSpeed>) {
                             val slot = size.width.toFloat() / weeks.size
                             val tapped = (offset.x / slot).toInt().coerceIn(weeks.indices)
                             measured.minByOrNull { abs(it.index - tapped) }?.let { next ->
-                                if (next.index != selected) {
+                                if (next.index != speedSelection(weeks, selected)) {
                                     selected = next.index
                                     haptics.perform(Haptic.Tick)
                                 }
@@ -692,17 +712,29 @@ private fun SpeedTrend(weeks: List<WeekSpeed>) {
                         }
                     }
                     .pointerInput(weeks) {
-                        detectHorizontalDragGestures { change, _ ->
-                            change.consume()
-                            val slot = size.width.toFloat() / weeks.size
-                            val dragged = (change.position.x / slot).toInt().coerceIn(weeks.indices)
-                            measured.minByOrNull { abs(it.index - dragged) }?.let { next ->
-                                if (next.index != selected) {
-                                    selected = next.index
-                                    haptics.perform(Haptic.Tick)
+                        detectDragGesturesAfterLongPress(
+                            onDragStart = { offset ->
+                                val slot = size.width.toFloat() / weeks.size
+                                val dragged = (offset.x / slot).toInt().coerceIn(weeks.indices)
+                                measured.minByOrNull { abs(it.index - dragged) }?.let { next ->
+                                    if (next.index != speedSelection(weeks, selected)) {
+                                        selected = next.index
+                                        haptics.perform(Haptic.Tick)
+                                    }
                                 }
-                            }
-                        }
+                            },
+                            onDrag = { change, _ ->
+                                change.consume()
+                                val slot = size.width.toFloat() / weeks.size
+                                val dragged = (change.position.x / slot).toInt().coerceIn(weeks.indices)
+                                measured.minByOrNull { abs(it.index - dragged) }?.let { next ->
+                                    if (next.index != speedSelection(weeks, selected)) {
+                                        selected = next.index
+                                        haptics.perform(Haptic.Tick)
+                                    }
+                                }
+                            },
+                        )
                     },
             ) {
                 val slot = size.width / weeks.size

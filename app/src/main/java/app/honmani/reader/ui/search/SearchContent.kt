@@ -12,6 +12,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -53,6 +54,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.R
+import app.honmani.reader.ui.theme.ja
 import app.honmani.reader.data.words.WordEntity
 import app.honmani.reader.lookup.FuriganaOverride
 import app.honmani.reader.lookup.LookupGroup
@@ -311,6 +313,7 @@ private fun ResultRow(expression: String, reading: String, meaning: String, prom
         verticalArrangement = Arrangement.spacedBy(2.dp),
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 48.dp)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
@@ -320,14 +323,14 @@ private fun ResultRow(expression: String, reading: String, meaning: String, prom
         ) {
             Text(
                 expression,
-                style = if (prominent) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleMedium,
+                style = (if (prominent) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleMedium).ja(),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             if (reading.isNotEmpty() && reading != expression) {
                 Text(
                     reading,
-                    style = if (prominent) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
+                    style = (if (prominent) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium).ja(),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -337,7 +340,7 @@ private fun ResultRow(expression: String, reading: String, meaning: String, prom
         if (meaning.isNotEmpty()) {
             Text(
                 meaning,
-                style = if (prominent) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium,
+                style = (if (prominent) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium).ja(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,

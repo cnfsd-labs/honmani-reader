@@ -147,7 +147,7 @@ private fun KanjiReadings(label: String, readings: List<AnnotatedString>) {
             color = MaterialTheme.colorScheme.secondary,
             modifier = Modifier
                 .widthIn(min = 32.dp)
-                .padding(top = 2.dp),
+                .alignByBaseline(),
         )
         Text(
             text = buildAnnotatedString {
@@ -157,6 +157,7 @@ private fun KanjiReadings(label: String, readings: List<AnnotatedString>) {
                 }
             },
             style = MaterialTheme.typography.bodyLarge.ja(),
+            modifier = Modifier.alignByBaseline(),
         )
     }
 }

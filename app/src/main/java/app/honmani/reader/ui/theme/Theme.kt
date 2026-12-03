@@ -85,6 +85,7 @@ fun accentColorScheme(accent: Color, darkTheme: Boolean): ColorScheme {
         val container = lerp(accent, Color.Black, 0.55f)
         val onContainer = lerp(accent, Color.White, 0.8f)
         val bg = Color.hsl(hue, 0.12f, 0.075f)
+        val inverseBg = Color.hsl(hue, 0.10f, 0.90f)
         darkColorScheme(
             primary = accent,
             onPrimary = onAccent,
@@ -104,8 +105,12 @@ fun accentColorScheme(accent: Color, darkTheme: Boolean): ColorScheme {
             surfaceContainerHigh = Color.hsl(hue, 0.12f, 0.155f),
             surfaceContainerHighest = Color.hsl(hue, 0.12f, 0.19f),
             surfaceVariant = Color.hsl(hue, 0.12f, 0.25f),
+            onSurfaceVariant = Color.hsl(hue, 0.08f, 0.78f),
             outline = Color.hsl(hue, 0.08f, 0.56f),
             outlineVariant = Color.hsl(hue, 0.10f, 0.28f),
+            inverseSurface = inverseBg,
+            inverseOnSurface = Color.hsl(hue, 0.12f, 0.12f),
+            inversePrimary = darkenForWhiteText(accent),
         )
     } else {
         // Darker on light backgrounds until white text on it (and it as text on the page) reads at 4.5:1.
@@ -114,6 +119,7 @@ fun accentColorScheme(accent: Color, darkTheme: Boolean): ColorScheme {
         val container = lerp(accent, Color.White, 0.8f)
         val onContainer = lerp(accent, Color.Black, 0.6f)
         val bg = Color.hsl(hue, 0.14f, 0.985f)
+        val inverseBg = Color.hsl(hue, 0.12f, 0.16f)
         lightColorScheme(
             primary = primary,
             onPrimary = onPrimary,
@@ -133,8 +139,12 @@ fun accentColorScheme(accent: Color, darkTheme: Boolean): ColorScheme {
             surfaceContainerHigh = Color.hsl(hue, 0.14f, 0.925f),
             surfaceContainerHighest = Color.hsl(hue, 0.14f, 0.90f),
             surfaceVariant = Color.hsl(hue, 0.15f, 0.905f),
+            onSurfaceVariant = Color.hsl(hue, 0.08f, 0.30f),
             outline = Color.hsl(hue, 0.08f, 0.46f),
             outlineVariant = Color.hsl(hue, 0.10f, 0.78f),
+            inverseSurface = inverseBg,
+            inverseOnSurface = Color.hsl(hue, 0.10f, 0.95f),
+            inversePrimary = lightenForDarkBackground(accent),
         )
     }
 }
@@ -165,6 +175,9 @@ fun eInkColorScheme(darkTheme: Boolean): ColorScheme = if (darkTheme) {
         surfaceContainerHighest = Color(0xFF2B2B2B),
         outline = Color(0xFFBBBBBB),
         outlineVariant = Color(0xFF666666),
+        inverseSurface = Color.White,
+        inverseOnSurface = Color.Black,
+        inversePrimary = Color.Black,
         error = Color.White,
         onError = Color.Black,
         errorContainer = Color(0xFF2B2B2B),
@@ -195,6 +208,9 @@ fun eInkColorScheme(darkTheme: Boolean): ColorScheme = if (darkTheme) {
         surfaceContainerHighest = Color(0xFFDDDDDD),
         outline = Color(0xFF444444),
         outlineVariant = Color(0xFF888888),
+        inverseSurface = Color.Black,
+        inverseOnSurface = Color.White,
+        inversePrimary = Color.White,
         error = Color.Black,
         onError = Color.White,
         errorContainer = Color(0xFFE0E0E0),

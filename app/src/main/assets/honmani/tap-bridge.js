@@ -833,7 +833,7 @@
       if (ranges.length === 0) return;
       current.word = range;
       current.range = range;
-      current.length = range.toString().length;
+      current.endpoints = [range.startContainer, range.startOffset, range.endContainer, range.endOffset];
       const selection = window.getSelection();
       if (selection) selection.removeAllRanges();
       clearHighlight();
@@ -861,9 +861,15 @@
     if (ranges.length === 0) return;
     current.range = range;
     showMark(ranges, null);
-    const length = range.toString().length;
-    if (length !== current.length) {
-      current.length = length;
+    const prev = current.endpoints;
+    if (
+      !prev ||
+      prev[0] !== range.startContainer ||
+      prev[1] !== range.startOffset ||
+      prev[2] !== range.endContainer ||
+      prev[3] !== range.endOffset
+    ) {
+      current.endpoints = [range.startContainer, range.startOffset, range.endContainer, range.endOffset];
       post({ type: 'reader.longPressExtend' });
     }
   }

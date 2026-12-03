@@ -47,6 +47,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.R
+import app.honmani.reader.ui.theme.ja
 import app.honmani.reader.lookup.RadicalIndex
 import app.honmani.reader.lookup.RadicalMatch
 import app.honmani.reader.ui.PullDownSheet
@@ -177,7 +178,7 @@ private fun RadicalCell(glyph: String, strokes: Int, selected: Boolean, enabled:
     ) {
         Text(
             glyph,
-            style = MaterialTheme.typography.titleLarge,
+            style = MaterialTheme.typography.titleLarge.ja(),
             color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
             modifier = Modifier.clearAndSetSemantics {},
@@ -198,7 +199,7 @@ private fun KanjiCell(kanji: String, onClick: () -> Unit) {
     ) {
         Text(
             kanji,
-            style = MaterialTheme.typography.headlineSmall,
+            style = MaterialTheme.typography.headlineSmall.ja(),
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.clearAndSetSemantics {},
         )

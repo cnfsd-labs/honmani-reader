@@ -17,6 +17,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.honmani.reader.HonmaniApplication
 import app.honmani.reader.R
 import app.honmani.reader.data.settings.AppearanceSettings
+import app.honmani.reader.ui.theme.Haptic
+import app.honmani.reader.ui.theme.rememberHaptics
 import kotlin.math.roundToInt
 
 /** Settings → Reading: the size of the lookup panel's text, 85% to 150% in steps of 5 (100% by default). */
@@ -34,6 +36,7 @@ fun LookupTextSizeSection() {
                 Text(stringResource(R.string.settings_lookup_text_size_details))
                 val label = stringResource(R.string.settings_lookup_text_size_label)
                 val value = stringResource(R.string.settings_lookup_text_size_value, percent)
+                val haptics = rememberHaptics()
                 Slider(
                     // Named, and read as the size rather than the slider's position in its range.
                     modifier = Modifier.semantics {
@@ -41,7 +44,11 @@ fun LookupTextSizeSection() {
                         stateDescription = value
                     },
                     value = percent.toFloat(),
-                    onValueChange = { settings.setLookupTextPercent(it.roundToInt()) },
+                    onValueChange = {
+                        val next = it.roundToInt()
+                        if (next != percent) haptics.perform(Haptic.Tick)
+                        settings.setLookupTextPercent(next)
+                    },
                     valueRange = min.toFloat()..max.toFloat(),
                     steps = (max - min) / AppearanceSettings.LOOKUP_TEXT_STEP - 1,
                 )

@@ -11,6 +11,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
@@ -32,6 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.R
+import app.honmani.reader.ui.theme.ja
 
 /**
  * The home screen's sections, switched with the bar at the bottom (within thumb reach), or at
@@ -62,9 +64,11 @@ private fun HomeTab.TabIcon() {
             // unbounded, or the box cuts the kanji off at the bottom.
             Text(
                 glyph,
-                fontSize = size,
-                lineHeight = size,
-                fontWeight = FontWeight.Medium,
+                style = LocalTextStyle.current.copy(
+                    fontSize = size,
+                    lineHeight = size,
+                    fontWeight = FontWeight.Medium,
+                ).ja(),
                 modifier = Modifier.wrapContentSize(unbounded = true),
             )
         }

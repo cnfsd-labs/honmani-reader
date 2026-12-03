@@ -5,6 +5,7 @@ import android.content.Intent
 import android.text.format.DateUtils
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -13,6 +14,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import app.honmani.reader.ui.reader.MenuReturnBack
 import app.honmani.reader.ui.reader.menuReturnSheetProperties
@@ -27,6 +29,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.R
+import app.honmani.reader.ui.theme.ja
 import app.honmani.reader.ui.PullDownSheet
 import app.honmani.reader.data.words.SessionWords
 import app.honmani.reader.data.words.WordEntity
@@ -55,7 +58,7 @@ fun SessionSheet(session: SessionWords, onDismiss: () -> Unit, onBack: (() -> Un
                     text = stringResource(R.string.session_empty),
                     style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(32.dp),
+                    modifier = Modifier.fillMaxWidth().padding(32.dp),
                 )
             } else {
                 Text(
@@ -92,9 +95,9 @@ private fun SessionRow(word: WordEntity, onClick: () -> Unit) {
         word.expression
     }
     ListItem(
-        headlineContent = { Text(title) },
+        headlineContent = { Text(title, style = LocalTextStyle.current.ja()) },
         supportingContent = if (word.gloss.isNotBlank()) {
-            { Text(word.gloss, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+            { Text(word.gloss, style = LocalTextStyle.current.ja(), maxLines = 2, overflow = TextOverflow.Ellipsis) }
         } else {
             null
         },

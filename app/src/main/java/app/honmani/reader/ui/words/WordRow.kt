@@ -42,11 +42,13 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.R
 import app.honmani.reader.ui.theme.Haptic
+import app.honmani.reader.ui.theme.LocalEInk
 import app.honmani.reader.ui.theme.MotionSpinner
 import app.honmani.reader.ui.theme.ja
 import app.honmani.reader.ui.theme.rememberHaptics
@@ -76,7 +78,7 @@ internal fun ReadWordRow(expression: String, reads: Int, details: ReadWordDetail
             .semantics { stateDescription = state }
             .padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(expression, style = MaterialTheme.typography.titleLarge.ja(), modifier = Modifier.weight(1f))
             Text(
                 text = pluralStringResource(R.plurals.word_read_times, reads, reads),
@@ -112,7 +114,7 @@ internal fun ReadWordRow(expression: String, reads: Int, details: ReadWordDetail
                                         text = "${i + 1}.",
                                         style = bodyStyle,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.widthIn(min = 20.dp),
+                                        modifier = Modifier.widthIn(min = 24.dp).padding(end = 6.dp),
                                     )
                                     Text(text = glosses, style = bodyStyle)
                                 }
@@ -183,9 +185,10 @@ internal fun WordRow(
     val highlight = MaterialTheme.colorScheme.primary
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val state = stringResource(if (expanded) R.string.lookup_examples_expanded else R.string.lookup_examples_collapsed)
+    val eInk = LocalEInk.current
     Column(modifier = Modifier.fillMaxWidth()) {
-        // Only the word header and details toggle expansion; the action buttons sit below so a
-        // tap that misses between two icons doesn't fold the row.
+        // Only the word header + gloss toggle expansion; expanded sentences (with per-sentence Anki
+        // buttons) and bottom actions sit outside so missing an icon never folds the row.
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -194,22 +197,23 @@ internal fun WordRow(
                 .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = if (expanded) 4.dp else 8.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                // The reading follows the word, or moves below it when both don't fit on one line.
+                // The reading follows the word on its baseline, or moves below it when both don't fit.
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text(word.expression, style = MaterialTheme.typography.titleLarge.ja())
-                    val reading = FuriganaOverride.reading(word.expression, word.reading, word.furigana)
-                    if (reading.isNotEmpty() && reading != word.expression) {
-                        Text(
-                            text = reading,
-                            style = MaterialTheme.typography.bodyMedium.ja(),
-                            color = muted,
-                            modifier = Modifier
-                                .align(Alignment.Bottom)
-                                .padding(bottom = 3.dp),
-                        )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(word.expression, style = MaterialTheme.typography.titleLarge.ja(), modifier = Modifier.alignByBaseline())
+                        val reading = FuriganaOverride.reading(word.expression, word.reading, word.furigana)
+                        if (reading.isNotEmpty() && reading != word.expression) {
+                            Text(
+                                text = reading,
+                                style = MaterialTheme.typography.bodyMedium.ja(),
+                                color = muted,
+                                modifier = Modifier.alignByBaseline(),
+                            )
+                        }
                     }
                     if (expanded) frequency?.let { FrequencyBadge(it) }
                 }
@@ -243,7 +247,9 @@ internal fun WordRow(
                 )
             }
             if (steps != null || memory != null) WordProgressBar(WordProgress.shown(steps ?: 0, memory))
-            if (expanded) {
+        }
+        if (expanded) {
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                 if (word.note.isNotEmpty()) {
                     Text(
                         text = stringResource(R.string.word_note_line, word.note),
@@ -261,6 +267,7 @@ internal fun WordRow(
                                         lookup.surfaceStart,
                                         lookup.surfaceEnd,
                                         highlight,
+                                        underline = eInk,
                                     ),
                                     source = lookup.bookTitle,
                                     maxLines = Int.MAX_VALUE,
@@ -284,7 +291,7 @@ internal fun WordRow(
                     }
                 } else if (word.lastSentence.isNotBlank()) {
                     Sentence(
-                        sentence = sentenceText(word.lastSentence, word.lastSurfaceStart, word.lastSurfaceEnd, highlight),
+                        sentence = sentenceText(word.lastSentence, word.lastSurfaceStart, word.lastSurfaceEnd, highlight, underline = eInk),
                         source = null,
                         maxLines = Int.MAX_VALUE,
                     )
@@ -297,8 +304,6 @@ internal fun WordRow(
                     modifier = Modifier.padding(top = 6.dp),
                 )
             }
-        }
-        if (expanded) {
             if (onOpenBook != null) {
                 TextButton(
                     onClick = onOpenBook,
@@ -434,12 +439,18 @@ internal fun details(word: WordEntity, now: Long, withBook: Boolean = true): Str
 }
 
 /** The sentence with the looked-up text emphasised. */
-private fun sentenceText(sentence: String, start: Int, end: Int, color: Color): AnnotatedString {
+private fun sentenceText(sentence: String, start: Int, end: Int, color: Color, underline: Boolean = false): AnnotatedString {
     val from = start.coerceIn(0, sentence.length)
     val to = end.coerceIn(from, sentence.length)
     return buildAnnotatedString {
         append(sentence.substring(0, from))
-        withStyle(SpanStyle(color = color, fontWeight = FontWeight.Bold)) {
+        withStyle(
+            SpanStyle(
+                color = color,
+                fontWeight = FontWeight.Bold,
+                textDecoration = if (underline) TextDecoration.Underline else TextDecoration.None,
+            ),
+        ) {
             append(sentence.substring(from, to))
         }
         append(sentence.substring(to))

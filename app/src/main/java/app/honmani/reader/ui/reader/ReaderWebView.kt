@@ -394,8 +394,8 @@ fun ReaderWebView(
                             is BridgeMessage.ReadAloudSentences, is BridgeMessage.ReadAloudLost, is BridgeMessage.AudiobookLost, is BridgeMessage.FollowState -> currentOnReadAloud(message)
                             BridgeMessage.Activity -> currentOnActivity()
                             // Predefined effects: follow the system's touch-feedback setting, need no permission.
-                            BridgeMessage.LongPressMark -> webViewRef.view?.let { Haptics(it).perform(Haptic.LongPress) }
-                            BridgeMessage.LongPressExtend -> webViewRef.view?.let { Haptics(it).perform(Haptic.HandleMove) }
+                            BridgeMessage.LongPressMark -> webViewRef.view?.let { Haptics.forView(it).perform(Haptic.LongPress) }
+                            BridgeMessage.LongPressExtend -> webViewRef.view?.let { Haptics.forView(it).perform(Haptic.HandleMove) }
                             is BridgeMessage.Position -> currentOnPage(message.id, message.characters, message.progress)
                             BridgeMessage.OpenSettings -> currentOnOpenSettings()
                             BridgeMessage.OpenMenu -> currentOnOpenMenu()

@@ -29,8 +29,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,9 +62,18 @@ fun MomentBanner(
 ) {
     val motionOn = LocalMotionEnabled.current
     val dismissLabel = stringResource(R.string.action_dismiss)
-    // The text stays while the banner slides out.
+    // The text stays while the banner slides out; a fresh id resets swipe state whenever a banner appears.
     var lastText by remember { mutableStateOf(text.orEmpty()) }
-    if (text != null) lastText = text
+    var wasVisible by remember { mutableStateOf(false) }
+    var bannerId by remember { mutableIntStateOf(0) }
+    val currentOnDismiss by rememberUpdatedState(onDismiss)
+    if (text != null) {
+        if (!wasVisible || text != lastText) bannerId++
+        lastText = text
+        wasVisible = true
+    } else {
+        wasVisible = false
+    }
     AnimatedVisibility(
         visible = text != null,
         modifier = modifier,
@@ -73,11 +84,10 @@ fun MomentBanner(
         },
         exit = if (motionOn) slideOutVertically(motionTween(180)) { -it } + fadeOut(motionTween(180)) else ExitTransition.None,
     ) {
-        // A fresh swipe state for each banner; keyed on lastText so swiping away doesn't snap back before exiting.
-        androidx.compose.runtime.key(lastText) {
+        androidx.compose.runtime.key(bannerId) {
             val swipe = rememberSwipeToDismissBoxState(
                 confirmValueChange = { value ->
-                    if (value != SwipeToDismissBoxValue.Settled) onDismiss()
+                    if (value != SwipeToDismissBoxValue.Settled) currentOnDismiss()
                     true
                 },
             )

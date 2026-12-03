@@ -5,10 +5,16 @@ import android.os.SystemClock
 import android.util.Log
 import android.view.View
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.HapticFeedbackConstantsCompat
 import androidx.core.view.ViewCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.flow.Flow
+import java.util.WeakHashMap
 
 /**
  * Tactile cues named by meaning. Predefined platform constants only: they follow Android's
@@ -99,10 +105,31 @@ class Haptics(
         Log.d("Honmani.haptic", haptic.name)
         ViewCompat.performHapticFeedback(view, HapticRule.constant(haptic, sdk))
     }
+
+    companion object {
+        private val perView = WeakHashMap<View, Haptics>()
+
+        /** Shared instance per [View] so discrete rate-limiting deduplicates across composables and WebView callbacks. */
+        fun forView(view: View): Haptics = synchronized(perView) {
+            perView.getOrPut(view) { Haptics(view) }
+        }
+    }
 }
 
 @Composable
 fun rememberHaptics(): Haptics {
     val view = LocalView.current
-    return remember(view) { Haptics(view) }
+    return remember(view) { Haptics.forView(view) }
+}
+
+/** Collects [flow] only while the screen is resumed, so backgrounded or returning screens never buzz. */
+@Composable
+fun CollectHaptics(flow: Flow<Haptic>) {
+    val haptics = rememberHaptics()
+    val lifecycle = LocalLifecycleOwner.current
+    LaunchedEffect(flow, lifecycle, haptics) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            flow.collect(haptics::perform)
+        }
+    }
 }

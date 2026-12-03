@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.honmani.reader.ui.theme.ja
 import kotlin.math.min
 
 /**
@@ -132,7 +133,7 @@ private fun slipTextStyle(glyph: Dp): TextStyle {
         fontSize = size,
         lineHeight = size * 1.02f,
         lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both),
-    )
+    ).ja()
 }
 
 /** Four-hole stitching (四つ目綴じ) on the right, over a slightly darker spine. */

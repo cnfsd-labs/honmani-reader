@@ -237,7 +237,7 @@ internal fun BoxScope.ReaderAudioBars(
             },
             messageAction = if (audio.readAloudState.phase == ReadAloudPhase.PROBLEM) stringResource(R.string.read_aloud_voice_settings) else null,
             onMessageAction = { openVoiceSettings(context) },
-            modifier = Modifier.onSizeChanged { onBarHeight(with(density) { it.height.toDp() }) },
+            modifier = Modifier.onSizeChanged { if (readAloudBarShown) onBarHeight(with(density) { it.height.toDp() }) },
         )
     }
     // The audiobook's bar goes the same way: Back closes it, the book stays.
@@ -276,7 +276,7 @@ internal fun BoxScope.ReaderAudioBars(
             previousDescription = stringResource(R.string.audiobook_previous),
             nextDescription = stringResource(R.string.audiobook_next),
             closeDescription = stringResource(R.string.audiobook_close),
-            modifier = Modifier.onSizeChanged { onBarHeight(with(density) { it.height.toDp() }) },
+            modifier = Modifier.onSizeChanged { if (audiobookBarShown) onBarHeight(with(density) { it.height.toDp() }) },
         )
     }
     // Over the bar, not in it: the book keeps its size when the button comes and goes. Above

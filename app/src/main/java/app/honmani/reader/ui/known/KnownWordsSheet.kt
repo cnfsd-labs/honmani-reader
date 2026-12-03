@@ -418,8 +418,14 @@ fun KnownWordsSheet(onDismiss: () -> Unit, onOpenDictionaries: (() -> Unit)? = n
     val flow = viewModel.flow
     val haptics = rememberHaptics()
     val quizFinished = flow.step is KnownWordsFlow.Step.QuizResult
+    var buzzedResult by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(quizFinished) {
-        if (quizFinished) haptics.perform(Haptic.Confirm)
+        if (quizFinished && !buzzedResult) {
+            buzzedResult = true
+            haptics.perform(Haptic.Confirm)
+        } else if (!quizFinished) {
+            buzzedResult = false
+        }
     }
     val knownFromAnki = rememberKnownFromAnki("known_sheet")
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(flow::file) }

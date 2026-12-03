@@ -1,6 +1,7 @@
 package app.honmani.reader.ui.words
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -9,6 +10,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -20,6 +22,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.R
+import app.honmani.reader.ui.theme.ja
 import app.honmani.reader.ui.PullDownSheet
 import app.honmani.reader.data.words.WordEntity
 import app.honmani.reader.lookup.FuriganaOverride
@@ -46,7 +49,7 @@ fun IgnoredSheet(words: List<WordEntity>, onUnignore: (id: Long) -> Unit, onDism
                     text = stringResource(R.string.ignored_words_empty),
                     style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(32.dp),
+                    modifier = Modifier.fillMaxWidth().padding(32.dp),
                 )
             } else {
                 LazyColumn(overscrollEffect = null) {
@@ -58,9 +61,9 @@ fun IgnoredSheet(words: List<WordEntity>, onUnignore: (id: Long) -> Unit, onDism
                             word.expression
                         }
                         ListItem(
-                            headlineContent = { Text(title) },
+                            headlineContent = { Text(title, style = LocalTextStyle.current.ja()) },
                             supportingContent = if (word.gloss.isNotBlank()) {
-                                { Text(word.gloss, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                                { Text(word.gloss, style = LocalTextStyle.current.ja(), maxLines = 2, overflow = TextOverflow.Ellipsis) }
                             } else {
                                 null
                             },

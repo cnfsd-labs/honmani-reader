@@ -89,7 +89,7 @@ import app.honmani.reader.ui.onboarding.OnboardingScreen
 import app.honmani.reader.ui.settings.AutoBackupOffer
 import app.honmani.reader.ui.settings.ReaderSettingsScreen
 import app.honmani.reader.ui.settings.syncFailureReason
-import app.honmani.reader.ui.theme.rememberHaptics
+import app.honmani.reader.ui.theme.CollectHaptics
 import app.honmani.reader.ui.words.openInDictionary
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.emitAll
@@ -442,13 +442,10 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
     val reviewNew by remember(container) {
         flow { emitAll(container.reviewRepository.observeNewAvailable(container.reviewSettings.newPerDay)) }
     }.collectAsStateWithLifecycle(0)
-    val haptics = rememberHaptics()
     LaunchedEffect(viewModel) {
         viewModel.ankiResults.collect { (expression, result) -> showAnkiResult(context, expression, result) }
     }
-    LaunchedEffect(viewModel) {
-        viewModel.haptics.collect(haptics::perform)
-    }
+    CollectHaptics(viewModel.haptics)
     LaunchedEffect(viewModel) {
         viewModel.voiceProblems.collect { showVoiceProblem(context, it) }
     }

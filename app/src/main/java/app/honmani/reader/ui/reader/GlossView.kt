@@ -36,6 +36,7 @@ import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -45,6 +46,7 @@ import app.honmani.reader.lookup.GlossItem
 import app.honmani.reader.lookup.GlossLine
 import app.honmani.reader.lookup.GlossStyle
 import app.honmani.reader.lookup.NestedLookup
+import app.honmani.reader.ui.theme.LocalEInk
 import app.honmani.reader.ui.theme.ja
 
 /**
@@ -67,21 +69,26 @@ fun GlossLines(
 
 @Composable
 private fun GlossLineRow(line: GlossLine, onLookup: (String) -> Unit, scanTaps: Boolean) {
-    val style = line.style.textStyle()
+    val style = line.style.textStyle(hasRuby = line.hasRuby)
     val color = line.style.color()
-    val isExample = line.style == GlossStyle.EXAMPLE
-    val top = if (isExample) 4.dp else 0.dp
+    val hasExampleRule = line.style == GlossStyle.EXAMPLE || line.style == GlossStyle.TRANSLATION
+    val top = if (line.style == GlossStyle.EXAMPLE) 4.dp else 0.dp
     val exampleBarColor = MaterialTheme.colorScheme.outlineVariant
     Row(modifier = Modifier.padding(start = INDENT * maxOf(line.depth - 1, 0), top = top)) {
         line.marker?.let {
-            Text(text = it, style = style, color = color, modifier = Modifier.widthIn(min = MARKER_WIDTH))
+            Text(
+                text = it,
+                style = style,
+                color = color,
+                modifier = Modifier.widthIn(min = MARKER_WIDTH).padding(end = 6.dp),
+            )
         }
-        // Examples and notes sit under the meaning they belong to; examples carry a quiet left rule.
+        // Examples and their paired translations share one quiet left rule under the meaning.
         val inset = if (line.marker == null && line.depth > 0) MARKER_WIDTH else 0.dp
         val contentModifier = Modifier
             .padding(start = inset)
             .then(
-                if (isExample) {
+                if (hasExampleRule) {
                     Modifier
                         .drawBehind {
                             val stroke = 2.dp.toPx()
@@ -122,8 +129,18 @@ private fun annotated(items: List<GlossItem>, onLookup: (String) -> Unit): Annot
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         fontSize = 0.8.em,
     )
-    val keyword = SpanStyle(color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-    val link = TextLinkStyles(SpanStyle(color = MaterialTheme.colorScheme.primary))
+    val eInk = LocalEInk.current
+    val keyword = SpanStyle(
+        color = MaterialTheme.colorScheme.primary,
+        fontWeight = FontWeight.Bold,
+        textDecoration = if (eInk) TextDecoration.Underline else TextDecoration.None,
+    )
+    val link = TextLinkStyles(
+        SpanStyle(
+            color = MaterialTheme.colorScheme.primary,
+            textDecoration = if (eInk) TextDecoration.Underline else TextDecoration.None,
+        ),
+    )
     return buildAnnotatedString {
         var i = 0
         while (i < items.size) {
@@ -178,6 +195,7 @@ private fun RubyFlow(
     // The line as plain text, to scan from a tapped character on (a label counts as a space).
     val plain = remember(items) { plainText(items) }
     var position = 0
+    val eInk = LocalEInk.current
     val keywordColor = MaterialTheme.colorScheme.primary
     val rubySize = (style.fontSize.value * RUBY_SCALE).coerceAtLeast(MIN_RUBY_SP)
     val rubyStyle = style.copy(fontSize = rubySize.sp, lineHeight = (rubySize * 1.15f).sp)
@@ -204,6 +222,7 @@ private fun RubyFlow(
                         style = style,
                         color = if (item.keyword || query != null) keywordColor else color,
                         fontWeight = if (item.keyword) FontWeight.Bold else null,
+                        textDecoration = if (eInk && (item.keyword || query != null)) TextDecoration.Underline else TextDecoration.None,
                     )
                 }
                 is GlossItem.Text -> tokens(item.text).let { tokens ->
@@ -218,6 +237,7 @@ private fun RubyFlow(
                             style = style,
                             color = if (item.keyword || query != null) keywordColor else color,
                             fontWeight = if (item.keyword) FontWeight.Bold else if (item.bold) FontWeight.SemiBold else null,
+                            textDecoration = if (eInk && (item.keyword || query != null)) TextDecoration.Underline else TextDecoration.None,
                         )
                     }
                 }
@@ -324,9 +344,9 @@ private fun tokens(text: String): List<String> {
 }
 
 @Composable
-private fun GlossStyle.textStyle(): TextStyle = when (this) {
+private fun GlossStyle.textStyle(hasRuby: Boolean = false): TextStyle = when (this) {
     GlossStyle.GLOSS -> MaterialTheme.typography.bodyMedium.ja()
-    GlossStyle.EXAMPLE -> MaterialTheme.typography.bodyMedium.copy(lineHeight = 1.6.em).ja()
+    GlossStyle.EXAMPLE -> (if (hasRuby) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyMedium.copy(lineHeight = 1.6.em)).ja()
     GlossStyle.TRANSLATION, GlossStyle.NOTE -> MaterialTheme.typography.bodySmall.ja()
 }
 
@@ -337,6 +357,6 @@ private fun GlossStyle.color(): Color = when (this) {
 }
 
 private val INDENT = 12.dp
-private val MARKER_WIDTH = 20.dp
+private val MARKER_WIDTH = 24.dp
 private const val RUBY_SCALE = 0.6f
 private const val MIN_RUBY_SP = 9f

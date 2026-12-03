@@ -25,6 +25,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
@@ -63,6 +64,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.honmani.reader.R
+import app.honmani.reader.ui.theme.Haptic
+import app.honmani.reader.ui.theme.MotionSpinner
+import app.honmani.reader.ui.theme.ja
+import app.honmani.reader.ui.theme.rememberHaptics
 import app.honmani.reader.data.fonts.CatalogFont
 import app.honmani.reader.data.fonts.FontCatalog
 import app.honmani.reader.data.fonts.FontState
@@ -116,7 +121,7 @@ fun ReaderSettingsScreen(
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
             when (val current = state) {
-                ReaderSettingsState.Loading -> CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                ReaderSettingsState.Loading -> MotionSpinner(modifier = Modifier.align(Alignment.Center))
                 ReaderSettingsState.Unavailable -> Text(
                     stringResource(R.string.reader_settings_unavailable),
                     modifier = Modifier.align(Alignment.Center).padding(24.dp),
@@ -170,12 +175,17 @@ private fun ReaderSettingsContent(
                 onChange(settings.copy(bookGothic = it))
             }
         }
+        val haptics = rememberHaptics()
         val textSizeTitle = stringResource(R.string.reader_settings_text_size, settings.fontSize)
         Section(textSizeTitle) {
             Slider(
                 modifier = Modifier.semantics { contentDescription = textSizeTitle },
                 value = settings.fontSize.toFloat(),
-                onValueChange = { onChange(settings.copy(fontSize = it.roundToInt())) },
+                onValueChange = {
+                    val next = it.roundToInt()
+                    if (next != settings.fontSize) haptics.perform(Haptic.Tick)
+                    onChange(settings.copy(fontSize = next))
+                },
                 valueRange = ReaderSettings.FONT_SIZES.first.toFloat()..ReaderSettings.FONT_SIZES.last.toFloat(),
                 steps = (ReaderSettings.FONT_SIZES.last - ReaderSettings.FONT_SIZES.first) / 2 - 1,
             )
@@ -188,7 +198,11 @@ private fun ReaderSettingsContent(
             Slider(
                 modifier = Modifier.semantics { contentDescription = lineSpacingTitle },
                 value = settings.lineHeight,
-                onValueChange = { onChange(settings.copy(lineHeight = (it * 10).roundToInt() / 10f)) },
+                onValueChange = {
+                    val next = (it * 10).roundToInt() / 10f
+                    if (next != settings.lineHeight) haptics.perform(Haptic.Tick)
+                    onChange(settings.copy(lineHeight = next))
+                },
                 valueRange = ReaderSettings.MIN_LINE_HEIGHT..ReaderSettings.MAX_LINE_HEIGHT,
                 steps = ((ReaderSettings.MAX_LINE_HEIGHT - ReaderSettings.MIN_LINE_HEIGHT) * 10).roundToInt() - 1,
             )
@@ -313,6 +327,7 @@ private fun Preview(settings: ReaderSettings, fonts: ReaderFonts) {
     val fontSize = with(density) { settings.fontSize.dp.toSp() }
     Text(
         text = stringResource(R.string.reader_settings_preview),
+        style = LocalTextStyle.current.ja(),
         color = text,
         fontSize = fontSize,
         lineHeight = fontSize * settings.lineHeight,

@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.R
+import app.honmani.reader.ui.theme.ja
 import app.honmani.reader.data.stats.Skill
 import app.honmani.reader.data.stats.SkillEstimate
 import app.honmani.reader.data.stats.SkillPoint
@@ -208,7 +209,7 @@ private fun FittingBooks(books: List<FittingBook>, onOpen: (Long) -> Unit) {
                 ) {
                     Text(
                         book.title,
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = MaterialTheme.typography.bodyLarge.ja(),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),

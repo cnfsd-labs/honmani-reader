@@ -1,11 +1,14 @@
 package app.honmani.reader.ui.library
 
 import androidx.compose.animation.core.animate
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.clickable
@@ -283,10 +286,11 @@ private fun HeaderRow(book: LibraryBook, timeToRead: String?) {
             .fillMaxWidth()
             .padding(start = 24.dp, end = 24.dp, bottom = 4.dp),
     ) {
+        val eInk = LocalEInk.current
         Box(
             modifier = Modifier
                 .width(112.dp)
-                .shadow(10.dp, RoundedCornerShape(10.dp)),
+                .then(if (eInk) Modifier else Modifier.shadow(10.dp, RoundedCornerShape(10.dp))),
         ) {
             Cover(book)
         }
@@ -410,13 +414,19 @@ private fun DifficultyCard(
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = stringResource(R.string.book_difficulty, difficulty.score),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary,
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.weight(1f),
-                )
-                skill?.let { FitLabel(BookFit.of(difficulty.score, it)) }
+                ) {
+                    Text(
+                        text = stringResource(R.string.book_difficulty, difficulty.score),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    skill?.let { FitLabel(BookFit.of(difficulty.score, it)) }
+                }
                 Icon(
                     imageVector = if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
                     contentDescription = stringResource(if (expanded) R.string.action_hide_details else R.string.action_show_details),
@@ -480,10 +490,13 @@ internal enum class BookFit {
 
 @Composable
 private fun FitLabel(fit: BookFit) {
+    val eInk = LocalEInk.current
+    val fits = fit == BookFit.FITS
     Surface(
         shape = RoundedCornerShape(50),
-        color = if (fit == BookFit.FITS) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = if (fit == BookFit.FITS) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSecondaryContainer,
+        color = if (fits) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest,
+        contentColor = if (fits) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+        border = if (eInk && !fits) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
     ) {
         Text(
             text = stringResource(
@@ -580,8 +593,9 @@ private fun Fact(label: String, value: String, modifier: Modifier = Modifier, de
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.primary,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 autoSize = TextAutoSize.StepBased(
-                    minFontSize = 14.sp,
+                    minFontSize = 10.sp,
                     maxFontSize = MaterialTheme.typography.titleLarge.fontSize,
                 ),
             )
@@ -595,11 +609,13 @@ private fun Fact(label: String, value: String, modifier: Modifier = Modifier, de
 /** What to learn first: the count of the book's new words, opening the list to choose from. */
 @Composable
 private fun NewWordsRow(count: Int?, onClick: () -> Unit) {
+    val eInk = LocalEInk.current
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.secondaryContainer,
         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        border = if (eInk) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
@@ -625,15 +641,21 @@ private fun NewWordsRow(count: Int?, onClick: () -> Unit) {
 /** Two equal pills: the book's folder (opening the picker) and "Save a copy"; below them "Export audiobook" if there is one. Long names are cut. */
 @Composable
 private fun FolderAndCopy(folder: String?, onFolder: () -> Unit, onSaveCopy: () -> Unit, onExportAudiobook: (() -> Unit)?) {
+    val stacked = LocalDensity.current.fontScale >= 1.25f
     Column(
         verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 24.dp),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            PillButton(R.drawable.ic_folder, folder ?: stringResource(R.string.book_folder_add), onFolder, Modifier.weight(1f))
-            PillButton(R.drawable.ic_download, stringResource(R.string.action_save_copy), onSaveCopy, Modifier.weight(1f))
+        if (stacked) {
+            PillButton(R.drawable.ic_folder, folder ?: stringResource(R.string.book_folder_add), onFolder, Modifier.fillMaxWidth())
+            PillButton(R.drawable.ic_download, stringResource(R.string.action_save_copy), onSaveCopy, Modifier.fillMaxWidth())
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                PillButton(R.drawable.ic_folder, folder ?: stringResource(R.string.book_folder_add), onFolder, Modifier.weight(1f))
+                PillButton(R.drawable.ic_download, stringResource(R.string.action_save_copy), onSaveCopy, Modifier.weight(1f))
+            }
         }
         if (onExportAudiobook != null) {
             PillButton(R.drawable.ic_audiobook, stringResource(R.string.audiobook_export), onExportAudiobook, Modifier.fillMaxWidth())

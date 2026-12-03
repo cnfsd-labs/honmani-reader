@@ -122,8 +122,11 @@ import app.honmani.reader.ui.known.KnownWordsCard
 import app.honmani.reader.ui.anki.showAnkiCheck
 import app.honmani.reader.ui.anki.showAnkiResult
 import app.honmani.reader.ui.anki.showVoiceProblem
+import app.honmani.reader.ui.theme.CollectHaptics
 import app.honmani.reader.ui.theme.HonmaniTheme
 import app.honmani.reader.ui.theme.LocalMotionEnabled
+import app.honmani.reader.ui.theme.MotionSpinner
+import app.honmani.reader.ui.theme.ja
 import app.honmani.reader.ui.theme.motionSpatial
 import app.honmani.reader.ui.theme.rememberHaptics
 import app.honmani.reader.ui.theme.motionSpring
@@ -304,13 +307,10 @@ fun WordsScreen(
     LaunchedEffect(pageCycle) {
         if (pageCycle != firstPageCycle) pager.motionScrollToPage(nextPageInCycle(pager.currentPage, WordsPage.entries.size), motion)
     }
-    val haptics = rememberHaptics()
     LaunchedEffect(searchPanel) {
         searchPanel.ankiResults.collect { (expression, result) -> showAnkiResult(context, expression, result) }
     }
-    LaunchedEffect(searchPanel) {
-        searchPanel.haptics.collect(haptics::perform)
-    }
+    CollectHaptics(searchPanel.haptics)
     LaunchedEffect(searchPanel) {
         searchPanel.voiceProblems.collect { showVoiceProblem(context, it) }
     }
@@ -772,11 +772,11 @@ private fun WordList(
 ) {
     when {
         words == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator()
+            MotionSpinner()
         }
         words.isEmpty() && knownByReading.isEmpty() && uiState.query.isNotBlank() -> Text(
             text = stringResource(R.string.words_search_empty, uiState.query.trim()),
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyMedium.ja(),
             textAlign = TextAlign.Center,
             modifier = Modifier
                 .fillMaxSize()

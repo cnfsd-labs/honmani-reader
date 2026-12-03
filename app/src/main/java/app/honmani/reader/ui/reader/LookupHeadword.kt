@@ -35,7 +35,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -69,21 +73,23 @@ internal fun Headword(
     val rubyStyle = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal, lineHeight = 14.sp).ja()
     // Wraps between segments, so a long expression stays readable at a large font size.
     val showKanji = stringResource(R.string.lookup_show_kanji)
+    val currentOnKanji by rememberUpdatedState(onKanji)
     FlowRow(itemVerticalAlignment = Alignment.Bottom) {
         segments.forEach { segment ->
             val chars = remember(segment.text) { characters(segment.text) }
             val tappableChars = remember(chars, tappable) { chars.filter { it in tappable } }
             val singleTappable = tappableChars.singleOrNull().takeIf { chars.size == 1 }
-            // For multi-kanji segments, remember each kanji's horizontal centre so a tap on the
-            // furigana above it opens the nearest kanji instead of folding the whole entry.
+            // For multi-kanji segments, remember each kanji's horizontal centre in the Column's
+            // coordinate space (rowLeft + positionInParent) so wide furigana doesn't skew hits.
             val centers = remember(chars, tappable) { mutableMapOf<Int, Float>() }
+            var rowLeft by remember(chars, tappable) { mutableFloatStateOf(0f) }
             val segmentModifier = when {
-                singleTappable != null -> Modifier.clickable(onClickLabel = showKanji, role = Role.Button) { onKanji(singleTappable) }
+                singleTappable != null -> Modifier.clickable(onClickLabel = showKanji, role = Role.Button) { currentOnKanji(singleTappable) }
                 tappableChars.isNotEmpty() -> Modifier.pointerInput(chars, tappable) {
                     detectTapGestures { offset ->
-                        val nearest = centers.minByOrNull { (_, cx) -> kotlin.math.abs(cx - offset.x) }?.key
+                        val nearest = centers.minByOrNull { (_, cx) -> kotlin.math.abs((rowLeft + cx) - offset.x) }?.key
                         val target = nearest?.let { chars.getOrNull(it) } ?: tappableChars.first()
-                        onKanji(target)
+                        currentOnKanji(target)
                     }
                 }
                 else -> Modifier
@@ -96,7 +102,7 @@ internal fun Headword(
                     maxLines = 1,
                     softWrap = false,
                 )
-                Row {
+                Row(modifier = Modifier.onGloballyPositioned { rowLeft = it.positionInParent().x }) {
                     val underline = MaterialTheme.colorScheme.primary
                     val stroke = with(LocalDensity.current) { 1.5.dp.toPx() }
                     chars.forEachIndexed { index, character ->
@@ -113,7 +119,7 @@ internal fun Headword(
                                     // segments put clickable on the full ruby+kanji Column above.
                                     .then(
                                         if (singleTappable == null) {
-                                            Modifier.clickable(onClickLabel = showKanji, role = Role.Button) { onKanji(character) }
+                                            Modifier.clickable(onClickLabel = showKanji, role = Role.Button) { currentOnKanji(character) }
                                         } else {
                                             Modifier
                                         },
@@ -224,10 +230,9 @@ internal fun FrequencyBadge(frequency: Frequency, quiet: Boolean = false) {
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
-                    .minimumInteractiveComponentSize()
                     .semantics { contentDescription = description }
                     .clickable(role = Role.Button) { scope.launch { tooltip.show() } }
-                    .padding(end = 8.dp, top = 2.dp, bottom = 2.dp),
+                    .padding(end = 8.dp, top = 6.dp, bottom = 6.dp),
             )
         } else {
             Surface(

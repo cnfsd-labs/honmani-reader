@@ -23,6 +23,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -42,6 +43,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.R
+import app.honmani.reader.ui.theme.ja
 import app.honmani.reader.ui.PullDownSheet
 import app.honmani.reader.data.library.HighlightEntity
 import kotlinx.coroutines.launch
@@ -100,7 +102,7 @@ fun HighlightsSheet(
                                         .semantics { contentDescription = colourName },
                                 )
                             },
-                            headlineContent = { Text(highlight.text, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                            headlineContent = { Text(highlight.text, style = LocalTextStyle.current.ja(), maxLines = 2, overflow = TextOverflow.Ellipsis) },
                             supportingContent = { Text(stringResource(R.string.book_search_position, highlight.percent)) },
                             trailingContent = {
                                 Row {
@@ -115,7 +117,11 @@ fun HighlightsSheet(
                                             if (result == SnackbarResult.ActionPerformed) onUndoDelete(highlight)
                                         }
                                     }) {
-                                        Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.highlight_delete))
+                                        Icon(
+                                            Icons.Filled.Delete,
+                                            contentDescription = stringResource(R.string.highlight_delete),
+                                            tint = MaterialTheme.colorScheme.error,
+                                        )
                                     }
                                 }
                             },

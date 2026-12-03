@@ -139,13 +139,16 @@ internal fun LookupGroupItem(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Box(modifier = Modifier.weight(1f, fill = false)) {
-                            HeadwordWithPitch(group, furigana, kanji.keys, onShowKanji, starred = starred)
-                        }
+                    HeadwordWithPitch(group, furigana, kanji.keys, onShowKanji, starred = starred)
+                    // Metadata row below the headword so BookCount never crushes the headword on 360 dp
+                    // screens and doesn't shift the headword baseline once counting finishes.
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        itemVerticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        group.frequencies.firstOrNull()?.let { FrequencyBadge(it, quiet = true) }
                         BookCount(group)
                     }
-                    group.frequencies.firstOrNull()?.let { FrequencyBadge(it, quiet = true) }
                 }
                 IconButton(onClick = onListen) {
                     Icon(
@@ -237,7 +240,7 @@ private fun BookCount(group: LookupGroup) {
         Text(
             pluralStringResource(R.plurals.lookup_book_count, 0, 0),
             style = style,
-            modifier = Modifier.padding(bottom = 6.dp).alpha(0f).clearAndSetSemantics {},
+            modifier = Modifier.padding(vertical = 6.dp).alpha(0f).clearAndSetSemantics {},
         )
         return
     }
@@ -250,12 +253,11 @@ private fun BookCount(group: LookupGroup) {
         ),
         style = style,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        // A 48dp touch target; its extra height replaces the 6dp gap below.
         modifier = Modifier
-            .minimumInteractiveComponentSize()
             .clickable(onClickLabel = stringResource(R.string.lookup_book_count_search), role = Role.Button) {
                 occurrences.onSearch(uses.searchForm)
-            },
+            }
+            .padding(vertical = 6.dp),
     )
 }
 
@@ -429,7 +431,7 @@ private fun DictionarySectionItem(
                         text = "${i + 1}.",
                         style = bodyStyle,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.widthIn(min = 20.dp),
+                        modifier = Modifier.widthIn(min = 24.dp).padding(end = 6.dp),
                     )
                     ScanText(
                         text = AnnotatedString(glosses),

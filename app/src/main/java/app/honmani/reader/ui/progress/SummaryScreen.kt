@@ -48,6 +48,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.honmani.reader.R
+import app.honmani.reader.ui.theme.ja
 import app.honmani.reader.ui.HonmaniTopAppBar
 import app.honmani.reader.data.export.writeSharePng
 import app.honmani.reader.data.stats.ReadingSummary
@@ -239,7 +240,7 @@ private fun Figure(label: Int, value: String) {
         )
         Text(
             value,
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleMedium.ja(),
             fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.End,
             modifier = Modifier.weight(1f, fill = false),

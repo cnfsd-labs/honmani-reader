@@ -42,6 +42,7 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.OutlinedTextField
@@ -71,6 +72,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.R
+import app.honmani.reader.ui.theme.ja
 
 /** A folder id no folder has: the folder picker then checks none of its choices. */
 internal const val MIXED_FOLDERS = -1L
@@ -136,7 +138,11 @@ internal fun SelectionBar(
             Icon(Icons.Filled.CheckCircle, contentDescription = stringResource(R.string.action_mark_finished))
         }
         IconButton(onClick = onRemove) {
-            Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.action_remove))
+            Icon(
+                Icons.Filled.Delete,
+                contentDescription = stringResource(R.string.action_remove),
+                tint = MaterialTheme.colorScheme.error,
+            )
         }
     }
 }
@@ -168,6 +174,7 @@ internal fun LibraryToolbar(
             OutlinedTextField(
                 value = uiState.query,
                 onValueChange = onSearch,
+                textStyle = LocalTextStyle.current.ja(),
                 singleLine = true,
                 placeholder = { Text(stringResource(R.string.library_search_hint)) },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
@@ -231,14 +238,13 @@ internal fun LibraryToolbar(
                         StatusFilters(uiState, onFilter)
                     }
                 }
-                // As tall as the status filters (48 dp), which is also the touch target.
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                // Compact 40 dp visual buttons with full 48 dp touch targets so all 3 status filters fit on 360 dp.
+                Row(horizontalArrangement = Arrangement.spacedBy(0.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (uiState.folders.isNotEmpty() && !uiState.showHidden) {
                         // Tinted while a folder is chosen, open row or not.
                         val active = uiState.folderId != null
                         FilledTonalIconButton(
                             onClick = onToggleFolders,
-                            modifier = Modifier.size(48.dp),
                             colors = if (active) {
                                 IconButtonDefaults.filledTonalIconButtonColors(
                                     containerColor = MaterialTheme.colorScheme.primary,
@@ -252,10 +258,10 @@ internal fun LibraryToolbar(
                         }
                     }
                     SortButton(uiState.sort, uiState.skill, onSort)
-                    FilledTonalIconButton(onClick = onStartSearch, modifier = Modifier.size(48.dp)) {
+                    FilledTonalIconButton(onClick = onStartSearch) {
                         Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.action_search))
                     }
-                    FilledTonalIconButton(onClick = onAdd, modifier = Modifier.size(48.dp)) {
+                    FilledTonalIconButton(onClick = onAdd) {
                         Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.action_add_book))
                     }
                 }
@@ -363,22 +369,22 @@ private fun StatusFilters(uiState: LibraryUiState, onFilter: (ReadingStatus?) ->
                     horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
                     modifier = Modifier
                         .heightIn(min = 48.dp)
-                        .widthIn(min = 48.dp)
+                        .widthIn(min = 44.dp)
                         .selectable(
                             selected = selected,
                             role = Role.Tab,
                             onClick = { onFilter(if (selected) null else status) },
                         )
                         .background(
-                            if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+                            if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
                         )
-                        .padding(horizontal = 8.dp, vertical = 10.dp),
+                        .padding(horizontal = 6.dp, vertical = 10.dp),
                 ) {
                     Icon(
                         painter = statusIcon(status),
                         contentDescription = stringResource(statusLabel(status)),
                         tint = if (selected) {
-                            MaterialTheme.colorScheme.onSecondaryContainer
+                            MaterialTheme.colorScheme.onPrimary
                         } else {
                             MaterialTheme.colorScheme.primary
                         },
@@ -388,7 +394,7 @@ private fun StatusFilters(uiState: LibraryUiState, onFilter: (ReadingStatus?) ->
                         text = "${uiState.counts[status] ?: 0}",
                         style = MaterialTheme.typography.labelLarge,
                         color = if (selected) {
-                            MaterialTheme.colorScheme.onSecondaryContainer
+                            MaterialTheme.colorScheme.onPrimary
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },

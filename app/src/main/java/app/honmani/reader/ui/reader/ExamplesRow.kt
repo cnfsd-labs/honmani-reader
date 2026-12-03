@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import app.honmani.reader.R
 import app.honmani.reader.data.examples.Example
 import app.honmani.reader.data.examples.ExampleSentences
+import app.honmani.reader.ui.theme.ja
 
 /** Where the lookup panel finds example sentences; null (previews, tests) shows none. */
 val LocalExampleSentences = staticCompositionLocalOf<ExampleSentences?> { null }
@@ -74,7 +75,7 @@ internal fun ExamplesRow(expression: String, reading: String, onLookup: (String)
             Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(bottom = 8.dp)) {
                 examples.forEach { example ->
                     Column {
-                        ScanText(AnnotatedString(example.japanese), MaterialTheme.typography.bodyLarge, onScan = onLookup)
+                        ScanText(AnnotatedString(example.japanese), MaterialTheme.typography.bodyLarge.ja(), onScan = onLookup)
                         Text(
                             example.english,
                             style = MaterialTheme.typography.bodySmall,

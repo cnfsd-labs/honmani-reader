@@ -8,6 +8,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -99,6 +100,7 @@ import app.honmani.reader.ui.stats.StatTile
 import app.honmani.reader.ui.stats.StatisticsContent
 import app.honmani.reader.ui.stats.duration
 import app.honmani.reader.ui.stats.characters
+import app.honmani.reader.ui.theme.LocalEInk
 import app.honmani.reader.ui.theme.motionSpatial
 import app.honmani.reader.ui.stats.number
 import app.honmani.reader.ui.theme.LocalMotionEnabled
@@ -297,16 +299,17 @@ private fun LevelCard(state: ProgressUiState) {
                     modifier = Modifier.padding(top = 10.dp),
                 )
                 Text(characters(level.characters), style = MaterialTheme.typography.titleMedium, color = onHero)
+                val eInk = LocalEInk.current
                 Text(
                     stringResource(R.string.progress_to_next, number(level.nextLevelAt - level.characters), level.level + 1),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = onHero.copy(alpha = 0.8f),
+                    color = if (eInk) onHero else onHero.copy(alpha = 0.8f),
                     textAlign = TextAlign.Center,
                 )
                 Text(
                     stringResource(R.string.progress_this_week, state.daysThisWeek),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = onHero.copy(alpha = 0.8f),
+                    color = if (eInk) onHero else onHero.copy(alpha = 0.8f),
                     modifier = Modifier.padding(top = 6.dp),
                 )
             }
@@ -357,7 +360,9 @@ internal fun ReviewTiles(reviews: ReviewSummary, compact: Boolean = false) {
 
 @Composable
 private fun LevelRing(level: ReadingLevel) {
-    val track = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.15f)
+    val eInk = LocalEInk.current
+    val track = if (eInk) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.15f)
+    val trackBorder = MaterialTheme.colorScheme.outline
     val fill = MaterialTheme.colorScheme.primary
     // Sweeps in from empty when the card first appears; the number sits still.
     val motion = LocalMotionEnabled.current
@@ -375,6 +380,18 @@ private fun LevelRing(level: ReadingLevel) {
             val arcSize = Size(size.width - stroke, size.height - stroke)
             val topLeft = Offset(inset, inset)
             drawArc(track, 0f, 360f, useCenter = false, topLeft = topLeft, size = arcSize, style = Stroke(stroke))
+            if (eInk) {
+                drawArc(trackBorder, 0f, 360f, useCenter = false, topLeft = Offset.Zero, size = size, style = Stroke(1.dp.toPx()))
+                drawArc(
+                    trackBorder,
+                    0f,
+                    360f,
+                    useCenter = false,
+                    topLeft = Offset(stroke, stroke),
+                    size = Size(size.width - stroke * 2, size.height - stroke * 2),
+                    style = Stroke(1.dp.toPx()),
+                )
+            }
             val shown = sweep.value
             if (shown > 0f) {
                 drawArc(
@@ -388,7 +405,14 @@ private fun LevelRing(level: ReadingLevel) {
                 )
             }
         }
-        Text("${level.level}", style = MaterialTheme.typography.displayMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+        Text(
+            "${level.level}",
+            style = MaterialTheme.typography.displayMedium,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            maxLines = 1,
+            autoSize = TextAutoSize.StepBased(minFontSize = 20.sp, maxFontSize = MaterialTheme.typography.displayMedium.fontSize),
+            modifier = Modifier.padding(horizontal = 20.dp),
+        )
     }
 }
 
@@ -480,18 +504,22 @@ private fun MilestoneTile(milestone: Milestone, dateFormat: DateTimeFormatter, r
     val date = milestone.reachedOn?.format(dateFormat)
     val title = milestoneTitle(milestone)
     val description = date?.let { "$title, ${stringResource(R.string.progress_reached_on, it)}" } ?: title
+    val eInk = LocalEInk.current
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = if (milestone.reached) {
-            MaterialTheme.colorScheme.primaryContainer
-        } else {
-            MaterialTheme.colorScheme.surfaceContainer
+        color = when {
+            eInk && milestone.reached -> MaterialTheme.colorScheme.primary
+            eInk -> MaterialTheme.colorScheme.surface
+            milestone.reached -> MaterialTheme.colorScheme.primaryContainer
+            else -> MaterialTheme.colorScheme.surfaceContainer
         },
-        contentColor = if (milestone.reached) {
-            MaterialTheme.colorScheme.onPrimaryContainer
-        } else {
-            MaterialTheme.colorScheme.outline
+        contentColor = when {
+            eInk && milestone.reached -> MaterialTheme.colorScheme.onPrimary
+            eInk -> MaterialTheme.colorScheme.onSurfaceVariant
+            milestone.reached -> MaterialTheme.colorScheme.onPrimaryContainer
+            else -> MaterialTheme.colorScheme.outline
         },
+        border = if (eInk && !milestone.reached) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
         modifier = modifier
             .then(if (recent) Modifier.recentGlow(MaterialTheme.colorScheme.primary) else Modifier)
             .clearAndSetSemantics { contentDescription = description },
@@ -593,27 +621,55 @@ private fun ReadingCalendar(calendar: Map<LocalDate, Long>, today: LocalDate) {
                     val shownMinutes = shownDays.sumOf { calendar[it] ?: 0L } / 60
                     val minutesText = pluralStringResource(R.plurals.progress_calendar_minutes, shownMinutes.toInt(), shownMinutes)
                     val summary = pluralStringResource(R.plurals.progress_calendar_summary, shownDays.size, readDays, shownDays.size, minutesText)
+                    val eInk = LocalEInk.current
+                    val surface = MaterialTheme.colorScheme.surface
+                    val outline = MaterialTheme.colorScheme.outlineVariant
                     Canvas(modifier = Modifier.fillMaxWidth().height((cellDp + GAP) * 7 - GAP).semantics { contentDescription = summary }) {
                         val cell = cellDp.toPx()
                         val step = (cellDp + GAP).toPx()
+                        val corner = CornerRadius(2.dp.toPx())
                         for (week in 0 until weeks) {
                             for (weekday in 0 until 7) {
                                 val day = shownFirst.plusDays(week * 7L + weekday)
                                 if (day > today) continue
                                 val minutes = (calendar[day] ?: 0L) / 60
-                                val color = when {
-                                    minutes < 1 -> empty
-                                    minutes < 15 -> fill.copy(alpha = 0.35f)
-                                    minutes < 30 -> fill.copy(alpha = 0.55f)
-                                    minutes < 60 -> fill.copy(alpha = 0.75f)
-                                    else -> fill
+                                val origin = Offset(week * step, weekday * step)
+                                if (eInk) {
+                                    if (minutes < 1) {
+                                        drawRoundRect(surface, topLeft = origin, size = Size(cell, cell), cornerRadius = corner)
+                                        drawRoundRect(outline, topLeft = origin, size = Size(cell, cell), cornerRadius = corner, style = Stroke(1.dp.toPx()))
+                                    } else {
+                                        val fraction = when {
+                                            minutes < 15 -> 0.42f
+                                            minutes < 30 -> 0.65f
+                                            minutes < 60 -> 0.82f
+                                            else -> 1f
+                                        }
+                                        if (fraction < 1f) {
+                                            drawRoundRect(surface, topLeft = origin, size = Size(cell, cell), cornerRadius = corner)
+                                            drawRoundRect(fill, topLeft = origin, size = Size(cell, cell), cornerRadius = corner, style = Stroke(1.dp.toPx()))
+                                            val inner = cell * fraction
+                                            val pad = (cell - inner) / 2f
+                                            drawRoundRect(fill, topLeft = Offset(origin.x + pad, origin.y + pad), size = Size(inner, inner), cornerRadius = CornerRadius(1.dp.toPx()))
+                                        } else {
+                                            drawRoundRect(fill, topLeft = origin, size = Size(cell, cell), cornerRadius = corner)
+                                        }
+                                    }
+                                } else {
+                                    val color = when {
+                                        minutes < 1 -> empty
+                                        minutes < 15 -> fill.copy(alpha = 0.35f)
+                                        minutes < 30 -> fill.copy(alpha = 0.55f)
+                                        minutes < 60 -> fill.copy(alpha = 0.75f)
+                                        else -> fill
+                                    }
+                                    drawRoundRect(
+                                        color = color,
+                                        topLeft = origin,
+                                        size = Size(cell, cell),
+                                        cornerRadius = corner,
+                                    )
                                 }
-                                drawRoundRect(
-                                    color = color,
-                                    topLeft = Offset(week * step, weekday * step),
-                                    size = Size(cell, cell),
-                                    cornerRadius = CornerRadius(2.dp.toPx()),
-                                )
                             }
                         }
                     }
@@ -641,7 +697,7 @@ private const val CALENDAR_WEEKS = 53
 private val MIN_CELL = 12.dp
 private val GAP = 3.dp
 
-private val MIN_TILE_WIDTH = 72.dp
+private val MIN_TILE_WIDTH = 84.dp
 private val TILE_SPACING = 8.dp
 
 private fun kindName(kind: MilestoneKind): Int = when (kind) {

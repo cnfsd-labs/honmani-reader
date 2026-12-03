@@ -28,7 +28,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -39,6 +38,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.OutlinedButton
@@ -70,6 +70,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.honmani.reader.R
+import app.honmani.reader.ui.theme.MotionSpinner
+import app.honmani.reader.ui.theme.ja
 import app.honmani.reader.data.aozora.AozoraException
 import app.honmani.reader.data.aozora.AozoraSort
 import app.honmani.reader.data.aozora.AozoraWork
@@ -137,7 +139,7 @@ private fun AozoraContent(
                     Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally,
-                ) { CircularProgressIndicator() }
+                ) { MotionSpinner() }
                 !state.hasList -> Intro(state, onLoad)
                 else -> Browser(state, onQuery, onIncludeOld, onSort, onSelect)
             }
@@ -179,7 +181,7 @@ private fun Intro(state: AozoraUiState, onLoad: () -> Unit) {
             )
         }
         if (state.loading) {
-            CircularProgressIndicator(Modifier.padding(top = 24.dp))
+            MotionSpinner(Modifier.padding(top = 24.dp))
         } else {
             Button(onClick = onLoad, modifier = Modifier.padding(top = 24.dp)) {
                 Text(stringResource(R.string.aozora_load))
@@ -268,8 +270,8 @@ private fun Browser(
         LazyColumn(Modifier.fillMaxSize()) {
             items(state.results, key = { it.id }) { work ->
                 ListItem(
-                    headlineContent = { Text(work.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                    supportingContent = { Text(subtitle(work), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    headlineContent = { Text(work.title, style = LocalTextStyle.current.ja(), maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                    supportingContent = { Text(subtitle(work), style = LocalTextStyle.current.ja(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     trailingContent = work.difficulty?.let { difficulty ->
                         {
                             DifficultyBadge(
@@ -305,9 +307,9 @@ private fun WorkDetails(work: AozoraWork, download: AozoraDownload?, onAdd: () -
             .verticalScroll(rememberScrollState(), overscrollEffect = null)
             .padding(horizontal = 24.dp, vertical = 8.dp),
     ) {
-        Text(work.title, style = MaterialTheme.typography.titleLarge)
+        Text(work.title, style = MaterialTheme.typography.titleLarge.ja())
         if (work.author.isNotEmpty()) {
-            Text(work.author, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 4.dp))
+            Text(work.author, style = MaterialTheme.typography.bodyLarge.ja(), modifier = Modifier.padding(top = 4.dp))
         }
         val details = listOfNotNull(
             stringResource(R.string.aozora_published, work.published).takeIf { work.published.isNotEmpty() },

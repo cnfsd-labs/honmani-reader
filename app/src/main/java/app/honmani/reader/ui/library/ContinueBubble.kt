@@ -84,10 +84,14 @@ internal fun ContinueBubble(book: LibraryBook, listening: Boolean, onOpen: () ->
                     orientation = Orientation.Horizontal,
                     onDragStopped = { velocity ->
                         if (offset > dismissAt || velocity > FLING_VELOCITY) {
-                            animate(offset, width * 1.5f, initialVelocity = velocity, animationSpec = settle) { value, _ -> offset = value }
+                            animate(offset, width * 1.5f, initialVelocity = maxOf(velocity, 0f), animationSpec = settle) { value, _ ->
+                                offset = value.coerceAtLeast(0f)
+                            }
                             onDismiss()
-                        } else {
-                            animate(offset, 0f, initialVelocity = velocity, animationSpec = settle) { value, _ -> offset = value }
+                        } else if (offset > 0f) {
+                            animate(offset, 0f, initialVelocity = velocity.coerceAtLeast(0f), animationSpec = settle) { value, _ ->
+                                offset = value.coerceAtLeast(0f)
+                            }
                         }
                     },
                 ),

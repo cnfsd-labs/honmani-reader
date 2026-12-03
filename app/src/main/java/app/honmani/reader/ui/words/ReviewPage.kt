@@ -3,7 +3,6 @@ package app.honmani.reader.ui.words
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -150,27 +149,32 @@ fun ReviewPage(
                     val motion = LocalMotionEnabled.current
                     val slideSpec = motionSpatial<IntOffset>()
                     val fadeSpec = motionEffects<Float>()
-                    AnimatedContent(
-                        targetState = due,
-                        transitionSpec = {
-                            if (!motion) {
-                                EnterTransition.None togetherWith ExitTransition.None using null
-                            } else {
-                                val up = targetState < initialState
-                                (fadeIn(fadeSpec) + slideInVertically(slideSpec) { if (up) it / 2 else -it / 2 }) togetherWith
-                                    (fadeOut(fadeSpec) + slideOutVertically(slideSpec) { if (up) -it / 2 else it / 2 })
-                            }
-                        },
-                        label = "due count",
-                    ) { count ->
-                        Text(count.toString(), style = MaterialTheme.typography.displayMedium, color = MaterialTheme.colorScheme.primary)
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        AnimatedContent(
+                            targetState = due,
+                            transitionSpec = {
+                                if (!motion) {
+                                    EnterTransition.None togetherWith ExitTransition.None using null
+                                } else {
+                                    val up = targetState < initialState
+                                    (fadeIn(fadeSpec) + slideInVertically(slideSpec) { if (up) it / 2 else -it / 2 }) togetherWith
+                                        (fadeOut(fadeSpec) + slideOutVertically(slideSpec) { if (up) -it / 2 else it / 2 })
+                                }
+                            },
+                            label = "due count",
+                        ) { count ->
+                            Text(count.toString(), style = MaterialTheme.typography.displayMedium, color = MaterialTheme.colorScheme.primary)
+                        }
+                        Text(pluralStringResource(R.plurals.review_page_due, due), style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            pluralStringResource(R.plurals.review_card_new, newShown, newShown),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
-                    Text(pluralStringResource(R.plurals.review_page_due, due), style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        pluralStringResource(R.plurals.review_card_new, newShown, newShown),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                 }
                 ReviewPageMode.Nothing -> Message(R.string.review_page_nothing_title, R.string.review_page_nothing_body)
                 ReviewPageMode.Ahead -> Message(R.string.review_page_ahead_title, R.string.review_page_ahead_body)

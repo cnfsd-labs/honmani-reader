@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.R
 import app.honmani.reader.ui.DifficultyBadge
+import app.honmani.reader.ui.theme.LocalEInk
 import app.honmani.reader.ui.theme.MotionSpinner
 import app.honmani.reader.ui.theme.ja
 import app.honmani.reader.ui.theme.pressScale
@@ -100,34 +101,50 @@ internal fun BookCard(
                 }
             },
     ) {
+        val eInk = LocalEInk.current
         Box(Modifier.pressScale(interactions)) {
-            Cover(book, elevation = 3.dp)
-            // Crisp progress strip inside the cover's bottom edge so book titles align evenly across rows.
+            Cover(book, elevation = if (eInk) 0.dp else 3.dp)
+            // Crisp progress strip clipped to the cover's full 10 dp shape so it never pokes past rounded corners.
             if (book.progress > 0f && book.status != ReadingStatus.FINISHED) {
                 Box(
                     modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .fillMaxWidth()
-                        .height(3.dp)
-                        .clip(RoundedCornerShape(bottomStart = 10.dp, bottomEnd = 10.dp))
-                        .background(Color.Black.copy(alpha = 0.35f)),
+                        .matchParentSize()
+                        .clip(RoundedCornerShape(10.dp)),
                 ) {
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth(book.progress.coerceIn(0.04f, 1f))
+                            .align(Alignment.BottomStart)
+                            .fillMaxWidth()
                             .height(3.dp)
-                            .background(MaterialTheme.colorScheme.primary),
-                    )
+                            .background(if (eInk) MaterialTheme.colorScheme.surface else Color.Black.copy(alpha = 0.35f)),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(book.progress.coerceIn(0.04f, 1f))
+                                .height(3.dp)
+                                .background(MaterialTheme.colorScheme.primary),
+                        )
+                    }
                 }
             }
             if (selected) {
-                // A tint and an outline over the whole cover, and a check in its middle.
+                // A tint and an outline over the whole cover (crisp border only on E-ink), and a check in its middle.
                 val shape = RoundedCornerShape(10.dp)
                 Box(
                     modifier = Modifier
                         .matchParentSize()
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.3f), shape)
-                        .border(3.dp, MaterialTheme.colorScheme.primary, shape),
+                        .then(
+                            if (eInk) {
+                                Modifier
+                                    .border(3.dp, MaterialTheme.colorScheme.primary, shape)
+                                    .padding(3.dp)
+                                    .border(1.dp, MaterialTheme.colorScheme.surface, RoundedCornerShape(7.dp))
+                            } else {
+                                Modifier
+                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.3f), shape)
+                                    .border(3.dp, MaterialTheme.colorScheme.primary, shape)
+                            },
+                        ),
                 )
                 Icon(
                     imageVector = Icons.Filled.CheckCircle,
@@ -180,11 +197,13 @@ internal fun BookCard(
 @Composable
 internal fun Cover(book: LibraryBook, corner: Dp = 10.dp, elevation: Dp = 0.dp) {
     val shape = RoundedCornerShape(corner)
+    val eInk = LocalEInk.current
     val modifier = Modifier
         .fillMaxWidth()
         .aspectRatio(COVER_ASPECT_RATIO)
-        .then(if (elevation > 0.dp) Modifier.shadow(elevation, shape) else Modifier)
+        .then(if (!eInk && elevation > 0.dp) Modifier.shadow(elevation, shape) else Modifier)
         .clip(shape)
+        .then(if (eInk) Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape) else Modifier)
     val image by produceState<ImageBitmap?>(CoverCache.get(book.cover), book.cover) {
         if (value == null) value = CoverCache.load(book.cover)
     }

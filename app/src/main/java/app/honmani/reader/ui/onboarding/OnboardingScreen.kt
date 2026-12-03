@@ -41,6 +41,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -303,9 +304,6 @@ private fun OnboardingContent(
                     textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (page == OnboardingPage.DICTIONARIES) {
-                    LookupPreviewCard(japanese = japanese)
-                }
                 val motion = LocalMotionEnabled.current
                 val slideSpec = motionSpatial<IntOffset>()
                 val fadeSpec = motionEffects<Float>()
@@ -327,15 +325,18 @@ private fun OnboardingContent(
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         when (shown) {
-                            OnboardingPage.DICTIONARIES -> DictionariesStep(
-                                japanese = japanese,
-                                onJapaneseChange = onJapaneseChange,
-                                sizeMb = sizeMb,
-                                pack = pack,
-                                onDownload = onDownload,
-                                onRetry = onRetry,
-                                onNext = onSkipDictionaries,
-                            )
+                            OnboardingPage.DICTIONARIES -> {
+                                LookupPreviewCard(japanese = japanese)
+                                DictionariesStep(
+                                    japanese = japanese,
+                                    onJapaneseChange = onJapaneseChange,
+                                    sizeMb = sizeMb,
+                                    pack = pack,
+                                    onDownload = onDownload,
+                                    onRetry = onRetry,
+                                    onNext = onSkipDictionaries,
+                                )
+                            }
                             OnboardingPage.BOOK -> BookStep(
                                 pack = pack,
                                 onRetry = onRetry,
@@ -366,16 +367,33 @@ private fun DictionariesStep(
     Step(number = 1, title = stringResource(R.string.onboarding_dictionaries_title)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val enabled = pack == StarterPackState.NotStarted
+            val chipColors = FilterChipDefaults.filterChipColors(
+                selectedContainerColor = MaterialTheme.colorScheme.primary,
+                selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
+            )
             FilterChip(
                 selected = !japanese,
                 onClick = { onJapaneseChange(false) },
                 label = { Text(stringResource(R.string.onboarding_english)) },
+                leadingIcon = if (!japanese) {
+                    { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
+                } else {
+                    null
+                },
+                colors = chipColors,
                 enabled = enabled,
             )
             FilterChip(
                 selected = japanese,
                 onClick = { onJapaneseChange(true) },
                 label = { Text(stringResource(R.string.onboarding_japanese)) },
+                leadingIcon = if (japanese) {
+                    { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
+                } else {
+                    null
+                },
+                colors = chipColors,
                 enabled = enabled,
             )
         }
@@ -423,8 +441,10 @@ private fun BookStep(
     }
     // The dictionaries below the book: the download as it goes on, or a way back to step 1 when
     // they were skipped.
+    val eInk = LocalEInk.current
     Card(
         modifier = Modifier.fillMaxWidth(),
+        border = if (eInk) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -497,11 +517,20 @@ private fun PackStatus(pack: StarterPackState, onRetry: () -> Unit) {
  */
 @Composable
 private fun LookupPreviewCard(japanese: Boolean) {
-    val highlight = SpanStyle(
-        color = MaterialTheme.colorScheme.primary,
-        fontWeight = FontWeight.Bold,
-        background = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
-    )
+    val eInk = LocalEInk.current
+    val highlight = if (eInk) {
+        SpanStyle(
+            color = MaterialTheme.colorScheme.onPrimary,
+            fontWeight = FontWeight.Bold,
+            background = MaterialTheme.colorScheme.primary,
+        )
+    } else {
+        SpanStyle(
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            fontWeight = FontWeight.Bold,
+            background = MaterialTheme.colorScheme.primaryContainer,
+        )
+    }
     val sentence = buildAnnotatedString {
         append(stringResource(R.string.onboarding_preview_prefix))
         withStyle(highlight) { append(stringResource(R.string.onboarding_preview_word)) }
@@ -513,39 +542,37 @@ private fun LookupPreviewCard(japanese: Boolean) {
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
                 text = sentence,
                 style = MaterialTheme.typography.titleMedium.ja(),
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
             )
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
+            HorizontalDivider(
+                color = if (eInk) MaterialTheme.colorScheme.outlineVariant else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = stringResource(R.string.onboarding_preview_word),
                     style = MaterialTheme.typography.titleMedium.ja(),
                     fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.alignByBaseline(),
                 )
                 Text(
                     text = stringResource(R.string.onboarding_preview_reading),
                     style = MaterialTheme.typography.bodySmall.ja(),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    text = stringResource(
-                        if (japanese) R.string.onboarding_preview_gloss_ja else R.string.onboarding_preview_gloss_en,
-                    ),
-                    style = MaterialTheme.typography.bodyMedium.ja(),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
-                    textAlign = TextAlign.End,
+                    modifier = Modifier.alignByBaseline(),
                 )
             }
+            Text(
+                text = stringResource(
+                    if (japanese) R.string.onboarding_preview_gloss_ja else R.string.onboarding_preview_gloss_en,
+                ),
+                style = MaterialTheme.typography.bodyMedium.ja(),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
@@ -556,6 +583,7 @@ private fun SecondaryBookOption(icon: Int, label: String, onClick: () -> Unit) {
         onClick = onClick,
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
     ) {
         Row(
@@ -617,8 +645,10 @@ private fun Modifier.welcomeGlow(color: Color): Modifier {
 
 @Composable
 private fun Step(number: Int, title: String, content: @Composable () -> Unit) {
+    val eInk = LocalEInk.current
     Card(
         modifier = Modifier.fillMaxWidth(),
+        border = if (eInk) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -43,6 +43,8 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.R
+import app.honmani.reader.ui.theme.Haptic
+import app.honmani.reader.ui.theme.rememberHaptics
 import app.honmani.reader.ui.PullDownSheet
 import app.honmani.reader.ui.stats.duration
 
@@ -89,7 +91,7 @@ fun ReaderMenuSheet(
                     Text(
                         stringResource(R.string.reader_menu_sync_failed, it),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.weight(1f).padding(vertical = 4.dp),
                     )
                     TextButton(onClick = onSyncNow) { Text(stringResource(R.string.sync_now)) }
@@ -221,6 +223,7 @@ private fun PlaceSlider(place: MenuPlace?, onJump: (Long) -> Unit) {
     val characters = BookPlace.charactersAt(fraction, total)
     val numbers = NumberFormat.getIntegerInstance()
     val label = stringResource(R.string.reader_menu_slider)
+    val haptics = rememberHaptics()
     Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
         Text(
             if (place == null) label else stringResource(
@@ -233,9 +236,12 @@ private fun PlaceSlider(place: MenuPlace?, onJump: (Long) -> Unit) {
         )
         Slider(
             value = fraction,
-            onValueChange = {
+            onValueChange = { next ->
+                val prevPct = BookPlace.percent(BookPlace.charactersAt(fraction, total), total.toLong())
+                val nextPct = BookPlace.percent(BookPlace.charactersAt(next, total), total.toLong())
+                if (nextPct != prevPct) haptics.perform(Haptic.Tick)
                 dragging = true
-                fraction = it
+                fraction = next
             },
             onValueChangeFinished = {
                 dragging = false

@@ -12,10 +12,14 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.progressSemantics
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -25,9 +29,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 
 /**
  * Whether the interface may animate. Off by the Appearance switch, in E-ink mode (the screen smears) and when the phone's
@@ -89,7 +98,8 @@ fun <T> motionEffects(): FiniteAnimationSpec<T> =
 
 /**
  * A progress spinner that freezes to a still quarter-arc when [LocalMotionEnabled] is off so E-ink
- * screens and reduced-motion users don't get continuous full-frame repaints.
+ * screens and reduced-motion users don't get continuous full-frame repaints, while keeping
+ * indeterminate progress semantics (never announcing "25 percent" to TalkBack).
  */
 @Composable
 fun MotionSpinner(
@@ -99,7 +109,21 @@ fun MotionSpinner(
     if (LocalMotionEnabled.current) {
         CircularProgressIndicator(modifier = modifier, strokeWidth = strokeWidth)
     } else {
-        CircularProgressIndicator(progress = { 0.25f }, modifier = modifier, strokeWidth = strokeWidth)
+        val color = MaterialTheme.colorScheme.primary
+        val track = MaterialTheme.colorScheme.surfaceVariant
+        Canvas(
+            modifier = Modifier
+                .size(40.dp)
+                .then(modifier)
+                .progressSemantics(),
+        ) {
+            val stroke = strokeWidth.toPx()
+            val inset = stroke / 2f
+            val arcSize = Size(size.width - stroke, size.height - stroke)
+            val topLeft = Offset(inset, inset)
+            drawArc(track, 0f, 360f, useCenter = false, topLeft = topLeft, size = arcSize, style = Stroke(stroke))
+            drawArc(color, -90f, 90f, useCenter = false, topLeft = topLeft, size = arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
+        }
     }
 }
 

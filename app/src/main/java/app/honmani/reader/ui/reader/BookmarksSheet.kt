@@ -20,6 +20,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarDuration
@@ -44,6 +45,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.R
+import app.honmani.reader.ui.theme.ja
 import app.honmani.reader.ui.PullDownSheet
 import app.honmani.reader.data.library.BOOKMARK_NAME_MAX
 import app.honmani.reader.data.library.BookmarkEntity
@@ -86,7 +88,7 @@ fun BookmarksSheet(
                 LazyColumn(contentPadding = PaddingValues(bottom = 48.dp), overscrollEffect = null) {
                     items(bookmarks, key = { it.id }) { bookmark ->
                         ListItem(
-                            headlineContent = { Text(bookmark.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            headlineContent = { Text(bookmark.name, style = LocalTextStyle.current.ja(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                             supportingContent = { Text(stringResource(R.string.book_search_position, bookmark.percent)) },
                             trailingContent = {
                                 Row {
@@ -101,7 +103,11 @@ fun BookmarksSheet(
                                             if (result == SnackbarResult.ActionPerformed) onUndoDelete(bookmark)
                                         }
                                     }) {
-                                        Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.bookmark_delete))
+                                        Icon(
+                                            Icons.Filled.Delete,
+                                            contentDescription = stringResource(R.string.bookmark_delete),
+                                            tint = MaterialTheme.colorScheme.error,
+                                        )
                                     }
                                 }
                             },
