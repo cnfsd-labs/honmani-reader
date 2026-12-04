@@ -133,6 +133,8 @@ fun BookSheet(
     onCreateFolder: (String, (FolderResult) -> Unit) -> Unit = { _, _ -> },
     /** Opens Settings → Dictionaries, when the difficulty needs one. */
     onOpenDictionaries: () -> Unit = {},
+    /** Closes the sheet and enters multi-select mode with this book selected. */
+    onSelect: (() -> Unit)? = null,
     viewModel: StatisticsViewModel = viewModel(factory = StatisticsViewModel.Factory),
     progress: ProgressViewModel = viewModel(factory = ProgressViewModel.Factory),
 ) {
@@ -205,6 +207,18 @@ fun BookSheet(
                     onSetHidden = onSetHidden,
                     onRemove = onRemove,
                 )
+                if (onSelect != null) {
+                    TextButton(
+                        onClick = onSelect,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp),
+                    ) {
+                        Icon(Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.book_select_multiple))
+                    }
+                }
             }
         }
     }

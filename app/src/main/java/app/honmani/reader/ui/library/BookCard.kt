@@ -67,7 +67,7 @@ internal fun BookCard(
     book: LibraryBook,
     opening: Boolean,
     onOpen: () -> Unit,
-    /** Starts selecting with this book, or (while selecting) selects or unselects it. */
+    /** Opens book details (or toggles selection while selecting). */
     onLongPress: () -> Unit,
     difficulty: Int? = null,
     /** Whether books are being selected: a tap then selects instead of opening. */
@@ -92,7 +92,7 @@ internal fun BookCard(
                 role = Role.Button,
                 onClickLabel = if (selecting) stringResource(R.string.library_select_toggle) else null,
                 onClick = onOpen,
-                onLongClickLabel = stringResource(R.string.library_select),
+                onLongClickLabel = stringResource(if (selecting) R.string.library_select_toggle else R.string.library_selection_details),
                 onLongClick = onLongPress,
             )
             .semantics {

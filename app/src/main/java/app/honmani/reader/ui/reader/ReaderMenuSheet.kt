@@ -50,6 +50,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.R
+import app.honmani.reader.ui.InfoAction
 import app.honmani.reader.ui.theme.Haptic
 import app.honmani.reader.ui.theme.LocalEInk
 import app.honmani.reader.ui.theme.rememberHaptics
@@ -158,11 +159,10 @@ fun ReaderMenuSheet(
             ListItem(
                 leadingContent = { Icon(painterResource(R.drawable.ic_pronunciations), contentDescription = null) },
                 headlineContent = { Text(stringResource(R.string.reader_menu_pronunciations)) },
-                supportingContent = {
-                    Text(
-                        if (pronunciationCount > 0) pluralStringResource(R.plurals.reader_menu_pronunciations_count, pronunciationCount, pronunciationCount)
-                        else stringResource(R.string.reader_menu_pronunciations_none),
-                    )
+                supportingContent = if (pronunciationCount > 0) {
+                    { Text(pluralStringResource(R.plurals.reader_menu_pronunciations_count, pronunciationCount, pronunciationCount)) }
+                } else {
+                    null
                 },
                 colors = colors,
                 modifier = Modifier.clickable(role = Role.Button, onClick = onPronunciations),
@@ -170,8 +170,10 @@ fun ReaderMenuSheet(
             ListItem(
                 leadingContent = { Icon(painterResource(R.drawable.ic_audiobook), contentDescription = null) },
                 headlineContent = { Text(stringResource(R.string.reader_menu_audiobook)) },
-                supportingContent = {
-                    Text(stringResource(if (audiobookPaired) R.string.audiobook_menu_paired else R.string.audiobook_menu_new))
+                supportingContent = if (audiobookPaired) {
+                    { Text(stringResource(R.string.audiobook_menu_paired_short)) }
+                } else {
+                    null
                 },
                 colors = colors,
                 modifier = Modifier.clickable(role = Role.Button, onClick = onAudiobook),
@@ -191,8 +193,15 @@ fun ReaderMenuSheet(
             ListItem(
                 leadingContent = { Icon(painterResource(R.drawable.ic_visible), contentDescription = null) },
                 headlineContent = { Text(stringResource(R.string.reader_menu_progress)) },
-                supportingContent = { Text(stringResource(R.string.reader_menu_progress_details)) },
-                trailingContent = { Switch(checked = showProgress, onCheckedChange = null) },
+                trailingContent = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        InfoAction(
+                            title = stringResource(R.string.reader_menu_progress),
+                            text = stringResource(R.string.reader_menu_progress_details),
+                        )
+                        Switch(checked = showProgress, onCheckedChange = null)
+                    }
+                },
                 colors = colors,
                 modifier = Modifier.toggleable(value = showProgress, role = Role.Switch, onValueChange = onSetShowProgress),
             )

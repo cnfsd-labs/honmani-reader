@@ -784,7 +784,7 @@ private fun LibraryContent(
                             selecting = selecting,
                             selected = book.id in selected,
                             onOpen = { if (selecting) toggle(book.id) else onOpen(book.id) },
-                            onLongPress = { toggle(book.id) },
+                            onLongPress = { if (selecting) toggle(book.id) else detailsFor = book.id },
                             difficulty = difficulty(book),
                         )
                     }
@@ -838,6 +838,10 @@ private fun LibraryContent(
             onOpenDictionaries = {
                 detailsFor = null
                 onOpenDictionaries()
+            },
+            onSelect = {
+                detailsFor = null
+                selected = setOf(book.id)
             },
         )
     }
