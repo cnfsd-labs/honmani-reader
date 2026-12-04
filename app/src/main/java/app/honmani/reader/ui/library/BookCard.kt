@@ -1,6 +1,8 @@
 package app.honmani.reader.ui.library
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -13,6 +15,7 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
@@ -26,6 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -74,11 +78,12 @@ internal fun BookCard(
     val selectedState = stringResource(R.string.library_book_selected)
     val notSelectedState = stringResource(R.string.library_book_not_selected)
     val openingState = stringResource(R.string.library_opening)
-    val progressState = if (book.progress > 0f && book.status != ReadingStatus.FINISHED) {
-        stringResource(R.string.library_progress, (book.progress * 100).roundToInt())
+    val inProgressPercent = if (book.progress > 0f && book.status != ReadingStatus.FINISHED) {
+        (book.progress * 100).roundToInt().coerceIn(1, 99)
     } else {
         null
     }
+    val progressState = inProgressPercent?.let { stringResource(R.string.library_progress, it) }
     Column(
         modifier = modifier
             .combinedClickable(
@@ -104,24 +109,55 @@ internal fun BookCard(
         val eInk = LocalEInk.current
         Box(Modifier.pressScale(interactions)) {
             Cover(book, elevation = if (eInk) 0.dp else 3.dp)
-            // Crisp progress strip clipped to the cover's full 10 dp shape so it never pokes past rounded corners.
-            if (book.progress > 0f && book.status != ReadingStatus.FINISHED) {
-                Box(
+            // Inset progress pill + % badge at the bottom of the cover, clear of the 10 dp corner curves.
+            if (inProgressPercent != null) {
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier
-                        .matchParentSize()
-                        .clip(RoundedCornerShape(10.dp)),
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .padding(horizontal = 7.dp, vertical = 7.dp),
                 ) {
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = if (eInk) 1f else 0.85f),
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        border = if (eInk) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null,
+                    ) {
+                        Text(
+                            text = "$inProgressPercent%",
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Clip,
+                            modifier = Modifier
+                                .padding(horizontal = 5.dp, vertical = 1.dp)
+                                .clearAndSetSemantics {},
+                        )
+                    }
                     Box(
                         modifier = Modifier
-                            .align(Alignment.BottomStart)
                             .fillMaxWidth()
-                            .height(3.dp)
-                            .background(if (eInk) MaterialTheme.colorScheme.surface else Color.Black.copy(alpha = 0.35f)),
+                            .height(7.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surface.copy(alpha = if (eInk) 1f else 0.85f))
+                            .then(if (eInk) Modifier.border(1.dp, MaterialTheme.colorScheme.outline, CircleShape) else Modifier)
+                            .padding(1.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (eInk) {
+                                    MaterialTheme.colorScheme.surface
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.92f)
+                                },
+                            ),
                     ) {
                         Box(
                             modifier = Modifier
-                                .fillMaxWidth(book.progress.coerceIn(0.04f, 1f))
-                                .height(3.dp)
+                                .fillMaxWidth(book.progress.coerceIn(0.08f, 1f))
+                                .height(5.dp)
+                                .clip(CircleShape)
                                 .background(MaterialTheme.colorScheme.primary),
                         )
                     }
