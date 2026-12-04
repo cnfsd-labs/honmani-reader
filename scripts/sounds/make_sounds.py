@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makes Honmani's four soft interface sounds (app/src/main/res/raw/ui_*.wav).
+"""Makes Honmani's six soft interface sounds (app/src/main/res/raw/ui_*.wav).
 
 Own work, no samples: sine tones with a fast attack and an exponential decay, 16-bit mono WAV.
 Usage: python3 -I scripts/sounds/make_sounds.py [output directory]
@@ -55,6 +55,16 @@ def main(out):
     # Milestone: a bell, a note with inharmonic overtones and a long decay.
     bell = ((1.0, 1.0), (2.76, 0.35), (5.4, 0.12))
     save(f"{out}/ui_milestone.wav", mix((0.0, tone(784.0, 0.9, 0.3, bell, decay=5.0))))
+    # Mark (bookmark, highlight): one short warm tap.
+    save(f"{out}/ui_mark.wav", tone(587.33, 0.09, 0.24, soft, decay=11.0, attack=0.003))
+    # Confirm (star, mark learned, add to Anki): a soft, quick rising pop.
+    save(
+        f"{out}/ui_confirm.wav",
+        mix(
+            (0.0, tone(783.99, 0.08, 0.22, soft, decay=10.0, attack=0.004)),
+            (0.045, tone(1046.5, 0.13, 0.24, soft, decay=9.0, attack=0.004)),
+        ),
+    )
 
 
 if __name__ == "__main__":

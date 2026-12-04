@@ -13,6 +13,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.honmani.reader.AppContainer
 import app.honmani.reader.R
+import app.honmani.reader.audio.UiSound
 import app.honmani.reader.data.library.BookText
 import app.honmani.reader.data.library.BookmarkEntity
 import app.honmani.reader.data.library.HighlightEntity
@@ -57,6 +58,7 @@ internal fun ReaderBookSheets(
                         container.bookmarkDao.put(
                             BookmarkEntity(contentHash = hash, name = name, characters = draft.characters, total = draft.total, createdAt = System.currentTimeMillis()),
                         )
+                        container.uiSounds.play(UiSound.MARK)
                         jumpSnackbar.currentSnackbarData?.dismiss()
                         jumpSnackbar.showSnackbar(added)
                     }
@@ -190,7 +192,12 @@ internal fun rememberHighlightControls(
         if (existing != null) {
             return HighlightControls(
                 current = existing.color,
-                onPick = { color, _ -> scope.launch { container.highlightDao.setColor(existing.id, color) } },
+                onPick = { color, _ ->
+                    scope.launch {
+                        container.highlightDao.setColor(existing.id, color)
+                        container.uiSounds.play(UiSound.MARK)
+                    }
+                },
                 onRemove = {
                     dismiss()
                     scope.launch {
@@ -219,6 +226,7 @@ internal fun rememberHighlightControls(
                     jumpSnackbar.currentSnackbarData?.dismiss()
                     if (same != null) {
                         container.highlightDao.setColor(same.id, color)
+                        container.uiSounds.play(UiSound.MARK)
                         jumpSnackbar.showSnackbar(savedMessage)
                     } else {
                         val saved = container.highlightDao.saveReplacingOverlaps(
@@ -227,6 +235,7 @@ internal fun rememberHighlightControls(
                                 text = passage.text, total = total.toLong(), createdAt = System.currentTimeMillis(),
                             ),
                         )
+                        container.uiSounds.play(UiSound.MARK)
                         val result = jumpSnackbar.showSnackbar(savedMessage, undoLabel, duration = SnackbarDuration.Long)
                         if (result == SnackbarResult.ActionPerformed) container.highlightDao.undoSave(saved)
                     }

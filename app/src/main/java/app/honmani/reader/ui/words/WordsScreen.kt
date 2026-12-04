@@ -123,6 +123,7 @@ import app.honmani.reader.ui.anki.showAnkiCheck
 import app.honmani.reader.ui.anki.showAnkiResult
 import app.honmani.reader.ui.anki.showVoiceProblem
 import app.honmani.reader.ui.theme.CollectHaptics
+import app.honmani.reader.ui.theme.CollectSounds
 import app.honmani.reader.ui.theme.HonmaniTheme
 import app.honmani.reader.ui.theme.LocalMotionEnabled
 import app.honmani.reader.ui.theme.MotionSpinner
@@ -311,6 +312,8 @@ fun WordsScreen(
         searchPanel.ankiResults.collect { (expression, result) -> showAnkiResult(context, expression, result) }
     }
     CollectHaptics(searchPanel.haptics)
+    CollectSounds(searchPanel.sounds)
+    CollectSounds(viewModel.sounds)
     LaunchedEffect(searchPanel) {
         searchPanel.voiceProblems.collect { showVoiceProblem(context, it) }
     }

@@ -12,6 +12,7 @@ import app.honmani.reader.HonmaniApplication
 import app.honmani.reader.anki.AnkiCheck
 import app.honmani.reader.anki.AnkiResult
 import app.honmani.reader.anki.VoiceProblem
+import app.honmani.reader.audio.UiSound
 import app.honmani.reader.data.words.DeletedWord
 import app.honmani.reader.data.words.SessionWords
 import app.honmani.reader.data.words.WordEntity
@@ -35,9 +36,12 @@ import kotlinx.coroutines.channels.Channel
 import app.honmani.reader.data.review.ReviewRules
 import app.honmani.reader.data.review.ReviewState
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
@@ -357,13 +361,22 @@ class WordsViewModel(
         readWord.value = null
     }
 
+    private val _sounds = MutableSharedFlow<UiSound>(extraBufferCapacity = 1)
+
+    /** Soft sound cues emitted on confirmed word-list actions. */
+    val sounds: SharedFlow<UiSound> = _sounds.asSharedFlow()
+
     fun setStarred(id: Long, starred: Boolean) {
-        viewModelScope.launch { repository.setStarred(id, starred) }
+        viewModelScope.launch {
+            repository.setStarred(id, starred)
+            if (starred) _sounds.tryEmit(UiSound.CONFIRM)
+        }
     }
 
     fun markLearned(word: WordEntity) {
         viewModelScope.launch {
             repository.markLearned(word.id)
+            _sounds.tryEmit(UiSound.CONFIRM)
             _changes.send(WordChange.Learned(word.id, word.expression))
         }
     }
@@ -399,7 +412,9 @@ class WordsViewModel(
         addingToAnki.update { it + word.id }
         viewModelScope.launch {
             try {
-                _ankiOutcomes.send(AnkiOutcome.One(word.expression, addCard(word, lookup)))
+                val result = addCard(word, lookup)
+                if (result is AnkiResult.Added) _sounds.tryEmit(UiSound.CONFIRM)
+                _ankiOutcomes.send(AnkiOutcome.One(word.expression, result))
             } finally {
                 addingToAnki.update { it - word.id }
             }

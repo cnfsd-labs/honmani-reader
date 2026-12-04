@@ -15,6 +15,8 @@ enum class UiSound(val resource: Int) {
     FORGOT(R.raw.ui_forgot),
     SESSION_DONE(R.raw.ui_session_done),
     MILESTONE(R.raw.ui_milestone),
+    MARK(R.raw.ui_mark),
+    CONFIRM(R.raw.ui_confirm),
 }
 
 /** The pure rule of when a sound may play. */

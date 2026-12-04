@@ -90,6 +90,7 @@ import app.honmani.reader.ui.settings.AutoBackupOffer
 import app.honmani.reader.ui.settings.ReaderSettingsScreen
 import app.honmani.reader.ui.settings.syncFailureReason
 import app.honmani.reader.ui.theme.CollectHaptics
+import app.honmani.reader.ui.theme.CollectSounds
 import app.honmani.reader.ui.words.openInDictionary
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.emitAll
@@ -446,6 +447,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
         viewModel.ankiResults.collect { (expression, result) -> showAnkiResult(context, expression, result) }
     }
     CollectHaptics(viewModel.haptics)
+    CollectSounds(viewModel.sounds)
     LaunchedEffect(viewModel) {
         viewModel.voiceProblems.collect { showVoiceProblem(context, it) }
     }

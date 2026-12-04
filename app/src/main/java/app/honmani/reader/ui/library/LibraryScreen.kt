@@ -276,6 +276,15 @@ fun LibraryScreen(
     val appContext = LocalContext.current.applicationContext
     val uiSounds = remember { (appContext as HonmaniApplication).container.uiSounds }
     var buzzedMoments by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    LaunchedEffect(finishCard?.bookId) {
+        val card = finishCard ?: return@LaunchedEffect
+        val key = "f:${card.bookId}"
+        if (key !in buzzedMoments) {
+            buzzedMoments = buzzedMoments + key
+            haptics.perform(Haptic.Confirm)
+            if (milestoneText == null) uiSounds.play(UiSound.MILESTONE)
+        }
+    }
     // A level reached since the last one announced: after the milestones, so one banner at a time.
     val levelMoment by progress.levelMoment.collectAsStateWithLifecycle()
     val levelText = levelMoment?.takeIf { !freeBooks && browsing == null && milestoneText == null }?.let {

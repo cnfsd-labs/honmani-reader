@@ -10,6 +10,7 @@ import app.honmani.reader.HonmaniApplication
 import app.honmani.reader.anki.AnkiResult
 import app.honmani.reader.anki.CardContent
 import app.honmani.reader.anki.VoiceProblem
+import app.honmani.reader.audio.UiSound
 import app.honmani.reader.data.dictionary.FailureReason
 import app.honmani.reader.data.review.PanelReviewUndo
 import app.honmani.reader.data.words.DeletedWord
@@ -814,6 +815,7 @@ class ReaderViewModel(
                 if (state.previous == null) record(tap, group).join()
                 saveStar(group.expression, group.reading, starred)
                 saved.value = starred
+                if (starred) _sounds.tryEmit(UiSound.CONFIRM)
                 if (!recordsTaps) updateResults(tap) { it.copy(saved = it.saved + key) }
             } catch (e: CancellationException) {
                 throw e
@@ -955,6 +957,7 @@ class ReaderViewModel(
                 }
                 if (undo.markedLearned) updateResults(tap) { it.copy(learned = it.learned + key) }
                 _haptics.tryEmit(if (gotIt) Haptic.Confirm else Haptic.Reject)
+                _sounds.tryEmit(if (gotIt) UiSound.GOT_IT else UiSound.FORGOT)
                 _changes.send(PanelChange.Reviewed(group.expression, group.reading, gotIt, undo, tap))
             } catch (e: CancellationException) {
                 throw e
@@ -985,6 +988,11 @@ class ReaderViewModel(
     /** Tactile cues emitted immediately on confirmed panel actions (never delayed behind snackbars or replayed). */
     val haptics: SharedFlow<Haptic> = _haptics.asSharedFlow()
 
+    private val _sounds = MutableSharedFlow<UiSound>(extraBufferCapacity = 1)
+
+    /** Soft sound cues emitted on confirmed panel actions (never delayed behind snackbars or replayed). */
+    val sounds: SharedFlow<UiSound> = _sounds.asSharedFlow()
+
     /**
      * "Mark as learned" for [group] of the tapped text: saves the word first if this lookup hasn't
      * (only the best match of a tap is), then moves it to Known, as the word list's action does.
@@ -1011,6 +1019,7 @@ class ReaderViewModel(
                 saveLearned(group.expression, group.reading)
                 if (!recordsTaps) updateResults(tap) { it.copy(saved = it.saved + key) }
                 _haptics.tryEmit(Haptic.Confirm)
+                _sounds.tryEmit(UiSound.CONFIRM)
                 _changes.send(PanelChange.Learned(group.expression, group.reading, lookup))
             } catch (e: CancellationException) {
                 throw e
@@ -1152,7 +1161,10 @@ class ReaderViewModel(
             }
             if (stillVisible) {
                 when (result) {
-                    is AnkiResult.Added -> _haptics.tryEmit(Haptic.Confirm)
+                    is AnkiResult.Added -> {
+                        _haptics.tryEmit(Haptic.Confirm)
+                        _sounds.tryEmit(UiSound.CONFIRM)
+                    }
                     AnkiResult.AlreadyInAnki -> Unit
                     else -> _haptics.tryEmit(Haptic.Reject)
                 }

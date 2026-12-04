@@ -118,7 +118,7 @@
     <string name="settings_lookup_animation">Animate lookup panel</string>
     <string name="settings_lookup_animation_details">Turn off to open the dictionary panel immediately on tap while keeping animations elsewhere.</string>
     <string name="settings_sounds">Sounds</string>
-    <string name="settings_sounds_details">Soft sounds for review answers and milestones, at media volume.</string>
+    <string name="settings_sounds_details">Soft sounds for bookmarks, saved words, reviews, and milestones, at media volume.</string>
     <string name="settings_cover_difficulty">Difficulty on covers</string>
     <string name="settings_cover_difficulty_details">Each book\'s difficulty (1–100) in a corner of its cover</string>
     <string name="settings_reader">Reader appearance and behaviour</string>

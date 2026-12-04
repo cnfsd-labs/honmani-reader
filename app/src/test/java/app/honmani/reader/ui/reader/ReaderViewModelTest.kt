@@ -3,6 +3,7 @@ package app.honmani.reader.ui.reader
 import app.honmani.reader.lookup.LookupGroups
 import app.honmani.reader.data.words.LookupOrigin
 import app.honmani.reader.anki.AnkiResult
+import app.honmani.reader.audio.UiSound
 import app.honmani.reader.data.dictionary.DictionaryEntity
 import app.honmani.reader.data.dictionary.Glossary
 import app.honmani.reader.data.dictionary.TermEntity
@@ -1252,5 +1253,39 @@ class ReaderViewModelTest {
         assertEquals(listOf("今度", "学校"), results.groups.map { it.expression })
         assertEquals(2, results.highlight.length)
         assertEquals(2, results.longestMatch)
+    }
+
+    @Test
+    fun panelActionsEmitExpectedTactileSounds() = runTest {
+        val card = ReviewCardEntity(wordId = 1, due = 0, addedAt = 0)
+        val tapLookup = LookupUndo(null, null, card)
+        val review = PanelReviewUndo(1, ReviewUndo(card, 7), markedLearned = false, nextInDays = 3)
+        val model = ReaderViewModel(
+            lookup = { _, _ -> LookupResult(listOf(entry("食べる", "食べる"))) },
+            compute = Dispatchers.Unconfined,
+            recordLookup = { tapLookup },
+            dueInReview = { _, _, _ -> true },
+            gradeReview = { _, _, _, _ -> review },
+            addCard = { AnkiResult.Added(1L) },
+        )
+        val sounds = mutableListOf<UiSound>()
+        val collector = backgroundScope.launch(Dispatchers.Unconfined) { model.sounds.collect { sounds += it } }
+        try {
+            model.onTap(tap("食べる"))
+            val group = (model.panel.value as LookupPanelState.Results).groups.single()
+
+            model.setStarred(group, true)
+            model.setStarred(group, false)
+            model.addToAnki(group)
+            model.markLearned(group)
+            model.reviewWord(group, gotIt = true)
+
+            assertEquals(
+                listOf(UiSound.CONFIRM, UiSound.CONFIRM, UiSound.CONFIRM, UiSound.GOT_IT),
+                sounds,
+            )
+        } finally {
+            collector.cancel()
+        }
     }
 }

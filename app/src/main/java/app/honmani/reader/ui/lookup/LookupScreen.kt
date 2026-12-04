@@ -65,6 +65,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.honmani.reader.R
 import app.honmani.reader.ui.dismissOnTap
 import app.honmani.reader.ui.theme.CollectHaptics
+import app.honmani.reader.ui.theme.CollectSounds
 import app.honmani.reader.ui.theme.ja
 import app.honmani.reader.ui.keepTaps
 import app.honmani.reader.ui.anki.rememberAnkiAccess
@@ -120,6 +121,7 @@ fun LookupScreen(
         viewModel.ankiResults.collect { (expression, result) -> showAnkiResult(context, expression, result) }
     }
     CollectHaptics(viewModel.haptics)
+    CollectSounds(viewModel.sounds)
     LaunchedEffect(viewModel) {
         viewModel.voiceProblems.collect { showVoiceProblem(context, it) }
     }
