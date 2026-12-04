@@ -257,6 +257,8 @@ internal fun BoxScope.ReaderAudioBars(
             onNext = audio.audiobook.controller::next,
             onRateChange = audio.audiobook.controller::setRate,
             onClose = audio.audiobook::close,
+            offsetMs = audio.audiobookState.offsetMs,
+            onOffsetChange = audio.audiobook.controller::setOffsetMs,
             onMainBarHeightPx = { if (audiobookBarShown) onBarHeight(with(density) { it.toDp() }) },
             controlsEnabled = audiobookPhase != AudiobookPhase.LOADING && audiobookPhase != AudiobookPhase.PROBLEM,
             message = when {

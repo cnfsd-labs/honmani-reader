@@ -101,4 +101,27 @@ class AudiobookStoreTest {
         assertEquals(2f, store().rate(), 0f)
         assertEquals(1f, app.honmani.reader.data.settings.ReadAloudSettings.parseRate(3.3f), 0f)
     }
+
+    @Test
+    fun syncOffsetIsKeptPerBookSnappedAndClearedOnForgetOrRepair() {
+        val store = store()
+        store.pair("abc", "content://audio/1", "a".toByteArray())
+        store.pair("def", "content://audio/2", "b".toByteArray())
+        assertEquals(0L, store.offsetMs("abc"))
+
+        store.saveOffsetMs("abc", 340L)
+        store.saveOffsetMs("def", -9_999L)
+        assertEquals(300L, store().offsetMs("abc"))
+        assertEquals(-4_000L, store().offsetMs("def"))
+
+        // Re-pairing resets the offset for the new subtitle file.
+        store.pair("abc", "content://audio/1", "new".toByteArray())
+        assertEquals(0L, store().offsetMs("abc"))
+
+        // Forgetting removes it and ignores late saves.
+        store.forget("def")
+        assertEquals(0L, store().offsetMs("def"))
+        store.saveOffsetMs("def", 500L)
+        assertEquals(0L, store().offsetMs("def"))
+    }
 }

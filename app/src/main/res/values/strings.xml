@@ -584,6 +584,12 @@
     <string name="audiobook_problem_no_cues">there are no subtitles in the subtitle file</string>
     <string name="audiobook_problem_book">only EPUB books can follow an audiobook</string>
     <string name="audiobook_doubtful">Only %1$d of %2$d subtitles were found in this book. Are the files for this book?</string>
+    <string name="audiobook_delay_title">Sync delay</string>
+    <string name="audiobook_delay_value">Sync delay %1$s</string>
+    <string name="audiobook_delay_decrease">Earlier by 0.1 seconds</string>
+    <string name="audiobook_delay_increase">Later by 0.1 seconds</string>
+    <string name="audiobook_delay_reset">Reset sync delay to 0 seconds</string>
+    <string name="audiobook_delay_zero">0s</string>
     <string name="book_search_hint">Search in this book</string>
     <string name="book_search_none">No passages match.</string>
     <string name="book_search_unavailable">This book can\'t be searched.</string>
@@ -636,6 +642,14 @@
     </plurals>
     <string name="session_empty">No words looked up yet. Tap a word while reading and it shows up here. A new session starts after a pause of half an hour.</string>
     <string name="session_open">Words from this session</string>
+    <string name="session_stats_title">This session</string>
+    <string name="session_stats_seconds">%1$d s</string>
+    <string name="session_stats_characters">%1$s chars</string>
+    <string name="session_stats_speed">%1$s/h</string>
+    <plurals name="session_stats_lookups">
+        <item quantity="one">%1$s lookup</item>
+        <item quantity="other">%1$s lookups</item>
+    </plurals>
     <plurals name="session_left_book">
         <item quantity="one">%d word this session</item>
         <item quantity="other">%d words this session</item>

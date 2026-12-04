@@ -23,6 +23,8 @@ enum class AudiobookPhase {
 data class AudiobookState(
     val phase: AudiobookPhase = AudiobookPhase.OFF,
     val rate: Float = 1f,
+    /** Sync delay in ms (positive delays text highlights relative to audio, e.g. for Bluetooth or early SRTs). */
+    val offsetMs: Long = 0L,
     val problem: AudiobookProblem? = null,
     /** Subtitles found in the book, and all of them (0 before they are matched). */
     val matched: Int = 0,
@@ -52,6 +54,7 @@ class AudiobookController(
     private val toPage: (String) -> Unit,
     initialRate: Float = 1f,
     private val saveRate: (Float) -> Unit = {},
+    private val saveOffset: (Long) -> Unit = {},
     /** Where the audio is, in milliseconds, to remember (when it pauses, ends or closes, and now and then). */
     private val savePosition: (Long) -> Unit = {},
     /** The audio is playing: counts as reading activity. */
@@ -104,11 +107,15 @@ class AudiobookController(
         _state.value = _state.value.copy(phase = AudiobookPhase.PROBLEM, problem = problem)
     }
 
-    /** The subtitles are matched: opens [source] and plays from [resumeMs]. */
-    fun ready(alignment: AudiobookAlignment, source: String, resumeMs: Long) {
+    /** The subtitles are matched: opens [source] and plays from [resumeMs] with sync [offsetMs]. */
+    fun ready(alignment: AudiobookAlignment, source: String, resumeMs: Long, offsetMs: Long = 0L) {
         if (phase != AudiobookPhase.LOADING) return
         this.alignment = alignment
-        _state.value = _state.value.copy(matched = alignment.matched, total = alignment.total)
+        _state.value = _state.value.copy(
+            matched = alignment.matched,
+            total = alignment.total,
+            offsetMs = AudiobookStore.snapOffsetMs(offsetMs),
+        )
         val token = ++openToken
         player.open(source) { problem ->
             if (token != openToken || phase != AudiobookPhase.LOADING) return@open
@@ -172,7 +179,7 @@ class AudiobookController(
         val a = alignment ?: return
         if (phase != AudiobookPhase.PLAYING && phase != AudiobookPhase.PAUSED) return
         resumeAfterPanel = false
-        val target = a.nextMatched(a.cueAt(player.positionMs))
+        val target = a.nextMatched(a.cueAt(adjustedPosition(player.positionMs)))
         if (target >= 0) goTo(target)
     }
 
@@ -189,7 +196,7 @@ class AudiobookController(
         }
         if (phase != AudiobookPhase.PLAYING && phase != AudiobookPhase.PAUSED) return
         resumeAfterPanel = false
-        val position = player.positionMs
+        val position = adjustedPosition(player.positionMs)
         val here = a.cueAt(position)
         val restart = here >= 0 && a.cues[here].span != null && position - a.cues[here].startMs > RESTART_AFTER_MS
         val target = if (restart) here else a.previousMatched(here)
@@ -198,11 +205,12 @@ class AudiobookController(
 
     private fun goTo(index: Int) {
         val a = alignment ?: return
-        player.seekTo(a.cues[index].startMs)
+        val seekMs = (a.cues[index].startMs + _state.value.offsetMs).coerceAtLeast(0L)
+        player.seekTo(seekMs)
         marked = -1
         navigatedFor = -1
         show(index)
-        if (phase == AudiobookPhase.PAUSED) savePosition(a.cues[index].startMs)
+        if (phase == AudiobookPhase.PAUSED) savePosition(seekMs)
     }
 
     /** The page says the reader turned a page or scrolled by hand ([detached]), or that it took the view along again. */
@@ -225,6 +233,18 @@ class AudiobookController(
         _state.value = _state.value.copy(rate = rate)
         saveRate(rate)
         player.setRate(rate)
+    }
+
+    /** Shifts text-highlight sync by [ms] (snapped to 100 ms in -4..+4 s) and refreshes the current mark. */
+    fun setOffsetMs(ms: Long) {
+        val snapped = AudiobookStore.snapOffsetMs(ms)
+        if (_state.value.offsetMs == snapped) return
+        _state.value = _state.value.copy(offsetMs = snapped)
+        saveOffset(snapped)
+        val a = alignment ?: return
+        if (phase == AudiobookPhase.PLAYING || phase == AudiobookPhase.PAUSED) {
+            syncMark(a, player.positionMs)
+        }
     }
 
     /** Stops, remembers where the audio was and lets the player go: the bar goes away. */
@@ -311,16 +331,22 @@ class AudiobookController(
         if (phase != AudiobookPhase.PLAYING) return
         onPlaying()
         val position = player.positionMs
-        val index = a.cueAt(position)
+        syncMark(a, position)
+        if (++ticks % SAVE_EVERY_TICKS == 0 && position != lastSaveMs) {
+            lastSaveMs = position
+            savePosition(position)
+        }
+    }
+
+    private fun adjustedPosition(rawMs: Long): Long = (rawMs - _state.value.offsetMs).coerceAtLeast(0L)
+
+    private fun syncMark(a: AudiobookAlignment, rawPositionMs: Long) {
+        val index = a.cueAt(adjustedPosition(rawPositionMs))
         if (index >= 0 && index != marked) {
             // Between found subtitles nothing changes; with no mark yet (just started, or the page was
             // laid out again) the last found one before is shown.
             val target = if (a.cues[index].span != null) index else if (marked < 0) a.previousMatched(index) else -1
             if (target >= 0) show(target)
-        }
-        if (++ticks % SAVE_EVERY_TICKS == 0 && position != lastSaveMs) {
-            lastSaveMs = position
-            savePosition(position)
         }
     }
 

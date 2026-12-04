@@ -51,12 +51,14 @@ class AudiobookControllerTest {
     private val page = ArrayList<String>()
     private val saved = ArrayList<Long>()
     private val rates = ArrayList<Float>()
+    private val offsets = ArrayList<Long>()
     private val navigated = ArrayList<CueSpan>()
     private var activity = 0
     private val controller = AudiobookController(
         player = player,
         toPage = { page += it },
         saveRate = { rates += it },
+        saveOffset = { offsets += it },
         savePosition = { saved += it },
         onPlaying = { activity++ },
         navigate = { navigated += it },
@@ -405,5 +407,35 @@ class AudiobookControllerTest {
         page.clear()
         controller.follow()
         assertTrue(page.isEmpty())
+    }
+
+    @Test
+    fun syncOffsetShiftsCueLookupAndNavigation() {
+        // Cues: 0 at 0..1000 (span 0..5), 2 at 2000..3000 (span 5..9), 3 at 3000..4000 (span 9..12).
+        controller.loading()
+        controller.ready(alignment, "content://audio", resumeMs = 0L, offsetMs = 500L)
+        assertEquals(500L, controller.state.value.offsetMs)
+
+        // At raw 2200 ms with +500 ms delay, effective time is 1700 ms (still before cue 2 at 2000 ms).
+        player.positionMs = 2_200L
+        controller.tick()
+        assertEquals(mark(0, 5, 1), marks().last())
+
+        // At raw 2600 ms, effective time is 2100 ms -> cue 2 (5..9) highlights.
+        player.positionMs = 2_600L
+        controller.tick()
+        assertEquals(mark(5, 9, 2), marks().last())
+
+        // Next jumps to cue 3 (3000 ms) + 500 ms offset = 3500 ms.
+        controller.next()
+        assertEquals(3_500L, player.positionMs)
+        assertEquals(mark(9, 12, 3), marks().last())
+
+        // Changing offset to -500 ms while paused refreshes the highlight immediately (3500 - (-500) = 4000 -> cue 3; at 1700 -> cue 2).
+        controller.pause()
+        player.positionMs = 1_700L
+        controller.setOffsetMs(-500L)
+        assertEquals(listOf(-500L), offsets)
+        assertEquals(mark(5, 9, 4), marks().last())
     }
 }

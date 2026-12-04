@@ -4,6 +4,7 @@ import android.content.SharedPreferences
 import app.honmani.reader.data.library.TextEncoding
 import java.io.File
 import java.security.MessageDigest
+import kotlin.math.roundToLong
 
 /** The audio and subtitles a book is paired with. [srtHash] names the subtitle copy the matching was made from. */
 data class AudiobookPairing(val audio: String, val srtHash: String)
@@ -40,6 +41,7 @@ class AudiobookStore(
             .putString(key(bookHash, AUDIO), audio)
             .putString(key(bookHash, SRT), hash)
             .remove(key(bookHash, POSITION))
+            .remove(key(bookHash, OFFSET))
             .apply()
         return AudiobookPairing(audio, hash)
     }
@@ -81,12 +83,22 @@ class AudiobookStore(
         preferences.edit().putFloat(RATE, app.honmani.reader.data.settings.ReadAloudSettings.snapRate(rate)).apply()
     }
 
+    /** Per-book subtitle sync offset in ms ([MIN_OFFSET_MS]..[MAX_OFFSET_MS], [OFFSET_STEP_MS] steps). Positive delays highlights. */
+    fun offsetMs(bookHash: String): Long = snapOffsetMs(preferences.getLong(key(bookHash, OFFSET), 0L))
+
+    fun saveOffsetMs(bookHash: String, ms: Long) {
+        if (preferences.contains(key(bookHash, AUDIO))) {
+            preferences.edit().putLong(key(bookHash, OFFSET), snapOffsetMs(ms)).apply()
+        }
+    }
+
     /** Removes the pairing and everything kept for it. */
     fun forget(bookHash: String) {
         preferences.edit()
             .remove(key(bookHash, AUDIO))
             .remove(key(bookHash, SRT))
             .remove(key(bookHash, POSITION))
+            .remove(key(bookHash, OFFSET))
             .remove(key(bookHash, MODE))
             .apply()
         deleteFiles(bookHash)
@@ -118,8 +130,19 @@ class AudiobookStore(
         private const val AUDIO = "audio"
         private const val SRT = "srt"
         private const val POSITION = "position"
+        private const val OFFSET = "offset"
         private const val MODE = "mode"
         private const val RATE = "audiobook.rate"
+
+        const val MIN_OFFSET_MS = -4_000L
+        const val MAX_OFFSET_MS = 4_000L
+        const val OFFSET_STEP_MS = 100L
+
+        /** Snaps [ms] to the nearest [OFFSET_STEP_MS] within [MIN_OFFSET_MS]..[MAX_OFFSET_MS]. */
+        fun snapOffsetMs(ms: Long): Long {
+            val clamped = ms.coerceIn(MIN_OFFSET_MS, MAX_OFFSET_MS)
+            return (clamped.toDouble() / OFFSET_STEP_MS).roundToLong() * OFFSET_STEP_MS
+        }
 
         fun sha256(bytes: ByteArray): String =
             MessageDigest.getInstance("SHA-256").digest(bytes).take(16).joinToString("") { "%02x".format(it) }

@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -46,6 +47,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -62,13 +64,16 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.R
 import app.honmani.reader.data.settings.ReadAloudSettings
+import app.honmani.reader.readaloud.AudiobookStore
 import app.honmani.reader.ui.theme.Haptic
 import app.honmani.reader.ui.theme.LocalMotionEnabled
 import app.honmani.reader.ui.theme.motionEffects
 import app.honmani.reader.ui.theme.motionSpatial
 import app.honmani.reader.ui.theme.rememberHaptics
 import java.text.DecimalFormat
+import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.roundToLong
 
 /**
  * The control bar over the bottom of the reader while the book is followed aloud: close, the
@@ -88,6 +93,9 @@ fun ReadAloudBar(
     onRateChange: (Float) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Optional audiobook sync delay in ms (-4000..+4000); shown in the floating card when [onOffsetChange] is set. */
+    offsetMs: Long = 0L,
+    onOffsetChange: ((Long) -> Unit)? = null,
     onMainBarHeightPx: (Int) -> Unit = {},
     controlsEnabled: Boolean = true,
     message: String? = null,
@@ -100,13 +108,15 @@ fun ReadAloudBar(
     var speedOpen by remember { mutableStateOf(false) }
     var draftRate by remember { mutableFloatStateOf(ReadAloudSettings.snapRate(rate)) }
     LaunchedEffect(rate) { draftRate = ReadAloudSettings.snapRate(rate) }
+    var draftOffsetMs by remember { mutableLongStateOf(AudiobookStore.snapOffsetMs(offsetMs)) }
+    LaunchedEffect(offsetMs) { draftOffsetMs = AudiobookStore.snapOffsetMs(offsetMs) }
     val motion = LocalMotionEnabled.current
     val haptics = rememberHaptics()
     val horizontalInsets = WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal)
         .union(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
 
     Column(modifier = modifier.fillMaxWidth()) {
-        // Floats above the bar (not counted in onMainBarHeightPx) so adjusting speed never resizes or jumps the page.
+        // Floats above the bar (not counted in onMainBarHeightPx) so adjusting speed or sync never resizes or jumps the page.
         AnimatedVisibility(
             visible = speedOpen,
             enter = if (motion) fadeIn(motionEffects()) + expandVertically(motionSpatial()) else EnterTransition.None,
@@ -122,50 +132,144 @@ fun ReadAloudBar(
                     .windowInsetsPadding(horizontalInsets)
                     .padding(horizontal = 12.dp, vertical = 8.dp),
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
-                ) {
-                    val draftLabel = stringResource(R.string.read_aloud_speed_label, RATE_FORMAT.format(draftRate))
-                    val sliderDesc = stringResource(R.string.read_aloud_speed, draftLabel)
-                    Text(
-                        text = draftLabel,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1,
-                        softWrap = false,
-                        modifier = Modifier.widthIn(min = 44.dp),
-                    )
-                    Slider(
-                        value = draftRate,
-                        onValueChange = { raw ->
-                            val snapped = ReadAloudSettings.snapRate(raw)
-                            if (snapped != draftRate) {
-                                if (abs(snapped - 1f) < 0.001f) haptics.perform(Haptic.Tick)
-                                draftRate = snapped
-                            }
-                        },
-                        onValueChangeFinished = { onRateChange(draftRate) },
-                        valueRange = ReadAloudSettings.MIN_RATE..ReadAloudSettings.MAX_RATE,
-                        steps = ReadAloudSettings.RATE_STEPS,
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier
-                            .weight(1f)
-                            .semantics { contentDescription = sliderDesc },
-                    )
-                    TextButton(
-                        onClick = {
-                            draftRate = 1f
-                            haptics.perform(Haptic.Tick)
-                            onRateChange(1f)
-                        },
-                        enabled = abs(draftRate - 1f) > 0.001f,
-                        contentPadding = PaddingValues(horizontal = 8.dp),
-                        modifier = Modifier.heightIn(min = 48.dp),
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
                     ) {
-                        Text(stringResource(R.string.read_aloud_speed_label, RATE_FORMAT.format(1f)))
+                        val draftLabel = stringResource(R.string.read_aloud_speed_label, RATE_FORMAT.format(draftRate))
+                        val sliderDesc = stringResource(R.string.read_aloud_speed, draftLabel)
+                        Text(
+                            text = draftLabel,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.widthIn(min = 44.dp),
+                        )
+                        Slider(
+                            value = draftRate,
+                            onValueChange = { raw ->
+                                val snapped = ReadAloudSettings.snapRate(raw)
+                                if (snapped != draftRate) {
+                                    if (abs(snapped - 1f) < 0.001f) haptics.perform(Haptic.Tick)
+                                    draftRate = snapped
+                                }
+                            },
+                            onValueChangeFinished = { onRateChange(draftRate) },
+                            valueRange = ReadAloudSettings.MIN_RATE..ReadAloudSettings.MAX_RATE,
+                            steps = ReadAloudSettings.RATE_STEPS,
+                            modifier = Modifier
+                                .weight(1f)
+                                .semantics { contentDescription = sliderDesc },
+                        )
+                        TextButton(
+                            onClick = {
+                                draftRate = 1f
+                                haptics.perform(Haptic.Tick)
+                                onRateChange(1f)
+                            },
+                            enabled = abs(draftRate - 1f) > 0.001f,
+                            contentPadding = PaddingValues(horizontal = 8.dp),
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) {
+                            Text(stringResource(R.string.read_aloud_speed_label, RATE_FORMAT.format(1f)))
+                        }
+                    }
+                    if (onOffsetChange != null) {
+                        HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                        val formattedOffset = formatOffsetSeconds(draftOffsetMs)
+                        val delayDesc = stringResource(R.string.audiobook_delay_value, formattedOffset)
+                        val decreaseDesc = stringResource(R.string.audiobook_delay_decrease)
+                        val increaseDesc = stringResource(R.string.audiobook_delay_increase)
+                        val resetDesc = stringResource(R.string.audiobook_delay_reset)
+                        val applyOffset = { nextMs: Long ->
+                            val snapped = AudiobookStore.snapOffsetMs(nextMs)
+                            draftOffsetMs = snapped
+                            haptics.perform(Haptic.Tick)
+                            onOffsetChange(snapped)
+                        }
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.audiobook_delay_title),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    text = formattedOffset,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                                Spacer(Modifier.weight(1f))
+                                TextButton(
+                                    onClick = { applyOffset(0L) },
+                                    enabled = draftOffsetMs != 0L,
+                                    contentPadding = PaddingValues(horizontal = 8.dp),
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .semantics { contentDescription = resetDesc },
+                                ) {
+                                    Text(stringResource(R.string.audiobook_delay_zero))
+                                }
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                TextButton(
+                                    onClick = { applyOffset(draftOffsetMs - AudiobookStore.OFFSET_STEP_MS) },
+                                    enabled = draftOffsetMs > AudiobookStore.MIN_OFFSET_MS,
+                                    contentPadding = PaddingValues(horizontal = 6.dp),
+                                    modifier = Modifier
+                                        .widthIn(min = 44.dp)
+                                        .heightIn(min = 48.dp)
+                                        .semantics { contentDescription = decreaseDesc },
+                                ) {
+                                    Text("−", style = MaterialTheme.typography.titleMedium)
+                                }
+                                Slider(
+                                    value = draftOffsetMs / 1_000f,
+                                    onValueChange = { seconds ->
+                                        val snapped = AudiobookStore.snapOffsetMs((seconds * 1_000.0).roundToLong())
+                                        if (snapped != draftOffsetMs) {
+                                            if (snapped == 0L) haptics.perform(Haptic.Tick)
+                                            draftOffsetMs = snapped
+                                        }
+                                    },
+                                    onValueChangeFinished = { onOffsetChange(draftOffsetMs) },
+                                    valueRange = (AudiobookStore.MIN_OFFSET_MS / 1_000f)..(AudiobookStore.MAX_OFFSET_MS / 1_000f),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .semantics { contentDescription = delayDesc },
+                                )
+                                TextButton(
+                                    onClick = { applyOffset(draftOffsetMs + AudiobookStore.OFFSET_STEP_MS) },
+                                    enabled = draftOffsetMs < AudiobookStore.MAX_OFFSET_MS,
+                                    contentPadding = PaddingValues(horizontal = 6.dp),
+                                    modifier = Modifier
+                                        .widthIn(min = 44.dp)
+                                        .heightIn(min = 48.dp)
+                                        .semantics { contentDescription = increaseDesc },
+                                ) {
+                                    Text("+", style = MaterialTheme.typography.titleMedium)
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -239,7 +343,13 @@ fun ReadAloudBar(
                     }
                     Cell {
                         val shown = stringResource(R.string.read_aloud_speed_label, RATE_FORMAT.format(draftRate))
-                        val described = stringResource(R.string.read_aloud_speed, shown)
+                        val hasOffset = onOffsetChange != null && draftOffsetMs != 0L
+                        val offsetLabel = if (hasOffset) formatOffsetSeconds(draftOffsetMs) else null
+                        val described = if (offsetLabel != null) {
+                            stringResource(R.string.read_aloud_speed, shown) + ", " + stringResource(R.string.audiobook_delay_value, offsetLabel)
+                        } else {
+                            stringResource(R.string.read_aloud_speed, shown)
+                        }
                         val density = LocalDensity.current
                         // A speed label that grows with the font would not fit its cell on a narrow screen.
                         CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(MAX_LABEL_FONT_SCALE))) {
@@ -259,7 +369,18 @@ fun ReadAloudBar(
                                     .widthIn(min = 48.dp)
                                     .semantics { contentDescription = described },
                             ) {
-                                Text(shown, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(shown, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
+                                    if (offsetLabel != null) {
+                                        Text(
+                                            offsetLabel,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Clip,
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -287,3 +408,15 @@ fun FollowButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
 
 private val RATE_FORMAT = DecimalFormat("0.##")
 private const val MAX_LABEL_FONT_SCALE = 1.3f
+
+internal fun formatOffsetSeconds(offsetMs: Long): String {
+    val tenths = AudiobookStore.snapOffsetMs(offsetMs) / AudiobookStore.OFFSET_STEP_MS
+    val whole = abs(tenths) / 10
+    val frac = abs(tenths) % 10
+    val sign = when {
+        tenths > 0 -> "+"
+        tenths < 0 -> "−"
+        else -> ""
+    }
+    return String.format(Locale.US, "%s%d.%ds", sign, whole, frac)
+}

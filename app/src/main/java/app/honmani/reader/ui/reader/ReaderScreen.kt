@@ -782,6 +782,14 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
                 savedPosition?.takeIf { it !== savedAtOpen && it.first == current.ttuId }
                     ?.let { base.copy(characters = it.second) } ?: base
             }
+            val sessionSnapshot = remember(current.ttuId) { current.ttuId?.let(container.readingTracker::sessionSnapshot) }
+            val sessionSince = sessionSnapshot?.startedAt ?: bookOpenedAt
+            val sessionLookups by produceState(0, current.ttuId, sessionSince) {
+                value = if (sessionSince != null) container.wordRepository.lookupCount(sessionSince).first() else 0
+            }
+            val session = sessionSnapshot?.let {
+                MenuSessionStats(it.seconds, it.characters, it.charactersPerHour, sessionLookups)
+            }
             ReaderMenuSheet(
                 showProgress = appSettings.showProgress,
                 syncFailure = syncFailure?.let { syncFailureReason(it) },
@@ -833,6 +841,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
                     }
                 },
                 place = place,
+                session = session,
                 onJump = { characters ->
                     val id = current.ttuId
                     val text = bookText

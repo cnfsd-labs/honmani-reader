@@ -532,6 +532,41 @@ class ReadingTrackerTest {
         assertEquals(180L, store.seconds[7L to DAY])
     }
 
+    @Test
+    fun sessionSnapshotTracksActiveTimeCharactersSpeedAndResetsAfterGapOrBookSwitch() = runTest {
+        val tracker = tracker()
+        store.positions[7] = 1_000
+        store.positions[8] = 500
+        tracker.setForeground(true)
+        tracker.setVisible(true)
+        tracker.setBook(7)
+
+        seconds(90)
+        tracker.onPage(7, 1_450)
+        advanceUntilIdle()
+        seconds(30)
+
+        val live = tracker.sessionSnapshot(7)
+        assertEquals(120L, live.seconds)
+        assertEquals(450L, live.characters)
+        assertEquals(13_500L, live.charactersPerHour)
+
+        // Switching to another book starts a fresh session for that book.
+        tracker.setBook(8)
+        seconds(45)
+        val other = tracker.sessionSnapshot(8)
+        assertEquals(45L, other.seconds)
+        assertEquals(0L, other.characters)
+        assertEquals(null, other.charactersPerHour)
+
+        // Pausing for 30+ minutes resets the session.
+        tracker.setVisible(false)
+        minutes(31)
+        val afterGap = tracker.sessionSnapshot(8)
+        assertEquals(0L, afterGap.seconds)
+        assertEquals(0L, afterGap.characters)
+    }
+
     private companion object {
         const val PREVIOUS_DAY = "2026-10-16"
 

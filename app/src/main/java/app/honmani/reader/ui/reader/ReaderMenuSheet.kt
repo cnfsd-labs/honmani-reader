@@ -1,10 +1,16 @@
 package app.honmani.reader.ui.reader
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Slider
@@ -31,6 +37,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -44,6 +51,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.R
 import app.honmani.reader.ui.theme.Haptic
+import app.honmani.reader.ui.theme.LocalEInk
 import app.honmani.reader.ui.theme.rememberHaptics
 import app.honmani.reader.ui.PullDownSheet
 import app.honmani.reader.ui.stats.duration
@@ -63,6 +71,8 @@ fun ReaderMenuSheet(
     onSyncNow: () -> Unit = {},
     /** The reading position and the book's length in characters; null while the book is read for the slider. */
     place: MenuPlace? = null,
+    /** Live stats for this reading session in the open book; null when unavailable. */
+    session: MenuSessionStats? = null,
     /** The slider was let go at this many characters. */
     onJump: (Long) -> Unit = {},
     onAddBookmark: () -> Unit = {},
@@ -98,6 +108,7 @@ fun ReaderMenuSheet(
                 }
             }
             PlaceSlider(place, onJump)
+            session?.let { SessionStatsCard(it, onClick = if (it.lookups > 0) onSessionWords else null) }
             val bookmarkColors = if (place != null) {
                 colors
             } else {
@@ -201,6 +212,67 @@ fun ReaderMenuSheet(
  * reader's speed from the statistics (null without enough reading), for the time left.
  */
 data class MenuPlace(val characters: Long, val total: Int, val charactersPerHour: Long? = null)
+
+/** Live totals for the current reading session, shown in a compact strip at the top of the reader menu. */
+data class MenuSessionStats(
+    val seconds: Long,
+    val characters: Long,
+    val charactersPerHour: Long?,
+    val lookups: Int,
+)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SessionStatsCard(stats: MenuSessionStats, onClick: (() -> Unit)?) {
+    val eInk = LocalEInk.current
+    val numbers = remember { NumberFormat.getIntegerInstance() }
+    val timeText = if (stats.seconds in 1 until 60) {
+        stringResource(R.string.session_stats_seconds, stats.seconds.toInt())
+    } else {
+        duration(stats.seconds)
+    }
+    val charsText = stringResource(R.string.session_stats_characters, numbers.format(stats.characters))
+    val speedText = stats.charactersPerHour?.let { stringResource(R.string.session_stats_speed, numbers.format(it)) }
+    val lookupsText = pluralStringResource(R.plurals.session_stats_lookups, stats.lookups, numbers.format(stats.lookups))
+    val items = buildList {
+        add(timeText)
+        add(charsText)
+        if (speedText != null) add(speedText)
+        add(lookupsText)
+    }
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = if (eInk) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainerHigh,
+        border = if (eInk) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier),
+    ) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.session_stats_title),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                items.forEachIndexed { index, part ->
+                    Text(
+                        text = if (index == 0) part else "·  $part",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+        }
+    }
+}
 
 /** " · About 2 h 5 min left" at the reader's speed for [left] characters; empty without a speed or at the end. */
 @Composable

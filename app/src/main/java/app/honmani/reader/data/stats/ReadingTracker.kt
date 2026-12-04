@@ -11,6 +11,17 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
+/** Live totals for the current reading session in the open book. */
+data class SessionStats(
+    val seconds: Long = 0L,
+    val characters: Long = 0L,
+    val startedAt: Long? = null,
+) {
+    /** Characters per hour once at least a minute and some characters have been read; null otherwise. */
+    val charactersPerHour: Long?
+        get() = if (seconds >= 60 && characters > 0) (characters * 3_600L) / seconds else null
+}
+
 /** Where [ReadingTracker] keeps what it counted, by ttu's book id. */
 interface ReadingStore {
     /**
@@ -79,6 +90,13 @@ class ReadingTracker(
 
     /** Start of the time not counted yet, while active. */
     private var mark: Long? = null
+
+    /** Current reading session in memory (resets on book switch or after [SESSION_GAP_MS] of inactivity). */
+    private var sessionBook: Long? = null
+    private var sessionStartedAt: Long? = null
+    private var sessionLastActiveAt: Long = 0L
+    private var sessionMillis: Long = 0L
+    private var sessionCharacters: Long = 0L
 
     /**
      * Milliseconds counted since the book's reading position last changed, by day: what its
@@ -170,6 +188,10 @@ class ReadingTracker(
                     0L
                 }
                 if (read > 0) {
+                    synchronized(lock) {
+                        ensureSession(ttuId, clock())
+                        sessionCharacters += read
+                    }
                     addCharacters(ttuId, read, byDay)
                     // The book's length from the new position: characters at progress.
                     if (progress != null && progress > 0f && characters > 0) {
@@ -209,6 +231,22 @@ class ReadingTracker(
         })
     }
 
+    /** Live totals for the current session in [ttuId], including any active seconds since the last flush. */
+    fun sessionSnapshot(ttuId: Long): SessionStats = synchronized(lock) {
+        val now = clock()
+        val stale = sessionBook != ttuId || (sessionLastActiveAt > 0L && now - sessionLastActiveAt >= SESSION_GAP_MS)
+        if (stale) {
+            if (active() && book == ttuId) ensureSession(ttuId, now)
+            else return SessionStats()
+        }
+        val extra = if (active() && book == ttuId) mark?.let { (now - it).coerceIn(0L, IDLE_MS) } ?: 0L else 0L
+        SessionStats(
+            seconds = (sessionMillis + extra) / 1_000L,
+            characters = sessionCharacters,
+            startedAt = sessionStartedAt,
+        )
+    }
+
     /** Writes what was counted (when the app goes to the background, say). */
     fun flush() {
         val due = synchronized(lock) {
@@ -246,7 +284,9 @@ class ReadingTracker(
             }
             update()
             if (active()) {
-                if (mark == null || book != wasBook) mark = clock()
+                val now = clock()
+                book?.let { ensureSession(it, now) }
+                if (mark == null || book != wasBook) mark = now
             } else {
                 mark = null
                 stopped = wasActive
@@ -277,6 +317,8 @@ class ReadingTracker(
 
     private fun countOn(book: Long, day: String, millis: Long) {
         if (millis <= 0) return
+        ensureSession(book, clock())
+        sessionMillis += millis
         val key = book to day
         pending[key] = (pending[key] ?: 0L) + millis
         if (audioPlaying) pendingListen[key] = (pendingListen[key] ?: 0L) + millis
@@ -299,6 +341,16 @@ class ReadingTracker(
             left -= share
             if (share > 0) safely { store.add(ttuId, day, 0, share) }
         }
+    }
+
+    private fun ensureSession(bookId: Long, now: Long) {
+        if (sessionBook != bookId || (sessionLastActiveAt > 0L && now - sessionLastActiveAt >= SESSION_GAP_MS)) {
+            sessionBook = bookId
+            sessionStartedAt = now
+            sessionMillis = 0L
+            sessionCharacters = 0L
+        }
+        sessionLastActiveAt = now
     }
 
     private fun track(job: Job) {
@@ -334,6 +386,9 @@ class ReadingTracker(
     companion object {
         /** A stretch without activity counts for at most this long. */
         const val IDLE_MS = 5 * 60_000L
+
+        /** A pause this long starts a new reading session (matches [app.honmani.reader.data.words.ReadingSession.GAP_MS]). */
+        const val SESSION_GAP_MS = 30 * 60_000L
 
         /** Counted time is written at least this often while reading. */
         const val FLUSH_MS = 60_000L

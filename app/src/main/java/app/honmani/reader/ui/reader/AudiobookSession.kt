@@ -51,6 +51,7 @@ class AudiobookSession(
         toPage = toPage,
         initialRate = store.rate(),
         saveRate = store::saveRate,
+        saveOffset = { ms -> hash?.let { store.saveOffsetMs(it, ms) } },
         savePosition = { ms -> hash?.let { store.savePosition(it, ms) } },
         onPlaying = onPlaying,
         navigate = { navigate(it) },
@@ -73,7 +74,7 @@ class AudiobookSession(
             }
             ensureActive()
             when (load) {
-                is AudiobookLoad.Ready -> controller.ready(load.alignment, load.audio, load.resumeMs)
+                is AudiobookLoad.Ready -> controller.ready(load.alignment, load.audio, load.resumeMs, store.offsetMs(book.contentHash))
                 is AudiobookLoad.Failed -> controller.fail(load.problem)
             }
         }
