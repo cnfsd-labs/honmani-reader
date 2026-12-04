@@ -66,4 +66,22 @@ class AudiobookLoaderTest {
         assertEquals(first.alignment.serialize(), second.alignment.serialize())
         assertTrue(second.alignment.matched == 2)
     }
+
+    @Test
+    fun plainTextBookAlignsSubtitlesAndBuildsSpeechPlan() {
+        val txtFile = File(folder.root, "sample.txt").apply {
+            writeText("今日は晴れです。\n手袋を買いに行きました。\n店の人は親切でした。\n")
+        }
+        store.pair("txt-book", "content://a", srt.toByteArray())
+        val loaded = runBlocking {
+            loader.load("txt-book", epub = true) { app.honmani.reader.data.sync.EpubPositions.countedPlainText(txtFile) }
+        } as AudiobookLoad.Ready
+        assertEquals(2, loaded.alignment.matched)
+        assertNotNull(loaded.alignment.cues[0].span)
+        assertNotNull(loaded.alignment.cues[1].span)
+
+        val plan = app.honmani.reader.readaloud.generate.SpeechPlan.read(txtFile, epub = false)!!
+        assertEquals(3, plan.sentences.size)
+        assertTrue(plan.countedTotal > 0)
+    }
 }

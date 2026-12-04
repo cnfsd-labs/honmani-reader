@@ -176,6 +176,19 @@ class AppearanceSettingsTest {
     }
 
     @Test
+    fun lookupAnimationIsOnByDefault_andReloadReadsARestoredValue() {
+        val settings = AppearanceSettings(preferences(), device())
+        assertEquals(true, settings.lookupAnimation.value)
+
+        settings.setLookupAnimation(false)
+
+        assertEquals(false, AppearanceSettings(preferences(), device()).lookupAnimation.value)
+        preferences().edit().putBoolean(AppearanceSettings.KEY_LOOKUP_ANIMATION, true).apply()
+        settings.reload()
+        assertEquals(true, settings.lookupAnimation.value)
+    }
+
+    @Test
     fun soundsAreOffByDefault_andSwitchOnIsRemembered() {
         assertEquals(false, AppearanceSettings(preferences(), device()).sounds.value)
 

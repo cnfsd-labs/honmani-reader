@@ -66,10 +66,16 @@ internal fun rememberAudiobookSetup(
         current.book?.let { book ->
             GeneratedAudiobookModel(
                 bookHash = book.contentHash,
-                epub = book.format == BookFormat.EPUB,
+                epub = true,
                 key = container.ankiSettings::googleKey,
                 loadVoices = { GoogleCloudVoice.voices(it) },
-                readPlan = { SpeechPlan.read(container.bookImporter.bookFile(book), audio.pronunciationRules) },
+                readPlan = {
+                    SpeechPlan.read(
+                        container.bookImporter.bookFile(book),
+                        audio.pronunciationRules,
+                        epub = book.format == BookFormat.EPUB,
+                    )
+                },
                 maker = container.audiobookMaker,
                 scheduler = container.audiobookScheduler,
                 freeBytes = { context.filesDir.usableSpace },

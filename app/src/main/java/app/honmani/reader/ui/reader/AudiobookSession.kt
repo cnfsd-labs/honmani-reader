@@ -69,8 +69,9 @@ class AudiobookSession(
                 return@launch
             }
             hash = book.contentHash
-            val load = container.audiobookLoader.load(book.contentHash, book.format == BookFormat.EPUB) {
-                EpubPositions.countedText(container.bookImporter.bookFile(book))
+            val file = container.bookImporter.bookFile(book)
+            val load = container.audiobookLoader.load(book.contentHash, epub = true) {
+                if (book.format == BookFormat.EPUB) EpubPositions.countedText(file) else EpubPositions.countedPlainText(file)
             }
             ensureActive()
             when (load) {

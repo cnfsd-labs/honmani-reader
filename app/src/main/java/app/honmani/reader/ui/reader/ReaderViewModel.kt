@@ -37,6 +37,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -397,33 +398,43 @@ class ReaderViewModel(
     }
 
     private suspend fun enrichRoot(tap: TapLookup, groups: List<LookupGroup>, lookupId: Long, records: Boolean) {
-        // Check local word marks first so the Learning accent updates right away without waiting
-        // on AnkiDroid's content provider.
-        val ignored = ignoredWords(groups)
-        val learned = learnedWords(groups, recorded = records)
-        val bestKey = WordRepository.key(groups.first().expression, groups.first().reading)
-        val learningHighlight = if (records && bestKey !in ignored && bestKey !in learned) {
-            _highlight.value?.takeIf { it.lookupId == lookupId }?.copy(learning = true)
-        } else {
-            null
-        }
-        if (learningHighlight != null) {
-            updateRootResults(tap) { it.copy(highlight = learningHighlight, ignored = ignored, learned = learned) }
-            _highlight.value = learningHighlight
-        }
-        val inAnki = wordsInAnki(groups)
-        val starred = starredWords(groups)
-        val furigana = furiganaOf(groups)
-        val kanji = kanjiOf(groups)
-        updateRootResults(tap) {
-            it.copy(
-                inAnki = inAnki,
-                starred = starred,
-                ignored = ignored,
-                learned = learned,
-                furigana = furigana,
-                kanji = kanji,
-            )
+        // Run local DB reads concurrently and publish immediately without waiting on AnkiDroid IPC.
+        coroutineScope {
+            val ankiDeferred = async { wordsInAnki(groups) }
+            val ignoredDeferred = async { ignoredWords(groups) }
+            val learnedDeferred = async { learnedWords(groups, recorded = records) }
+            val starredDeferred = async { starredWords(groups) }
+            val furiganaDeferred = async { furiganaOf(groups) }
+            val kanjiDeferred = async { kanjiOf(groups) }
+
+            val ignored = ignoredDeferred.await()
+            val learned = learnedDeferred.await()
+            val starred = starredDeferred.await()
+            val furigana = furiganaDeferred.await()
+            val kanji = kanjiDeferred.await()
+
+            val bestKey = WordRepository.key(groups.first().expression, groups.first().reading)
+            val learningHighlight = if (records && bestKey !in ignored && bestKey !in learned) {
+                _highlight.value?.takeIf { it.lookupId == lookupId }?.copy(learning = true)
+            } else {
+                null
+            }
+            updateRootResults(tap) {
+                it.copy(
+                    highlight = learningHighlight ?: it.highlight,
+                    starred = starred,
+                    ignored = ignored,
+                    learned = learned,
+                    furigana = furigana,
+                    kanji = kanji,
+                )
+            }
+            if (learningHighlight != null) _highlight.value = learningHighlight
+
+            val inAnki = ankiDeferred.await()
+            if (inAnki.isNotEmpty()) {
+                updateRootResults(tap) { it.copy(inAnki = inAnki) }
+            }
         }
         offerReview(tap)
     }

@@ -628,6 +628,7 @@ class Backup(
             AppearanceSettings.KEY_LOOKUP_TEXT_PERCENT to BackupValue.INT,
             AppearanceSettings.KEY_SOUNDS to BackupValue.BOOLEAN,
             AppearanceSettings.KEY_ANIMATIONS to BackupValue.BOOLEAN,
+            AppearanceSettings.KEY_LOOKUP_ANIMATION to BackupValue.BOOLEAN,
             HighlightSettings.KEY_EXTENT to BackupValue.STRING,
             ReadAloudSettings.KEY_RATE to BackupValue.FLOAT,
             ReadAloudSettings.KEY_KEEP_PLAYING to BackupValue.BOOLEAN,

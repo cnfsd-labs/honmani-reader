@@ -354,6 +354,35 @@ class EpubPositions private constructor(
             null
         }
 
+        /**
+         * The characters ttu counts in a plain UTF-8 text book, as code points in reading order.
+         * Matches [countedText] so `.txt` books can follow paired audiobooks too.
+         */
+        fun countedPlainText(file: File): IntArray? = try {
+            if (!file.isFile) return null
+            val text = file.readText()
+            val out = IntList()
+            var i = 0
+            while (i < text.length) {
+                val cp = text.codePointAt(i)
+                if (isCounted(cp)) out.add(cp)
+                i += Character.charCount(cp)
+            }
+            out.toArray()
+        } catch (_: IOException) {
+            null
+        }
+
+        /** Single-document [SpeechPiece] list for a plain UTF-8 text book, or null if unreadable. */
+        fun plainTextSpeechPieces(file: File): List<List<SpeechPiece>>? = try {
+            if (!file.isFile) return null
+            val text = file.readText()
+            if (text.isEmpty()) return null
+            listOf(listOf(SpeechPiece(text)))
+        } catch (_: IOException) {
+            null
+        }
+
         /** A growing list of ints without boxing. */
         private class IntList {
             private var data = IntArray(1 shl 16)

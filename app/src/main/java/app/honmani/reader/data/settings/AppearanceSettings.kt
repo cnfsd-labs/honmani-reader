@@ -209,6 +209,16 @@ class AppearanceSettings(
         preferences.edit().putBoolean(KEY_ANIMATIONS, on).apply()
     }
 
+    private val _lookupAnimation = MutableStateFlow(preferences.getBoolean(KEY_LOOKUP_ANIMATION, true))
+
+    /** Whether the lookup panel animates when opening (on by default); off makes taps snap open immediately. */
+    val lookupAnimation: StateFlow<Boolean> = _lookupAnimation.asStateFlow()
+
+    fun setLookupAnimation(on: Boolean) {
+        _lookupAnimation.value = on
+        preferences.edit().putBoolean(KEY_LOOKUP_ANIMATION, on).apply()
+    }
+
     private val _eInk = MutableStateFlow(devicePreferences.getBoolean(KEY_EINK, false))
 
     /**
@@ -296,6 +306,7 @@ class AppearanceSettings(
         _showExamples.value = preferences.getBoolean(KEY_SHOW_EXAMPLES, false)
         _sounds.value = preferences.getBoolean(KEY_SOUNDS, false)
         _animations.value = preferences.getBoolean(KEY_ANIMATIONS, true)
+        _lookupAnimation.value = preferences.getBoolean(KEY_LOOKUP_ANIMATION, true)
     }
 
     companion object {
@@ -313,6 +324,7 @@ class AppearanceSettings(
         const val KEY_LOOKUP_TEXT_PERCENT = "lookup_text_percent"
         const val KEY_SOUNDS = "ui_sounds"
         const val KEY_ANIMATIONS = "ui_animations"
+        const val KEY_LOOKUP_ANIMATION = "lookup_panel_animation"
         const val KEY_EINK = "eink_mirror"
         const val KEY_LIBRARY_SORT = "library_sort"
         const val KEY_CUSTOM_HUE = "accent_custom_hue"

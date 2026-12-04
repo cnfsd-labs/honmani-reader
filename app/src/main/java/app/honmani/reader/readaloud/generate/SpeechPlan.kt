@@ -29,9 +29,9 @@ class SpeechPlan(val sentences: List<PlannedSentence>, val countedTotal: Int = 0
         /** The most characters of one request (`GoogleCloudVoice.maxInputLength`). */
         const val MAX_REQUEST_CHARS = 1_600
 
-        /** The plan for the EPUB [file], or null if it can't be read. */
-        fun read(file: File, rules: PronunciationRules = PronunciationRules.EMPTY): SpeechPlan? =
-            EpubPositions.speechPieces(file)?.let { build(it, rules) }
+        /** The plan for the EPUB or plain-text book [file], or null if it can't be read. */
+        fun read(file: File, rules: PronunciationRules = PronunciationRules.EMPTY, epub: Boolean = true): SpeechPlan? =
+            (if (epub) EpubPositions.speechPieces(file) else EpubPositions.plainTextSpeechPieces(file))?.let { build(it, rules) }
 
         /**
          * The plan for documents given as [SpeechPiece]s. Sentences end as the reader's tap

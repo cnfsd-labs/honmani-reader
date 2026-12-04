@@ -125,14 +125,16 @@ class GlossaryPacker(val preset: ByteArray) : AutoCloseable {
         fun unpacked(glossary: Glossary, preset: ByteArray?, maxBytes: Int = MAX_UNPACKED_BYTES): Glossary {
             if (!glossary.isPacked) return glossary
             requireNotNull(preset) { "Packed glossary without a preset" }
-            val inflater = Inflater(true)
+            val scratch = unpackScratch.get()!!
+            val inflater = scratch.inflater
+            val buffer = scratch.buffer
+            inflater.reset()
             try {
                 val bytes = glossary.bytes
                 inflater.setInput(bytes, 1, bytes.size - 1)
                 inflater.setDictionary(preset)
                 val output = ByteArrayOutputStream(minOf(bytes.size * 4, maxBytes))
                 output.write(Glossary.PLAIN.toInt())
-                val buffer = ByteArray(BUFFER_SIZE)
                 while (!inflater.finished()) {
                     val count = inflater.inflate(buffer)
                     if (count == 0 && (inflater.needsInput() || inflater.needsDictionary())) {
@@ -143,9 +145,16 @@ class GlossaryPacker(val preset: ByteArray) : AutoCloseable {
                 }
                 return Glossary(output.toByteArray())
             } finally {
-                inflater.end()
+                inflater.reset()
             }
         }
+
+        private class UnpackScratch {
+            val inflater = Inflater(true)
+            val buffer = ByteArray(BUFFER_SIZE)
+        }
+
+        private val unpackScratch = ThreadLocal.withInitial { UnpackScratch() }
 
         private const val SEED = 7L
 

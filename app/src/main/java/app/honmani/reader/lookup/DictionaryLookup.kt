@@ -103,6 +103,13 @@ class DictionaryLookup(
 ) {
     private data class Candidate(val source: String, val deinflection: Deinflection)
 
+    private data class DictStamp(val id: Long, val priority: Int, val importedAt: Long, val termCount: Int, val metaCount: Int)
+    private data class CacheKey(val text: String, val ruby: List<RubySpan>, val maxLength: Int, val dicts: List<DictStamp>)
+
+    private val lookupCache = object : LinkedHashMap<CacheKey, LookupResult>(LOOKUP_CACHE_SIZE, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<CacheKey, LookupResult>): Boolean = size > LOOKUP_CACHE_SIZE
+    }
+
     /**
      * Presets of the dictionaries seen, by id and import time (an id can come back after a
      * delete); an empty array for a dictionary without one.
@@ -156,11 +163,19 @@ class DictionaryLookup(
         ruby: List<RubySpan> = emptyList(),
         maxLength: Int = MAX_SOURCE_LENGTH,
     ): LookupResult {
-        val dictionaries = dictionaryDao.enabledReady().associateBy { it.id }
+        val enabledList = dictionaryDao.enabledReady()
+        val dictionaries = enabledList.associateBy { it.id }
         // Frequency, pitch and kanji dictionaries alone can't find words.
         if (dictionaries.values.none { it.termCount > 0 }) {
             return LookupResult(emptyList(), dictionariesAvailable = false)
         }
+        val cacheKey = CacheKey(
+            text = text,
+            ruby = ruby,
+            maxLength = maxLength,
+            dicts = enabledList.map { DictStamp(it.id, it.priority, it.importedAt, it.termCount, it.metaCount) },
+        )
+        synchronized(lookupCache) { lookupCache[cacheKey] }?.let { return it }
 
         val readingPrefixes = HashMap<String, String?>()
         fun readingPrefix(source: String) =
@@ -333,7 +348,9 @@ class DictionaryLookup(
             // The more common word first (by the frequency dictionaries, if any are installed).
             .thenBy { rankAsWritten(it) }
             .then(entryOrder)
-        return LookupResult(entries.sortedWith(order), meta = meta)
+        val result = LookupResult(entries.sortedWith(order), meta = meta)
+        synchronized(lookupCache) { lookupCache[cacheKey] = result }
+        return result
     }
 
     /**
@@ -776,6 +793,9 @@ class DictionaryLookup(
 
         /** Matches the tap bridge's scan length. */
         const val MAX_SOURCE_LENGTH = 20
+
+        /** Recent tap lookups kept in memory so re-tapping common words returns instantly. */
+        private const val LOOKUP_CACHE_SIZE = 64
 
         /** Kana that never start a word, nor stretch the one before (先生ー, だめぇ). */
         const val SMALL_KANA = "ゃゅょャュョ"

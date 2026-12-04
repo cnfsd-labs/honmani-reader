@@ -178,6 +178,7 @@ fun LookupPanel(
     val appearance = rememberAppearanceSettings()
     val showPitch by (appearance?.showPitch ?: DEFAULT_SHOW_PITCH).collectAsStateWithLifecycle()
     val textPercent by (appearance?.lookupTextPercent ?: DEFAULT_TEXT_PERCENT).collectAsStateWithLifecycle()
+    val lookupAnimation by (appearance?.lookupAnimation ?: DEFAULT_LOOKUP_ANIMATION).collectAsStateWithLifecycle()
     val closeDistance = with(density) { CLOSE_DISTANCE.toPx() }
     val closeVelocity = with(density) { CLOSE_VELOCITY.toPx() }
     val heights = PanelSizing.heights(
@@ -310,13 +311,15 @@ fun LookupPanel(
         }
     }
 
-    // Opening: slides up from its own height with a quick fade, by a graphics layer only (no layout
-    // change, so the page behind never moves). Plays when the panel is composed, not when the word
-    // changes; closing is the drag's own animation. Not at all in E-ink mode.
+    // Opening: slides up briefly with a crisp fade, by a graphics layer only (no layout change,
+    // so the page behind never moves). Plays when the panel is composed, not when the word changes;
+    // skipped in E-ink mode or when "Animate lookup panel" is off.
     val motion = LocalMotionEnabled.current
-    val entered = remember { Animatable(if (motion) 0f else 1f) }
+    val animateOpen = motion && lookupAnimation
+    val maxEnterSlidePx = with(density) { ENTER_MAX_SLIDE.toPx() }
+    val entered = remember { Animatable(if (animateOpen) 0f else 1f) }
     val enterSpec = motionTween<Float>(ENTER_MS, LinearOutSlowInEasing)
-    LaunchedEffect(Unit) { entered.animateTo(1f, enterSpec) }
+    LaunchedEffect(Unit) { if (animateOpen) entered.animateTo(1f, enterSpec) }
     val copy = rememberCopy()
     // Outside the sheet, so its rounded clip can't cut the bubble; the empty space beside it takes no touches.
     Column(
@@ -326,7 +329,7 @@ fun LookupPanel(
             .graphicsLayer {
                 val progress = entered.value
                 if (progress < 1f) {
-                    translationY = (1f - progress) * size.height
+                    translationY = (1f - progress) * minOf(size.height, maxEnterSlidePx)
                     alpha = progress
                 }
             },
@@ -606,6 +609,7 @@ fun LookupPanel(
 internal val LocalShowPitch = compositionLocalOf { true }
 
 private val DEFAULT_SHOW_PITCH = MutableStateFlow(true)
+private val DEFAULT_LOOKUP_ANIMATION = MutableStateFlow(true)
 private const val PAGE_SHIFT_MS = 120
 private val PAGE_SHIFT_DP = 16.dp
 
@@ -701,7 +705,8 @@ private val CLOSE_VELOCITY = 600.dp
 /** Pushed down by this share of its height, the panel closes on release. */
 private const val CLOSE_FRACTION = 0.25f
 
-private const val ENTER_MS = 180
+private const val ENTER_MS = 130
+private val ENTER_MAX_SLIDE = 96.dp
 
 /** Whether the current touch on the results began with them scrolled to the top. */
 private class SwipeState {

@@ -634,7 +634,10 @@ class AppContainer(context: Context) {
                 val book = id?.let { bookDao.find(it) }
                     ?: title?.let { bookDao.findByTitle(it).singleOrNull() }
                 book?.let {
-                    ClipBook(it.contentHash, it.format == BookFormat.EPUB) { EpubPositions.countedText(bookImporter.bookFile(it)) }
+                    val file = bookImporter.bookFile(it)
+                    ClipBook(it.contentHash, epub = true) {
+                        if (it.format == BookFormat.EPUB) EpubPositions.countedText(file) else EpubPositions.countedPlainText(file)
+                    }
                 }
             },
         )

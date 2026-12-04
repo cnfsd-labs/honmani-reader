@@ -30,6 +30,7 @@ class BackupSettingKeysTest {
                 "lookup_text_percent" to "int",
                 "ui_sounds" to "boolean",
                 "ui_animations" to "boolean",
+                "lookup_panel_animation" to "boolean",
                 "highlight_extent" to "string",
                 "read_aloud_rate" to "float",
                 "keep_playing_screen_off" to "boolean",

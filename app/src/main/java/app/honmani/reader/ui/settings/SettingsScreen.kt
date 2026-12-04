@@ -353,6 +353,7 @@ private fun SettingsContent(
                         )
                     }
                     item { LookupTextSizeSection() }
+                    item { LookupAnimationSection() }
                     item { LookupPitchSection() }
                     item { LookupBookCountSection() }
                     item { examples() }
