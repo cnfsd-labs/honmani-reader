@@ -133,6 +133,11 @@ fun AboutScreen(version: String, onBack: () -> Unit) {
                 }
             }
             item {
+                Entry(R.string.about_fsrs, stringResource(R.string.about_fsrs_details)) {
+                    openUrl(context, FSRS_URL)
+                }
+            }
+            item {
                 Entry(R.string.about_examples, stringResource(R.string.about_examples_details)) {
                     openUrl(context, TATOEBA_LICENCE_URL)
                 }
@@ -264,3 +269,4 @@ private const val TATOEBA_LICENCE_URL = "https://creativecommons.org/licenses/by
 private const val CC_BY_SA_LICENCE_URL = "https://creativecommons.org/licenses/by-sa/4.0/"
 private const val AOZORA_LICENCE_URL = "https://creativecommons.org/licenses/by/4.0/"
 private const val EDRDG_LICENCE_URL = "https://www.edrdg.org/edrdg/licence.html"
+private const val FSRS_URL = "https://github.com/open-spaced-repetition/fsrs4anki"

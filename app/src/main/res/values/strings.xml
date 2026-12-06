@@ -138,13 +138,15 @@
     <string name="about_ttu">ッツ Ebook Reader</string>
     <string name="about_ttu_details">The reader inside Honmani · BSD 3-Clause licence · © ッツ Reader Authors</string>
     <string name="about_ttu_libraries">Libraries in the reader</string>
-    <string name="about_ttu_libraries_details">Svelte, RxJS, zip.js and others · MIT, Apache 2.0, BSD and ISC licences</string>
+    <string name="about_ttu_libraries_details">Svelte, RxJS, zip.js, Font Awesome and others · MIT, Apache 2.0, BSD, ISC and CC BY 4.0 licences</string>
     <string name="about_android_libraries">Android libraries</string>
-    <string name="about_android_libraries_details">Kotlin, AndroidX, Jetpack Compose, Glance, Room, WorkManager, kotlinx, Material Icons · Apache License 2.0</string>
+    <string name="about_android_libraries_details">Kotlin, AndroidX, Jetpack Compose, Glance, Room, WorkManager, kotlinx, Material Icons and others · Apache License 2.0</string>
     <string name="about_protobuf">Protocol Buffers</string>
     <string name="about_protobuf_details">Shaded inside AndroidX Glance · BSD 3-Clause licence</string>
     <string name="about_unihan">Unihan database</string>
     <string name="about_unihan_details">JIS X 0213 kanji for Aozora Bunko texts · Unicode 18.0.0 · Unicode License v3 · © Unicode, Inc.</string>
+    <string name="about_fsrs">FSRS-6 spaced-repetition model</string>
+    <string name="about_fsrs_details">Formulas and default parameters from Open Spaced Repetition · MIT licence</string>
     <string name="about_downloads">Downloaded content</string>
     <string name="about_downloads_details">Dictionaries and fonts come from their publishers when you download them, under their own licences.</string>
     <string name="about_examples">Example sentences (optional download)</string>
@@ -582,7 +584,7 @@
     <string name="audiobook_problem_audio_gone">the audio file is gone, or Honmani may no longer read it</string>
     <string name="audiobook_problem_unsupported">this phone can\'t play the audio file</string>
     <string name="audiobook_problem_no_cues">there are no subtitles in the subtitle file</string>
-    <string name="audiobook_problem_book">only EPUB books can follow an audiobook</string>
+    <string name="audiobook_problem_book">this book can\'t follow an audiobook</string>
     <string name="audiobook_doubtful">Only %1$d of %2$d subtitles were found in this book. Are the files for this book?</string>
     <string name="audiobook_delay_title">Sync delay</string>
     <string name="audiobook_delay_value">Sync delay %1$s</string>

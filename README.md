@@ -15,11 +15,11 @@ conjugated: 食べさせられなかった leads straight to 食べる.
   book there and marks it
 - Read aloud (reader menu, or "Read aloud from here" in the lookup panel): the phone's Japanese voice
   (Android's text-to-speech settings) reads from the page on screen or the looked-up sentence, marks the sentence it says and turns the pages by itself;
-  play/pause, previous and next sentence and speed (0.5 to 1.5) are in a bar over the page.
+  play/pause, previous and next sentence and speed (0.5 to 2.0) are in a bar over the page.
   Pronunciations (reader menu): per book, "read this text as these kana" for names the voice gets wrong
-- Audiobook (reader menu, EPUB): pair a book with an audio file and a subtitle file (SRT or WebVTT);
+- Audiobook (reader menu, EPUB and text files): pair a book with an audio file and a subtitle file (SRT or WebVTT);
   subtitles are matched to the book's text, the sentence being heard is marked and the pages turn by
-  themselves. Previous/next move one subtitle, speed 0.5 to 1.5, the place is remembered per book.
+  themselves. Previous/next move one subtitle, speed 0.5 to 2.0, per-book sync offset (-4.0 s to +4.0 s), the place is remembered per book.
   Subtitles not in the book are skipped; if fewer than half are found, the bar asks whether the files fit.
   Or make one with your own Google Cloud voice (costs money, shown before you start, with a spending cap).
   "Export audiobook" (the audiobook dialog or a book's sheet in the library) saves the audio and an SRT into a folder you pick
@@ -146,7 +146,7 @@ Honmani is free software under the [GNU General Public License v3.0](LICENSE) or
 later version. It comes with no warranty.
 
 It includes [ッツ Ebook Reader](https://github.com/ttu-ttu/ebook-reader) (BSD 3-Clause) and the
-libraries listed in the app under Settings → Help and about → About Honmani. Dictionaries and fonts are downloaded from
+libraries listed in the app under Settings → Help and about → About Honmani. The review scheduler implements the published [FSRS-6](https://github.com/open-spaced-repetition/fsrs4anki) formulas and default parameters (Open Spaced Repetition, MIT). Dictionaries and fonts are downloaded from
 their publishers and keep their own licences. The radical search ships EDRDG's RADKFILE, KRADFILE and
 KANJIDIC2 data (© Electronic Dictionary Research and Development Group,
 [CC BY-SA 4.0](https://www.edrdg.org/edrdg/licence.html)), converted by
