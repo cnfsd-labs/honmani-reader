@@ -49,7 +49,7 @@ internal class HeaderServer(private val respond: (path: String, out: OutputStrea
         start()
     }
 
-    private fun handle(client: Socket) = client.use {
+    private fun handle(client: Socket): Unit = client.use {
         val reader = it.getInputStream().bufferedReader(Charsets.ISO_8859_1)
         val requestLine = reader.readLine()?.split(' ') ?: return
         val path = requestLine.getOrNull(1) ?: return

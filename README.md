@@ -81,7 +81,7 @@ the `honmani-test-apks` artifact of a green run of the Android workflow (see
 
 ## Building
 
-Requires JDK 21, the Android SDK (platform 37), and Node.js 24 with pnpm 12 (for ッツ Ebook Reader).
+Requires JDK 21, the Android SDK (platform 37.2), and Node.js 24 with pnpm 12 (for ッツ Ebook Reader).
 
 ```sh
 git clone --recurse-submodules <repo>    # or: git submodule update --init

@@ -13,7 +13,10 @@ plugins {
 
 android {
     namespace = "app.honmani.reader"
-    compileSdk = 37
+    // Compose 1.13 (BOM 2026.12) needs compileSdk 37.1 or later.
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
 
     defaultConfig {
         applicationId = "app.honmani.reader"

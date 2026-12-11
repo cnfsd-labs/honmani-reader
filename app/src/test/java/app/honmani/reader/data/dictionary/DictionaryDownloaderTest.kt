@@ -240,7 +240,7 @@ private class TestHttpServer(private val respond: (path: String, out: OutputStre
         }.apply { isDaemon = true }.start()
     }
 
-    private fun handle(client: Socket) = client.use {
+    private fun handle(client: Socket): Unit = client.use {
         val reader = it.getInputStream().bufferedReader(Charsets.ISO_8859_1)
         val path = reader.readLine()?.split(' ')?.getOrNull(1) ?: return
         while (!reader.readLine().isNullOrEmpty()) Unit
