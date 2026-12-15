@@ -5,6 +5,7 @@ import app.honmani.reader.readaloud.AudiobookExportResult
 import app.honmani.reader.readaloud.AudiobookExporter
 import android.content.ContentResolver
 import android.net.Uri
+import androidx.compose.runtime.Immutable
 import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.lifecycle.SavedStateHandle
@@ -64,6 +65,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -71,6 +73,11 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
+/**
+ * Immutable (the cover [File] included), so a list update recomposes only the cards whose book
+ * changed, not every card on screen.
+ */
+@Immutable
 data class LibraryBook(
     val id: Long,
     val title: String,
@@ -203,10 +210,10 @@ sealed interface LibraryNotice {
     data class AudiobookExport(val title: String, val result: AudiobookExportResult) : LibraryNotice
 }
 
-/** The books and what their order depends on. */
+/** The books, in [sort] order as [books], and what their order depends on. */
 private data class Ordering(
     val entities: List<BookEntity>,
-    val grades: Map<String, StoredDifficulty>,
+    val books: List<LibraryBook>,
     val sort: LibrarySort,
     val skill: Int?,
     val dismissedContinue: String?,
@@ -396,18 +403,21 @@ class LibraryViewModel(
 
     val uiState: StateFlow<LibraryUiState> =
         combine(
-            combine(dao.observeAll(), grades, sortName, skill, dismissedContinue) { entities, grades, sort, skill, dismissed ->
-                Ordering(entities, grades, LibrarySort.fromName(sort), skill, dismissed)
-            },
+            // Each change to any book (progress while reading, a grade) maps and sorts them all:
+            // off the main thread. The search below stays on it: the search field shows its query.
+            combine(dao.observeAll(), grades, sortName, skill, dismissedContinue) { entities, grades, sortName, skill, dismissed ->
+                val sort = LibrarySort.fromName(sortName)
+                val books = sort.apply(entities.map(::toLibraryBook), skill) { book ->
+                    grades[book.contentHash]?.difficulty?.score?.takeIf { it > 0 }
+                }
+                Ordering(entities, books, sort, skill, dismissed)
+            }.flowOn(Dispatchers.Default),
             combine(adding, shownBatch) { adding, batch -> adding to batch },
             opening,
             combine(shelf, folderList, foldersOpen) { shelf, folders, open -> Triple(shelf, folders, open) },
             searchTerms,
-        ) { (entities, grades, sort, skill, dismissed), (adding, batch), opening, (shelf, folders, open), terms ->
+        ) { (entities, books, sort, skill, dismissed), (adding, batch), opening, (shelf, folders, open), terms ->
             val (query, readings) = terms
-            val books = sort.apply(entities.map(::toLibraryBook), skill) { book ->
-                grades[book.contentHash]?.difficulty?.score?.takeIf { it > 0 }
-            }
             val (hidden, shown) = books.partition { it.hidden }
             // A folder that is gone (deleted) shows all books again.
             val folderId = shelf.folderId?.takeIf { id -> folders.any { it.id == id } }
