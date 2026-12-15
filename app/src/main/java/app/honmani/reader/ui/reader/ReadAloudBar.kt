@@ -117,7 +117,7 @@ fun ReadAloudBar(
     LaunchedEffect(rate) { rateSlider.value = ReadAloudSettings.snapRate(rate) }
     val draftRate = ReadAloudSettings.snapRate(rateSlider.value)
     val offsetSlider = remember {
-        SliderState(offsetSeconds(offsetMs), valueRange = (AudiobookStore.MIN_OFFSET_MS / 1_000f)..(AudiobookStore.MAX_OFFSET_MS / 1_000f))
+        SliderState(offsetSeconds(offsetMs), 0, (AudiobookStore.MIN_OFFSET_MS / 1_000f)..(AudiobookStore.MAX_OFFSET_MS / 1_000f))
     }
     LaunchedEffect(offsetMs) { offsetSlider.value = offsetSeconds(offsetMs) }
     val draftOffsetMs = offsetMsOf(offsetSlider.value)
