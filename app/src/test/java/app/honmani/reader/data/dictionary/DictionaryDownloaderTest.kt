@@ -243,7 +243,9 @@ private class TestHttpServer(private val respond: (path: String, out: OutputStre
     private fun handle(client: Socket): Unit = client.use {
         val reader = it.getInputStream().bufferedReader(Charsets.ISO_8859_1)
         val path = reader.readLine()?.split(' ')?.getOrNull(1) ?: return
-        while (!reader.readLine().isNullOrEmpty()) Unit
+        while (!reader.readLine().isNullOrEmpty()) {
+            // Skips the headers.
+        }
         val out = it.getOutputStream().buffered()
         respond(path, out)
         out.flush()

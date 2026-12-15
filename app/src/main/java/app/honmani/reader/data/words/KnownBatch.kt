@@ -207,7 +207,7 @@ class KnownBatchRepository(
             when {
                 !untouched -> leftAlone++
                 entry.created -> {
-                    if (word!!.starred || word.ankiNoteId != null || word.note.isNotEmpty() || word.furigana.isNotEmpty()) {
+                    if (word.starred || word.ankiNoteId != null || word.note.isNotEmpty() || word.furigana.isNotEmpty()) {
                         leftAlone++
                     } else {
                         words.delete(word.id)
@@ -215,7 +215,7 @@ class KnownBatchRepository(
                     }
                 }
                 else -> {
-                    words.markLearning(word!!.id)
+                    words.markLearning(word.id)
                     restored++
                 }
             }
