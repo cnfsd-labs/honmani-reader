@@ -1,5 +1,7 @@
 package app.honmani.reader.ui.reader
 
+import app.honmani.reader.data.library.Around
+import app.honmani.reader.data.library.BookmarkEntity
 import kotlin.math.roundToLong
 
 /** Places in a book as ttu counts them: the reading position is the number of characters before it. */
@@ -22,6 +24,19 @@ object BookPlace {
         if (tidy.isEmpty()) return null
         return tidy.substring(0, tidy.offsetByCodePoints(0, minOf(length, tidy.codePointCount(0, tidy.length))))
     }
+
+    /**
+     * The text at a place, for the reader menu's slider: what follows it on its line, else what
+     * comes before it (at the end of a paragraph), blanks tidied; null where there is none.
+     */
+    fun preview(around: Around?): String? = around?.let { defaultName(it.after) ?: defaultName(it.before) }
+
+    /**
+     * The bookmark at [characters], the page the reader is on: there is at most one per place
+     * (sync knows a bookmark by its place), so a second "Add bookmark" there would replace it.
+     */
+    fun bookmarkAt(bookmarks: List<BookmarkEntity>, characters: Long): BookmarkEntity? =
+        bookmarks.firstOrNull { it.characters == characters }
 
     const val NAME_LENGTH = 20
 }

@@ -45,6 +45,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -740,17 +741,24 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
             )
         }
         val menuOpen by viewModel.menuOpen.collectAsStateWithLifecycle()
-        // The book's text, only while the menu, the bookmark list or a new bookmark needs it (the slider, names, the page's spot).
-        val textWanted = !atLibrary && (menuOpen || overlays.bookmarksShown || overlays.bookmarkDraft != null || overlays.highlightsShown)
-        val bookText by produceState<BookText?>(null, current.ttuId, textWanted) {
+        // The book's text, read once the menu, the bookmark list or a new bookmark needs it (the slider, names, the page's
+        // spot) and kept while the book stays open, so the menu's slider is ready at once the next time.
+        val textWanted by rememberUpdatedState(menuOpen || overlays.bookmarksShown || overlays.bookmarkDraft != null || overlays.highlightsShown)
+        val bookText by produceState<BookText?>(null, current.ttuId, atLibrary) {
+            value = null
             val id = current.ttuId
-            value = if (textWanted && id != null) container.searchableBook(id) else null
+            if (atLibrary || id == null) return@produceState
+            snapshotFlow { textWanted }.first { it }
+            value = container.searchableBook(id)
         }
+        val textAt = remember(bookText) { bookText?.let { text -> { characters: Long -> BookPlace.preview(text.around(characters.toInt())) } } }
         // Back from a sub-screen that came from the menu: close it and show the menu again; null otherwise.
         val backToMenu = { close: () -> Unit -> if (overlays.openedFromMenu) ({ close(); viewModel.openMenu() }) else null }
         val jumpMessage = { percent: Int -> resources.getString(R.string.jump_back_message, percent) }
         val backLabel = stringResource(R.string.jump_back_action)
         val defaultName = { percent: Int -> resources.getString(R.string.bookmark_default_name, percent) }
+        val bookmarkDeleted = stringResource(R.string.bookmark_deleted)
+        val undoLabel = stringResource(R.string.action_undo)
         if (menuOpen && !atLibrary) {
             val syncState by container.koSyncStatus.state.collectAsStateWithLifecycle()
             val syncFailure = syncState.failureFor(current.ttuId)
@@ -843,6 +851,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
                     }
                 },
                 place = place,
+                textAt = textAt,
                 session = session,
                 onJump = { characters ->
                     val id = current.ttuId
@@ -854,6 +863,19 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
                             id, characters, text.total.toLong(), spot?.hint.orEmpty(), spot?.match.orEmpty(), text,
                             jumpMessage(BookPlace.percent(characters, text.total.toLong())), backLabel,
                         )
+                    }
+                },
+                bookmarkHere = place?.let { BookPlace.bookmarkAt(current.bookmarks, it.characters) }?.name,
+                onRemoveBookmark = {
+                    val here = place?.let { BookPlace.bookmarkAt(current.bookmarks, it.characters) }
+                    if (here != null) {
+                        viewModel.closeMenu()
+                        scope.launch {
+                            container.bookmarkDao.delete(here.id)
+                            jumpSnackbar.currentSnackbarData?.dismiss()
+                            val result = jumpSnackbar.showSnackbar(bookmarkDeleted, undoLabel, duration = SnackbarDuration.Long)
+                            if (result == SnackbarResult.ActionPerformed) container.bookmarkDao.put(here)
+                        }
                     }
                 },
                 onAddBookmark = {

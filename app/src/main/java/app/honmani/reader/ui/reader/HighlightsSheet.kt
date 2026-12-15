@@ -67,6 +67,7 @@ fun HighlightsSheet(
 ) {
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val goThere = stringResource(R.string.bookmark_go_there)
     val removed = stringResource(R.string.highlight_removed)
     val undo = stringResource(R.string.action_undo)
     PullDownSheet(onDismiss = onDismiss, properties = menuReturnSheetProperties(onBack)) {
@@ -126,7 +127,7 @@ fun HighlightsSheet(
                                 }
                             },
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            modifier = Modifier.clickable { onOpen(highlight) },
+                            modifier = Modifier.clickable(onClickLabel = goThere) { onOpen(highlight) },
                         )
                     }
                 }

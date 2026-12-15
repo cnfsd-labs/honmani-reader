@@ -1,5 +1,7 @@
 package app.honmani.reader.ui.reader
 
+import app.honmani.reader.data.library.Around
+import app.honmani.reader.data.library.BookmarkEntity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -31,5 +33,26 @@ class BookPlaceTest {
         // Not cut inside a surrogate pair.
         assertEquals("\uD842\uDFB7".repeat(20), BookPlace.defaultName("\uD842\uDFB7".repeat(30)))
         assertNull(BookPlace.defaultName(" \n "))
+    }
+
+    @Test
+    fun thePreviewIsTheTextAfterThePlaceElseBeforeIt() {
+        assertEquals("名前はまだ無い。", BookPlace.preview(Around("吾輩は猫である。", "名前はまだ無い。")))
+        // At the end of a paragraph nothing follows on the line: the text before it shows.
+        assertEquals("吾輩は猫である。", BookPlace.preview(Around("吾輩は猫である。", "")))
+        assertEquals("あ".repeat(20), BookPlace.preview(Around("", "あ".repeat(40))))
+        assertNull(BookPlace.preview(Around(" ", "\n")))
+        assertNull(BookPlace.preview(null))
+    }
+
+    @Test
+    fun theBookmarkHereIsTheOneAtExactlyThatPlace() {
+        fun bookmark(id: Long, characters: Long) =
+            BookmarkEntity(id = id, contentHash = "h", name = "b$id", characters = characters, total = 1_000, createdAt = 0)
+        val bookmarks = listOf(bookmark(1, 120), bookmark(2, 480))
+        assertEquals(2L, BookPlace.bookmarkAt(bookmarks, 480)?.id)
+        assertNull(BookPlace.bookmarkAt(bookmarks, 479))
+        assertNull(BookPlace.bookmarkAt(bookmarks, 481))
+        assertNull(BookPlace.bookmarkAt(emptyList(), 0))
     }
 }
