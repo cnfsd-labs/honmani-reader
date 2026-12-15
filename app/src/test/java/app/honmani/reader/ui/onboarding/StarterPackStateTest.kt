@@ -9,7 +9,9 @@ import app.honmani.reader.data.dictionary.ImportStatus
 import app.honmani.reader.ui.dictionaries.CatalogItem
 import app.honmani.reader.ui.dictionaries.DictionariesUiState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class StarterPackStateTest {
@@ -144,5 +146,37 @@ class StarterPackStateTest {
         )
         assertEquals(true, StarterPackState.activePackJapanese(loaded))
         assertEquals(StarterPackState.Downloading(0, japanesePack.size), StarterPackState.of(japanesePack, loaded, started = false))
+    }
+
+    @Test
+    fun theNumberShownIsTheDictionaryBeingFetched() {
+        assertEquals(1, StarterPackState.stepShown(StarterPackState.Downloading(0, 4)))
+        assertEquals(4, StarterPackState.stepShown(StarterPackState.Downloading(3, 4)))
+        // Never "5 of 4", e.g. when the last one is done but the state has not caught up.
+        assertEquals(4, StarterPackState.stepShown(StarterPackState.Downloading(4, 4)))
+    }
+
+    @Test
+    fun theLookupSaysSoWhileDictionariesAreOnTheirWay() {
+        fun loaded(inProgress: Set<Int>, installed: Set<Int> = emptySet()) = DictionariesUiState.Loaded(
+            dictionaries = emptyList(),
+            catalog = DictionaryCatalog.dictionaries.map { dictionary ->
+                val index = pack.indexOf(dictionary)
+                CatalogItem(
+                    dictionary,
+                    when (index) {
+                        in inProgress -> CatalogItem.State.IN_PROGRESS
+                        in installed -> CatalogItem.State.INSTALLED
+                        else -> CatalogItem.State.AVAILABLE
+                    },
+                )
+            },
+        )
+        assertFalse(StarterPackState.isDownloading(DictionariesUiState.Loading))
+        assertFalse(StarterPackState.isDownloading(loaded(emptySet())))
+        assertTrue(StarterPackState.isDownloading(loaded(setOf(0))))
+        assertTrue(StarterPackState.isDownloading(loaded(setOf(2), installed = setOf(0, 1))))
+        // All done: the plain "none installed" wording is not wanted either way.
+        assertFalse(StarterPackState.isDownloading(loaded(emptySet(), installed = setOf(0, 1, 2, 3))))
     }
 }
