@@ -1,5 +1,6 @@
 package app.honmani.reader.lookup
 
+import app.honmani.reader.data.dictionary.Glossary
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -39,6 +40,29 @@ object Redirect {
         if (sequence == null || sequence >= 0) return null
         val word = formOf.firstNotNullOfOrNull { it } ?: items.firstNotNullOfOrNull(::linkTarget)
         return word?.let { Target(it, conjugated = false) }
+    }
+
+    /**
+     * [target] of an unpacked [glossary], without decoding it for the many entries that are
+     * neither: whether it opens as a form-of item shows in its first bytes.
+     */
+    fun target(sequence: Long?, glossary: Glossary): Target? {
+        if ((sequence == null || sequence >= 0) && !glossary.isPacked && opensWithFormOf(glossary.bytes) == false) return null
+        return target(sequence, glossary.json)
+    }
+
+    /**
+     * [opensWithFormOf] on a plain glossary's UTF-8 bytes (after its first byte, which says it is
+     * plain); null if a letter other than ASCII comes first, which only the decoded text tells.
+     */
+    private fun opensWithFormOf(bytes: ByteArray): Boolean? {
+        var i = 1
+        repeat(2) {
+            while (i < bytes.size && bytes[i] >= 0 && bytes[i].toInt().toChar().isWhitespace()) i++
+            if (i < bytes.size && bytes[i] < 0) return null
+            if (i >= bytes.size || bytes[i++] != '['.code.toByte()) return false
+        }
+        return true
     }
 
     /** Whether the first definition in [glossary] is an array, as a form-of item is. */

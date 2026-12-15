@@ -7,6 +7,8 @@ import app.honmani.reader.data.dictionary.DictionaryFileFormat
 import app.honmani.reader.data.dictionary.DictionaryImporter
 import app.honmani.reader.data.dictionary.GlossIndex
 import app.honmani.reader.data.dictionary.LOOKUP_SQL_PLAN_CHECK
+import app.honmani.reader.data.dictionary.TermDao
+import app.honmani.reader.data.dictionary.TermEntity
 import app.honmani.reader.data.dictionary.index
 import app.honmani.reader.data.dictionary.writeZip
 import kotlinx.coroutines.test.runTest
@@ -339,6 +341,47 @@ class DictionaryLookupTest {
         assertEquals("もう" to "もう", first("もうすぐ"))
         assertEquals("橋" to "はし", first("はしをわたる"))
         assertEquals("鶏" to "にわとり", first("にわとりが"))
+    }
+
+    /** Counts the term queries a lookup makes. */
+    private class CountingTermDao(private val terms: TermDao) : TermDao by terms {
+        var queries = 0
+
+        override suspend fun findByExpressionOrReading(texts: List<String>): List<TermEntity> {
+            queries++
+            return terms.findByExpressionOrReading(texts)
+        }
+    }
+
+    @Test
+    fun theWordsAfterEachKanaMatchAreFoundInOneQuery() = runTest {
+        install(
+            "JMdict",
+            listOf("は", "は", "", 10, "topic marker"),
+            listOf("浜", "はま", "n", 10, "beach"),
+            listOf("未だ", "まだ", "", 10, "still"),
+            listOf("だ", "だ", "", 10, "be"),
+            listOf("が", "が", "", 10, "subject marker"),
+            listOf("害", "がい", "n", 10, "harm"),
+            listOf("居る", "いる", "v1", 10, "to be"),
+        )
+        jiten(
+            Triple("は", "は", "2㋕"), Triple("浜", "はま", "5000"), Triple("未だ", "まだ", "150㋕"),
+            Triple("だ", "だ", "4㋕"), Triple("が", "が", "3㋕"), Triple("害", "がい", "3000"),
+            Triple("居る", "いる", "37㋕"),
+        )
+        val terms = CountingTermDao(database.termDao())
+        val counted = DictionaryLookup(database.dictionaryDao(), terms, database.termMetaDao(), database.kanjiDao())
+
+        // は and はま both match: the words after each (まだ, だ) decide, looked up together.
+        val result = counted.lookup("はまだ学校に")
+        assertEquals("は" to "は", result.entries.first().let { it.term.expression to it.source })
+        assertEquals(listOf("は", "浜"), result.entries.map { it.term.expression }.distinct())
+        assertEquals(2, terms.queries)
+
+        terms.queries = 0
+        assertEquals("が" to "が", counted.lookup("がいたので").entries.first().let { it.term.expression to it.source })
+        assertEquals(2, terms.queries)
     }
 
     @Test
