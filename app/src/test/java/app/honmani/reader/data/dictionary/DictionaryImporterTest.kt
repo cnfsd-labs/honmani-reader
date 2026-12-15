@@ -277,6 +277,28 @@ class DictionaryImporterTest {
     }
 
     @Test
+    fun anUpdateOfADictionaryBeingDeletedIsDropped() = runTest {
+        val dao = database.dictionaryDao()
+        val old = importer.import(writeZip(temp.root, sampleDictionary(), "old.zip"))
+        var deleting = false
+
+        try {
+            importer.import(writeZip(temp.root, sampleDictionary(), "new.zip"), replaces = old.id) {
+                // What deleteDictionary does first; its rows then go in batches, which takes a while.
+                if (!deleting) {
+                    database.openHelper.writableDatabase.execSQL("UPDATE dictionary SET status = 'IMPORTING' WHERE id = ?", arrayOf<Any>(old.id))
+                }
+                deleting = true
+            }
+            fail("expected ReplacedDictionaryGoneException")
+        } catch (_: ReplacedDictionaryGoneException) {
+        }
+
+        // The update did not come back as an installed dictionary in place of the deleted one.
+        assertTrue(dao.observeReady().first().isEmpty())
+    }
+
+    @Test
     fun aFailedUpdateKeepsTheInstalledVersion() = runTest {
         val old = importer.import(writeZip(temp.root, sampleDictionary(), "old.zip"))
         val broken = sampleDictionary() + ("term_bank_2.json" to """[["壊","こわ","","",0,["broken"]]]""")
