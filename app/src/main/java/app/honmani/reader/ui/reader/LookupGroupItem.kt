@@ -12,7 +12,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.draw.alpha
@@ -365,10 +364,10 @@ private fun LearnButton(saved: Boolean, onLearn: () -> Unit, onRemove: (() -> Un
 }
 
 @Composable
-private fun DetailLink(text: String, clickLabel: String = text, onClick: () -> Unit) {
+private fun DetailLink(text: String, onClick: () -> Unit) {
     Box(
         modifier = Modifier
-            .clickable(onClickLabel = clickLabel, role = Role.Button, onClick = onClick)
+            .clickable(onClickLabel = text, role = Role.Button, onClick = onClick)
             .heightIn(min = 48.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
