@@ -48,4 +48,22 @@ class ReaderOverlaysTest {
         assertNull(restored.bookmarkDraft)
         assertEquals(null, draft.value)
     }
+
+    @Test
+    fun closingTheBookClosesItsOverlaysAndForgetsTheListsPlace() {
+        val overlays = ReaderOverlays(mutableStateOf(BookmarkDraft(characters = 10, total = 100, name = "x"))).apply {
+            readerSettings = true
+            bookmarksShown = true
+            highlightsShown = true
+            listPlace = 480L
+        }
+        overlays.closeBookOverlays()
+
+        assertFalse(overlays.bookmarksShown)
+        assertFalse(overlays.highlightsShown)
+        assertNull(overlays.listPlace)
+        assertNull(overlays.bookmarkDraft)
+        // Not a book's: the reader settings stay.
+        assertTrue(overlays.readerSettings)
+    }
 }

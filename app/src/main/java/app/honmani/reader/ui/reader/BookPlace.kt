@@ -38,5 +38,14 @@ object BookPlace {
     fun bookmarkAt(bookmarks: List<BookmarkEntity>, characters: Long): BookmarkEntity? =
         bookmarks.firstOrNull { it.characters == characters }
 
+    /**
+     * The place of a list in reading order ([sorted] ascending) that a reader at [here] passed
+     * last, which the list starts scrolled to so the places ahead follow it; null if there is none.
+     */
+    fun lastPassed(sorted: List<Long>, here: Long?): Int? {
+        if (here == null) return null
+        return sorted.indexOfLast { it <= here }.takeIf { it >= 0 }
+    }
+
     const val NAME_LENGTH = 20
 }

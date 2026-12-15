@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import java.text.NumberFormat
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -331,16 +332,14 @@ private fun PlaceSlider(place: MenuPlace?, textAt: ((Long) -> String?)?, onJump:
     val label = stringResource(R.string.reader_menu_slider)
     val preview = remember(textAt, characters, place == null) { if (place == null) null else textAt?.invoke(characters) }
     val haptics = rememberHaptics()
+    val placeLabel = if (place == null) label else stringResource(
+        R.string.reader_menu_slider_label,
+        BookPlace.percent(characters, total.toLong()),
+        numbers.format(characters),
+        numbers.format(total),
+    ) + timeLeft(place, total - characters)
     Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-        Text(
-            if (place == null) label else stringResource(
-                R.string.reader_menu_slider_label,
-                BookPlace.percent(characters, total.toLong()),
-                numbers.format(characters),
-                numbers.format(total),
-            ) + timeLeft(place, total - characters),
-            style = MaterialTheme.typography.bodyMedium,
-        )
+        Text(placeLabel, style = MaterialTheme.typography.bodyMedium)
         // Always one line high, so the menu doesn't move when the book's text arrives.
         Text(
             preview.orEmpty(),
@@ -367,7 +366,11 @@ private fun PlaceSlider(place: MenuPlace?, textAt: ((Long) -> String?)?, onJump:
             enabled = place != null && total > 0,
             // No dot at the end of the track.
             track = { state -> SliderDefaults.Track(sliderState = state, enabled = place != null && total > 0, drawStopIndicator = null) },
-            modifier = Modifier.semantics { contentDescription = label },
+            // TalkBack says where the slider is and the text there, as the lines above show it.
+            modifier = Modifier.semantics {
+                contentDescription = label
+                if (place != null) stateDescription = listOfNotNull(placeLabel, preview).joinToString("\n")
+            },
         )
     }
 }

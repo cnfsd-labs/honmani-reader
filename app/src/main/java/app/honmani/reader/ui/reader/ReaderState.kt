@@ -51,6 +51,9 @@ internal class ReaderOverlays(bookmarkDraft: MutableState<BookmarkDraft?>) {
      */
     var openAt by mutableStateOf<Pair<Long, Long>?>(null)
 
+    /** The reading position (ttu's characters) when the menu opened the bookmark or highlight list, which starts scrolled there. */
+    var listPlace by mutableStateOf<Long?>(null)
+
     /** The open book's highlight list (reader menu). */
     var highlightsShown by mutableStateOf(false)
     var pronunciationsShown by mutableStateOf(false)
@@ -76,6 +79,7 @@ internal class ReaderOverlays(bookmarkDraft: MutableState<BookmarkDraft?>) {
         searchShown = false
         bookmarksShown = false
         bookmarkDraft = null
+        listPlace = null
         highlightsShown = false
         pronunciationsShown = false
         audiobookStep = null
