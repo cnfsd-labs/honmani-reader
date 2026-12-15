@@ -909,10 +909,11 @@ test.describe('rotation keeps the reading position', () => {
   }
 });
 
-// keep-position.js, viewport-log.js and book-end.js look at the text once the scroll settles. In
-// continuous mode they must not walk from the start of the book, and must still find the same
-// character as the walk from the start (the reference below is the earlier implementation).
-test.describe('settle-time walks in continuous mode give the same answers as walking the whole book', () => {
+// keep-position.js, viewport-log.js and book-end.js look at the text once the scroll settles. They
+// must not walk from the start of the book (or, in page mode, of the chapter), and must still
+// find the same character as the walk from the start (the reference below is the earlier
+// implementation).
+test.describe('settle-time walks give the same answers as walking the whole book', () => {
   test.use({ isMobile: true, hasTouch: true, deviceScaleFactor: 4, viewport: { width: 360, height: 736 } });
 
   const sentence = '吾輩は<ruby>猫<rt>ねこ</rt></ruby>である。名前はまだ<ruby>無<rt>な</rt></ruby>い。どこで<ruby>生<rt>うま</rt></ruby>れたかとんと<ruby>見当<rt>けんとう</rt></ruby>がつかぬ。何でも薄暗いじめじめした所でニャーニャー泣いていた事だけは記憶している。';
@@ -994,6 +995,74 @@ test.describe('settle-time walks in continuous mode give the same answers as wal
       }
       // The positions really were different places.
       expect(seen.size).toBeGreaterThan(5);
+    });
+  }
+
+  /**
+   * The same comparison for the walk that starts in the middle of the screen (any mode), with how
+   * many text nodes each looked at (getClientRects calls): the page's own walk must not grow with
+   * the pages before it.
+   */
+  const compareInPage = (referenceSource) => {
+    const reference = new Function(`return (${referenceSource})`)();
+    const root = document.querySelector('.book-content');
+    const T = window.honmaniText;
+    const own = Range.prototype.getClientRects;
+    let calls = 0;
+    Range.prototype.getClientRects = function () {
+      calls++;
+      return own.call(this);
+    };
+    const counted = (find) => {
+      calls = 0;
+      const found = find();
+      return { found, calls };
+    };
+    try {
+      const expected = counted(reference);
+      const inPage = counted(() => T.firstCharInPage(root, 'rt, rp'));
+      const used = counted(() => T.firstCharOnScreen(root, 'rt, rp', false));
+      const same = (a) => !!a && !!expected.found && a.node === expected.found.node && a.offset === expected.found.offset;
+      return {
+        expected: expected.found && expected.found.node.data.slice(expected.found.offset, expected.found.offset + 8),
+        // Undefined: the fast path could not tell, and the walk decided.
+        inPageSame: inPage.found === undefined || same(inPage.found),
+        inPageUsed: inPage.found !== undefined,
+        usedSame: same(used.found),
+        referenceCalls: expected.calls,
+        usedCalls: used.calls,
+      };
+    } finally {
+      Range.prototype.getClientRects = own;
+    }
+  };
+
+  for (const writingMode of ['horizontal-tb', 'vertical-rl']) {
+    test(`first character on screen in page mode, ${writingMode}`, async ({ page }) => {
+      await setUp(page, { ...userFont, writingMode, viewMode: 'paginated' });
+      await importAndOpen(page, longEpub, '走査の本');
+      const seen = new Set();
+      let deep = null;
+      for (let turn = 0; turn <= 60; turn++) {
+        if (turn > 0) {
+          // ttu turns pages on ArrowDown in both writing modes (as keep-position.js does).
+          await page.keyboard.press('ArrowDown');
+          await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+        }
+        if (![0, 1, 2, 3, 7, 15, 30, 45, 60].includes(turn)) continue;
+        const result = await page.evaluate(compareInPage, reference.toString());
+        expect(result, `after ${turn} turns`).toMatchObject({ inPageSame: true, usedSame: true });
+        seen.add(result.expected);
+        if (turn >= 30) {
+          expect(result.inPageUsed, `after ${turn} turns`).toBe(true);
+          deep = result;
+        }
+      }
+      expect(seen.size).toBeGreaterThan(5);
+      // Far into the chapter the walk from its start looks at hundreds of text nodes; the page's
+      // own walk at a few dozen.
+      expect(deep.referenceCalls).toBeGreaterThan(500);
+      expect(deep.usedCalls).toBeLessThan(deep.referenceCalls / 5);
     });
   }
 

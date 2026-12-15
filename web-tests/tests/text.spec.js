@@ -28,7 +28,7 @@ test('text.js shares the helpers on one object and loads only once', async ({ pa
   });
   expect(result.names).toEqual(
     ['CLOSING_QUOTES', 'DEFAULT_SENTENCE_ENDS', 'SKIPPED_SELECTOR', 'blockAncestor', 'bookId', 'firstCharNearStart',
-      'firstCharOnScreen', 'firstCharWalk', 'isBlock', 'isGaiji', 'isSentenceEnd', 'isSkipped', 'onScreen',
+      'firstCharInPage', 'firstCharOnScreen', 'firstCharWalk', 'isBlock', 'isGaiji', 'isSentenceEnd', 'isSkipped', 'onScreen',
       'sentenceBounds', 'sentenceSpans', 'textData', 'toFraction'].sort(),
   );
   expect(result.skipsRt).toBe(true);
