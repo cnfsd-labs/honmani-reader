@@ -105,7 +105,13 @@ data class WordsUiState(
     val bookWords: Set<Long>? = null,
     /** Ids of the books with at least one lookup, the ones the book filter offers. */
     val lookedUpBooks: Set<Long> = emptySet(),
-)
+    /** The words picked for a bulk action (a long press starts picking); empty when nothing is picked. */
+    val selected: Set<Long> = emptySet(),
+    /** The order the reader chose for each list; a list not in it uses [WordSort.default]. */
+    val sorts: Map<WordFilter, WordSort> = emptyMap(),
+) {
+    fun sortOf(filter: WordFilter): WordSort = sorts[filter] ?: WordSort.default(filter)
+}
 
 /** A book the Words lists are narrowed to. */
 data class WordsBook(val id: Long, val title: String)
@@ -144,15 +150,23 @@ sealed interface AnkiOutcome {
 
 /** A change the user can undo from a snackbar. */
 sealed interface WordChange {
-    val expression: String
+    data class Learned(val id: Long, val expression: String) : WordChange
 
-    data class Learned(val id: Long, override val expression: String) : WordChange
-
-    data class Ignored(val id: Long, override val expression: String) : WordChange
+    data class Ignored(val id: Long, val expression: String) : WordChange
 
     data class Deleted(val deleted: DeletedWord) : WordChange {
-        override val expression: String get() = deleted.word.expression
+        val expression: String get() = deleted.word.expression
     }
+
+    /** The words of a selection moved to Known. */
+    data class LearnedMany(val ids: List<Long>) : WordChange
+
+    /** The words of a selection moved back to Learning. */
+    data class LearningMany(val ids: List<Long>) : WordChange
+
+    data class IgnoredMany(val ids: List<Long>) : WordChange
+
+    data class DeletedMany(val deleted: List<DeletedWord>) : WordChange
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -206,6 +220,8 @@ class WordsViewModel(
     private val expanded = MutableStateFlow<Long?>(null)
     private val query = MutableStateFlow("")
     private val book = MutableStateFlow<WordsBook?>(null)
+    private val selection = MutableStateFlow<Set<Long>>(emptySet())
+    private val sorts = MutableStateFlow<Map<WordFilter, WordSort>>(emptyMap())
     /** The chosen book with its words, together so a new choice never shows the old book's words. */
     private val bookWords: Flow<Pair<WordsBook?, Set<Long>?>> = combine(book, libraryBookIds) { chosen, ids ->
         // A book removed from the library drops out of the filter (its chip would stay with no way back).
@@ -306,6 +322,8 @@ class WordsViewModel(
             .combine(query) { state, query -> state.copy(query = query) }
             .combine(bookWords) { state, (book, words) -> state.copy(book = book, bookWords = words) }
             .combine(repository.lookedUpBookIds.onStart { emit(emptySet()) }) { state, books -> state.copy(lookedUpBooks = books) }
+            .combine(selection) { state, selected -> state.copy(selected = selected) }
+            .combine(sorts) { state, sorts -> state.copy(sorts = sorts) }
             .combine(grammarWords) { state, grammar ->
                 state.copy(notInAnki = state.learning.orEmpty().count { it.ankiNoteId == null && it.id !in grammar })
             }
@@ -313,18 +331,76 @@ class WordsViewModel(
 
     fun setQuery(value: String) {
         query.value = value
+        // What is picked must stay what the list shows: a bulk action never reaches a word out of sight.
+        selection.value = emptySet()
     }
 
     /** Shows only the words looked up in [value]; null shows all. */
     fun setBook(value: WordsBook?) {
         book.value = value
+        selection.value = emptySet()
     }
 
     fun setFilter(value: WordFilter) {
         if (filter.value == value) return
         filter.value = value
         expanded.value = null
+        selection.value = emptySet()
         closeReadWord()
+    }
+
+    /** Orders the list [filter] by [sort]. */
+    fun setSort(filter: WordFilter, sort: WordSort) {
+        sorts.update { it + (filter to sort) }
+    }
+
+    /** Picks or unpicks a word for a bulk action; a picked word's details close. */
+    fun toggleSelected(id: Long) {
+        expanded.value = null
+        closeReadWord()
+        selection.update { if (id in it) it - id else it + id }
+    }
+
+    /** Picks exactly [ids]. */
+    fun selectAll(ids: Collection<Long>) {
+        selection.value = ids.toSet()
+    }
+
+    fun clearSelection() {
+        selection.value = emptySet()
+    }
+
+    /** Moves the picked words [ids] to Known. */
+    fun markLearnedMany(ids: Collection<Long>) = bulk(ids) { list ->
+        list.forEach { repository.markLearned(it) }
+        _sounds.tryEmit(UiSound.CONFIRM)
+        WordChange.LearnedMany(list)
+    }
+
+    /** Moves the picked words [ids] back to Learning. */
+    fun markLearningMany(ids: Collection<Long>) = bulk(ids) { list ->
+        list.forEach { repository.markLearning(it) }
+        WordChange.LearningMany(list)
+    }
+
+    fun ignoreMany(ids: Collection<Long>) = bulk(ids) { list ->
+        list.forEach { repository.setIgnored(it, true) }
+        WordChange.IgnoredMany(list)
+    }
+
+    fun deleteMany(ids: Collection<Long>) = bulk(ids) { list ->
+        val removed = list.mapNotNull { repository.delete(it) }
+        if (removed.isEmpty()) null else WordChange.DeletedMany(removed)
+    }
+
+    /** Ends the picking, runs [action] on [ids] and offers the change it returns (null: nothing) to undo. */
+    private fun bulk(ids: Collection<Long>, action: suspend (List<Long>) -> WordChange?) {
+        val list = ids.distinct()
+        selection.value = emptySet()
+        if (list.isEmpty()) return
+        viewModelScope.launch {
+            action(list)?.let { _changes.send(it) }
+        }
     }
 
     /** Shows or hides the details of a word. */
@@ -570,6 +646,10 @@ class WordsViewModel(
                 is WordChange.Learned -> repository.markLearning(change.id)
                 is WordChange.Ignored -> repository.setIgnored(change.id, false)
                 is WordChange.Deleted -> repository.restore(change.deleted)
+                is WordChange.LearnedMany -> change.ids.forEach { repository.markLearning(it) }
+                is WordChange.LearningMany -> change.ids.forEach { repository.markLearned(it) }
+                is WordChange.IgnoredMany -> change.ids.forEach { repository.setIgnored(it, false) }
+                is WordChange.DeletedMany -> change.deleted.forEach { repository.restore(it) }
             }
         }
     }

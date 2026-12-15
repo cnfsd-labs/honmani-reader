@@ -1,8 +1,10 @@
 package app.honmani.reader.ui.words
 
 import android.text.format.DateUtils
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,6 +38,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
@@ -152,10 +155,11 @@ private fun WordProgressBar(progress: Float) {
 
 /**
  * One saved word. Collapsed: the word, its reading and one line of the first meaning, with a star
- * if starred and a dot if due for review. A tap opens the rest (sentences, when and where it was
- * looked up, progress) and the row of actions.
+ * if starred and a dot if due for review, and a line of how often, when and where it was looked
+ * up. A tap opens the rest (sentences, progress) and the row of actions. While words are being
+ * picked ([selecting]) a tap picks or unpicks instead, and a long press starts picking.
  */
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 internal fun WordRow(
     word: WordEntity,
@@ -181,22 +185,55 @@ internal fun WordRow(
     onIgnore: () -> Unit = {},
     /** Opens the book of the word's latest sentence; null when that book is not in the library. */
     onOpenBook: (() -> Unit)? = null,
+    /** Words are being picked for a bulk action: the row shows whether it is [selected]. */
+    selecting: Boolean = false,
+    selected: Boolean = false,
+    onLongPress: () -> Unit = {},
 ) {
     val highlight = MaterialTheme.colorScheme.primary
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    val state = stringResource(if (expanded) R.string.lookup_examples_expanded else R.string.lookup_examples_collapsed)
+    val state = when {
+        selecting -> stringResource(if (selected) R.string.word_selected else R.string.word_not_selected)
+        else -> stringResource(if (expanded) R.string.lookup_examples_expanded else R.string.lookup_examples_collapsed)
+    }
     val eInk = LocalEInk.current
-    Column(modifier = Modifier.fillMaxWidth()) {
+    val haptics = rememberHaptics()
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (selected) Modifier.background(MaterialTheme.colorScheme.secondaryContainer) else Modifier),
+    ) {
         // Only the word header + gloss toggle expansion; expanded sentences (with per-sentence Anki
         // buttons) and bottom actions sit outside so missing an icon never folds the row.
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(role = Role.Button, onClick = onToggleExpanded)
-                .semantics { stateDescription = state }
+                .combinedClickable(
+                    role = Role.Button,
+                    onClickLabel = if (selecting) stringResource(R.string.library_select_toggle) else null,
+                    onClick = onToggleExpanded,
+                    onLongClickLabel = stringResource(if (selecting) R.string.library_select_toggle else R.string.words_select_start),
+                    onLongClick = {
+                        haptics.perform(Haptic.LongPress)
+                        onLongPress()
+                    },
+                )
+                .semantics {
+                    stateDescription = state
+                    if (selecting) this.selected = selected
+                }
                 .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = if (expanded) 4.dp else 8.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                // Colour alone is too faint on E-ink and for some eyes: a tick marks a picked word.
+                if (selected) {
+                    Icon(
+                        Icons.Filled.Check,
+                        contentDescription = null,
+                        tint = highlight,
+                        modifier = Modifier.padding(end = 8.dp).size(20.dp),
+                    )
+                }
                 // The reading follows the word on its baseline, or moves below it when both don't fit.
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -244,6 +281,18 @@ internal fun WordRow(
                     style = MaterialTheme.typography.bodyMedium.ja(),
                     maxLines = if (expanded) Int.MAX_VALUE else 1,
                     overflow = TextOverflow.Ellipsis,
+                )
+            }
+            // How often, when and where it was met, without opening the row; the sentences below name the books.
+            val meta = details(word, now, withBook = !(expanded && lookups.isNotEmpty()))
+            if (meta.isNotEmpty()) {
+                Text(
+                    text = meta,
+                    style = MaterialTheme.typography.labelSmall.ja(),
+                    color = muted,
+                    maxLines = if (expanded) Int.MAX_VALUE else 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 2.dp),
                 )
             }
             if (steps != null || memory != null) WordProgressBar(WordProgress.shown(steps ?: 0, memory))
@@ -296,13 +345,6 @@ internal fun WordRow(
                         maxLines = Int.MAX_VALUE,
                     )
                 }
-                Text(
-                    // The sentences above name their books already.
-                    text = details(word, now, withBook = lookups.isEmpty()),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = muted,
-                    modifier = Modifier.padding(top = 6.dp),
-                )
             }
             if (onOpenBook != null) {
                 TextButton(
@@ -346,7 +388,6 @@ internal fun WordRow(
                         )
                     }
                 } else {
-                    val haptics = rememberHaptics()
                     IconButton(
                         onClick = {
                             haptics.perform(Haptic.Confirm)
