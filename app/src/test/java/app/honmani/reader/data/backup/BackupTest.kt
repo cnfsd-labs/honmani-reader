@@ -74,6 +74,8 @@ class BackupTest {
     private companion object {
         /** When the book was last opened on the old phone: its position was read after that. */
         const val LAST_OPENED = 1_700_000_000_000L
+
+        val WITH_DEFAULTS = kotlinx.serialization.json.Json { encodeDefaults = true }
     }
 
     /** [preferences] whose edits throw, as a full or damaged phone does. */
@@ -1194,7 +1196,7 @@ class BackupTest {
         old.addBook("hash-a")
         val file = throughFile(old.backup.export(readerSettings = null))
         // Written as an app before folders did: no "folders", no "folder" in a book.
-        val json = kotlinx.serialization.json.Json { encodeDefaults = true }.encodeToString(BackupFile.serializer(), file)
+        val json = WITH_DEFAULTS.encodeToString(BackupFile.serializer(), file)
             .replace(Regex(""","folders":\[[^\]]*]"""), "")
             .replace(Regex(""","folder":null"""), "")
             .replace(Regex(""","folderTimes":\{}"""), "")

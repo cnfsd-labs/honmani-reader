@@ -83,11 +83,5 @@ object FontCatalog {
 
     fun byFamily(family: String?): CatalogFont? = fonts.firstOrNull { it.family == family }
 
-    /** Font families ttu declares itself (its `reservedFontNames`); catalog families must differ. */
-    val TTU_FONT_FAMILIES = setOf(
-        "KZ UDGothic", "KZ UDMincho", "Genei Koburi Mincho v5", "Klee One", "Klee One SemiBold",
-        "Noto Sans JP", "Noto Serif JP", "Shippori Mincho", "Serif", "Sans-Serif",
-    )
-
     fun byFileName(name: String): CatalogFont? = fonts.firstOrNull { it.fileName == name }
 }

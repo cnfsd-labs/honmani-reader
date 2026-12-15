@@ -75,7 +75,8 @@ private sealed interface Outcome {
 /** Stops the whole run with [result]. */
 private class Halt(val result: MakerResult) : RuntimeException(null, null, false, false)
 
-private fun usd(value: Double) = "$" + String.format(Locale.ROOT, "%.2f", value)
+/** [value] US dollars as "$1.23". */
+internal fun usd(value: Double) = "$" + String.format(Locale.ROOT, "%.2f", value)
 
 /**
  * Makes an audiobook from a [FrozenPlan] with a [SentenceVoice]: one request per sentence, up to

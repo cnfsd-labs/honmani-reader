@@ -272,4 +272,8 @@ class AutoBackupTest {
         assertFalse(auto.largeFile.parentFile == dir)
         assertFalse(AutoBackup.LARGE_DIRECTORY.startsWith(AutoBackup.DIRECTORY + "/"))
     }
+
+    /** [AutoBackup.save] as a yes or no: whether a new backup went into the file. */
+    private suspend fun AutoBackup.saveIfChanged(force: Boolean = false, make: suspend () -> BackupFile): Boolean =
+        save(force, make) == AutoBackup.Outcome.Saved
 }

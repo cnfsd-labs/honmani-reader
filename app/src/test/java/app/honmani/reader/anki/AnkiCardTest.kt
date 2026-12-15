@@ -1,6 +1,5 @@
 package app.honmani.reader.anki
 
-import app.honmani.reader.lookup.Furigana
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

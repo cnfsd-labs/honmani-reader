@@ -24,7 +24,8 @@ class CrashLog(private val context: Context, private val file: File = File(conte
     fun install() {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
-            runCatching { record(thread.name, error) }
+            // Failing to write the log (a full disk) must not hide the crash itself.
+            runCatching { record(thread.name, error) }.getOrNull()
             previous?.uncaughtException(thread, error)
         }
     }

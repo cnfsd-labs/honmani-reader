@@ -96,10 +96,6 @@ class AutoBackup(
     /** Reads the backup to offer; throws [BackupFormatException] or an IOException if it can't. */
     suspend fun read(): BackupFile = withContext(Dispatchers.IO) { file.inputStream().buffered().use(BackupCodec::read) }
 
-    /** [save] as a yes or no: whether a new backup went into [file]. */
-    suspend fun saveIfChanged(force: Boolean = false, make: suspend () -> BackupFile): Boolean =
-        save(force, make) == Outcome.Saved
-
     /**
      * Writes a new backup with [make] if its content differs from the last one's (or [force]),
      * unless an offer waits for an answer. A backup over [MAX_BYTES], which Android's limit for all

@@ -91,10 +91,11 @@ internal fun FolderTarget.replaceFile(folder: String, name: String, tempName: St
         // when the overwrite in place died half way and left a damaged old file.
         runCatching {
             if (!complete || (!overwriting && find(folder, name) != null)) delete(temp)
-        }
+        }.onFailure { e.addSuppressed(it) }
         throw e
     }
-    if (leftover != null && leftover != temp) runCatching { delete(leftover) }
+    // The new file is in place: a leftover that won't go is only clutter, retried on the next write.
+    if (leftover != null && leftover != temp) runCatching { delete(leftover) }.getOrNull()
 }
 
 /** How the copy of the backup in the chosen folder stands. */
@@ -262,7 +263,7 @@ class FolderBackup(
             try {
                 target.open(copy).use { out -> target.read(existing).use { it.copyTo(out) } }
             } catch (e: Exception) {
-                runCatching { target.delete(copy) }
+                runCatching { target.delete(copy) }.onFailure { e.addSuppressed(it) }
                 throw e
             }
             copy

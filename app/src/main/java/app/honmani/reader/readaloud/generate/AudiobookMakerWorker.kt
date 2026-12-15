@@ -26,7 +26,6 @@ import app.honmani.reader.data.dictionary.FailureReason
 import app.honmani.reader.diagnostics.logWarning
 import app.honmani.reader.ui.anki.label
 import java.io.IOException
-import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -224,8 +223,6 @@ class AudiobookMakerWorker(
             (context.applicationContext as HonmaniApplication).container.audiobookEnvironment
 
         private fun notificationId(bookHash: String) = ("audiobook:$bookHash").hashCode() and 0x7FFFFFFE
-
-        private fun usd(value: Double) = "$" + String.format(Locale.ROOT, "%.2f", value)
 
         fun inputData(bookHash: String, voice: String, capUsd: Double): Data =
             workDataOf(KEY_BOOK to bookHash, KEY_VOICE to voice, KEY_CAP to capUsd)

@@ -142,8 +142,8 @@ class CardMappingTest {
         val mapping = FieldMapping(mapOf("Front" to CardSource.WORD, "Kana" to CardSource.READING, "Also front" to CardSource.WORD))
 
         assertEquals(listOf("取り扱う", "とりあつかう", "取り扱う", ""), mapping.fill(names, content, "", ""))
-        assertEquals("Front", mapping.wordField(names))
-        assertNull(FieldMapping(mapOf("Kana" to CardSource.READING)).wordField(names))
+        assertEquals("Front", mapping.fieldFor(CardSource.WORD, names))
+        assertNull(FieldMapping(mapOf("Kana" to CardSource.READING)).fieldFor(CardSource.WORD, names))
     }
 
     @Test

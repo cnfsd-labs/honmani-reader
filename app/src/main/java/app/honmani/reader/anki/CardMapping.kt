@@ -77,9 +77,6 @@ enum class CardSource {
  * has at most one source, a source may fill several fields, and fields left out stay empty.
  */
 data class FieldMapping(val sources: Map<String, CardSource>) {
-    /** The field the word goes into; every card needs one. */
-    fun wordField(fieldNames: List<String>): String? = fieldFor(CardSource.WORD, fieldNames)
-
     /** The first of [fieldNames] that [source] fills. */
     fun fieldFor(source: CardSource, fieldNames: List<String>): String? =
         fieldNames.firstOrNull { sources[it] == source }
