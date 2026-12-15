@@ -1404,7 +1404,26 @@
     <string name="level_title_95">Grand Bibliophile</string>
     <string name="level_title_100">Honmani Legend</string>
     <string name="progress_to_next">%1$s to level %2$d</string>
-    <string name="progress_this_week">Read on %1$d of the last 7 days</string>
+    <plurals name="progress_pace">
+        <item quantity="one">About %1$d day at your recent pace</item>
+        <item quantity="other">About %1$d days at your recent pace</item>
+    </plurals>
+    <string name="progress_level_pace_note">The “about” line is an estimate from your last 14 days of reading.</string>
+    <string name="progress_recap_title">Last 7 days</string>
+    <string name="progress_recap_time">Time read</string>
+    <string name="progress_recap_characters">Characters read</string>
+    <string name="progress_recap_days">Days read</string>
+    <string name="progress_recap_more">%1$s more than the 7 days before</string>
+    <string name="progress_recap_less">%1$s less than the 7 days before</string>
+    <string name="progress_recap_same">Same as the 7 days before</string>
+    <string name="progress_recap_nothing">Nothing read in the last 7 days.</string>
+    <string name="progress_records_title">Personal records</string>
+    <string name="progress_record_streak">Longest streak</string>
+    <string name="progress_record_busiest">Most time in a day</string>
+    <string name="progress_record_characters">Most characters in a day</string>
+    <string name="progress_record_now">Going now</string>
+    <string name="progress_record_today">Today</string>
+    <string name="progress_record_range">%1$s – %2$s</string>
     <string name="progress_reviews_today">Reviews today</string>
     <plurals name="progress_reviews_new">
         <item quantity="one">%1$d new word</item>
@@ -1496,6 +1515,11 @@
     <string name="stats_total">All time</string>
     <string name="stats_with_audio">%1$s of it with audio</string>
     <string name="stats_streak">Streak</string>
+    <plurals name="stats_best_streak">
+        <item quantity="one">Longest: %1$d day</item>
+        <item quantity="other">Longest: %1$d days</item>
+    </plurals>
+    <string name="stats_best_streak_now">Your longest so far</string>
     <string name="stats_keep_streak">Read today to keep your %1$d-day streak</string>
     <string name="stats_yesterday">Nothing read yet today · yesterday %1$s</string>
     <plurals name="stats_days">
@@ -1521,6 +1545,8 @@
         <item quantity="one">%1$s, chart with %2$d value</item>
         <item quantity="other">%1$s, chart with %2$d values</item>
     </plurals>
+    <string name="stats_chart_total">Total %1$s</string>
+    <string name="stats_chart_highest">Highest: %1$s (%2$s)</string>
     <string name="stats_chart_previous">Previous value</string>
     <string name="stats_chart_next">Next value</string>
     <string name="stats_speed_trend_empty">Weeks with at least 10 minutes of reading show here.</string>

@@ -111,7 +111,6 @@ import android.text.format.DateFormat
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlinx.coroutines.launch
 
 /** Sections of the Progress tab. */
@@ -209,6 +208,7 @@ private fun ProgressContent(
         }
         LevelCard(current)
         GoalCard(current.goal)
+        if (current.anyReading && current.recap.any) RecapCard(current.recap)
         SkillSection(current, onOpenBook)
         if (current.reviews.any) ReviewTiles(current.reviews)
         SummaryEntry()
@@ -252,6 +252,7 @@ private fun MilestonesContent(
             .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
         if (current.next.isNotEmpty()) NextMilestones(current.next)
+        RecordsCard(current.records)
         ReadingCalendar(current.calendar, current.today)
         AllMilestones(current.milestones, recentSince = current.today.minusDays(RECENT_DAYS))
     }
@@ -267,11 +268,11 @@ private fun LevelCard(state: ProgressUiState) {
         val how = stringResource(R.string.progress_level_how)
         InfoDialog(
             stringResource(R.string.progress_level_title),
-            if (nextStart == null) {
-                how
-            } else {
-                how + " " + stringResource(R.string.progress_level_next_title, stringResource(LevelTitles.titleFor(nextStart)), nextStart)
-            },
+            listOfNotNull(
+                how,
+                nextStart?.let { stringResource(R.string.progress_level_next_title, stringResource(LevelTitles.titleFor(it)), it) },
+                stringResource(R.string.progress_level_pace_note).takeIf { state.paceDays != null },
+            ).joinToString(" "),
             onDismiss = { explaining = false },
         )
     }
@@ -307,12 +308,14 @@ private fun LevelCard(state: ProgressUiState) {
                     color = if (eInk) onHero else onHero.copy(alpha = 0.8f),
                     textAlign = TextAlign.Center,
                 )
-                Text(
-                    stringResource(R.string.progress_this_week, state.daysThisWeek),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (eInk) onHero else onHero.copy(alpha = 0.8f),
-                    modifier = Modifier.padding(top = 6.dp),
-                )
+                state.paceDays?.let { days ->
+                    Text(
+                        pluralStringResource(R.plurals.progress_pace, days, days),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (eInk) onHero else onHero.copy(alpha = 0.8f),
+                        textAlign = TextAlign.Center,
+                    )
+                }
             }
             Box(Modifier.align(Alignment.TopEnd)) { InfoButton(stringResource(R.string.progress_level_title), onClick = { explaining = true }) }
         }

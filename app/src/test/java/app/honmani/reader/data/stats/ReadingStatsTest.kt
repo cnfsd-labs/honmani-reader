@@ -153,4 +153,31 @@ class ReadingStatsTest {
         // Other periods have no hint.
         assertNull(TodayHint.of(ReadingStats.period(listOf(row(1, 1, 25)), today, StatsPeriod.WEEK)))
     }
+
+    @Test
+    fun theLongestStreakEverIsKept_orTheCurrentOneWhenItIsTheLongest() {
+        // A run of 5 days long ago, then a streak of 2 now.
+        val older = (16L..20L).map { row(1, it, 10, 100) } + listOf(row(1, 0, 10, 100), row(1, 1, 10, 100))
+        val summary = ReadingStats.period(older, today, StatsPeriod.TODAY)
+        assertEquals(2, summary.streak)
+        assertEquals(5, summary.bestStreak)
+
+        // In the usual rows the streak of 3 is the longest.
+        val usual = ReadingStats.period(rows, today, StatsPeriod.ALL)
+        assertEquals(3, usual.streak)
+        assertEquals(3, usual.bestStreak)
+        assertEquals(0, ReadingStats.period(emptyList(), today, StatsPeriod.TODAY).bestStreak)
+    }
+
+    @Test
+    fun theStreakNote_namesTheLongestOrCallsARecord() {
+        assertEquals(StreakNote.Longest(12), StreakNote.of(streak = 4, best = 12))
+        assertEquals(StreakNote.Longest(2), StreakNote.of(streak = 0, best = 2))
+        assertEquals(StreakNote.OnRecord, StreakNote.of(streak = 3, best = 3))
+        assertEquals(StreakNote.OnRecord, StreakNote.of(streak = 9, best = 9))
+        // A streak of 1 or 2 days is the longest too easily to say so.
+        assertNull(StreakNote.of(streak = 2, best = 2))
+        assertNull(StreakNote.of(streak = 1, best = 1))
+        assertNull(StreakNote.of(streak = 0, best = 0))
+    }
 }
