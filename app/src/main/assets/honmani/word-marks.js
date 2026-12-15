@@ -127,6 +127,8 @@
   const pieceIds = new Map();
   let root = null;
   let observer = null;
+  /** Ids of the paragraphs near the screen (within AHEAD), as the observer last reported them. */
+  const near = new Set();
   let mutations = null;
   /** Blocks to ask about, and the pieces of the one being sent. */
   let queue = new Set();
@@ -159,8 +161,14 @@
   // The style element this script created, by reference: a book may carry the same id.
   let styleElement = null;
 
-  /** The marks' tints; `fade` (0 to 1): how far the fresh marks have faded in. */
-  function writeStyle(fade) {
+  /** Whether the page was dark when last measured (darkPage). */
+  let dark = false;
+
+  /**
+   * The marks' tints; `fade` (0 to 1): how far the fresh marks have faded in. The frames of a
+   * fade pass `measure` false: the page's darkness is not looked up again at each of them.
+   */
+  function writeStyle(fade, measure = true) {
     if (rgb === null) return;
     let style = styleElement;
     if (!style || !style.isConnected) {
@@ -174,7 +182,7 @@
     }
     const alpha = Math.min(1, Math.max(0, fade));
     // Faint tints vanish on a dark page at low screen brightness (AMOLED), so dark pages get more.
-    const dark = darkPage();
+    if (measure) dark = darkPage();
     const learning = dark ? 0.45 : 0.28;
     const fresh = dark ? 0.45 : 0.2;
     const tints = (names, share) =>
@@ -189,7 +197,7 @@
     const dueRgb = nearAmber(rgb) ? '60, 140, 230' : '230, 140, 40';
     const due = (name, share) =>
       `::highlight(${name}) { background-color: rgba(${dueRgb}, ${(learning * share).toFixed(3)}); }\n`;
-    style.textContent =
+    const css =
       tints(NAMES, 1) +
       tints(FRESH_NAMES, alpha) +
       sentences(NAMES[SENTENCE], 1) +
@@ -197,6 +205,9 @@
       `::highlight(${NAMES[KNOWN]}) { color: transparent; }\n` +
       due(NAMES[DUE], 1) +
       due(FRESH_NAMES[DUE], alpha);
+    // Every answer sets the colour again: the same style written again would still make the
+    // browser restyle the whole book.
+    if (style.textContent !== css) style.textContent = css;
   }
 
   /** Whether the colour "r, g, b" is a colour (not a grey) whose hue lies within 45° of amber's (31°). */
@@ -259,7 +270,7 @@
         settle();
         return;
       }
-      writeStyle(fade);
+      writeStyle(fade, false);
       fadeFrame = requestAnimationFrame(step);
     };
     fadeFrame = requestAnimationFrame(step);
@@ -294,6 +305,7 @@
       observer.unobserve(element);
       elements.delete(id);
       ids.delete(element);
+      near.delete(id);
       blocks.delete(id);
       queue.delete(id);
       pieces = pieces.filter((piece) => piece.block !== id);
@@ -551,6 +563,10 @@
       }
       const before = shown.get(id) || new Map();
       const now = new Map();
+      // Only marks on screen fade in; nobody sees the others arrive (the pages before and after
+      // the one on screen, paragraphs above or below it), and each frame of a fade restyles the
+      // page.
+      const arriving = blockOnScreen(id) ? fresh : highlights;
       // The marks of the paragraph's other pieces stay as they are.
       const within = (mark) => mark.start >= piece.start && mark.start < end;
       for (const [key, mark] of before) {
@@ -572,13 +588,13 @@
         if (kind === SENTENCE) {
           // The furigana over the sentence is tinted with it, or the tint would have holes.
           ranges = ranges.concat(furiganaRanges(ranges));
-          for (const range of ranges) fresh[kind].add(range);
+          for (const range of ranges) arriving[kind].add(range);
         } else if (kind === KNOWN) {
           // The furigana goes at once: a reading that fades out would show for a moment.
           ranges = furiganaRanges(ranges);
           for (const range of ranges) highlights[kind].add(range);
         } else {
-          for (const range of ranges) fresh[kind].add(range);
+          for (const range of ranges) arriving[kind].add(range);
         }
         now.set(key, { kind, start, ranges });
       }
@@ -605,6 +621,12 @@
     }
   }
 
+  /** Whether any of paragraph `id`'s box is on screen. */
+  function blockOnScreen(id) {
+    const element = elements.get(id);
+    return !!element && window.honmaniText.onScreen(element.getBoundingClientRect());
+  }
+
   /** Clears every mark (another book, marks turned off). */
   function clear() {
     reset();
@@ -625,11 +647,10 @@
     queue.clear();
     pieces = [];
     if (!observer) return;
-    // Observing again reports what is near the screen now.
-    for (const element of elements.values()) {
-      observer.unobserve(element);
-      observer.observe(element);
-    }
+    // The observer keeps telling which paragraphs are near the screen: those are asked about
+    // again. (Observing every paragraph again made the browser report each one, the whole book
+    // in continuous mode, at every lookup.)
+    for (const id of near) ask(id);
   }
 
   function stop() {
@@ -640,6 +661,7 @@
     root = null;
     blocks.clear();
     elements.clear();
+    near.clear();
     pieceIds.clear();
     clear();
   }
@@ -661,7 +683,13 @@
       (entries) => {
         for (const entry of entries) {
           const id = ids.get(entry.target);
-          if (entry.isIntersecting && id !== undefined) ask(id);
+          if (id === undefined) continue;
+          if (entry.isIntersecting) {
+            near.add(id);
+            ask(id);
+          } else {
+            near.delete(id);
+          }
         }
       },
       // In page mode the book box clips the rest of the chapter: the margin only reaches past
