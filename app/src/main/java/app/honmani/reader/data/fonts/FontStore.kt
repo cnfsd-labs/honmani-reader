@@ -80,12 +80,10 @@ class FontStore(
                     if (!part.renameTo(file(font))) throw IOException("Could not save the font")
                 }
                 set(font, FontState.Installed)
-            } catch (e: CancellationException) {
-                // A cancelled download (the font was deleted meanwhile) is not a failure.
-                withContext(NonCancellable + io) { part.delete() }
-                throw e
             } catch (e: Exception) {
                 withContext(NonCancellable + io) { part.delete() }
+                // A cancelled download (the font was deleted meanwhile) is not a failure.
+                if (e is CancellationException) throw e
                 if (isActive) set(font, FontState.Failed(FailureReason.of(e)))
             } finally {
                 // Only this download's own entry: a newer download may have replaced it.
