@@ -46,6 +46,9 @@ public: never copy those notes, personal details or discussions into it.
   workflow (tag `release/<version>`: version name from the tag, version code = run number × 10 + attempt); other builds stay unsigned or debug-signed.
 - **Versions:** AGP 9.5 with built-in Kotlin (no `org.jetbrains.kotlin.android`), Gradle 9.9, Kotlin
   2.5, KSP 2.3 (move together), compileSdk 37.2 (Compose 1.13 needs 37.1+), targetSdk 36 (raise deliberately).
+- **Settings index:** `ui/settings/SettingsIndex.kt` is the one list behind the Settings pages and their search:
+  a new setting needs a `SettingsEntry` (title, details, search words), a new block a `SettingsRow`
+  (`SettingsIndexTest` fails otherwise).
 - **Reader settings:** ttu's localStorage is the only store (Honmani's own as `honmani*` keys); theme
   follows the system until the reader picks one (`honmaniAutoTheme`).
 - **Motion and sounds.** Animations use the springs in `ui/theme/Motion.kt` and run only when
