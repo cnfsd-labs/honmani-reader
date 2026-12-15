@@ -2,6 +2,8 @@ package app.honmani.reader.data.words
 
 import androidx.room.withTransaction
 import app.honmani.reader.data.HonmaniDatabase
+import app.honmani.reader.data.review.ReadDayEntity
+import app.honmani.reader.data.review.ReviewCardEntity
 import app.honmani.reader.lookup.FuriganaOverride
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -31,7 +33,16 @@ data class LookedUpWord(
 
 data class WordCounts(val learning: Int = 0, val starred: Int = 0, val learned: Int = 0, val forAnki: Int = 0)
 
-class DeletedWord(val word: WordEntity, val lookups: List<WordLookupEntity>)
+/**
+ * A word removed by [WordRepository.delete], with what went with it: its kept lookups, its review
+ * card ([card], null if it had none) and the days it was read ([reads]), so an undo loses nothing.
+ */
+class DeletedWord(
+    val word: WordEntity,
+    val lookups: List<WordLookupEntity>,
+    val card: ReviewCardEntity? = null,
+    val reads: List<ReadDayEntity> = emptyList(),
+)
 
 /**
  * What one [WordRepository.record] changed, to take back with [WordRepository.undo]: the word as it
@@ -360,19 +371,30 @@ class WordRepository(
         dao.find(expression, reading)?.let { dao.markLearning(it.id) }
     }
 
-    /** Deletes a word with its lookups and returns them, for [restore]; null if it is gone. */
+    /**
+     * Deletes a word with its lookups, review card and read days (they go with the word) and
+     * returns them, for [restore]; null if it is gone.
+     */
     suspend fun delete(id: Long): DeletedWord? = database.withTransaction {
         val word = dao.find(id) ?: return@withTransaction null
         val lookups = dao.allLookups(id)
+        val card = database.reviewDao().find(id)
+        val reads = dao.readDays(id)
         dao.delete(id)
-        DeletedWord(word, lookups)
+        DeletedWord(word, lookups, card, reads)
     }
 
-    /** Puts back a word removed by [delete] (undo), unless it has been looked up again since; true if restored. */
+    /**
+     * Puts back a word removed by [delete] (undo) with its lookups, review card and read days,
+     * unless it has been looked up again since; true if restored.
+     */
     suspend fun restore(deleted: DeletedWord): Boolean = database.withTransaction {
         if (dao.find(deleted.word.expression, deleted.word.reading) != null) return@withTransaction false
         dao.insert(deleted.word)
         dao.insertLookups(deleted.lookups)
+        // The card's marker goes with it, so a sync merge doesn't delete the card again.
+        deleted.card?.let { database.reviewDao().restoreBefore(it) }
+        if (deleted.reads.isNotEmpty()) dao.insertReadDays(deleted.reads)
         true
     }
 

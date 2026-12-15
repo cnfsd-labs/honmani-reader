@@ -333,6 +333,41 @@ class WordRepositoryTest {
     }
 
     @Test
+    fun undoingADeleteBringsBackTheReviewCardAndReadDays() = runTest {
+        repository.record(lookup("猫"))
+        val cat = learning().single()
+        val reviewDao = database.reviewDao()
+        val card = app.honmani.reader.data.review.ReviewCardEntity(
+            wordId = cat.id,
+            state = app.honmani.reader.data.review.ReviewState.REVIEW,
+            due = now + 86_400_000L,
+            stability = 12.5,
+            difficulty = 4.0,
+            reps = 3,
+            passedReviews = 2,
+            addedAt = now,
+        )
+        reviewDao.upsert(card)
+        reviewDao.insertReadDay(app.honmani.reader.data.review.ReadDayEntity(cat.id, day = 20_000, count = 3))
+
+        val deleted = repository.delete(cat.id)!!
+        // The card and read days went with the word (foreign keys), and the card left a marker.
+        assertEquals(null, reviewDao.find(cat.id))
+        assertEquals(0, reviewDao.readsOn(cat.id, 20_000))
+        assertEquals(2, database.tombstoneDao().all().size)
+
+        assertTrue(repository.restore(deleted))
+
+        val restored = reviewDao.find(cat.id)!!
+        assertEquals(12.5, restored.stability, 0.0)
+        assertEquals(3, restored.reps)
+        assertEquals(app.honmani.reader.data.review.ReviewState.REVIEW, restored.state)
+        assertEquals(3, reviewDao.readsOn(cat.id, 20_000))
+        // Neither the word nor its card stays marked as deleted for a sync merge.
+        assertEquals(emptyList<Any>(), database.tombstoneDao().all())
+    }
+
+    @Test
     fun restoringAfterTheWordWasLookedUpAgainKeepsTheNewOne() = runTest {
         repository.record(lookup("猫"))
         val deleted = repository.delete(learning().single().id)!!
