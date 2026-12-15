@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
@@ -64,7 +65,13 @@ fun HighlightsSheet(
     onDismiss: () -> Unit,
     /** Back (not a tap outside): returns to the reader menu; null closes like a tap outside. */
     onBack: (() -> Unit)? = null,
+    /** The reading position: the list starts scrolled to the highlight last passed. */
+    here: Long? = null,
 ) {
+    // Item 0 is "Share all", which stays in view when the reader has passed no highlight yet.
+    val listState = rememberLazyListState(
+        initialFirstVisibleItemIndex = BookPlace.lastPassed(highlights.map { it.start }, here)?.plus(1) ?: 0,
+    )
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val goThere = stringResource(R.string.bookmark_go_there)
@@ -81,7 +88,7 @@ fun HighlightsSheet(
                     modifier = Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 64.dp),
                 )
             } else {
-                LazyColumn(contentPadding = PaddingValues(bottom = 48.dp), overscrollEffect = null) {
+                LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 48.dp), overscrollEffect = null) {
                     item(key = "share-all") {
                         Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.End) {
                             TextButton(onClick = { onShare(highlights) }) {

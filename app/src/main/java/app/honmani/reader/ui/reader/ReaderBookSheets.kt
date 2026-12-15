@@ -70,6 +70,7 @@ internal fun ReaderBookSheets(
     if (overlays.bookmarksShown && !atLibrary) {
         BookmarksSheet(
             bookmarks = current.bookmarks,
+            here = overlays.listPlace,
             onOpen = { bookmark ->
                 overlays.bookmarksShown = false
                 val id = current.ttuId
@@ -94,6 +95,7 @@ internal fun ReaderBookSheets(
         val shareTitle = stringResource(R.string.highlight_share)
         HighlightsSheet(
             highlights = current.highlights,
+            here = overlays.listPlace,
             onOpen = { highlight ->
                 overlays.highlightsShown = false
                 val id = current.ttuId

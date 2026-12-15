@@ -55,4 +55,16 @@ class BookPlaceTest {
         assertNull(BookPlace.bookmarkAt(bookmarks, 481))
         assertNull(BookPlace.bookmarkAt(emptyList(), 0))
     }
+
+    @Test
+    fun aListStartsAtThePlaceTheReaderPassedLast() {
+        val places = listOf(100L, 500L, 500L, 2_000L)
+        assertEquals(0, BookPlace.lastPassed(places, 100))
+        assertEquals(0, BookPlace.lastPassed(places, 499))
+        assertEquals(2, BookPlace.lastPassed(places, 500))
+        assertEquals(3, BookPlace.lastPassed(places, 90_000))
+        assertNull(BookPlace.lastPassed(places, 99))
+        assertNull(BookPlace.lastPassed(places, null))
+        assertNull(BookPlace.lastPassed(emptyList(), 10))
+    }
 }

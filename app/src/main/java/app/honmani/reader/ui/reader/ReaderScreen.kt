@@ -891,11 +891,13 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
                 onBookmarks = {
                     viewModel.closeMenu()
                     overlays.openedFromMenu = true
+                    overlays.listPlace = place?.characters
                     overlays.bookmarksShown = true
                 },
                 onHighlights = {
                     viewModel.closeMenu()
                     overlays.openedFromMenu = true
+                    overlays.listPlace = place?.characters
                     overlays.highlightsShown = true
                 },
                 onContents = {
