@@ -242,7 +242,7 @@ object Difficulty {
                 }
                 counted++
                 occurrences[index].add((offset + token.start).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
-                if ((token.start until token.start + token.length).any { JapaneseText.isKanji(part[it].code) }) kanjiUses[index]++
+                if (hasKanji(part, token.start, token.start + token.length)) kanjiUses[index]++
             }
             var inSentence = false
             for (c in part) {
@@ -303,6 +303,12 @@ object Difficulty {
             variety = variety.toFloat(),
         )
         return Measured(difficulty, words)
+    }
+
+    /** Whether text[from, to) has a kanji (as a UTF-16 unit, as the words are counted). */
+    private fun hasKanji(text: String, from: Int, to: Int): Boolean {
+        for (i in from until to) if (JapaneseText.isKanji(text[i].code)) return true
+        return false
     }
 
     /**

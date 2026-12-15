@@ -42,6 +42,16 @@ class Segmenter(private val lexicon: Lexicon, private val maxCached: Int = MAX_C
 
     internal val cachedPrefixes: Int get() = cache.size
 
+    /**
+     * Whether forms are looked up only when the lexicon has a key that starts as they do ([Lexicon.longestPrefix]);
+     * off only for tests that check it changes no split.
+     */
+    internal var skipsImpossibleForms = true
+
+    /** Lexicon searches so far, for tests. */
+    internal var lexiconSearches = 0L
+        private set
+
     fun segment(text: String, onToken: (Token) -> Unit) {
         var i = 0
         while (i < text.length) {
@@ -68,6 +78,9 @@ class Segmenter(private val lexicon: Lexicon, private val maxCached: Int = MAX_C
             val katakanaEnd = katakanaRunEnd(text, start, to)
             // Inside a katakana word, single katakana are no words of their own.
             val minLength = if (katakanaEnd - start >= 2) 2 else 1
+            val maxLength = minOf(MAX_LENGTH, to - start)
+            // No word here starts with more of the text than this.
+            val reach = if (skipsImpossibleForms) lexicon.longestPrefix(text, start, start + maxLength) else Int.MAX_VALUE
             fun offer(token: Token, cost: Double) {
                 val endOffset = token.start + token.length - from
                 if (best[offset] + cost < best[endOffset]) {
@@ -75,9 +88,9 @@ class Segmenter(private val lexicon: Lexicon, private val maxCached: Int = MAX_C
                     previous[endOffset] = token
                 }
             }
-            for (length in minLength..minOf(MAX_LENGTH, to - start)) {
+            for (length in minLength..maxLength) {
                 if (!canEnd(text, start + length, from, to)) continue
-                val hit = match(text.substring(start, start + length)) ?: continue
+                val hit = match(text.substring(start, start + length), reach) ?: continue
                 offer(Token(start, length, hit.rank, hit.key), hit.cost)
             }
             var unknownEnd = if (katakanaEnd > start) katakanaEnd else start + 1
@@ -108,8 +121,12 @@ class Segmenter(private val lexicon: Lexicon, private val maxCached: Int = MAX_C
         return !first && !last
     }
 
-    /** The cheapest dictionary word [source] can be, with its inflections undone. */
-    private fun match(source: String): Hit? {
+    /**
+     * The cheapest dictionary word [source] can be, with its inflections undone. No key starts with
+     * the first [reach] + 1 letters of [source] ([Lexicon.longestPrefix]), so a form that does
+     * needs no search. The result doesn't depend on [reach], so it is cached without it.
+     */
+    private fun match(source: String, reach: Int): Hit? {
         if (source.length <= CACHED_LENGTH) cache[source]?.let { return it }
         if (source.length <= CACHED_LENGTH && cache.containsKey(source)) return null
         var best: Hit? = null
@@ -124,6 +141,8 @@ class Segmenter(private val lexicon: Lexicon, private val maxCached: Int = MAX_C
                 Deinflector.deinflect(variant)
             }
             for (form in forms) {
+                if (reach < source.length && reach < form.text.length && form.text.regionMatches(0, source, 0, reach + 1)) continue
+                lexiconSearches++
                 val index = lexicon.find(form.text)
                 if (index < 0) continue
                 if (form.conditions != WordClass.ANY && form.conditions and lexicon.classes(index) == 0) continue

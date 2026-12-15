@@ -37,6 +37,43 @@ class Lexicon private constructor(
         return -1
     }
 
+    /**
+     * How long the longest start of text[from, to) is that some key starts with: 0 if no key
+     * starts with text[from]. A key longer than that can't be any text that starts the same way.
+     */
+    fun longestPrefix(text: String, from: Int, to: Int): Int {
+        // The keys in [low, high) are those that start with text[from, from + length).
+        var low = 0
+        var high = size
+        var length = 0
+        while (from + length < to) {
+            val c = text[from + length].code
+            val first = firstFrom(low, high, length, c)
+            val end = firstFrom(first, high, length, c + 1)
+            if (first == end) break
+            low = first
+            high = end
+            length++
+        }
+        return length
+    }
+
+    /**
+     * The first key in [low, high) whose letter at [at] is [c] or later; the keys there share their
+     * first [at] letters, so they are sorted by that letter, a key that ends before it first.
+     */
+    private fun firstFrom(low: Int, high: Int, at: Int, c: Int): Int {
+        var lo = low
+        var hi = high
+        while (lo < hi) {
+            val middle = (lo + hi) ushr 1
+            val start = starts[middle]
+            val letter = if (at < starts[middle + 1] - start) chars[start + at].code else -1
+            if (letter < c) lo = middle + 1 else hi = middle
+        }
+        return lo
+    }
+
     /** [WordClass] flags of the entries with this key (0 for nouns, particles and the like). */
     fun classes(index: Int): Int = classes[index]
 
