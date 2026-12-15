@@ -1,0 +1,10 @@
+Lapp/honmani/reader/*;
+HSPLapp/honmani/reader/*;->**(**)**
+Lapp/honmani/reader/ui/**;
+HSPLapp/honmani/reader/ui/**->**(**)**
+Lapp/honmani/reader/data/settings/**;
+HSPLapp/honmani/reader/data/settings/**->**(**)**
+Lapp/honmani/reader/data/library/**;
+HSPLapp/honmani/reader/data/library/**->**(**)**
+Lapp/honmani/reader/data/HonmaniDatabase*;
+HSPLapp/honmani/reader/data/HonmaniDatabase*;->**(**)**
