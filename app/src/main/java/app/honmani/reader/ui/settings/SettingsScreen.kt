@@ -409,14 +409,16 @@ private fun SettingsRowContent(
         SettingsRow.DAY_START -> DayStartSection()
         SettingsRow.READING_TIME -> ReadingTimeSection()
         SettingsRow.WIDGET -> WidgetRefreshSection()
-        SettingsRow.AUTO_IMPORT -> for (catalog in catalogs) {
-            key(catalog.id) {
-                ListItem(
-                    headlineContent = { Text(catalog.title) },
-                    supportingContent = { Text(stringResource(SettingsEntry.AUTO_IMPORT.summary!!)) },
-                    trailingContent = { Switch(checked = catalog.autoImport, onCheckedChange = null) },
-                    modifier = Modifier.toggleable(catalog.autoImport, role = Role.Switch) { onAutoImportChange(catalog, it) },
-                )
+        SettingsRow.AUTO_IMPORT -> {
+            for (catalog in catalogs) {
+                key(catalog.id) {
+                    ListItem(
+                        headlineContent = { Text(catalog.title) },
+                        supportingContent = { Text(stringResource(R.string.catalog_auto_import_details)) },
+                        trailingContent = { Switch(checked = catalog.autoImport, onCheckedChange = null) },
+                        modifier = Modifier.toggleable(catalog.autoImport, role = Role.Switch) { onAutoImportChange(catalog, it) },
+                    )
+                }
             }
         }
         SettingsRow.MOBILE_DATA -> MobileDataSection()
