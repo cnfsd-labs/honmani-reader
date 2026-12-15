@@ -6,8 +6,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
 
 /**
- * The launcher's "Search" and "Review" shortcuts: the activity passes its intent on, and the tabs
- * open Words with the search field focused, or the review screen, once they are on screen.
+ * Requests that open a place in the app: the launcher's "Search" and "Review" shortcuts, the
+ * widget's buttons, and links from the lookup window. The activity passes its intent on, and the
+ * tabs open the place once they are on screen.
  */
 class SearchRequests {
     private val requests = Channel<Unit>(Channel.CONFLATED)
@@ -38,7 +39,7 @@ class SearchRequests {
     /** The home-screen widget's "Set a goal in Progress": the Progress tab, where the goal is set. */
     val progressReceived: Flow<Unit> = progress.receiveAsFlow()
 
-    /** Takes [intent] if it asks for a search or a review; true if it did. */
+    /** Takes [intent] if it is one of these requests; true if it was. */
     fun receive(intent: Intent?): Boolean {
         when (intent?.action) {
             ACTION_SEARCH -> requests.trySend(Unit)

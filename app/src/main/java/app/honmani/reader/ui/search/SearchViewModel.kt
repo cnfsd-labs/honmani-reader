@@ -89,8 +89,10 @@ class SearchViewModel(
     }
 
     private suspend fun run(text: String): SearchResults = try {
-        val result = withContext(compute) { search(text) }
-        SearchResults(text, withContext(compute) { LookupGroups.from(result, MAX_GROUPS) }, result.dictionariesAvailable, result.englishPending)
+        withContext(compute) {
+            val result = search(text)
+            SearchResults(text, LookupGroups.from(result, MAX_GROUPS), result.dictionariesAvailable, result.englishPending)
+        }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
