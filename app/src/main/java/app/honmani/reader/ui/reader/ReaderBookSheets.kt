@@ -153,7 +153,8 @@ internal fun ReaderBookSheets(
     val searchedBook = current.ttuId
     if (overlays.searchShown && searchedBook != null && !atLibrary) {
         BookSearchScreen(
-            loadText = { container.searchableBook(searchedBook) },
+            // The text the menu read already, if it did.
+            loadText = { bookText ?: container.searchableBook(searchedBook) },
             initialQuery = overlays.searchQuery,
             onOpenHit = { hit, text ->
                 overlays.searchShown = false

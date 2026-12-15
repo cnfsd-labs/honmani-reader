@@ -69,6 +69,7 @@ fun BookmarksSheet(
 ) {
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val goThere = stringResource(R.string.bookmark_go_there)
     // By id, so a rename in progress survives the app being stopped in the background.
     var renamingId by rememberSaveable { mutableStateOf<Long?>(null) }
     val renaming = renamingId?.let { id -> bookmarks.find { it.id == id } }
@@ -112,7 +113,7 @@ fun BookmarksSheet(
                                 }
                             },
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            modifier = Modifier.clickable { onOpen(bookmark) },
+                            modifier = Modifier.clickable(onClickLabel = goThere) { onOpen(bookmark) },
                         )
                     }
                 }

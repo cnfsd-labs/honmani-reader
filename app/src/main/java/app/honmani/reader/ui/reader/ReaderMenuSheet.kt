@@ -36,6 +36,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -48,11 +49,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.R
 import app.honmani.reader.ui.InfoAction
 import app.honmani.reader.ui.theme.Haptic
 import app.honmani.reader.ui.theme.LocalEInk
+import app.honmani.reader.ui.theme.ja
 import app.honmani.reader.ui.theme.rememberHaptics
 import app.honmani.reader.ui.PullDownSheet
 import app.honmani.reader.ui.stats.duration
@@ -74,9 +77,14 @@ fun ReaderMenuSheet(
     place: MenuPlace? = null,
     /** Live stats for this reading session in the open book; null when unavailable. */
     session: MenuSessionStats? = null,
+    /** The text at a place in the book (see [BookPlace.preview]), shown under the slider; null while the book is read. */
+    textAt: ((Long) -> String?)? = null,
     /** The slider was let go at this many characters. */
     onJump: (Long) -> Unit = {},
+    /** The name of the bookmark on this page, if it has one: the menu offers to remove it instead of adding one. */
+    bookmarkHere: String? = null,
     onAddBookmark: () -> Unit = {},
+    onRemoveBookmark: () -> Unit = {},
     onBookmarks: () -> Unit = {},
     onHighlights: () -> Unit = {},
     onContents: () -> Unit,
@@ -108,7 +116,7 @@ fun ReaderMenuSheet(
                     TextButton(onClick = onSyncNow) { Text(stringResource(R.string.sync_now)) }
                 }
             }
-            PlaceSlider(place, onJump)
+            PlaceSlider(place, textAt, onJump)
             session?.let { SessionStatsCard(it, onClick = if (it.lookups > 0) onSessionWords else null) }
             val bookmarkColors = if (place != null) {
                 colors
@@ -119,12 +127,24 @@ fun ReaderMenuSheet(
                     leadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = DISABLED_ALPHA),
                 )
             }
-            ListItem(
-                leadingContent = { Icon(painterResource(R.drawable.ic_bookmark_add), contentDescription = null) },
-                headlineContent = { Text(stringResource(R.string.reader_menu_add_bookmark)) },
-                colors = bookmarkColors,
-                modifier = Modifier.clickable(enabled = place != null, role = Role.Button, onClick = onAddBookmark),
-            )
+            if (bookmarkHere != null) {
+                ListItem(
+                    leadingContent = { Icon(painterResource(R.drawable.ic_bookmark_remove), contentDescription = null) },
+                    headlineContent = { Text(stringResource(R.string.reader_menu_remove_bookmark)) },
+                    supportingContent = {
+                        Text(bookmarkHere, style = LocalTextStyle.current.ja(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    },
+                    colors = colors,
+                    modifier = Modifier.clickable(role = Role.Button, onClick = onRemoveBookmark),
+                )
+            } else {
+                ListItem(
+                    leadingContent = { Icon(painterResource(R.drawable.ic_bookmark_add), contentDescription = null) },
+                    headlineContent = { Text(stringResource(R.string.reader_menu_add_bookmark)) },
+                    colors = bookmarkColors,
+                    modifier = Modifier.clickable(enabled = place != null, role = Role.Button, onClick = onAddBookmark),
+                )
+            }
             ListItem(
                 leadingContent = { Icon(painterResource(R.drawable.ic_bookmark), contentDescription = null) },
                 headlineContent = { Text(stringResource(R.string.reader_menu_bookmarks)) },
@@ -291,10 +311,13 @@ private fun timeLeft(place: MenuPlace, left: Long): String {
     return " · " + stringResource(R.string.book_time_left, duration((left * 3_600 / speed).coerceAtLeast(60)))
 }
 
-/** A slider over the whole book with its label; letting go jumps there. */
+/**
+ * A slider over the whole book with its label and the text at its place ([textAt]), which
+ * follows the thumb while it is dragged; letting go jumps there.
+ */
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
-private fun PlaceSlider(place: MenuPlace?, onJump: (Long) -> Unit) {
+private fun PlaceSlider(place: MenuPlace?, textAt: ((Long) -> String?)?, onJump: (Long) -> Unit) {
     val total = place?.total ?: 0
     var dragging by remember { mutableStateOf(false) }
     // The slider's own state holds the position: with onValueChange set, the slider leaves updating it to us.
@@ -304,8 +327,9 @@ private fun PlaceSlider(place: MenuPlace?, onJump: (Long) -> Unit) {
     }
     val fraction = slider.value
     val characters = BookPlace.charactersAt(fraction, total)
-    val numbers = NumberFormat.getIntegerInstance()
+    val numbers = remember { NumberFormat.getIntegerInstance() }
     val label = stringResource(R.string.reader_menu_slider)
+    val preview = remember(textAt, characters, place == null) { if (place == null) null else textAt?.invoke(characters) }
     val haptics = rememberHaptics()
     Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
         Text(
@@ -316,6 +340,16 @@ private fun PlaceSlider(place: MenuPlace?, onJump: (Long) -> Unit) {
                 numbers.format(total),
             ) + timeLeft(place, total - characters),
             style = MaterialTheme.typography.bodyMedium,
+        )
+        // Always one line high, so the menu doesn't move when the book's text arrives.
+        Text(
+            preview.orEmpty(),
+            style = MaterialTheme.typography.bodyMedium.ja(),
+            color = if (dragging) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            minLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 2.dp),
         )
         Slider(
             state = slider,
