@@ -32,8 +32,14 @@ object JapaneseText {
     fun isKana(c: Char): Boolean = c in 'ぁ'..'ゟ' || c in '゠'..'ヿ'
 
     /** Whether [codePoint] is a kanji (a Han character, but not the repeat mark 々). */
-    fun isKanji(codePoint: Int): Boolean =
-        Character.UnicodeScript.of(codePoint) == Character.UnicodeScript.HAN && codePoint != '々'.code
+    fun isKanji(codePoint: Int): Boolean = when (codePoint) {
+        // Answered without Unicode's script table for what books are mostly made of: it is asked
+        // for every letter of a book that is split into words. No Han script letter comes before
+        // the CJK radicals (U+2E80); kana are none; U+4E00..U+9FA5 are all Han since Unicode 1.1.
+        in 0 until 0x2E80, in 0x3040..0x30FF -> false
+        in 0x4E00..0x9FA5 -> true
+        else -> Character.UnicodeScript.of(codePoint) == Character.UnicodeScript.HAN && codePoint != '々'.code
+    }
 
     /** The distinct kanji of [text], in order of appearance. */
     fun kanjiIn(text: String): List<String> =

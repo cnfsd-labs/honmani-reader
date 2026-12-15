@@ -192,4 +192,41 @@ class SegmenterTest {
         assertEquals(listOf("知らねえ=知る", "な"), splitReal("知らねえな"))
         assertEquals(listOf("行きやがる=行く"), splitReal("行きやがる"))
     }
+
+    private fun tokens(segmenter: Segmenter, text: String): List<Token> = buildList { segmenter.segment(text) { add(it) } }
+
+    @Test
+    fun theLexiconTellsHowMuchOfATextAnyKeyStartsWith() {
+        assertEquals(2, lexicon.longestPrefix("食べさせ", 0, 4))
+        assertEquals(3, lexicon.longestPrefix("家からはの", 1, 5))
+        assertEquals(0, lexicon.longestPrefix("犬", 0, 1))
+        // Not past the end given.
+        assertEquals(2, lexicon.longestPrefix("食べる", 0, 2))
+        assertEquals(3, lexicon.longestPrefix("食べる", 0, 3))
+        assertEquals(0, Lexicon.Builder().build().longestPrefix("猫", 0, 1))
+    }
+
+    @Test
+    fun skippingFormsNoKeyStartsLikeChangesNoSplit_andSearchesLess() {
+        val texts = listOf(
+            "私はケーキを食べさせられなかった", "家からは", "ことでした", "メロスは", "「猫」である。ABC 123",
+            "まんなかあたりに", "あれだらう", "払わせたらいゝな", "言つてるのだつた", "すげえやつだ", "知らねえな",
+            "行きやがる", "アラスカの", "長いツノを", "二十分後", "十十二分", "いいだろうね", "できるかい",
+        )
+        val random = kotlin.random.Random(11)
+        val letters = (texts.joinToString("") + "ゝゞヽ々ーッっｶﾞ").toList().distinct()
+        val randomTexts = List(300) { String(CharArray(random.nextInt(1, 40)) { letters[random.nextInt(letters.size)] }) }
+        for (words in listOf(lexicon, real)) {
+            val pruned = Segmenter(words)
+            val plain = Segmenter(words).apply { skipsImpossibleForms = false }
+            for (text in texts + randomTexts) assertEquals(text, tokens(plain, text), tokens(pruned, text))
+        }
+        // Each search is a binary search over every key; most forms of a long stretch need none.
+        val pruned = Segmenter(real)
+        val plain = Segmenter(real).apply { skipsImpossibleForms = false }
+        val book = texts.joinToString("") + randomTexts.joinToString("")
+        tokens(pruned, book)
+        tokens(plain, book)
+        assertTrue("${pruned.lexiconSearches} of ${plain.lexiconSearches}", pruned.lexiconSearches * 2 < plain.lexiconSearches)
+    }
 }
