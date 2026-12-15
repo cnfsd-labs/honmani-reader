@@ -28,7 +28,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -76,6 +75,7 @@ import app.honmani.reader.HonmaniApplication
 import app.honmani.reader.R
 import app.honmani.reader.ui.PullDownSheet
 import app.honmani.reader.ui.theme.Haptic
+import app.honmani.reader.ui.theme.MotionSpinner
 import app.honmani.reader.ui.theme.ja
 import app.honmani.reader.ui.theme.rememberHaptics
 import app.honmani.reader.data.dictionary.CatalogDictionary
@@ -464,37 +464,43 @@ fun KnownWordsSheet(onDismiss: () -> Unit, onOpenDictionaries: (() -> Unit)? = n
                 modifier = Modifier.padding(horizontal = 24.dp),
             ) {
                 for (n in TOP_SIZES) {
-                    AssistChip(onClick = { flow.topN(n) }, label = { Text(n.toString()) })
+                    // Read as what it marks, not as a bare number.
+                    val description = stringResource(R.string.known_batch_top, "%,d".format(n))
+                    AssistChip(
+                        onClick = { flow.topN(n) },
+                        label = { Text(n.toString()) },
+                        modifier = Modifier.semantics { contentDescription = description },
+                    )
                 }
             }
             ListItem(
                 headlineContent = { Text(stringResource(R.string.known_word_list)) },
                 supportingContent = { Text(stringResource(R.string.known_word_list_details)) },
                 colors = itemColors,
-                modifier = Modifier.clickable { picker.launch(arrayOf("text/*", "application/octet-stream")) },
+                modifier = Modifier.clickable(role = Role.Button) { picker.launch(arrayOf("text/*", "application/octet-stream")) },
             )
             ListItem(
                 headlineContent = { Text(stringResource(R.string.known_paste)) },
                 colors = itemColors,
-                modifier = Modifier.clickable(onClick = flow::showPaste),
+                modifier = Modifier.clickable(role = Role.Button, onClick = flow::showPaste),
             )
             ListItem(
                 headlineContent = { Text(stringResource(R.string.known_anki_deck)) },
                 supportingContent = { Text(stringResource(R.string.known_anki_deck_details)) },
                 colors = itemColors,
-                modifier = Modifier.clickable(onClick = knownFromAnki::start),
+                modifier = Modifier.clickable(role = Role.Button, onClick = knownFromAnki::start),
             )
             ListItem(
                 headlineContent = { Text(stringResource(R.string.known_wanikani)) },
                 supportingContent = { Text(stringResource(R.string.known_wanikani_details)) },
                 colors = itemColors,
-                modifier = Modifier.clickable(onClick = flow::showWaniKani),
+                modifier = Modifier.clickable(role = Role.Button, onClick = flow::showWaniKani),
             )
             ListItem(
                 headlineContent = { Text(stringResource(R.string.known_quiz)) },
                 supportingContent = { Text(stringResource(R.string.known_quiz_details)) },
                 colors = itemColors,
-                modifier = Modifier.clickable(onClick = flow::startQuiz),
+                modifier = Modifier.clickable(role = Role.Button, onClick = flow::startQuiz),
             )
             if (batches.isNotEmpty()) {
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
@@ -513,7 +519,13 @@ fun KnownWordsSheet(onDismiss: () -> Unit, onOpenDictionaries: (() -> Unit)? = n
                             )
                         },
                         trailingContent = {
-                            TextButton(onClick = { flow.undo(batch) }, enabled = batch.id !in flow.undoing) {
+                            // Says which step, as several rows each have an "Undo".
+                            val undoDescription = stringResource(R.string.known_undo_description, batchTitle(batch))
+                            TextButton(
+                                onClick = { flow.undo(batch) },
+                                enabled = batch.id !in flow.undoing,
+                                modifier = Modifier.semantics { contentDescription = undoDescription },
+                            ) {
                                 Text(stringResource(R.string.known_undo))
                             }
                         },
@@ -554,7 +566,7 @@ private fun KnownWordsDialogs(flow: KnownWordsFlow, onOpenDictionaries: (() -> U
         KnownWordsFlow.Step.Working -> AlertDialog(
             onDismissRequest = flow::cancel,
             title = { Text(stringResource(R.string.known_working)) },
-            text = { CircularProgressIndicator() },
+            text = { MotionSpinner() },
             confirmButton = {},
             dismissButton = { TextButton(onClick = flow::cancel) { Text(stringResource(R.string.action_cancel)) } },
         )

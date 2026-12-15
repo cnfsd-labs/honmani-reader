@@ -174,6 +174,103 @@ class WordsViewModelTest {
         assertEquals(null, viewModel.uiState.first().book)
     }
 
+    private fun kotlinx.coroutines.test.TestScope.collecting(viewModel: WordsViewModel) {
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+    }
+
+    @Test
+    fun movingSeveralPickedWordsToKnownIsOneChangeAndOneUndo() = runTest {
+        listOf("猫", "犬", "鳥").forEach { repository.record(lookedUp(it)) }
+        val viewModel = viewModel()
+        collecting(viewModel)
+        val ids = viewModel.uiState.first { it.learning?.size == 3 }.learning!!.map { it.id }.take(2)
+
+        viewModel.markLearnedMany(ids)
+        val change = viewModel.changes.first()
+        assertEquals(WordChange.LearnedMany(ids), change)
+        val moved = viewModel.uiState.first { it.learning?.size == 1 }
+        assertEquals(ids.toSet(), moved.known!!.map { it.id }.toSet())
+
+        viewModel.undo(change)
+        viewModel.uiState.first { it.learning?.size == 3 }
+    }
+
+    @Test
+    fun deletingSeveralPickedWordsCanBeUndoneWithTheirLookups() = runTest {
+        listOf("猫", "犬", "鳥").forEach { repository.record(lookedUp(it)) }
+        val viewModel = viewModel()
+        collecting(viewModel)
+        val ids = viewModel.uiState.first { it.learning?.size == 3 }.learning!!.map { it.id }.take(2)
+
+        viewModel.deleteMany(ids)
+        val change = viewModel.changes.first() as WordChange.DeletedMany
+        assertEquals(ids.toSet(), change.deleted.map { it.word.id }.toSet())
+        viewModel.uiState.first { it.learning?.size == 1 }
+
+        viewModel.undo(change)
+        val back = viewModel.uiState.first { it.learning?.size == 3 }
+        assertEquals(setOf("猫", "犬", "鳥"), back.learning!!.map { it.expression }.toSet())
+        assertEquals(1, repository.latestLookups(ids.first()).size)
+    }
+
+    @Test
+    fun ignoringSeveralPickedWordsTakesThemOutOfTheListAndUndoBringsThemBack() = runTest {
+        listOf("猫", "犬").forEach { repository.record(lookedUp(it)) }
+        val viewModel = viewModel()
+        collecting(viewModel)
+        val ids = viewModel.uiState.first { it.learning?.size == 2 }.learning!!.map { it.id }
+
+        viewModel.ignoreMany(ids)
+        val change = viewModel.changes.first()
+        assertEquals(WordChange.IgnoredMany(ids), change)
+        viewModel.uiState.first { it.learning?.isEmpty() == true }
+
+        viewModel.undo(change)
+        viewModel.uiState.first { it.learning?.size == 2 }
+    }
+
+    @Test
+    fun thePickedWordsAreDroppedWhenTheListOrItsSearchChangesOrAnActionRuns() = runTest {
+        listOf("猫", "犬").forEach { repository.record(lookedUp(it)) }
+        val viewModel = viewModel()
+        collecting(viewModel)
+        val ids = viewModel.uiState.first { it.learning?.size == 2 }.learning!!.map { it.id }
+
+        viewModel.toggleSelected(ids[0])
+        viewModel.toggleSelected(ids[1])
+        assertEquals(ids.toSet(), viewModel.uiState.first { it.selected.size == 2 }.selected)
+        viewModel.toggleSelected(ids[0])
+        assertEquals(setOf(ids[1]), viewModel.uiState.first { it.selected.size == 1 }.selected)
+
+        viewModel.selectAll(ids)
+        viewModel.uiState.first { it.selected.size == 2 }
+        viewModel.setQuery("猫")
+        viewModel.uiState.first { it.selected.isEmpty() }
+
+        viewModel.selectAll(ids)
+        viewModel.uiState.first { it.selected.size == 2 }
+        viewModel.setFilter(WordFilter.KNOWN)
+        viewModel.uiState.first { it.selected.isEmpty() }
+
+        viewModel.selectAll(ids)
+        viewModel.uiState.first { it.selected.size == 2 }
+        viewModel.markLearningMany(ids)
+        viewModel.uiState.first { it.selected.isEmpty() }
+    }
+
+    @Test
+    fun eachListRemembersItsOwnSortOrder() = runTest {
+        val viewModel = viewModel()
+        collecting(viewModel)
+        val start = viewModel.uiState.first()
+        assertEquals(WordSort.PRIORITY, start.sortOf(WordFilter.LEARNING))
+        assertEquals(WordSort.READING, start.sortOf(WordFilter.KNOWN))
+
+        viewModel.setSort(WordFilter.LEARNING, WordSort.NEWEST)
+        val after = viewModel.uiState.first { it.sortOf(WordFilter.LEARNING) == WordSort.NEWEST }
+        assertEquals(WordSort.READING, after.sortOf(WordFilter.KNOWN))
+    }
+
     @Test
     fun savedWordsShowTheirFrequencyOnlyWhenSwitchedOnAndKnownToTheDictionary() = runTest {
         repository.record(lookedUp("猫"))
