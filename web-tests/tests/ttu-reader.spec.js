@@ -1023,8 +1023,11 @@ test.describe('settle-time walks give the same answers as walking the whole book
       const inPage = counted(() => T.firstCharInPage(root, 'rt, rp'));
       const used = counted(() => T.firstCharOnScreen(root, 'rt, rp', false));
       const same = (a) => !!a && !!expected.found && a.node === expected.found.node && a.offset === expected.found.offset;
+      // The paragraph and the place in its text node: the book repeats its sentences.
+      const paragraphs = [...root.querySelectorAll('p')];
+      const place = (found) => found && `${paragraphs.indexOf(found.node.parentElement.closest('p'))}:${found.offset}:${found.node.data.slice(found.offset, found.offset + 8)}`;
       return {
-        expected: expected.found && expected.found.node.data.slice(expected.found.offset, expected.found.offset + 8),
+        expected: place(expected.found),
         // Undefined: the fast path could not tell, and the walk decided.
         inPageSame: inPage.found === undefined || same(inPage.found),
         inPageUsed: inPage.found !== undefined,
