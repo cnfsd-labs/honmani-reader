@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -43,13 +44,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,6 +59,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -81,8 +85,10 @@ import app.honmani.reader.ui.theme.readableOn
 import kotlinx.coroutines.launch
 
 /**
- * Settings: a list of groups (reading, appearance, dictionaries, flashcards, goal and time, books and
- * sync, backup, help and about), each opening its own page; Back from a page returns to the list.
+ * Settings: a search field and a list of groups (reading, appearance, dictionaries, flashcards, goal and
+ * time, books and sync, backup, help and about), each opening its own page; Back from a page returns to the
+ * list. What a page holds is [SettingsRow] and what can be searched is [SettingsEntry]: both are declared
+ * once in `SettingsIndex.kt`.
  */
 @Composable
 fun SettingsScreen(
@@ -102,12 +108,6 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     val container = remember { (context.applicationContext as HonmaniApplication).container }
-    val appearance = container.appearanceSettings
-    val accent by appearance.accent.collectAsStateWithLifecycle()
-    val customHue by appearance.customHue.collectAsStateWithLifecycle()
-    val showDifficulty by appearance.showDifficulty.collectAsStateWithLifecycle()
-    val showPreviousSentence by appearance.showPreviousSentence.collectAsStateWithLifecycle()
-    val showWordFrequency by appearance.showWordFrequency.collectAsStateWithLifecycle()
     val catalogs by container.opdsRepository.catalogs.collectAsStateWithLifecycle(emptyList())
     val dictionaries by container.dictionaryRepository.dictionaries.collectAsStateWithLifecycle(emptyList())
     val scope = rememberCoroutineScope()
@@ -117,11 +117,19 @@ fun SettingsScreen(
             .orEmpty()
     }
     var page by rememberSaveable { mutableStateOf(SettingsPage.MAIN) }
+    // The block a search result asked for: the page opens scrolled to it.
+    var scrollTo by rememberSaveable { mutableStateOf<SettingsRow?>(null) }
     val firstReset = remember { resetToMain }
     LaunchedEffect(resetToMain) {
-        if (resetToMain != firstReset) page = SettingsPage.MAIN
+        if (resetToMain != firstReset) {
+            scrollTo = null
+            page = SettingsPage.MAIN
+        }
     }
-    val back = { page = page.parent ?: SettingsPage.MAIN }
+    val back = {
+        scrollTo = null
+        page = page.parent ?: SettingsPage.MAIN
+    }
     if (showingAnkiSettings) {
         AnkiSettingsScreen(
             onBack = {
@@ -162,19 +170,28 @@ fun SettingsScreen(
     BackHandler(enabled = page != SettingsPage.MAIN, onBack = back)
     SettingsContent(
         page = page,
+        scrollTo = scrollTo,
         onBack = back,
-        onOpenPage = { page = it },
+        onOpenPage = {
+            scrollTo = null
+            page = it
+        },
+        onOpenEntry = { entry ->
+            when (entry.page) {
+                // Screens the caller shows over Settings; Back from them lands on the group they belong to.
+                SettingsPage.READER_SETTINGS -> {
+                    scrollTo = SettingsRow.READER
+                    page = SettingsPage.READING
+                    onOpenReaderSettings()
+                }
+                SettingsPage.DICTIONARIES -> onShowDictionaries(true)
+                else -> {
+                    scrollTo = entry.row
+                    page = entry.page
+                }
+            }
+        },
         version = version,
-        accent = accent,
-        onAccentChange = appearance::setAccent,
-        customHue = customHue,
-        onCustomHueChange = appearance::setCustomHue,
-        showDifficulty = showDifficulty,
-        onShowDifficultyChange = appearance::setShowDifficulty,
-        showPreviousSentence = showPreviousSentence,
-        onShowPreviousSentenceChange = appearance::setShowPreviousSentence,
-        showWordFrequency = showWordFrequency,
-        onShowWordFrequencyChange = appearance::setShowWordFrequency,
         catalogs = catalogs,
         onAutoImportChange = { catalog, enabled ->
             scope.launch {
@@ -188,34 +205,17 @@ fun SettingsScreen(
         onOpenReaderSettings = onOpenReaderSettings,
         onShareDiagnostics = onShareDiagnostics,
         onOpenSample = onOpenSample,
-        review = { ReviewSettingsSection() },
-        anki = { AnkiSettingsRow(onClick = { page = SettingsPage.ANKI }) },
-        voice = { VoiceSettingsRow(onClick = { page = SettingsPage.VOICE }) },
-        sync = { ProgressSyncSection() },
-        backup = { BackupSection() },
-        goal = { ReadingGoalSection() },
-        dayStart = { DayStartSection() },
-        readingTime = { ReadingTimeSection() },
-        examples = { ExampleSentencesSection() },
     )
 }
 
 @Composable
 private fun SettingsContent(
     page: SettingsPage,
+    scrollTo: SettingsRow?,
     onBack: () -> Unit,
     onOpenPage: (SettingsPage) -> Unit,
+    onOpenEntry: (SettingsEntry) -> Unit,
     version: String,
-    accent: Accent,
-    onAccentChange: (Accent) -> Unit,
-    customHue: Float,
-    onCustomHueChange: (Float) -> Unit,
-    showDifficulty: Boolean,
-    onShowDifficultyChange: (Boolean) -> Unit,
-    showPreviousSentence: Boolean,
-    onShowPreviousSentenceChange: (Boolean) -> Unit,
-    showWordFrequency: Boolean,
-    onShowWordFrequencyChange: (Boolean) -> Unit,
     catalogs: List<OpdsCatalog>,
     onAutoImportChange: (OpdsCatalog, Boolean) -> Unit,
     bottomBar: @Composable () -> Unit,
@@ -224,15 +224,6 @@ private fun SettingsContent(
     onOpenReaderSettings: () -> Unit,
     onShareDiagnostics: () -> Unit,
     onOpenSample: (SampleBook) -> Unit = {},
-    review: @Composable () -> Unit = {},
-    anki: @Composable () -> Unit = {},
-    voice: @Composable () -> Unit = {},
-    sync: @Composable () -> Unit = {},
-    backup: @Composable () -> Unit = {},
-    goal: @Composable () -> Unit = {},
-    dayStart: @Composable () -> Unit = {},
-    readingTime: @Composable () -> Unit = {},
-    examples: @Composable () -> Unit = {},
 ) {
     var showingSamples by rememberSaveable { mutableStateOf(false) }
     if (showingSamples) {
@@ -244,6 +235,17 @@ private fun SettingsContent(
             onDismiss = { showingSamples = false },
         )
     }
+    val hasCatalogs = catalogs.isNotEmpty()
+    // The blocks of a group page, in the order the index gives them.
+    val rows = remember(page, hasCatalogs) {
+        SettingsRow.entries.filter { it.page == page && it.isShown(hasCatalogs) }
+    }
+    var query by rememberSaveable { mutableStateOf("") }
+    val resources = LocalResources.current
+    val results = remember(query, hasCatalogs) {
+        SettingsSearch.search(query, text = { resources.getString(it) }).filter { it.isShown(hasCatalogs) }
+    }
+    val keyboard = LocalSoftwareKeyboardController.current
     // The list has no title (the bottom bar names the tab); a group has a title and Back.
     Scaffold(
         topBar = {
@@ -251,213 +253,184 @@ private fun SettingsContent(
         },
         bottomBar = bottomBar,
     ) { padding ->
-        LazyColumn(
-            contentPadding = PaddingValues(top = 8.dp),
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
-        ) {
-            when (page) {
-                SettingsPage.MAIN -> {
-                    item {
-                        GroupRow(
-                            icon = { Icon(painterResource(R.drawable.ic_reading), contentDescription = null) },
-                            title = R.string.settings_section_reading,
-                            summary = { Text(stringResource(R.string.settings_reading_summary)) },
-                            onClick = { onOpenPage(SettingsPage.READING) },
+        // A new state for every page: a page opens at its top, or at the block a search result asked for.
+        key(page) {
+            val first = scrollTo?.takeIf { it.page == page }?.let(rows::indexOf)?.coerceAtLeast(0) ?: 0
+            LazyColumn(
+                state = rememberLazyListState(initialFirstVisibleItemIndex = first),
+                contentPadding = PaddingValues(top = 8.dp),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding),
+            ) {
+                if (page != SettingsPage.MAIN) {
+                    items(rows, key = { it.name }) { row ->
+                        SettingsRowContent(
+                            row = row,
+                            version = version,
+                            catalogs = catalogs,
+                            onAutoImportChange = onAutoImportChange,
+                            onOpenPage = onOpenPage,
+                            onOpenDictionaries = onOpenDictionaries,
+                            onOpenReaderSettings = onOpenReaderSettings,
+                            onShareDiagnostics = onShareDiagnostics,
+                            onShowSamples = { showingSamples = true },
                         )
                     }
-                    item {
-                        GroupRow(
-                            icon = { Icon(painterResource(R.drawable.ic_tune), contentDescription = null) },
-                            title = R.string.settings_section_appearance,
-                            summary = { Text(stringResource(R.string.settings_appearance_summary)) },
-                            onClick = { onOpenPage(SettingsPage.APPEARANCE) },
-                        )
+                    return@LazyColumn
+                }
+                item { SettingsSearchField(query, onQueryChange = { query = it }) }
+                if (query.isNotBlank()) {
+                    if (results.isEmpty()) {
+                        item { SettingsSearchNone(query) }
                     }
-                    item {
-                        GroupRow(
-                            icon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                            title = R.string.dictionaries_title,
-                            summary = {
-                                // Updates show only on the Dictionaries page: no dot or nudge here.
-                                if (dictionaries == 0) {
-                                    Text(stringResource(R.string.settings_dictionaries_none))
-                                } else {
-                                    Text(pluralStringResource(R.plurals.settings_dictionaries_installed, dictionaries, dictionaries))
-                                }
+                    items(results, key = { it.name }) { entry ->
+                        SettingsSearchResult(
+                            entry,
+                            onClick = {
+                                keyboard?.hide()
+                                query = ""
+                                onOpenEntry(entry)
                             },
-                            onClick = onOpenDictionaries,
                         )
                     }
-                    item {
-                        GroupRow(
-                            icon = { Icon(painterResource(R.drawable.ic_add_card), contentDescription = null) },
-                            title = R.string.settings_section_flashcards,
-                            summary = { Text(stringResource(R.string.settings_flashcards_summary)) },
-                            onClick = { onOpenPage(SettingsPage.FLASHCARDS) },
-                        )
-                    }
-                    item {
-                        GroupRow(
-                            icon = { Icon(Icons.Filled.DateRange, contentDescription = null) },
-                            title = R.string.settings_section_goal,
-                            summary = { Text(stringResource(R.string.settings_goal_summary)) },
-                            onClick = { onOpenPage(SettingsPage.GOAL) },
-                        )
-                    }
-                    item {
-                        GroupRow(
-                            icon = { Icon(painterResource(R.drawable.ic_cloud), contentDescription = null) },
-                            title = R.string.settings_section_books,
-                            summary = { Text(stringResource(R.string.settings_books_summary)) },
-                            onClick = { onOpenPage(SettingsPage.BOOKS) },
-                        )
-                    }
-                    item {
-                        GroupRow(
-                            icon = { Icon(painterResource(R.drawable.ic_export), contentDescription = null) },
-                            title = R.string.settings_section_data,
-                            summary = { Text(stringResource(R.string.settings_backup_summary)) },
-                            onClick = { onOpenPage(SettingsPage.BACKUP) },
-                        )
-                    }
-                    item {
-                        GroupRow(
-                            icon = { Icon(Icons.Filled.Info, contentDescription = null) },
-                            title = R.string.settings_section_help,
-                            summary = { Text(stringResource(R.string.settings_help_summary)) },
-                            onClick = { onOpenPage(SettingsPage.HELP) },
-                        )
-                    }
+                    return@LazyColumn
                 }
-                SettingsPage.READING -> {
-                    item {
-                        ListItem(
-                            headlineContent = { Text(stringResource(R.string.settings_reader)) },
-                            supportingContent = { Text(stringResource(R.string.settings_reader_details)) },
-                            modifier = Modifier.clickable(onClick = onOpenReaderSettings),
-                        )
-                    }
-                    item { KeepPlayingSection() }
-                    item {
-                        ListItem(
-                            headlineContent = { Text(stringResource(R.string.settings_previous_sentence)) },
-                            supportingContent = { Text(stringResource(R.string.settings_previous_sentence_details)) },
-                            trailingContent = { Switch(checked = showPreviousSentence, onCheckedChange = null) },
-                            modifier = Modifier.toggleable(
-                                showPreviousSentence,
-                                role = Role.Switch,
-                                onValueChange = onShowPreviousSentenceChange,
-                            ),
-                        )
-                    }
-                    item { LookupTextSizeSection() }
-                    item { LookupAnimationSection() }
-                    item { LookupPitchSection() }
-                    item { LookupBookCountSection() }
-                    item { examples() }
-                    item {
-                        ListItem(
-                            headlineContent = { Text(stringResource(R.string.settings_sample_books)) },
-                            supportingContent = { Text(stringResource(R.string.settings_sample_books_details)) },
-                            modifier = Modifier.clickable { showingSamples = true },
-                        )
-                    }
+                item {
+                    GroupRow(
+                        icon = { Icon(painterResource(R.drawable.ic_reading), contentDescription = null) },
+                        title = R.string.settings_section_reading,
+                        summary = { Text(stringResource(R.string.settings_reading_summary)) },
+                        onClick = { onOpenPage(SettingsPage.READING) },
+                    )
                 }
-                SettingsPage.APPEARANCE -> {
-                    item {
-                        ListItem(
-                            headlineContent = { Text(stringResource(R.string.settings_accent)) },
-                            supportingContent = { AccentPicker(accent, onAccentChange, customHue, onCustomHueChange) },
-                        )
-                    }
-                    item { RandomAccentSection() }
-                    item { SoundsSection() }
-                    item { AnimationsSection() }
-                    item {
-                        ListItem(
-                            headlineContent = { Text(stringResource(R.string.settings_cover_difficulty)) },
-                            supportingContent = { Text(stringResource(R.string.settings_cover_difficulty_details)) },
-                            trailingContent = { Switch(checked = showDifficulty, onCheckedChange = null) },
-                            modifier = Modifier.toggleable(showDifficulty, role = Role.Switch, onValueChange = onShowDifficultyChange),
-                        )
-                    }
-                    item {
-                        ListItem(
-                            headlineContent = { Text(stringResource(R.string.settings_word_frequency)) },
-                            supportingContent = { Text(stringResource(R.string.settings_word_frequency_details)) },
-                            trailingContent = { Switch(checked = showWordFrequency, onCheckedChange = null) },
-                            modifier = Modifier.toggleable(
-                                showWordFrequency,
-                                role = Role.Switch,
-                                onValueChange = onShowWordFrequencyChange,
-                            ),
-                        )
-                    }
+                item {
+                    GroupRow(
+                        icon = { Icon(painterResource(R.drawable.ic_tune), contentDescription = null) },
+                        title = R.string.settings_section_appearance,
+                        summary = { Text(stringResource(R.string.settings_appearance_summary)) },
+                        onClick = { onOpenPage(SettingsPage.APPEARANCE) },
+                    )
                 }
-                SettingsPage.FLASHCARDS -> {
-                    item { review() }
-                    item { anki() }
-                    item { voice() }
-                    item { KnownWordsSettingsRow(onOpenDictionaries) }
+                item {
+                    GroupRow(
+                        icon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                        title = R.string.dictionaries_title,
+                        summary = {
+                            // Updates show only on the Dictionaries page: no dot or nudge here.
+                            if (dictionaries == 0) {
+                                Text(stringResource(R.string.settings_dictionaries_none))
+                            } else {
+                                Text(pluralStringResource(R.plurals.settings_dictionaries_installed, dictionaries, dictionaries))
+                            }
+                        },
+                        onClick = onOpenDictionaries,
+                    )
                 }
-                SettingsPage.GOAL -> {
-                    item { goal() }
-                    item { dayStart() }
-                    item { readingTime() }
-                    item { WidgetRefreshSection() }
+                item {
+                    GroupRow(
+                        icon = { Icon(painterResource(R.drawable.ic_add_card), contentDescription = null) },
+                        title = R.string.settings_section_flashcards,
+                        summary = { Text(stringResource(R.string.settings_flashcards_summary)) },
+                        onClick = { onOpenPage(SettingsPage.FLASHCARDS) },
+                    )
                 }
-                SettingsPage.BOOKS -> {
-                    items(catalogs, key = { it.id }) { catalog ->
-                        ListItem(
-                            headlineContent = { Text(catalog.title) },
-                            supportingContent = { Text(stringResource(R.string.catalog_auto_import_details)) },
-                            trailingContent = {
-                                Switch(checked = catalog.autoImport, onCheckedChange = null)
-                            },
-                            modifier = Modifier.toggleable(catalog.autoImport, role = Role.Switch) { onAutoImportChange(catalog, it) },
-                        )
-                    }
-                    if (catalogs.isNotEmpty()) item { MobileDataSection() }
-                    item { WatchedFolderSection() }
-                    item { sync() }
+                item {
+                    GroupRow(
+                        icon = { Icon(Icons.Filled.DateRange, contentDescription = null) },
+                        title = R.string.settings_section_goal,
+                        summary = { Text(stringResource(R.string.settings_goal_summary)) },
+                        onClick = { onOpenPage(SettingsPage.GOAL) },
+                    )
                 }
-                SettingsPage.BACKUP -> item { backup() }
-                SettingsPage.HELP -> {
-                    item {
-                        ListItem(
-                            headlineContent = { Text(stringResource(R.string.how_title)) },
-                            supportingContent = { Text(stringResource(R.string.settings_how_details)) },
-                            modifier = Modifier.clickable { onOpenPage(SettingsPage.HOW_IT_WORKS) },
-                        )
-                    }
-                    item {
-                        ListItem(
-                            headlineContent = { Text(stringResource(R.string.action_share_diagnostics)) },
-                            supportingContent = { Text(stringResource(R.string.settings_diagnostics_details)) },
-                            modifier = Modifier.clickable(onClick = onShareDiagnostics),
-                        )
-                    }
-                    item {
-                        ListItem(
-                            headlineContent = { Text(stringResource(R.string.network_activity_title)) },
-                            supportingContent = { Text(stringResource(R.string.network_activity_summary)) },
-                            modifier = Modifier.clickable { onOpenPage(SettingsPage.NETWORK) },
-                        )
-                    }
-                    item {
-                        ListItem(
-                            headlineContent = { Text(stringResource(R.string.about_title)) },
-                            supportingContent = { Text(stringResource(R.string.settings_about_details, version)) },
-                            modifier = Modifier.clickable { onOpenPage(SettingsPage.ABOUT) },
-                        )
-                    }
+                item {
+                    GroupRow(
+                        icon = { Icon(painterResource(R.drawable.ic_cloud), contentDescription = null) },
+                        title = R.string.settings_section_books,
+                        summary = { Text(stringResource(R.string.settings_books_summary)) },
+                        onClick = { onOpenPage(SettingsPage.BOOKS) },
+                    )
                 }
-                // Shown by SettingsScreen on their own, without the list.
-                SettingsPage.ANKI, SettingsPage.VOICE, SettingsPage.HOW_IT_WORKS, SettingsPage.NETWORK, SettingsPage.ABOUT -> Unit
+                item {
+                    GroupRow(
+                        icon = { Icon(painterResource(R.drawable.ic_export), contentDescription = null) },
+                        title = R.string.settings_section_data,
+                        summary = { Text(stringResource(R.string.settings_backup_summary)) },
+                        onClick = { onOpenPage(SettingsPage.BACKUP) },
+                    )
+                }
+                item {
+                    GroupRow(
+                        icon = { Icon(Icons.Filled.Info, contentDescription = null) },
+                        title = R.string.settings_section_help,
+                        summary = { Text(stringResource(R.string.settings_help_summary)) },
+                        onClick = { onOpenPage(SettingsPage.HELP) },
+                    )
+                }
             }
         }
+    }
+}
+
+/** What a [SettingsRow] shows. The `when` has no `else`: a new row cannot be added to the index without being drawn. */
+@Composable
+private fun SettingsRowContent(
+    row: SettingsRow,
+    version: String,
+    catalogs: List<OpdsCatalog>,
+    onAutoImportChange: (OpdsCatalog, Boolean) -> Unit,
+    onOpenPage: (SettingsPage) -> Unit,
+    onOpenDictionaries: () -> Unit,
+    onOpenReaderSettings: () -> Unit,
+    onShareDiagnostics: () -> Unit,
+    onShowSamples: () -> Unit,
+) {
+    when (row) {
+        SettingsRow.READER -> SettingsActionRow(SettingsEntry.READER, onClick = onOpenReaderSettings)
+        SettingsRow.KEEP_PLAYING -> KeepPlayingSection()
+        SettingsRow.PREVIOUS_SENTENCE -> PreviousSentenceSection()
+        SettingsRow.LOOKUP_TEXT_SIZE -> LookupTextSizeSection()
+        SettingsRow.LOOKUP_ANIMATION -> LookupAnimationSection()
+        SettingsRow.PITCH -> LookupPitchSection()
+        SettingsRow.BOOK_COUNT -> LookupBookCountSection()
+        SettingsRow.EXAMPLES -> ExampleSentencesSection()
+        SettingsRow.SAMPLE_BOOKS -> SettingsActionRow(SettingsEntry.SAMPLE_BOOKS, onClick = onShowSamples)
+        SettingsRow.ACCENT -> AccentSection()
+        SettingsRow.RANDOM_ACCENT -> RandomAccentSection()
+        SettingsRow.SOUNDS -> SoundsSection()
+        SettingsRow.ANIMATIONS -> AnimationsSection()
+        SettingsRow.COVER_DIFFICULTY -> CoverDifficultySection()
+        SettingsRow.WORD_FREQUENCY -> WordFrequencySection()
+        SettingsRow.REVIEW -> ReviewSettingsSection()
+        SettingsRow.ANKI -> AnkiSettingsRow(onClick = { onOpenPage(SettingsPage.ANKI) })
+        SettingsRow.VOICE -> VoiceSettingsRow(onClick = { onOpenPage(SettingsPage.VOICE) })
+        SettingsRow.KNOWN_WORDS -> KnownWordsSettingsRow(onOpenDictionaries)
+        SettingsRow.DAILY_GOAL -> ReadingGoalSection()
+        SettingsRow.DAY_START -> DayStartSection()
+        SettingsRow.READING_TIME -> ReadingTimeSection()
+        SettingsRow.WIDGET -> WidgetRefreshSection()
+        SettingsRow.AUTO_IMPORT -> for (catalog in catalogs) {
+            key(catalog.id) {
+                ListItem(
+                    headlineContent = { Text(catalog.title) },
+                    supportingContent = { Text(stringResource(SettingsEntry.AUTO_IMPORT.summary!!)) },
+                    trailingContent = { Switch(checked = catalog.autoImport, onCheckedChange = null) },
+                    modifier = Modifier.toggleable(catalog.autoImport, role = Role.Switch) { onAutoImportChange(catalog, it) },
+                )
+            }
+        }
+        SettingsRow.MOBILE_DATA -> MobileDataSection()
+        SettingsRow.WATCHED_FOLDER -> WatchedFolderSection()
+        SettingsRow.PROGRESS_SYNC -> ProgressSyncSection()
+        SettingsRow.BACKUP -> BackupSection()
+        SettingsRow.HOW_IT_WORKS -> SettingsActionRow(SettingsEntry.HOW_IT_WORKS, onClick = { onOpenPage(SettingsPage.HOW_IT_WORKS) })
+        SettingsRow.DIAGNOSTICS -> SettingsActionRow(SettingsEntry.DIAGNOSTICS, onClick = onShareDiagnostics)
+        SettingsRow.NETWORK -> SettingsActionRow(SettingsEntry.NETWORK_ACTIVITY, onClick = { onOpenPage(SettingsPage.NETWORK) })
+        SettingsRow.ABOUT -> ListItem(
+            headlineContent = { Text(stringResource(SettingsEntry.ABOUT.title)) },
+            supportingContent = { Text(stringResource(R.string.settings_about_details, version)) },
+            modifier = Modifier.clickable(role = Role.Button) { onOpenPage(SettingsPage.ABOUT) },
+        )
     }
 }
 
@@ -475,7 +448,7 @@ private fun GroupRow(
         headlineContent = { Text(stringResource(title)) },
         supportingContent = summary,
         trailingContent = trailing,
-        modifier = Modifier.clickable(onClick = onClick),
+        modifier = Modifier.clickable(role = Role.Button, onClick = onClick),
     )
 }
 
@@ -510,6 +483,19 @@ private fun SampleBooksDialog(onOpen: (SampleBook) -> Unit, onDismiss: () -> Uni
         confirmButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) }
         },
+    )
+}
+
+/** Settings → Appearance: the accent colour: ten named colours, the system's and one of your own. */
+@Composable
+private fun AccentSection() {
+    val context = LocalContext.current
+    val appearance = remember { (context.applicationContext as HonmaniApplication).container.appearanceSettings }
+    val accent by appearance.accent.collectAsStateWithLifecycle()
+    val customHue by appearance.customHue.collectAsStateWithLifecycle()
+    ListItem(
+        headlineContent = { Text(stringResource(SettingsEntry.ACCENT.title)) },
+        supportingContent = { AccentPicker(accent, appearance::setAccent, customHue, appearance::setCustomHue) },
     )
 }
 
@@ -645,19 +631,11 @@ private fun SettingsPreview() {
     HonmaniTheme {
         SettingsContent(
             page = SettingsPage.MAIN,
+            scrollTo = null,
             onBack = {},
             onOpenPage = {},
+            onOpenEntry = {},
             version = "0.1",
-            accent = Accent.PURPLE,
-            onAccentChange = {},
-            customHue = 300f,
-            onCustomHueChange = {},
-            showDifficulty = true,
-            onShowDifficultyChange = {},
-            showPreviousSentence = false,
-            onShowPreviousSentenceChange = {},
-            showWordFrequency = true,
-            onShowWordFrequencyChange = {},
             catalogs = listOf(OpdsCatalog(1, "Calibre-Web", "https://books.example/opds", "me", true)),
             onAutoImportChange = { _, _ -> },
             bottomBar = {},

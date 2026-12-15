@@ -4,7 +4,6 @@ import app.honmani.reader.diagnostics.logWarning
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,15 +25,14 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,12 +70,7 @@ fun AnkiSettingsRow(onClick: () -> Unit) {
     val deck by settings.deck.collectAsStateWithLifecycle()
     val enabled = rememberAnkiEnabled()
     Column {
-        ListItem(
-            headlineContent = { Text(stringResource(R.string.settings_anki_cards)) },
-            supportingContent = { Text(stringResource(R.string.settings_anki_cards_details)) },
-            trailingContent = { Switch(checked = enabled, onCheckedChange = null) },
-            modifier = Modifier.toggleable(enabled, role = Role.Switch, onValueChange = settings::setEnabled),
-        )
+        SettingsSwitchRow(SettingsEntry.ANKI_CARDS, checked = enabled, onCheckedChange = settings::setEnabled)
         if (enabled) {
             ListItem(
                 headlineContent = { Text(stringResource(R.string.settings_anki)) },
@@ -204,11 +197,10 @@ private fun AnkiSettingsContent() {
             modifier = Modifier.clickable(role = Role.Button, onClick = knownFromAnki::start),
         )
         KnownFromAnkiDialogs(knownFromAnki)
-        ListItem(
-            headlineContent = { Text(stringResource(R.string.anki_audiobook_sentences)) },
-            supportingContent = { Text(stringResource(R.string.anki_audiobook_sentences_details)) },
-            trailingContent = { Switch(checked = audiobookSentences, onCheckedChange = null) },
-            modifier = Modifier.toggleable(audiobookSentences, role = Role.Switch, onValueChange = settings::setAudiobookSentences),
+        SettingsSwitchRow(
+            SettingsEntry.ANKI_AUDIOBOOK_SENTENCES,
+            checked = audiobookSentences,
+            onCheckedChange = settings::setAudiobookSentences,
         )
     }
 }
