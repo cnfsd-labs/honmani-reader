@@ -190,6 +190,47 @@ test('measure gives the true selection, across paragraphs and sections, with the
   expect(long).toEqual({ start: 0, end: 21, text: '吾輩は猫である。名前はまだ無い。どこで生れたか。' });
 });
 
+test('measure far into a long section starts at the selection, not at the section start', async ({ page }) => {
+  // Every lookup measures its place: 2,000 paragraphs, five counted characters each, with ruby.
+  const paragraphs = Array.from({ length: 2_000 }, () => '<p><ruby>朝<rt>あさ</rt></ruby>いうえお。</p>').join('');
+  await openBook(page, `<div id="ttu-a">${paragraphs}</div>`);
+  await send(page, [['ttu-a', 0]], []);
+  const result = await page.evaluate(() => {
+    const own = Range.prototype.intersectsNode;
+    let calls = 0;
+    Range.prototype.intersectsNode = function (node) {
+      calls++;
+      return own.call(this, node);
+    };
+    try {
+      const measured = [1_990, 0].map((index) => {
+        const node = document.querySelectorAll('.book-content p')[index].lastChild;
+        const range = document.createRange();
+        range.setStart(node, 1);
+        range.setEnd(node, 3);
+        calls = 0;
+        return { ...window.honmaniHighlights.measure(range), calls };
+      });
+      // A selection that starts in furigana is measured from the base text after it.
+      const rt = document.querySelectorAll('.book-content rt')[1_990].firstChild;
+      const after = document.querySelectorAll('.book-content p')[1_990].lastChild;
+      const range = document.createRange();
+      range.setStart(rt, 0);
+      range.setEnd(after, 2);
+      return { measured, fromFurigana: window.honmaniHighlights.measure(range) };
+    } finally {
+      Range.prototype.intersectsNode = own;
+    }
+  });
+  expect(result.measured.map(({ calls, ...rest }) => rest)).toEqual([
+    { start: 5 * 1_990 + 2, end: 5 * 1_990 + 4, text: 'うえ' },
+    { start: 2, end: 4, text: 'うえ' },
+  ]);
+  // Not the thousands of nodes before it.
+  expect(result.measured[0].calls).toBeLessThan(20);
+  expect(result.fromFurigana).toEqual({ start: 5 * 1_990 + 1, end: 5 * 1_990 + 3, text: 'いう' });
+});
+
 test('idAt finds the highlight under a point, the newest where they overlap', async ({ page }) => {
   await openBook(page, TWO_SECTIONS);
   await send(page, A_B, [
