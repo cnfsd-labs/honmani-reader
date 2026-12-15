@@ -2,12 +2,14 @@ package app.honmani.reader.data.words
 
 import androidx.room.Dao
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
 import app.honmani.reader.data.merge.SyncKeys
 import app.honmani.reader.data.merge.TombstoneWriter
 import app.honmani.reader.data.merge.UpdateClock
+import app.honmani.reader.data.review.ReadDayEntity
 import app.honmani.reader.data.stats.TopLookup
 import kotlinx.coroutines.flow.Flow
 
@@ -251,6 +253,13 @@ interface WordDao : TombstoneWriter {
 
     @Query("SELECT * FROM word_lookup WHERE word_id = :wordId ORDER BY id")
     suspend fun allLookups(wordId: Long): List<WordLookupEntity>
+
+    /** The days the word was read without a lookup ([ReadDayEntity]), to put back with it after a delete. */
+    @Query("SELECT * FROM read_day WHERE word_id = :wordId ORDER BY day")
+    suspend fun readDays(wordId: Long): List<ReadDayEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertReadDays(days: List<ReadDayEntity>)
 
     /** The latest lookups of a word, newest first. */
     @Query(
