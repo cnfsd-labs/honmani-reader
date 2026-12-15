@@ -99,6 +99,7 @@ import app.honmani.reader.lookup.FuriganaOverride
 import app.honmani.reader.lookup.Inflection
 import app.honmani.reader.lookup.LookupGroup
 import app.honmani.reader.lookup.Sense
+import app.honmani.reader.ui.onboarding.noDictionariesText
 import app.honmani.reader.ui.theme.HonmaniTheme
 import app.honmani.reader.ui.theme.HapticThreshold
 import app.honmani.reader.ui.theme.LocalEInk
@@ -602,7 +603,7 @@ fun LookupPanel(
                             }
                         }
                         is LookupPanelState.NoDictionaries -> Column(modifier = Modifier.fillMaxSize().padding(bottom = 8.dp)) {
-                            Message(stringResource(R.string.lookup_no_dictionaries))
+                            Message(noDictionariesText())
                             TextButton(onClick = onOpenDictionaries, modifier = Modifier.padding(start = 8.dp)) {
                                 Text(stringResource(R.string.lookup_open_dictionaries))
                             }

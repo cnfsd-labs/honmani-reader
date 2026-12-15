@@ -54,6 +54,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.R
+import app.honmani.reader.ui.onboarding.noDictionariesText
 import app.honmani.reader.ui.theme.ja
 import app.honmani.reader.data.words.WordEntity
 import app.honmani.reader.lookup.FuriganaOverride
@@ -192,7 +193,7 @@ fun SearchContent(
         if (!results.dictionariesAvailable) {
             item(key = "none") {
                 Column {
-                    Message(stringResource(R.string.lookup_no_dictionaries))
+                    Message(noDictionariesText())
                     TextButton(onClick = onOpenDictionaries, modifier = Modifier.padding(start = 8.dp)) {
                         Text(stringResource(R.string.lookup_open_dictionaries))
                     }

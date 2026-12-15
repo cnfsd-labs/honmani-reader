@@ -20,6 +20,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -32,6 +34,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -68,6 +71,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -167,6 +174,18 @@ sealed interface StarterPackState {
                 else -> return null
             }
             return ((installed + step) / total).coerceIn(0f, 1f)
+        }
+
+        /** The 1-based number of the dictionary being fetched, never past the pack's size. */
+        fun stepShown(downloading: Downloading): Int = (downloading.installed + 1).coerceAtMost(downloading.total)
+
+        /**
+         * Whether any dictionary is being downloaded right now (queued or running): the lookup panel
+         * and the search say so instead of "no dictionary installed".
+         */
+        fun isDownloading(state: DictionariesUiState): Boolean {
+            val loaded = state as? DictionariesUiState.Loaded ?: return false
+            return loaded.catalog.any { it.state == CatalogItem.State.IN_PROGRESS }
         }
 
         /**
@@ -354,6 +373,7 @@ private fun OnboardingContent(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DictionariesStep(
     japanese: Boolean,
@@ -365,7 +385,12 @@ private fun DictionariesStep(
     onNext: () -> Unit,
 ) {
     Step(number = 1, title = stringResource(R.string.onboarding_dictionaries_title)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Which language the definitions come in; the chips wrap under each other at large font sizes.
+        Text(stringResource(R.string.onboarding_definitions_in), style = MaterialTheme.typography.labelLarge)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.selectableGroup(),
+        ) {
             val enabled = pack == StarterPackState.NotStarted
             val chipColors = FilterChipDefaults.filterChipColors(
                 selectedContainerColor = MaterialTheme.colorScheme.primary,
@@ -429,6 +454,10 @@ private fun BookStep(
     onAddServer: () -> Unit,
     onSkip: () -> Unit,
 ) {
+    // A failed download comes first: it is why tapping a word will not work, and the retry must
+    // not wait below the books (out of sight at large font sizes).
+    val failed = pack is StarterPackState.Failed
+    if (failed) DictionariesCard(pack, onRetry, onGetDictionaries)
     Step(number = 2, title = stringResource(R.string.onboarding_book_title)) {
         Text(stringResource(R.string.onboarding_book_message), style = MaterialTheme.typography.bodyMedium.ja())
         Button(onClick = onTrySample, modifier = Modifier.fillMaxWidth()) {
@@ -439,8 +468,16 @@ private fun BookStep(
             SecondaryBookOption(R.drawable.ic_download, stringResource(R.string.onboarding_add_server), onAddServer)
         }
     }
-    // The dictionaries below the book: the download as it goes on, or a way back to step 1 when
-    // they were skipped.
+    if (!failed) DictionariesCard(pack, onRetry, onGetDictionaries)
+    TextButton(onClick = onSkip) { Text(stringResource(R.string.onboarding_skip)) }
+}
+
+/**
+ * The dictionaries next to the book step: the download as it goes on, or a way back to step 1 when
+ * they were skipped.
+ */
+@Composable
+private fun DictionariesCard(pack: StarterPackState, onRetry: () -> Unit, onGetDictionaries: () -> Unit) {
     val eInk = LocalEInk.current
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -462,12 +499,16 @@ private fun BookStep(
             }
         }
     }
-    TextButton(onClick = onSkip) { Text(stringResource(R.string.onboarding_skip)) }
 }
 
-/** The starter pack's download once started: progress, done, or failed with a retry. */
+/**
+ * The starter pack's download once started: progress, done, or failed with a retry. What changes
+ * state (the dictionary being fetched, done, failed) is a polite live region, so TalkBack says it
+ * without the user having to look; the moving bar is outside it.
+ */
 @Composable
 private fun PackStatus(pack: StarterPackState, onRetry: () -> Unit) {
+    val live = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
     when (pack) {
         StarterPackState.NotStarted -> Unit
         is StarterPackState.Downloading -> {
@@ -481,7 +522,12 @@ private fun PackStatus(pack: StarterPackState, onRetry: () -> Unit) {
                 ProgressBar(progress = { pack.installed.toFloat() / pack.total }, modifier = Modifier.fillMaxWidth())
             }
             Text(
-                stringResource(R.string.onboarding_downloading, pack.installed + 1, pack.total),
+                stringResource(R.string.onboarding_downloading, StarterPackState.stepShown(pack), pack.total),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = live,
+            )
+            Text(
+                stringResource(R.string.onboarding_downloading_hint),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -489,21 +535,24 @@ private fun PackStatus(pack: StarterPackState, onRetry: () -> Unit) {
         StarterPackState.Ready -> Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = live,
         ) {
             Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             Text(stringResource(R.string.onboarding_ready))
         }
         is StarterPackState.Failed -> {
-            Text(
-                stringResource(pack.reason.messageRes()),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-            )
-            Text(
-                stringResource(R.string.onboarding_failed_skip),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Column(modifier = live, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    stringResource(pack.reason.messageRes()),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                )
+                Text(
+                    stringResource(R.string.onboarding_failed_skip),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             OutlinedButton(onClick = onRetry, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.onboarding_retry))
             }
@@ -655,6 +704,7 @@ private fun Step(number: Int, title: String, content: @Composable () -> Unit) {
             Text(
                 stringResource(R.string.onboarding_step, number, title),
                 style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.semantics { heading() },
             )
             content()
         }
