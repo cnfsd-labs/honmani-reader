@@ -62,24 +62,43 @@ fun GlossLines(
     modifier: Modifier = Modifier,
     scanTaps: Boolean = true,
 ) {
+    val gaps = remember(lines) { senseGaps(lines) }
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        lines.forEach { line -> GlossLineRow(line.tagsLast(), onLookup, scanTaps) }
+        lines.forEachIndexed { i, line -> GlossLineRow(line.tagsLast(), onLookup, scanTaps, senseGap = i in gaps) }
     }
 }
 
+/**
+ * The lines of [lines] that begin a meaning and get more room above them ([SENSE_GAP]): each
+ * marked line ("1.", "①") of the outermost marked depth but the first, and only when some meaning
+ * runs over more than one line (examples, notes, sub-meanings). Then a meaning and what belongs
+ * to it read as one block; a plain numbered list stays compact.
+ */
+internal fun senseGaps(lines: List<GlossLine>): Set<Int> {
+    val outer = lines.filter { it.marker != null }.minOfOrNull { it.depth } ?: return emptySet()
+    val starts = lines.indices.filter { lines[it].marker != null && lines[it].depth == outer }
+    if (starts.size < 2 || starts.size == lines.size) return emptySet()
+    return starts.filterTo(HashSet()) { it > 0 }
+}
+
 @Composable
-private fun GlossLineRow(line: GlossLine, onLookup: (String) -> Unit, scanTaps: Boolean) {
+private fun GlossLineRow(line: GlossLine, onLookup: (String) -> Unit, scanTaps: Boolean, senseGap: Boolean = false) {
     val style = line.style.textStyle(hasRuby = line.hasRuby)
     val color = line.style.color()
     val hasExampleRule = line.style == GlossStyle.EXAMPLE || line.style == GlossStyle.TRANSLATION
-    val top = if (line.style == GlossStyle.EXAMPLE) 4.dp else 0.dp
+    val top = when {
+        senseGap -> SENSE_GAP
+        line.style == GlossStyle.EXAMPLE -> 4.dp
+        else -> 0.dp
+    }
     val exampleBarColor = MaterialTheme.colorScheme.outlineVariant
     Row(modifier = Modifier.padding(start = INDENT * maxOf(line.depth - 1, 0), top = top)) {
         line.marker?.let {
             Text(
                 text = it,
                 style = style,
-                color = color,
+                // Dimmer than the meaning, as the numbers of plain senses: the meaning is read first.
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.widthIn(min = MARKER_WIDTH).padding(end = 6.dp),
             )
         }
@@ -357,6 +376,9 @@ private fun GlossStyle.color(): Color = when (this) {
 }
 
 private val INDENT = 12.dp
+
+/** Room above a meaning that follows one with examples or notes (see [senseGaps]). */
+private val SENSE_GAP = 8.dp
 private val MARKER_WIDTH = 24.dp
 private const val RUBY_SCALE = 0.6f
 private const val MIN_RUBY_SP = 9f
