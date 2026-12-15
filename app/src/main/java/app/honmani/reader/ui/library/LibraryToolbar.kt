@@ -6,8 +6,10 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -94,6 +96,9 @@ internal fun SelectionBar(
     count: Int,
     hiddenShelf: Boolean,
     onClear: () -> Unit,
+    /** Selects every book shown; the count is its button, until all of them are selected. */
+    onSelectAll: () -> Unit,
+    allSelected: Boolean,
     onSetHidden: () -> Unit,
     onFolder: () -> Unit,
     onMarkFinished: () -> Unit,
@@ -125,6 +130,14 @@ internal fun SelectionBar(
             modifier = Modifier
                 .weight(1f)
                 .padding(horizontal = 4.dp)
+                .clip(CircleShape)
+                .clickable(
+                    enabled = !allSelected,
+                    onClickLabel = stringResource(R.string.library_select_all),
+                    role = Role.Button,
+                    onClick = onSelectAll,
+                )
+                .padding(horizontal = 8.dp, vertical = 12.dp)
                 .semantics {
                     contentDescription = label
                     liveRegion = LiveRegionMode.Polite
@@ -300,8 +313,24 @@ internal fun LibraryToolbar(
 private fun SortButton(sort: LibrarySort, skill: Int?, onSort: (LibrarySort) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
+        // Tinted while another order than the default is chosen, as the folder button is: an order is never invisible.
+        val changed = sort != LibrarySort.RECENT
+        val orderName = stringResource(sortLabel(sort))
         ActionTooltip(stringResource(R.string.action_sort)) {
-            FilledTonalIconButton(onClick = { open = true }, modifier = Modifier.size(48.dp)) {
+            FilledTonalIconButton(
+                onClick = { open = true },
+                colors = if (changed) {
+                    IconButtonDefaults.filledTonalIconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                    )
+                } else {
+                    IconButtonDefaults.filledTonalIconButtonColors()
+                },
+                modifier = Modifier
+                    .size(48.dp)
+                    .semantics { if (changed) stateDescription = orderName },
+            ) {
                 Icon(painter = painterResource(R.drawable.ic_sort), contentDescription = stringResource(R.string.action_sort))
             }
         }
@@ -324,15 +353,7 @@ private fun SortButton(sort: LibrarySort, skill: Int?, onSort: (LibrarySort) -> 
                     text = {
                         Column {
                             Text(
-                                text = stringResource(
-                                    when (entry) {
-                                        LibrarySort.RECENT -> R.string.sort_recent
-                                        LibrarySort.BEST_FIT -> R.string.sort_best_fit
-                                        LibrarySort.EASIEST -> R.string.sort_easiest
-                                        LibrarySort.HARDEST -> R.string.sort_hardest
-                                        LibrarySort.TITLE -> R.string.sort_title
-                                    },
-                                ),
+                                text = stringResource(sortLabel(entry)),
                                 style = MaterialTheme.typography.bodyLarge,
                             )
                             if (entry == LibrarySort.BEST_FIT && skill != null) {
@@ -365,6 +386,15 @@ private fun SortButton(sort: LibrarySort, skill: Int?, onSort: (LibrarySort) -> 
             }
         }
     }
+}
+
+/** The name of an order, in the sort menu and as the sort button's state. */
+internal fun sortLabel(sort: LibrarySort): Int = when (sort) {
+    LibrarySort.RECENT -> R.string.sort_recent
+    LibrarySort.BEST_FIT -> R.string.sort_best_fit
+    LibrarySort.EASIEST -> R.string.sort_easiest
+    LibrarySort.HARDEST -> R.string.sort_hardest
+    LibrarySort.TITLE -> R.string.sort_title
 }
 
 /**

@@ -1,6 +1,22 @@
 package app.honmani.reader.ui.library
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import app.honmani.reader.ui.theme.LocalEInk
+import app.honmani.reader.ui.theme.motionBounce
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -100,6 +116,9 @@ internal fun EmptyLibrary(onAdd: () -> Unit, onFreeBooks: () -> Unit, onSample: 
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        // A stitched cover tilts into place, as the first book to come; left out at large font sizes,
+        // where the buttons need the room.
+        if (LocalDensity.current.fontScale <= 1.3f) EmptyShelfCover()
         Text(
             text = stringResource(R.string.library_empty_title),
             style = MaterialTheme.typography.titleLarge,
@@ -122,4 +141,31 @@ internal fun EmptyLibrary(onAdd: () -> Unit, onFreeBooks: () -> Unit, onSample: 
             Text(stringResource(R.string.library_empty_aozora))
         }
     }
+}
+
+/** A book-shaped invitation above the empty library's title: it drops in with a little bounce. */
+@Composable
+private fun EmptyShelfCover() {
+    var arrived by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { arrived = true }
+    val settle by animateFloatAsState(if (arrived) 1f else 0f, motionBounce(), label = "first cover")
+    val shape = RoundedCornerShape(10.dp)
+    val eInk = LocalEInk.current
+    PlaceholderCover(
+        title = "はじめての本", // "a first book": decoration, not UI text
+        modifier = Modifier
+            .padding(bottom = 24.dp)
+            .width(96.dp)
+            .aspectRatio(2f / 3f)
+            .graphicsLayer {
+                rotationZ = -4f - 10f * (1f - settle)
+                val scale = 0.85f + 0.15f * settle
+                scaleX = scale
+                scaleY = scale
+                alpha = settle.coerceIn(0f, 1f)
+            }
+            .then(if (eInk) Modifier else Modifier.shadow(3.dp, shape))
+            .clip(shape)
+            .then(if (eInk) Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape) else Modifier),
+    )
 }

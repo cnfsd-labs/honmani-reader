@@ -23,6 +23,12 @@ internal fun noticeText(notice: LibraryNotice): String = when (notice) {
     is LibraryNotice.NoSpace -> stringResource(R.string.library_no_space, notice.fileName)
     is LibraryNotice.ReaderFailed -> stringResource(R.string.library_reader_failed, notice.title)
     is LibraryNotice.ResetFailed -> stringResource(R.string.library_reset_failed, notice.title)
+    is LibraryNotice.BooksAdded ->
+        if (notice.count == 1) {
+            stringResource(R.string.library_book_added, notice.lastTitle)
+        } else {
+            pluralStringResource(R.plurals.library_books_added, notice.count, notice.count)
+        }
     is LibraryNotice.CopySaved -> stringResource(R.string.library_copy_saved, notice.title)
     is LibraryNotice.CopyFailed -> stringResource(R.string.library_copy_failed, notice.title)
     is LibraryNotice.AudiobookExport -> notice.result.message(LocalContext.current, notice.title)

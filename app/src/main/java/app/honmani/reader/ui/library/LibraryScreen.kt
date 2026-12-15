@@ -95,6 +95,7 @@ import app.honmani.reader.ui.theme.MotionSpinner
 import app.honmani.reader.ui.theme.motionEffects
 import app.honmani.reader.ui.theme.motionSpatial
 import app.honmani.reader.ui.theme.rememberHaptics
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import app.honmani.reader.data.stats.LevelTitles
@@ -192,6 +193,9 @@ fun LibraryScreen(
     val noticeText = currentNotice?.second?.let { noticeText(it) }
     val retryLabel = stringResource(R.string.onboarding_retry)
     val undoLabel = stringResource(R.string.action_undo)
+    val showLabel = stringResource(R.string.library_show_added)
+    // The book a "Show" took the reader to: it gets a highlight for a moment.
+    var highlightedBook by remember { mutableStateOf<Long?>(null) }
     LaunchedEffect(currentNotice?.first) {
         if (currentNotice != null && noticeText != null) {
             // A failure that can be repeated gets a Retry action; failures stay up longer than a plain notice.
@@ -211,17 +215,24 @@ fun LibraryScreen(
                 }
                 else -> null
             }
+            // New books sit behind the opened ones, so the notice offers to show where they went.
+            val show: (() -> Unit)? = (failed as? LibraryNotice.BooksAdded)?.let { added ->
+                {
+                    viewModel.showBook(added.lastId)
+                    highlightedBook = added.lastId
+                }
+            }
             val longLived = retry != null || undo != null || failed is LibraryNotice.ReaderFailed ||
                 failed is LibraryNotice.ResetFailed || failed is LibraryNotice.CopyFailed ||
                 (failed is LibraryNotice.AudiobookExport && failed.result !is AudiobookExportResult.Saved)
             val result = snackbarHostState.showSnackbar(
                 message = noticeText,
-                actionLabel = if (retry != null) retryLabel else if (undo != null) undoLabel else null,
+                actionLabel = if (retry != null) retryLabel else if (undo != null) undoLabel else if (show != null) showLabel else null,
                 withDismissAction = retry != null,
                 duration = if (longLived) SnackbarDuration.Long else SnackbarDuration.Short,
             )
             notice = null
-            if (result == SnackbarResult.ActionPerformed) (retry ?: undo)?.invoke()
+            if (result == SnackbarResult.ActionPerformed) (retry ?: undo ?: show)?.invoke()
         }
     }
 
@@ -399,6 +410,8 @@ fun LibraryScreen(
             onSort = viewModel::setSort,
             onDismissContinue = viewModel::dismissContinue,
             scrollToTop = scrollToTop,
+            highlightedBook = highlightedBook,
+            onHighlightDone = { highlightedBook = null },
             bottomBar = bottomBar,
             modifier = modifier,
         )
@@ -525,6 +538,10 @@ private fun LibraryContent(
     onDismissContinue: () -> Unit = {},
     /** Counts taps on the Library tab while it is open: each one scrolls to the top. */
     scrollToTop: Int = 0,
+    /** A book to scroll to and mark for a moment (after "Show" on an added book); null: none. */
+    highlightedBook: Long? = null,
+    /** The highlight ran its time. */
+    onHighlightDone: () -> Unit = {},
     onOpenDictionaries: () -> Unit = {},
 ) {
     var pendingRemove by remember { mutableStateOf<LibraryBook?>(null) }
@@ -565,6 +582,18 @@ private fun LibraryContent(
             shownOrder = order
             gridState.scrollToItem(0)
         }
+    }
+    // After the effect above, which scrolls to the top when "Show" leaves a filter: the later scroll wins.
+    // The shelf may still be changing when the highlight is set: scroll once the book is in it.
+    val highlightIndex = if (highlightedBook == null) -1 else books.orEmpty().indexOfFirst { it.id == highlightedBook }
+    LaunchedEffect(highlightedBook, highlightIndex >= 0) {
+        if (highlightedBook == null || highlightIndex < 0) return@LaunchedEffect
+        if (motion) gridState.animateScrollToItem(highlightIndex) else gridState.scrollToItem(highlightIndex)
+    }
+    LaunchedEffect(highlightedBook) {
+        if (highlightedBook == null) return@LaunchedEffect
+        delay(HIGHLIGHT_MS)
+        onHighlightDone()
     }
     BackHandler(enabled = searching) {
         searching = false
@@ -661,6 +690,8 @@ private fun LibraryContent(
                             count = selected.size,
                             hiddenShelf = uiState.showHidden,
                             onClear = { selected = emptySet() },
+                            onSelectAll = { selected = books.orEmpty().mapTo(LinkedHashSet()) { it.id } },
+                            allSelected = books.orEmpty().all { it.id in selected },
                             onSetHidden = {
                                 onSetBooksHidden(selected, !uiState.showHidden)
                                 selected = emptySet()
@@ -792,6 +823,7 @@ private fun LibraryContent(
                             opening = book.id == uiState.opening,
                             selecting = selecting,
                             selected = book.id in selected,
+                            highlighted = book.id == highlightedBook,
                             onOpen = { if (selecting) toggle(book.id) else onOpen(book.id) },
                             onLongPress = { if (selecting) toggle(book.id) else detailsFor = book.id },
                             difficulty = difficulty(book),
@@ -1041,6 +1073,9 @@ private object CoverColumns : GridCells {
 }
 
 private val COVER_MIN_WIDTH = 96.dp
+
+/** How long a book that "Show" brought into view stays marked. */
+private const val HIGHLIGHT_MS = 2_500L
 
 @Preview
 @Composable
