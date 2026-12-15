@@ -58,6 +58,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.honmani.reader.HonmaniApplication
@@ -78,6 +79,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
@@ -187,6 +189,8 @@ fun LookupPanel(
         roomAbove = with(density) { (BUBBLE_TOUCH_HEIGHT - BUBBLE_INSET + BUBBLE_GAP).toPx() },
     )
     val maxExtra = rememberUpdatedState(heights.extra)
+    // Changes only when a drag passes the middle, so the handle's label doesn't recompose every frame.
+    val expanded by remember { derivedStateOf { extra > maxExtra.value / 2f } }
     val settleJob = remember { arrayOf<Job?>(null) }
     LaunchedEffect(heights.extra) {
         if (extra > heights.extra) extra = heights.extra
@@ -205,11 +209,8 @@ fun LookupPanel(
     val settleSpec = rememberUpdatedState(motionSpring<Float>(stiffness = Spring.StiffnessMedium))
     val currentOnClose = rememberUpdatedState(onClose)
     val currentTap = rememberUpdatedState(state.tap)
-    val listState = rememberLazyListState()
     val swipe = remember { SwipeState() }
-    // A new word (a referenced one, or back) starts at the top.
     val groups = (state as? LookupPanelState.Results)?.groups
-    LaunchedEffect(groups) { if (groups != null) listState.scrollToItem(0) }
     // How much of each result is shown, by position; reset for every new word.
     val details = remember(groups) { mutableStateMapOf<Int, Detail>() }
     // The best match opens with its first meanings; the others are folded to a line each until tapped.
@@ -353,7 +354,14 @@ fun LookupPanel(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .height(with(density) { (heights.collapsed + extra.coerceIn(0f, heights.extra)).toDp() })
+            // The height is read while measuring, not composing: a drag then only lays the panel out
+            // again, frame by frame, instead of recomposing it and its results.
+            .layout { measurable, constraints ->
+                val target = (heights.collapsed + extra.coerceIn(0f, heights.extra)).roundToInt()
+                val panelHeight = target.coerceIn(constraints.minHeight, constraints.maxHeight)
+                val placeable = measurable.measure(constraints.copy(minHeight = panelHeight, maxHeight = panelHeight))
+                layout(placeable.width, panelHeight) { placeable.place(0, 0) }
+            }
             .onSizeChanged { height[0] = it.height.toFloat() },
         shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -378,7 +386,6 @@ fun LookupPanel(
                             onDragStopped = { velocity -> settle(velocity) },
                         ),
                 ) {
-                    val expanded = extra > maxExtra.value / 2f
                     val handleLabel = stringResource(if (expanded) R.string.lookup_panel_collapse else R.string.lookup_panel_expand)
                     Box(
                         modifier = Modifier
@@ -479,11 +486,16 @@ fun LookupPanel(
                 if (prevKey != pageKey) lastNav.value = Triple(rootTap, pageDepth, pageKey)
                 CompositionLocalProvider(LocalShowPitch provides showPitch, LocalDensity provides scaled) {
                     androidx.compose.runtime.key(pageKey) {
+                        // A new word (a tap, a referenced one, or back) starts at the top from its first
+                        // frame: a list state shared between words drew the new word at the old word's
+                        // scroll position for a frame before jumping up.
+                        val listState = rememberLazyListState()
+                        // The same page with other results (the match made longer or shorter) also starts at the top.
+                        LaunchedEffect(groups) { if (groups != null) listState.scrollToItem(0) }
                         val pageTransition = remember { Animatable(if (shouldShift) 0f else 1f) }
+                        val pageSpec = motionTween<Float>(PAGE_SHIFT_MS, LinearOutSlowInEasing)
                         LaunchedEffect(Unit) {
-                            if (pageTransition.value < 1f) {
-                                pageTransition.animateTo(1f, androidx.compose.animation.core.tween(PAGE_SHIFT_MS, easing = LinearOutSlowInEasing))
-                            }
+                            if (pageTransition.value < 1f) pageTransition.animateTo(1f, pageSpec)
                         }
                     Box(
                         modifier = Modifier
