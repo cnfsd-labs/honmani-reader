@@ -204,9 +204,6 @@ interface ReviewDao : TombstoneWriter {
         deleteLogRow(id)
     }
 
-    @Query("SELECT COUNT(*) FROM review_log WHERE at >= :from")
-    fun observeReviewsSince(from: Long): Flow<Int>
-
     @Query("SELECT * FROM review_log WHERE at >= :from ORDER BY at, id")
     fun observeLogsSince(from: Long): Flow<List<ReviewLogEntity>>
 
