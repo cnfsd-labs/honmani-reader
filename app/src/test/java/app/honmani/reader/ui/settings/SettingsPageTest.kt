@@ -33,4 +33,12 @@ class SettingsPageTest {
         val titles = SettingsPage.entries.filter { it.parent == SettingsPage.MAIN }.map { it.title }
         assertTrue(titles.size == titles.toSet().size)
     }
+
+    @Test
+    fun aTrailRunsFromTheGroupDownToThePage() {
+        assertEquals(emptyList<SettingsPage>(), SettingsPage.MAIN.trail())
+        assertEquals(listOf(SettingsPage.READING), SettingsPage.READING.trail())
+        assertEquals(listOf(SettingsPage.FLASHCARDS, SettingsPage.ANKI), SettingsPage.ANKI.trail())
+        assertEquals(listOf(SettingsPage.READING, SettingsPage.READER_SETTINGS), SettingsPage.READER_SETTINGS.trail())
+    }
 }

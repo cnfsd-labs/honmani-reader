@@ -399,14 +399,14 @@
     <string name="search_words_auto_import">opds calibre server download catalog library</string>
     <string name="search_words_watched_folder">directory epub import library</string>
     <string name="search_words_progress_sync">koreader kosync calibre web cwa server account</string>
-    <string name="search_words_backup">export import restore save zip phone</string>
+    <string name="search_words_backup">backup export import restore save zip phone</string>
     <string name="search_words_sync_folder">syncthing devices phones share</string>
     <string name="search_words_diagnostics">log crash bug report problem</string>
     <string name="search_words_network">internet privacy data contacted online</string>
     <string name="search_words_daily_goal">streak minutes target</string>
     <string name="search_words_reading_time">timer pause statistics</string>
     <string name="search_words_widget">home screen refresh</string>
-    <string name="search_words_known_words">learned vocabulary level list</string>
+    <string name="search_words_known_words">known learned vocabulary level list</string>
     <string name="search_words_new_per_day">limit srs flashcards learning</string>
     <string name="search_words_reviews_per_day">limit srs flashcards due</string>
     <string name="search_words_known_after">learned mature interval</string>
