@@ -35,9 +35,19 @@ object WordClass {
         "adj-i" to ADJ_I,
     )
 
+    /** [fromRules] of the rules strings seen; dictionaries use only a few, and every term has one. */
+    private val parsed = java.util.concurrent.ConcurrentHashMap<String, Int>()
+
+    private const val MAX_PARSED = 1_024
+
     /** Flags for a Yomitan `rules` string such as "v5" or "v1 vs". */
-    fun fromRules(rules: String): Int =
-        rules.split(' ').fold(0) { flags, rule -> flags or (byRuleName[rule] ?: 0) }
+    fun fromRules(rules: String): Int {
+        if (rules.isEmpty()) return 0
+        parsed[rules]?.let { return it }
+        val flags = rules.split(' ').fold(0) { flags, rule -> flags or (byRuleName[rule] ?: 0) }
+        if (parsed.size < MAX_PARSED) parsed[rules] = flags
+        return flags
+    }
 }
 
 /** One step of grammar that was undone, e.g. [PAST]. Shown to the user, base form first. */
@@ -82,21 +92,50 @@ object Deinflector {
     private const val MAX_STEPS = 12
 
     fun deinflect(text: String): List<Deinflection> {
-        val results = mutableListOf(Deinflection(text, WordClass.ANY, emptyList()))
-        val seen = hashSetOf(text to WordClass.ANY)
+        val results = ArrayList<Deinflection>()
+        results += Deinflection(text, WordClass.ANY, emptyList())
         var i = 0
         while (i < results.size) {
             val current = results[i++]
             if (current.inflections.size >= MAX_STEPS) continue
-            for (rule in current.text.lastOrNull()?.let(rulesByEnd::get) ?: rulesForAnyEnd) {
+            val currentText = current.text
+            for (rule in rulesEnding(currentText)) {
                 if (current.conditions and rule.conditionsIn == 0) continue
-                if (!current.text.endsWith(rule.inflected)) continue
-                val base = current.text.dropLast(rule.inflected.length) + rule.base
-                if (base.isEmpty() || !seen.add(base to rule.conditionsOut)) continue
-                results += Deinflection(base, rule.conditionsOut, rule.inflections + current.inflections)
+                if (!currentText.endsWith(rule.inflected)) continue
+                val keep = currentText.length - rule.inflected.length
+                if (keep == 0 && rule.base.isEmpty()) continue
+                // Each form once per word class; [results] holds exactly the forms seen.
+                if (isKnown(results, currentText, keep, rule)) continue
+                val base = when {
+                    keep == 0 -> rule.base
+                    rule.base.isEmpty() -> currentText.substring(0, keep)
+                    else -> StringBuilder(keep + rule.base.length).append(currentText, 0, keep).append(rule.base).toString()
+                }
+                val inflections = if (current.inflections.isEmpty()) rule.inflections else rule.inflections + current.inflections
+                results += Deinflection(base, rule.conditionsOut, inflections)
             }
         }
         return results
+    }
+
+    /** Whether [results] already hold the form text[0, keep) + rule.base with the rule's word class. */
+    private fun isKnown(results: List<Deinflection>, text: String, keep: Int, rule: Rule): Boolean {
+        val length = keep + rule.base.length
+        for (index in results.indices) {
+            val result = results[index]
+            if (result.conditions != rule.conditionsOut || result.text.length != length) continue
+            if (result.text.regionMatches(0, text, 0, keep) && result.text.regionMatches(keep, rule.base, 0, rule.base.length)) {
+                return true
+            }
+        }
+        return false
+    }
+
+    /** The rules that can undo something in [text], by its last letter ([rulesByEndIndex]); [rulesForAnyEnd] for an empty text or another letter. */
+    private fun rulesEnding(text: String): List<Rule> {
+        if (text.isEmpty()) return rulesForAnyEnd
+        val index = ruleEnds.binarySearch(text[text.length - 1])
+        return if (index >= 0) rulesByEndIndex[index] else rulesForAnyEnd
     }
 
     private val rules: List<Rule> = buildList {
@@ -350,7 +389,13 @@ object Deinflector {
     /** The rules that only add an ending: an ichidan stem may end in anything. */
     private val rulesForAnyEnd = rules.filter { it.inflected.isEmpty() }
 
-    /** The [rules] that can undo something in a text ending in a letter, in their order. */
-    private val rulesByEnd: Map<Char, List<Rule>> = rules.mapNotNull { it.inflected.lastOrNull() }.distinct()
-        .associateWith { end -> rules.filter { it.inflected.isEmpty() || it.inflected.last() == end } }
+    /** The last letters of the rules' endings, sorted, and for each the [rules] that can undo something in a text ending in it, in their order. */
+    private val ruleEnds: CharArray = rules.mapNotNull { it.inflected.lastOrNull() }.distinct().sorted().toCharArray()
+    private val rulesByEndIndex: Array<List<Rule>> =
+        Array(ruleEnds.size) { i -> rules.filter { it.inflected.isEmpty() || it.inflected.last() == ruleEnds[i] } }
+
+    init {
+        // The forms seen are told apart by text and one word class: a rule's result has exactly one.
+        check(rules.all { Integer.bitCount(it.conditionsOut) == 1 })
+    }
 }

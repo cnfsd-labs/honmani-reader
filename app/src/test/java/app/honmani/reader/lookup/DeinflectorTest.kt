@@ -94,5 +94,22 @@ class DeinflectorTest {
         assertEquals(WordClass.V1 or WordClass.VS, WordClass.fromRules("v1 vs"))
         assertEquals(0, WordClass.fromRules(""))
         assertEquals(0, WordClass.fromRules("unknown"))
+        // Asked again (from the parsed ones kept), the same.
+        assertEquals(WordClass.V1 or WordClass.VS, WordClass.fromRules("v1 vs"))
+        assertEquals(WordClass.ADJ_I, WordClass.fromRules("adj-i"))
+        assertEquals(WordClass.ADJ_I, WordClass.fromRules("adj-i"))
+    }
+
+    @Test
+    fun everyFormComesOncePerWordClass_theInputFirst() {
+        for (case in corpus) {
+            val results = Deinflector.deinflect(case.inflected)
+            assertEquals(Deinflection(case.inflected, WordClass.ANY, emptyList()), results.first())
+            val forms = results.map { it.text to it.conditions }
+            assertEquals(case.inflected, forms.distinct(), forms)
+            assertTrue(case.inflected, results.all { it.text.isNotEmpty() && it.inflections.size <= 12 + 2 })
+        }
+        // Empty text: the ichidan stem rule makes る of it, as before.
+        assertEquals(listOf("", "る"), Deinflector.deinflect("").map { it.text }.take(2))
     }
 }
