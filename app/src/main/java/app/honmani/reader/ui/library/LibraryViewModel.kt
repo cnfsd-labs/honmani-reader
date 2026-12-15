@@ -51,6 +51,7 @@ import java.io.IOException
 import java.io.InputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -704,7 +705,8 @@ class LibraryViewModel(
      */
     fun importFolder(tree: Uri) {
         if (batchJob?.isActive == true || exporter?.running == true) return
-        batchJob = viewModelScope.launch {
+        // Started only once it is in batchJob, so a Cancel arriving at once (another thread) finds it.
+        batchJob = viewModelScope.launch(start = CoroutineStart.LAZY) {
             batch.value = BatchProgress(exporting = false)
             var imported = 0
             var duplicates = 0
@@ -748,6 +750,7 @@ class LibraryViewModel(
                 }
             }
         }
+        batchJob?.start()
     }
 
     /** Writes every library book's own file into the folder [tree], named by title (see [LibraryExporter]). */
