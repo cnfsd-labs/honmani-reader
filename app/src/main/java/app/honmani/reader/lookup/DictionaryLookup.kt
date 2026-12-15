@@ -184,11 +184,11 @@ class DictionaryLookup(
         // The word classes the first dictionary that names any gives a word (expression and reading).
         val firstClasses = HashMap<Pair<String, String>, Pair<DictionaryEntity, Int>>()
 
-        suspend fun match(candidates: List<Candidate>, base: String = text): List<LookupEntry> {
-            val candidatesByText = candidates.groupBy { it.deinflection.text }
-            val terms = candidatesByText.keys.chunked(MAX_LOOKUP_TEXTS)
-                .flatMap { termDao.findByExpressionOrReading(it) }
-                .distinctBy { it.id }
+        suspend fun matchTerms(
+            terms: List<TermEntity>,
+            candidatesByText: Map<String, List<Candidate>>,
+            base: String,
+        ): List<LookupEntry> {
             // An entry without word classes borrows those another installed dictionary gives
             // the same word (expression and reading); with none it matches uninflected text only.
             // Not one in kana from a dictionary that names word classes: JMdict's なる without any
@@ -236,6 +236,30 @@ class DictionaryLookup(
             }
         }
 
+        // Entries for each group of candidates (the prefixes of a base text), from one batch of
+        // queries for all groups: a group's entries are those whose written form or reading is
+        // one of its candidates' texts, and every entry of the same word (written form and
+        // reading) comes with them, so a group sees what a query of its own would have found.
+        suspend fun matchAll(groups: List<Pair<List<Candidate>, String>>): List<List<LookupEntry>> {
+            val byText = groups.map { (candidates, _) -> candidates.groupBy { it.deinflection.text } }
+            val allTerms = (if (byText.size == 1) byText[0].keys else byText.flatMapTo(LinkedHashSet<String>()) { it.keys })
+                .chunked(MAX_LOOKUP_TEXTS)
+                .flatMap { termDao.findByExpressionOrReading(it) }
+                .distinctBy { it.id }
+            return groups.indices.map { group ->
+                val candidatesByText = byText[group]
+                val terms = if (groups.size == 1) {
+                    allTerms
+                } else {
+                    allTerms.filter { it.expression in candidatesByText || it.reading in candidatesByText }
+                }
+                matchTerms(terms, candidatesByText, groups[group].second)
+            }
+        }
+
+        suspend fun match(candidates: List<Candidate>, base: String = text): List<LookupEntry> =
+            matchAll(listOf(candidates to base)).single()
+
         // Only the entries that matched are unpacked.
         suspend fun resolved(matched: List<LookupEntry>) =
             followPointers(matched.map { it.copy(term = unpacked(it.term, it.dictionary)) }) { source, reading ->
@@ -279,11 +303,9 @@ class DictionaryLookup(
         val nextWords = if (kanaEnds.size < 2 || meta.values.none { it.kanaRank != null }) {
             emptyMap()
         } else {
-            kanaEnds.filter { it < text.length }
-                .associateWith { end ->
-                    val rest = text.substring(end)
-                    match(candidates(rest, maxLength), base = rest)
-                }
+            val ends = kanaEnds.filter { it < text.length }
+            val found = matchAll(ends.map { end -> text.substring(end).let { rest -> candidates(rest, maxLength) to rest } })
+            ends.zip(found).toMap()
         }
         val nextMeta = metaOfWords(nextWords.values.flatten().map { it.term.expression to it.term.reading }.distinct(), dictionaries)
         // An entry the book's furigana contradicts ranks below every entry it agrees with, even a
@@ -326,29 +348,22 @@ class DictionaryLookup(
                 short < long && nextCosts[short].orEmpty().any { (length, next) -> short + length > long && cost + next < withNext }
             }
         }
-        val order = compareBy<LookupEntry> { contradicted(it) }
-            .thenBy { cutsNextWord(it.source, text) || it.term.id in notDerived || it.source.length in splitInside }
-            .thenByDescending { it.source.length }
-            // A pointer whose target is missing says nothing itself.
-            .thenBy { it.term.id in pointers }
-            .thenByDescending { it.matchesFurigana }
-            .thenBy { it.term.id in kanaOnlyNamed }
-            // The short causative (読ます) after other readings of the same text: its ます forms
-            // are also polite forms, and in fewer steps, so しました would be 占む, いました 忌む.
-            .thenBy { Inflection.CAUSATIVE_SHORT in it.inflections }
-            .thenBy { kanaCost(it) }
-            .thenBy { it.inflections.size }
-            // As common in kana is mostly the same word, written なる in one dictionary and 成る in
-            // another: the reader's first dictionary.
-            .thenBy { if (kanaRanks && it.source.all(JapaneseText::isKana)) it.dictionary.priority else 0 }
-            .thenByDescending { it.matchedExpression }
-            // A name (JMnedict) after the ordinary words of the same match, however the dictionaries
-            // are ordered: a surname is rarely what the reader wants from a common word.
-            .thenBy { DictionaryCatalog.isNames(it.dictionary.title) }
-            // The more common word first (by the frequency dictionaries, if any are installed).
-            .thenBy { rankAsWritten(it) }
-            .then(entryOrder)
-        val result = LookupResult(entries.sortedWith(order), meta = meta)
+        // What [rankedOrder] sorts by, worked out once per entry rather than in every comparison.
+        val ranked = entries.map { entry ->
+            Ranked(
+                entry = entry,
+                contradicted = contradicted(entry),
+                demoted = cutsNextWord(entry.source, text) || entry.term.id in notDerived || entry.source.length in splitInside,
+                pointer = entry.term.id in pointers,
+                kanaOnlyNamed = entry.term.id in kanaOnlyNamed,
+                causativeShort = Inflection.CAUSATIVE_SHORT in entry.inflections,
+                kanaCost = kanaCost(entry),
+                kanaPriority = if (kanaRanks && entry.source.all(JapaneseText::isKana)) entry.dictionary.priority else 0,
+                isName = DictionaryCatalog.isNames(entry.dictionary.title),
+                rank = rankAsWritten(entry),
+            )
+        }
+        val result = LookupResult(ranked.sortedWith(rankedOrder).map { it.entry }, meta = meta)
         synchronized(lookupCache) { lookupCache[cacheKey] = result }
         return result
     }
@@ -517,7 +532,7 @@ class DictionaryLookup(
         matchesFurigana: (source: String, reading: String) -> Boolean,
     ): Triple<List<LookupEntry>, Set<Long>, Set<Long>> {
         val targets = entries
-            .mapNotNull { entry -> Redirect.target(entry.term.sequence, entry.term.glossary.json)?.let { entry.term.id to it } }
+            .mapNotNull { entry -> Redirect.target(entry.term.sequence, entry.term.glossary)?.let { entry.term.id to it } }
             .toMap()
         if (targets.isEmpty()) return Triple(entries, emptySet(), emptySet())
         val found = targets.values.map { it.word }.distinct().chunked(MAX_LOOKUP_TEXTS)
@@ -533,7 +548,7 @@ class DictionaryLookup(
                 }
                 .map { unpacked(it, entry.dictionary) }
                 // One step only: a pointer to a pointer is left alone.
-                .filter { Redirect.target(it.sequence, it.glossary.json) == null }
+                .filter { Redirect.target(it.sequence, it.glossary) == null }
             if (terms.isEmpty()) {
                 unresolved += entry.term.id
                 listOf(Resolved(entry, viaPointer = false, conjugated = false))
@@ -560,6 +575,23 @@ class DictionaryLookup(
             distinct.filter { it.conjugated }.mapTo(HashSet()) { it.entry.term.id },
         )
     }
+
+    /** A tap lookup's entry with what [rankedOrder] sorts it by. */
+    private class Ranked(
+        val entry: LookupEntry,
+        /** The book's furigana contradicts it while it agrees with another entry. */
+        val contradicted: Boolean,
+        /** Ends inside the next word, is a lemma its form-of entry doesn't conjugate to, or a kana split beats it. */
+        val demoted: Boolean,
+        /** A pointer whose target is missing. */
+        val pointer: Boolean,
+        val kanaOnlyNamed: Boolean,
+        val causativeShort: Boolean,
+        val kanaCost: Double,
+        val kanaPriority: Int,
+        val isName: Boolean,
+        val rank: Double,
+    )
 
     /** An entry after [followPointers]; [conjugated]: named by the entry of a conjugated form. */
     private class Resolved(val entry: LookupEntry, val viaPointer: Boolean, val conjugated: Boolean)
@@ -740,12 +772,14 @@ class DictionaryLookup(
      * いすから, いたこ in いたこと). Such a match ranks below the shorter ones.
      */
     private fun cutsNextWord(source: String, text: String): Boolean {
-        val rest = text.substring(source.length)
-        if (rest.isEmpty()) return false
-        return rest[0] in SMALL_KANA || when (source.last()) {
-            'で' -> DESU.matchesAt(rest, 0)
-            'か' -> source.length > 1 && rest[0] == 'ら' && !rest.startsWith("らし")
-            'こ' -> source.length > 2 && rest[0] == 'と' && source[source.length - 2] in "たる"
+        // The rest of the text after [source], read in place.
+        val at = source.length
+        if (at >= text.length) return false
+        val next = text[at]
+        return next in SMALL_KANA || when (source.last()) {
+            'で' -> DESU.matchesAt(text, at)
+            'か' -> source.length > 1 && next == 'ら' && !text.startsWith("らし", at)
+            'こ' -> source.length > 2 && next == 'と' && source[source.length - 2] in "たる"
             else -> false
         }
     }
@@ -819,6 +853,37 @@ class DictionaryLookup(
             compareBy<Pair<Candidate, Boolean>> { it.first.source.length }
                 .thenByDescending { it.first.deinflection.inflections.size }
                 .thenBy { it.second }
+
+        /**
+         * The order of a tap lookup's entries: those the furigana contradicts last; then those
+         * [Ranked.demoted]; the longer match first; a pointer whose target is missing says nothing
+         * itself; the furigana's reading first, a kana-only word named by hiragana furigana
+         * over kanji after; the short causative (読ます) after other readings of the same text:
+         * its ます forms are also polite forms, and in fewer steps, so しました would be 占む,
+         * いました 忌む; in kana the more likely word ([Ranked.kanaCost]); fewer inflections; as
+         * common in kana is mostly the same word, written なる in one dictionary and 成る in
+         * another: the reader's first dictionary; the written form matched first; a name
+         * (JMnedict) after the ordinary words of the same match, however the dictionaries are
+         * ordered: a surname is rarely what the reader wants from a common word; the more common
+         * word first (by the frequency dictionaries, if any are installed); then [entryOrder].
+         */
+        private val rankedOrder = Comparator<Ranked> { a, b ->
+            var order = a.contradicted.compareTo(b.contradicted)
+            if (order == 0) order = a.demoted.compareTo(b.demoted)
+            if (order == 0) order = b.entry.source.length.compareTo(a.entry.source.length)
+            if (order == 0) order = a.pointer.compareTo(b.pointer)
+            if (order == 0) order = b.entry.matchesFurigana.compareTo(a.entry.matchesFurigana)
+            if (order == 0) order = a.kanaOnlyNamed.compareTo(b.kanaOnlyNamed)
+            if (order == 0) order = a.causativeShort.compareTo(b.causativeShort)
+            if (order == 0) order = a.kanaCost.compareTo(b.kanaCost)
+            if (order == 0) order = a.entry.inflections.size.compareTo(b.entry.inflections.size)
+            if (order == 0) order = a.kanaPriority.compareTo(b.kanaPriority)
+            if (order == 0) order = b.entry.matchedExpression.compareTo(a.entry.matchedExpression)
+            if (order == 0) order = a.isName.compareTo(b.isName)
+            if (order == 0) order = a.rank.compareTo(b.rank)
+            if (order == 0) order = entryOrder.compare(a.entry, b.entry)
+            order
+        }
 
         val entryOrder: Comparator<LookupEntry> =
             compareByDescending<LookupEntry> { it.source.length }
