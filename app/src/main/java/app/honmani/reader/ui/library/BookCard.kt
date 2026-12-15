@@ -7,9 +7,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.util.LruCache
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.LocalIndication
@@ -40,12 +37,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -59,10 +55,7 @@ import app.honmani.reader.ui.theme.ja
 import app.honmani.reader.ui.theme.motionEffects
 import app.honmani.reader.ui.theme.motionSpatial
 import app.honmani.reader.ui.theme.pressScale
-import java.io.File
 import kotlin.math.roundToInt
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -264,8 +257,11 @@ internal fun Cover(book: LibraryBook, corner: Dp = 10.dp, elevation: Dp = 0.dp) 
         .then(if (!eInk && elevation > 0.dp) Modifier.shadow(elevation, shape) else Modifier)
         .clip(shape)
         .then(if (eInk) Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape) else Modifier)
-    val image by produceState<ImageBitmap?>(CoverCache.get(book.cover), book.cover) {
-        if (value == null) value = CoverCache.load(book.cover)
+    val density = LocalDensity.current.density
+    val window = LocalWindowInfo.current.containerSize
+    val width = remember(window, density) { CoverCache.targetWidth(minOf(window.width, window.height), density) }
+    val image by produceState<ImageBitmap?>(CoverCache.get(book.cover, width), book.cover, width) {
+        if (value == null) value = CoverCache.load(book.cover, width)
     }
     val bitmap = image
     if (bitmap != null) {
@@ -282,32 +278,3 @@ internal fun Cover(book: LibraryBook, corner: Dp = 10.dp, elevation: Dp = 0.dp) 
 }
 
 private const val COVER_ASPECT_RATIO = 2f / 3f
-
-/** Decoded covers, downsampled to grid size, kept while the process lives. */
-internal object CoverCache {
-    private const val TARGET_WIDTH_PX = 360
-    private val cache = LruCache<String, ImageBitmap>(64)
-
-    fun get(file: File?): ImageBitmap? = file?.let { cache.get(it.path) }
-
-    suspend fun load(file: File?): ImageBitmap? {
-        if (file == null) return null
-        return withContext(Dispatchers.IO) {
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeFile(file.path, bounds)
-            if (bounds.outWidth <= 0) return@withContext null
-            var sample = 1
-            while (bounds.outWidth / (sample * 2) >= TARGET_WIDTH_PX) sample *= 2
-            val options = BitmapFactory.Options().apply { inSampleSize = sample }
-            BitmapFactory.decodeFile(file.path, options)?.asImageBitmap()
-        }?.also { cache.put(file.path, it) }
-    }
-
-    /** The cover's average colour (null without a cover), for a wash behind it. */
-    suspend fun averageColor(file: File?): Color? {
-        val bitmap = get(file) ?: load(file) ?: return null
-        return withContext(Dispatchers.Default) {
-            Color(Bitmap.createScaledBitmap(bitmap.asAndroidBitmap(), 1, 1, true).getPixel(0, 0))
-        }
-    }
-}
