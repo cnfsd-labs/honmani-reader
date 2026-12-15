@@ -95,6 +95,21 @@ class ReviewRepository(
         return reviewedToday + minOf(room, due - reviewedToday)
     }
 
+    /** Cards due today that [perDay] keeps for later ([dueCount] beyond [dueCountToday]); 0 without a limit. */
+    suspend fun heldBackToday(perDay: Int): Int =
+        if (perDay == ReviewLimit.NO_LIMIT) 0 else (dueCount() - dueCountToday(perDay)).coerceAtLeast(0)
+
+    /**
+     * Reviews a session tomorrow opens with, new words aside: the cards due by the end of the next
+     * local day (those buried until then included), at most [perDay].
+     */
+    suspend fun dueTomorrow(perDay: Int): Int {
+        val time = now()
+        val tomorrow = ReviewRules.startOfDay(time, zone(), 1, startHour())
+        val due = dao.dueCount(ReviewRules.startOfDay(time, zone(), 2, startHour()), tomorrow)
+        return if (perDay == ReviewLimit.NO_LIMIT) due else minOf(due, perDay)
+    }
+
     /**
      * How many cards a session on the review screen opens with ([ReviewSession.start] without a
      * chip), counted without introducing anything: the due cards within [perDay], then, if

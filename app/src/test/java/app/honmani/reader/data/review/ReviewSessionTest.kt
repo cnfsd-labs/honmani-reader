@@ -473,4 +473,58 @@ class ReviewSessionTest {
         assertFalse(session.undo())
         assertNull(session.current)
     }
+
+    @Test
+    fun theSessionCountsItsStepsItsTimeAndTheWordsItMovedToKnown() = runTest {
+        val cat = dueWord("猫")
+        dueWord("犬")
+        dueWord("鳥")
+        reviews.restore(reviews.card(cat)!!.copy(stability = 20.0, reviewStability = 20.0))
+        val session = ReviewSession(reviews, words, newPerDay = 0, now = { now }).also { it.start() }
+        assertEquals(0, session.done)
+        assertEquals(0L, session.millis)
+        assertEquals(cat, session.current!!.word.id)
+        now += 6_000
+        assertTrue(session.answer(Grade.GOOD))
+        now += 4_000
+        // A Forgot is a step taken; its card comes back at the end.
+        assertTrue(session.answer(Grade.AGAIN))
+        assertEquals(2, session.done)
+        assertEquals(2, session.remaining)
+        // Mark as learned moves the word to Known too, but is not an answer: no time.
+        now += 30_000
+        session.markKnown()
+        assertEquals(listOf("猫", "鳥"), session.newlyKnown)
+        assertEquals(3, session.done)
+        assertEquals(10_000L, session.millis)
+        session.undo()
+        assertEquals(listOf("猫"), session.newlyKnown)
+        assertEquals(2, session.done)
+        // A new session starts counting afresh.
+        session.start()
+        assertEquals(0, session.done)
+        assertEquals(emptyList<String>(), session.newlyKnown)
+    }
+
+    @Test
+    fun reviewMoreTakesTheDueCardsTheLimitKeptBackAndNoNewWord() = runTest {
+        val ids = listOf("一", "二", "三").map { dueWord(it) }
+        word("新", rank = 9.0)
+        val limited = ReviewSession(reviews, words, newPerDay = 0, reviewsPerDay = 1).also { it.start() }
+        assertEquals(1, limited.remaining)
+        assertTrue(limited.answer(Grade.GOOD))
+        assertNull(limited.current)
+        assertEquals(2, reviews.heldBackToday(1))
+
+        val more = ReviewSession(reviews, words, newPerDay = 10, reviewsPerDay = 1).also { it.startMore(1) }
+        assertEquals(1, more.remaining)
+        assertEquals(ids[1], more.current!!.word.id)
+        assertTrue(more.answer(Grade.GOOD))
+        assertNull(more.current)
+        assertEquals(1, reviews.heldBackToday(1))
+        // More than is left: only what is still due.
+        val rest = ReviewSession(reviews, words, newPerDay = 10, reviewsPerDay = 1).also { it.startMore(20) }
+        assertEquals(listOf(ids[2]), listOfNotNull(rest.current?.word?.id))
+        assertEquals(1, rest.remaining)
+    }
 }

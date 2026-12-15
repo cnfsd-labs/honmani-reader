@@ -9,7 +9,9 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import app.honmani.reader.anki.VoiceProblem
 import app.honmani.reader.data.HonmaniDatabase
+import app.honmani.reader.data.review.Grade
 import app.honmani.reader.data.review.ReviewRepository
+import app.honmani.reader.data.review.ReviewRules
 import app.honmani.reader.data.settings.ReviewAutoPlay
 import app.honmani.reader.data.settings.ReviewAutoPlayContent
 import app.honmani.reader.data.settings.ReviewSettings
@@ -575,5 +577,79 @@ class ReviewViewModelTest {
         settings.setSwipeBeforeReveal(true)
         waitFor(model) { it.swipeBeforeReveal }
         assertTrue(model.state.value.swipeBeforeReveal)
+    }
+
+    @Test
+    fun progressGrowsWithEveryStepAndAForgotAddsItsCardAgain() {
+        assertEquals(0f, sessionProgress(0, 0), 0f)
+        assertEquals(0f, sessionProgress(0, 4), 0f)
+        assertEquals(0.25f, sessionProgress(1, 3), 1e-6f)
+        // A Forgot: one step more, the card still left.
+        assertEquals(0.4f, sessionProgress(2, 3), 1e-6f)
+        assertEquals(1f, sessionProgress(5, 0), 0f)
+    }
+
+    @Test
+    fun theFinishedSessionTellsItsStepsAndTomorrow() {
+        val model = started()
+        assertEquals(0, model.state.value.done)
+        assertEquals(null, model.state.value.tomorrow)
+
+        model.reveal()
+        model.gotIt()
+        waitFor(model) { it.card?.expression == "犬" }
+        assertEquals(0.5f, model.state.value.progress, 1e-6f)
+        model.reveal()
+        model.gotIt()
+        waitFor(model) { it.card == null && it.remembered == 2 }
+
+        val end = model.state.value
+        assertEquals(2, end.done)
+        assertEquals(1f, end.progress, 0f)
+        // Two new words just learned: nothing kept back, nothing moved to Known.
+        assertEquals(0, end.heldBack)
+        assertEquals(emptyList<String>(), end.newlyKnown)
+        assertTrue(end.tomorrow != null)
+    }
+
+    @Test
+    fun theEndTellsWhatTheDailyLimitKeptBackAndReviewMoreTakesIt() {
+        var time = System.currentTimeMillis() - 100 * ReviewRules.DAY_MS
+        val reviews = ReviewRepository(database, now = { time })
+        runBlocking {
+            for ((index, expression) in listOf("猫", "犬", "鳥").withIndex()) {
+                val id = database.wordDao().insert(
+                    WordEntity(
+                        expression = expression, reading = "よみ", gloss = "g", lookupCount = 1, firstLookedUpAt = 1,
+                        lastLookedUpAt = 1, rankKey = 3.0 - index, lastSentence = "", lastSurfaceStart = 0, lastSurfaceEnd = 0,
+                    ),
+                )
+                reviews.introduce(id)
+                reviews.record(id, Grade.GOOD)
+            }
+        }
+        time = System.currentTimeMillis()
+        settings.setReviewsPerDay(1)
+        val model = ReviewViewModel(reviews, WordRepository(database), settings, withNew = { false }, audio = audio).also { owned += it }
+        model.start()
+        waitFor(model) { it.card != null }
+        assertEquals(1, model.state.value.remaining)
+        model.reveal()
+        model.gotIt()
+        waitFor(model) { it.card == null && !it.loading }
+        assertEquals(2, model.state.value.heldBack)
+
+        model.reviewMore()
+        waitFor(model) { it.card != null }
+        assertEquals(2, model.state.value.remaining)
+        assertEquals(0, model.state.value.done)
+        model.reveal()
+        model.gotIt()
+        waitFor(model) { it.done == 1 }
+        model.reveal()
+        model.gotIt()
+        waitFor(model) { it.card == null && !it.loading }
+        assertEquals(0, model.state.value.heldBack)
+        assertEquals(2, model.state.value.remembered)
     }
 }

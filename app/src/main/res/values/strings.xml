@@ -1300,6 +1300,24 @@
         <item quantity="other">%1$d to practise again</item>
     </plurals>
     <string name="review_done_empty">Nothing more is due right now. Words in Learning show up here as new words, except those you sent to Anki.</string>
+    <string name="review_done_limit_reached">You have done today\'s reviews.</string>
+    <!-- Session figures: a value above each label. -->
+    <string name="review_done_time">time</string>
+    <plurals name="review_done_now_known">
+        <item quantity="one">word now Known</item>
+        <item quantity="other">words now Known</item>
+    </plurals>
+    <string name="review_done_tomorrow">due tomorrow</string>
+    <string name="review_done_known_words">Now Known: %1$s</string>
+    <string name="review_done_known_words_more">Now Known: %1$s and %2$d more</string>
+    <plurals name="review_done_held_back">
+        <item quantity="one">%1$d more card is due. Your daily limit keeps it for later, so reviews stay short.</item>
+        <item quantity="other">%1$d more cards are due. Your daily limit keeps them for the coming days, most overdue first, so reviews stay short.</item>
+    </plurals>
+    <plurals name="review_more">
+        <item quantity="one">Review %1$d more</item>
+        <item quantity="other">Review %1$d more</item>
+    </plurals>
     <string name="review_done_close">Close</string>
     <string name="review_continue_reading">Continue reading %1$s</string>
     <string name="review_go_to_library">Go to Library</string>

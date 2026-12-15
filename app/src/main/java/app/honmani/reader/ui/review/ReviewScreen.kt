@@ -35,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.style.TextDecoration
+import app.honmani.reader.ui.ProgressBar
 import app.honmani.reader.ui.SwipeableSnackbarHost
 import app.honmani.reader.widget.HonmaniWidget
 import app.honmani.reader.ui.theme.CollectHaptics
@@ -70,6 +71,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
@@ -119,6 +121,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -151,6 +156,7 @@ import app.honmani.reader.ui.anki.showVoiceProblem
 import app.honmani.reader.ui.reader.FuriganaDialog
 import app.honmani.reader.ui.reader.LookupPanel
 import app.honmani.reader.ui.reader.ReaderViewModel
+import app.honmani.reader.ui.stats.duration as statsDuration
 import kotlin.math.abs
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -337,7 +343,7 @@ fun ReviewScreen(
                     } else if (!state.loading) {
                         // Wait for the last card's exit animation to clear before starting the Finished pop.
                         if (leaving == null) {
-                            Finished(state, onClose, continueBook, { onOpenBook(it, null) }, modifier = Modifier.fillMaxSize())
+                            Finished(state, onClose, continueBook, { onOpenBook(it, null) }, viewModel::reviewMore, modifier = Modifier.fillMaxSize())
                         }
                     } else {
                         LoadingSpinner(Modifier.fillMaxSize())
@@ -409,6 +415,7 @@ private fun ReviewTopBar(
     var editingFurigana by rememberSaveable { mutableStateOf(false) }
     val card = state.card
     Surface(color = MaterialTheme.colorScheme.surface) {
+      Column {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -458,6 +465,17 @@ private fun ReviewTopBar(
                 }
             }
         }
+        // How far the session is: it fills as cards are answered (a Forgot adds its card again at the end),
+        // and stays full on the finished screen so the bar doesn't jump away.
+        if (card != null || state.done > 0) {
+            ProgressBar(
+                progress = { state.progress },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+            )
+        }
+      }
     }
     if (editing && card != null) {
         var text by rememberSaveable(card.wordId) { mutableStateOf(card.gloss) }
@@ -937,6 +955,8 @@ private fun Finished(
     onClose: () -> Unit,
     continueBook: ReadNext.Continue?,
     onOpenBook: (Long) -> Unit,
+    /** Starts a short extra session of the cards the daily limit kept back. */
+    onReviewMore: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val answered = state.forgotten + state.remembered
@@ -1010,7 +1030,11 @@ private fun Finished(
                 )
             }
         }
-        Text(stringResource(R.string.review_done_title), style = MaterialTheme.typography.headlineSmall)
+        Text(
+            stringResource(R.string.review_done_title),
+            style = MaterialTheme.typography.headlineSmall,
+            modifier = Modifier.semantics { heading() },
+        )
         Spacer(Modifier.height(8.dp))
         Text(
             if (answered > 0) {
@@ -1022,12 +1046,35 @@ private fun Finished(
                     state.remembered == 0 -> again
                     else -> stringResource(R.string.review_done_counts, remembered, again)
                 }
+            } else if (state.heldBack > 0) {
+                stringResource(R.string.review_done_limit_reached)
             } else {
                 stringResource(R.string.review_done_empty)
             },
             style = MaterialTheme.typography.bodyLarge,
             textAlign = TextAlign.Center,
+            // The card TalkBack was on is gone: the end of the session is read out.
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
+        if (answered > 0) {
+            Spacer(Modifier.height(20.dp))
+            SessionFigures(state)
+        }
+        if (state.newlyKnown.isNotEmpty()) {
+            Spacer(Modifier.height(16.dp))
+            val shown = state.newlyKnown.take(KNOWN_WORDS_SHOWN).joinToString(" · ")
+            val more = state.newlyKnown.size - KNOWN_WORDS_SHOWN
+            Text(
+                if (more > 0) stringResource(R.string.review_done_known_words_more, shown, more) else stringResource(R.string.review_done_known_words, shown),
+                style = MaterialTheme.typography.bodyMedium.ja(),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        }
+        if (state.heldBack > 0) {
+            Spacer(Modifier.height(20.dp))
+            HeldBack(state.heldBack, onReviewMore)
+        }
         Spacer(Modifier.height(24.dp))
         if (continueBook != null) {
             Button(onClick = { onOpenBook(continueBook.bookId) }) {
@@ -1044,6 +1091,59 @@ private fun Finished(
         } else {
             Button(onClick = onClose) { Text(stringResource(R.string.review_done_close)) }
         }
+        }
+    }
+}
+
+/** The session in figures: its time, the words it moved to Known and the reviews due tomorrow. Wraps at a large font. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SessionFigures(state: ReviewUiState) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Figure(statsDuration(state.millis / 1000), stringResource(R.string.review_done_time))
+        val known = state.newlyKnown.size
+        if (known > 0) Figure(known.toString(), pluralStringResource(R.plurals.review_done_now_known, known))
+        state.tomorrow?.let { Figure(it.toString(), stringResource(R.string.review_done_tomorrow)) }
+    }
+}
+
+@Composable
+private fun Figure(value: String, label: String) {
+    // One stop for TalkBack: "3, now Known".
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .widthIn(min = FIGURE_WIDTH)
+            .semantics(mergeDescendants = true) {},
+    ) {
+        Text(value, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.Center)
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+    }
+}
+
+/** What the daily limit kept back today, gently, with a short extra session for whoever wants it. */
+@Composable
+private fun HeldBack(count: Int, onReviewMore: () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(16.dp)) {
+            Text(
+                pluralStringResource(R.plurals.review_done_held_back, count, count),
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(8.dp))
+            val more = minOf(count, ReviewViewModel.MORE_CARDS)
+            OutlinedButton(onClick = onReviewMore, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(pluralStringResource(R.plurals.review_more, more, more), textAlign = TextAlign.Center)
+            }
         }
     }
 }
@@ -1072,6 +1172,8 @@ private const val LONG_SENTENCE_CHARS = 20
 private const val ENTER_SCALE = 0.96f
 private const val BURST_MS = 900
 private const val BURST_DOTS = 24
+private const val KNOWN_WORDS_SHOWN = 12
+private val FIGURE_WIDTH = 88.dp
 private val CHECK_SIZE = 72.dp
 private val BURST_AREA = 200.dp
 private val BUTTON_HEIGHT = 56.dp

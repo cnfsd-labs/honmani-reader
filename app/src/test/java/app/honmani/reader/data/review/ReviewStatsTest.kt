@@ -92,4 +92,15 @@ class ReviewStatsTest {
         assertTrue(summary.any)
         assertFalse(ReviewStats.summary(emptyList(), 0, false, 0, now, zone).any)
     }
+
+    @Test
+    fun aSessionsTimeCountsFromItsStartAndCapsPauses() {
+        val start = 1_000_000L
+        // 8 s to the first answer, 12 s to the next, then a 5-minute pause that counts as one card's share.
+        val answers = listOf(start + 8_000, start + 300_000 + 20_000, start + 20_000)
+        assertEquals(8_000L + 12_000 + ReviewStats.FIRST_MS, ReviewStats.sessionTime(start, answers))
+        assertEquals(0L, ReviewStats.sessionTime(start, emptyList()))
+        // An answer before the start (a clock change) counts the fixed share, never a negative time.
+        assertEquals(ReviewStats.FIRST_MS, ReviewStats.sessionTime(start, listOf(start - 5_000)))
+    }
 }
