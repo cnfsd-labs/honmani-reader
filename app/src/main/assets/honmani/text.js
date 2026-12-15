@@ -146,10 +146,65 @@
       }
     }
     if (!hit) return undefined;
+    const beforeStart = (rect) => (vertical ? rect.left >= innerWidth : rect.bottom <= 0);
+    return walkFromHit(root, skipped, hit, beforeStart);
+  }
 
+  /** Which side of the screen a rect lies wholly beyond ('left', 'right', 'top', 'bottom'), or null. */
+  function sideOf(rect) {
+    if (rect.right <= 0) return 'left';
+    if (rect.left >= innerWidth) return 'right';
+    if (rect.bottom <= 0) return 'top';
+    if (rect.top >= innerHeight) return 'bottom';
+    return null;
+  }
+
+  /**
+   * The same answer as firstCharWalk in either reading mode, also paginated (where ttu shows one
+   * page of the chapter's columns), without walking from the start of the chapter: the text before
+   * the screen lies on one side of it (the pages before this one, or the text scrolled past),
+   * which the first text with a box shows. The browser names text in the middle of the screen,
+   * and from there the walk steps back over the text nodes still on screen until one lies wholly
+   * on that side. Returns undefined when it cannot tell; the caller then walks.
+   */
+  function firstCharInPage(root, skipped) {
+    if (typeof document.caretRangeFromPoint !== 'function') return undefined;
     const walker = textWalker(root, skipped);
     const range = document.createRange();
-    const beforeStart = (rect) => (vertical ? rect.left >= innerWidth : rect.bottom <= 0);
+    let first = null;
+    let steps = 0;
+    for (let node = walker.nextNode(); node && !first; node = walker.nextNode()) {
+      if (++steps > FAST_STEPS) return undefined;
+      range.selectNodeContents(node);
+      const rects = Array.from(range.getClientRects()).filter((rect) => rect.width > 0);
+      if (rects.length > 0) first = rects;
+    }
+    // The book's first text on screen (its first page): the walk from the start is as short.
+    if (!first || first.some(rectVisible)) return undefined;
+    const side = sideOf(first[0]);
+    if (side === null || first.some((rect) => sideOf(rect) !== side)) return undefined;
+
+    let hit = null;
+    for (const [x, y] of [[0.5, 0.5], [0.5, 0.25], [0.5, 0.75], [0.25, 0.5], [0.75, 0.5]]) {
+      const found = document.caretRangeFromPoint(innerWidth * x, innerHeight * y);
+      if (found && root.contains(found.startContainer)) {
+        hit = found;
+        break;
+      }
+    }
+    if (!hit) return undefined;
+    return walkFromHit(root, skipped, hit, (rect) => sideOf(rect) === side);
+  }
+
+  /**
+   * From the text the browser named at a point on screen (`hit`, a caret range), the first
+   * character on screen: forward to a node with something on screen, back over the nodes on
+   * screen until one lies wholly before the screen (`beforeStart`, for each of its boxes), then
+   * forward to its first character on screen, as the full walk does. Undefined when it cannot tell.
+   */
+  function walkFromHit(root, skipped, hit, beforeStart) {
+    const walker = textWalker(root, skipped);
+    const range = document.createRange();
     /** 'on' (a character is on screen), 'before' (all of it lies before the start edge) or 'other'. */
     const where = (node) => {
       range.selectNodeContents(node);
@@ -207,13 +262,13 @@
   /**
    * The first character of text on screen in `root` ({ node, offset }; blank characters and text
    * inside `skipped` are not counted), or null. With `fast` (continuous mode only; paginated
-   * columns are not one flow) the walk starts at the screen's start edge instead of the book's.
+   * columns are not one flow) the walk starts at the screen's start edge, else in the middle of
+   * the screen (firstCharInPage); either way not at the start of the book or chapter, unless
+   * that cannot tell.
    */
   function firstCharOnScreen(root, skipped, fast = false) {
-    if (fast) {
-      const found = firstCharNearStart(root, skipped);
-      if (found) return found;
-    }
+    const found = fast ? firstCharNearStart(root, skipped) : firstCharInPage(root, skipped);
+    if (found) return found;
     return firstCharWalk(root, skipped);
   }
 
@@ -253,6 +308,6 @@
     SKIPPED_SELECTOR, isSkipped, isGaiji, textData, isBlock, blockAncestor, bookId, toFraction, onScreen, firstCharOnScreen,
     DEFAULT_SENTENCE_ENDS, CLOSING_QUOTES, isSentenceEnd, sentenceBounds, sentenceSpans,
     // Exposed so tests can compare the fast path with the walk.
-    firstCharWalk, firstCharNearStart,
+    firstCharWalk, firstCharNearStart, firstCharInPage,
   };
 })();
