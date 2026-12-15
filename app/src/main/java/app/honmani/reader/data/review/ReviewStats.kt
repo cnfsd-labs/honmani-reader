@@ -46,6 +46,21 @@ object ReviewStats {
     }
 
     /**
+     * A session's time, estimated as [timeSpent] does: each answer at [answers] costs the time
+     * since the one before it (the first: since [start]), or [FIRST_MS] after a longer pause.
+     */
+    fun sessionTime(start: Long, answers: List<Long>): Long {
+        var total = 0L
+        var previous = start
+        for (at in answers.sorted()) {
+            val gap = at - previous
+            total += if (gap in 0..MAX_GAP_MS) gap else FIRST_MS
+            previous = at
+        }
+        return total
+    }
+
+    /**
      * Passed reviews over all of those in [from]..now by cards that had been graded before: the
      * first grading of a word is learning it, not remembering it, and so is a repeat on the same
      * review day (a learning step). Null if there are none.

@@ -17,8 +17,9 @@ class ReviewSession(
     private val newPerDay: Int,
     private val knownAfterDays: Int = ReviewRules.DEFAULT_KNOWN_AFTER_DAYS,
     private val reviewsPerDay: Int = ReviewLimit.NO_LIMIT,
+    private val now: () -> Long = System::currentTimeMillis,
 ) {
-    private class Action(
+    private inner class Action(
         val item: CardWithWord,
         /** The card as it was; restored on undo. */
         val before: ReviewCardEntity,
@@ -35,6 +36,9 @@ class ReviewSession(
         val ignored: Boolean = false,
     ) {
         val id: Long = ++lastId
+
+        /** When it was done, for the session's time. */
+        val at: Long = now()
     }
 
     private val queue = ArrayDeque<CardWithWord>()
@@ -55,6 +59,17 @@ class ReviewSession(
     val forgotten: Int get() = actions.count { it.grade == Grade.AGAIN }
     val remembered: Int get() = actions.count { it.grade != null && it.grade != Grade.AGAIN }
 
+    /** Steps taken that stand: answers and cards set aside. With [remaining] the session's length so far. */
+    val done: Int get() = actions.size
+
+    /** Words this session moved from Learning to Known (by a pass or "Mark as learned"), in order. */
+    val newlyKnown: List<String> get() = actions.filter { it.wasLearning }.map { it.item.word.expression }.distinct()
+
+    private var startedAt = now()
+
+    /** The estimated time on this session's answers that stand ([ReviewStats.sessionTime]), milliseconds. */
+    val millis: Long get() = ReviewStats.sessionTime(startedAt, actions.filter { it.grade != null }.map { it.at })
+
     /**
      * Builds the queue: due cards (most overdue first), then new cards. With a [filter] (a
      * chip other than Due) only its words, and after them its Learning words not due yet,
@@ -63,6 +78,7 @@ class ReviewSession(
     suspend fun start(filter: ReviewFilter? = null, withNew: Boolean = true) {
         queue.clear()
         actions.clear()
+        startedAt = now()
         // A chip other than Due is a choice of words: the daily limit does not apply to it.
         val due = (if (filter == null) reviews.dueCardsToday(reviewsPerDay) else reviews.dueCards(Int.MAX_VALUE))
             .filter { filter == null || filter.accepts(it.word) }
@@ -73,6 +89,17 @@ class ReviewSession(
             val taken = queue.mapTo(HashSet()) { it.word.id }
             queue.addAll(reviews.notDueLearningCards().filter { it.word.id !in taken && filter.accepts(it.word) })
         }
+    }
+
+    /**
+     * Builds a queue past the daily limit: up to [count] of the cards still due, most overdue first,
+     * and no new word. For a reader who wants to do more than the limit leaves for today.
+     */
+    suspend fun startMore(count: Int) {
+        queue.clear()
+        actions.clear()
+        startedAt = now()
+        queue.addAll(reviews.dueCards(count))
     }
 
     /** Grades the current card; an Again comes back at the end. False if there is none or it can't be graded. */

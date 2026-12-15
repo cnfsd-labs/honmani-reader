@@ -416,4 +416,27 @@ class ReviewRepositoryTest {
         database.wordDao().setIgnored(a, false)
         assertEquals(setOf(a, b), repository.dueCards(10).map { it.word.id }.toSet())
     }
+
+    @Test
+    fun theDailyLimitsHeldBackCardsAndTomorrowsReviewsAreCounted() = runTest {
+        val ids = fiveDueWords()
+        assertEquals(3, repository.heldBackToday(2))
+        assertEquals(0, repository.heldBackToday(ReviewLimit.NO_LIMIT))
+        // Nothing answered: all five are still due tomorrow, cut to the limit.
+        assertEquals(5, repository.dueTomorrow(ReviewLimit.NO_LIMIT))
+        assertEquals(2, repository.dueTomorrow(2))
+
+        // A pass sends a card weeks ahead; it counts against today's limit.
+        repository.record(ids[0], Grade.GOOD)
+        assertEquals(3, repository.heldBackToday(2))
+        assertEquals(4, repository.dueTomorrow(ReviewLimit.NO_LIMIT))
+        // A buried card is not held back today, but is due again tomorrow.
+        repository.bury(ids[1])
+        assertEquals(2, repository.heldBackToday(2))
+        assertEquals(4, repository.dueTomorrow(ReviewLimit.NO_LIMIT))
+        // Over the limit already: everything still due is held back.
+        repository.record(ids[2], Grade.GOOD)
+        assertEquals(2, repository.heldBackToday(2))
+        assertEquals(0, repository.dueCountToday(2))
+    }
 }

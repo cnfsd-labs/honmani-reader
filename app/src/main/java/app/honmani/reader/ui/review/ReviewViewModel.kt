@@ -79,7 +79,25 @@ data class ReviewUiState(
     val speaking: ReviewSpeaking = ReviewSpeaking.NONE,
     /** The "swipe to answer" line shows under a revealed card ([ReviewSwipeHint]). */
     val swipeHint: Boolean = false,
-)
+    /** Steps taken in this session that stand ([ReviewSession.done]). */
+    val done: Int = 0,
+    /** Words this session moved to Known, in order. */
+    val newlyKnown: List<String> = emptyList(),
+    /** Estimated time on this session's answers, milliseconds. */
+    val millis: Long = 0,
+    /** Once finished: due cards the daily limit keeps for later (0 under a chip or without a limit). */
+    val heldBack: Int = 0,
+    /** Once finished: the reviews a session tomorrow opens with; null before the end. */
+    val tomorrow: Int? = null,
+) {
+    /** How far the session is, 0..1: the steps taken over those plus the cards left (an Again adds one). */
+    val progress: Float
+        get() = sessionProgress(done, remaining)
+}
+
+/** [done] steps over [done] plus [remaining] cards; 0 for an empty session. Only grows as cards are answered. */
+fun sessionProgress(done: Int, remaining: Int): Float =
+    if (done + remaining <= 0) 0f else done.toFloat() / (done + remaining)
 
 /** An answer the screen should let the reader feel (and, if switched on, hear); [finished] when it was the session's last card. */
 data class ReviewCue(val gotIt: Boolean, val finished: Boolean, val swiped: Boolean = false)
@@ -133,6 +151,9 @@ class ReviewViewModel(
     // The session isn't thread safe: one action at a time.
     private val lock = Mutex()
     private var session: ReviewSession? = null
+
+    /** The session follows the daily limit (no chip): its end can tell what the limit kept back. */
+    private var limited = false
 
     /** Counts the fronts shown; an action carries the count from when it was asked for. */
     private var showing = 0L
@@ -197,9 +218,28 @@ class ReviewViewModel(
         val next = ReviewSession(
             reviews, words, settings.newPerDay.value, settings.knownAfterDays.value, settings.reviewsPerDay.value,
         )
-        next.start(filter(), withNew())
+        val chosen = filter()
+        next.start(chosen, withNew())
+        limited = chosen == null
         session = next
         publish(next, restart = true)
+    }
+
+    /** A new session of up to [MORE_CARDS] of the due cards the daily limit kept back (the finished screen's button). */
+    fun reviewMore() {
+        viewModelScope.launch {
+            lock.withLock {
+                val active = session ?: return@withLock
+                if (active.current != null || _state.value.heldBack == 0) return@withLock
+                _state.value = initialState()
+                val next = ReviewSession(
+                    reviews, words, settings.newPerDay.value, settings.knownAfterDays.value, settings.reviewsPerDay.value,
+                )
+                next.startMore(MORE_CARDS)
+                session = next
+                publish(next, restart = true)
+            }
+        }
     }
 
     fun reveal() {
@@ -349,9 +389,6 @@ class ReviewViewModel(
 
     override fun onCleared() = stopAudio("cleared")
 
-    /** The book of the current card's sentence, if it has one. */
-    val currentBookId: Long? get() = _state.value.card?.sentence?.bookId
-
     /**
      * Runs [action] on the session. An action meant for the card on screen when it was asked for is
      * dropped if another card (or the same one again) has been shown since: a quick double tap grades
@@ -400,6 +437,10 @@ class ReviewViewModel(
         }
         if (!sameCard) autoPlayed.clear()
         shownWordId = card?.wordId
+        // The end of the session tells what comes next: tomorrow's reviews and what the limit kept back.
+        val perDay = settings.reviewsPerDay.value
+        val heldBack = if (card == null && limited) reviews.heldBackToday(perDay) else 0
+        val tomorrow = if (card == null) reviews.dueTomorrow(perDay) else null
         if (!keepRevealed) showing++
         val shown = _state.value.let {
             it.copy(
@@ -412,6 +453,11 @@ class ReviewViewModel(
                 lastAction = active.lastAction,
                 forgotten = active.forgotten,
                 remembered = active.remembered,
+                done = active.done,
+                newlyKnown = active.newlyKnown,
+                millis = active.millis,
+                heldBack = heldBack,
+                tomorrow = tomorrow,
             )
         }
         // The sound is asked for before the card shows, so whoever sees the card knows the sound is on its way.
@@ -421,6 +467,9 @@ class ReviewViewModel(
 
     companion object {
         private const val AUDIO_TAG = "ReviewAudio"
+
+        /** How many held-back cards "Review more" takes at a time: a short extra session, not the whole backlog. */
+        const val MORE_CARDS = 20
 
         val Factory = viewModelFactory {
             initializer {
