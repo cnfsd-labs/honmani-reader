@@ -51,7 +51,9 @@ import app.honmani.reader.MainActivity
 import app.honmani.reader.R
 import app.honmani.reader.data.review.ReviewScope
 import app.honmani.reader.data.stats.GoalProgress
+import app.honmani.reader.diagnostics.logWarning
 import app.honmani.reader.ui.search.SearchRequests
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.dropWhile
@@ -115,10 +117,15 @@ class HonmaniWidget : GlanceAppWidget() {
         fun refresh(context: Context) {
             val app = context.applicationContext as HonmaniApplication
             app.container.applicationScope.launch {
-                runCatching {
+                try {
                     if (GlanceAppWidgetManager(app).getGlanceIds(HonmaniWidget::class.java).isNotEmpty()) {
                         update(app)
                     }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // The widget keeps its last figures until the next refresh; the app goes on.
+                    logWarning(TAG, "Widget refresh failed", e)
                 }
             }
         }
@@ -152,6 +159,7 @@ class HonmaniWidget : GlanceAppWidget() {
         }
 
         private const val THUMBNAIL_HEIGHT = 240
+        internal const val TAG = "Honmani.widget"
     }
 }
 

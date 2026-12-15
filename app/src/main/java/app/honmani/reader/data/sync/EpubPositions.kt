@@ -129,7 +129,7 @@ class EpubPositions private constructor(
             segments += if (current.isText) {
                 "text()[${parent.children.filter { it.isText }.indexOf(current) + 1}]"
             } else {
-                "${current.name}[${parent.children.filter { it.name == current!!.name }.indexOf(current) + 1}]"
+                "${current.name}[${parent.children.filter { it.name == current.name }.indexOf(current) + 1}]"
             }
             current = parent
         }

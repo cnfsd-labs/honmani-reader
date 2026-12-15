@@ -2,8 +2,10 @@ package app.honmani.reader.data.words
 
 import app.honmani.reader.data.writeAtomically
 import app.honmani.reader.data.difficulty.DifficultyDao
+import app.honmani.reader.diagnostics.logWarning
 import app.honmani.reader.lookup.JapaneseText
 import java.io.File
+import java.io.IOException
 
 /**
  * Other spellings of the same word (当り前 for 当たり前, 判る for 分かる): the forms with kanji
@@ -91,13 +93,16 @@ class SpellingVariants(private val variants: Map<String, Array<String>>) {
         }.getOrNull()
 
         internal fun write(cache: File, signature: String, groups: List<List<String>>) {
-            runCatching {
+            try {
                 writeAtomically(cache) { temporary ->
                     temporary.bufferedWriter().use { writer ->
                         writer.append(signature).append('\n')
                         for (forms in groups) forms.joinTo(writer, "\t").append('\n')
                     }
                 }
+            } catch (e: IOException) {
+                // Only a cache: the groups are worked out from the dictionaries again next time.
+                logWarning("Honmani.words", "Could not keep the spelling variants", e)
             }
         }
     }

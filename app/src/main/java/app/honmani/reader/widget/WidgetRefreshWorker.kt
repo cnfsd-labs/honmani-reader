@@ -8,6 +8,8 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import app.honmani.reader.HonmaniApplication
+import app.honmani.reader.diagnostics.logWarning
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 
@@ -28,7 +30,7 @@ class WidgetRefreshWorker(context: Context, parameters: WorkerParameters) : Coro
         fun sync(context: Context, widgetCount: Int? = null) {
             val app = context.applicationContext as HonmaniApplication
             app.container.applicationScope.launch {
-                runCatching {
+                try {
                     val count = widgetCount ?: GlanceAppWidgetManager(app).getGlanceIds(HonmaniWidget::class.java).size
                     val workManager = WorkManager.getInstance(app)
                     if (HourlyRefreshRule.shouldSchedule(app.container.widgetSettings.hourly.value, count)) {
@@ -37,6 +39,11 @@ class WidgetRefreshWorker(context: Context, parameters: WorkerParameters) : Coro
                     } else {
                         workManager.cancelUniqueWork(NAME)
                     }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // Tried again with the next placed or removed widget, or a change of the switch.
+                    logWarning(HonmaniWidget.TAG, "Could not schedule the hourly widget refresh", e)
                 }
             }
         }

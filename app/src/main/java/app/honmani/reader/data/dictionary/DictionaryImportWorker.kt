@@ -123,8 +123,10 @@ class DictionaryImportWorker(
         } finally {
             cleanUp(ending, copy, partials) {
                 if (uri != null) {
-                    runCatching {
+                    try {
                         resolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    } catch (_: SecurityException) {
+                        // There was no lasting grant to release (the picker's ended with its process).
                     }
                 }
             }
@@ -310,11 +312,14 @@ class WorkManagerDictionaryImportScheduler(private val context: Context) : Dicti
 
     override fun enqueue(uri: String) {
         // The picker's grant ends with this process; keep access until the worker is done.
-        runCatching {
+        try {
             context.contentResolver.takePersistableUriPermission(
                 uri.toUri(),
                 Intent.FLAG_GRANT_READ_URI_PERMISSION,
             )
+        } catch (_: SecurityException) {
+            // The document can't be kept (its app does not allow it): the import still runs while
+            // this process holds the picker's grant, and reports a failure if it loses it.
         }
         val request = OneTimeWorkRequestBuilder<DictionaryImportWorker>()
             .setInputData(DictionaryImportWorker.inputData(uri))

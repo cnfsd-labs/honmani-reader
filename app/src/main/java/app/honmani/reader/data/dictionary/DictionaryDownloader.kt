@@ -10,7 +10,6 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URISyntaxException
-import java.net.URL
 import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -237,8 +236,6 @@ class DictionaryDownloader(
         if (host == first.host.lowercase()) return true
         return isListed(host, redirectHosts)
     }
-
-    private fun URI.toURL(): URL = URL(toString())
 
     private fun tooLarge(partial: File? = null): DownloadException {
         if (partial != null) discardPartial(partial)
