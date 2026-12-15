@@ -22,6 +22,8 @@ data class PeriodSummary(
     val daysRead: Int,
     /** Days in a row with reading, up to today (or yesterday, if today has none yet). */
     val streak: Int,
+    /** The longest run of reading days ever, at least [streak]. */
+    val bestStreak: Int = streak,
     /**
      * Characters per hour: today's, the last 7 days', or (for all time) the last
      * [ReadingStats.RECENT_DAYS] days': speed counts what was read recently. Null until there
@@ -60,6 +62,27 @@ sealed interface TodayHint {
     }
 }
 
+/** The line under the streak: how it stands against the longest one. */
+sealed interface StreakNote {
+    /** The streak is shorter than the longest one, of [days]. */
+    data class Longest(val days: Int) : StreakNote
+
+    /** The streak is the longest so far, and long enough to be worth saying. */
+    data object OnRecord : StreakNote
+
+    companion object {
+        /** A streak of fewer days than this is the longest too easily to be a record. */
+        const val MIN_RECORD_DAYS = 3
+
+        /** Null without a longer streak in the past or a streak worth calling a record. */
+        fun of(streak: Int, best: Int): StreakNote? = when {
+            best > streak -> Longest(best)
+            streak >= MIN_RECORD_DAYS -> OnRecord
+            else -> null
+        }
+    }
+}
+
 /** One book's reading. */
 data class BookReading(
     val seconds: Long,
@@ -69,6 +92,12 @@ data class BookReading(
     val lastDay: LocalDate?,
     val charactersPerHour: Long?,
 )
+
+/** The rows of every book and phone added up per day. */
+internal fun List<ReadingDayEntity>.dayTotals(): Map<LocalDate, DayTotal> =
+    perBookAndDay().groupBy { LocalDate.parse(it.day) }.mapValues { (day, list) ->
+        DayTotal(day, list.sumOf { it.seconds }, list.sumOf { it.characters }, list.sumOf { it.listenSeconds })
+    }
 
 object ReadingStats {
     /** Speed for all time counts the last two weeks: how fast the reader reads now. */
@@ -83,9 +112,7 @@ object ReadingStats {
     private const val MIN_SPEED_SECONDS = 600L
 
     fun period(rows: List<ReadingDayEntity>, today: LocalDate, period: StatsPeriod): PeriodSummary {
-        val byDay = rows.perBookAndDay().groupBy { LocalDate.parse(it.day) }.mapValues { (day, list) ->
-            DayTotal(day, list.sumOf { it.seconds }, list.sumOf { it.characters }, list.sumOf { it.listenSeconds })
-        }
+        val byDay = rows.dayTotals()
         fun total(day: LocalDate) = byDay[day] ?: DayTotal(day, 0, 0)
 
         /** The [count] days ending [daysAgo] days before today, oldest first. */
@@ -114,6 +141,8 @@ object ReadingStats {
             listenSeconds = inPeriod.sumOf { it.listenSeconds },
             daysRead = inPeriod.count(::isReadingDay),
             streak = streak(byDay, today),
+            // A run that ends today or yesterday is one of the runs counted, so this is never below the streak.
+            bestStreak = ReadingSummaries.bestStreak(byDay.values.filter(::isReadingDay).map { it.day }),
             charactersPerHour = speedNow,
             // For all time, only once the first weeks and the recent ones don't overlap.
             earlierCharactersPerHour = speedBefore.takeIf {
@@ -162,7 +191,7 @@ object ReadingStats {
 
     internal fun isReadingDay(total: DayTotal) = total.seconds >= MIN_DAY_SECONDS || total.characters > 0
 
-    private fun streak(byDay: Map<LocalDate, DayTotal>, today: LocalDate): Int {
+    internal fun streak(byDay: Map<LocalDate, DayTotal>, today: LocalDate): Int {
         fun read(day: LocalDate) = byDay[day]?.let(::isReadingDay) == true
         var day = if (read(today)) today else today.minusDays(1)
         var count = 0

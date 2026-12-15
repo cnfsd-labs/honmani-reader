@@ -73,6 +73,7 @@ import app.honmani.reader.R
 import app.honmani.reader.data.stats.DayTotal
 import app.honmani.reader.data.stats.PeriodSummary
 import app.honmani.reader.data.stats.StatsPeriod
+import app.honmani.reader.data.stats.StreakNote
 import app.honmani.reader.data.stats.TodayHint
 import app.honmani.reader.data.stats.WeekSpeed
 import app.honmani.reader.ui.InfoButton
@@ -173,19 +174,26 @@ fun StatisticsContent(
                     val dayFormat = remember(locale) {
                         DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEEMMMd"), locale)
                     }
+                    val weekdayFormat = remember(locale) { DateTimeFormatter.ofPattern("EEE", locale) }
                     BarChart(
                         title = stringResource(R.string.stats_day_chart),
                         bars = summary.chart,
                         label = { it.day.format(dayFormat) },
+                        axis = ChartAxis.EveryBar { it.day.format(weekdayFormat) },
                     )
                 }
                 StatsPeriod.ALL -> {
-                    SpeedTrend(summary.speedTrend)
+                    val locale = LocalLocale.current.platformLocale
+                    val shortDate = remember(locale) {
+                        DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "MMMd"), locale)
+                    }
+                    SpeedTrend(summary.speedTrend, shortDate)
                     val dateFormat = remember { mediumDateFormat() }
                     BarChart(
                         title = stringResource(R.string.stats_week_chart),
                         bars = summary.chart,
                         label = { stringResource(R.string.stats_week_of, it.day.format(dateFormat)) },
+                        axis = ChartAxis.Ends { it.day.format(shortDate) },
                     )
                 }
             }
@@ -391,9 +399,15 @@ private fun Tiles(state: StatisticsUiState) {
     }
     val second: @Composable (Modifier) -> Unit = { modifier ->
         if (summary.period == StatsPeriod.TODAY) {
+            val note = when (val streakNote = StreakNote.of(summary.streak, summary.bestStreak)) {
+                is StreakNote.Longest -> pluralStringResource(R.plurals.stats_best_streak, streakNote.days, streakNote.days)
+                StreakNote.OnRecord -> stringResource(R.string.stats_best_streak_now)
+                null -> null
+            }
             StatTile(
                 label = stringResource(R.string.stats_streak),
                 value = pluralStringResource(R.plurals.stats_days, summary.streak, summary.streak),
+                detail = note,
                 modifier = modifier,
             )
         } else {
@@ -517,7 +531,7 @@ private fun BooksToday(books: List<Pair<Long, DayTotal>>, titles: Map<Long, Stri
  * shows its [label] and values above the chart (the latest bar's by default).
  */
 @Composable
-private fun BarChart(title: String, bars: List<DayTotal>, label: @Composable (DayTotal) -> String) {
+private fun BarChart(title: String, bars: List<DayTotal>, label: @Composable (DayTotal) -> String, axis: ChartAxis) {
     if (bars.isEmpty()) return
     var selected by rememberSaveable(bars.size) { mutableStateOf(bars.lastIndex) }
     val bar = bars[selected.coerceIn(bars.indices)]
@@ -625,6 +639,49 @@ private fun BarChart(title: String, bars: List<DayTotal>, label: @Composable (Da
                 }
                 drawLine(baseline, Offset(0f, size.height), Offset(size.width, size.height), strokeWidth = 1.dp.toPx())
             }
+            // The bars say nothing about which day or week they are: the labels do, and the line below the totals.
+            AxisLabels(bars, axis)
+            val summary = barSummary(bars)
+            val highest = summary.highest
+            val totals = listOfNotNull(
+                stringResource(R.string.stats_chart_total, duration(summary.totalSeconds)),
+                highest?.let { stringResource(R.string.stats_chart_highest, label(it), duration(it.seconds)) },
+            ).joinToString(" \u00B7 ")
+            Text(totals, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** How a bar chart names its bars: under each one, or only the first and the last. */
+private sealed interface ChartAxis {
+    class EveryBar(val label: (DayTotal) -> String) : ChartAxis
+
+    class Ends(val label: (DayTotal) -> String) : ChartAxis
+}
+
+/** The labels under a bar chart, in line with its bars. Hidden from a screen reader: the chart says its values. */
+@Composable
+private fun AxisLabels(bars: List<DayTotal>, axis: ChartAxis) {
+    val style = MaterialTheme.typography.labelSmall
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    when (axis) {
+        is ChartAxis.EveryBar -> Row(modifier = Modifier.fillMaxWidth().clearAndSetSemantics {}) {
+            for (bar in bars) {
+                // One line that shrinks at a large font rather than wrapping a day name.
+                Text(
+                    axis.label(bar),
+                    style = style,
+                    color = color,
+                    maxLines = 1,
+                    textAlign = TextAlign.Center,
+                    autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = style.fontSize),
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+        is ChartAxis.Ends -> Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth().clearAndSetSemantics {}) {
+            Text(axis.label(bars.first()), style = style, color = color, maxLines = 1)
+            if (bars.size > 1) Text(axis.label(bars.last()), style = style, color = color, maxLines = 1)
         }
     }
 }
@@ -634,7 +691,7 @@ private fun BarChart(title: String, bars: List<DayTotal>, label: @Composable (Da
  * gaps. Tapping a point shows its week and speed (the latest by default).
  */
 @Composable
-private fun SpeedTrend(weeks: List<WeekSpeed>) {
+private fun SpeedTrend(weeks: List<WeekSpeed>, shortDate: DateTimeFormatter) {
     val measured = weeks.withIndex().filter { it.value.charactersPerHour != null }
     var selected by rememberSaveable(weeks.size) { mutableStateOf(measured.lastOrNull()?.index ?: -1) }
     // A saved choice that has no speed (none measured when it was saved) falls back to the latest.
@@ -760,6 +817,22 @@ private fun SpeedTrend(weeks: List<WeekSpeed>) {
                     val here = point(index, value.charactersPerHour!!.toFloat())
                     drawCircle(color, radius = if (index == shown) 5.dp.toPx() else 3.dp.toPx(), center = here)
                 }
+            }
+            val labelStyle = MaterialTheme.typography.labelSmall
+            Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth().clearAndSetSemantics {}) {
+                Text(weeks.first().start.format(shortDate), style = labelStyle, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                Text(weeks.last().start.format(shortDate), style = labelStyle, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            }
+            fastestWeek(weeks)?.let { fastest ->
+                Text(
+                    stringResource(
+                        R.string.stats_chart_highest,
+                        stringResource(R.string.stats_week_of, fastest.start.format(dateFormat)),
+                        speed(fastest.charactersPerHour ?: 0L),
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }

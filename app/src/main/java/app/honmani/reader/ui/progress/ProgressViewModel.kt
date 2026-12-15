@@ -22,12 +22,13 @@ import app.honmani.reader.data.stats.ProgressionData
 import app.honmani.reader.data.stats.ReadingDayEntity
 import app.honmani.reader.data.stats.ReadingGoal
 import app.honmani.reader.data.stats.ReadingLevel
-import app.honmani.reader.data.stats.ReadingStats
+import app.honmani.reader.data.stats.LevelPace
+import app.honmani.reader.data.stats.PersonalRecords
+import app.honmani.reader.data.stats.WeekRecap
 import app.honmani.reader.data.stats.perBookAndDay
 import app.honmani.reader.data.stats.Skill
 import app.honmani.reader.data.stats.SkillEstimate
 import app.honmani.reader.data.stats.SkillTracker
-import app.honmani.reader.data.stats.StatsPeriod
 import app.honmani.reader.data.time.DayClock
 import app.honmani.reader.data.words.WordKnowledge
 import app.honmani.reader.data.words.WordProgress
@@ -45,8 +46,12 @@ import kotlinx.coroutines.flow.stateIn
 /** Everything the progress screen shows. */
 data class ProgressUiState(
     val level: ReadingLevel,
-    /** Days read in the last 7. */
-    val daysThisWeek: Int,
+    /** The last 7 days against the 7 before. */
+    val recap: WeekRecap,
+    /** The reader's bests; null until a day has been read. */
+    val records: PersonalRecords?,
+    /** An estimate of the days to the next level at the recent pace; null while there is too little reading to say. */
+    val paceDays: Int?,
     /** Every milestone, in [Progression.TIERS] order. */
     val milestones: List<Milestone>,
     val next: List<Milestone>,
@@ -113,17 +118,19 @@ class ProgressViewModel(
                 ankiCards = anki,
             )
             val milestones = Progression.milestones(data, seen, today)
-            val week = ReadingStats.period(rows, today, StatsPeriod.WEEK)
+            val level = Progression.level(rows.sumOf { it.characters })
             val scores = books.mapNotNull { book ->
                 grades[book.contentHash]?.difficulty?.score?.takeIf { it > 0 }?.let { book to it }
             }
             val unfinished = scores.filter { (book, _) -> book.finishedAt == null && book.progress < 1f && !book.hidden }
             ProgressUiState(
-                level = Progression.level(rows.sumOf { it.characters }),
-                daysThisWeek = week.daysRead,
+                level = level,
+                recap = WeekRecap.of(rows, today),
+                records = PersonalRecords.of(rows, today),
+                paceDays = LevelPace.daysToNext(rows, today, level.nextLevelAt - level.characters),
                 milestones = milestones,
                 next = Progression.next(milestones),
-                anyReading = week.anyReading,
+                anyReading = rows.any { it.seconds > 0 || it.characters > 0 },
                 skill = skill,
                 reviews = reviews,
                 goal = goalMinutes?.let { ReadingGoal.progress(rows, today, it) },
