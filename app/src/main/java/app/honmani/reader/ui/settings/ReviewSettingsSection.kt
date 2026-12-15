@@ -1,7 +1,6 @@
 package app.honmani.reader.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -9,7 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -17,13 +15,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.honmani.reader.HonmaniApplication
 import app.honmani.reader.R
-import app.honmani.reader.ui.InfoAction
 import app.honmani.reader.data.review.ReviewLimit
 import app.honmani.reader.data.settings.ReviewAutoPlay
 import app.honmani.reader.data.settings.ReviewAutoPlayContent
@@ -45,11 +41,7 @@ fun ReviewSettingsSection(inSheet: Boolean = false) {
     val knownAfter by settings.knownAfterDays.collectAsStateWithLifecycle()
     val reviewInPanel by settings.reviewInPanel.collectAsStateWithLifecycle()
     val swipeBeforeReveal by settings.swipeBeforeReveal.collectAsStateWithLifecycle()
-    ListItem(
-        headlineContent = { Text(stringResource(R.string.review_settings_new_per_day)) },
-        supportingContent = { Text(stringResource(R.string.review_settings_new_per_day_details)) },
-        colors = itemColors,
-    )
+    SettingsTextRow(SettingsEntry.NEW_PER_DAY, colors = itemColors)
     Chips {
         // A value restored from a backup that isn't a preset is shown as one more chip.
         for (choice in (ReviewSettings.NEW_PER_DAY_CHOICES + newPerDay).distinct().sorted()) {
@@ -60,11 +52,7 @@ fun ReviewSettingsSection(inSheet: Boolean = false) {
             )
         }
     }
-    ListItem(
-        headlineContent = { Text(stringResource(R.string.review_settings_reviews_per_day)) },
-        supportingContent = { Text(stringResource(R.string.review_settings_reviews_per_day_details)) },
-        colors = itemColors,
-    )
+    SettingsTextRow(SettingsEntry.REVIEWS_PER_DAY, colors = itemColors)
     Chips {
         // A value restored from a backup that isn't a preset is shown as one more chip.
         val choices = (ReviewLimit.CHOICES + reviewsPerDay).distinct()
@@ -80,7 +68,7 @@ fun ReviewSettingsSection(inSheet: Boolean = false) {
             )
         }
     }
-    ListItem(headlineContent = { Text(stringResource(R.string.review_settings_front)) }, colors = itemColors)
+    SettingsTextRow(SettingsEntry.CARD_FRONT, colors = itemColors)
     Chips {
         FilterChip(
             selected = showSentence,
@@ -93,19 +81,8 @@ fun ReviewSettingsSection(inSheet: Boolean = false) {
             label = { Text(stringResource(R.string.review_settings_front_word)) },
         )
     }
-    ListItem(
-        headlineContent = { Text(stringResource(R.string.review_settings_speakers)) },
-        supportingContent = { Text(stringResource(R.string.review_settings_speakers_details)) },
-        trailingContent = { Switch(checked = speakers, onCheckedChange = null) },
-        colors = itemColors,
-        modifier = Modifier.toggleable(speakers, role = Role.Switch, onValueChange = settings::setSpeakers),
-    )
-    ListItem(
-        headlineContent = { Text(stringResource(R.string.review_settings_auto_play)) },
-        supportingContent = { Text(stringResource(R.string.review_settings_auto_play_summary)) },
-        trailingContent = { InfoAction(stringResource(R.string.review_settings_auto_play), stringResource(R.string.review_settings_auto_play_details)) },
-        colors = itemColors,
-    )
+    SettingsSwitchRow(SettingsEntry.SPEAKERS, checked = speakers, onCheckedChange = settings::setSpeakers, colors = itemColors)
+    SettingsTextRow(SettingsEntry.AUTO_PLAY, colors = itemColors, info = R.string.review_settings_auto_play_details)
     Chips {
         val modes = listOf(
             ReviewAutoPlay.OFF to R.string.review_settings_auto_play_off,
@@ -138,11 +115,7 @@ fun ReviewSettingsSection(inSheet: Boolean = false) {
             )
         }
     }
-    ListItem(
-        headlineContent = { Text(stringResource(R.string.review_settings_known_after)) },
-        supportingContent = { Text(stringResource(R.string.review_settings_known_after_details)) },
-        colors = itemColors,
-    )
+    SettingsTextRow(SettingsEntry.KNOWN_AFTER, colors = itemColors)
     Chips {
         for (choice in ReviewSettings.KNOWN_AFTER_CHOICES) {
             FilterChip(
@@ -152,19 +125,17 @@ fun ReviewSettingsSection(inSheet: Boolean = false) {
             )
         }
     }
-    ListItem(
-        headlineContent = { Text(stringResource(R.string.review_settings_in_panel)) },
-        supportingContent = { Text(stringResource(R.string.review_settings_in_panel_details)) },
-        trailingContent = { Switch(checked = reviewInPanel, onCheckedChange = null) },
+    SettingsSwitchRow(
+        SettingsEntry.REVIEW_IN_PANEL,
+        checked = reviewInPanel,
+        onCheckedChange = settings::setReviewInPanel,
         colors = itemColors,
-        modifier = Modifier.toggleable(reviewInPanel, role = Role.Switch, onValueChange = settings::setReviewInPanel),
     )
-    ListItem(
-        headlineContent = { Text(stringResource(R.string.review_settings_swipe_before_reveal)) },
-        supportingContent = { Text(stringResource(R.string.review_settings_swipe_before_reveal_details)) },
-        trailingContent = { Switch(checked = swipeBeforeReveal, onCheckedChange = null) },
+    SettingsSwitchRow(
+        SettingsEntry.SWIPE_BEFORE_REVEAL,
+        checked = swipeBeforeReveal,
+        onCheckedChange = settings::setSwipeBeforeReveal,
         colors = itemColors,
-        modifier = Modifier.toggleable(swipeBeforeReveal, role = Role.Switch, onValueChange = settings::setSwipeBeforeReveal),
     )
 }
 

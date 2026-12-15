@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,10 +26,7 @@ fun RandomAccentSection() {
     val context = LocalContext.current
     val container = remember { (context.applicationContext as HonmaniApplication).container }
     val mode by container.appearanceSettings.randomAccent.collectAsStateWithLifecycle()
-    ListItem(
-        headlineContent = { Text(stringResource(R.string.settings_accent_random)) },
-        supportingContent = { Text(stringResource(R.string.settings_accent_random_details)) },
-    )
+    SettingsTextRow(SettingsEntry.RANDOM_ACCENT)
     Column(modifier = Modifier.padding(horizontal = 16.dp)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (choice in AccentRandom.entries) {

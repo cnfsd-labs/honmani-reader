@@ -6,29 +6,25 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -39,22 +35,17 @@ import app.honmani.reader.R
 import app.honmani.reader.data.settings.ReadingGoalSettings
 import app.honmani.reader.data.stats.ReadingGoal
 
-/** Settings → Reading: the daily reading goal, off until switched on; its progress shows in Progress. */
+/** Settings → Goal and time: the daily reading goal, off until switched on; its progress shows in Progress. */
 @Composable
 fun ReadingGoalSection() {
     val context = LocalContext.current
     val settings = remember { (context.applicationContext as HonmaniApplication).container.readingGoalSettings }
     val enabled by settings.enabled.collectAsStateWithLifecycle()
     val minutes by settings.minutes.collectAsStateWithLifecycle()
-    ListItem(
-        headlineContent = { Text(stringResource(R.string.settings_daily_goal)) },
-        supportingContent = { Text(stringResource(R.string.settings_daily_goal_details)) },
-        trailingContent = { Switch(checked = enabled, onCheckedChange = null) },
-        modifier = Modifier.toggleable(enabled, role = Role.Switch, onValueChange = {
-            settings.setEnabled(it)
-            HonmaniWidget.refresh(context)
-        }),
-    )
+    SettingsSwitchRow(SettingsEntry.DAILY_GOAL, checked = enabled, onCheckedChange = {
+        settings.setEnabled(it)
+        HonmaniWidget.refresh(context)
+    })
     if (enabled) {
         Column(modifier = Modifier.padding(horizontal = 16.dp)) {
             GoalMinutesChips(selected = minutes, onChosen = {

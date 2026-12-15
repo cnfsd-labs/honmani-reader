@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -24,7 +23,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -36,12 +34,11 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -545,24 +542,6 @@ private fun <T> Choice(options: List<Pair<T, Int>>, selected: T?, onSelect: (T) 
 }
 
 @Composable
-private fun SwitchRow(title: Int, details: Int?, checked: Boolean, enabled: Boolean = true, onCheckedChange: (Boolean) -> Unit) {
-    val colors = if (enabled) {
-        ListItemDefaults.colors()
-    } else {
-        ListItemDefaults.colors(
-            headlineColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
-            supportingColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
-        )
-    }
-    ListItem(
-        headlineContent = { Text(stringResource(title)) },
-        supportingContent = if (details != null) {
-            { Text(stringResource(details)) }
-        } else {
-            null
-        },
-        trailingContent = { Switch(checked = checked, onCheckedChange = null, enabled = enabled) },
-        colors = colors,
-        modifier = Modifier.toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange),
-    )
+private fun SwitchRow(@androidx.annotation.StringRes title: Int, details: Int?, checked: Boolean, enabled: Boolean = true, onCheckedChange: (Boolean) -> Unit) {
+    SettingsSwitchRow(title, checked, onCheckedChange, summary = details, enabled = enabled)
 }

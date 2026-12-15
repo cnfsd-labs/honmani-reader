@@ -1,0 +1,209 @@
+package app.honmani.reader.ui.settings
+
+import androidx.annotation.StringRes
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemColors
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import app.honmani.reader.R
+import app.honmani.reader.ui.InfoAction
+
+/**
+ * A row with an on/off switch, the one every plain switch in Settings uses: the whole row toggles. The
+ * text comes from the setting's [SettingsEntry], the same text Settings search shows; an entry marked
+ * `summaryInInfo` keeps its details behind an ⓘ button instead of under the title.
+ */
+@Composable
+fun SettingsSwitchRow(
+    entry: SettingsEntry,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    colors: ListItemColors = ListItemDefaults.colors(),
+) {
+    SettingsSwitchRow(
+        title = entry.title,
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        summary = entry.summary,
+        summaryInInfo = entry.summaryInInfo,
+        modifier = modifier,
+        colors = colors,
+    )
+}
+
+/** The same row for a text that is not in the index; a switch that [enabled] is off greys out. */
+@Composable
+fun SettingsSwitchRow(
+    @StringRes title: Int,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    @StringRes summary: Int? = null,
+    summaryInInfo: Boolean = false,
+    enabled: Boolean = true,
+    modifier: Modifier = Modifier,
+    colors: ListItemColors = ListItemDefaults.colors(),
+) {
+    val titleText = stringResource(title)
+    val rowColors = if (enabled) {
+        colors
+    } else {
+        ListItemDefaults.colors(
+            headlineColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+            supportingColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
+        )
+    }
+    ListItem(
+        headlineContent = { Text(titleText) },
+        supportingContent = if (summary != null && !summaryInInfo) {
+            { Text(stringResource(summary)) }
+        } else {
+            null
+        },
+        trailingContent = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (summary != null && summaryInInfo) InfoAction(titleText, stringResource(summary))
+                Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+            }
+        },
+        colors = rowColors,
+        modifier = modifier.toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange),
+    )
+}
+
+/** A row that opens something: [entry]'s title and details, the whole row a button. */
+@Composable
+fun SettingsActionRow(entry: SettingsEntry, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    ListItem(
+        headlineContent = { Text(stringResource(entry.title)) },
+        supportingContent = if (entry.summary != null) {
+            { Text(stringResource(entry.summary)) }
+        } else {
+            null
+        },
+        modifier = modifier.clickable(role = Role.Button, onClick = onClick),
+    )
+}
+
+/** The search field at the top of the main Settings list. */
+@Composable
+fun SettingsSearchField(query: String, onQueryChange: (String) -> Unit, modifier: Modifier = Modifier) {
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        singleLine = true,
+        placeholder = { Text(stringResource(R.string.settings_search_hint)) },
+        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+        trailingIcon = if (query.isEmpty()) {
+            null
+        } else {
+            {
+                IconButton(onClick = { onQueryChange("") }) {
+                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.action_clear))
+                }
+            }
+        },
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = {
+            keyboard?.hide()
+            focusManager.clearFocus()
+        }),
+        shape = CircleShape,
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ),
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+    )
+}
+
+/** One search result: the setting's title and details, under the path to it ("Flashcards › Anki"). */
+@Composable
+fun SettingsSearchResult(entry: SettingsEntry, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val path = entry.page.trail().map { stringResource(it.title) }.joinToString(" › ")
+    ListItem(
+        overlineContent = { Text(path) },
+        headlineContent = { Text(stringResource(entry.title)) },
+        supportingContent = if (entry.summary != null) {
+            { Text(stringResource(entry.summary), maxLines = 2) }
+        } else {
+            null
+        },
+        modifier = modifier.clickable(role = Role.Button, onClick = onClick),
+    )
+}
+
+/** Said, politely, when nothing matches, so a screen reader hears the answer to what was typed. */
+@Composable
+fun SettingsSearchNone(query: String, modifier: Modifier = Modifier) {
+    Text(
+        text = stringResource(R.string.settings_search_none, query.trim()),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 16.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+    )
+}
+
+/**
+ * A row that only names a setting whose choices (chips, a slider) follow under it: [entry]'s title and details.
+ * [info] is the longer explanation behind an ⓘ button, if the setting has one.
+ */
+@Composable
+fun SettingsTextRow(
+    entry: SettingsEntry,
+    modifier: Modifier = Modifier,
+    @StringRes info: Int? = null,
+    colors: ListItemColors = ListItemDefaults.colors(),
+) {
+    ListItem(
+        headlineContent = { Text(stringResource(entry.title)) },
+        supportingContent = if (entry.summary != null) {
+            { Text(stringResource(entry.summary)) }
+        } else {
+            null
+        },
+        trailingContent = if (info != null) {
+            { InfoAction(stringResource(entry.title), stringResource(info)) }
+        } else {
+            null
+        },
+        colors = colors,
+        modifier = modifier,
+    )
+}
