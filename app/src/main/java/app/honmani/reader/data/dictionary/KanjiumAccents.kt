@@ -17,13 +17,6 @@ object KanjiumAccents {
         "additions or modifications to EDICT, KANJIDIC or KRADFILE were provided by Uros O. through his " +
         "free database (Kanjium, CC BY-SA 4.0)."
 
-    /** Whether [file] looks like the list rather than a zip (zips start with "PK"). */
-    fun looksLike(file: File): Boolean {
-        val head = ByteArray(2)
-        val read = file.inputStream().use { it.read(head) }
-        return read == 2 && !(head[0] == 'P'.code.toByte() && head[1] == 'K'.code.toByte())
-    }
-
     /** Reads [file] line by line, handing rows to [action] in lists of up to [chunkSize]. */
     suspend fun forEachChunk(
         file: File,
