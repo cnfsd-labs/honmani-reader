@@ -68,7 +68,7 @@ enum class SettingsRow(val page: SettingsPage) {
  * [summary] is the line under the title, or, with [summaryInInfo], the text behind the row's ⓘ button.
  * [keywords] names a string of extra search words (synonyms, other names for it) that are never shown.
  * When [page] is a screen of its own (Anki, Voice, the reader's settings) the entry opens that screen; otherwise it
- * opens the group page and scrolls to its [row].
+ * opens the group page and scrolls to its [row]. A [row] is where the entry is reached from: on the entry's page or on the group above it.
  */
 enum class SettingsEntry(
     val page: SettingsPage,
@@ -81,7 +81,7 @@ enum class SettingsEntry(
     // Reading
     READER(
         SettingsPage.READER_SETTINGS, R.string.settings_reader, R.string.settings_reader_details,
-        keywords = R.string.search_words_reader,
+        SettingsRow.READER, keywords = R.string.search_words_reader,
     ),
     KEEP_PLAYING(
         SettingsPage.READING, R.string.settings_keep_playing, R.string.settings_keep_playing_details,
@@ -243,7 +243,7 @@ enum class SettingsEntry(
     ANKI_AUDIOBOOK_SENTENCES(
         SettingsPage.ANKI, R.string.anki_audiobook_sentences, R.string.anki_audiobook_sentences_details,
     ),
-    VOICE(SettingsPage.VOICE, R.string.settings_voice, R.string.settings_voice_details, keywords = R.string.search_words_card_audio),
+    VOICE(SettingsPage.VOICE, R.string.settings_voice, R.string.settings_voice_details, SettingsRow.VOICE, R.string.search_words_card_audio),
     VOICE_CARD_AUDIO(SettingsPage.VOICE, R.string.settings_card_audio, keywords = R.string.search_words_card_audio),
     VOICE_SENTENCE_SPEED(SettingsPage.VOICE, R.string.sentence_speed, R.string.sentence_speed_details),
     VOICE_GOOGLE_KEY(
@@ -307,7 +307,7 @@ enum class SettingsEntry(
     // Help and about
     HOW_IT_WORKS(
         SettingsPage.HOW_IT_WORKS, R.string.how_title, R.string.settings_how_details,
-        keywords = R.string.search_words_how_it_works,
+        SettingsRow.HOW_IT_WORKS, keywords = R.string.search_words_how_it_works,
     ),
     DIAGNOSTICS(
         SettingsPage.HELP, R.string.action_share_diagnostics, R.string.settings_diagnostics_details,
@@ -315,9 +315,9 @@ enum class SettingsEntry(
     ),
     NETWORK_ACTIVITY(
         SettingsPage.NETWORK, R.string.network_activity_title, R.string.network_activity_summary,
-        keywords = R.string.search_words_network,
+        SettingsRow.NETWORK, keywords = R.string.search_words_network,
     ),
-    ABOUT(SettingsPage.ABOUT, R.string.about_title, keywords = R.string.search_words_about),
+    ABOUT(SettingsPage.ABOUT, R.string.about_title, row = SettingsRow.ABOUT, keywords = R.string.search_words_about),
     ;
 
     /** Whether the setting is on screen: the book-server ones only once a server is added. */
