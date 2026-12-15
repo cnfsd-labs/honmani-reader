@@ -40,7 +40,7 @@ enum class NetworkOutcome {
     companion object {
         /** The outcome of a [NetworkEntry.result]: "HTTP 401" or an exception class name. */
         fun of(result: String): NetworkOutcome {
-            val status = result.removePrefix("HTTP ").takeIf { result.startsWith("HTTP ") }?.toIntOrNull()
+            val status = statusOf(result)
             if (status != null) {
                 return when (status) {
                     in 200..399 -> ANSWERED
@@ -59,6 +59,9 @@ enum class NetworkOutcome {
                 else -> OTHER
             }
         }
+
+        /** The HTTP status in a [NetworkEntry.result] ("HTTP 401"), null for an exception. */
+        internal fun statusOf(result: String): Int? = result.removePrefix("HTTP ").takeIf { result.startsWith("HTTP ") }?.toIntOrNull()
 
         private val NO_CONNECTION_ERRORS = setOf(
             "ConnectException",
@@ -92,7 +95,7 @@ data class NetworkEntry(
     val outcome: NetworkOutcome get() = NetworkOutcome.of(result)
 
     /** The HTTP status, if the server answered. */
-    val status: Int? get() = result.removePrefix("HTTP ").takeIf { result.startsWith("HTTP ") }?.toIntOrNull()
+    val status: Int? get() = NetworkOutcome.statusOf(result)
 }
 
 /**
