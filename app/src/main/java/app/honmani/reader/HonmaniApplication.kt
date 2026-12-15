@@ -19,5 +19,10 @@ class HonmaniApplication : Application(), Configuration.Provider {
     override fun onCreate() {
         super.onCreate()
         CrashLog(this).install()
+        // Android reads a preferences file on a thread of its own from the first call: begun here,
+        // the reader's settings are in memory by the time the activity's theme needs them,
+        // instead of the main thread waiting for the disk then.
+        getSharedPreferences(AppContainer.SETTINGS, MODE_PRIVATE)
+        getSharedPreferences(AppContainer.DEVICE_SETTINGS, MODE_PRIVATE)
     }
 }

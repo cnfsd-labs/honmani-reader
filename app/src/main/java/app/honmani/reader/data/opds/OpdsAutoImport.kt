@@ -85,7 +85,9 @@ class OpdsAutoImport(
      * Starts a run, unless one is running or (without [force], as on app starts) the last one
      * started less than [MIN_INTERVAL_MS] ago or the network is metered. A catalogue just added or
      * switched on forces one.
+     * Synchronized: the app start calls it off the main thread, the screens on it.
      */
+    @Synchronized
     fun start(force: Boolean = false) {
         if (job?.isActive == true) {
             // A catalogue just added or edited would otherwise wait for the next app start.

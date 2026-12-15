@@ -1,5 +1,6 @@
 package app.honmani.reader
 
+import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
@@ -22,6 +23,7 @@ import app.honmani.reader.ui.anki.AnkiProblemNotice
 import app.honmani.reader.ui.search.SearchRequests
 import app.honmani.reader.ui.reader.LocalExampleSentences
 import app.honmani.reader.ui.theme.HonmaniTheme
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity(), AnkiProblemHost {
     override val ankiProblem = mutableStateOf<AnkiProblemNotice?>(null)
@@ -45,21 +47,29 @@ class MainActivity : ComponentActivity(), AnkiProblemHost {
         // Once per process (not on rotation, but also after Android killed the app in the background
         // and recreates it with saved state): new books from catalogues with automatic import,
         // new versions of installed dictionaries (offered in Dictionaries, not installed), and
-        // grading books that have no difficulty yet.
+        // grading books that have no difficulty yet. Started off the main thread: setting it up
+        // builds the database, registers the network watch and asks whether the network is
+        // metered, all before the first frame otherwise.
         if (container.claimStartWork()) {
-            container.opdsAutoImport.start()
-            container.dictionaryUpdateChecker.start()
-            container.startGrading()
-            container.startGlossIndex()
-            container.checkAutoBackupOffer()
-            container.sweepLeftovers()
+            container.applicationScope.launch {
+                container.opdsAutoImport.start()
+                container.dictionaryUpdateChecker.start()
+                container.startGrading()
+                container.startGlossIndex()
+                container.checkAutoBackupOffer()
+                container.sweepLeftovers()
+            }
         }
         // The launch intent and shortcuts only on a new start: a recreated activity got its intent already.
         if (savedInstanceState == null) {
             container.openedBooks.receive(intent)
             container.searchRequests.receive(intent)
-            addSearchShortcut()
-            addReviewShortcut()
+            // Calls into the system's shortcut service: off the main thread, not before the first frame.
+            val app = applicationContext
+            container.applicationScope.launch {
+                addSearchShortcut(app)
+                addReviewShortcut(app)
+            }
         }
         setContent {
             val accent by appearance.accent.collectAsStateWithLifecycle()
@@ -136,35 +146,35 @@ class MainActivity : ComponentActivity(), AnkiProblemHost {
         container.openedBooks.receive(intent)
         container.searchRequests.receive(intent)
     }
+}
 
-    /** "Search" in the launcher's menu of the app icon: Words with the search field focused. */
-    private fun addSearchShortcut() {
-        val shortcut = ShortcutInfoCompat.Builder(this, "search")
-            .setShortLabel(getString(R.string.shortcut_search))
-            .setLongLabel(getString(R.string.shortcut_search_long))
-            .setIcon(IconCompat.createWithResource(this, R.drawable.ic_shortcut_search))
-            .setIntent(Intent(this, MainActivity::class.java).setAction(SearchRequests.ACTION_SEARCH))
-            .build()
-        try {
-            ShortcutManagerCompat.pushDynamicShortcut(this, shortcut)
-        } catch (e: RuntimeException) {
-            // A launcher's rate limit or a missing shortcut service: the app works without it.
-            android.util.Log.w("Honmani", "Adding the search shortcut failed", e)
-        }
+/** "Search" in the launcher's menu of the app icon: Words with the search field focused. */
+private fun addSearchShortcut(context: Context) {
+    val shortcut = ShortcutInfoCompat.Builder(context, "search")
+        .setShortLabel(context.getString(R.string.shortcut_search))
+        .setLongLabel(context.getString(R.string.shortcut_search_long))
+        .setIcon(IconCompat.createWithResource(context, R.drawable.ic_shortcut_search))
+        .setIntent(Intent(context, MainActivity::class.java).setAction(SearchRequests.ACTION_SEARCH))
+        .build()
+    try {
+        ShortcutManagerCompat.pushDynamicShortcut(context, shortcut)
+    } catch (e: RuntimeException) {
+        // A launcher's rate limit or a missing shortcut service: the app works without it.
+        android.util.Log.w("Honmani", "Adding the search shortcut failed", e)
     }
+}
 
-    /** "Review" in the launcher's menu of the app icon: the review screen. */
-    private fun addReviewShortcut() {
-        val shortcut = ShortcutInfoCompat.Builder(this, "review")
-            .setShortLabel(getString(R.string.shortcut_review))
-            .setLongLabel(getString(R.string.shortcut_review_long))
-            .setIcon(IconCompat.createWithResource(this, R.drawable.ic_shortcut_review))
-            .setIntent(Intent(this, MainActivity::class.java).setAction(SearchRequests.ACTION_REVIEW))
-            .build()
-        try {
-            ShortcutManagerCompat.pushDynamicShortcut(this, shortcut)
-        } catch (e: RuntimeException) {
-            android.util.Log.w("Honmani", "Adding the review shortcut failed", e)
-        }
+/** "Review" in the launcher's menu of the app icon: the review screen. */
+private fun addReviewShortcut(context: Context) {
+    val shortcut = ShortcutInfoCompat.Builder(context, "review")
+        .setShortLabel(context.getString(R.string.shortcut_review))
+        .setLongLabel(context.getString(R.string.shortcut_review_long))
+        .setIcon(IconCompat.createWithResource(context, R.drawable.ic_shortcut_review))
+        .setIntent(Intent(context, MainActivity::class.java).setAction(SearchRequests.ACTION_REVIEW))
+        .build()
+    try {
+        ShortcutManagerCompat.pushDynamicShortcut(context, shortcut)
+    } catch (e: RuntimeException) {
+        android.util.Log.w("Honmani", "Adding the review shortcut failed", e)
     }
 }
