@@ -138,3 +138,75 @@ test('a paragraph whose text nodes are replaced is asked about again, so its mar
   });
   await expect.poll(async () => (await learningMarked(page)).filter(Boolean)).toEqual(['東京']);
 });
+
+/** Many short paragraphs, more than the screen and the distance asked about ahead of it hold. */
+const manyParagraphs = Array.from({ length: 300 }, (_, i) => `<p>第${i + 1}段落。彼は東京に住む。</p>`).join('');
+
+/** The text of every block asked about so far. */
+const requestedTexts = (page) =>
+  page.evaluate(() => window.__messages.filter((m) => m.type === 'marks.request').flatMap((m) => m.blocks.map((b) => b.text)));
+
+test('a reset asks again about the same paragraphs near the screen, without watching every paragraph anew', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__observeCalls = 0;
+    const observe = IntersectionObserver.prototype.observe;
+    IntersectionObserver.prototype.observe = function (target) {
+      window.__observeCalls++;
+      return observe.call(this, target);
+    };
+  });
+  await openBook(page, manyParagraphs);
+  await page.waitForTimeout(1_000);
+  const first = await requestedTexts(page);
+  // Only the paragraphs near the screen were asked about.
+  expect(first.length).toBeGreaterThan(5);
+  expect(first.length).toBeLessThan(300);
+
+  // A lookup changed the reader's words.
+  const before = first.length;
+  await page.evaluate(() => {
+    window.__observeCalls = 0;
+    window.__listener({ data: JSON.stringify({ type: 'marks.reset' }) });
+  });
+  await page.waitForTimeout(1_000);
+  const again = (await requestedTexts(page)).slice(before);
+  expect(new Set(again)).toEqual(new Set(first));
+  expect(again).toHaveLength(first.length);
+  // Nothing was observed again: the browser did not have to report all 300 paragraphs.
+  expect(await page.evaluate(() => window.__observeCalls)).toBe(0);
+});
+
+test('marks for paragraphs off screen are drawn at once; only those on screen fade in', async ({ page }) => {
+  await openBook(page, manyParagraphs);
+  await page.waitForTimeout(500);
+  const result = await page.evaluate(() => {
+    const blocks = window.__messages
+      .filter((m) => m.type === 'marks.request')
+      .flatMap((m) => m.blocks.map((b) => ({ ...b, requestId: m.requestId })));
+    const paragraph = (text) => [...document.querySelectorAll('p')].find((p) => p.textContent === text);
+    const below = blocks.filter((b) => paragraph(b.text).getBoundingClientRect().top >= innerHeight);
+    const onScreen = blocks[0];
+    const offScreen = below[below.length - 1];
+    const answers = new Map();
+    for (const b of [onScreen, offScreen]) {
+      if (!answers.has(b.requestId)) answers.set(b.requestId, []);
+      answers.get(b.requestId).push({ id: b.id, marks: [[b.text.indexOf('東京'), 2, 0]] });
+    }
+    for (const [requestId, answered] of answers) {
+      window.__listener({ data: JSON.stringify({ type: 'marks', requestId, color: '#336699', blocks: answered }) });
+    }
+    const paragraphsOf = (name) => [...(CSS.highlights.get(name) ?? [])].map((range) => range.startContainer.data.split('。')[0]);
+    return {
+      below: below.length,
+      onScreen: onScreen.text.split('。')[0],
+      offScreen: offScreen.text.split('。')[0],
+      fresh: paragraphsOf('honmani-learning-fresh'),
+      settled: paragraphsOf('honmani-learning'),
+    };
+  });
+  expect(result.below).toBeGreaterThan(0);
+  expect(result.fresh).toEqual([result.onScreen]);
+  expect(result.settled).toEqual([result.offScreen]);
+  // The fade ends with both among the settled marks.
+  await expect.poll(() => page.evaluate(() => CSS.highlights.get('honmani-learning').size)).toBe(2);
+});

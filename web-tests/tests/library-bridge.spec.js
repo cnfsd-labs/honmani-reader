@@ -998,13 +998,17 @@ test('word marks read a block\'s text as the tap bridge does: a <br> ends a line
 });
 
 test('word marks let go of the paragraphs of chapters ttu took out of the page', async ({ page }) => {
-  // Which paragraphs the marks watch: a reset observes each of them again.
+  // Which paragraphs the marks watch.
   await page.addInitScript(() => {
-    window.__observed = [];
-    const observe = IntersectionObserver.prototype.observe;
+    window.__watched = new Set();
+    const { observe, unobserve } = IntersectionObserver.prototype;
     IntersectionObserver.prototype.observe = function (target) {
-      window.__observed.push(target);
+      window.__watched.add(target);
       return observe.call(this, target);
+    };
+    IntersectionObserver.prototype.unobserve = function (target) {
+      window.__watched.delete(target);
+      return unobserve.call(this, target);
     };
   });
   await openWithMarks(page, 'sample-ginga.epub', null);
@@ -1017,15 +1021,29 @@ test('word marks let go of the paragraphs of chapters ttu took out of the page',
     await page.keyboard.press('ArrowDown');
     await page.waitForTimeout(20);
   }
-  // The marks' rescan after ttu's change, then a lookup's reset.
+  // The marks' rescan after ttu's change.
   await page.waitForTimeout(500);
-  const watched = await page.evaluate(() => {
-    window.__observed = [];
-    window.__reply({ type: 'marks.reset' });
-    return { all: window.__observed.length, detached: window.__observed.filter((element) => !element.isConnected).length };
-  });
+  const watched = await page.evaluate(() => ({
+    all: window.__watched.size,
+    detached: [...window.__watched].filter((element) => !element.isConnected).length,
+  }));
   expect(watched.all).toBeGreaterThan(0);
   expect(watched.detached).toBe(0);
+
+  // A lookup's reset asks again only about paragraphs of the chapter in the page.
+  const before = (await markRequests(page)).length;
+  await page.evaluate(() => window.__reply({ type: 'marks.reset' }));
+  await expect.poll(async () => (await markRequests(page)).length).toBeGreaterThan(before);
+  const asked = (await markRequests(page)).slice(before).flatMap((m) => m.blocks.map((b) => b.text));
+  const inPage = await page.evaluate(() => {
+    const walker = document.createTreeWalker(document.querySelector('.book-content'), NodeFilter.SHOW_TEXT);
+    let text = '';
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!node.parentElement.closest('rt, rp')) text += node.data;
+    }
+    return text.replace(/\s+/g, '');
+  });
+  for (const text of asked) expect(inPage).toContain(text.replace(/\s+/g, ''));
 });
 
 test('word marks ask nothing when the reader turned them off', async ({ page }) => {
