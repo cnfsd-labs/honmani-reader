@@ -21,6 +21,7 @@ import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -39,6 +40,7 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class OpdsViewModelTest {
     @get:Rule
@@ -211,7 +213,7 @@ private class FeedServer {
     private fun handle(client: java.net.Socket) {
         val reader = client.getInputStream().bufferedReader(Charsets.ISO_8859_1)
         val path = reader.readLine()?.split(' ')?.getOrNull(1) ?: return
-        while (!reader.readLine().isNullOrEmpty()) Unit
+        while (!reader.readLine().isNullOrEmpty()) continue
         val body = when (path) {
             "/opds" -> {
                 val latch = holdConnect

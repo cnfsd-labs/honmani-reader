@@ -234,12 +234,14 @@ class LiveVoice(
         }
 
         @Deprecated("Deprecated in Java")
-        override fun onError(utteranceId: String?) {
+        override fun onError(utteranceId: String?) = failed(utteranceId)
+
+        override fun onError(utteranceId: String?, errorCode: Int) = failed(utteranceId)
+
+        private fun failed(utteranceId: String?) {
             utteranceId ?: return
             main.post { finished(utteranceId)?.let { listener?.onError(it) } }
         }
-
-        override fun onError(utteranceId: String?, errorCode: Int) = onError(utteranceId)
     }
 
     private companion object {

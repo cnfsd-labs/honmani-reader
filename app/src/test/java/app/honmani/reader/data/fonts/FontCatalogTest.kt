@@ -9,7 +9,11 @@ class FontCatalogTest {
     fun familiesDifferFromTtusOwnFonts() {
         // ttu declares these itself with files the app doesn't bundle: a catalog font of the same
         // family would never count as loaded, and books would wait for ttu's 30 s timeout.
-        val reserved = FontCatalog.TTU_FONT_FAMILIES.map { it.lowercase() }.toSet()
+        // Its `reservedFontNames`:
+        val reserved = setOf(
+            "KZ UDGothic", "KZ UDMincho", "Genei Koburi Mincho v5", "Klee One", "Klee One SemiBold",
+            "Noto Sans JP", "Noto Serif JP", "Shippori Mincho", "Serif", "Sans-Serif",
+        ).map { it.lowercase() }.toSet()
         for (font in FontCatalog.fonts) assertTrue(font.family, font.family.lowercase() !in reserved)
     }
 

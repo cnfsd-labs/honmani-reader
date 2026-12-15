@@ -9,7 +9,6 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URISyntaxException
-import java.net.URL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -192,8 +191,6 @@ class AozoraClient(
         a.host.equals(b.host, ignoreCase = true) && port(a) == port(b)
 
     private fun port(uri: URI): Int = if (uri.port != -1) uri.port else if (uri.scheme.equals("https", true)) 443 else 80
-
-    private fun URI.toURL(): URL = URL(toString())
 
     companion object {
         const val LIST_URL = "https://cnfsd-labs.github.io/honmani-reader/aozora/index.json"

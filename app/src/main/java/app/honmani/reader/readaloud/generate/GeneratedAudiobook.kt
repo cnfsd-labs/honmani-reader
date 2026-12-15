@@ -51,12 +51,6 @@ object GeneratedAudiobook {
         return PRICES.firstOrNull { model.startsWith(it.first, ignoreCase = true) }?.second
     }
 
-    /** Free characters per month, in millions, for [voice], or null for a model without a known allowance. */
-    fun freeMonthlyMillions(voice: String): Int? {
-        val model = CloudVoiceInfo(voice, null).model
-        return FREE_MONTHLY_MILLIONS.firstOrNull { model.startsWith(it.first, ignoreCase = true) }?.second
-    }
-
     /** The cost in USD of speaking [chars] characters with [voice], or null if its price is not known. */
     fun estimateUsd(chars: Long, voice: String): Double? {
         val price = pricePerMillion(voice) ?: return null

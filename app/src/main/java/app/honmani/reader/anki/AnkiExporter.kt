@@ -117,8 +117,7 @@ class AnkiExporter(
                         }
                         if (voice != null && problem == null) {
                             try {
-                                val spoken = FuriganaOverride.reading(content.expression, content.reading, content.furigana).ifEmpty { content.expression }
-                                wordAudio = packageSound(voice, spoken, dir, media)
+                                wordAudio = packageSound(voice, spokenWord(content), dir, media)
                                 // Too long for the voice: this card's sentence goes without audio, the rest go on.
                                 if (sentenceAudio.isEmpty() && content.sentence.isNotBlank() &&
                                     content.sentence.length <= voice.maxInputLength
@@ -146,6 +145,10 @@ class AnkiExporter(
                 }
             }
         }
+
+    /** What the voice says for the word: its reading (or corrected furigana), as a voice can misread kanji, never kana. */
+    private fun spokenWord(content: CardContent): String =
+        FuriganaOverride.reading(content.expression, content.reading, content.furigana).ifEmpty { content.expression }
 
     /** Speaks [text] into [dir] for a package and returns the field's `[sound:…]`. */
     private suspend fun packageSound(voice: CardVoice, text: String, dir: File, media: MutableList<File>, rate: Double = 1.0): String {
@@ -243,10 +246,8 @@ class AnkiExporter(
             val voice = if (!speak) null else settings.voice(phoneVoice)?.takeIf { custom == null || custom.usesWordAudio || custom.usesSentenceAudio }
             if (voice != null) {
                 try {
-                    // The reading (or corrected furigana), not the written form: a voice can misread kanji, never kana.
                     if (custom == null || custom.usesWordAudio) {
-                        val spoken = FuriganaOverride.reading(content.expression, content.reading, content.furigana).ifEmpty { content.expression }
-                        wordAudio = sound(voice, spoken, made)
+                        wordAudio = sound(voice, spokenWord(content), made)
                     }
                     // A sentence too long for the voice goes without audio; the card still gets its word.
                     if ((custom == null || custom.usesSentenceAudio) && sentenceAudio.isEmpty() &&
@@ -375,10 +376,6 @@ class AnkiExporter(
         if (present.isEmpty()) return model.fields.size
         return model.fields.size - model.addedFields.count { it !in present }
     }
-
-    private fun existingNoteType(style: CardStyle): Long? =
-        settings.noteTypeId(style)?.takeIf { anki.noteTypeExists(it) && noteTypeMatches(it, style.model) }
-            ?: anki.findNoteType(style.model)
 
     /**
      * Once per note type: if its card doesn't show the sentence (AnkiDroid's placeholder card,
