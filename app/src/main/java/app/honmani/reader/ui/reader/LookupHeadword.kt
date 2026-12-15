@@ -60,7 +60,9 @@ import app.honmani.reader.ui.theme.ja
 
 /**
  * The word with furigana over its kanji, so it can be read at a glance. Kanji in [tappable]
- * are underlined in the accent colour and open their entry through [onKanji].
+ * are underlined in the accent colour and open their entry through [onKanji]. TalkBack reads the
+ * word and its reading once ([headwordSpeech]), not character by character; a tappable kanji
+ * stays a button of its own.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -74,7 +76,8 @@ internal fun Headword(
     // Wraps between segments, so a long expression stays readable at a large font size.
     val showKanji = stringResource(R.string.lookup_show_kanji)
     val currentOnKanji by rememberUpdatedState(onKanji)
-    FlowRow(itemVerticalAlignment = Alignment.Bottom) {
+    val spoken = remember(segments) { headwordSpeech(segments) }
+    FlowRow(itemVerticalAlignment = Alignment.Bottom, modifier = Modifier.semantics { contentDescription = spoken }) {
         segments.forEach { segment ->
             val chars = remember(segment.text) { characters(segment.text) }
             val tappableChars = remember(chars, tappable) { chars.filter { it in tappable } }
@@ -101,6 +104,7 @@ internal fun Headword(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     softWrap = false,
+                    modifier = Modifier.clearAndSetSemantics {},
                 )
                 Row(modifier = Modifier.onGloballyPositioned { rowLeft = it.positionInParent().x }) {
                     val underline = MaterialTheme.colorScheme.primary
@@ -129,7 +133,8 @@ internal fun Headword(
                                         drawLine(underline, Offset(size.width * 0.1f, y), Offset(size.width * 0.9f, y), stroke)
                                     }
                             } else {
-                                Modifier
+                                // Read as part of the whole word (see spoken above).
+                                Modifier.clearAndSetSemantics {}
                             },
                         )
                     }
@@ -137,6 +142,16 @@ internal fun Headword(
             }
         }
     }
+}
+
+/**
+ * What TalkBack says for a headword of [segments]: the word, then its reading when that differs
+ * ("食べる, たべる"); a kana word once.
+ */
+internal fun headwordSpeech(segments: List<RubySegment>): String {
+    val written = segments.joinToString("") { it.text }
+    val reading = segments.joinToString("") { it.ruby ?: it.text }
+    return if (reading == written) written else "$written, $reading"
 }
 
 /**
@@ -181,7 +196,10 @@ internal fun HeadwordWithPitch(
         }
         if (plain) return@FlowRow
         if (LocalShowPitch.current) {
-            patterns.drop(if (pitchOnHeadword) 1 else 0).forEach { PitchReading(it, Modifier.padding(bottom = 4.dp)) }
+            // Silent for TalkBack: the headword says its reading once, these would be read mora by mora.
+            patterns.drop(if (pitchOnHeadword) 1 else 0).forEach {
+                PitchReading(it, Modifier.padding(bottom = 4.dp).clearAndSetSemantics {})
+            }
         }
         // Readings merged into this entry (same meanings), after the main one.
         if (group.otherReadings.isNotEmpty()) {
