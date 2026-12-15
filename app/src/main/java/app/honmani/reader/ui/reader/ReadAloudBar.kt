@@ -1,5 +1,6 @@
 package app.honmani.reader.ui.reader
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -34,11 +35,13 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -46,8 +49,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -83,6 +84,7 @@ import kotlin.math.roundToLong
  * [onMessageAction] button), so other readers of the text, such as an audiobook, can use it.
  * Every button has a content description; the row fits 360 dp wide at the largest font size.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReadAloudBar(
     playing: Boolean,
@@ -106,10 +108,19 @@ fun ReadAloudBar(
     closeDescription: String = stringResource(R.string.read_aloud_close),
 ) {
     var speedOpen by remember { mutableStateOf(false) }
-    var draftRate by remember { mutableFloatStateOf(ReadAloudSettings.snapRate(rate)) }
-    LaunchedEffect(rate) { draftRate = ReadAloudSettings.snapRate(rate) }
-    var draftOffsetMs by remember { mutableLongStateOf(AudiobookStore.snapOffsetMs(offsetMs)) }
-    LaunchedEffect(offsetMs) { draftOffsetMs = AudiobookStore.snapOffsetMs(offsetMs) }
+    // Back closes the speed card first, before it ends reading (the caller's handler, registered earlier).
+    BackHandler(enabled = speedOpen) { speedOpen = false }
+    // The sliders' own states hold the values being chosen: with onValueChange set, the slider leaves updating them to us.
+    val rateSlider = remember {
+        SliderState(ReadAloudSettings.snapRate(rate), ReadAloudSettings.RATE_STEPS, ReadAloudSettings.MIN_RATE..ReadAloudSettings.MAX_RATE)
+    }
+    LaunchedEffect(rate) { rateSlider.value = ReadAloudSettings.snapRate(rate) }
+    val draftRate = ReadAloudSettings.snapRate(rateSlider.value)
+    val offsetSlider = remember {
+        SliderState(offsetSeconds(offsetMs), valueRange = (AudiobookStore.MIN_OFFSET_MS / 1_000f)..(AudiobookStore.MAX_OFFSET_MS / 1_000f))
+    }
+    LaunchedEffect(offsetMs) { offsetSlider.value = offsetSeconds(offsetMs) }
+    val draftOffsetMs = offsetMsOf(offsetSlider.value)
     val motion = LocalMotionEnabled.current
     val haptics = rememberHaptics()
     val horizontalInsets = WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal)
@@ -151,24 +162,22 @@ fun ReadAloudBar(
                             modifier = Modifier.widthIn(min = 44.dp),
                         )
                         Slider(
-                            value = draftRate,
+                            state = rateSlider,
                             onValueChange = { raw ->
                                 val snapped = ReadAloudSettings.snapRate(raw)
-                                if (snapped != draftRate) {
+                                if (snapped != ReadAloudSettings.snapRate(rateSlider.value)) {
                                     if (abs(snapped - 1f) < 0.001f) haptics.perform(Haptic.Tick)
-                                    draftRate = snapped
+                                    rateSlider.value = snapped
                                 }
                             },
-                            onValueChangeFinished = { onRateChange(draftRate) },
-                            valueRange = ReadAloudSettings.MIN_RATE..ReadAloudSettings.MAX_RATE,
-                            steps = ReadAloudSettings.RATE_STEPS,
+                            onValueChangeFinished = { onRateChange(ReadAloudSettings.snapRate(rateSlider.value)) },
                             modifier = Modifier
                                 .weight(1f)
                                 .semantics { contentDescription = sliderDesc },
                         )
                         TextButton(
                             onClick = {
-                                draftRate = 1f
+                                rateSlider.value = 1f
                                 haptics.perform(Haptic.Tick)
                                 onRateChange(1f)
                             },
@@ -188,7 +197,7 @@ fun ReadAloudBar(
                         val resetDesc = stringResource(R.string.audiobook_delay_reset)
                         val applyOffset = { nextMs: Long ->
                             val snapped = AudiobookStore.snapOffsetMs(nextMs)
-                            draftOffsetMs = snapped
+                            offsetSlider.value = offsetSeconds(snapped)
                             haptics.perform(Haptic.Tick)
                             onOffsetChange(snapped)
                         }
@@ -243,16 +252,17 @@ fun ReadAloudBar(
                                     Text("−", style = MaterialTheme.typography.titleMedium)
                                 }
                                 Slider(
-                                    value = draftOffsetMs / 1_000f,
+                                    state = offsetSlider,
                                     onValueChange = { seconds ->
-                                        val snapped = AudiobookStore.snapOffsetMs((seconds * 1_000.0).roundToLong())
-                                        if (snapped != draftOffsetMs) {
+                                        val snapped = offsetMsOf(seconds)
+                                        if (snapped != offsetMsOf(offsetSlider.value)) {
                                             if (snapped == 0L) haptics.perform(Haptic.Tick)
-                                            draftOffsetMs = snapped
+                                            offsetSlider.value = offsetSeconds(snapped)
                                         }
                                     },
-                                    onValueChangeFinished = { onOffsetChange(draftOffsetMs) },
-                                    valueRange = (AudiobookStore.MIN_OFFSET_MS / 1_000f)..(AudiobookStore.MAX_OFFSET_MS / 1_000f),
+                                    onValueChangeFinished = {
+                                        onOffsetChange(offsetMsOf(offsetSlider.value))
+                                    },
                                     modifier = Modifier
                                         .weight(1f)
                                         .semantics { contentDescription = delayDesc },
@@ -408,6 +418,12 @@ fun FollowButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
 
 private val RATE_FORMAT = DecimalFormat("0.##")
 private const val MAX_LABEL_FONT_SCALE = 1.3f
+
+/** A sync delay in ms as the delay slider's seconds, snapped to its steps. */
+internal fun offsetSeconds(offsetMs: Long): Float = AudiobookStore.snapOffsetMs(offsetMs) / 1_000f
+
+/** The delay slider's [seconds] as a sync delay in ms, snapped to its steps; the inverse of [offsetSeconds]. */
+internal fun offsetMsOf(seconds: Float): Long = AudiobookStore.snapOffsetMs((seconds * 1_000.0).roundToLong())
 
 internal fun formatOffsetSeconds(offsetMs: Long): String {
     val tenths = AudiobookStore.snapOffsetMs(offsetMs) / AudiobookStore.OFFSET_STEP_MS
