@@ -1,5 +1,6 @@
 package app.honmani.reader.ui.library
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -43,6 +44,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -54,6 +56,8 @@ import app.honmani.reader.ui.DifficultyBadge
 import app.honmani.reader.ui.theme.LocalEInk
 import app.honmani.reader.ui.theme.MotionSpinner
 import app.honmani.reader.ui.theme.ja
+import app.honmani.reader.ui.theme.motionEffects
+import app.honmani.reader.ui.theme.motionSpatial
 import app.honmani.reader.ui.theme.pressScale
 import java.io.File
 import kotlin.math.roundToInt
@@ -73,6 +77,8 @@ internal fun BookCard(
     /** Whether books are being selected: a tap then selects instead of opening. */
     selecting: Boolean = false,
     selected: Boolean = false,
+    /** Marked for a moment: the book "Show" took the reader to. */
+    highlighted: Boolean = false,
 ) {
     val interactions = remember { MutableInteractionSource() }
     val selectedState = stringResource(R.string.library_book_selected)
@@ -107,8 +113,26 @@ internal fun BookCard(
             },
     ) {
         val eInk = LocalEInk.current
-        Box(Modifier.pressScale(interactions)) {
+        // A ring that fades in and out, and a small lift while it shows (a jump when animations are off).
+        val ring by animateFloatAsState(if (highlighted) 1f else 0f, motionEffects(), label = "added ring")
+        val lift by animateFloatAsState(if (highlighted) 1.04f else 1f, motionSpatial(), label = "added lift")
+        Box(
+            Modifier
+                .pressScale(interactions)
+                .graphicsLayer {
+                    scaleX = lift
+                    scaleY = lift
+                },
+        ) {
             Cover(book, elevation = if (eInk) 0.dp else 3.dp)
+            if (ring > 0f) {
+                Box(
+                    Modifier
+                        .matchParentSize()
+                        .graphicsLayer { alpha = ring }
+                        .border(3.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(10.dp)),
+                )
+            }
             // Inset progress pill + % badge at the bottom of the cover, clear of the 10 dp corner curves.
             if (inProgressPercent != null) {
                 Column(

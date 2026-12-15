@@ -155,6 +155,12 @@ sealed interface LibraryNotice {
 
     data class CopySaved(val title: String) : LibraryNotice
 
+    /**
+     * Picked files became books ([count] of them, none that were in the library already). A new book is
+     * unread, so it sits behind every opened one: the snackbar offers to show the last added, [lastId].
+     */
+    data class BooksAdded(val count: Int, val lastTitle: String, val lastId: Long) : LibraryNotice
+
     /** Due words in review read in the book just closed, which count as reviewed. */
     data class PassedWhileReading(val count: Int) : LibraryNotice
 
@@ -496,8 +502,21 @@ class LibraryViewModel(
     /** Adds the picked files one after another, and hands each new book to the reader. */
     fun add(uris: List<Uri>) {
         viewModelScope.launch {
-            for (uri in uris) addMutex.withLock { addOne(uri) }
+            val added = ArrayList<BookEntity>()
+            for (uri in uris) addMutex.withLock { addOne(uri, added) }
+            added.lastOrNull()?.let { _notices.send(LibraryNotice.BooksAdded(added.size, it.title, it.id)) }
         }
+    }
+
+    /**
+     * Brings book [id] (just added: unread, in no folder) into view: a status filter, a folder or a
+     * search that would hide it is left; nothing changes while it is shown already.
+     */
+    fun showBook(id: Long) {
+        if (uiState.value.books?.any { it.id == id } == true) return
+        shelf.value = Shelf()
+        folderView?.chosen = null
+        query.value = ""
     }
 
     /**
@@ -550,18 +569,18 @@ class LibraryViewModel(
     }
 
     /** Adds the file at [uri]; returns the book if it is in the library now. */
-    private suspend fun addOne(uri: Uri): BookEntity? {
+    private suspend fun addOne(uri: Uri, added: MutableList<BookEntity>? = null): BookEntity? {
         val fallbackName = uri.lastPathSegment.orEmpty()
         val picked = withContext(Dispatchers.IO) { openFile(uri) }
         if (picked == null) {
             _notices.send(LibraryNotice.Unreadable(fallbackName))
             return null
         }
-        return add(picked)
+        return add(picked, added)
     }
 
-    /** Adds [picked]; returns the book if it is in the library now. */
-    private suspend fun add(picked: PickedFile): BookEntity? {
+    /** Adds [picked]; returns the book if it is in the library now, and lists it in [added] if it is new. */
+    private suspend fun add(picked: PickedFile, added: MutableList<BookEntity>? = null): BookEntity? {
         adding.value = picked.name
         try {
             val result = addQuietly(picked)
@@ -577,7 +596,7 @@ class LibraryViewModel(
             }
             notice?.let { _notices.send(it) }
             return when (result) {
-                is BookAdder.Result.Added -> result.book
+                is BookAdder.Result.Added -> result.book.also { added?.add(it) }
                 is BookAdder.Result.AlreadyInLibrary -> result.book
                 else -> null
             }

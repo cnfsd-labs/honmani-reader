@@ -111,7 +111,11 @@ class LibraryViewModelTest {
     }
 
     /** The next notice; fails after a while instead of holding the build when none comes. */
-    private suspend fun nextNotice(): LibraryNotice = withTimeout(5_000) { viewModel.notices.first() }
+    private suspend fun nextNotice(): LibraryNotice =
+        withTimeout(5_000) { viewModel.notices.first { it !is LibraryNotice.BooksAdded } }
+
+    private suspend fun nextAddedNotice(): LibraryNotice.BooksAdded =
+        withTimeout(5_000) { viewModel.notices.first { it is LibraryNotice.BooksAdded } as LibraryNotice.BooksAdded }
 
     private suspend fun addAndWait(name: String, bytes: ByteArray): BookEntity {
         val before = dao.books.value.size
@@ -233,6 +237,54 @@ class LibraryViewModelTest {
         val book = addAndWait("neko2.epub", TestBooks.epub())
         val handed = eventually { restored.singleOrNull() }
         assertEquals("restored with the reader's link in place", book.ttuId, handed.ttuId)
+    }
+
+    @Test
+    fun pickedBooksAreToldAboutOnce_withTheLastOneToShow() = runBlocking {
+        viewModel.add(listOf(pick("neko.epub", TestBooks.epub()), pick("kokoro.epub", TestBooks.epub(title = "こころ"))))
+
+        val added = nextAddedNotice()
+        assertEquals(2, added.count)
+        assertEquals("こころ", added.lastTitle)
+        assertEquals(dao.books.value.single { it.title == "こころ" }.id, added.lastId)
+    }
+
+    @Test
+    fun aPickedBookInTheLibraryAlready_isNotCountedAsAdded() = runBlocking {
+        addAndWait("neko.epub", TestBooks.epub())
+        nextAddedNotice()
+
+        viewModel.add(listOf(pick("copy.epub", TestBooks.epub()), pick("kokoro.epub", TestBooks.epub(title = "こころ"))))
+
+        val added = nextAddedNotice()
+        assertEquals(1, added.count)
+        assertEquals("こころ", added.lastTitle)
+    }
+
+    @Test
+    fun showingABook_leavesAFilterAndASearchThatHideIt() = runBlocking {
+        val neko = addAndWait("neko.epub", TestBooks.epub())
+        dao.setFinished(neko.id, 5L)
+        val kokoro = addAndWait("kokoro.epub", TestBooks.epub(title = "こころ"))
+        viewModel.setFilter(ReadingStatus.FINISHED)
+        viewModel.search("吾輩")
+        viewModel.uiState.first { it.filter == ReadingStatus.FINISHED && it.query == "吾輩" }
+
+        viewModel.showBook(kokoro.id)
+
+        val state = viewModel.uiState.first { it.filter == null && it.query.isEmpty() }
+        assertEquals(setOf(neko.id, kokoro.id), state.books!!.map { it.id }.toSet())
+    }
+
+    @Test
+    fun showingABookThatIsShownAlready_changesNothing() = runBlocking {
+        val neko = addAndWait("neko.epub", TestBooks.epub())
+        viewModel.search("吾輩")
+        viewModel.uiState.first { it.query == "吾輩" && it.books?.size == 1 }
+
+        viewModel.showBook(neko.id)
+
+        assertEquals("吾輩", viewModel.uiState.value.query)
     }
 
     @Test

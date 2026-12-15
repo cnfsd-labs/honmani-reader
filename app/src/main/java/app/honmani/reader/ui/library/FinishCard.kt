@@ -1,6 +1,18 @@
 package app.honmani.reader.ui.library
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.graphicsLayer
+import app.honmani.reader.ui.theme.motionBounce
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -52,8 +64,25 @@ object NextBook {
 
 @Composable
 fun FinishCardDialog(card: FinishCard, facts: FinishFacts, onOpenNext: () -> Unit, onClose: () -> Unit) {
+    // The check pops in with a little bounce (it is simply there when animations are off).
+    var arrived by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { arrived = true }
+    val pop by animateFloatAsState(if (arrived) 1f else 0f, motionBounce(), label = "finish check")
     AlertDialog(
         onDismissRequest = onClose,
+        icon = {
+            Icon(
+                Icons.Filled.CheckCircle,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .size(40.dp)
+                    .graphicsLayer {
+                        scaleX = pop
+                        scaleY = pop
+                    },
+            )
+        },
         title = { Text(stringResource(R.string.finish_card_title)) },
         text = {
             Column(
