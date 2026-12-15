@@ -220,17 +220,19 @@ internal fun HomeTabs(
                         },
                     )
                 }
-                        if (fade.value < 1f) {
-                            Box(
-                                Modifier.fillMaxSize().drawBehind {
+                        // The fade is read while drawing only: the tab isn't composed again for each frame of it.
+                        Box(
+                            Modifier.fillMaxSize().drawBehind {
+                                val alpha = 1f - fade.value
+                                if (alpha > 0f) {
                                     drawRect(
                                         veil,
                                         size = Size(size.width, (size.height - barHeight).coerceAtLeast(0f)),
-                                        alpha = 1f - fade.value,
+                                        alpha = alpha,
                                     )
-                                },
-                            )
-                        }
+                                }
+                            },
+                        )
                     }
                 }
             }
