@@ -94,8 +94,14 @@ internal fun FolderTarget.replaceFile(folder: String, name: String, tempName: St
         }.onFailure { e.addSuppressed(it) }
         throw e
     }
-    // The new file is in place: a leftover that won't go is only clutter, retried on the next write.
-    if (leftover != null && leftover != temp) runCatching { delete(leftover) }.getOrNull()
+    if (leftover != null && leftover != temp) {
+        try {
+            delete(leftover)
+        } catch (e: Exception) {
+            // The new file is in place: a leftover that won't go is only clutter, retried on the next write.
+            logWarning("Honmani.backup", "Leftover temporary file not deleted", e)
+        }
+    }
 }
 
 /** How the copy of the backup in the chosen folder stands. */
