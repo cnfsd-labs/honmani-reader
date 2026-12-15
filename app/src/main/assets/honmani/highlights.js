@@ -318,7 +318,9 @@
     const index = indexOf(section.element);
     const { entries } = index;
     if (node.nodeType === Node.TEXT_NODE) {
-      const entry = entries.find((candidate) => candidate.node === node);
+      // Every lookup measures where it starts: no search through a chapter's thousands of entries.
+      if (!index.byNode) index.byNode = new Map(entries.map((entry) => [entry.node, entry]));
+      const entry = index.byNode.get(node);
       if (entry) return section.start + entry.from + count(node.data.slice(0, offset));
     }
     // The first unit at or after the point.
@@ -333,6 +335,14 @@
       else low = middle + 1;
     }
     return section.start + (low < entries.length ? entries[low].from : index.total);
+  }
+
+  /** Whether the walk in textOf takes text node `node`: no element between it and `top` is left out. */
+  function readable(node, top) {
+    for (let element = node.parentElement; element && element !== top; element = element.parentElement) {
+      if (hidden(element) || element.nodeName === 'RP') return false;
+    }
+    return true;
   }
 
   /** The text of the units inside the range, without furigana, for the list. */
@@ -351,7 +361,15 @@
         return isGaiji(node) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
       },
     });
-    for (let node = walker.nextNode(); node && text.length < TEXT_MAX; node = walker.nextNode()) {
+    // From the range's first text node when the walk would take it, rather than from the start of
+    // the section: every lookup measures its place. Nothing before that node is in the range.
+    let node = walker.nextNode();
+    const first = range.startContainer;
+    if (first.nodeType === Node.TEXT_NODE && first !== roots[0] && roots[0].contains(first) && readable(first, roots[0])) {
+      walker.currentNode = first;
+      node = first;
+    }
+    for (; node && text.length < TEXT_MAX; node = walker.nextNode()) {
       if (!range.intersectsNode(node)) {
         if (range.comparePoint(node, 0) > 0) break;
         continue;
@@ -462,7 +480,7 @@
     }
   }
 
-  window.honmaniHighlights = { measure, idAt, count, rangeAt, NAMES };
+  window.honmaniHighlights = { measure, idAt, count, rangeAt };
 
   listen();
   const check = () => {
