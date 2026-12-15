@@ -285,7 +285,12 @@ class DictionaryImporter(
             // once, then batch-delete its rows outside the transaction so WAL doesn't balloon.
             var oldIdToDelete: Long? = null
             val final = database.withTransaction {
-                val old = replaced?.let { dictionaryDao.findById(it.id) ?: throw ReplacedDictionaryGoneException(it.title) }
+                // A delete marks the dictionary IMPORTING at once and removes its rows over a while:
+                // from that moment it is gone for the update too, not only once its row is.
+                val old = replaced?.let {
+                    dictionaryDao.findById(it.id)?.takeIf { found -> found.status == DictionaryEntity.Status.READY }
+                        ?: throw ReplacedDictionaryGoneException(it.title)
+                }
                 if (old != null) {
                     dictionaryDao.setEnabledAndPriority(id, old.enabled, old.priority)
                     database.openHelper.writableDatabase.execSQL(
