@@ -946,6 +946,43 @@ class ReaderViewModelTest {
     }
 
     @Test
+    fun markLearned_ofTheTappedWord_waitsForTheTapsOwnRecording_soUndoKeepsTheWord() = runTest {
+        // The first recording of a word in a sentence saves it; a second is the repeat and saves nothing.
+        var saved = false
+        val tapWritten = CompletableDeferred<Unit>()
+        var calls = 0
+        fun write(word: LookedUpWord): LookupUndo? {
+            val created = !saved
+            saved = true
+            return if (created) LookupUndo(WordUndo(9, WordRepository.key(word.expression, word.reading), null, 1, 1, emptyList()), null, null) else null
+        }
+        val steps = mutableListOf<String>()
+        val model = ReaderViewModel(
+            lookup = { _, _ -> LookupResult(listOf(entry("狐", "狐"))) },
+            compute = Dispatchers.Unconfined,
+            recordLookup = {
+                // The tap's own recording is slow (the book is still being found), as on a fresh book.
+                if (++calls == 1) tapWritten.await()
+                write(it)
+            },
+            undoLookup = { steps += "undo lookup ${it.key}" },
+            saveLearned = { expression, _ -> steps += "learned $expression" },
+            saveLearning = { expression, _ -> steps += "learning $expression" },
+        )
+        model.onTap(tap("狐"))
+        val group = (model.panel.value as LookupPanelState.Results).groups.single()
+
+        model.markLearned(group)
+        tapWritten.complete(Unit)
+        val change = model.changes.first() as PanelChange.Learned
+        model.undo(change)
+
+        // The tap saved the word; Undo moves it back to Learning and keeps it.
+        assertNull(change.lookup)
+        assertEquals(listOf("learned 狐", "learning 狐"), steps)
+    }
+
+    @Test
     fun undoingMarkLearned_ofAWordTheActionSaved_takesBackItsRecording_soTheWordIsGoneAgain() = runTest {
         val steps = mutableListOf<String>()
         val model = ReaderViewModel(

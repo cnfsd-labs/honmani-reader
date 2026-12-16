@@ -50,6 +50,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withContext
 
 /** What the lookup panel shows; null when it is closed. */
@@ -909,6 +910,20 @@ class ReaderViewModel(
      * The known words among [groups]. A tap's lookup of its best match ([recorded]) moves that word
      * back to Learning, so it never counts here, whether or not the recording has been written yet.
      */
+    /** Waits until the tap's own lookup of the word [key] is saved, if [tap] recorded that word; failures are its own. */
+    private suspend fun awaitTapRecording(tap: TapLookup, key: String) {
+        val (recordedTap, recordedKey, recording) = tapRecording ?: return
+        if (recordedTap != tap || recordedKey != key) return
+        try {
+            recording.await()
+        } catch (e: CancellationException) {
+            // The tap's recording was cancelled (the reader closed), not this action.
+            currentCoroutineContext().ensureActive()
+        } catch (_: Exception) {
+            // Logged where it was recorded; this action records the word itself.
+        }
+    }
+
     private fun recordTap(tap: TapLookup, best: LookupGroup) =
         Triple(tap, WordRepository.key(best.expression, best.reading), record(tap, best, taps = true))
 
@@ -1008,6 +1023,10 @@ class ReaderViewModel(
         keep(key)
         viewModelScope.launch {
             try {
+                // The tap's own lookup of this word first: recorded after this action's, it would be
+                // the repeat (nothing saved) and Undo, taking back this action's lookup, would delete
+                // the word the tap saved.
+                awaitTapRecording(tap, key)
                 val recorded = record(tap, group)
                 val lookup = try {
                     recorded.await()
