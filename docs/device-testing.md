@@ -314,7 +314,8 @@ Reader menu top: slider with live label ("42% · 10,350 / 24,847"), Add bookmark
 continuous, vertical and horizontal, EPUB and TXT:
 - Drag: label follows, nothing moves until release; then reload there and "Jumped to N%" with "Back to
   where you were" (exact earlier page).
-- Add bookmark: name prefilled from the text, editable; place = current page. List in reading order; tap
+- Add bookmark: saved at once, named after the text there; the snackbar's Rename edits the name; place =
+  current page; on a bookmarked page the menu offers Remove bookmark (Undo). List in reading order; tap
   jumps, pencil renames, bin deletes (Undo). Removing the book removes them.
 - Backup then restore on a fresh install with the same book: bookmarks there; twice adds nothing.
 - Progress sync (EPUB): after a slider/bookmark jump nothing is sent until a page is turned; the other

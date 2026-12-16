@@ -52,7 +52,9 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
+import app.honmani.reader.audio.UiSound
 import app.honmani.reader.data.library.BookText
+import app.honmani.reader.data.library.BookmarkEntity
 import app.honmani.reader.readaloud.PronunciationRules
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -758,6 +760,8 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
         val backLabel = stringResource(R.string.jump_back_action)
         val defaultName = { percent: Int -> resources.getString(R.string.bookmark_default_name, percent) }
         val bookmarkDeleted = stringResource(R.string.bookmark_deleted)
+        val bookmarkAdded = stringResource(R.string.bookmark_added)
+        val renameLabel = stringResource(R.string.bookmark_rename)
         val undoLabel = stringResource(R.string.action_undo)
         if (menuOpen && !atLibrary) {
             val syncState by container.koSyncStatus.state.collectAsStateWithLifecycle()
@@ -881,11 +885,26 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
                 onAddBookmark = {
                     val text = bookText
                     val here = place
-                    if (text != null && here != null) {
+                    val hash = current.hash
+                    if (text != null && here != null && hash != null) {
                         viewModel.closeMenu()
                         val name = BookPlace.defaultName(text.around(here.characters.toInt())?.after.orEmpty())
                             ?: defaultName(BookPlace.percent(here.characters, here.total.toLong()))
-                        overlays.bookmarkDraft = BookmarkDraft(here.characters, here.total.toLong(), name)
+                        // Saved at once under the text found there; the snackbar offers to name it.
+                        scope.launch {
+                            val id = container.bookmarkDao.put(
+                                BookmarkEntity(
+                                    contentHash = hash, name = name, characters = here.characters,
+                                    total = here.total.toLong(), createdAt = System.currentTimeMillis(),
+                                ),
+                            )
+                            container.uiSounds.play(UiSound.MARK)
+                            jumpSnackbar.currentSnackbarData?.dismiss()
+                            val result = jumpSnackbar.showSnackbar(bookmarkAdded, renameLabel, duration = SnackbarDuration.Long)
+                            if (result == SnackbarResult.ActionPerformed) {
+                                overlays.bookmarkDraft = BookmarkDraft(here.characters, here.total.toLong(), name, id)
+                            }
+                        }
                     }
                 },
                 onBookmarks = {

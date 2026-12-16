@@ -14,8 +14,8 @@ class BookmarkDraftTest {
     }
 
     @Test
-    fun aDraftBeingNamedSurvivesTheAppBeingStopped() {
-        val draft = BookmarkDraft(characters = 12_345, total = 99_999, name = "吾輩は猫である")
+    fun aBookmarkBeingRenamedSurvivesTheAppBeingStopped() {
+        val draft = BookmarkDraft(characters = 12_345, total = 99_999, name = "吾輩は猫である", id = 7)
         assertEquals(draft, roundTrip(draft))
         assertNull(roundTrip(null))
     }

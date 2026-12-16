@@ -690,7 +690,6 @@
     <string name="reader_menu_add_bookmark">Add bookmark</string>
     <string name="reader_menu_remove_bookmark">Remove bookmark</string>
     <string name="reader_menu_bookmarks">Bookmarks</string>
-    <string name="bookmark_dialog_title">New bookmark</string>
     <string name="bookmark_rename_title">Rename bookmark</string>
     <string name="bookmark_name_label">Name</string>
     <string name="bookmark_default_name">Bookmark at %1$d%%</string>

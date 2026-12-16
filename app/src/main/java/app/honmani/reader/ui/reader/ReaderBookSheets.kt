@@ -15,7 +15,6 @@ import app.honmani.reader.AppContainer
 import app.honmani.reader.R
 import app.honmani.reader.audio.UiSound
 import app.honmani.reader.data.library.BookText
-import app.honmani.reader.data.library.BookmarkEntity
 import app.honmani.reader.data.library.HighlightEntity
 import app.honmani.reader.data.library.PronunciationEntity
 import app.honmani.reader.data.words.SessionWords
@@ -45,24 +44,14 @@ internal fun ReaderBookSheets(
     val resources = LocalResources.current
     val jumpMessage = { percent: Int -> resources.getString(R.string.jump_back_message, percent) }
     val backLabel = stringResource(R.string.jump_back_action)
+    // "Add bookmark" saves at once; its snackbar's Rename names the bookmark here.
     if (!atLibrary) overlays.bookmarkDraft?.let { draft ->
-        val added = stringResource(R.string.bookmark_added)
         BookmarkNameDialog(
-            title = stringResource(R.string.bookmark_dialog_title),
+            title = stringResource(R.string.bookmark_rename_title),
             initial = draft.name,
             onSave = { name ->
                 overlays.bookmarkDraft = null
-                val hash = current.hash
-                if (hash != null) {
-                    scope.launch {
-                        container.bookmarkDao.put(
-                            BookmarkEntity(contentHash = hash, name = name, characters = draft.characters, total = draft.total, createdAt = System.currentTimeMillis()),
-                        )
-                        container.uiSounds.play(UiSound.MARK)
-                        jumpSnackbar.currentSnackbarData?.dismiss()
-                        jumpSnackbar.showSnackbar(added)
-                    }
-                }
+                scope.launch { container.bookmarkDao.rename(draft.id, name) }
             },
             onDismiss = { overlays.bookmarkDraft = null },
         )

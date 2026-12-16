@@ -162,13 +162,16 @@ fun BookmarkNameDialog(title: String, initial: String, onSave: (String) -> Unit,
     )
 }
 
-/** A bookmark being named before it is saved: the place and the name suggested from the text there. */
-data class BookmarkDraft(val characters: Long, val total: Long, val name: String) {
+/**
+ * A bookmark being renamed right after "Add bookmark" saved it (its snackbar offers Rename): the
+ * place, the name it was saved under (the text found there) and its [id].
+ */
+data class BookmarkDraft(val characters: Long, val total: Long, val name: String, val id: Long = 0L) {
     companion object {
         /** Keeps a draft being named across the app being stopped in the background. */
         val Saver = listSaver<BookmarkDraft?, Any>(
-            save = { draft -> draft?.let { listOf(it.characters, it.total, it.name) }.orEmpty() },
-            restore = { if (it.size == 3) BookmarkDraft(it[0] as Long, it[1] as Long, it[2] as String) else null },
+            save = { draft -> draft?.let { listOf(it.characters, it.total, it.name, it.id) }.orEmpty() },
+            restore = { if (it.size == 4) BookmarkDraft(it[0] as Long, it[1] as Long, it[2] as String, it[3] as Long) else null },
         )
     }
 }
