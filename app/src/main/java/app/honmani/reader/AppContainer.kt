@@ -819,7 +819,7 @@ class AppContainer(context: Context) {
         ReadStretchStore(File(appContext.filesDir, "read-stretches.txt"))
     }
 
-    private val wordProgressStore by lazy { WordProgressStore(File(appContext.filesDir, "word-progress.json")) }
+    val wordProgressStore by lazy { WordProgressStore(File(appContext.filesDir, "word-progress.json")) }
 
     /** Records the reader's lookups and takes them back ("Don't save this lookup"). */
     val lookupRecorder: LookupRecorder by lazy { LookupRecorder(wordRepository, reviewRepository, wordProgressStore) }

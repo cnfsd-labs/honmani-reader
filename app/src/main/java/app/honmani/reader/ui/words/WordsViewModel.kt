@@ -19,6 +19,7 @@ import app.honmani.reader.data.words.SessionWords
 import app.honmani.reader.data.words.WordEntity
 import app.honmani.reader.data.words.WordKnowledge
 import app.honmani.reader.data.words.WordLookupEntity
+import app.honmani.reader.data.words.WordStep
 import app.honmani.reader.data.words.WordRepository
 import app.honmani.reader.lookup.Frequency
 import app.honmani.reader.lookup.LookupGroup
@@ -151,7 +152,8 @@ sealed interface AnkiOutcome {
 
 /** A change the user can undo from a snackbar. */
 sealed interface WordChange {
-    data class Learned(val id: Long, val expression: String) : WordChange
+    /** [progress]: the word's reading progress before, which Undo puts back (null: none yet). */
+    data class Learned(val id: Long, val expression: String, val progress: WordStep? = null) : WordChange
 
     data class Ignored(val id: Long, val expression: String) : WordChange
 
@@ -159,8 +161,8 @@ sealed interface WordChange {
         val expression: String get() = deleted.word.expression
     }
 
-    /** The words of a selection moved to Known. */
-    data class LearnedMany(val ids: List<Long>) : WordChange
+    /** The words of a selection moved to Known; [progress] as in [Learned], by word id. */
+    data class LearnedMany(val ids: List<Long>, val progress: Map<Long, WordStep> = emptyMap()) : WordChange
 
     /** The words of a selection moved back to Learning. */
     data class LearningMany(val ids: List<Long>) : WordChange
@@ -220,6 +222,10 @@ class WordsViewModel(
     savedSorts: Map<WordFilter, WordSort> = emptyMap(),
     /** Keeps a chosen order for the next start. */
     private val saveSort: (WordFilter, WordSort) -> Unit = { _, _ -> },
+    /** The stored reading progress of the words with these ids. */
+    private val progressOf: suspend (Collection<Long>) -> Map<Long, WordStep> = { emptyMap() },
+    /** Puts the stored reading progress back as it was (null: none), for an Undo of "Mark as learned". */
+    private val revertProgress: suspend (Map<Long, WordStep?>) -> Unit = {},
 ) : ViewModel() {
     private val filter = MutableStateFlow(WordFilter.LEARNING)
     private val expanded = MutableStateFlow<Long?>(null)
@@ -378,9 +384,10 @@ class WordsViewModel(
 
     /** Moves the picked words [ids] to Known. */
     fun markLearnedMany(ids: Collection<Long>) = bulk(ids) { list ->
+        val before = progressOf(list)
         list.forEach { repository.markLearned(it) }
         _sounds.tryEmit(UiSound.CONFIRM)
-        WordChange.LearnedMany(list)
+        WordChange.LearnedMany(list, before)
     }
 
     /** Moves the picked words [ids] back to Learning. */
@@ -457,9 +464,10 @@ class WordsViewModel(
 
     fun markLearned(word: WordEntity) {
         viewModelScope.launch {
+            val before = progressOf(listOf(word.id))[word.id]
             repository.markLearned(word.id)
             _sounds.tryEmit(UiSound.CONFIRM)
-            _changes.send(WordChange.Learned(word.id, word.expression))
+            _changes.send(WordChange.Learned(word.id, word.expression, before))
         }
     }
 
@@ -649,10 +657,18 @@ class WordsViewModel(
     fun undo(change: WordChange) {
         viewModelScope.launch {
             when (change) {
-                is WordChange.Learned -> repository.markLearning(change.id)
+                // Back to Learning, and to the progress it had: moving a word back by hand would
+                // leave it one lookup short of known instead.
+                is WordChange.Learned -> {
+                    repository.markLearning(change.id)
+                    revertProgress(mapOf(change.id to change.progress))
+                }
                 is WordChange.Ignored -> repository.setIgnored(change.id, false)
                 is WordChange.Deleted -> repository.restore(change.deleted)
-                is WordChange.LearnedMany -> change.ids.forEach { repository.markLearning(it) }
+                is WordChange.LearnedMany -> {
+                    change.ids.forEach { repository.markLearning(it) }
+                    revertProgress(change.ids.associateWith { change.progress[it] })
+                }
                 is WordChange.LearningMany -> change.ids.forEach { repository.markLearned(it) }
                 is WordChange.IgnoredMany -> change.ids.forEach { repository.setIgnored(it, false) }
                 is WordChange.DeletedMany -> change.deleted.forEach { repository.restore(it) }
@@ -712,6 +728,12 @@ class WordsViewModel(
                         WordSort.stored(filter, container.appearanceSettings.wordsSort(sortKey(filter)))?.let { filter to it }
                     }.toMap(),
                     saveSort = { filter, sort -> container.appearanceSettings.setWordsSort(sortKey(filter), sort.name) },
+                    progressOf = { ids ->
+                        withContext(Dispatchers.IO) { container.wordProgressStore.load().filterKeys { it in ids } }
+                    },
+                    revertProgress = { steps ->
+                        withContext(Dispatchers.IO) { steps.forEach { (id, step) -> container.wordProgressStore.revert(id, step) } }
+                    },
                 )
             }
         }

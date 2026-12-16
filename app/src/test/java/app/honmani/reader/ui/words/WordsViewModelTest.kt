@@ -14,6 +14,7 @@ import app.honmani.reader.anki.AnkiResult
 import app.honmani.reader.anki.VoiceProblem
 import app.honmani.reader.data.words.LookedUpWord
 import app.honmani.reader.data.words.WordEntity
+import app.honmani.reader.data.words.WordStep
 import app.honmani.reader.data.words.WordRepository
 import app.honmani.reader.lookup.DictionaryLookup
 import kotlinx.coroutines.CompletableDeferred
@@ -28,6 +29,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -102,6 +105,8 @@ class WordsViewModelTest {
         longRunning: CoroutineScope? = null,
         savedSorts: Map<WordFilter, WordSort> = emptyMap(),
         saveSort: (WordFilter, WordSort) -> Unit = { _, _ -> },
+        progressOf: suspend (Collection<Long>) -> Map<Long, WordStep> = { emptyMap() },
+        revertProgress: suspend (Map<Long, WordStep?>) -> Unit = {},
     ): WordsViewModel {
         val lookup = DictionaryLookup(
             database.dictionaryDao(),
@@ -124,6 +129,8 @@ class WordsViewModelTest {
             longRunning = longRunning,
             savedSorts = savedSorts,
             saveSort = saveSort,
+            progressOf = progressOf,
+            revertProgress = revertProgress,
         )
         owned += model
         val factory = object : ViewModelProvider.Factory {
@@ -197,6 +204,41 @@ class WordsViewModelTest {
 
         viewModel.undo(change)
         viewModel.uiState.first { it.learning?.size == 3 }
+    }
+
+    /** Waits in real time (the undo runs on the database's threads) until [done]. */
+    private suspend fun waitFor(done: () -> Boolean) = withContext(Dispatchers.Default) {
+        withTimeout(5_000) { while (!done()) delay(10) }
+    }
+
+    @Test
+    fun undoingMarkAsLearnedPutsTheReadingProgressBack() = runTest {
+        listOf("猫", "犬").forEach { repository.record(lookedUp(it)) }
+        val stored = HashMap<Long, WordStep>()
+        val reverted = ArrayList<Map<Long, WordStep?>>()
+        val viewModel = viewModel(
+            progressOf = { ids -> stored.filterKeys { it in ids } },
+            revertProgress = { reverted += it },
+        )
+        collecting(viewModel)
+        val words = viewModel.uiState.first { it.learning?.size == 2 }.learning!!
+        val (cat, dog) = words.sortedBy { it.id }
+        stored[cat.id] = WordStep(steps = 1, reads = 4, lookups = 1, learned = false)
+
+        viewModel.markLearned(cat)
+        val one = viewModel.changes.first()
+        viewModel.undo(one)
+        viewModel.uiState.first { it.learning?.size == 2 }
+        waitFor { reverted.size == 1 }
+        assertEquals(mapOf(cat.id to stored[cat.id]), reverted.single())
+
+        // A word with no stored progress yet goes back to none, so it is worked out afresh.
+        viewModel.markLearnedMany(listOf(cat.id, dog.id))
+        val many = viewModel.changes.first()
+        viewModel.undo(many)
+        viewModel.uiState.first { it.learning?.size == 2 }
+        waitFor { reverted.size == 2 }
+        assertEquals(mapOf(cat.id to stored[cat.id], dog.id to null), reverted.last())
     }
 
     @Test
