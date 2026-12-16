@@ -143,6 +143,8 @@ class LookupGroupsTest {
         assertEquals(true, LookupGroups.isGrammarWord(group("copula", "auxiliary verb")))
         assertEquals(true, LookupGroups.isGrammarWord(group("auxiliary adjective", "suffix")))
         assertEquals(true, LookupGroups.isGrammarWord(group("prt")))
+        // Jitendex's short label for た.
+        assertEquals(true, LookupGroups.isGrammarWord(group("aux-verb")))
         assertEquals(false, LookupGroups.isGrammarWord(group("noun (common) (futsuumeishi)")))
         assertEquals(false, LookupGroups.isGrammarWord(group("noun", "particle")))
         assertEquals(false, LookupGroups.isGrammarWord(group("adv", "prt")))

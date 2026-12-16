@@ -204,7 +204,8 @@ object LookupGroups {
         CONTENT_WORDS.any { tag.contains(it) } || CONTENT_CODE.matches(tag)
 
     private val GRAMMAR_CLASSES = setOf(
-        "particle", "prt", "auxiliary", "aux", "auxiliary verb", "aux-v", "auxiliary adjective", "aux-adj",
+        // Jitendex's short labels too: "aux-verb" (た) contains "verb", which would make it a content word.
+        "particle", "prt", "auxiliary", "aux", "auxiliary verb", "aux-v", "aux-verb", "auxiliary adjective", "aux-adj",
         "copula", "cop", "conjunction", "conj", "助詞", "助動詞", "接続詞",
     )
     private val CONTENT_WORDS = listOf("noun", "verb", "adjective", "adverb", "pronoun", "interjection", "名詞", "動詞", "形容詞", "副詞")
