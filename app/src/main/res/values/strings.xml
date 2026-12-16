@@ -121,7 +121,7 @@
     <string name="settings_sounds_details">Soft sounds for bookmarks, saved words, reviews, and milestones, at media volume.</string>
     <string name="settings_cover_difficulty">Difficulty on covers</string>
     <string name="settings_cover_difficulty_details">Each book\'s difficulty (1–100) in a corner of its cover</string>
-    <string name="settings_reader">Reader appearance and behaviour</string>
+    <string name="settings_reader">Reader settings</string>
     <string name="settings_reader_details">Font, size, colours, vertical or horizontal text, page turning</string>
     <string name="settings_diagnostics_details">Prepares the reader\'s log and the last crash for you to share, for reporting a problem</string>
     <string name="settings_version">Version %1$s</string>
@@ -371,7 +371,7 @@
     <string name="settings_search_none">No settings match “%1$s”.</string>
     <string name="settings_auto_import">Automatic import from book servers</string>
     <!-- Extra words that find a setting in Settings search, besides its title and details (not shown). -->
-    <string name="search_words_reader">reading page book display look</string>
+    <string name="search_words_reader">reading page book display look appearance behaviour</string>
     <string name="search_words_colours">theme dark light night mode sepia gray grey black white color background</string>
     <string name="search_words_font">typeface mincho gothic serif sans</string>
     <string name="search_words_text_size">font bigger larger smaller</string>
@@ -611,7 +611,7 @@
     <string name="network_purpose_examples">Example sentences download</string>
     <string name="reader_menu_contents">Contents</string>
     <string name="reader_menu_hint">Swipe up or tap the bottom edge for the reader menu</string>
-    <string name="reader_menu_settings">Reader appearance and behaviour</string>
+    <string name="reader_menu_settings">Reader settings</string>
     <string name="reader_menu_search">Search in book</string>
     <string name="reader_menu_read_aloud">Read aloud</string>
     <string name="reader_menu_pronunciations">Pronunciations</string>

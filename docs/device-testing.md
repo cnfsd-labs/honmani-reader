@@ -67,7 +67,7 @@ Format: do -> expect. Run what a change touches; the Release pass for every rele
 - **Reader menu entry**: top bar -> More (portrait) shows "Reader menu" first; landscape shows a three-line icon first in
   the row. A tap closes the bar and opens the bottom menu, in horizontal and vertical text.
 - **Reader bottom menu**: tap the strip under the text -> Contents, slider, Add bookmark, Bookmarks,
-  Highlights, Search in book, Reader appearance and behaviour, Words from this session, Show progress (page reloads),
+  Highlights, Search in book, Reader settings, Words from this session, Show progress (page reloads),
   Close book. Strip easy to hit with the gesture bar; edge turns still work. Long swipe up (~1/4 screen,
   straight) opens it in paged text; not short/diagonal/page-turn swipes, not with the panel open;
   continuous horizontal scrolls instead (vertical continuous opens it).
