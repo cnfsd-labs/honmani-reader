@@ -164,6 +164,8 @@ private fun WordProgressBar(progress: Float) {
 internal fun WordRow(
     word: WordEntity,
     now: Long,
+    /** The row tells when the word was first saved instead of last looked up (the list is ordered by it). */
+    savedDate: Boolean = false,
     expanded: Boolean,
     lookups: List<WordLookupEntity>,
     /** Progress towards known, shown in the learning list. */
@@ -284,7 +286,7 @@ internal fun WordRow(
                 )
             }
             // How often, when and where it was met, without opening the row; the sentences below name the books.
-            val meta = details(word, now, withBook = !(expanded && lookups.isNotEmpty()))
+            val meta = details(word, now, withBook = !(expanded && lookups.isNotEmpty()), savedDate = savedDate)
             if (meta.isNotEmpty()) {
                 Text(
                     text = meta,
@@ -464,19 +466,28 @@ private fun Sentence(sentence: AnnotatedString, source: String?, maxLines: Int) 
     }
 }
 
+/**
+ * [lookups] (latest first) with each sentence once: a word looked up again in the same sentence of
+ * the same book (rereading, a second tap) is the same example, shown at its latest lookup.
+ */
+internal fun distinctSentences(lookups: List<WordLookupEntity>): List<WordLookupEntity> =
+    lookups.distinctBy { Triple(it.sentence, it.surfaceStart, it.bookTitle) }
+
 /** "3 lookups · 2 days ago · 吾輩は猫である" */
 @Composable
-internal fun details(word: WordEntity, now: Long, withBook: Boolean = true): String {
+internal fun details(word: WordEntity, now: Long, withBook: Boolean = true, savedDate: Boolean = false): String {
     // Words marked as known without a lookup (word lists, Anki decks) were never looked up.
     if (word.lookupCount == 0) return word.lastBookTitle.orEmpty()
     val count = pluralStringResource(R.plurals.words_lookup_count, word.lookupCount, word.lookupCount)
+    val at = if (savedDate) word.firstLookedUpAt else word.lastLookedUpAt
     // Android says "0 minutes ago" for the first minute.
-    val time = if (now - word.lastLookedUpAt < DateUtils.MINUTE_IN_MILLIS) {
+    val time = if (now - at < DateUtils.MINUTE_IN_MILLIS) {
         stringResource(R.string.words_just_now)
     } else {
-        DateUtils.getRelativeTimeSpanString(word.lastLookedUpAt, now, DateUtils.MINUTE_IN_MILLIS).toString()
+        DateUtils.getRelativeTimeSpanString(at, now, DateUtils.MINUTE_IN_MILLIS).toString()
     }
-    return listOfNotNull(count, time, word.lastBookTitle?.takeIf { withBook }).joinToString(" · ")
+    val shown = if (savedDate) stringResource(R.string.words_saved_at, time) else time
+    return listOfNotNull(count, shown, word.lastBookTitle?.takeIf { withBook }).joinToString(" · ")
 }
 
 /** The sentence with the looked-up text emphasised. */

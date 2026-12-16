@@ -474,9 +474,9 @@
     <string name="words_empty_learning">Words you look up while reading appear here.</string>
     <string name="words_empty_known">Words you mark as learned or have read often enough appear here. If you already know many words, tell Honmani so new words stand out.</string>
     <string name="words_sort">Sort words</string>
-    <string name="words_sort_priority">Most looked up</string>
-    <string name="words_sort_newest">Newest first</string>
-    <string name="words_sort_oldest">Oldest first</string>
+    <string name="words_sort_priority">Most looked up lately</string>
+    <string name="words_sort_newest">Recently saved</string>
+    <string name="words_sort_oldest">Saved longest ago</string>
     <string name="words_sort_reading">By reading (あ to ん)</string>
     <string name="words_sort_recent">Recently learned</string>
     <string name="words_select_start">Select several words</string>
@@ -511,6 +511,8 @@
         <item quantity="other">read %1$d times</item>
     </plurals>
     <string name="words_just_now">just now</string>
+    <!-- A word row's date while the list is ordered by when words were saved: "saved 3 days ago". -->
+    <string name="words_saved_at">saved %1$s</string>
     <plurals name="words_lookup_count">
         <item quantity="one">%1$d lookup</item>
         <item quantity="other">%1$d lookups</item>
@@ -1475,7 +1477,7 @@
     <string name="progress_skill">Skill</string>
     <string name="skill_value">Skill %1$d</string>
     <string name="skill_based_on">Based on %1$s of reading in books with a difficulty</string>
-    <string name="skill_measuring" tools:ignore="PluralsCandidate">Still measuring: %1$d of %2$d minutes read in books with a difficulty.</string>
+    <string name="skill_measuring" tools:ignore="PluralsCandidate">Still measuring: your skill shows after %2$d minutes of reading in books with a difficulty (%1$d so far).</string>
     <string name="skill_parts">Vocabulary %1$d (about %2$s words) · Fluency %3$d</string>
     <string name="skill_vocabulary_waiting">Your vocabulary joins in after %1$s characters in books with a difficulty (%2$s so far).</string>
     <plurals name="skill_trend">
@@ -1642,10 +1644,10 @@
     <string name="stats_vs_start">your first 2 weeks</string>
     <string name="stats_books_today">Books today</string>
     <string name="stats_removed_book">Removed book</string>
-    <string name="stats_week_chart">Reading time per week</string>
+    <string name="stats_week_chart">Reading time per week, last %1$d weeks</string>
     <string name="stats_day_chart">Reading time per day</string>
     <string name="stats_week_of">Week of %1$s</string>
-    <string name="stats_speed_trend">Speed per week</string>
+    <string name="stats_speed_trend">Speed per week, last %1$d weeks</string>
     <plurals name="stats_chart_description">
         <item quantity="one">%1$s, chart with %2$d value</item>
         <item quantity="other">%1$s, chart with %2$d values</item>
@@ -1798,7 +1800,7 @@
     <string name="onboarding_no_dictionaries">No dictionaries yet: tapping a word needs one.</string>
     <string name="onboarding_get_dictionaries">Get dictionaries</string>
     <!-- Reader settings (Honmani's own screen) -->
-    <string name="reader_settings_title">Reader appearance and behaviour</string>
+    <string name="reader_settings_title">Reader settings</string>
     <string name="reader_settings_unavailable">The reader isn\'t ready yet. Try again in a moment.</string>
     <string name="reader_settings_preview">吾輩は猫である。名前はまだ無い。どこで生れたかとんと見当がつかぬ。</string>
     <string name="reader_settings_theme">Colours</string>

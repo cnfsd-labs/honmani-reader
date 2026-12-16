@@ -37,4 +37,10 @@ class OpenInBookTest {
         assertNull(OpenInBook.placeOf(listOf(lookup(4, at = 10, position = 5)), setOf(1)))
         assertNull(OpenInBook.placeOf(listOf(lookup(1, at = 10, sentence = " ", position = 5)), setOf(1)))
     }
+
+    @Test
+    fun aSentenceLookedUpAgainIsShownOnceAtItsLatestLookup() {
+        val lookups = listOf(lookup(1, at = 30), lookup(2, at = 20, sentence = "犬と猫。"), lookup(1, at = 10))
+        assertEquals(listOf(30L, 20L), distinctSentences(lookups).map { it.lookedUpAt })
+    }
 }

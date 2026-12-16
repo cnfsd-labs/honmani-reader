@@ -49,6 +49,8 @@ internal fun WordsMenu(
     exportEnabled: Boolean,
     ankiEnabled: Boolean = true,
     onOpenDictionaries: (() -> Unit)? = null,
+    /** Opens the list's order menu. */
+    onSort: (() -> Unit)? = null,
 ) {
     var open by remember { mutableStateOf(false) }
     var showKnown by rememberSaveable { mutableStateOf(false) }
@@ -63,6 +65,20 @@ internal fun WordsMenu(
             shape = RoundedCornerShape(24.dp),
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
+            if (onSort != null) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.words_sort), style = MaterialTheme.typography.bodyLarge) },
+                    leadingIcon = { Icon(painterResource(R.drawable.ic_sort), contentDescription = null) },
+                    colors = MenuDefaults.itemColors(leadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant),
+                    onClick = {
+                        open = false
+                        onSort()
+                    },
+                    modifier = Modifier
+                        .padding(horizontal = 8.dp)
+                        .clip(RoundedCornerShape(16.dp)),
+                )
+            }
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.how_open), style = MaterialTheme.typography.bodyLarge) },
                 leadingIcon = { Icon(Icons.Filled.Info, contentDescription = null) },

@@ -8,35 +8,28 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.R
 
-/** The sort button of the Words lists and its small rounded menu, like the library's order. */
+/**
+ * The Words lists' order menu, like the library's: opened from the ⋮ menu ("Sort words"), anchored
+ * where it sits, so the filter chips keep the room for their counts.
+ */
 @Composable
-internal fun WordSortMenu(filter: WordFilter, current: WordSort, onSelect: (WordSort) -> Unit) {
-    var open by remember { mutableStateOf(false) }
+internal fun WordSortMenu(filter: WordFilter, current: WordSort, expanded: Boolean, onDismiss: () -> Unit, onSelect: (WordSort) -> Unit) {
     Box {
-        IconButton(onClick = { open = true }) {
-            Icon(painterResource(R.drawable.ic_sort), contentDescription = stringResource(R.string.words_sort))
-        }
         DropdownMenu(
-            expanded = open,
-            onDismissRequest = { open = false },
+            expanded = expanded,
+            onDismissRequest = onDismiss,
             shape = RoundedCornerShape(24.dp),
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
@@ -50,7 +43,7 @@ internal fun WordSortMenu(filter: WordFilter, current: WordSort, onSelect: (Word
                     },
                     colors = MenuDefaults.itemColors(trailingIconColor = MaterialTheme.colorScheme.primary),
                     onClick = {
-                        open = false
+                        onDismiss()
                         onSelect(sort)
                     },
                     modifier = Modifier

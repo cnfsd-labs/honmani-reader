@@ -697,14 +697,16 @@ private fun WordsContent(
                 }) {
                     Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.words_search_open))
                 }
-                WordSortMenu(filter = filter, current = sort, onSelect = {
-                    onSort(filter, it)
-                    // The new order starts at the top.
-                    scope.launch { activeListState.scrollToItem(0) }
-                })
             }
             val shown = if (uiState.filter == WordFilter.LEARNING) uiState.learning else uiState.known
+            var sortOpen by remember { mutableStateOf(false) }
+            WordSortMenu(filter = filter, current = sort, expanded = sortOpen, onDismiss = { sortOpen = false }, onSelect = {
+                onSort(filter, it)
+                // The new order starts at the top.
+                scope.launch { activeListState.scrollToItem(0) }
+            })
             WordsMenu(
+                onSort = { sortOpen = true },
                 onShowHelp = onShowHelp,
                 onShowSession = onShowSession,
                 onShowIgnored = onShowIgnored,
@@ -944,11 +946,13 @@ private fun WordList(
                 val expanded = word.id == uiState.expanded
                 // Removals and reorders glide; still in E-ink mode.
                 Column(if (LocalMotionEnabled.current) Modifier.animateItem() else Modifier) {
-                    val lookups = if (expanded) uiState.lookups.filter { it.wordId == word.id } else emptyList()
-                    val place = OpenInBook.placeOf(lookups, libraryBookIds)
+                    val allLookups = if (expanded) uiState.lookups.filter { it.wordId == word.id } else emptyList()
+                    val place = OpenInBook.placeOf(allLookups, libraryBookIds)
+                    val lookups = distinctSentences(allLookups)
                     WordRow(
                         word = word,
                         now = now,
+                        savedDate = uiState.sortOf(filter).let { it == WordSort.NEWEST || it == WordSort.OLDEST },
                         steps = if (filter == WordFilter.LEARNING) uiState.steps[word.id] else null,
                         memory = if (filter == WordFilter.LEARNING) uiState.memory[word.id] else null,
                         frequency = uiState.frequencies[word.id],

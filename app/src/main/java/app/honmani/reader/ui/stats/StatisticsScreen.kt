@@ -70,6 +70,7 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.honmani.reader.R
+import app.honmani.reader.data.stats.ReadingStats
 import app.honmani.reader.data.stats.DayTotal
 import app.honmani.reader.data.stats.PeriodSummary
 import app.honmani.reader.data.stats.StatsPeriod
@@ -190,7 +191,7 @@ fun StatisticsContent(
                     SpeedTrend(summary.speedTrend, shortDate)
                     val dateFormat = remember { mediumDateFormat() }
                     BarChart(
-                        title = stringResource(R.string.stats_week_chart),
+                        title = stringResource(R.string.stats_week_chart, ReadingStats.TREND_WEEKS),
                         bars = summary.chart,
                         label = { stringResource(R.string.stats_week_of, it.day.format(dateFormat)) },
                         axis = ChartAxis.Ends { it.day.format(shortDate) },
@@ -705,7 +706,7 @@ private fun SpeedTrend(weeks: List<WeekSpeed>, shortDate: DateTimeFormatter) {
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                stringResource(R.string.stats_speed_trend),
+                stringResource(R.string.stats_speed_trend, ReadingStats.TREND_WEEKS),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -723,7 +724,7 @@ private fun SpeedTrend(weeks: List<WeekSpeed>, shortDate: DateTimeFormatter) {
             val description = pluralStringResource(
                 R.plurals.stats_chart_description,
                 measured.size,
-                stringResource(R.string.stats_speed_trend),
+                stringResource(R.string.stats_speed_trend, ReadingStats.TREND_WEEKS),
                 measured.size,
             )
             val previousLabel = stringResource(R.string.stats_chart_previous)
