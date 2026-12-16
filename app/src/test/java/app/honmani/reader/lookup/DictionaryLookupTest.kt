@@ -279,6 +279,8 @@ class DictionaryLookupTest {
             listOf("どこか", "どこか", "n", 10, "somewhere"),
             listOf("居る", "いる", "v1", 10, "to be"),
             listOf("いたこ", "いたこ", "n", 10, "medium"),
+            listOf("蛸", "たこ", "n", 10, "octopus"),
+            listOf("た", "た", "aux-v", 10, "past"),
             listOf("先生", "せんせい", "n", 10, "teacher"),
             listOf("先", "さき", "n", 10, "tip"),
         )
@@ -293,6 +295,8 @@ class DictionaryLookupTest {
         assertEquals("何処" to "どこ", first("どこから"))
         assertEquals("どこか" to "どこか", first("どこからしい"))
         assertEquals("居る" to "いた", first("いたこと"))
+        // A tap on the た of 見たこと: the past ending, not 蛸 running into こと.
+        assertEquals("た" to "た", first("たことがある"))
         assertEquals("先生" to "先生", first("先生ー"))
     }
 

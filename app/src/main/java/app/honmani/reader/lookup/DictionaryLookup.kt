@@ -769,7 +769,7 @@ class DictionaryLookup(
     /**
      * Whether [source] at the start of [text] surely ends inside another word: before a small kana
      * (琴柱 in ことじゃ), or with the first half of です, から or こと (もので in ものです, いすか in
-     * いすから, いたこ in いたこと). Such a match ranks below the shorter ones.
+     * いすから, いたこ in いたこと, たこ in 見たことがある tapped on た). Such a match ranks below the shorter ones.
      */
     private fun cutsNextWord(source: String, text: String): Boolean {
         // The rest of the text after [source], read in place.
@@ -779,7 +779,7 @@ class DictionaryLookup(
         return next in SMALL_KANA || when (source.last()) {
             'で' -> DESU.matchesAt(text, at)
             'か' -> source.length > 1 && next == 'ら' && !text.startsWith("らし", at)
-            'こ' -> source.length > 2 && next == 'と' && source[source.length - 2] in "たる"
+            'こ' -> source.length >= 2 && next == 'と' && source[source.length - 2] in "たる"
             else -> false
         }
     }
