@@ -32,6 +32,7 @@ import app.honmani.reader.data.settings.ReviewAutoPlay
 import app.honmani.reader.data.settings.ReviewAutoPlayContent
 import app.honmani.reader.data.settings.ReviewSettings
 import app.honmani.reader.ui.library.LibrarySort
+import app.honmani.reader.ui.words.WordSort
 import app.honmani.reader.data.library.BOOKMARK_NAME_MAX
 import app.honmani.reader.data.library.BookmarkEntity
 import app.honmani.reader.data.library.HIGHLIGHT_COLORS
@@ -597,6 +598,8 @@ class Backup(
             AppearanceSettings.KEY_ACCENT to names(Accent.entries),
             AppearanceSettings.KEY_ACCENT_RANDOM to names(AccentRandom.entries),
             AppearanceSettings.KEY_LIBRARY_SORT to names(LibrarySort.entries),
+            AppearanceSettings.KEY_WORDS_SORT_LEARNING to names(WordSort.entries),
+            AppearanceSettings.KEY_WORDS_SORT_KNOWN to names(WordSort.entries),
             ReviewSettings.KEY_AUTO_PLAY to names(ReviewAutoPlay.entries),
             ReviewSettings.KEY_AUTO_PLAY_CONTENT to names(ReviewAutoPlayContent.entries),
             AnkiSettings.KEY_AUDIO to names(CardAudio.entries),
@@ -619,6 +622,8 @@ class Backup(
             AppearanceSettings.KEY_CUSTOM_HUE to BackupValue.FLOAT,
             AppearanceSettings.KEY_SHOW_DIFFICULTY to BackupValue.BOOLEAN,
             AppearanceSettings.KEY_LIBRARY_SORT to BackupValue.STRING,
+            AppearanceSettings.KEY_WORDS_SORT_LEARNING to BackupValue.STRING,
+            AppearanceSettings.KEY_WORDS_SORT_KNOWN to BackupValue.STRING,
             AppearanceSettings.KEY_SHOW_PREVIOUS_SENTENCE to BackupValue.BOOLEAN,
             AppearanceSettings.KEY_SHOW_WORD_FREQUENCY to BackupValue.BOOLEAN,
             AppearanceSettings.KEY_SHOW_EXAMPLES to BackupValue.BOOLEAN,

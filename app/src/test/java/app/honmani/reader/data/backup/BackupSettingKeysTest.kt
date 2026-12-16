@@ -22,6 +22,8 @@ class BackupSettingKeysTest {
                 "accent_custom_hue" to "float",
                 "show_difficulty" to "boolean",
                 "library_sort" to "string",
+                "words_sort_learning" to "string",
+                "words_sort_known" to "string",
                 "show_previous_sentence" to "boolean",
                 "show_word_frequency" to "boolean",
                 "show_examples" to "boolean",

@@ -243,6 +243,13 @@ class AppearanceSettings(
         preferences.edit().putString(KEY_LIBRARY_SORT, name).apply()
     }
 
+    /** A Words list's order, as a `WordSort` name, under [key] ([KEY_WORDS_SORT_LEARNING], [KEY_WORDS_SORT_KNOWN]); null for the default. */
+    fun wordsSort(key: String): String? = preferences.getString(key, null)
+
+    fun setWordsSort(key: String, name: String) {
+        preferences.edit().putString(key, name).apply()
+    }
+
     fun setShowDifficulty(show: Boolean) {
         _showDifficulty.value = show
         preferences.edit().putBoolean(KEY_SHOW_DIFFICULTY, show).apply()
@@ -327,6 +334,8 @@ class AppearanceSettings(
         const val KEY_LOOKUP_ANIMATION = "lookup_panel_animation"
         const val KEY_EINK = "eink_mirror"
         const val KEY_LIBRARY_SORT = "library_sort"
+        const val KEY_WORDS_SORT_LEARNING = "words_sort_learning"
+        const val KEY_WORDS_SORT_KNOWN = "words_sort_known"
         const val KEY_CUSTOM_HUE = "accent_custom_hue"
 
         const val LOOKUP_TEXT_MIN = 85

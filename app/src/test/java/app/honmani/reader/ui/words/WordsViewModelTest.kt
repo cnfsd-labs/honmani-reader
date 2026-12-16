@@ -100,6 +100,8 @@ class WordsViewModelTest {
         deleteDocument: suspend (String) -> Unit = {},
         reportAway: (AnkiOutcome) -> Unit = {},
         longRunning: CoroutineScope? = null,
+        savedSorts: Map<WordFilter, WordSort> = emptyMap(),
+        saveSort: (WordFilter, WordSort) -> Unit = { _, _ -> },
     ): WordsViewModel {
         val lookup = DictionaryLookup(
             database.dictionaryDao(),
@@ -120,6 +122,8 @@ class WordsViewModelTest {
             deleteDocument = deleteDocument,
             reportAway = reportAway,
             longRunning = longRunning,
+            savedSorts = savedSorts,
+            saveSort = saveSort,
         )
         owned += model
         val factory = object : ViewModelProvider.Factory {
@@ -269,6 +273,19 @@ class WordsViewModelTest {
         viewModel.setSort(WordFilter.LEARNING, WordSort.NEWEST)
         val after = viewModel.uiState.first { it.sortOf(WordFilter.LEARNING) == WordSort.NEWEST }
         assertEquals(WordSort.READING, after.sortOf(WordFilter.KNOWN))
+    }
+
+    @Test
+    fun aChosenSortOrderIsKeptAndTheKeptOneComesBack() = runTest {
+        val saved = HashMap<WordFilter, WordSort>()
+        val viewModel = viewModel(savedSorts = mapOf(WordFilter.KNOWN to WordSort.RECENT), saveSort = { filter, sort -> saved[filter] = sort })
+        collecting(viewModel)
+        val start = viewModel.uiState.first()
+        assertEquals(WordSort.PRIORITY, start.sortOf(WordFilter.LEARNING))
+        assertEquals(WordSort.RECENT, start.sortOf(WordFilter.KNOWN))
+
+        viewModel.setSort(WordFilter.LEARNING, WordSort.OLDEST)
+        assertEquals(mapOf(WordFilter.LEARNING to WordSort.OLDEST), saved)
     }
 
     @Test

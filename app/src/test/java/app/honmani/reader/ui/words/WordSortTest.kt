@@ -31,6 +31,15 @@ class WordSortTest {
     private fun names(words: List<WordEntity>) = words.map { it.expression }
 
     @Test
+    fun aStoredOrderCountsOnlyForAListThatOffersIt() {
+        assertEquals(WordSort.NEWEST, WordSort.stored(WordFilter.LEARNING, "NEWEST"))
+        assertEquals(WordSort.RECENT, WordSort.stored(WordFilter.KNOWN, "RECENT"))
+        assertEquals(null, WordSort.stored(WordFilter.KNOWN, "NEWEST"))
+        assertEquals(null, WordSort.stored(WordFilter.LEARNING, "nonsense"))
+        assertEquals(null, WordSort.stored(WordFilter.LEARNING, null))
+    }
+
+    @Test
     fun priorityKeepsTheOrderGiven() {
         val words = listOf(word("c"), word("a"), word("b"))
         assertEquals(listOf("c", "a", "b"), names(sortWords(words, WordSort.PRIORITY)))

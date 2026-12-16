@@ -30,6 +30,10 @@ enum class WordSort(val label: Int) {
         }
 
         fun default(filter: WordFilter): WordSort = options(filter).first()
+
+        /** The stored order [name] for the list [filter]; null if it is unknown or not one of that list's [options]. */
+        fun stored(filter: WordFilter, name: String?): WordSort? =
+            entries.firstOrNull { it.name == name }?.takeIf { it in options(filter) }
     }
 }
 

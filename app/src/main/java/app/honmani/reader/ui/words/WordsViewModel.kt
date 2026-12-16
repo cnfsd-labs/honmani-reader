@@ -13,6 +13,7 @@ import app.honmani.reader.anki.AnkiCheck
 import app.honmani.reader.anki.AnkiResult
 import app.honmani.reader.anki.VoiceProblem
 import app.honmani.reader.audio.UiSound
+import app.honmani.reader.data.settings.AppearanceSettings
 import app.honmani.reader.data.words.DeletedWord
 import app.honmani.reader.data.words.SessionWords
 import app.honmani.reader.data.words.WordEntity
@@ -215,13 +216,17 @@ class WordsViewModel(
     private val zone: () -> ZoneId = ZoneId::systemDefault,
     /** Ids of the books in the library; null: not known (keeps any chosen book). */
     private val libraryBookIds: Flow<Set<Long>?> = flowOf(null),
+    /** The orders the reader chose before (a setting); a list not in it starts with [WordSort.default]. */
+    savedSorts: Map<WordFilter, WordSort> = emptyMap(),
+    /** Keeps a chosen order for the next start. */
+    private val saveSort: (WordFilter, WordSort) -> Unit = { _, _ -> },
 ) : ViewModel() {
     private val filter = MutableStateFlow(WordFilter.LEARNING)
     private val expanded = MutableStateFlow<Long?>(null)
     private val query = MutableStateFlow("")
     private val book = MutableStateFlow<WordsBook?>(null)
     private val selection = MutableStateFlow<Set<Long>>(emptySet())
-    private val sorts = MutableStateFlow<Map<WordFilter, WordSort>>(emptyMap())
+    private val sorts = MutableStateFlow(savedSorts)
     /** The chosen book with its words, together so a new choice never shows the old book's words. */
     private val bookWords: Flow<Pair<WordsBook?, Set<Long>?>> = combine(book, libraryBookIds) { chosen, ids ->
         // A book removed from the library drops out of the filter (its chip would stay with no way back).
@@ -327,7 +332,7 @@ class WordsViewModel(
             .combine(grammarWords) { state, grammar ->
                 state.copy(notInAnki = state.learning.orEmpty().count { it.ankiNoteId == null && it.id !in grammar })
             }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WordsUiState())
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WordsUiState(sorts = savedSorts))
 
     fun setQuery(value: String) {
         query.value = value
@@ -352,6 +357,7 @@ class WordsViewModel(
     /** Orders the list [filter] by [sort]. */
     fun setSort(filter: WordFilter, sort: WordSort) {
         sorts.update { it + (filter to sort) }
+        saveSort(filter, sort)
     }
 
     /** Picks or unpicks a word for a bulk action; a picked word's details close. */
@@ -702,8 +708,18 @@ class WordsViewModel(
                     frequencyOf = { words -> container.dictionaryLookup.frequencies(words) },
                     session = container.wordRepository.session,
                     libraryBookIds = container.bookDao.observeAll().map { books -> books.mapTo(HashSet()) { it.id } },
+                    savedSorts = WordFilter.entries.mapNotNull { filter ->
+                        WordSort.stored(filter, container.appearanceSettings.wordsSort(sortKey(filter)))?.let { filter to it }
+                    }.toMap(),
+                    saveSort = { filter, sort -> container.appearanceSettings.setWordsSort(sortKey(filter), sort.name) },
                 )
             }
+        }
+
+        /** The setting that keeps the order of the list [filter]. */
+        private fun sortKey(filter: WordFilter) = when (filter) {
+            WordFilter.LEARNING -> AppearanceSettings.KEY_WORDS_SORT_LEARNING
+            WordFilter.KNOWN -> AppearanceSettings.KEY_WORDS_SORT_KNOWN
         }
     }
 }
