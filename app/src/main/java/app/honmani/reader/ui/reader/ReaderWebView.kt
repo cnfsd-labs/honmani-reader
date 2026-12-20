@@ -81,7 +81,7 @@ import kotlinx.serialization.json.putJsonArray
 
 /**
  * Origin the bundled ッツ Ebook Reader is served from (WebViewAssetLoader's default domain).
- * ttu's IndexedDB library is tied to it. Must match `basePath` of `:app:buildTtu`.
+ * ttu's IndexedDB library is tied to it. Must match `basePath` of `:shared:buildTtu`.
  */
 const val READER_ORIGIN = "https://appassets.androidplatform.net"
 private const val START_URL = "$READER_ORIGIN/manage"

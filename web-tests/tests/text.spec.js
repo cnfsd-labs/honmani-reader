@@ -2,7 +2,7 @@
 const path = require('node:path');
 const { test, expect } = require('@playwright/test');
 
-const TEXT = path.join(__dirname, '../../app/src/main/assets/honmani/text.js');
+const TEXT = path.join(__dirname, '../../shared/assets/honmani/text.js');
 
 test('text.js shares the helpers on one object and loads only once', async ({ page }) => {
   await page.addInitScript({ path: TEXT });

@@ -2,7 +2,7 @@
 const path = require('node:path');
 const { test, expect } = require('@playwright/test');
 
-const ASSETS = path.join(__dirname, '../../app/src/main/assets/honmani');
+const ASSETS = path.join(__dirname, '../../shared/assets/honmani');
 
 /** Opens a ttu-like book page (/b) with `body` inside .book-content and returns the marks requests. */
 async function openBook(page, body) {

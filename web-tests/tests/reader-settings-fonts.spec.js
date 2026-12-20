@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { test, expect } = require('@playwright/test');
 
-const SETTINGS = path.join(__dirname, '../../app/src/main/assets/honmani/reader-settings.js');
+const SETTINGS = path.join(__dirname, '../../shared/assets/honmani/reader-settings.js');
 const FIXTURES = path.join(__dirname, '../fixtures');
 // Served over http, not file://: a file:// page can reload in a new renderer before the old one
 // handed over its localStorage writes, and then starts without them.

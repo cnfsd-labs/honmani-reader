@@ -6,7 +6,7 @@
 const path = require('node:path');
 const { test, expect } = require('@playwright/test');
 
-const ASSETS = path.join(__dirname, '../../app/src/main/assets/honmani');
+const ASSETS = path.join(__dirname, '../../shared/assets/honmani');
 
 test('a second rotation stops the page turns of the restore still running for the first', async ({ page }) => {
   for (const script of ['text.js', 'keep-position.js']) await page.addInitScript({ path: path.join(ASSETS, script) });

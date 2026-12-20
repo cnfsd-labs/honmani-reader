@@ -66,7 +66,7 @@ class RadicalIndexTest {
 
     @Test
     fun `the shipped asset parses and finds the textbook cases`() {
-        val real = RadicalIndex.parse(File("src/main/assets/radicals.txt").readText())
+        val real = RadicalIndex.parse(File("../shared/assets/radicals.txt").readText())
         assertEquals(253, real.radicals.size)
         val glyphs = real.radicals.map { it.glyph }
         assertEquals(glyphs.size, glyphs.toSet().size)

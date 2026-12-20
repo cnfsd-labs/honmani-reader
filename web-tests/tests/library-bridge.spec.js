@@ -12,7 +12,7 @@ const { test, expect } = require('@playwright/test');
 const { startTtuServer } = require('../support/ttu-server');
 const { buildEpub } = require('../support/epub');
 
-const ASSETS = path.join(__dirname, '../../app/src/main/assets/honmani');
+const ASSETS = path.join(__dirname, '../../shared/assets/honmani');
 const TTU_DIR = process.env.TTU_DIR ?? path.join(__dirname, '../../app/build/generated/ttu/ttu');
 const hasBuild = fs.existsSync(path.join(TTU_DIR, 'index.html'));
 
@@ -83,7 +83,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 /** The sample books that come with the app. */
-const SAMPLES = path.join(__dirname, '../../app/src/main/assets/samples');
+const SAMPLES = path.join(__dirname, '../../shared/assets/samples');
 for (const name of fs.readdirSync(SAMPLES)) BOOKS[`sample-${name}`] = fs.readFileSync(path.join(SAMPLES, name));
 
 /** Registers the init scripts as ReaderWebView does and serves library files. */

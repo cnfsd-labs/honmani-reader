@@ -7,7 +7,7 @@
 const path = require('node:path');
 const { test, expect } = require('@playwright/test');
 
-const ASSETS = path.join(__dirname, '../../app/src/main/assets/honmani');
+const ASSETS = path.join(__dirname, '../../shared/assets/honmani');
 const GIF = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 
 /** Opens a page shaped like ttu's book page with `body` inside .book-content. */

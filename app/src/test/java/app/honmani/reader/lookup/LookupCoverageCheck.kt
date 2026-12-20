@@ -36,7 +36,7 @@ class LookupCoverageCheck {
         val overlong = HashMap<String, Int>()
         val disagreements = HashMap<String, Int>()
         var taps = 0
-        val books = File("src/main/assets/samples").listFiles { file -> file.extension == "epub" }.orEmpty().sorted()
+        val books = File("../shared/assets/samples").listFiles { file -> file.extension == "epub" }.orEmpty().sorted()
         runBlocking {
             for (book in books) for (paragraph in paragraphs(book)) {
                 val text = paragraph.text

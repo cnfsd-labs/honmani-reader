@@ -20,8 +20,8 @@ public: never copy those notes, personal details or discussions into it.
   CC0; not GPL-2.0-only, "non-commercial" or unlicensed; AGPL-3.0: ask first. When copying: keep the
   notice, name the source (repo, path, commit), add it to the credits in `AboutScreen` (and the licence
   text if new), mention it in the commit message.
-- **ttu** is a pinned submodule built by `:app:buildTtu` with `third_party/patches/` applied. Keep
-  patches minimal; prefer scripts injected from `app/src/main/assets/honmani/`. Patches 0001 and 0003
+- **ttu** is a pinned submodule built by `:shared:buildTtu` (copied by `:app:buildTtu`) with `third_party/patches/` applied. Keep
+  patches minimal; prefer scripts injected from `shared/assets/honmani/`. Patches 0001 and 0003
   are proposed upstream (ttu-ttu/ebook-reader#549, #548): drop them once merged.
 - **Reader origin** `https://appassets.androidplatform.net` (`WebViewAssetLoader`) must never change
   (ttu's library lives in its IndexedDB). The WebView blocks network loads. Book HTML is not sanitised

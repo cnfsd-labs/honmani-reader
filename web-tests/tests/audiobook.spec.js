@@ -7,7 +7,7 @@
 const path = require('node:path');
 const { test, expect } = require('@playwright/test');
 
-const ASSETS = path.join(__dirname, '../../app/src/main/assets/honmani');
+const ASSETS = path.join(__dirname, '../../shared/assets/honmani');
 
 async function openBook(page, body, { storage = {}, css = '' } = {}) {
   await page.addInitScript((storage) => {

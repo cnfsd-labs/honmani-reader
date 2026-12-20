@@ -8,7 +8,7 @@ Usage (run once; the output is committed, nothing is built at build time):
   curl -O https://www.unicode.org/Public/UCD/latest/ucd/Unihan.zip    # used: Unicode 18.0.0
   unzip Unihan.zip Unihan_OtherMappings.txt
   python3 -I scripts/jisx0213/build_jisx0213.py /tmp/unihan/Unihan_OtherMappings.txt \
-      app/src/main/resources/app/honmani/reader/data/library/jisx0213.bin
+      shared/src/commonMain/resources/app/honmani/reader/data/library/jisx0213.bin
 
 kJIS0213 gives "plane,row,cell" for every kanji of JIS X 0213 (plane 1 = 第3水準 and the JIS X
 0208 kanji, plane 2 = 第4水準). It agrees with the J3-/J4- values of kIRG_JSource (hex row and

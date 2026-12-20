@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SampleBookTest {
-    private val dir = File("src/main/assets/samples")
+    private val dir = File("../shared/assets/samples")
 
     @Test
     fun everySampleIsInTheAssetsAndEveryAssetIsOffered() {

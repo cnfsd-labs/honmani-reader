@@ -106,7 +106,7 @@ complete bundled reader, and no Play-restricted permissions.
 - **Reader.** [ッツ Ebook Reader](https://github.com/ttu-ttu/ebook-reader) (ttu) is a pinned submodule,
   built with the small patches in `third_party/patches/` (each explained in its README) and served
   offline in a WebView on `https://appassets.androidplatform.net`. Scripts in
-  `app/src/main/assets/honmani/` are injected at document start: they report taps, page turns and
+  `shared/assets/honmani/` are injected at document start: they report taps, page turns and
   positions to the app, hand books to ttu, and read and write ttu's settings. ttu shows a book's HTML
   as it is, so pages carry a Content-Security-Policy that keeps scripts in books from running
   (`ReaderPolicy`), and links leave the reader only on a tap.

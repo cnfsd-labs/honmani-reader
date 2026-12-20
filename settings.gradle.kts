@@ -21,4 +21,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Honmani"
-include(":app")
+include(":shared", ":shared-ui", ":desktop", ":app")

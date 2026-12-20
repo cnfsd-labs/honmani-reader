@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds app/src/main/assets/radicals.txt (the data of the radical search) from EDRDG files.
+"""Builds shared/assets/radicals.txt (the data of the radical search) from EDRDG files.
 
 Usage (run once; the output is committed, nothing is built at build time):
 
@@ -8,7 +8,7 @@ Usage (run once; the output is committed, nothing is built at build time):
   curl -O http://www.edrdg.org/kanjidic/kanjidic2.xml.gz    # stroke counts, frequency
   unzip kradzip.zip radkfilex
   python3 -I scripts/radicals/build_radicals.py /tmp/krad/radkfilex /tmp/krad/kanjidic2.xml.gz \
-      app/src/main/assets/radicals.txt
+      shared/assets/radicals.txt
 
 RADKFILEX lists, per radical, the kanji (JIS X 0208 and 0212) that contain it. The output is the
 inverse, one line per kanji (what KRADFILE and KRADFILE2 say, which RADKFILEX is built from), so
