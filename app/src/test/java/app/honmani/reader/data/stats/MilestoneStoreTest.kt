@@ -2,6 +2,7 @@ package app.honmani.reader.data.stats
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import app.honmani.reader.platform.AndroidKeyValueStore
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -12,8 +13,10 @@ import org.robolectric.RobolectricTestRunner
 class MilestoneStoreTest {
     private val today = LocalDate.of(2026, 10, 21)
 
-    private fun preferences() = ApplicationProvider.getApplicationContext<Context>()
-        .getSharedPreferences("milestones-test", Context.MODE_PRIVATE)
+    private fun preferences() = AndroidKeyValueStore(
+        ApplicationProvider.getApplicationContext<Context>()
+            .getSharedPreferences("milestones-test", Context.MODE_PRIVATE),
+    )
 
     @Test
     fun milestonesReachedBeforeTheFirstRecordAreSeenButNotNews() {

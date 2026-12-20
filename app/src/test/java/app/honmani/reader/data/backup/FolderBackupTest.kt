@@ -2,6 +2,7 @@ package app.honmani.reader.data.backup
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import app.honmani.reader.platform.AndroidKeyValueStore
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileNotFoundException
@@ -117,8 +118,10 @@ internal class FakeFolder : FolderTarget {
 
 @RunWith(RobolectricTestRunner::class)
 class FolderBackupTest {
-    private val device = ApplicationProvider.getApplicationContext<Context>()
-        .getSharedPreferences("folder-backup-test", Context.MODE_PRIVATE).also { it.edit().clear().commit() }
+    private val device = AndroidKeyValueStore(
+        ApplicationProvider.getApplicationContext<Context>()
+            .getSharedPreferences("folder-backup-test", Context.MODE_PRIVATE).also { it.edit().clear().commit() },
+    )
     private val folder = FakeFolder()
     private var clock = 5_000L
     private val backup = FolderBackup(device, folder, now = { clock })
@@ -467,8 +470,10 @@ class FolderBackupTest {
 
     @Test
     fun twoPhonesOnOneFolderLeaveOnlyTheNewestDatedCopyOfEachOther() = runBlocking {
-        val otherDevice = ApplicationProvider.getApplicationContext<Context>()
-            .getSharedPreferences("folder-backup-test-other", Context.MODE_PRIVATE).also { it.edit().clear().commit() }
+        val otherDevice = AndroidKeyValueStore(
+            ApplicationProvider.getApplicationContext<Context>()
+                .getSharedPreferences("folder-backup-test-other", Context.MODE_PRIVATE).also { it.edit().clear().commit() },
+        )
         val other = FolderBackup(otherDevice, folder, now = { clock })
         val otherSource: File = Files.createTempFile("other", ".zip").toFile()
         // A file the reader put there under a name like a kept one is never touched.

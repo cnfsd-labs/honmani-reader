@@ -38,6 +38,9 @@ private fun NetworkPurpose.title(): Int = when (this) {
     NetworkPurpose.FREE_BOOKS_BOOK -> R.string.network_purpose_free_books_book
     NetworkPurpose.FONT -> R.string.network_purpose_font
     NetworkPurpose.EXAMPLES -> R.string.network_purpose_examples
+    NetworkPurpose.OCR_MODELS -> R.string.network_purpose_ocr_models
+    NetworkPurpose.MANGA_OCR_MODELS -> R.string.network_purpose_manga_ocr_models
+    NetworkPurpose.AI_EXPLAIN -> R.string.network_purpose_ai_explain
 }
 
 private fun NetworkOutcome.phrase(): Int? = when (this) {

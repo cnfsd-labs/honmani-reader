@@ -2,6 +2,7 @@ package app.honmani.reader.data.settings
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import app.honmani.reader.platform.AndroidKeyValueStore
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -13,12 +14,14 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class ReadingGoalSettingsTest {
-    private fun preferences() = ApplicationProvider.getApplicationContext<Context>()
-        .getSharedPreferences("goal-test", Context.MODE_PRIVATE)
+    private fun preferences() = AndroidKeyValueStore(
+        ApplicationProvider.getApplicationContext<Context>()
+            .getSharedPreferences("goal-test", Context.MODE_PRIVATE),
+    )
 
     @Before
     fun clear() {
-        preferences().edit().clear().commit()
+        preferences().edit { clear() }
     }
 
     @Test
@@ -74,7 +77,10 @@ class ReadingGoalSettingsTest {
     @Test
     fun reloadReadsARestoredBackup() {
         val settings = ReadingGoalSettings(preferences())
-        preferences().edit().putBoolean("daily_goal_enabled", true).putInt("daily_goal_minutes", 30).commit()
+        preferences().edit {
+            putBoolean("daily_goal_enabled", true)
+            putInt("daily_goal_minutes", 30)
+        }
 
         settings.reload()
 

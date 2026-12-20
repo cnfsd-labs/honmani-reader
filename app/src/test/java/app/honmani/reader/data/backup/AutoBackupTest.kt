@@ -2,6 +2,7 @@ package app.honmani.reader.data.backup
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import app.honmani.reader.platform.AndroidKeyValueStore
 import java.io.File
 import java.nio.file.Files
 import kotlinx.coroutines.flow.first
@@ -18,8 +19,10 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class AutoBackupTest {
     private val dir: File = Files.createTempDirectory("auto-backup").toFile()
-    private val device = ApplicationProvider.getApplicationContext<Context>()
-        .getSharedPreferences("auto-backup-test", Context.MODE_PRIVATE).also { it.edit().clear().commit() }
+    private val device = AndroidKeyValueStore(
+        ApplicationProvider.getApplicationContext<Context>()
+            .getSharedPreferences("auto-backup-test", Context.MODE_PRIVATE).also { it.edit().clear().commit() },
+    )
     private var clock = 1_000_000_000_000L
     private val auto = AutoBackup(dir, device, now = { clock })
 

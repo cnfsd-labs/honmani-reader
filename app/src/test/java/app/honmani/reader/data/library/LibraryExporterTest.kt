@@ -1,6 +1,5 @@
 package app.honmani.reader.data.library
 
-import android.net.Uri
 import app.honmani.reader.data.library.FakeDocumentTree.Companion.file
 import java.io.File
 import kotlinx.coroutines.CompletableDeferred
@@ -44,21 +43,21 @@ class LibraryExporterTest {
             .also { books += it }
     }
 
-    private fun exporter(tree: FakeDocumentTree?, write: suspend (File, Uri) -> Unit = { file, uri -> written[uri.toString()] = file.readBytes() }) =
+    private fun exporter(tree: FakeDocumentTree?, write: suspend (File, String) -> Unit = { file, handle -> written[handle] = file.readBytes() }) =
         LibraryExporter(
             scope = scope,
             books = { books.toList() },
             bookFile = { File(folder.root, it.fileName) },
             openTree = { tree },
-            writeDocument = { file, uri ->
-                if (uri.toString().endsWith("bad.epub")) throw java.io.IOException("full")
-                write(file, uri)
+            writeDocument = { file, handle ->
+                if (handle.endsWith("bad.epub")) throw java.io.IOException("full")
+                write(file, handle)
             },
         )
 
     private suspend fun LibraryExporter.run(tree: String = "content://tree/root"): LibraryExporter.Result? {
         val done = CompletableDeferred<LibraryExporter.Result?>()
-        assertTrue(start(Uri.parse(tree)) { done.complete(it) })
+        assertTrue(start(tree) { done.complete(it) })
         return withTimeout(5_000) { done.await() }
     }
 
@@ -111,7 +110,7 @@ class LibraryExporterTest {
         book("good", byteArrayOf(2))
 
         assertEquals(LibraryExporter.Result.Exported(1, 1, stopped = false), exporter(tree).run())
-        assertEquals(listOf(Uri.parse("content://tree/root/bad.epub")), tree.deleted)
+        assertEquals(listOf("content://tree/root/bad.epub"), tree.deleted)
     }
 
     @Test
@@ -131,7 +130,7 @@ class LibraryExporterTest {
         assertNull("an export from Settings announces nothing", exporter.takeNotice())
 
         val done = CompletableDeferred<LibraryExporter.Result?>()
-        assertTrue(exporter.start(Uri.parse("content://tree/root"), announce = true) { done.complete(it) })
+        assertTrue(exporter.start("content://tree/root", announce = true) { done.complete(it) })
         withTimeout(5_000) { done.await() }
         assertEquals(LibraryExporter.Result.Exported(1, 0, stopped = false), exporter.takeNotice())
         assertNull(exporter.takeNotice())
@@ -144,17 +143,17 @@ class LibraryExporterTest {
         book("Neko", byteArrayOf(1))
         book("Inu", byteArrayOf(2))
         val release = CompletableDeferred<Unit>()
-        val exporter = exporter(tree) { file, uri ->
+        val exporter = exporter(tree) { file, handle ->
             release.await()
-            written[uri.toString()] = file.readBytes()
+            written[handle] = file.readBytes()
         }
         val done = CompletableDeferred<LibraryExporter.Result?>()
-        assertTrue(exporter.start(Uri.parse("content://tree/root")) { done.complete(it) })
+        assertTrue(exporter.start("content://tree/root") { done.complete(it) })
         val progress = withTimeout(5_000) { exporter.progress.filterNotNull().first { it.total != null } }
         assertEquals(LibraryExporter.Progress(done = 0, total = 2, current = "Neko.epub"), progress)
 
         var secondDone = false
-        assertFalse(exporter.start(Uri.parse("content://tree/other")) { secondDone = true })
+        assertFalse(exporter.start("content://tree/other") { secondDone = true })
         assertTrue(exporter.running)
 
         release.complete(Unit)
@@ -169,15 +168,15 @@ class LibraryExporterTest {
         book("Neko", byteArrayOf(1))
         book("Inu", byteArrayOf(2))
         lateinit var exporter: LibraryExporter
-        exporter = exporter(tree) { file, uri ->
+        exporter = exporter(tree) { file, handle ->
             if (written.isNotEmpty()) {
                 exporter.cancel()
                 kotlinx.coroutines.awaitCancellation()
             }
-            written[uri.toString()] = file.readBytes()
+            written[handle] = file.readBytes()
         }
 
         assertEquals(LibraryExporter.Result.Exported(1, 0, stopped = true), exporter.run())
-        assertEquals(listOf(Uri.parse("content://tree/root/Inu.epub")), tree.deleted)
+        assertEquals(listOf("content://tree/root/Inu.epub"), tree.deleted)
     }
 }

@@ -49,6 +49,7 @@ import app.honmani.reader.R
 import app.honmani.reader.ui.theme.ja
 import app.honmani.reader.lookup.RadicalIndex
 import app.honmani.reader.lookup.RadicalMatch
+import app.honmani.reader.lookup.load
 import app.honmani.reader.ui.PullDownSheet
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext

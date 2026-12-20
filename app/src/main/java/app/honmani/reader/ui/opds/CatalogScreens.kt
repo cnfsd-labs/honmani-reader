@@ -368,10 +368,8 @@ fun catalogErrorText(reason: OpdsException.Reason): Int = when (reason) {
 private fun NavigationRow(entry: OpdsEntry, onClick: () -> Unit) {
     ListItem(
         headlineContent = { Text(entry.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-        supportingContent = if (entry.summary != null) {
-            { Text(entry.summary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-        } else {
-            null
+        supportingContent = entry.summary?.let { summary ->
+            { Text(summary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         },
         trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
         modifier = Modifier.clickable(onClick = onClick),

@@ -3,6 +3,7 @@ package app.honmani.reader.data.backup
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import app.honmani.reader.platform.AndroidKeyValueStore
 import app.honmani.reader.data.HonmaniDatabase
 import app.honmani.reader.data.library.BookEntity
 import app.honmani.reader.data.library.BookFormat
@@ -54,8 +55,8 @@ class SyncFolderTest {
         val files = tmp.newFolder()
         val backup = Backup(
             database = db,
-            settings = settings,
-            milestones = MilestoneStore(context.getSharedPreferences("sync-test-milestones", Context.MODE_PRIVATE)),
+            settings = AndroidKeyValueStore(settings),
+            milestones = MilestoneStore(AndroidKeyValueStore(context.getSharedPreferences("sync-test-milestones", Context.MODE_PRIVATE))),
             stretches = ReadStretchStore(files.resolve("stretches.txt")),
             wordProgress = WordProgressStore(files.resolve("progress.json")),
             restored = RestoredBooks(files.resolve("restored.json")),
@@ -64,7 +65,7 @@ class SyncFolderTest {
             now = { clock },
         )
         sync = SyncFolder(
-            device = device,
+            device = AndroidKeyValueStore(device),
             target = folder,
             installationId = { id },
             deviceName = "Test Phone",

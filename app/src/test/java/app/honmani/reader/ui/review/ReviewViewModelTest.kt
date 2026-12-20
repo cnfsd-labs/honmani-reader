@@ -18,6 +18,7 @@ import app.honmani.reader.data.settings.ReviewSettings
 import app.honmani.reader.data.settings.ReviewSwipeHint
 import app.honmani.reader.data.words.WordEntity
 import app.honmani.reader.data.words.WordRepository
+import app.honmani.reader.platform.AndroidKeyValueStore
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -85,7 +86,7 @@ class ReviewViewModelTest {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         val context = ApplicationProvider.getApplicationContext<Context>()
         database = Room.inMemoryDatabaseBuilder(context, HonmaniDatabase::class.java).allowMainThreadQueries().build()
-        settings = ReviewSettings(context.getSharedPreferences("review-test", Context.MODE_PRIVATE))
+        settings = ReviewSettings(AndroidKeyValueStore(context.getSharedPreferences("review-test", Context.MODE_PRIVATE)))
     }
 
     // A write still running would fail on the closed database and surface in a later test class
@@ -144,7 +145,7 @@ class ReviewViewModelTest {
         val preferences = ApplicationProvider.getApplicationContext<Context>()
             .getSharedPreferences("review-swipe-hint-vm-test", Context.MODE_PRIVATE)
         preferences.edit().clear().commit()
-        val hint = ReviewSwipeHint(preferences)
+        val hint = ReviewSwipeHint(AndroidKeyValueStore(preferences))
         repeat(ReviewSwipeHint.SESSIONS - 1) { hint.sessionFinished() }
         val model = started(hint)
         assertTrue(model.state.value.swipeHint)
@@ -168,13 +169,14 @@ class ReviewViewModelTest {
         val preferences = ApplicationProvider.getApplicationContext<Context>()
             .getSharedPreferences("review-swipe-hint-vm-test", Context.MODE_PRIVATE)
         preferences.edit().clear().commit()
-        val model = started(ReviewSwipeHint(preferences))
+        val store = AndroidKeyValueStore(preferences)
+        val model = started(ReviewSwipeHint(store))
         assertTrue(model.state.value.swipeHint)
 
         model.swiped()
 
         assertFalse(model.state.value.swipeHint)
-        assertFalse(ReviewSwipeHint(preferences).shown)
+        assertFalse(ReviewSwipeHint(store).shown)
     }
 
     @Test

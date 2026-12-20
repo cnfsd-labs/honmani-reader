@@ -439,7 +439,7 @@ class LibraryViewModelTest {
         val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
         val preferences = context.getSharedPreferences("watched-vm-test", android.content.Context.MODE_PRIVATE)
         preferences.edit().clear().commit()
-        return WatchedFolder(preferences, File(folder.root, "seen.tsv"), FakeFolderTarget()) { permitted }
+        return WatchedFolder(app.honmani.reader.platform.AndroidKeyValueStore(preferences), File(folder.root, "seen.tsv"), FakeFolderTarget()) { permitted }
             .also { it.choose("content://tree/root") }
     }
 
@@ -683,7 +683,7 @@ class LibraryViewModelTest {
         viewModel.importFolder(Uri.parse("content://tree/root"))
         eventually { importing.takeIf { it.count == 0L } }
         // Settings starts an export meanwhile; the Library's bar still shows the import.
-        assertTrue(exporter.start(Uri.parse("content://tree/out")))
+        assertTrue(exporter.start("content://tree/out"))
         withTimeout(5_000) { writing.await() }
         assertEquals(false, withTimeout(5_000) { viewModel.uiState.first { it.batch != null } }.batch?.exporting)
 

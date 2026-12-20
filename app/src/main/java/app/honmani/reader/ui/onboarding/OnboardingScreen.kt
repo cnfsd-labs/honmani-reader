@@ -166,11 +166,13 @@ sealed interface StarterPackState {
          */
         fun fractionOf(installed: Int, total: Int, imports: List<ImportStatus>): Float? {
             val running = imports.filterIsInstance<ImportStatus.Running>().firstOrNull() ?: return null
+            val download = running.download
+            val progress = running.progress
             val step = when {
-                running.download != null && running.download.bytesTotal > 0 ->
-                    0.5f * (running.download.bytesDone.toFloat() / running.download.bytesTotal).coerceIn(0f, 1f)
-                running.download != null -> return null
-                running.progress != null -> 0.5f + 0.5f * (running.progress.percent / 100f).coerceIn(0f, 1f)
+                download != null && download.bytesTotal > 0 ->
+                    0.5f * (download.bytesDone.toFloat() / download.bytesTotal).coerceIn(0f, 1f)
+                download != null -> return null
+                progress != null -> 0.5f + 0.5f * (progress.percent / 100f).coerceIn(0f, 1f)
                 else -> return null
             }
             return ((installed + step) / total).coerceIn(0f, 1f)

@@ -12,74 +12,6 @@ import androidx.core.content.FileProvider
 import app.honmani.reader.diagnostics.logWarning
 import java.io.File
 
-/** A note as AnkiDroid stores it: its [fields] are in the note type's order, as raw HTML or text. */
-data class AnkiNote(val id: Long, val noteType: Long, val fields: List<String>)
-
-/** What Honmani needs from AnkiDroid; see [AnkiDroid]. */
-interface AnkiApi {
-    fun packageName(): String?
-
-    fun hasPermission(): Boolean
-
-    fun noteTypeExists(id: Long): Boolean
-
-    /** Every note type of AnkiDroid, to choose one for the cards. */
-    fun noteTypes(): List<AnkiNoteTypeInfo>
-
-    fun findNoteType(name: String, fields: List<String>): Long?
-
-    fun addNoteType(
-        name: String,
-        fields: List<String>,
-        cardName: String,
-        front: String,
-        back: String,
-        css: String,
-    ): Long?
-
-    /**
-     * Adds a field at the end of [noteType]; its notes get it empty. False if AnkiDroid refused.
-     * Anki counts this as a schema change: the next AnkiWeb sync has to go one way.
-     */
-    fun addField(noteType: Long, name: String): Boolean
-
-    /** The front template of the note type's first card type, if it can be read. */
-    fun cardFront(noteType: Long): String?
-
-    /** Sets the note type's first card type. */
-    fun setCard(noteType: Long, cardName: String, front: String, back: String): Boolean
-
-    fun deck(name: String): Long?
-
-    /** The names of AnkiDroid's decks, for choosing one. */
-    fun deckNames(): List<String>
-
-    fun findNote(noteType: Long, first: String, second: String): Long?
-
-    /** The notes of [noteType] whose field number [index] is exactly [value] (raw HTML). */
-    fun findNotes(noteType: Long, index: Int, value: String): List<AnkiNote>
-
-    fun addNote(noteType: Long, deck: Long, fields: List<String>, tags: Set<String>): Long?
-
-    fun addSound(file: File, preferredName: String): String?
-
-    /** The ids among [ids] that are still notes in AnkiDroid; null if it gave no answer. */
-    fun existingNotes(ids: Collection<Long>): Set<Long>?
-
-    /** Every note of [noteType]; null if AnkiDroid gave no answer. */
-    fun notes(noteType: Long): List<AnkiNote>?
-
-    /** The notes in the deck called [deck] (and its subdecks); null if AnkiDroid gave no answer. */
-    fun deckNotes(deck: String): List<AnkiNote>?
-
-    /** The field names of [noteType], in order. */
-    fun fieldNames(noteType: Long): List<String>
-}
-
-/** Honmani's note type for [model], also one made before its [NoteModel.addedFields]. */
-fun AnkiApi.findNoteType(model: NoteModel): Long? =
-    findNoteType(model.name, model.fields) ?: findNoteType(model.name, model.fields - model.addedFields.toSet())
-
 /**
  * Talks to AnkiDroid through its content provider (AnkiDroid's documented "FlashCardsContract").
  * Honmani uses the provider directly rather than AnkiDroid's client library: only the URIs and
@@ -257,6 +189,16 @@ class AnkiDroid(context: Context) : AnkiApi {
      * Returns the `[sound:…]` reference for a field, or null.
      */
     override fun addSound(file: File, preferredName: String): String? {
+        val stored = addMedia(file, preferredName) ?: return null
+        return "[sound:$stored]"
+    }
+
+    override fun addImage(file: File, preferredName: String): String? {
+        val stored = addMedia(file, preferredName) ?: return null
+        return "<img src=\"$stored\">"
+    }
+
+    private fun addMedia(file: File, preferredName: String): String? {
         val ankiPackage = packageName() ?: return null
         val uri = FileProvider.getUriForFile(context, "${context.packageName}$FILE_PROVIDER_SUFFIX", file)
         context.grantUriPermission(ankiPackage, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -264,8 +206,7 @@ class AnkiDroid(context: Context) : AnkiApi {
             put(MEDIA_FILE_URI, uri.toString())
             put(MEDIA_PREFERRED_NAME, preferredName)
         }
-        val stored = resolver.insert(MEDIA, values)?.path?.trimStart('/') ?: return null
-        return "[sound:$stored]"
+        return resolver.insert(MEDIA, values)?.path?.trimStart('/')
     }
 
     override fun existingNotes(ids: Collection<Long>): Set<Long>? {

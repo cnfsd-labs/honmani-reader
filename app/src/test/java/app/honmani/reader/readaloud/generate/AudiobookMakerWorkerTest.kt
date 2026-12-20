@@ -10,6 +10,7 @@ import androidx.work.testing.TestListenableWorkerBuilder
 import androidx.work.testing.WorkManagerTestInitHelper
 import app.honmani.reader.anki.VoiceException
 import app.honmani.reader.anki.VoiceProblem
+import app.honmani.reader.platform.AndroidKeyValueStore
 import app.honmani.reader.readaloud.AudiobookStore
 import app.honmani.reader.readaloud.CueSpan
 import java.io.File
@@ -77,7 +78,7 @@ class AudiobookMakerWorkerTest {
 
     private fun maker(name: String) = AudiobookMaker(
         File(folder.root, "generated-$name"),
-        AudiobookStore(context.getSharedPreferences("worker-test-$name", Context.MODE_PRIVATE), File(folder.root, "audiobook-$name")),
+        AudiobookStore(AndroidKeyValueStore(context.getSharedPreferences("worker-test-$name", Context.MODE_PRIVATE)), File(folder.root, "audiobook-$name")),
         Dispatchers.IO,
         { },
         { },

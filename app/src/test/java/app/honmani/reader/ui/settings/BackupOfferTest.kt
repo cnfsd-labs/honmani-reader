@@ -6,6 +6,7 @@ import app.honmani.reader.data.backup.AutoBackup
 import app.honmani.reader.data.backup.BackupCodec
 import app.honmani.reader.data.backup.BackupFile
 import app.honmani.reader.data.backup.RestoreSummary
+import app.honmani.reader.platform.AndroidKeyValueStore
 import java.io.File
 import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
@@ -32,7 +33,7 @@ class BackupOfferTest {
     private fun autoBackupWithOffer(): AutoBackup {
         val dir = File(folder.root, "auto-backup").apply { mkdirs() }
         File(dir, AutoBackup.FILE_NAME).outputStream().use { BackupCodec.write(BackupFile(exportedAt = 1_700_000_000_000L), it) }
-        return AutoBackup(dir, device).also { runBlocking { it.checkOffer() } }
+        return AutoBackup(dir, AndroidKeyValueStore(device)).also { runBlocking { it.checkOffer() } }
     }
 
     private val restored = BackupState.Restored(RestoreSummary(0, 0, 0, 0))

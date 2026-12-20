@@ -3,6 +3,7 @@ package app.honmani.reader.ui.reader
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import app.honmani.reader.data.settings.HighlightSettings
+import app.honmani.reader.platform.AndroidKeyValueStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -33,12 +34,13 @@ class HighlightExtentTest {
     fun theChoiceIsKeptBetweenLaunchesAndReadAgainAfterARestore() {
         val preferences = ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("highlight-test", Context.MODE_PRIVATE)
         preferences.edit().clear().commit()
-        val settings = HighlightSettings(preferences)
+        val store = AndroidKeyValueStore(preferences)
+        val settings = HighlightSettings(store)
         assertNull(settings.extent.value)
 
         settings.setExtent(HighlightExtent.Paragraph.name)
 
-        assertEquals("Paragraph", HighlightSettings(preferences).extent.value)
+        assertEquals("Paragraph", HighlightSettings(store).extent.value)
         preferences.edit().putString(HighlightSettings.KEY_EXTENT, "Selection").commit()
         settings.reload()
         assertEquals("Selection", settings.extent.value)

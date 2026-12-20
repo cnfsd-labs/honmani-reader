@@ -7,7 +7,9 @@ import android.os.Build
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.util.Log
-import androidx.room.withTransaction
+import app.honmani.reader.data.create
+import app.honmani.reader.platform.AndroidKeyValueStore
+import app.honmani.reader.platform.inWriteTransaction
 import app.honmani.reader.diagnostics.NetworkPurpose
 import app.honmani.reader.anki.AnkiDroid
 import app.honmani.reader.anki.AnkiExporter
@@ -211,57 +213,59 @@ class AppContainer(context: Context) {
 
     /** The reader's choices; the only file cloud backup keeps (`res/xml/data_extraction_rules.xml`). */
     private val settingsPreferences by lazy { appContext.getSharedPreferences(SETTINGS, Context.MODE_PRIVATE) }
+    private val settingsStore by lazy { AndroidKeyValueStore(settingsPreferences) }
 
     /**
      * What only makes sense on this phone, never backed up: with the database and the books left
      * out of backup, a restored "first start done" would skip the dictionary download.
      */
     private val devicePreferences by lazy { appContext.getSharedPreferences(DEVICE_SETTINGS, Context.MODE_PRIVATE) }
+    private val deviceStore by lazy { AndroidKeyValueStore(devicePreferences) }
 
-    val appearanceSettings: AppearanceSettings by lazy { AppearanceSettings(settingsPreferences, devicePreferences) }
+    val appearanceSettings: AppearanceSettings by lazy { AppearanceSettings(settingsStore, deviceStore) }
 
     /** The daily reading goal (Settings; shown in the statistics). */
-    val readingGoalSettings: ReadingGoalSettings by lazy { ReadingGoalSettings(settingsPreferences) }
+    val readingGoalSettings: ReadingGoalSettings by lazy { ReadingGoalSettings(settingsStore) }
 
     /** Whether reading time counts while the lookup panel is open (Settings → Reading). */
-    val readingTimeSettings: ReadingTimeSettings by lazy { ReadingTimeSettings(settingsPreferences) }
+    val readingTimeSettings: ReadingTimeSettings by lazy { ReadingTimeSettings(settingsStore) }
 
     /** The read aloud speed (reader menu → Read aloud). */
-    val readAloudSettings: ReadAloudSettings by lazy { ReadAloudSettings(settingsPreferences) }
+    val readAloudSettings: ReadAloudSettings by lazy { ReadAloudSettings(settingsStore) }
 
     /** The reader's voice as the media notification shows it (PlaybackService). */
     val playback = PlaybackHub()
 
     /** The highlight extent chosen last (the lookup panel's Selection / Sentence / Paragraph chips). */
-    val highlightSettings: HighlightSettings by lazy { HighlightSettings(settingsPreferences) }
+    val highlightSettings: HighlightSettings by lazy { HighlightSettings(settingsStore) }
 
     /** Where the Refold export left off (Progress). */
-    val refoldExportSettings: RefoldExportSettings by lazy { RefoldExportSettings(settingsPreferences) }
+    val refoldExportSettings: RefoldExportSettings by lazy { RefoldExportSettings(settingsStore) }
 
     /** New cards a day, the card front and the days to "known" (Settings → Flashcards). */
-    val reviewSettings: ReviewSettings by lazy { ReviewSettings(settingsPreferences) }
+    val reviewSettings: ReviewSettings by lazy { ReviewSettings(settingsStore) }
 
     /** Settings → "Day starts at": when a reading and review day begins. */
-    val daySettings: DaySettings by lazy { DaySettings(settingsPreferences) }
+    val daySettings: DaySettings by lazy { DaySettings(settingsStore) }
 
     /** Settings → Books → "Download books over mobile data". */
-    val downloadSettings: DownloadSettings by lazy { DownloadSettings(settingsPreferences) }
+    val downloadSettings: DownloadSettings by lazy { DownloadSettings(settingsStore) }
 
     /** Which day a moment belongs to, by [daySettings]; every reading and review day comes from here. */
     val dayClock: DayClock by lazy { DayClock(startHour = { daySettings.startHour.value }) }
 
-    val onboardingSettings: OnboardingSettings by lazy { OnboardingSettings(devicePreferences) }
-    val readerMenuHint: ReaderMenuHint by lazy { ReaderMenuHint(devicePreferences) }
-    val edgeTapsHint: EdgeTapsHint by lazy { EdgeTapsHint(devicePreferences) }
-    val reviewSwipeHint: ReviewSwipeHint by lazy { ReviewSwipeHint(devicePreferences) }
-    val searchHistory: SearchHistory by lazy { SearchHistory(devicePreferences) }
-    val widgetSettings: WidgetSettings by lazy { WidgetSettings(devicePreferences) }
-    val libraryFolderView: LibraryFolderView by lazy { LibraryFolderView(devicePreferences) }
+    val onboardingSettings: OnboardingSettings by lazy { OnboardingSettings(deviceStore) }
+    val readerMenuHint: ReaderMenuHint by lazy { ReaderMenuHint(deviceStore) }
+    val edgeTapsHint: EdgeTapsHint by lazy { EdgeTapsHint(deviceStore) }
+    val reviewSwipeHint: ReviewSwipeHint by lazy { ReviewSwipeHint(deviceStore) }
+    val searchHistory: SearchHistory by lazy { SearchHistory(deviceStore) }
+    val widgetSettings: WidgetSettings by lazy { WidgetSettings(deviceStore) }
+    val libraryFolderView: LibraryFolderView by lazy { LibraryFolderView(deviceStore) }
 
     /** Settings → Books and sync: the folder the library looks in for new books when it opens. */
     val watchedFolder: WatchedFolder by lazy {
         WatchedFolder(
-            preferences = devicePreferences,
+            preferences = deviceStore,
             seenFile = File(appContext.noBackupFilesDir, "watched-folder-seen.tsv"),
             target = ContentFolderTarget(appContext.contentResolver),
             permitted = { folder ->
@@ -342,14 +346,14 @@ class AppContainer(context: Context) {
     }
 
     val ankiSettings: AnkiSettings by lazy {
-        AnkiSettings(settingsPreferences, credentialCipher, devicePreferences)
+        AnkiSettings(settingsStore, credentialCipher, deviceStore)
     }
 
     val ankiDroid: AnkiDroid by lazy { AnkiDroid(appContext) }
 
-    val koSyncSettings: KoSyncSettings by lazy { KoSyncSettings(devicePreferences, credentialCipher) }
+    val koSyncSettings: KoSyncSettings by lazy { KoSyncSettings(deviceStore, credentialCipher) }
 
-    val koSyncStatus: KoSyncStatus by lazy { KoSyncStatus(devicePreferences) }
+    val koSyncStatus: KoSyncStatus by lazy { KoSyncStatus(deviceStore) }
 
     /**
      * Over plain http, logins wait for the server to ask, per network, and never go on a
@@ -486,14 +490,14 @@ class AppContainer(context: Context) {
     /** Finished books removed from the library, kept for the "books finished" counts. */
     val finishedBookDao: FinishedBookDao by lazy { database.finishedBookDao() }
 
-    val milestoneStore: MilestoneStore by lazy { MilestoneStore(devicePreferences) }
+    val milestoneStore: MilestoneStore by lazy { MilestoneStore(deviceStore) }
 
     /** Counts reading time and characters; fed by the reader screen and ttu's position reports. */
     val readingTracker: ReadingTracker by lazy {
         val store = object : ReadingStore {
             override suspend fun add(ttuId: Long, day: String, seconds: Long, characters: Long, listenSeconds: Long) {
                 val book = bookDao.findByTtuId(ttuId) ?: return
-                database.withTransaction {
+                database.inWriteTransaction {
                     readingDao.insertIfMissing(ReadingDayEntity(book.id, day))
                     readingDao.add(book.id, day, seconds, characters, listenSeconds)
                 }
@@ -552,7 +556,7 @@ class AppContainer(context: Context) {
     val bookWordCounts: BookWordCounts by lazy { BookWordCounts(difficultyStore::words, version = { difficultyStore.wordsVersion }) }
 
     /** Each book's audiobook pairing and the subtitle matching, on this phone only (reader menu → Audiobook). */
-    val audiobookStore: AudiobookStore by lazy { AudiobookStore(devicePreferences, File(appContext.filesDir, "audiobook")) }
+    val audiobookStore: AudiobookStore by lazy { AudiobookStore(deviceStore, File(appContext.filesDir, "audiobook")) }
     val sessionModes: SessionModes by lazy { SessionModes(audiobookStore::lastMode, audiobookStore::saveLastMode) }
     val audiobookLoader: AudiobookLoader by lazy { AudiobookLoader(audiobookStore) }
 
@@ -566,17 +570,17 @@ class AppContainer(context: Context) {
             scope = applicationScope,
             books = { bookDao.observeAll().first() },
             bookFile = bookImporter::bookFile,
-            openTree = { uri ->
+            openTree = { tree ->
                 try {
-                    ResolverDocumentTree(resolver, uri)
+                    ResolverDocumentTree(resolver, Uri.parse(tree))
                 } catch (_: IllegalArgumentException) {
                     // Not a tree address.
                     null
                 }
             },
-            writeDocument = { file, uri ->
+            writeDocument = { file, handle ->
                 withContext(Dispatchers.IO) {
-                    val out = resolver.openOutputStream(uri, "wt") ?: throw java.io.IOException("Cannot write $uri")
+                    val out = resolver.openOutputStream(Uri.parse(handle), "wt") ?: throw java.io.IOException("Cannot write $handle")
                     out.use { output -> file.inputStream().use { it.copyTo(output) } }
                 }
             },
@@ -846,7 +850,7 @@ class AppContainer(context: Context) {
     val backup: Backup by lazy {
         Backup(
             database = database,
-            settings = settingsPreferences,
+            settings = settingsStore,
             milestones = milestoneStore,
             stretches = readStretches,
             wordProgress = wordProgressStore,
@@ -944,7 +948,7 @@ class AppContainer(context: Context) {
     /** Honmani's own backup of itself, taken along by Android's backup; see [AutoBackup]. */
     val autoBackup: AutoBackup by lazy { AutoBackup(
             File(appContext.filesDir, AutoBackup.DIRECTORY),
-            devicePreferences,
+            deviceStore,
             mutex = backupLock,
             largeDir = File(appContext.filesDir, AutoBackup.LARGE_DIRECTORY),
         ) }
@@ -953,12 +957,12 @@ class AppContainer(context: Context) {
     private val backupLock = Mutex()
 
     /** The copy of [autoBackup] in a folder the reader chose (Settings → Back up and restore). */
-    val folderBackup: FolderBackup by lazy { FolderBackup(devicePreferences, ContentFolderTarget(appContext.contentResolver), mutex = backupLock) }
+    val folderBackup: FolderBackup by lazy { FolderBackup(deviceStore, ContentFolderTarget(appContext.contentResolver), mutex = backupLock) }
 
     /** This phone's sync file in a folder the reader chose (Settings → Sync folder). */
     val syncFolder: SyncFolder by lazy {
         SyncFolder(
-            device = devicePreferences,
+            device = deviceStore,
             target = ContentFolderTarget(appContext.contentResolver),
             installationId = ::installationId,
             deviceName = Build.MODEL,
@@ -979,7 +983,7 @@ class AppContainer(context: Context) {
         SyncMerge(database, milestoneStore, readStretches, wordProgressStore, restoredBooks, installationId = ::installationId, restoring = restoreLock)
     }
 
-    private val syncSettings: SyncSettings by lazy { SyncSettings(settingsPreferences, devicePreferences) }
+    private val syncSettings: SyncSettings by lazy { SyncSettings(settingsStore, deviceStore) }
 
     /** Writes the sync file (if sync is on and something changed) off the main thread. */
     fun saveSyncFile() {

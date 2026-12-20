@@ -3,6 +3,7 @@ package app.honmani.reader.data.backup
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import app.honmani.reader.platform.AndroidKeyValueStore
 import app.honmani.reader.data.HonmaniDatabase
 import app.honmani.reader.data.library.BookEntity
 import app.honmani.reader.data.library.BookFormat
@@ -100,7 +101,9 @@ class BackupTest {
             .build()
         val settings = context.getSharedPreferences("$name-settings", Context.MODE_PRIVATE)
         val milestones = MilestoneStore(
-            context.getSharedPreferences("$name-device", Context.MODE_PRIVATE).let { if (milestoneFails) failingEdits(it) else it },
+            AndroidKeyValueStore(
+                context.getSharedPreferences("$name-device", Context.MODE_PRIVATE).let { if (milestoneFails) failingEdits(it) else it },
+            ),
         )
         private val files = folder.newFolder(name)
         val stretches = ReadStretchStore(files.resolve("read-stretches.txt"))
@@ -110,7 +113,7 @@ class BackupTest {
         val words = WordRepository(database, now = { 1_800_000_000_000L })
         val backup = Backup(
             database = database,
-            settings = settings,
+            settings = AndroidKeyValueStore(settings),
             milestones = milestones,
             stretches = stretches,
             wordProgress = progress,

@@ -381,6 +381,13 @@ private class FakeDictionaryDao : DictionaryDao {
         rows.update { list -> list.filterNot { it.status == DictionaryEntity.Status.IMPORTING } }
     }
 
+    override suspend fun markImporting(id: Long) {
+        rows.update { list -> list.map { if (it.id == id) it.copy(status = DictionaryEntity.Status.IMPORTING) else it } }
+    }
+
+    override suspend fun incompleteIds(): List<Long> =
+        rows.value.filter { it.status == DictionaryEntity.Status.IMPORTING }.map { it.id }
+
     override suspend fun insert(dictionary: DictionaryEntity): Long {
         val id = nextId++
         rows.update { it + dictionary.copy(id = id) }

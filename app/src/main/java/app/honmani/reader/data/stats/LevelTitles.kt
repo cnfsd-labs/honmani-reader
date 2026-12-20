@@ -6,7 +6,7 @@ import app.honmani.reader.R
 /** A name for each five levels of [Progression]: only a title, nothing is locked by level. */
 object LevelTitles {
     /** The last level that has a title of its own; every level from here on is a Honmani Legend. */
-    const val LAST = 100
+    const val LAST = LevelTitleBands.LAST
 
     private val TITLES = listOf(
         R.string.level_title_1, R.string.level_title_5, R.string.level_title_10, R.string.level_title_15,
@@ -18,15 +18,15 @@ object LevelTitles {
     )
 
     /** The level [level]'s title begins at: 1, 5, 10, ... 100. */
-    fun startOf(level: Int): Int = if (level < 5) 1 else minOf(level / 5 * 5, LAST)
+    fun startOf(level: Int): Int = LevelTitleBands.startOf(level)
 
-    private fun indexOf(level: Int) = if (level < 5) 0 else minOf(level / 5, LAST / 5)
+    private fun indexOf(level: Int) = LevelTitleBands.indexOf(level)
 
     @StringRes
     fun titleFor(level: Int): Int = TITLES[indexOf(level)]
 
     /** The level at which the next title comes, or null once the last one is reached. */
-    fun nextStart(level: Int): Int? = if (level < 5) 5 else (startOf(level) + 5).takeIf { startOf(level) < LAST }
+    fun nextStart(level: Int): Int? = LevelTitleBands.nextStart(level)
 
     /** The title that comes at [nextStart]; null once the last one is reached. */
     @StringRes

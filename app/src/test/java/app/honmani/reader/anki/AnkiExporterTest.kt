@@ -6,6 +6,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import app.honmani.reader.data.HonmaniDatabase
 import app.honmani.reader.data.opds.CredentialCipher
+import app.honmani.reader.platform.AndroidKeyValueStore
 import app.honmani.reader.data.words.LookedUpWord
 import app.honmani.reader.data.words.WordRepository
 import java.io.File
@@ -44,7 +45,7 @@ class AnkiExporterTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         database = Room.inMemoryDatabaseBuilder(context, HonmaniDatabase::class.java).allowMainThreadQueries().build()
         words = WordRepository(database)
-        settings = AnkiSettings(context.getSharedPreferences("anki-test", Context.MODE_PRIVATE), plainCipher)
+        settings = AnkiSettings(AndroidKeyValueStore(context.getSharedPreferences("anki-test", Context.MODE_PRIVATE)), plainCipher)
         settings.setAudio(CardAudio.PHONE)
         exporter = AnkiExporter(
             anki = anki,
@@ -80,7 +81,7 @@ class AnkiExporterTest {
 
     @Test
     fun aNoteTypeFromBeforeThePlainFurigana_gainsTheField_notASecondNoteType_andTheCardFillsIt() = runBlocking {
-        val old = anki.oldNoteType(AnkiCard.NOTE_TYPE, AnkiCard.FIELDS - AnkiCard.PLAIN_FURIGANA)
+        val old = anki.oldNoteType(AnkiCard.NOTE_TYPE, AnkiCard.FIELDS - AnkiCard.MODEL.addedFields.toSet())
 
         val result = exporter.add(savedWord())
 
@@ -89,7 +90,7 @@ class AnkiExporterTest {
         assertEquals(AnkiCard.FIELDS, anki.fieldsOf[old])
         val note = anki.notes.single()
         assertEquals(old, note.noteType)
-        assertEquals("名前[なまえ]", note.fields.last())
+        assertEquals("名前[なまえ]", note.fields[AnkiCard.FIELDS.indexOf(AnkiCard.PLAIN_FURIGANA)])
     }
 
     private val lapisLike = listOf(
@@ -294,7 +295,7 @@ class AnkiExporterTest {
 
     @Test
     fun aRememberedNoteTypeFromBefore_gainsTheFieldToo() = runBlocking {
-        val old = anki.oldNoteType(AnkiCard.NOTE_TYPE, AnkiCard.FIELDS - AnkiCard.PLAIN_FURIGANA)
+        val old = anki.oldNoteType(AnkiCard.NOTE_TYPE, AnkiCard.FIELDS - AnkiCard.MODEL.addedFields.toSet())
         settings.setNoteTypeId(CardStyle.HONMANI, old)
 
         exporter.add(savedWord())
@@ -304,7 +305,7 @@ class AnkiExporterTest {
 
     @Test
     fun anAnkiDroidRefusingTheField_stillTakesTheCardWithoutIt() = runBlocking {
-        val oldFields = AnkiCard.FIELDS - AnkiCard.PLAIN_FURIGANA
+        val oldFields = AnkiCard.FIELDS - AnkiCard.MODEL.addedFields.toSet()
         val old = anki.oldNoteType(AnkiCard.NOTE_TYPE, oldFields)
         anki.refuseFields = true
 
@@ -356,7 +357,7 @@ class AnkiExporterTest {
         settings.setSentenceSpeed(SentenceSpeed.SLOWER)
 
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val reopened = AnkiSettings(context.getSharedPreferences("anki-test", Context.MODE_PRIVATE), plainCipher)
+        val reopened = AnkiSettings(AndroidKeyValueStore(context.getSharedPreferences("anki-test", Context.MODE_PRIVATE)), plainCipher)
         assertEquals(SentenceSpeed.SLOWER, reopened.sentenceSpeed.value)
     }
 
@@ -404,7 +405,7 @@ class AnkiExporterTest {
         settings.setCardStyle(CardStyle.SENTENCE)
 
         val prefs = context.getSharedPreferences("anki-test", Context.MODE_PRIVATE)
-        assertEquals(CardStyle.SENTENCE, AnkiSettings(prefs, plainCipher).cardStyle.value)
+        assertEquals(CardStyle.SENTENCE, AnkiSettings(AndroidKeyValueStore(prefs), plainCipher).cardStyle.value)
         assertEquals("SENTENCE", prefs.getString(AnkiSettings.KEY_CARD_STYLE, null))
     }
 
@@ -804,6 +805,11 @@ class AnkiExporterTest {
         override fun addSound(file: File, preferredName: String): String {
             check(file.isFile)
             return "[sound:$preferredName.${file.extension}]"
+        }
+
+        override fun addImage(file: File, preferredName: String): String {
+            check(file.isFile)
+            return "<img src=\"$preferredName.${file.extension}\">"
         }
     }
 }

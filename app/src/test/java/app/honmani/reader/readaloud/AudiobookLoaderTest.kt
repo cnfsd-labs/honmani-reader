@@ -2,6 +2,7 @@ package app.honmani.reader.readaloud
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import app.honmani.reader.platform.AndroidKeyValueStore
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -21,7 +22,9 @@ class AudiobookLoaderTest {
 
     private val store by lazy {
         AudiobookStore(
-            ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("audiobook-loader-test", Context.MODE_PRIVATE),
+            AndroidKeyValueStore(
+                ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("audiobook-loader-test", Context.MODE_PRIVATE),
+            ),
             File(folder.root, "audiobook"),
         )
     }

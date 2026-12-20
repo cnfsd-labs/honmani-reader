@@ -2,6 +2,7 @@ package app.honmani.reader.data.settings
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import app.honmani.reader.platform.AndroidKeyValueStore
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
@@ -10,12 +11,14 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class ReadingTimeSettingsTest {
-    private fun preferences() = ApplicationProvider.getApplicationContext<Context>()
-        .getSharedPreferences("time-test", Context.MODE_PRIVATE)
+    private fun preferences() = AndroidKeyValueStore(
+        ApplicationProvider.getApplicationContext<Context>()
+            .getSharedPreferences("time-test", Context.MODE_PRIVATE),
+    )
 
     @Before
     fun clear() {
-        preferences().edit().clear().commit()
+        preferences().edit { clear() }
     }
 
     @Test
@@ -31,7 +34,7 @@ class ReadingTimeSettingsTest {
     @Test
     fun reloadReadsARestoredBackup() {
         val settings = ReadingTimeSettings(preferences())
-        preferences().edit().putBoolean("count_time_during_lookup", false).commit()
+        preferences().edit { putBoolean("count_time_during_lookup", false) }
 
         settings.reload()
 

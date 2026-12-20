@@ -228,9 +228,10 @@ private fun SyncFolderRow() {
                     is SyncFolderState.On -> {
                         current.name?.let { Text(stringResource(R.string.sync_folder_folder, it)) }
                         val format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
+                        val syncedAt = current.syncedAt
                         Text(
-                            if (current.syncedWith.isNotEmpty() && current.syncedAt != null) {
-                                stringResource(R.string.sync_folder_synced, current.syncedWith.joinToString(", "), format.format(Date(current.syncedAt)))
+                            if (current.syncedWith.isNotEmpty() && syncedAt != null) {
+                                stringResource(R.string.sync_folder_synced, current.syncedWith.joinToString(", "), format.format(Date(syncedAt)))
                             } else {
                                 current.lastAt?.let { stringResource(R.string.sync_folder_last, format.format(Date(it))) }
                                     ?: stringResource(R.string.sync_folder_waiting)
@@ -466,7 +467,7 @@ private fun ExportLibraryRow() {
     val progress by exporter.progress.collectAsStateWithLifecycle()
     val result by exporter.lastResult.collectAsStateWithLifecycle()
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri != null) exporter.start(uri)
+        if (uri != null) exporter.start(uri.toString())
     }
     val running = progress
     ListItem(

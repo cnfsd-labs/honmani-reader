@@ -83,7 +83,6 @@ import kotlinx.serialization.json.putJsonArray
  * Origin the bundled ッツ Ebook Reader is served from (WebViewAssetLoader's default domain).
  * ttu's IndexedDB library is tied to it. Must match `basePath` of `:shared:buildTtu`.
  */
-const val READER_ORIGIN = "https://appassets.androidplatform.net"
 private const val START_URL = "$READER_ORIGIN/manage"
 
 /** Name of the object `tap-bridge.js` posts to. */
@@ -402,6 +401,7 @@ fun ReaderWebView(
                             is BridgeMessage.Image -> currentOnImage(message.bytes)
                             // A swipe on the page behind an open lookup panel does nothing.
                             BridgeMessage.OpenMenuBySwipe -> if (!currentPanelOpen) currentOnOpenMenu()
+                            BridgeMessage.Escape, BridgeMessage.Search -> Unit
                             is BridgeMessage.Background -> currentOnBackground(message.color)
                             is BridgeMessage.HighlightsRequest -> {
                                 webViewRef.highlightsBookId = message.bookId

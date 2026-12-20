@@ -27,37 +27,23 @@ enum class ReadingStatus {
     }
 }
 
-/** The library's order. */
-enum class LibrarySort {
-    /** Last opened first, then last added: the order the database gives. */
-    RECENT,
+/** The library's order (alias for [app.honmani.reader.data.library.LibrarySort]). */
+typealias LibrarySort = app.honmani.reader.data.library.LibrarySort
 
-    /** Closest to a little above the reader's skill first, as "Books that fit you" in Progress. */
-    BEST_FIT,
-    EASIEST,
-    HARDEST,
-    TITLE,
-    ;
-
-    /**
-     * [books] in this order; by difficulty, books without one come last, in their recent order.
-     * Without a [skill] yet, [BEST_FIT] is [EASIEST].
-     */
-    fun apply(books: List<LibraryBook>, skill: Int? = null, difficulty: (LibraryBook) -> Int?): List<LibraryBook> = when (this) {
-        RECENT -> books
-        BEST_FIT -> if (skill == null) {
-            EASIEST.apply(books, null, difficulty)
-        } else {
-            books.sortedWith(compareBy(nullsLast()) { book -> difficulty(book)?.let { abs(it - (skill + Skill.STRETCH)) } })
-        }
-        EASIEST -> books.sortedWith(compareBy(nullsLast()) { difficulty(it) })
-        HARDEST -> books.sortedWith(compareBy(nullsLast(reverseOrder())) { difficulty(it) })
-        TITLE -> books.sortedBy { it.title }
+/**
+ * [books] in this order; by difficulty, books without one come last, in their recent order.
+ * Without a [skill] yet, [LibrarySort.BEST_FIT] is [LibrarySort.EASIEST].
+ */
+fun LibrarySort.apply(books: List<LibraryBook>, skill: Int? = null, difficulty: (LibraryBook) -> Int?): List<LibraryBook> = when (this) {
+    LibrarySort.RECENT -> books
+    LibrarySort.BEST_FIT -> if (skill == null) {
+        LibrarySort.EASIEST.apply(books, null, difficulty)
+    } else {
+        books.sortedWith(compareBy(nullsLast()) { book -> difficulty(book)?.let { abs(it - (skill + Skill.STRETCH)) } })
     }
-
-    companion object {
-        fun fromName(name: String?): LibrarySort = entries.firstOrNull { it.name == name } ?: RECENT
-    }
+    LibrarySort.EASIEST -> books.sortedWith(compareBy(nullsLast()) { difficulty(it) })
+    LibrarySort.HARDEST -> books.sortedWith(compareBy(nullsLast(reverseOrder())) { difficulty(it) })
+    LibrarySort.TITLE -> books.sortedBy { it.title }
 }
 
 /**

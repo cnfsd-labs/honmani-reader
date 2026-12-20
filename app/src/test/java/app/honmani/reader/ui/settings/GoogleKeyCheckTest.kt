@@ -8,6 +8,7 @@ import app.honmani.reader.anki.CloudVoiceInfo
 import app.honmani.reader.anki.VoiceException
 import app.honmani.reader.anki.VoiceProblem
 import app.honmani.reader.data.opds.CredentialCipher
+import app.honmani.reader.platform.AndroidKeyValueStore
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -26,13 +27,13 @@ class GoogleKeyCheckTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val device = context.getSharedPreferences("key-check-device", Context.MODE_PRIVATE)
     private val settings = AnkiSettings(
-        context.getSharedPreferences("key-check-choices", Context.MODE_PRIVATE),
+        AndroidKeyValueStore(context.getSharedPreferences("key-check-choices", Context.MODE_PRIVATE)),
         object : CredentialCipher {
             override fun encrypt(plain: String) = "enc:$plain"
 
             override fun decrypt(encrypted: String) = encrypted.removePrefix("enc:")
         },
-        device,
+        AndroidKeyValueStore(device),
     )
 
     @Test

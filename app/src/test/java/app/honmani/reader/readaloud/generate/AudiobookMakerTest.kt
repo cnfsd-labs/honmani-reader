@@ -8,6 +8,7 @@ import app.honmani.reader.data.opds.HeaderServer
 import app.honmani.reader.data.opds.respond
 import app.honmani.reader.readaloud.AudiobookLoad
 import app.honmani.reader.readaloud.AudiobookLoader
+import app.honmani.reader.platform.AndroidKeyValueStore
 import app.honmani.reader.readaloud.AudiobookStore
 import app.honmani.reader.readaloud.CueSpan
 import java.io.File
@@ -94,7 +95,9 @@ class AudiobookMakerTest {
     private val voice get() = GoogleSentenceVoice("key", "ja-JP-Chirp3-HD-Aoede", "http://127.0.0.1:${server.port}")
 
     private fun newStore(name: String) = AudiobookStore(
-        ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("maker-test-$name", Context.MODE_PRIVATE),
+        AndroidKeyValueStore(
+            ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("maker-test-$name", Context.MODE_PRIVATE),
+        ),
         File(folder.root, "audiobook-$name"),
     )
 

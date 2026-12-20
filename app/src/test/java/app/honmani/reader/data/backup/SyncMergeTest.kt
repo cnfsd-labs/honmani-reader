@@ -3,6 +3,7 @@ package app.honmani.reader.data.backup
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import app.honmani.reader.platform.AndroidKeyValueStore
 import app.honmani.reader.data.HonmaniDatabase
 import app.honmani.reader.data.library.BookEntity
 import app.honmani.reader.data.library.BookFormat
@@ -65,19 +66,19 @@ class SyncMergeTest {
         val db: HonmaniDatabase = Room.inMemoryDatabaseBuilder(context, HonmaniDatabase::class.java).allowMainThreadQueries().build()
         val settings = context.getSharedPreferences("merge-$id-settings", Context.MODE_PRIVATE).also { it.edit().clear().commit() }
         private val device = context.getSharedPreferences("merge-$id-device", Context.MODE_PRIVATE).also { it.edit().clear().commit() }
-        private val milestones = MilestoneStore(context.getSharedPreferences("merge-$id-milestones", Context.MODE_PRIVATE).also { it.edit().clear().commit() })
+        private val milestones = MilestoneStore(AndroidKeyValueStore(context.getSharedPreferences("merge-$id-milestones", Context.MODE_PRIVATE).also { it.edit().clear().commit() }))
         private val stretches = ReadStretchStore(dir.resolve("stretches.txt"))
         private val progress = WordProgressStore(dir.resolve("progress.json"))
         val restored = RestoredBooks(dir.resolve("restored.json"))
         val restoring = Mutex()
-        val backup = Backup(db, settings, milestones, stretches, progress, restored, { emptyMap() }, { id }, { clock }, restoring)
+        val backup = Backup(db, AndroidKeyValueStore(settings), milestones, stretches, progress, restored, { emptyMap() }, { id }, { clock }, restoring)
         private val merger = SyncMerge(db, milestones, stretches, progress, restored, now = { clock }, restoring = restoring) { id }
-        private val syncSettings = SyncSettings(settings, device) { clock }
+        private val syncSettings = SyncSettings(AndroidKeyValueStore(settings), AndroidKeyValueStore(device)) { clock }
         val address = "$folderName/${SyncFolder.fileName(id)}"
         var merges = 0
         var failMerge = false
         val sync = SyncFolder(
-            device = device,
+            device = AndroidKeyValueStore(device),
             target = folder,
             installationId = { id },
             deviceName = "Phone $id",

@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import app.honmani.reader.data.HonmaniDatabase
 import app.honmani.reader.data.opds.CredentialCipher
+import app.honmani.reader.platform.AndroidKeyValueStore
 import app.honmani.reader.data.words.LookedUpWord
 import app.honmani.reader.data.words.WordRepository
 import java.io.File
@@ -37,7 +38,7 @@ class AnkiSyncTest {
 
             override fun decrypt(encrypted: String) = encrypted
         }
-        settings = AnkiSettings(context.getSharedPreferences("anki-sync-test", Context.MODE_PRIVATE), cipher)
+        settings = AnkiSettings(AndroidKeyValueStore(context.getSharedPreferences("anki-sync-test", Context.MODE_PRIVATE)), cipher)
         sync = AnkiSync(anki, settings, words)
     }
 
@@ -327,6 +328,8 @@ class AnkiSyncTest {
         override fun addNote(noteType: Long, deck: Long, fields: List<String>, tags: Set<String>) = addNote(noteType, fields)
 
         override fun addSound(file: File, preferredName: String): String? = null
+
+        override fun addImage(file: File, preferredName: String): String? = null
 
         override fun existingNotes(ids: Collection<Long>): Set<Long> {
             failure?.let { throw it }

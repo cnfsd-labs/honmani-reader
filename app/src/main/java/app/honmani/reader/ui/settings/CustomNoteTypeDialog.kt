@@ -185,4 +185,5 @@ private fun CardSource.label(): Int = when (this) {
     CardSource.SENTENCE_AUDIO -> R.string.custom_source_sentence_audio
     CardSource.PITCH -> R.string.custom_source_pitch
     CardSource.FREQUENCY -> R.string.custom_source_frequency
+    CardSource.PICTURE -> R.string.custom_source_picture
 }

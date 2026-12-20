@@ -5,6 +5,7 @@ import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import app.honmani.reader.data.backup.FolderFile
 import app.honmani.reader.data.backup.FolderTarget
+import app.honmani.reader.platform.AndroidKeyValueStore
 import app.honmani.reader.data.library.FakeDocumentTree.Companion.file
 import app.honmani.reader.data.library.FakeDocumentTree.Companion.folder
 import java.io.File
@@ -186,7 +187,7 @@ class WatchedFolderTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val preferences = context.getSharedPreferences("watched-test", Context.MODE_PRIVATE)
         preferences.edit().clear().commit()
-        return WatchedFolder(preferences, seenFile, target, permitted)
+        return WatchedFolder(AndroidKeyValueStore(preferences), seenFile, target, permitted)
     }
 
     private val tree1 = "content://com.android.externalstorage.documents/tree/primary%3ADocuments%2FBooks"

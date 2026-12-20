@@ -649,7 +649,7 @@ class LibraryViewModel(
                 val settledBefore = System.currentTimeMillis() - WatchedFolderScan.SETTLE_MILLIS
                 WatchedFolderScan.find(documents, watched.seen, removedHashes, settledBefore) { entry ->
                     try {
-                        openFile(documents.uriOf(entry.id))?.input?.use(WatchedFolderScan::sha256)
+                        openFile(Uri.parse(documents.handleOf(entry.id)))?.input?.use(WatchedFolderScan::sha256)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (_: Exception) {
@@ -674,7 +674,7 @@ class LibraryViewModel(
                         // Removed while this scan was hashing: it stays away.
                         removedMeanwhile = scan.hashes[file.id] in dao.removedSourceIds(BookSource.FOLDER)
                         if (removedMeanwhile) return@withLock null
-                        val picked = withContext(Dispatchers.IO) { openFile(documents.uriOf(file.id)) }
+                        val picked = withContext(Dispatchers.IO) { openFile(Uri.parse(documents.handleOf(file.id))) }
                         picked?.let { addQuietly(it, BookSource.FOLDER) }
                     }
                     if (removedMeanwhile) {
@@ -731,7 +731,7 @@ class LibraryViewModel(
                 for ((index, file) in scan.files.withIndex()) {
                     batch.value = BatchProgress(exporting = false, done = index, total = scan.files.size, current = file.name)
                     val result = addMutex.withLock {
-                        val picked = withContext(Dispatchers.IO) { openFile(documents.uriOf(file.id)) }
+                        val picked = withContext(Dispatchers.IO) { openFile(Uri.parse(documents.handleOf(file.id))) }
                         picked?.let { addQuietly(it) }
                     }
                     when (result) {
@@ -757,7 +757,7 @@ class LibraryViewModel(
     fun exportLibrary(tree: Uri) {
         if (batchJob?.isActive == true) return
         // Its result waits in the exporter (see init), so it is shown even if this screen is gone by then.
-        exporter?.start(tree, announce = true)
+        exporter?.start(tree.toString(), announce = true)
     }
 
     /**

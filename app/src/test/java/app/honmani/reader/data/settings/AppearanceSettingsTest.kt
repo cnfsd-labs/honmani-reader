@@ -2,6 +2,7 @@ package app.honmani.reader.data.settings
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import app.honmani.reader.platform.AndroidKeyValueStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Test
@@ -10,11 +11,15 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class AppearanceSettingsTest {
-    private fun preferences() = ApplicationProvider.getApplicationContext<Context>()
-        .getSharedPreferences("settings-test", Context.MODE_PRIVATE)
+    private fun preferences() = AndroidKeyValueStore(
+        ApplicationProvider.getApplicationContext<Context>()
+            .getSharedPreferences("settings-test", Context.MODE_PRIVATE),
+    )
 
-    private fun device() = ApplicationProvider.getApplicationContext<Context>()
-        .getSharedPreferences("device-test", Context.MODE_PRIVATE)
+    private fun device() = AndroidKeyValueStore(
+        ApplicationProvider.getApplicationContext<Context>()
+            .getSharedPreferences("device-test", Context.MODE_PRIVATE),
+    )
 
     @Test
     fun randomAccentIsOffByDefault_andChangesNothing() {
@@ -78,7 +83,7 @@ class AppearanceSettingsTest {
 
     @Test
     fun unknownStoredAccentFallsBackToDefault() {
-        preferences().edit().putString("accent", "MAGENTA").commit()
+        preferences().edit { putString("accent", "MAGENTA") }
 
         assertEquals(Accent.DEFAULT, AppearanceSettings(preferences(), device()).accent.value)
     }
@@ -125,7 +130,7 @@ class AppearanceSettingsTest {
         settings.setShowPitch(false)
 
         assertEquals(false, AppearanceSettings(preferences(), device()).showPitch.value)
-        preferences().edit().putBoolean(AppearanceSettings.KEY_SHOW_PITCH, true).apply()
+        preferences().edit { putBoolean(AppearanceSettings.KEY_SHOW_PITCH, true) }
         settings.reload()
         assertEquals(true, settings.showPitch.value)
     }
@@ -138,7 +143,7 @@ class AppearanceSettingsTest {
         settings.setShowBookCount(false)
 
         assertEquals(false, AppearanceSettings(preferences(), device()).showBookCount.value)
-        preferences().edit().putBoolean(AppearanceSettings.KEY_SHOW_BOOK_COUNT, true).apply()
+        preferences().edit { putBoolean(AppearanceSettings.KEY_SHOW_BOOK_COUNT, true) }
         settings.reload()
         assertEquals(true, settings.showBookCount.value)
     }
@@ -151,7 +156,7 @@ class AppearanceSettingsTest {
         settings.setLookupTextPercent(130)
 
         assertEquals(130, AppearanceSettings(preferences(), device()).lookupTextPercent.value)
-        preferences().edit().putInt(AppearanceSettings.KEY_LOOKUP_TEXT_PERCENT, 90).apply()
+        preferences().edit { putInt(AppearanceSettings.KEY_LOOKUP_TEXT_PERCENT, 90) }
         settings.reload()
         assertEquals(90, settings.lookupTextPercent.value)
     }
@@ -162,7 +167,7 @@ class AppearanceSettingsTest {
         assertEquals(150, AppearanceSettings.snapLookupTextPercent(400))
         assertEquals(105, AppearanceSettings.snapLookupTextPercent(104))
         assertEquals(100, AppearanceSettings.snapLookupTextPercent(102))
-        preferences().edit().putInt(AppearanceSettings.KEY_LOOKUP_TEXT_PERCENT, 999).apply()
+        preferences().edit { putInt(AppearanceSettings.KEY_LOOKUP_TEXT_PERCENT, 999) }
         assertEquals(150, AppearanceSettings(preferences(), device()).lookupTextPercent.value)
     }
 
@@ -183,7 +188,7 @@ class AppearanceSettingsTest {
         settings.setLookupAnimation(false)
 
         assertEquals(false, AppearanceSettings(preferences(), device()).lookupAnimation.value)
-        preferences().edit().putBoolean(AppearanceSettings.KEY_LOOKUP_ANIMATION, true).apply()
+        preferences().edit { putBoolean(AppearanceSettings.KEY_LOOKUP_ANIMATION, true) }
         settings.reload()
         assertEquals(true, settings.lookupAnimation.value)
     }
@@ -199,9 +204,9 @@ class AppearanceSettingsTest {
 
     @Test
     fun aDamagedHueFallsBackToTheDefault() {
-        preferences().edit().putFloat(AppearanceSettings.KEY_CUSTOM_HUE, Float.NaN).commit()
+        preferences().edit { putFloat(AppearanceSettings.KEY_CUSTOM_HUE, Float.NaN) }
         assertEquals(AppearanceSettings.DEFAULT_CUSTOM_HUE, AppearanceSettings(preferences(), device()).customHue.value)
-        preferences().edit().putFloat(AppearanceSettings.KEY_CUSTOM_HUE, 9000f).commit()
+        preferences().edit { putFloat(AppearanceSettings.KEY_CUSTOM_HUE, 9000f) }
         assertEquals(AppearanceSettings.DEFAULT_CUSTOM_HUE, AppearanceSettings(preferences(), device()).customHue.value)
     }
 }

@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.material3.SnackbarHostState
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import app.honmani.reader.platform.AndroidKeyValueStore
 import app.honmani.reader.data.HonmaniDatabase
 import app.honmani.reader.data.library.BookEntity
 import app.honmani.reader.data.library.BookFormat
@@ -69,9 +70,9 @@ class ProgressSyncTest {
             BookEntity(contentHash = "h", title = "猫", format = BookFormat.EPUB, fileName = "h.epub", addedAt = 0, ttuId = 5),
         )
         book = database.bookDao().find(id)!!
-        settings = KoSyncSettings(context.getSharedPreferences("sync-test", Context.MODE_PRIVATE), PlainCipher)
+        settings = KoSyncSettings(AndroidKeyValueStore(context.getSharedPreferences("sync-test", Context.MODE_PRIVATE)), PlainCipher)
         settings.signIn(KoSyncAccount(server.url, "reader", KoSyncAccount.userKey("secret")))
-        status = KoSyncStatus(context.getSharedPreferences("sync-status-test", Context.MODE_PRIVATE)) { clock }
+        status = KoSyncStatus(AndroidKeyValueStore(context.getSharedPreferences("sync-status-test", Context.MODE_PRIVATE))) { clock }
         unsentFile = File(folder.root, "sync-unsent.json")
         sync = newSync(books)
     }
@@ -550,11 +551,12 @@ class ProgressSyncTest {
     fun aPasswordLoginIsKeptAndForgotten() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val preferences = context.getSharedPreferences("sync-password-test", Context.MODE_PRIVATE)
+        val store = AndroidKeyValueStore(preferences)
         val cwa = KoSyncAccount("http://nas:8083/kosync", "reader", KoSyncAccount.userKey("secret"), password = "secret")
-        KoSyncSettings(preferences, PlainCipher).signIn(cwa)
-        assertEquals(cwa, KoSyncSettings(preferences, PlainCipher).account.value)
+        KoSyncSettings(store, PlainCipher).signIn(cwa)
+        assertEquals(cwa, KoSyncSettings(store, PlainCipher).account.value)
 
-        KoSyncSettings(preferences, PlainCipher).signOut()
+        KoSyncSettings(store, PlainCipher).signOut()
         assertEquals(emptyMap<String, Any?>(), preferences.all.filterKeys { it != "kosync_device_id" })
     }
 
@@ -572,7 +574,7 @@ class ProgressSyncTest {
             override fun decrypt(encrypted: String): String? = null
         }
         val context = ApplicationProvider.getApplicationContext<Context>()
-        settings = KoSyncSettings(context.getSharedPreferences("sync-test", Context.MODE_PRIVATE), unreadable)
+        settings = KoSyncSettings(AndroidKeyValueStore(context.getSharedPreferences("sync-test", Context.MODE_PRIVATE)), unreadable)
         assertNull(settings.account.value)
         assertEquals(server.url to "reader", settings.signedInAs.value)
         val restarted = newSync()
@@ -595,7 +597,7 @@ class ProgressSyncTest {
 
             override fun decrypt(encrypted: String): String? = null
         }
-        val brokenSettings = KoSyncSettings(preferences, broken)
+        val brokenSettings = KoSyncSettings(AndroidKeyValueStore(preferences), broken)
         val error = try {
             brokenSettings.signIn(KoSyncAccount(server.url, "reader", KoSyncAccount.userKey("secret")))
             null

@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import app.honmani.reader.data.library.DocumentTree
 import app.honmani.reader.data.library.FakeDocumentTree
+import app.honmani.reader.platform.AndroidKeyValueStore
 import app.honmani.reader.readaloud.generate.AudiobookMaker
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -33,7 +34,9 @@ class AudiobookExporterTest {
 
     private val store by lazy {
         AudiobookStore(
-            ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("exporter-test", Context.MODE_PRIVATE),
+            AndroidKeyValueStore(
+                ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("exporter-test", Context.MODE_PRIVATE),
+            ),
             File(folder.root, "audiobook"),
         )
     }
@@ -156,7 +159,7 @@ class AudiobookExporterTest {
         pairImported()
         failWriteAfter = 70_000
         assertEquals(AudiobookExportResult.Failed, export())
-        assertEquals(documents.created.keys.map { Uri.parse(it) }, documents.deleted)
+        assertEquals(documents.created.keys.toList(), documents.deleted)
         assertEquals(1, documents.deleted.size)
     }
 
@@ -173,7 +176,7 @@ class AudiobookExporterTest {
     fun theAudioIsDeletedAgainWhenTheSubtitleFileCannotBeMade() {
         pairImported()
         val failing = object : DocumentTree by documents {
-            override fun createFile(folderId: String, mimeType: String, name: String): Uri? =
+            override fun createFile(folderId: String, mimeType: String, name: String): String? =
                 if (name.endsWith(".srt")) null else documents.createFile(folderId, mimeType, name)
         }
         openedTree = failing

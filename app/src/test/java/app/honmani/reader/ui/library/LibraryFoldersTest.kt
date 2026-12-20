@@ -13,6 +13,7 @@ import app.honmani.reader.data.library.BookImporter
 import app.honmani.reader.data.library.FolderResult
 import app.honmani.reader.data.library.Folders
 import app.honmani.reader.data.settings.LibraryFolderView
+import app.honmani.reader.platform.AndroidKeyValueStore
 import app.honmani.reader.ui.reader.TtuLibrary
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -281,8 +282,10 @@ class LibraryFoldersTest {
     )
 
     private fun folderView() = LibraryFolderView(
-        ApplicationProvider.getApplicationContext<android.content.Context>()
-            .getSharedPreferences("folder-view-test", android.content.Context.MODE_PRIVATE),
+        AndroidKeyValueStore(
+            ApplicationProvider.getApplicationContext<android.content.Context>()
+                .getSharedPreferences("folder-view-test", android.content.Context.MODE_PRIVATE),
+        ),
     )
 
     @Test

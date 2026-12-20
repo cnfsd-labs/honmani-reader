@@ -48,12 +48,13 @@ class CardMappingTest {
                 "Sentence" to CardSource.SENTENCE_MARKED,
                 "SentenceFurigana" to CardSource.SENTENCE_PLAIN,
                 "SentenceAudio" to CardSource.SENTENCE_AUDIO,
+                "Picture" to CardSource.PICTURE,
                 "Frequency" to CardSource.FREQUENCY,
                 "MiscInfo" to CardSource.BOOK,
             ),
             guess.mapping.sources,
         )
-        // The pitch position, the hint and the picture fields stay empty.
+        // The pitch position and the hint fields stay empty.
         assertNull(guess.mapping.sources["PitchPosition"])
         assertNull(guess.mapping.sources["Glossary"])
     }
@@ -81,7 +82,7 @@ class CardMappingTest {
         assertEquals(CardSource.SENTENCE_PLAIN, guess.mapping.sources["SentenceReading"])
         assertEquals(CardSource.SENTENCE_AUDIO, guess.mapping.sources["SentenceAudio"])
         assertEquals(CardSource.MEANING, guess.mapping.sources["PrimaryDefinition"])
-        assertNull(guess.mapping.sources["Picture"])
+        assertEquals(CardSource.PICTURE, guess.mapping.sources["Picture"])
         assertNull(guess.mapping.sources["Key"])
     }
 
@@ -110,8 +111,8 @@ class CardMappingTest {
 
     @Test
     fun everySourceRendersTheTextOfHonmanisOwnFields() {
-        val rendered = CardSource.renderAll(content, wordAudio = "[sound:w.mp3]", sentenceAudio = "[sound:s.mp3]")
-        val honmani = AnkiCard.FIELDS.zip(AnkiCard.fields(content, "[sound:w.mp3]", "[sound:s.mp3]")).toMap()
+        val rendered = CardSource.renderAll(content, wordAudio = "[sound:w.mp3]", sentenceAudio = "[sound:s.mp3]", picture = "<img src=\"p.png\">")
+        val honmani = AnkiCard.FIELDS.zip(AnkiCard.fields(content, "[sound:w.mp3]", "[sound:s.mp3]", "<img src=\"p.png\">")).toMap()
 
         assertEquals(CardSource.entries.toSet(), rendered.keys)
         assertEquals("取り扱う", CardSource.WORD.render(content))
@@ -126,6 +127,7 @@ class CardMappingTest {
         assertEquals("[sound:s.mp3]", rendered[CardSource.SENTENCE_AUDIO])
         assertEquals(honmani["Pitch"], rendered[CardSource.PITCH])
         assertEquals("Jiten #5000", rendered[CardSource.FREQUENCY])
+        assertEquals("<img src=\"p.png\">", rendered[CardSource.PICTURE])
     }
 
     @Test

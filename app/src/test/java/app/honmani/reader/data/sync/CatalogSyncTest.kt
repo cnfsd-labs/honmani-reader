@@ -3,6 +3,7 @@ package app.honmani.reader.data.sync
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import app.honmani.reader.data.opds.CredentialCipher
+import app.honmani.reader.platform.AndroidKeyValueStore
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -18,7 +19,7 @@ import org.robolectric.RobolectricTestRunner
 class CatalogSyncTest {
     private val server = FakeKoSyncServer(cwa = true)
     private val settings = KoSyncSettings(
-        ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("catalog-sync", Context.MODE_PRIVATE),
+        AndroidKeyValueStore(ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("catalog-sync", Context.MODE_PRIVATE)),
         object : CredentialCipher {
             override fun encrypt(plain: String) = plain
 

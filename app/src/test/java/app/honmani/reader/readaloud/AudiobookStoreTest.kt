@@ -2,6 +2,7 @@ package app.honmani.reader.readaloud
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import app.honmani.reader.platform.AndroidKeyValueStore
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -19,8 +20,10 @@ class AudiobookStoreTest {
     @get:Rule
     val folder = TemporaryFolder()
 
-    private fun preferences() = ApplicationProvider.getApplicationContext<Context>()
-        .getSharedPreferences("audiobook-store-test", Context.MODE_PRIVATE)
+    private fun preferences() = AndroidKeyValueStore(
+        ApplicationProvider.getApplicationContext<Context>()
+            .getSharedPreferences("audiobook-store-test", Context.MODE_PRIVATE),
+    )
 
     private fun store() = AudiobookStore(preferences(), File(folder.root, "audiobook"))
 

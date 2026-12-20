@@ -2,6 +2,7 @@ package app.honmani.reader.data.sync
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import app.honmani.reader.platform.AndroidKeyValueStore
 import java.io.IOException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -11,8 +12,10 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class KoSyncStatusTest {
-    private val preferences = ApplicationProvider.getApplicationContext<Context>()
-        .getSharedPreferences("status-test", Context.MODE_PRIVATE)
+    private val preferences = AndroidKeyValueStore(
+        ApplicationProvider.getApplicationContext<Context>()
+            .getSharedPreferences("status-test", Context.MODE_PRIVATE),
+    )
     private var clock = 1_000L
     private val status = KoSyncStatus(preferences) { clock }
 

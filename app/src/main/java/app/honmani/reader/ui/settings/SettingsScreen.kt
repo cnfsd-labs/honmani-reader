@@ -519,9 +519,10 @@ private fun AccentPicker(
             maxItemsInEachRow = SWATCHES_PER_ROW,
         ) {
             for (accent in Accent.entries) {
+                val accentColor = accent.color
                 val swatch = when {
                     accent == Accent.CUSTOM -> Color(customAccentColor(customHue))
-                    accent.color != null -> Color(accent.color)
+                    accentColor != null -> Color(accentColor)
                     Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
                         if (dark) dynamicDarkColorScheme(context).primary else dynamicLightColorScheme(context).primary
                     else -> continue

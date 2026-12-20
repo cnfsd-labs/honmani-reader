@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import androidx.test.core.app.ApplicationProvider
 import app.honmani.reader.data.opds.CredentialCipher
 import app.honmani.reader.data.opds.CredentialException
+import app.honmani.reader.platform.AndroidKeyValueStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -17,6 +18,8 @@ class AnkiSettingsTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val choices = context.getSharedPreferences("anki-choices", Context.MODE_PRIVATE)
     private val device = context.getSharedPreferences("anki-device", Context.MODE_PRIVATE)
+    private val choicesStore = AndroidKeyValueStore(choices)
+    private val deviceStore = AndroidKeyValueStore(device)
     private val plainCipher = object : CredentialCipher {
         override fun encrypt(plain: String) = plain
 
@@ -25,7 +28,7 @@ class AnkiSettingsTest {
 
     @Test
     fun theKeyAndAnkiDroidsIdsStayOnThisPhone_theChoicesAreBackedUp() {
-        val settings = AnkiSettings(choices, plainCipher, device)
+        val settings = AnkiSettings(choicesStore, plainCipher, deviceStore)
 
         settings.setDeck("Japanese")
         settings.setAudio(CardAudio.GOOGLE)
@@ -41,7 +44,7 @@ class AnkiSettingsTest {
 
     @Test
     fun theOwnNoteType_isKeptByName_withItsMappings_andItsIdStaysOnThisPhone() {
-        val settings = AnkiSettings(choices, plainCipher, device)
+        val settings = AnkiSettings(choicesStore, plainCipher, deviceStore)
         val lapis = FieldMapping(mapOf("Expression" to CardSource.WORD))
         val other = FieldMapping(mapOf("Front" to CardSource.WORD, "Back" to CardSource.MEANING))
 
@@ -53,7 +56,7 @@ class AnkiSettingsTest {
         assertEquals(setOf("anki_card_style", "anki_custom_note_type_name", "anki_field_mappings"), choices.all.keys)
         assertEquals(setOf("anki_custom_note_type"), device.all.keys)
 
-        val reopened = AnkiSettings(choices, plainCipher, device)
+        val reopened = AnkiSettings(choicesStore, plainCipher, deviceStore)
         assertEquals(CardStyle.CUSTOM, reopened.cardStyle.value)
         assertEquals("Lapis \"日本語\"", reopened.customNoteTypeName.value)
         assertEquals(lapis, reopened.fieldMapping("Lapis \"日本語\""))
@@ -64,12 +67,12 @@ class AnkiSettingsTest {
 
     @Test
     fun sentenceEnds_keepTheDefaultUntilChanged_andGoBackToItWhenBlank() {
-        val settings = AnkiSettings(choices, plainCipher, device)
+        val settings = AnkiSettings(choicesStore, plainCipher, deviceStore)
         assertEquals("。！？!?…", settings.sentenceEnds.value)
 
         settings.setSentenceEnds("。 。♪")
         assertEquals("。♪", settings.sentenceEnds.value)
-        assertEquals("。♪", AnkiSettings(choices, plainCipher, device).sentenceEnds.value)
+        assertEquals("。♪", AnkiSettings(choicesStore, plainCipher, deviceStore).sentenceEnds.value)
 
         settings.setSentenceEnds("  ")
         assertEquals("。！？!?…", settings.sentenceEnds.value)
@@ -82,7 +85,7 @@ class AnkiSettingsTest {
 
             override fun decrypt(encrypted: String) = encrypted
         }
-        val settings = AnkiSettings(choices, failing, device)
+        val settings = AnkiSettings(choicesStore, failing, deviceStore)
 
         assertFalse(settings.setGoogleKey("key"))
         assertFalse(settings.hasGoogleKey.value)
@@ -90,34 +93,34 @@ class AnkiSettingsTest {
 
     @Test
     fun aKeyThePhoneCanNoLongerDecryptIsDropped_soSettingsAsksForItAgain() {
-        AnkiSettings(choices, plainCipher, device).setGoogleKey("key")
+        AnkiSettings(choicesStore, plainCipher, deviceStore).setGoogleKey("key")
         val lost = object : CredentialCipher {
             override fun encrypt(plain: String) = plain
 
             override fun decrypt(encrypted: String): String? = null
         }
-        val settings = AnkiSettings(choices, lost, device)
+        val settings = AnkiSettings(choicesStore, lost, deviceStore)
         assertTrue(settings.hasGoogleKey.value)
 
         assertEquals(null, settings.googleKey())
 
         assertFalse(settings.hasGoogleKey.value)
-        assertFalse(AnkiSettings(choices, plainCipher, device).hasGoogleKey.value)
+        assertFalse(AnkiSettings(choicesStore, plainCipher, deviceStore).hasGoogleKey.value)
     }
 
     @Test
     fun aRestoredBackupHasTheChoicesButNoKey() {
-        AnkiSettings(choices, plainCipher, device).apply {
+        AnkiSettings(choicesStore, plainCipher, deviceStore).apply {
             setDeck("Japanese")
             setGoogleKey("key")
         }
         val newPhone = context.getSharedPreferences("anki-new-phone", Context.MODE_PRIVATE)
 
-        val restored = AnkiSettings(choices.copy(), plainCipher, newPhone)
+        val restored = AnkiSettings(AndroidKeyValueStore(choices.copy()), plainCipher, AndroidKeyValueStore(newPhone))
 
         assertEquals("Japanese", restored.deck.value)
         assertFalse(restored.hasGoogleKey.value)
-        assertTrue(AnkiSettings(choices, plainCipher, device).hasGoogleKey.value)
+        assertTrue(AnkiSettings(choicesStore, plainCipher, deviceStore).hasGoogleKey.value)
     }
 
     private fun SharedPreferences.copy(): SharedPreferences =
@@ -134,10 +137,10 @@ class AnkiSettingsTest {
         assertFalse(AnkiSettings.isEnabled(false, installed = true))
         assertTrue(AnkiSettings.isEnabled(true, installed = false))
 
-        val settings = AnkiSettings(choices, plainCipher, device)
+        val settings = AnkiSettings(choicesStore, plainCipher, deviceStore)
         assertEquals(null, settings.enabledChoice.value)
         settings.setEnabled(false)
-        assertEquals(false, AnkiSettings(choices, plainCipher, device).enabledChoice.value)
+        assertEquals(false, AnkiSettings(choicesStore, plainCipher, deviceStore).enabledChoice.value)
         // The choice is backed up with the other settings, not kept on this phone only.
         assertEquals(setOf("anki_enabled"), choices.all.keys)
         assertTrue(device.all.isEmpty())

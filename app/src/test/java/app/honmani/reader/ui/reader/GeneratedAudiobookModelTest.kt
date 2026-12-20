@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.honmani.reader.anki.CloudVoiceInfo
 import app.honmani.reader.anki.VoiceException
 import app.honmani.reader.anki.VoiceProblem
+import app.honmani.reader.platform.AndroidKeyValueStore
 import app.honmani.reader.readaloud.AudiobookStore
 import app.honmani.reader.readaloud.CueSpan
 import app.honmani.reader.readaloud.generate.AudiobookMaker
@@ -46,7 +47,9 @@ class GeneratedAudiobookModelTest {
 
     private val maker by lazy {
         val store = AudiobookStore(
-            ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("model-test", Context.MODE_PRIVATE),
+            AndroidKeyValueStore(
+                ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("model-test", Context.MODE_PRIVATE),
+            ),
             File(folder.root, "audiobook"),
         )
         AudiobookMaker(File(folder.root, "generated"), store, Dispatchers.Unconfined, { }, { })

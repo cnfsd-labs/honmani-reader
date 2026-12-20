@@ -5,8 +5,6 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
-    alias(libs.plugins.ksp)
-    alias(libs.plugins.room)
 }
 
 android {
@@ -118,10 +116,6 @@ kotlin {
     }
 }
 
-room {
-    schemaDirectory("$projectDir/schemas")
-}
-
 // ッツ Ebook Reader's web build (BuildTtuTask in buildSrc) runs in :shared, which also feeds the
 // desktop app; this copy keeps its output at build/generated/ttu, where the browser tests
 // (web-tests, TTU_DIR) and CI's `:app:buildTtu` step expect it.
@@ -178,7 +172,6 @@ dependencies {
 
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
-    ksp(libs.androidx.room.compiler)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

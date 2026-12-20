@@ -2,6 +2,7 @@ package app.honmani.reader.data.settings
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import app.honmani.reader.platform.AndroidKeyValueStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -11,8 +12,10 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class ReadAloudSettingsTest {
-    private fun preferences() = ApplicationProvider.getApplicationContext<Context>()
-        .getSharedPreferences("settings-test", Context.MODE_PRIVATE)
+    private fun preferences() = AndroidKeyValueStore(
+        ApplicationProvider.getApplicationContext<Context>()
+            .getSharedPreferences("settings-test", Context.MODE_PRIVATE),
+    )
 
     @Test
     fun halfSpeedIsTheSlowestAndTheSpeedsCycleFromTheFastestBackToIt() {
@@ -33,7 +36,7 @@ class ReadAloudSettingsTest {
     @Test
     fun reloadReadsKeepPlayingAgain() {
         val settings = ReadAloudSettings(preferences())
-        preferences().edit().putBoolean(ReadAloudSettings.KEY_KEEP_PLAYING, false).commit()
+        preferences().edit { putBoolean(ReadAloudSettings.KEY_KEEP_PLAYING, false) }
         settings.reload()
         assertFalse(settings.keepPlaying.value)
     }

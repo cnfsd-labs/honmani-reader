@@ -227,6 +227,8 @@ class LookupCoverageCheck {
         override suspend fun nextPriority(): Int = error("read only")
         override suspend fun delete(id: Long) = error("read only")
         override suspend fun deleteIncomplete() = error("read only")
+        override suspend fun markImporting(id: Long) = error("read only")
+        override suspend fun incompleteIds(): List<Long> = emptyList()
     }
 
     private companion object {

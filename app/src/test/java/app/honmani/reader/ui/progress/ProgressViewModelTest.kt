@@ -8,6 +8,7 @@ import app.honmani.reader.data.stats.FinishedBookEntity
 import app.honmani.reader.data.stats.MilestoneKind
 import app.honmani.reader.data.stats.MilestoneStore
 import app.honmani.reader.data.stats.ReadingDayEntity
+import app.honmani.reader.platform.AndroidKeyValueStore
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
@@ -34,7 +35,9 @@ class ProgressViewModelTest {
     private var today = LocalDate.of(2026, 10, 21)
     private val days = MutableStateFlow(listOf(ReadingDayEntity(1, today.minusDays(1).toString(), 3_600, 20_000)))
     private val store = MilestoneStore(
-        ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("progress-test", Context.MODE_PRIVATE),
+        AndroidKeyValueStore(
+            ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("progress-test", Context.MODE_PRIVATE),
+        ),
     )
 
     @Before

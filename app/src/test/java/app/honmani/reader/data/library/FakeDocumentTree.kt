@@ -1,14 +1,12 @@
 package app.honmani.reader.data.library
 
-import android.net.Uri
-
 /** A tree of folders in memory: [folders] maps a folder id to its entries. */
 class FakeDocumentTree(
     private val folders: Map<String, List<TreeEntry>>,
     override val rootId: String = "root",
 ) : DocumentTree {
     val created = mutableMapOf<String, Pair<String, ByteArray?>>()
-    val deleted = mutableListOf<Uri>()
+    val deleted = mutableListOf<String>()
     val listed = mutableListOf<String>()
     var refuseCreate = false
 
@@ -20,19 +18,19 @@ class FakeDocumentTree(
         return folders[folderId]
     }
 
-    override fun uriOf(id: String): Uri = Uri.parse("content://tree/$id")
+    override fun handleOf(id: String): String = "content://tree/$id"
 
     override fun open(id: String): java.io.InputStream? = contents[id]?.inputStream()
 
-    override fun createFile(folderId: String, mimeType: String, name: String): Uri? {
+    override fun createFile(folderId: String, mimeType: String, name: String): String? {
         if (refuseCreate) return null
-        val uri = uriOf("$folderId/$name")
-        created[uri.toString()] = mimeType to null
-        return uri
+        val handle = handleOf("$folderId/$name")
+        created[handle] = mimeType to null
+        return handle
     }
 
-    override fun delete(uri: Uri) {
-        deleted += uri
+    override fun delete(handle: String) {
+        deleted += handle
     }
 
     companion object {

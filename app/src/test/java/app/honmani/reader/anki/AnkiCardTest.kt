@@ -91,7 +91,10 @@ class AnkiCardTest {
         val fields = SentenceCard.fields(content, wordAudio = "[sound:w.mp3]", sentenceAudio = "[sound:s.mp3]")
 
         assertEquals(SentenceCard.FIELDS.size, fields.size)
-        assertEquals(listOf("Word", "Reading", "Meaning", "Sentence", "WordAudio", "SentenceAudio", "FuriganaPlain"), SentenceCard.FIELDS)
+        assertEquals(
+            listOf("Word", "Reading", "Meaning", "Sentence", "WordAudio", "SentenceAudio", "FuriganaPlain", "Picture"),
+            SentenceCard.FIELDS,
+        )
         assertEquals("取り扱う", fields[0])
         assertEquals("とりあつかう", fields[1])
         assertEquals("<ol><li>to handle; to deal with</li><li>to treat</li></ol>", fields[2])
@@ -122,13 +125,14 @@ class AnkiCardTest {
     }
 
     @Test
-    fun bothNoteTypesEndWithThePlainFurigana() {
+    fun bothNoteTypesEndWithThePlainFuriganaAndPicture() {
         for (model in listOf(AnkiCard.MODEL, SentenceCard.MODEL)) {
-            assertEquals(AnkiCard.PLAIN_FURIGANA, model.fields.last())
-            assertEquals(listOf(AnkiCard.PLAIN_FURIGANA), model.addedFields)
-            val fields = model.build(content, "", "")
+            assertEquals(listOf(AnkiCard.PLAIN_FURIGANA, AnkiCard.PICTURE), model.fields.takeLast(2))
+            assertEquals(listOf(AnkiCard.PLAIN_FURIGANA, AnkiCard.PICTURE), model.addedFields)
+            val fields = model.build(content, "", "", "<img src=\"p.png\">")
             assertEquals(model.fields.size, fields.size)
-            assertEquals("取[と]り 扱[あつか]う", fields.last())
+            assertEquals("取[と]り 扱[あつか]う", fields[model.fields.indexOf(AnkiCard.PLAIN_FURIGANA)])
+            assertEquals("<img src=\"p.png\">", fields.last())
         }
     }
 
@@ -150,10 +154,10 @@ class AnkiCardTest {
         val fields = AnkiCard.fields(corrected)
         assertEquals("とりあつかう", fields[1])
         assertEquals("<ruby>取<rt>と</rt></ruby>り<ruby>扱<rt>あつかい</rt></ruby>う", fields[2])
-        assertEquals("取[と]り 扱[あつかい]う", fields.last())
+        assertEquals("取[と]り 扱[あつかい]う", fields[AnkiCard.FIELDS.indexOf(AnkiCard.PLAIN_FURIGANA)])
         val sentence = SentenceCard.fields(corrected)
         assertEquals("とりあつかう", sentence[1])
-        assertEquals("取[と]り 扱[あつかい]う", sentence.last())
+        assertEquals("取[と]り 扱[あつかい]う", sentence[SentenceCard.FIELDS.indexOf(AnkiCard.PLAIN_FURIGANA)])
         // An override for another spelling of the word is ignored.
         val stale = AnkiCard.fields(content.copy(furigana = "取り扱い[とりあつかい]"))
         assertEquals(AnkiCard.fields(content), stale)

@@ -231,8 +231,9 @@ class AozoraIndexGrader {
             for (bank in reader.termMetaBanks) {
                 reader.forEachTermMetaChunk(bank, 20_000) { page ->
                     for (row in page) {
-                        if (row.kind != TermMetaKind.FREQUENCY || row.value == null) continue
-                        LexiconLoader.addRank(builder, LexiconFrequency(0, row.expression, row.reading, row.value, row.display))
+                        val value = row.value ?: continue
+                        if (row.kind != TermMetaKind.FREQUENCY) continue
+                        LexiconLoader.addRank(builder, LexiconFrequency(0, row.expression, row.reading, value, row.display))
                         ranks++
                     }
                 }

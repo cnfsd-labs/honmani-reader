@@ -609,6 +609,9 @@
     <string name="network_purpose_free_books_book">Free book download</string>
     <string name="network_purpose_font">Reader font download</string>
     <string name="network_purpose_examples">Example sentences download</string>
+    <string name="network_purpose_ocr_models">OCR model download</string>
+    <string name="network_purpose_manga_ocr_models">Manga OCR model download</string>
+    <string name="network_purpose_ai_explain">AI explanation</string>
     <string name="reader_menu_contents">Contents</string>
     <string name="reader_menu_hint">Swipe up or tap the bottom edge for the reader menu</string>
     <string name="reader_menu_settings">Reader settings</string>
@@ -804,6 +807,7 @@
     <string name="custom_source_sentence_audio">Sentence audio</string>
     <string name="custom_source_pitch">Pitch accent</string>
     <string name="custom_source_frequency">Frequency</string>
+    <string name="custom_source_picture">Picture</string>
     <string name="anki_custom_not_chosen">No note type of your own is chosen. Pick one in Settings → Flashcards → Anki → Card type → My own.</string>
     <string name="anki_custom_missing">The note type \"%1$s\" is not in AnkiDroid any more. Pick it again in Settings → Flashcards → Anki → Card type → My own.</string>
     <string name="anki_custom_no_word">No field of \"%1$s\" is set to take the word. Check it in Settings → Flashcards → Anki → Card type → My own.</string>

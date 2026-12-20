@@ -77,9 +77,10 @@ private fun SkillCard(skill: SkillEstimate) {
                 }
                 Text(difficultyBand(value), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(end = 12.dp))
                 val vocabulary = skill.vocabulary
-                if (vocabulary != null && skill.fluency != null) {
+                val fluency = skill.fluency
+                if (vocabulary != null && fluency != null) {
                     Text(
-                        stringResource(R.string.skill_parts, vocabulary.score, number(vocabulary.estimate.words.toLong()), skill.fluency),
+                        stringResource(R.string.skill_parts, vocabulary.score, number(vocabulary.estimate.words.toLong()), fluency),
                         style = MaterialTheme.typography.bodyLarge,
                         modifier = Modifier.padding(end = 12.dp),
                     )

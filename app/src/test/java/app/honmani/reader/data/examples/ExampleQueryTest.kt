@@ -1,6 +1,8 @@
 package app.honmani.reader.data.examples
 
-import android.database.sqlite.SQLiteDatabase
+import androidx.sqlite.SQLiteConnection
+import androidx.sqlite.execSQL
+import app.honmani.reader.platform.openSqliteConnection
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -11,11 +13,11 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class ExampleQueryTest {
-    private lateinit var db: SQLiteDatabase
+    private lateinit var db: SQLiteConnection
 
     @Before
     fun setUp() {
-        db = SQLiteDatabase.create(null)
+        db = openSqliteConnection(":memory:", readOnly = false)
         // The layout of scripts/examples/build_examples.py.
         db.execSQL("create table sentence(id integer primary key, ja text not null, en text not null)")
         db.execSQL(
