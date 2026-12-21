@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -155,6 +156,7 @@ fun SharedLookupPanel(
     request: LookupRequest,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    embedded: Boolean = false,
     resolveAiContext: (suspend () -> AiSentenceContext)? = null,
 ) {
     val container = LocalHonmaniContainer.current
@@ -270,7 +272,7 @@ fun SharedLookupPanel(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
                 )
-                if (request.onRereadBubble != null && aiConfigured && container.aiSettings.isConfigured) {
+                if (!embedded && request.onRereadBubble != null && aiConfigured && container.aiSettings.isConfigured) {
                     TextButton(
                         onClick = {
                             if (rereading) return@TextButton
@@ -291,8 +293,10 @@ fun SharedLookupPanel(
                         Text(if (rereading) "Reading…" else "Reread")
                     }
                 }
-                IconButton(onClick = onClose) {
-                    Icon(Icons.Default.Close, contentDescription = "Close")
+                if (!embedded) {
+                    IconButton(onClick = onClose) {
+                        Icon(Icons.Default.Close, contentDescription = "Close")
+                    }
                 }
             }
 
@@ -527,7 +531,17 @@ fun SharedLookupPanel(
         }
     }
 
-    if (layoutMode == LayoutMode.Expanded) {
+    if (embedded) {
+        Box(
+            modifier = if (layoutMode == LayoutMode.Expanded) {
+                modifier.fillMaxSize()
+            } else {
+                modifier.fillMaxWidth()
+            },
+        ) {
+            panelBody()
+        }
+    } else if (layoutMode == LayoutMode.Expanded) {
         val density = LocalDensity.current
         var widthDp by remember {
             mutableFloatStateOf(LookupPaneSizing.loadWidthDp(container.deviceStore).toFloat())
@@ -617,6 +631,7 @@ fun SharedLookupPanelForManga(
     request: MangaLookupRequest,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    embedded: Boolean = true,
 ) {
     val offset = remember(request.sentence, request.text) {
         request.sentence.indexOf(request.text).coerceAtLeast(0)
@@ -638,6 +653,7 @@ fun SharedLookupPanelForManga(
         request = lookupRequest,
         onClose = onClose,
         modifier = modifier,
+        embedded = embedded,
     )
 }
 

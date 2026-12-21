@@ -9,6 +9,8 @@
 package app.honmani.reader.sharedui.manga
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,11 +18,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -38,12 +40,17 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.data.manga.MangaOcrSource
@@ -53,6 +60,8 @@ import app.honmani.reader.sharedui.platform.LocalLayoutMode
 import app.honmani.reader.sharedui.platform.LocalSharedEInk
 import app.honmani.reader.sharedui.platform.LocalSharedMotionEnabled
 import app.honmani.reader.sharedui.platform.MangaLookupRequest
+import app.honmani.reader.sharedui.reader.LookupPaneSizing
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 /**
@@ -113,33 +122,7 @@ internal fun MangaBubbleSheet(
         }
     }
 
-    val shape = if (layoutMode == LayoutMode.Expanded) {
-        RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp)
-    } else {
-        RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
-    }
-
-    val containerModifier = if (layoutMode == LayoutMode.Expanded) {
-        modifier
-            .widthIn(min = 340.dp, max = 440.dp)
-            .fillMaxHeight()
-    } else {
-        modifier
-            .fillMaxWidth()
-            .heightIn(min = 240.dp, max = 480.dp)
-    }
-
-    Surface(
-        modifier = containerModifier,
-        shape = shape,
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = if (eInk) 0.dp else 4.dp,
-        shadowElevation = if (eInk) 0.dp else 8.dp,
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (eInk) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.outlineVariant,
-        ),
-    ) {
+    val sheetContent: @Composable () -> Unit = {
         Column(modifier = Modifier.fillMaxWidth()) {
             // Compact header bar with engine badge, "Re-read bubble" menu, and close button.
             Row(
@@ -246,6 +229,78 @@ internal fun MangaBubbleSheet(
             ) {
                 lookupSlot(request, onClose)
             }
+        }
+    }
+
+    if (layoutMode == LayoutMode.Expanded) {
+        val density = LocalDensity.current
+        var widthDp by remember {
+            mutableFloatStateOf(LookupPaneSizing.loadWidthDp(container.deviceStore).toFloat())
+        }
+        Surface(
+            modifier = modifier
+                .fillMaxHeight()
+                .width(widthDp.roundToInt().dp),
+            shape = RectangleShape,
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = if (eInk) 0.dp else 3.dp,
+            shadowElevation = if (eInk) 0.dp else 6.dp,
+        ) {
+            Row(modifier = Modifier.fillMaxHeight()) {
+                Box(
+                    modifier = Modifier
+                        .width(8.dp)
+                        .fillMaxHeight()
+                        .background(
+                            MaterialTheme.colorScheme.outlineVariant.copy(
+                                alpha = if (eInk) 0.9f else 0.45f,
+                            ),
+                        )
+                        .pointerInput(Unit) {
+                            detectHorizontalDragGestures(
+                                onHorizontalDrag = { change, dragAmount ->
+                                    change.consume()
+                                    val deltaDp = with(density) { dragAmount.toDp().value }
+                                    widthDp = LookupPaneSizing.clampWidthDp(widthDp - deltaDp)
+                                },
+                                onDragEnd = {
+                                    LookupPaneSizing.saveWidthDp(container.deviceStore, widthDp.roundToInt())
+                                },
+                                onDragCancel = {
+                                    LookupPaneSizing.saveWidthDp(container.deviceStore, widthDp.roundToInt())
+                                },
+                            )
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(2.dp)
+                            .height(36.dp)
+                            .clip(RoundedCornerShape(1.dp))
+                            .background(MaterialTheme.colorScheme.outline),
+                    )
+                }
+                Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                    sheetContent()
+                }
+            }
+        }
+    } else {
+        Surface(
+            modifier = modifier
+                .fillMaxWidth()
+                .heightIn(min = 240.dp, max = 480.dp),
+            shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = if (eInk) 0.dp else 4.dp,
+            shadowElevation = if (eInk) 0.dp else 8.dp,
+            border = BorderStroke(
+                width = 1.dp,
+                color = if (eInk) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.outlineVariant,
+            ),
+        ) {
+            sheetContent()
         }
     }
 }

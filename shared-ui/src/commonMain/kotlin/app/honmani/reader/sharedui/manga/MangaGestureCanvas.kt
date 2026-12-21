@@ -260,6 +260,17 @@ internal fun MangaGestureCanvas(
         controller.primaryPageIndex = rightPage.pageIndex
         controller.primaryBaseRect = pageLayouts.firstOrNull { it.page.pageIndex == rightPage.pageIndex }?.baseRect
             ?: Rect.Zero
+        if (controller.scale > MangaGestureMath.MIN_SCALE && containerSize.width > 0f && containerSize.height > 0f) {
+            val clamped = MangaGestureMath.clampOffsetForContent(
+                offset = controller.panOffset,
+                scale = controller.scale,
+                containerSize = containerSize,
+                contentBaseSize = contentBaseSize,
+            )
+            if (clamped != controller.panOffset) {
+                controller.updateTransform(controller.scale, clamped)
+            }
+        }
     }
 
     fun findHitBubble(viewportPoint: Offset): Pair<PageLayoutRect, MangaBubble>? {

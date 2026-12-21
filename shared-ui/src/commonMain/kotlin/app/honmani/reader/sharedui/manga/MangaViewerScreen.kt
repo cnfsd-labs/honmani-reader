@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -623,7 +624,7 @@ fun MangaViewerScreen(
 
     val backgroundColor = if (eInk) MaterialTheme.colorScheme.background else Color(0xFF101014)
 
-    Box(
+    Row(
         modifier = modifier
             .fillMaxSize()
             .background(backgroundColor)
@@ -682,6 +683,11 @@ fun MangaViewerScreen(
                 }
             },
     ) {
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight(),
+        ) {
         when {
             loadingChapter -> {
                 Box(
@@ -1348,26 +1354,42 @@ fun MangaViewerScreen(
             }
         }
 
-        // Bubble lookup sheet / side pane wrapping the host's lookupSlot
-        activeLookup?.let { current ->
-            val sheetAlignment = if (layoutMode == LayoutMode.Expanded) {
-                Alignment.CenterEnd
-            } else {
-                Alignment.BottomCenter
+        // Compact bubble lookup bottom sheet
+        if (layoutMode != LayoutMode.Expanded) {
+            activeLookup?.let { current ->
+                MangaBubbleSheet(
+                    request = current.request,
+                    engine = current.engine,
+                    onRequestUpdated = { updatedRequest, updatedEngine ->
+                        activeLookup = current.copy(
+                            request = updatedRequest,
+                            engine = updatedEngine,
+                        )
+                    },
+                    onClose = { activeLookup = null },
+                    lookupSlot = lookupSlot,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
             }
-            MangaBubbleSheet(
-                request = current.request,
-                engine = current.engine,
-                onRequestUpdated = { updatedRequest, updatedEngine ->
-                    activeLookup = current.copy(
-                        request = updatedRequest,
-                        engine = updatedEngine,
-                    )
-                },
-                onClose = { activeLookup = null },
-                lookupSlot = lookupSlot,
-                modifier = Modifier.align(sheetAlignment),
-            )
+        }
+        }
+
+        // Expanded docked lookup side-pane reflowing the manga canvas cleanly side-by-side
+        if (layoutMode == LayoutMode.Expanded) {
+            activeLookup?.let { current ->
+                MangaBubbleSheet(
+                    request = current.request,
+                    engine = current.engine,
+                    onRequestUpdated = { updatedRequest, updatedEngine ->
+                        activeLookup = current.copy(
+                            request = updatedRequest,
+                            engine = updatedEngine,
+                        )
+                    },
+                    onClose = { activeLookup = null },
+                    lookupSlot = lookupSlot,
+                )
+            }
         }
     }
 }
