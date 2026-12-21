@@ -16,7 +16,6 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -46,6 +45,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.isAltPressed
 import androidx.compose.ui.input.pointer.isCtrlPressed
 import androidx.compose.ui.input.pointer.isMetaPressed
@@ -66,6 +66,34 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+
+/**
+ * Reports a dragged box from the exact point pressed to the pointer. The usual drag detector starts
+ * only after the touch slop, which cut that much off the box at its start and its end. [onEnd]
+ * gets no end point if the drag was given up (a second finger, or another gesture took it).
+ */
+internal suspend fun PointerInputScope.detectBoxDrag(
+    onChange: (start: Offset, end: Offset) -> Unit,
+    onEnd: (start: Offset, end: Offset?) -> Unit,
+) = awaitEachGesture {
+    val down = awaitFirstDown()
+    down.consume()
+    onChange(down.position, down.position)
+    while (true) {
+        val event = awaitPointerEvent()
+        val change = event.changes.firstOrNull { it.id == down.id }
+        if (change == null || change.isConsumed || event.changes.count { it.pressed } > 1) {
+            onEnd(down.position, null)
+            break
+        }
+        change.consume()
+        if (!change.pressed) {
+            onEnd(down.position, change.position)
+            break
+        }
+        onChange(down.position, change.position)
+    }
+}
 
 /** Rendered bitmap + optional OCR overlay data for a single page inside [MangaGestureCanvas]. */
 internal data class MangaRenderedPage(
@@ -194,11 +222,10 @@ internal fun MangaGestureCanvas(
 
     // Compute exact unzoomed base rectangles for single page or RTL double spread.
     val pageLayouts: List<PageLayoutRect> = remember(
+        // The whole pages: their text is often found after the picture is on screen.
         containerSize,
-        rightPage.pageIndex,
-        rightPage.bitmap,
-        leftPage?.pageIndex,
-        leftPage?.bitmap,
+        rightPage,
+        leftPage,
     ) {
         if (containerSize.width <= 0f || containerSize.height <= 0f) {
             emptyList()
@@ -401,27 +428,15 @@ internal fun MangaGestureCanvas(
 
     val gestureModifier = if (drawBoxMode) {
         Modifier.pointerInput(Unit) {
-            detectDragGestures(
-                onDragStart = { start ->
+            detectBoxDrag(
+                onChange = { start, end ->
                     dragStart = start
-                    dragEnd = start
+                    dragEnd = end
                 },
-                onDrag = { change, dragAmount ->
-                    change.consume()
-                    dragEnd = (dragEnd ?: change.position) + dragAmount
-                },
-                onDragEnd = {
-                    val s = dragStart
-                    val e = dragEnd
+                onEnd = { start, end ->
                     dragStart = null
                     dragEnd = null
-                    if (s != null && e != null) {
-                        finishSelectionBox(s, e)
-                    }
-                },
-                onDragCancel = {
-                    dragStart = null
-                    dragEnd = null
+                    if (end != null) finishSelectionBox(start, end)
                 },
             )
         }
@@ -475,19 +490,27 @@ internal fun MangaGestureCanvas(
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
                     var edgeAccumulated = 0f
+                    // A finger is never quite still: below this distance it is still a tap.
+                    var unmovedPan = Offset.Zero
+                    var panning = false
                     var turnedThisGesture = false
 
                     do {
                         val event = awaitPointerEvent()
                         val pressedCount = event.changes.count { it.pressed }
                         if (pressedCount == 0) break
-                        if (latestDrawBoxMode) continue
+                        if (latestDrawBoxMode || dragStart != null) continue
 
                         val zoomChange = event.calculateZoom()
                         val panChange = event.calculatePan()
                         val isMultiTouch = pressedCount >= 2
 
                         if (isMultiTouch || controller.isZoomed) {
+                            if (!panning) {
+                                unmovedPan += panChange
+                                if (!isMultiTouch && unmovedPan.getDistance() < viewConfiguration.touchSlop) continue
+                                panning = true
+                            }
                             val oldScale = controller.scale
                             val targetScale = (oldScale * zoomChange).coerceIn(
                                 MangaGestureMath.MIN_SCALE,
@@ -605,9 +628,9 @@ internal fun MangaGestureCanvas(
                         dragStart = start
                         dragEnd = start
                     },
-                    onDrag = { change, dragAmount ->
+                    onDrag = { change, _ ->
                         change.consume()
-                        dragEnd = (dragEnd ?: change.position) + dragAmount
+                        dragEnd = change.position
                     },
                     onDragEnd = {
                         val s = dragStart

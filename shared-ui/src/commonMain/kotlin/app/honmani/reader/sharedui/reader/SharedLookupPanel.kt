@@ -3,6 +3,7 @@ package app.honmani.reader.sharedui.reader
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,6 +50,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,6 +59,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -84,6 +87,7 @@ import app.honmani.reader.lookup.PitchAccent
 import app.honmani.reader.lookup.RubySpan
 import app.honmani.reader.platform.KeyValueStore
 import app.honmani.reader.sharedui.ai.AiExplainSection
+import app.honmani.reader.sharedui.ai.AiExplainState
 import app.honmani.reader.sharedui.platform.LayoutMode
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.platform.LocalLayoutMode
@@ -137,14 +141,28 @@ data class LookupRequest(
     val bookTitle: String? = null,
     val position: Long? = null,
     val origin: LookupOrigin = LookupOrigin.READER,
-    val panelImageBytes: ByteArray? = null,
+    val panelImage: suspend () -> ByteArray? = { null },
     val onRereadBubble: (suspend (MangaOcrSource) -> String?)? = null,
 )
 
 private data class LookupStackEntry(
     val text: String,
     val ruby: List<RubySpan> = emptyList(),
+    /** Where [text] starts in the request's sentence; only the first entry comes from there. */
+    val sentenceOffset: Int = 0,
 )
+
+/** The first letter or digit of [text] from [from] on, past brackets, dots and spaces; [from] if there is none. */
+internal fun firstLookupOffset(text: String, from: Int = 0): Int {
+    val start = from.coerceIn(0, text.length)
+    var i = start
+    while (i < text.length) {
+        val codePoint = text.codePointAt(i)
+        if (Character.isLetterOrDigit(codePoint)) return i
+        i += Character.charCount(codePoint)
+    }
+    return start
+}
 
 /**
  * Adaptive Honmani dictionary lookup panel:
@@ -158,6 +176,8 @@ fun SharedLookupPanel(
     modifier: Modifier = Modifier,
     embedded: Boolean = false,
     resolveAiContext: (suspend () -> AiSentenceContext)? = null,
+    /** The word found in the sentence itself, for marking it there: its number of characters. */
+    onWordFound: (length: Int) -> Unit = {},
 ) {
     val container = LocalHonmaniContainer.current
     val layoutMode = LocalLayoutMode.current
@@ -168,9 +188,12 @@ fun SharedLookupPanel(
     val aiConfigured by container.aiSettings.enabled.collectAsState()
 
     val stack = remember(request) {
-        mutableStateListOf(LookupStackEntry(request.text, request.ruby))
+        mutableStateListOf(LookupStackEntry(request.text, request.ruby, request.sentenceOffset))
     }
     val currentQuery = stack.last()
+    val sentenceOffset = stack.first().sentenceOffset
+    // The word looked up in the sentence itself, for the AI: not the ones followed from there.
+    var sentenceWord by remember(request) { mutableStateOf<String?>(null) }
 
     var loading by remember(currentQuery) { mutableStateOf(true) }
     var result by remember(currentQuery) { mutableStateOf<LookupResult?>(null) }
@@ -191,6 +214,14 @@ fun SharedLookupPanel(
         stack.add(LookupStackEntry(trimmed))
     }
 
+    /** Looks up the word at [offset] of the sentence instead: a speech bubble has many words. */
+    fun lookUpInSentence(offset: Int) {
+        val start = firstLookupOffset(request.sentence, offset)
+        if (start >= request.sentence.length || (start == sentenceOffset && stack.size == 1)) return
+        stack.clear()
+        stack.add(LookupStackEntry(request.sentence.substring(start), sentenceOffset = start))
+    }
+
     PlatformBackHandler(enabled = true) {
         if (stack.size > 1) {
             stack.removeAt(stack.lastIndex)
@@ -209,6 +240,10 @@ fun SharedLookupPanel(
         result = lookupResult
         groups = grouped
         loading = false
+        if (stack.size == 1) {
+            sentenceWord = grouped.firstOrNull()?.expression
+            grouped.firstOrNull()?.let { onWordFound(it.source.length) }
+        }
 
         val pairs = grouped.map { it.expression to it.reading }
         if (pairs.isNotEmpty()) {
@@ -223,7 +258,7 @@ fun SharedLookupPanel(
                             gloss = firstGloss,
                             surface = top.source,
                             sentence = request.sentence,
-                            surfaceStart = request.sentenceOffset,
+                            surfaceStart = sentenceOffset,
                             bookId = request.bookId,
                             bookTitle = request.bookTitle,
                             origin = request.origin,
@@ -250,6 +285,19 @@ fun SharedLookupPanel(
             dueKeys = due
         }
     }
+
+    // Kept here, not in the list: a list forgets what is scrolled out of sight, and the answer with it.
+    val aiContext = remember(request, sentenceWord) {
+        AiSentenceContext(
+            selectedSentence = request.sentence,
+            beforeSentences = request.beforeSentences.ifEmpty {
+                listOfNotNull(request.previousSentence.takeIf { it.isNotBlank() })
+            },
+            afterSentences = request.afterSentences,
+            targetWord = sentenceWord ?: request.text,
+        )
+    }
+    val aiState = remember(aiContext) { AiExplainState(aiContext) }
 
     val panelBody: @Composable () -> Unit = {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -311,220 +359,213 @@ fun SharedLookupPanel(
                 )
             }
 
-            if (loading) {
-                Box(
-                    modifier = Modifier.fillMaxWidth().padding(24.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    MotionSpinner()
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth().weight(1f, fill = layoutMode == LayoutMode.Expanded),
+                contentPadding = PaddingValues(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (stack.size == 1 && request.sentence.isNotBlank()) {
+                    item(key = "sentence_context") {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            if (showPrevSentence && request.previousSentence.isNotBlank()) {
+                                Text(
+                                    text = request.previousSentence,
+                                    style = MaterialTheme.typography.bodySmall.ja(),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            SentenceContextCard(
+                                sentence = request.sentence,
+                                highlightStart = sentenceOffset,
+                                highlightLength = if (loading) 0 else groups.firstOrNull()?.source?.length ?: 0,
+                                onTapSentence = ::lookUpInSentence,
+                                onSpeakSentence = { container.speakSentence(request.sentence) },
+                            )
+                        }
+                    }
                 }
-            } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxWidth().weight(1f, fill = layoutMode == LayoutMode.Expanded),
-                    contentPadding = PaddingValues(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    if (stack.size == 1 && request.sentence.isNotBlank()) {
-                        item(key = "sentence_context") {
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                if (showPrevSentence && request.previousSentence.isNotBlank()) {
-                                    Text(
-                                        text = request.previousSentence,
-                                        style = MaterialTheme.typography.bodySmall.ja(),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
+
+                val res = result
+                if (loading) {
+                    item(key = "loading") {
+                        Box(
+                            modifier = Modifier.fillMaxWidth().padding(24.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            MotionSpinner()
+                        }
+                    }
+                } else if (res != null && !res.dictionariesAvailable) {
+                    item(key = "no_dicts") {
+                        Text(
+                            text = "No dictionaries installed yet. Add a dictionary in Settings to see definitions.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                } else if (groups.isEmpty()) {
+                    item(key = "no_results") {
+                        Text(
+                            text = "No dictionary entries found for “${currentQuery.text}”.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                } else {
+                    items(
+                        items = groups,
+                        key = { "${it.expression}\u0000${it.reading}" },
+                    ) { group ->
+                        val wordKey = WordRepository.key(group.expression, group.reading)
+                        val isStarred = wordKey in starredKeys
+                        val isLearned = wordKey in learnedKeys
+                        val isIgnored = wordKey in ignoredKeys
+                        val isInAnki = wordKey in inAnkiKeys
+                        val isDue = wordKey in dueKeys && wordKey !in gradedKeys
+                        val reviewUndo = gradedKeys[wordKey]
+
+                        LookupGroupCard(
+                            group = group,
+                            showPitch = showPitch,
+                            isStarred = isStarred,
+                            isLearned = isLearned,
+                            isIgnored = isIgnored,
+                            isInAnki = isInAnki,
+                            isDue = isDue,
+                            reviewUndo = reviewUndo,
+                            onSpeak = { container.speakWord(group.expression, group.reading) },
+                            onToggleStar = {
+                                scope.launch {
+                                    ensureWordSaved(container, group, request, sentenceOffset)
+                                    val next = !isStarred
+                                    withContext(Dispatchers.IO) {
+                                        container.wordRepository.setStarred(group.expression, group.reading, next)
+                                    }
+                                    starredKeys = if (next) starredKeys + wordKey else starredKeys - wordKey
                                 }
-                                SentenceContextCard(
-                                    sentence = request.sentence,
-                                    highlightStart = request.sentenceOffset,
-                                    highlightLength = groups.firstOrNull()?.source?.length ?: 0,
-                                    onSpeakSentence = { container.speakSentence(request.sentence) },
-                                )
-                            }
-                        }
-                    }
-
-                    val res = result
-                    if (res != null && !res.dictionariesAvailable) {
-                        item(key = "no_dicts") {
-                            Text(
-                                text = "No dictionaries installed yet. Add a dictionary in Settings to see definitions.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    } else if (groups.isEmpty()) {
-                        item(key = "no_results") {
-                            Text(
-                                text = "No dictionary entries found for “${currentQuery.text}”.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    } else {
-                        items(
-                            items = groups,
-                            key = { "${it.expression}\u0000${it.reading}" },
-                        ) { group ->
-                            val wordKey = WordRepository.key(group.expression, group.reading)
-                            val isStarred = wordKey in starredKeys
-                            val isLearned = wordKey in learnedKeys
-                            val isIgnored = wordKey in ignoredKeys
-                            val isInAnki = wordKey in inAnkiKeys
-                            val isDue = wordKey in dueKeys && wordKey !in gradedKeys
-                            val reviewUndo = gradedKeys[wordKey]
-
-                            LookupGroupCard(
-                                group = group,
-                                showPitch = showPitch,
-                                isStarred = isStarred,
-                                isLearned = isLearned,
-                                isIgnored = isIgnored,
-                                isInAnki = isInAnki,
-                                isDue = isDue,
-                                reviewUndo = reviewUndo,
-                                onSpeak = { container.speakWord(group.expression, group.reading) },
-                                onToggleStar = {
-                                    scope.launch {
-                                        ensureWordSaved(container, group, request)
-                                        val next = !isStarred
+                            },
+                            onToggleLearned = {
+                                scope.launch {
+                                    ensureWordSaved(container, group, request, sentenceOffset)
+                                    val next = !isLearned
+                                    withContext(Dispatchers.IO) {
+                                        if (next) {
+                                            container.wordRepository.markLearned(group.expression, group.reading)
+                                        } else {
+                                            container.wordRepository.markLearning(group.expression, group.reading)
+                                        }
+                                    }
+                                    learnedKeys = if (next) learnedKeys + wordKey else learnedKeys - wordKey
+                                }
+                            },
+                            onToggleIgnored = {
+                                scope.launch {
+                                    ensureWordSaved(container, group, request, sentenceOffset)
+                                    val next = !isIgnored
+                                    withContext(Dispatchers.IO) {
+                                        container.wordRepository.setIgnored(group.expression, group.reading, next)
+                                    }
+                                    ignoredKeys = if (next) ignoredKeys + wordKey else ignoredKeys - wordKey
+                                }
+                            },
+                            onAddToAnki = {
+                                scope.launch {
+                                    ensureWordSaved(container, group, request, sentenceOffset)
+                                    val tempPicture = request.panelImage()?.let { bytes ->
                                         withContext(Dispatchers.IO) {
-                                            container.wordRepository.setStarred(group.expression, group.reading, next)
+                                            runCatching {
+                                                File.createTempFile("honmani_manga_panel_", ".jpg").apply {
+                                                    writeBytes(bytes)
+                                                }
+                                            }.getOrNull()
                                         }
-                                        starredKeys = if (next) starredKeys + wordKey else starredKeys - wordKey
                                     }
-                                },
-                                onToggleLearned = {
-                                    scope.launch {
-                                        ensureWordSaved(container, group, request)
-                                        val next = !isLearned
-                                        withContext(Dispatchers.IO) {
-                                            if (next) {
-                                                container.wordRepository.markLearned(group.expression, group.reading)
-                                            } else {
-                                                container.wordRepository.markLearning(group.expression, group.reading)
+                                    try {
+                                        val senses = group.sections.firstOrNull()?.senses?.map { it.glosses }
+                                            ?.filter { it.isNotEmpty() }.orEmpty()
+                                        val content = CardContent(
+                                            expression = group.expression,
+                                            reading = group.reading,
+                                            senses = senses,
+                                            sentence = request.sentence,
+                                            surfaceStart = sentenceOffset,
+                                            surfaceEnd = (sentenceOffset + group.source.length)
+                                                .coerceAtMost(request.sentence.length),
+                                            bookTitle = request.bookTitle,
+                                            bookId = request.bookId,
+                                            pitches = group.pitches,
+                                            frequency = group.frequencies.firstOrNull()?.label,
+                                            pictureFile = tempPicture,
+                                        )
+                                        val outcome = container.ankiExporter.add(content)
+                                        when (outcome) {
+                                            is AnkiResult.Added -> {
+                                                inAnkiKeys = inAnkiKeys + wordKey
+                                                statusMessage = "Added “${group.expression}” to Anki."
+                                            }
+                                            AnkiResult.AlreadyInAnki -> {
+                                                inAnkiKeys = inAnkiKeys + wordKey
+                                                statusMessage = "“${group.expression}” is already in Anki."
+                                            }
+                                            AnkiResult.NotInstalled -> {
+                                                statusMessage = "Anki is not reachable or installed."
+                                            }
+                                            AnkiResult.NoPermission -> {
+                                                statusMessage = "Anki permission is required."
+                                            }
+                                            AnkiResult.Refused -> {
+                                                statusMessage = "Anki refused the card. Make sure your collection is open."
+                                            }
+                                            is AnkiResult.CustomUnusable -> {
+                                                statusMessage = "Custom note type “${outcome.name}” cannot accept this card."
+                                            }
+                                            is AnkiResult.Failed -> {
+                                                statusMessage = "Could not export card to Anki."
                                             }
                                         }
-                                        learnedKeys = if (next) learnedKeys + wordKey else learnedKeys - wordKey
+                                    } finally {
+                                        tempPicture?.delete()
                                     }
-                                },
-                                onToggleIgnored = {
-                                    scope.launch {
-                                        ensureWordSaved(container, group, request)
-                                        val next = !isIgnored
-                                        withContext(Dispatchers.IO) {
-                                            container.wordRepository.setIgnored(group.expression, group.reading, next)
-                                        }
-                                        ignoredKeys = if (next) ignoredKeys + wordKey else ignoredKeys - wordKey
+                                }
+                            },
+                            onGradeDue = { gotIt ->
+                                scope.launch {
+                                    val undo = withContext(Dispatchers.IO) {
+                                        container.panelReview.grade(group.expression, group.reading, gotIt, primaryUndo)
                                     }
-                                },
-                                onAddToAnki = {
-                                    scope.launch {
-                                        ensureWordSaved(container, group, request)
-                                        val tempPicture = request.panelImageBytes?.let { bytes ->
-                                            withContext(Dispatchers.IO) {
-                                                runCatching {
-                                                    File.createTempFile("honmani_manga_panel_", ".jpg").apply {
-                                                        writeBytes(bytes)
-                                                    }
-                                                }.getOrNull()
-                                            }
-                                        }
-                                        try {
-                                            val senses = group.sections.firstOrNull()?.senses?.map { it.glosses }
-                                                ?.filter { it.isNotEmpty() }.orEmpty()
-                                            val content = CardContent(
-                                                expression = group.expression,
-                                                reading = group.reading,
-                                                senses = senses,
-                                                sentence = request.sentence,
-                                                surfaceStart = request.sentenceOffset,
-                                                surfaceEnd = (request.sentenceOffset + group.source.length)
-                                                    .coerceAtMost(request.sentence.length),
-                                                bookTitle = request.bookTitle,
-                                                bookId = request.bookId,
-                                                pitches = group.pitches,
-                                                frequency = group.frequencies.firstOrNull()?.label,
-                                                pictureFile = tempPicture,
-                                            )
-                                            val outcome = container.ankiExporter.add(content)
-                                            when (outcome) {
-                                                is AnkiResult.Added -> {
-                                                    inAnkiKeys = inAnkiKeys + wordKey
-                                                    statusMessage = "Added “${group.expression}” to Anki."
-                                                }
-                                                AnkiResult.AlreadyInAnki -> {
-                                                    inAnkiKeys = inAnkiKeys + wordKey
-                                                    statusMessage = "“${group.expression}” is already in Anki."
-                                                }
-                                                AnkiResult.NotInstalled -> {
-                                                    statusMessage = "Anki is not reachable or installed."
-                                                }
-                                                AnkiResult.NoPermission -> {
-                                                    statusMessage = "Anki permission is required."
-                                                }
-                                                AnkiResult.Refused -> {
-                                                    statusMessage = "Anki refused the card. Make sure your collection is open."
-                                                }
-                                                is AnkiResult.CustomUnusable -> {
-                                                    statusMessage = "Custom note type “${outcome.name}” cannot accept this card."
-                                                }
-                                                is AnkiResult.Failed -> {
-                                                    statusMessage = "Could not export card to Anki."
-                                                }
-                                            }
-                                        } finally {
-                                            tempPicture?.delete()
-                                        }
-                                    }
-                                },
-                                onGradeDue = { gotIt ->
-                                    scope.launch {
-                                        val undo = withContext(Dispatchers.IO) {
-                                            container.panelReview.grade(group.expression, group.reading, gotIt, primaryUndo)
-                                        }
-                                        if (undo != null) {
-                                            gradedKeys = gradedKeys + (wordKey to undo)
-                                            if (undo.markedLearned) {
-                                                learnedKeys = learnedKeys + wordKey
-                                            }
-                                        }
-                                    }
-                                },
-                                onUndoDue = { undo ->
-                                    scope.launch {
-                                        withContext(Dispatchers.IO) { container.panelReview.undo(undo) }
-                                        gradedKeys = gradedKeys - wordKey
+                                    if (undo != null) {
+                                        gradedKeys = gradedKeys + (wordKey to undo)
                                         if (undo.markedLearned) {
-                                            learnedKeys = learnedKeys - wordKey
+                                            learnedKeys = learnedKeys + wordKey
                                         }
                                     }
-                                },
-                                onLookupJapanese = ::pushNested,
-                            )
-                        }
+                                }
+                            },
+                            onUndoDue = { undo ->
+                                scope.launch {
+                                    withContext(Dispatchers.IO) { container.panelReview.undo(undo) }
+                                    gradedKeys = gradedKeys - wordKey
+                                    if (undo.markedLearned) {
+                                        learnedKeys = learnedKeys - wordKey
+                                    }
+                                }
+                            },
+                            onLookupJapanese = ::pushNested,
+                        )
                     }
+                }
 
-                    if (request.sentence.isNotBlank()) {
-                        item(key = "ai_explain") {
-                            val baseContext = remember(request, groups) {
-                                AiSentenceContext(
-                                    selectedSentence = request.sentence,
-                                    beforeSentences = request.beforeSentences.ifEmpty {
-                                        listOfNotNull(request.previousSentence.takeIf { it.isNotBlank() })
-                                    },
-                                    afterSentences = request.afterSentences,
-                                    targetWord = groups.firstOrNull()?.expression ?: request.text,
-                                )
-                            }
-                            AiExplainSection(
-                                context = baseContext,
-                                aiSettings = container.aiSettings,
-                                geminiClient = container.geminiClient,
-                                onLookupJapanese = ::pushNested,
-                                resolveContext = resolveAiContext,
-                            )
-                        }
+                if (request.sentence.isNotBlank()) {
+                    item(key = "ai_explain") {
+                        AiExplainSection(
+                            context = aiContext,
+                            state = aiState,
+                            scope = scope,
+                            aiSettings = container.aiSettings,
+                            geminiClient = container.geminiClient,
+                            onLookupJapanese = ::pushNested,
+                            resolveContext = resolveAiContext,
+                        )
                     }
                 }
             }
@@ -623,7 +664,7 @@ fun SharedLookupPanel(
 
 /**
  * Convenience entry point for manga bubble lookups: runs dictionary lookup on [request.text],
- * passes surrounding bubble context to [AiExplainSection], and attaches [request.panelImageBytes]
+ * passes surrounding bubble context to [AiExplainSection], and attaches [request.panelImage]
  * as a cropped panel image when exporting to Anki.
  */
 @Composable
@@ -634,18 +675,18 @@ fun SharedLookupPanelForManga(
     embedded: Boolean = true,
 ) {
     val offset = remember(request.sentence, request.text) {
-        request.sentence.indexOf(request.text).coerceAtLeast(0)
+        firstLookupOffset(request.sentence, request.sentence.indexOf(request.text).coerceAtLeast(0))
     }
     val lookupRequest = remember(request) {
         LookupRequest(
-            text = request.text,
+            text = request.sentence.substring(offset).ifEmpty { request.text },
             sentence = request.sentence,
             sentenceOffset = offset,
             beforeSentences = request.beforeSentences,
             afterSentences = request.afterSentences,
             bookTitle = request.seriesTitle,
             origin = LookupOrigin.READER,
-            panelImageBytes = request.panelImageBytes,
+            panelImage = request.panelImage,
             onRereadBubble = request.onRereadBubble,
         )
     }
@@ -662,8 +703,11 @@ private fun SentenceContextCard(
     sentence: String,
     highlightStart: Int,
     highlightLength: Int,
+    onTapSentence: (offset: Int) -> Unit,
     onSpeakSentence: () -> Unit,
 ) {
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    val currentOnTap by rememberUpdatedState(onTapSentence)
     val primaryColor = MaterialTheme.colorScheme.primary
     val annotated = remember(sentence, highlightStart, highlightLength, primaryColor) {
         buildAnnotatedString {
@@ -687,8 +731,18 @@ private fun SentenceContextCard(
         ) {
             Text(
                 text = annotated,
-                style = MaterialTheme.typography.bodyMedium.ja(),
-                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyLarge.ja(),
+                onTextLayout = { layout = it },
+                modifier = Modifier.weight(1f).pointerInput(Unit) {
+                    detectTapGestures { tap ->
+                        val text = layout ?: return@detectTapGestures
+                        val line = text.getLineForVerticalPosition(tap.y)
+                        // The character under the finger, where the offset is the nearest gap between two.
+                        val near = text.getOffsetForPosition(tap)
+                        val at = if (near > text.getLineStart(line) && tap.x < text.getHorizontalPosition(near, true)) near - 1 else near
+                        currentOnTap(at)
+                    }
+                },
             )
             IconButton(onClick = onSpeakSentence) {
                 Icon(
@@ -1043,6 +1097,7 @@ private suspend fun ensureWordSaved(
     container: app.honmani.reader.sharedui.platform.HonmaniContainer,
     group: LookupGroup,
     request: LookupRequest,
+    sentenceOffset: Int,
 ) {
     withContext(Dispatchers.IO) {
         if (container.wordRepository.find(group.expression, group.reading) == null) {
@@ -1054,7 +1109,7 @@ private suspend fun ensureWordSaved(
                     gloss = firstGloss,
                     surface = group.source,
                     sentence = request.sentence,
-                    surfaceStart = request.sentenceOffset,
+                    surfaceStart = sentenceOffset,
                     bookId = request.bookId,
                     bookTitle = request.bookTitle,
                     origin = request.origin,

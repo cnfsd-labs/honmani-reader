@@ -1,5 +1,6 @@
 package app.honmani.reader.sharedui.review
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,6 +12,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Refresh
@@ -61,10 +64,13 @@ import app.honmani.reader.sharedui.platform.PlatformBackHandler
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_back
 import app.honmani.reader.sharedui.resources.ic_listen
+import app.honmani.reader.sharedui.resources.review_done_empty
+import app.honmani.reader.sharedui.resources.review_done_title
 import app.honmani.reader.sharedui.resources.review_shortcuts_hint
 import app.honmani.reader.sharedui.theme.MotionSpinner
 import app.honmani.reader.sharedui.theme.ja
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.painterResource
@@ -105,6 +111,7 @@ fun SharedReviewScreen(
     var loading by remember { mutableStateOf(true) }
     var currentCard by remember { mutableStateOf<CardWithWord?>(null) }
     var revealed by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
     var revision by remember { mutableIntStateOf(0) }
 
     PlatformBackHandler(enabled = true, onBack = onClose)
@@ -117,7 +124,8 @@ fun SharedReviewScreen(
         revision++
     }
 
-    LaunchedEffect(loading) {
+    // Again after each card: a clicked button is gone then, and the keys with its focus.
+    LaunchedEffect(loading, revealed, revision) {
         if (!loading) {
             runCatching { focusRequester.requestFocus() }
         }
@@ -128,24 +136,26 @@ fun SharedReviewScreen(
         container.speakWord(word.expression, word.reading)
     }
 
-    fun gradeCurrent(grade: Grade) {
-        if (currentCard == null) return
+    /** One at a time: a second key press would grade the next card, unseen. */
+    fun change(action: suspend () -> Unit) {
+        if (busy) return
+        busy = true
         scope.launch {
-            withContext(Dispatchers.IO) { session.answer(grade) }
+            // Saved even if the screen is closed right after the key press.
+            withContext(Dispatchers.IO + NonCancellable) { action() }
             currentCard = session.current
             revealed = false
             revision++
+            busy = false
         }
     }
 
+    fun gradeCurrent(grade: Grade) {
+        if (currentCard != null) change { session.answer(grade) }
+    }
+
     fun undoLast() {
-        if (!session.canUndo) return
-        scope.launch {
-            withContext(Dispatchers.IO) { session.undo() }
-            currentCard = session.current
-            revealed = false
-            revision++
-        }
+        if (session.canUndo) change { session.undo() }
     }
 
     Scaffold(
@@ -224,8 +234,8 @@ fun SharedReviewScreen(
         }
 
         val item = currentCard
-        val total = (session.done + session.remaining).coerceAtLeast(1)
-        val fraction = (session.done.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+        val total = session.done + session.remaining
+        val fraction = if (total > 0) session.done.toFloat() / total else 1f
 
         Column(
             modifier = Modifier
@@ -258,10 +268,15 @@ fun SharedReviewScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Text("Session complete", style = MaterialTheme.typography.headlineSmall)
+                        Text(stringResource(Res.string.review_done_title), style = MaterialTheme.typography.headlineSmall)
                         Text(
-                            text = "Remembered: ${session.remembered} · Forgot: ${session.forgotten}",
+                            text = if (total == 0) {
+                                stringResource(Res.string.review_done_empty)
+                            } else {
+                                "Remembered: ${session.remembered} · Forgot: ${session.forgotten}"
+                            },
                             style = MaterialTheme.typography.bodyLarge,
+                            textAlign = TextAlign.Center,
                         )
                         val newlyKnown = session.newlyKnown
                         if (newlyKnown.isNotEmpty()) {
@@ -284,8 +299,15 @@ fun SharedReviewScreen(
                         .weight(1f),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                 ) {
+                    // Centred while it fits; a long entry scrolls.
                     Column(
-                        modifier = Modifier.fillMaxSize().padding(24.dp),
+                        modifier = Modifier
+                            .align(Alignment.CenterHorizontally)
+                            .weight(1f)
+                            .wrapContentHeight()
+                            .verticalScroll(remember(item.word.id) { ScrollState(0) })
+                            .fillMaxWidth()
+                            .padding(24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
@@ -386,12 +408,7 @@ fun SharedReviewScreen(
                 if (revealed) {
                     TextButton(
                         onClick = {
-                            scope.launch {
-                                withContext(Dispatchers.IO) { session.markKnown() }
-                                currentCard = session.current
-                                revealed = false
-                                revision++
-                            }
+                            change { session.markKnown() }
                         },
                     ) {
                         Text("Mark as known")

@@ -31,7 +31,6 @@ class WindowsWordAudio(
     private val recordMutex = Mutex()
     private val playerLock = Any()
     private var audioHandle: Long = 0L
-    private var sentenceKey: String? = null
 
     private val _playingFlow = MutableStateFlow(false)
     val playingFlow: StateFlow<Boolean> = _playingFlow.asStateFlow()
@@ -100,14 +99,13 @@ class WindowsWordAudio(
         rate: Double,
     ): File = withContext(Dispatchers.IO) {
         cacheDir.mkdirs()
-        val baseName = if (keep) cacheKey(chosenVoice, text, rate) else SENTENCE_FILE_NAME
+        // A file name per sentence: Windows keeps the one last played locked, so it can be neither
+        // deleted nor replaced, and the next sentence would play the previous one's recording.
+        val baseName = cacheKey(chosenVoice, text, rate).let { if (keep) it else "$SENTENCE_FILE_NAME-$it" }
         val file = File(cacheDir, "$baseName.${chosenVoice.extension}")
         if (!keep) {
-            val key = "${chosenVoice.id}\u0000$rate\u0000$text"
-            if (sentenceKey != key || !file.isFile) {
-                file.delete()
-            }
-            sentenceKey = key
+            cacheDir.listFiles { old -> old.name.startsWith(SENTENCE_FILE_NAME) && old.name != file.name }
+                ?.forEach { it.delete() }
         }
         if (!file.isFile || file.length() == 0L) {
             val partial = File(cacheDir, "${file.name}.part")
@@ -119,7 +117,6 @@ class WindowsWordAudio(
                     partial.delete()
                 }
             } catch (e: Exception) {
-                if (!keep) sentenceKey = null
                 partial.delete()
                 throw e
             }

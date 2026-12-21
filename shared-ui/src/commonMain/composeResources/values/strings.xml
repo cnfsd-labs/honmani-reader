@@ -2106,4 +2106,6 @@
     <string name="about_mihon_backup">Mihon backup schema</string>
     <string name="about_mihon_backup_details">Protobuf schema compatibility for .tachibk progress import · Apache License 2.0</string>
 
+    <string name="library_remove">Remove</string>
+    <string name="library_remove_message">The book and your reading position are deleted from Honmani. The file you added it from stays where it is. Your reading time, words and statistics stay.</string>
 </resources>

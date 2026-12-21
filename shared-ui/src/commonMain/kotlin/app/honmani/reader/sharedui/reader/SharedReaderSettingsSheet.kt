@@ -1,6 +1,7 @@
 package app.honmani.reader.sharedui.reader
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -34,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.data.settings.ReaderFont
 import app.honmani.reader.data.settings.ReaderSettings
@@ -44,9 +46,12 @@ import app.honmani.reader.sharedui.platform.LocalPlatformActions
 import app.honmani.reader.sharedui.platform.PlatformBackHandler
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_back
+import app.honmani.reader.sharedui.resources.reader_settings_unavailable
 import app.honmani.reader.sharedui.resources.reader_settings_vertical_page_snap
 import app.honmani.reader.sharedui.resources.reader_settings_vertical_page_snap_details
 import app.honmani.reader.sharedui.resources.settings_reader
+import app.honmani.reader.sharedui.theme.MotionSpinner
+import app.honmani.reader.ui.reader.TtuLibraryException
 import java.util.Locale
 import kotlin.math.roundToInt
 import org.jetbrains.compose.resources.stringResource
@@ -65,14 +70,18 @@ fun SharedReaderSettingsSheet(
     val actions = LocalPlatformActions.current
 
     var settings by remember { mutableStateOf(ReaderSettings()) }
+    // Until the stored ones are here, a change would replace them all with the defaults.
+    var loaded by remember { mutableStateOf<Boolean?>(null) }
     var dirty by remember { mutableStateOf(false) }
     val fontStates by container.fontStore.states.collectAsState()
     val installedFonts = remember(fontStates) { container.fontStore.installed() }
 
     LaunchedEffect(Unit) {
-        val raw = runCatching { container.ttuLibrary.readSettings() }.getOrNull()
-        if (raw != null) {
-            settings = ReaderSettings.fromStorage(raw)
+        loaded = try {
+            settings = ReaderSettings.fromStorage(container.ttuLibrary.readSettings())
+            true
+        } catch (_: TtuLibraryException) {
+            false
         }
     }
 
@@ -111,6 +120,16 @@ fun SharedReaderSettingsSheet(
             )
         },
     ) { padding ->
+        if (loaded != true) {
+            Box(modifier = Modifier.fillMaxSize().padding(padding).padding(32.dp), contentAlignment = Alignment.Center) {
+                if (loaded == null) {
+                    MotionSpinner()
+                } else {
+                    Text(stringResource(Res.string.reader_settings_unavailable), textAlign = TextAlign.Center)
+                }
+            }
+            return@Scaffold
+        }
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(16.dp),

@@ -1,6 +1,7 @@
 package app.honmani.reader.desktop
 
 import app.honmani.reader.platform.FileKeyValueStore
+import java.awt.Rectangle
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -69,5 +70,17 @@ class DesktopWindowStateTest {
         assertEquals(DesktopWindowState.MAX_HEIGHT, huge.height)
         assertNull(huge.x)
         assertNull(huge.y)
+    }
+
+    @Test
+    fun aWindowOnAnUnpluggedMonitorIsNotReachable() {
+        val laptop = Rectangle(0, 0, 1920, 1080)
+        val left = Rectangle(-1920, 0, 1920, 1080)
+        assertTrue(DesktopWindowState.isReachable(-1800, 100, 1280, listOf(laptop, left)))
+        assertFalse(DesktopWindowState.isReachable(-1800, 100, 1280, listOf(laptop)))
+        // Partly off the edge is where some people put it.
+        assertTrue(DesktopWindowState.isReachable(1700, 900, 1280, listOf(laptop)))
+        assertTrue(DesktopWindowState.isReachable(-8, -8, 1280, listOf(laptop)))
+        assertTrue(DesktopWindowState.isReachable(-1800, 100, 1280, emptyList()))
     }
 }

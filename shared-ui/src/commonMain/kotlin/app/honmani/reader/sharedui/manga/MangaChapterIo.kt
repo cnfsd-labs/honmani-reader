@@ -44,20 +44,28 @@ internal data class OpenedMangaChapter(
     }
 }
 
-/** Bounded thread-safe LRU bitmap cache so decoded page bitmaps never exhaust RAM. */
+/**
+ * Bounded thread-safe LRU bitmap cache so decoded page bitmaps never exhaust RAM: a high-resolution
+ * scan or a webtoon strip can be ten times the size of a usual page, so the pixels count too.
+ */
 internal class MangaBitmapCache<K>(
     private val maxEntries: Int = 8,
+    private val maxPixels: Long = 40_000_000,
 ) {
     private val lock = Any()
-    private val map = object : LinkedHashMap<K, ImageBitmap>(16, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<K, ImageBitmap>?): Boolean =
-            size > maxEntries
-    }
+    private val map = LinkedHashMap<K, ImageBitmap>(16, 0.75f, true)
 
     operator fun get(key: K): ImageBitmap? = synchronized(lock) { map[key] }
 
     fun put(key: K, bitmap: ImageBitmap) {
-        synchronized(lock) { map[key] = bitmap }
+        synchronized(lock) {
+            map[key] = bitmap
+            val oldestFirst = map.entries.iterator()
+            while (map.size > 1 && (map.size > maxEntries || map.values.sumOf { it.width.toLong() * it.height } > maxPixels)) {
+                oldestFirst.next()
+                oldestFirst.remove()
+            }
+        }
     }
 
     fun clear() {

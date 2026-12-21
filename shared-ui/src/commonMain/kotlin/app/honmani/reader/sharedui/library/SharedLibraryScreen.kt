@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -47,6 +48,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -72,6 +74,7 @@ import app.honmani.reader.data.library.LibrarySort
 import app.honmani.reader.data.manga.MangaArchive
 import app.honmani.reader.data.ocr.computeSha256
 import app.honmani.reader.data.ocr.openPdfPageSource
+import app.honmani.reader.platform.HonmaniLog
 import app.honmani.reader.sharedui.ocr.PdfOcrConfirmSheet
 import app.honmani.reader.sharedui.ocr.PdfOcrProgressCard
 import app.honmani.reader.sharedui.platform.LayoutMode
@@ -82,15 +85,20 @@ import app.honmani.reader.sharedui.platform.PickedPlatformFile
 import app.honmani.reader.sharedui.platform.decodeImageBitmap
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_add_book
+import app.honmani.reader.sharedui.resources.action_cancel
 import app.honmani.reader.sharedui.resources.action_sort
 import app.honmani.reader.sharedui.resources.ic_book_file
 import app.honmani.reader.sharedui.resources.ic_sort
 import app.honmani.reader.sharedui.resources.library_empty_message
 import app.honmani.reader.sharedui.resources.library_empty_title
+import app.honmani.reader.sharedui.resources.library_remove
+import app.honmani.reader.sharedui.resources.library_remove_message
 import app.honmani.reader.sharedui.resources.library_tab_books
 import app.honmani.reader.sharedui.resources.library_tab_manga
 import app.honmani.reader.sharedui.resources.nav_library
+import app.honmani.reader.sharedui.resources.remove_book_title
 import app.honmani.reader.sharedui.theme.ja
+import app.honmani.reader.ui.reader.TtuLibraryException
 import java.io.File
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
@@ -126,7 +134,8 @@ fun SharedLibraryScreen(
     onOpenBook: (BookEntity) -> Unit,
     mangaShelfContent: @Composable () -> Unit,
     modifier: Modifier = Modifier,
-    initialShelf: LibraryShelf = LibraryShelf.BOOKS,
+    shelf: LibraryShelf = LibraryShelf.BOOKS,
+    onShelfChange: (LibraryShelf) -> Unit = {},
     pendingPdf: PendingPdfOcr? = null,
     onPendingPdfChange: (PendingPdfOcr?) -> Unit = {},
 ) {
@@ -136,12 +145,13 @@ fun SharedLibraryScreen(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
-    var activeShelf by rememberSaveable(initialShelf) { mutableStateOf(initialShelf) }
     var searchVisible by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedFolderId by rememberSaveable { mutableStateOf<Long?>(null) }
     var sortMenuOpen by remember { mutableStateOf(false) }
     var localPendingPdf by remember { mutableStateOf<PendingPdfOcr?>(null) }
+
+    var removing by remember { mutableStateOf<BookEntity?>(null) }
 
     val effectivePendingPdf = pendingPdf ?: localPendingPdf
     fun setPendingPdf(next: PendingPdfOcr?) {
@@ -165,11 +175,9 @@ fun SharedLibraryScreen(
                     book.author.orEmpty().lowercase().contains(query))
         }
         when (sort) {
-            LibrarySort.RECENT -> filtered
             LibrarySort.TITLE -> filtered.sortedBy { it.title.lowercase() }
-            LibrarySort.EASIEST -> filtered.sortedBy { it.title.lowercase() }
-            LibrarySort.HARDEST -> filtered.sortedByDescending { it.title.lowercase() }
-            LibrarySort.BEST_FIT -> filtered
+            // The difficulty orders, set on a phone and restored here, are not offered on this screen.
+            LibrarySort.RECENT, LibrarySort.EASIEST, LibrarySort.HARDEST, LibrarySort.BEST_FIT -> filtered
         }
     }
 
@@ -259,7 +267,7 @@ fun SharedLibraryScreen(
                     }.getOrNull()
                 }
                 if (imported != null) {
-                    activeShelf = LibraryShelf.MANGA
+                    onShelfChange(LibraryShelf.MANGA)
                     snackbarHostState.showSnackbar("Added “${imported.title}” to Manga.")
                 } else {
                     snackbarHostState.showSnackbar("Could not import ${picked.name}.")
@@ -284,6 +292,36 @@ fun SharedLibraryScreen(
                 snackbarHostState.showSnackbar(message)
             }
         }
+    }
+
+    removing?.let { book ->
+        AlertDialog(
+            onDismissRequest = { removing = null },
+            title = { Text(stringResource(Res.string.remove_book_title, book.title)) },
+            text = { Text(stringResource(Res.string.library_remove_message)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        removing = null
+                        // Finished even if this screen is left meanwhile.
+                        container.applicationScope.launch(Dispatchers.Main) {
+                            withContext(Dispatchers.IO) {
+                                container.bookDao.delete(book.id)
+                                container.bookImporter.deleteFiles(book)
+                            }
+                            try {
+                                book.ttuId?.let { container.ttuLibrary.remove(it) }
+                            } catch (e: TtuLibraryException) {
+                                HonmaniLog.w("Honmani.library", "Removing a book from the reader failed", e)
+                            }
+                        }
+                    },
+                ) { Text(stringResource(Res.string.library_remove)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { removing = null }) { Text(stringResource(Res.string.action_cancel)) }
+            },
+        )
     }
 
     effectivePendingPdf?.let { pending ->
@@ -333,15 +371,15 @@ fun SharedLibraryScreen(
                         }
                         SingleChoiceSegmentedButtonRow {
                             SegmentedButton(
-                                selected = activeShelf == LibraryShelf.BOOKS,
-                                onClick = { activeShelf = LibraryShelf.BOOKS },
+                                selected = shelf == LibraryShelf.BOOKS,
+                                onClick = { onShelfChange(LibraryShelf.BOOKS) },
                                 shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
                             ) {
                                 Text(stringResource(Res.string.library_tab_books))
                             }
                             SegmentedButton(
-                                selected = activeShelf == LibraryShelf.MANGA,
-                                onClick = { activeShelf = LibraryShelf.MANGA },
+                                selected = shelf == LibraryShelf.MANGA,
+                                onClick = { onShelfChange(LibraryShelf.MANGA) },
                                 shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
                             ) {
                                 Text(stringResource(Res.string.library_tab_manga))
@@ -350,8 +388,12 @@ fun SharedLibraryScreen(
                     }
                 },
                 actions = {
-                    if (activeShelf == LibraryShelf.BOOKS) {
-                        IconButton(onClick = { searchVisible = !searchVisible }) {
+                    if (shelf == LibraryShelf.BOOKS) {
+                        IconButton(onClick = {
+                                searchVisible = !searchVisible
+                                // A hidden search would still hide books.
+                                if (!searchVisible) searchQuery = ""
+                            }) {
                             Icon(
                                 imageVector = if (searchVisible) Icons.Default.Close else Icons.Default.Search,
                                 contentDescription = "Search books",
@@ -387,7 +429,7 @@ fun SharedLibraryScreen(
             )
         },
         floatingActionButton = {
-            if (activeShelf == LibraryShelf.BOOKS) {
+            if (shelf == LibraryShelf.BOOKS) {
                 FloatingActionButton(
                     onClick = {
                         scope.launch {
@@ -401,7 +443,7 @@ fun SharedLibraryScreen(
             }
         },
     ) { padding ->
-        if (activeShelf == LibraryShelf.MANGA) {
+        if (shelf == LibraryShelf.MANGA) {
             Box(modifier = Modifier.fillMaxSize().padding(padding)) {
                 mangaShelfContent()
             }
@@ -490,21 +532,16 @@ fun SharedLibraryScreen(
                                 onOpen = { onOpenBook(book) },
                                 onResetProgress = {
                                     scope.launch {
-                                        withContext(Dispatchers.IO) {
-                                            book.ttuId?.let { runCatching { container.ttuLibrary.resetProgress(it) } }
-                                            container.bookDao.clearProgress(book.id)
+                                        container.bookDao.clearProgress(book.id)
+                                        // The reader page is only for the main thread.
+                                        try {
+                                            book.ttuId?.let { container.ttuLibrary.resetProgress(it) }
+                                        } catch (e: TtuLibraryException) {
+                                            HonmaniLog.w("Honmani.library", "Resetting the reader's position failed", e)
                                         }
                                     }
                                 },
-                                onRemove = {
-                                    scope.launch {
-                                        withContext(Dispatchers.IO) {
-                                            book.ttuId?.let { runCatching { container.ttuLibrary.remove(it) } }
-                                            container.bookImporter.deleteFiles(book)
-                                            container.bookDao.delete(book.id)
-                                        }
-                                    }
-                                },
+                                onRemove = { removing = book },
                             )
                         }
                     }

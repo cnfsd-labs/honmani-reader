@@ -47,6 +47,8 @@ import javax.swing.JPanel
 import javax.swing.SwingUtilities
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -101,6 +103,7 @@ fun DesktopReaderWebView(
     userDataDir: File,
     onBridgeMessage: (BridgeMessage) -> Unit,
     onRegisterEval: (suspend (String) -> String?) -> Unit,
+    pageMessages: Flow<String> = emptyFlow(),
 ) {
     val currentOnBridgeMessage by rememberUpdatedState(onBridgeMessage)
     val currentOnRegisterEval by rememberUpdatedState(onRegisterEval)
@@ -139,6 +142,10 @@ fun DesktopReaderWebView(
                 NativeWin32Bridge.cancelEval(evalId)
             }
         }
+    }
+
+    LaunchedEffect(pageMessages) {
+        pageMessages.collect { NativeWin32Bridge.postMessage(handleRef.get(), it) }
     }
 
     if (!nativeAvailable || webViewError != null) {

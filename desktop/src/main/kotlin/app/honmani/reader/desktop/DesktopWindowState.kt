@@ -7,6 +7,8 @@ import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.WindowState
 import app.honmani.reader.platform.KeyValueStore
+import java.awt.GraphicsEnvironment
+import java.awt.Rectangle
 
 /** Persisted desktop window dimensions, position, and maximization state (in dp). */
 data class SavedWindowBounds(
@@ -83,9 +85,9 @@ class DesktopWindowState(
         save(SavedWindowBounds(width = width, height = height, x = x, y = y, maximized = isMaximized))
     }
 
-    fun toComposeWindowState(): WindowState {
+    fun toComposeWindowState(screens: List<Rectangle> = currentScreens()): WindowState {
         val saved = load()
-        val position = if (saved.x != null && saved.y != null) {
+        val position = if (saved.x != null && saved.y != null && isReachable(saved.x, saved.y, saved.width, screens)) {
             WindowPosition.Absolute(x = saved.x.dp, y = saved.y.dp)
         } else {
             WindowPosition.Aligned(Alignment.Center)
@@ -112,6 +114,25 @@ class DesktopWindowState(
         private const val KEY_X = "desktop_window_x"
         private const val KEY_Y = "desktop_window_y"
         private const val KEY_MAXIMIZED = "desktop_window_maximized"
+
+        /**
+         * Whether enough of the title bar is on a screen to grab the window: the monitor it was last
+         * on may be unplugged. True without any known [screens].
+         */
+        fun isReachable(x: Int, y: Int, width: Int, screens: List<Rectangle>): Boolean {
+            val titleBar = Rectangle(x, y, width, TITLE_BAR_HEIGHT)
+            return screens.isEmpty() || screens.any { screen ->
+                val shown = screen.intersection(titleBar)
+                shown.width >= MIN_TITLE_BAR_SHOWN && shown.height >= TITLE_BAR_HEIGHT / 2
+            }
+        }
+
+        private fun currentScreens(): List<Rectangle> = runCatching {
+            GraphicsEnvironment.getLocalGraphicsEnvironment().screenDevices.map { it.defaultConfiguration.bounds }
+        }.getOrDefault(emptyList())
+
+        private const val TITLE_BAR_HEIGHT = 30
+        private const val MIN_TITLE_BAR_SHOWN = 120
 
         fun clampWidth(raw: Int): Int =
             if (raw <= 0) DEFAULT_WIDTH else raw.coerceIn(MIN_WIDTH, MAX_WIDTH)

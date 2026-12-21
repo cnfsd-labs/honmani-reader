@@ -12,9 +12,10 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,6 +33,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -77,6 +79,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -93,6 +96,9 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isAltPressed
 import androidx.compose.ui.input.pointer.isCtrlPressed
@@ -100,6 +106,7 @@ import androidx.compose.ui.input.pointer.isMetaPressed
 import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -127,7 +134,9 @@ import app.honmani.reader.sharedui.platform.PlatformBackHandler
 import app.honmani.reader.sharedui.platform.decodeImageBitmap
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -136,8 +145,6 @@ private const val VIEWER_TAG = "Honmani.manga.viewer"
 private const val STATS_IDLE_MS = 5 * 60_000L
 private const val STATS_TICK_MS = 5_000L
 private const val STATS_FLUSH_SECONDS = 30L
-private const val MIN_PAGE_READ_MS = 3_000L
-private const val MAX_CHARS_PER_SECOND = 30L
 
 private data class ActiveMangaLookup(
     val request: MangaLookupRequest,
@@ -206,23 +213,31 @@ fun MangaViewerScreen(
             loadingChapter = false
             return@LaunchedEffect
         }
-        val opened = withContext(Dispatchers.IO) {
-            runCatching {
-                openChapterInPlace(
-                    chapter = target,
-                    watchedFolders = store.watchedFolders(),
-                    actions = actions,
-                )
-            }.onFailure {
-                HonmaniLog.w(VIEWER_TAG, "Failed to open manga chapter $seriesId/$chapterKey", it)
-            }.getOrNull()
+        var opened: OpenedMangaChapter? = null
+        try {
+            withContext(Dispatchers.IO) {
+                opened = runCatching {
+                    openChapterInPlace(
+                        chapter = target,
+                        watchedFolders = store.watchedFolders(),
+                        actions = actions,
+                    )
+                }.onFailure {
+                    HonmaniLog.w(VIEWER_TAG, "Failed to open manga chapter $seriesId/$chapterKey", it)
+                }.getOrNull()
+            }
+        } catch (e: CancellationException) {
+            // Left while it was opening: nobody else closes it.
+            opened?.close()
+            throw e
         }
-        if (opened == null || opened.source.pageCount <= 0) {
+        val ready = opened?.takeIf { it.source.pageCount > 0 }
+        if (ready == null) {
             opened?.close()
             openedChapter = null
             openError = "Could not open chapter files. Re-scan your manga folder if the file moved."
         } else {
-            openedChapter = opened
+            openedChapter = ready
         }
         loadingChapter = false
     }
@@ -238,9 +253,9 @@ fun MangaViewerScreen(
     val bitmapCache = remember(seriesId, chapterKey) { MangaBitmapCache<Int>(maxEntries = 10) }
     val ocrByPage = remember(seriesId, chapterKey) { mutableStateMapOf<Int, MangaPageOcr>() }
 
-    // Initial page starts at saved chapter.lastPage (clamped to valid range).
+    // Starts at the saved page; a chapter read to its end starts over.
     var currentPageIndex by rememberSaveable(seriesId, chapterKey) {
-        mutableIntStateOf((chapter?.lastPage ?: 0).coerceAtLeast(0))
+        mutableIntStateOf(chapter?.let(MangaViewerState::startPage) ?: 0)
     }
     LaunchedEffect(pageCount) {
         if (pageCount > 0 && currentPageIndex >= pageCount) {
@@ -259,31 +274,45 @@ fun MangaViewerScreen(
     var statusBanner by remember { mutableStateOf<String?>(null) }
     var activeLookup by remember(seriesId, chapterKey) { mutableStateOf<ActiveMangaLookup?>(null) }
 
-    val activeZoomController = remember(seriesId, chapterKey, readingMode) { MangaZoomController() }
+    var currentStepIndex by remember(seriesId, chapterKey, readingMode) {
+        mutableIntStateOf(MangaViewerState.stepIndexForPage(readingMode, currentPageIndex, pageCount))
+    }
+
+    // Each page keeps its own controller: a page's gesture handlers hold on to the one they started with.
+    val zoomControllers = remember(seriesId, chapterKey, readingMode) { HashMap<Int, MangaZoomController>() }
+    fun zoomControllerOf(step: Int): MangaZoomController = zoomControllers.getOrPut(step) { MangaZoomController() }
+    val activeZoomController = zoomControllerOf(currentStepIndex)
+    LaunchedEffect(zoomControllers, currentStepIndex) {
+        for ((step, controller) in zoomControllers) {
+            if (step != currentStepIndex) controller.reset()
+        }
+    }
+
     val focusRequester = remember { FocusRequester() }
-    LaunchedEffect(seriesId, chapterKey) {
+    // While the lookup has the focus (the AI question field), keys are for typing there.
+    var lookupFocused by remember { mutableStateOf(false) }
+    fun takeFocus() {
         runCatching { focusRequester.requestFocus() }
+    }
+    LaunchedEffect(seriesId, chapterKey, activeLookup == null) {
+        if (activeLookup == null) {
+            lookupFocused = false
+            takeFocus()
+        }
     }
 
     // Track active reading seconds and characters read for ReadingDao stats.
     val statsBookId = remember(seriesId) { MangaLibraryStore.mangaStatsBookId(seriesId) }
     var lastActivityMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    var pageEnteredAtMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    var lastTrackedPage by remember(seriesId, chapterKey) { mutableIntStateOf(-1) }
-    val creditedPages = remember(seriesId, chapterKey) { HashSet<Int>() }
-    var pendingSeconds by remember(seriesId, chapterKey) { mutableLongStateOf(0L) }
-    var pendingChars by remember(seriesId, chapterKey) { mutableLongStateOf(0L) }
+    val stats = remember(seriesId, chapterKey) { MangaChapterStats(ocrByPage) }
 
     fun markActivity() {
         lastActivityMs = System.currentTimeMillis()
     }
 
-    suspend fun flushReadingStats() {
-        val secs = pendingSeconds
-        val chars = pendingChars
+    suspend fun flushReadingStats(chapterStats: MangaChapterStats) {
+        val (secs, chars) = chapterStats.take()
         if (secs <= 0L && chars <= 0L) return
-        pendingSeconds = 0L
-        pendingChars = 0L
         val day = container.dayClock.today().toString()
         runCatching {
             container.database.inWriteTransaction {
@@ -307,10 +336,11 @@ fun MangaViewerScreen(
             delay(STATS_TICK_MS)
             val now = System.currentTimeMillis()
             if (now - lastActivityMs < STATS_IDLE_MS) {
-                pendingSeconds += STATS_TICK_MS / 1_000L
+                stats.addSeconds(STATS_TICK_MS / 1_000L)
             }
-            if (pendingSeconds >= STATS_FLUSH_SECONDS || pendingChars > 0L) {
-                flushReadingStats()
+            if (stats.seconds >= STATS_FLUSH_SECONDS || stats.characters > 0L) {
+                // Not cut off by leaving the chapter: the numbers are already taken.
+                withContext(NonCancellable) { flushReadingStats(stats) }
             }
         }
     }
@@ -318,22 +348,8 @@ fun MangaViewerScreen(
     // Persist page progress and credit characters from the page just finished.
     LaunchedEffect(currentPageIndex, pageCount, readingMode) {
         if (pageCount <= 0) return@LaunchedEffect
-        val now = System.currentTimeMillis()
         markActivity()
-
-        if (lastTrackedPage in 0 until pageCount && lastTrackedPage != currentPageIndex) {
-            val dwellMs = now - pageEnteredAtMs
-            if (dwellMs >= MIN_PAGE_READ_MS && creditedPages.add(lastTrackedPage)) {
-                val pageChars = ocrByPage[lastTrackedPage]?.bubbles
-                    ?.sumOf { bubble -> bubble.text.count { !it.isWhitespace() } }
-                    ?.toLong()
-                    ?: 0L
-                val maxAllowed = ((dwellMs / 1_000L) * MAX_CHARS_PER_SECOND).coerceAtLeast(1L)
-                pendingChars += pageChars.coerceAtMost(maxAllowed)
-            }
-        }
-        lastTrackedPage = currentPageIndex
-        pageEnteredAtMs = now
+        stats.show(MangaViewerState.pagesShownWith(readingMode, currentPageIndex, pageCount), System.currentTimeMillis())
 
         val reachedEnd = when (readingMode) {
             MangaReadingMode.DOUBLE_SPREAD -> {
@@ -354,44 +370,17 @@ fun MangaViewerScreen(
         }
     }
 
-    val latestPendingSeconds by rememberUpdatedState(pendingSeconds)
-    val latestPendingChars by rememberUpdatedState(pendingChars)
     DisposableEffect(seriesId, chapterKey) {
         onDispose {
-            val secs = latestPendingSeconds
-            val chars = latestPendingChars
-            if (secs > 0L || chars > 0L) {
-                val day = container.dayClock.today().toString()
-                container.applicationScope.launch(Dispatchers.IO) {
-                    runCatching {
-                        container.database.inWriteTransaction {
-                            container.readingDao.insertIfMissing(
-                                ReadingDayEntity(bookId = statsBookId, day = day),
-                            )
-                            container.readingDao.add(
-                                bookId = statsBookId,
-                                day = day,
-                                seconds = secs,
-                                characters = chars,
-                            )
-                        }
-                    }
-                }
-            }
+            stats.show(emptyList(), System.currentTimeMillis())
+            container.applicationScope.launch(Dispatchers.IO) { flushReadingStats(stats) }
         }
     }
 
     // Load OCR for visible pages (Mokuro -> cache -> on-device Manga OCR) and prefetch lookahead.
-    val visiblePageIndices = remember(currentPageIndex, pageCount, readingMode) {
-        if (pageCount <= 0) {
-            emptyList()
-        } else if (readingMode == MangaReadingMode.DOUBLE_SPREAD) {
-            val spreads = MangaGestureMath.buildSpreads(pageCount, coverSingle = true)
-            val spread = spreads.getOrNull(MangaGestureMath.spreadIndexForPage(spreads, currentPageIndex))
-            spread?.pageIndices ?: listOf(currentPageIndex.coerceIn(0, pageCount - 1))
-        } else {
-            listOf(currentPageIndex.coerceIn(0, pageCount - 1))
-        }
+    var continuousPages by remember(seriesId, chapterKey, readingMode) { mutableStateOf(emptyList<Int>()) }
+    val visiblePageIndices = remember(currentPageIndex, pageCount, readingMode, continuousPages) {
+        continuousPages.ifEmpty { MangaViewerState.pagesShownWith(readingMode, currentPageIndex, pageCount) }
     }
 
     LaunchedEffect(openedChapter, visiblePageIndices, mangaOcrInstalled, readingMode) {
@@ -471,36 +460,53 @@ fun MangaViewerScreen(
         val bubbles = ocrByPage[pageIndex]?.bubbles.orEmpty()
         val idx = bubbles.indexOfFirst { it.id == bubble.id }
         val (before, after) = MangaViewerState.extractSurroundingContext(bubbles, idx, maxEachSide = 3)
-        scope.launch {
-            val panelBytes = encodePanelCropJpeg(pageIndex, bubble.box)
-            val request = MangaLookupRequest(
-                text = bubble.text,
-                sentence = bubble.text,
-                beforeSentences = before,
-                afterSentences = after,
-                bubbleBox = bubble.box,
-                panelImageBytes = panelBytes,
-                seriesId = seriesId,
-                seriesTitle = seriesTitle,
-                chapterKey = chapterKey,
-                pageIndex = pageIndex,
-                onRereadBubble = { targetEngine ->
-                    withContext(Dispatchers.IO) {
-                        val fullRes = opened.source.decodePage(pageIndex)
-                            ?: error("Could not decode page image")
-                        container.mangaPageOcrService.rereadBubble(
-                            fullResPage = fullRes,
-                            bubbleBox = bubble.box,
-                            engine = targetEngine,
-                        ).getOrThrow()
-                    }
-                },
-            )
-            activeLookup = ActiveMangaLookup(
-                request = request,
-                engine = bubble.engine,
-                bubbleId = bubble.id,
-            )
+        takeFocus()
+        val request = MangaLookupRequest(
+            text = bubble.text,
+            sentence = bubble.text,
+            beforeSentences = before,
+            afterSentences = after,
+            bubbleBox = bubble.box,
+            panelImage = { encodePanelCropJpeg(pageIndex, bubble.box) },
+            seriesId = seriesId,
+            seriesTitle = seriesTitle,
+            chapterKey = chapterKey,
+            pageIndex = pageIndex,
+            onRereadBubble = { targetEngine ->
+                withContext(Dispatchers.IO) {
+                    val fullRes = opened.source.decodePage(pageIndex)
+                        ?: error("Could not decode page image")
+                    container.mangaPageOcrService.rereadBubble(
+                        fullResPage = fullRes,
+                        bubbleBox = bubble.box,
+                        engine = targetEngine,
+                    ).getOrThrow()
+                }
+            },
+        )
+        activeLookup = ActiveMangaLookup(
+            request = request,
+            engine = bubble.engine,
+            bubbleId = bubble.id,
+        )
+    }
+
+    /** Shows a re-read bubble's new text and keeps it, so the next tap on the bubble finds it too. */
+    fun updateLookup(current: ActiveMangaLookup, request: MangaLookupRequest, engine: MangaOcrSource) {
+        activeLookup = current.copy(request = request, engine = engine)
+        val page = ocrByPage[request.pageIndex] ?: return
+        if (current.bubbleId == null) return
+        val updated = page.copy(
+            bubbles = page.bubbles.map {
+                if (it.id == current.bubbleId) it.copy(text = request.text, lines = listOf(request.text), engine = engine) else it
+            },
+        )
+        ocrByPage[request.pageIndex] = updated
+        // A .mokuro file is read again each time and wins over the cache.
+        if (page.source != MangaOcrSource.MOKURO) {
+            scope.launch(Dispatchers.IO) {
+                runCatching { container.mangaOcrCache.put(seriesId, chapterKey, updated) }
+            }
         }
     }
 
@@ -526,12 +532,11 @@ fun MangaViewerScreen(
                     statusBanner = "No text detected in selected region."
                     return@launch
                 }
-                val panelBytes = encodePanelCropJpeg(pageIndex, box)
                 val request = MangaLookupRequest(
                     text = recognized,
                     sentence = recognized,
                     bubbleBox = box,
-                    panelImageBytes = panelBytes,
+                    panelImage = { encodePanelCropJpeg(pageIndex, box) },
                     seriesId = seriesId,
                     seriesTitle = seriesTitle,
                     chapterKey = chapterKey,
@@ -553,6 +558,8 @@ fun MangaViewerScreen(
                     engine = MangaOcrSource.LOCAL_MANGA_OCR,
                     bubbleId = null,
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 HonmaniLog.w(VIEWER_TAG, "Region OCR failed", e)
                 statusBanner = "Region scan failed: ${e.message ?: "unknown error"}"
@@ -576,9 +583,8 @@ fun MangaViewerScreen(
 
     // Paging / scroll controllers bridged via a single navigation lambda for keyboard + tap zones.
     var navigateStepCallback by remember { mutableStateOf<(Int) -> Unit>({}) }
-    var currentStepIndex by remember(seriesId, chapterKey, readingMode) {
-        mutableIntStateOf(MangaViewerState.stepIndexForPage(readingMode, currentPageIndex, pageCount))
-    }
+    // Continuous mode only: scrolls by a share of the window's height.
+    var scrollByWindow by remember(readingMode) { mutableStateOf<((Float) -> Unit)?>(null) }
 
     fun turnPage(direction: PageTurnDirection) {
         markActivity()
@@ -599,8 +605,20 @@ fun MangaViewerScreen(
         }
     }
 
+    /** Keys: a page, or in continuous mode part of a window (a strip there can be many windows long). */
+    fun turnByKey(direction: PageTurnDirection, windowShare: Float = 0.85f) {
+        val scroll = scrollByWindow
+        if (scroll == null) {
+            turnPage(direction)
+        } else {
+            markActivity()
+            scroll(if (direction == PageTurnDirection.NEXT) windowShare else -windowShare)
+        }
+    }
+
     fun handleTapZone(normalizedX: Float) {
         markActivity()
+        takeFocus()
         when {
             normalizedX < 0.25f -> {
                 val dir = if (MangaViewerState.isRtlHorizontal(readingMode)) {
@@ -637,27 +655,37 @@ fun MangaViewerScreen(
                     return@onPreviewKeyEvent false
                 }
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                if (lookupFocused && event.key != Key.Escape) return@onPreviewKeyEvent false
+                val zoomable = readingMode != MangaReadingMode.CONTINUOUS_VERTICAL
                 when (event.key) {
                     Key.DirectionLeft -> {
-                        turnPage(MangaViewerState.directionForArrowKey(readingMode, MangaArrowKey.LEFT))
+                        turnByKey(MangaViewerState.directionForArrowKey(readingMode, MangaArrowKey.LEFT))
                         true
                     }
                     Key.DirectionRight -> {
-                        turnPage(MangaViewerState.directionForArrowKey(readingMode, MangaArrowKey.RIGHT))
+                        turnByKey(MangaViewerState.directionForArrowKey(readingMode, MangaArrowKey.RIGHT))
+                        true
+                    }
+                    Key.DirectionUp -> {
+                        turnByKey(MangaViewerState.directionForArrowKey(readingMode, MangaArrowKey.UP), windowShare = 0.2f)
+                        true
+                    }
+                    Key.DirectionDown -> {
+                        turnByKey(MangaViewerState.directionForArrowKey(readingMode, MangaArrowKey.DOWN), windowShare = 0.2f)
                         true
                     }
                     Key.Spacebar -> {
-                        turnPage(
+                        turnByKey(
                             if (event.isShiftPressed) PageTurnDirection.PREVIOUS else PageTurnDirection.NEXT,
                         )
                         true
                     }
                     Key.PageDown -> {
-                        turnPage(PageTurnDirection.NEXT)
+                        turnByKey(PageTurnDirection.NEXT)
                         true
                     }
                     Key.PageUp -> {
-                        turnPage(PageTurnDirection.PREVIOUS)
+                        turnByKey(PageTurnDirection.PREVIOUS)
                         true
                     }
                     Key.Escape -> {
@@ -666,17 +694,17 @@ fun MangaViewerScreen(
                     }
                     Key.Plus, Key.Equals, Key.NumPadAdd -> {
                         markActivity()
-                        activeZoomController.zoomByDelta(0.5f)
+                        if (zoomable) activeZoomController.zoomByDelta(0.5f)
                         true
                     }
                     Key.Minus, Key.NumPadSubtract -> {
                         markActivity()
-                        activeZoomController.zoomByDelta(-0.5f)
+                        if (zoomable) activeZoomController.zoomByDelta(-0.5f)
                         true
                     }
                     Key.Zero, Key.NumPad0 -> {
                         markActivity()
-                        activeZoomController.reset()
+                        if (zoomable) activeZoomController.reset()
                         true
                     }
                     else -> false
@@ -747,7 +775,6 @@ fun MangaViewerScreen(
                         LaunchedEffect(pagerState.currentPage) {
                             currentStepIndex = pagerState.currentPage
                             currentPageIndex = pagerState.currentPage
-                            activeZoomController.reset()
                         }
                         LaunchedEffect(pagerState, motionEnabled) {
                             navigateStepCallback = { target ->
@@ -764,17 +791,12 @@ fun MangaViewerScreen(
                             state = pagerState,
                             reverseLayout = isRtl,
                             userScrollEnabled = !activeZoomController.isZoomed && !drawBoxMode,
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier.fillMaxSize().onSwipePastEnd(pagerState, Offset(if (isRtl) 1f else -1f, 0f)) { showEndOverlay = true },
                         ) { pageIdx ->
                             val bitmap = rememberPageBitmap(opened, bitmapCache, pageIdx)
-                            val pageController = if (pageIdx == pagerState.currentPage) {
-                                activeZoomController
-                            } else {
-                                remember(pageIdx) { MangaZoomController() }
-                            }
                             MangaGestureCanvas(
                                 rightPage = MangaRenderedPage(pageIdx, bitmap, ocrByPage[pageIdx]),
-                                controller = pageController,
+                                controller = zoomControllerOf(pageIdx),
                                 showBubbleOutlines = showBubbleOutlines,
                                 drawBoxMode = drawBoxMode,
                                 selectedBubbleId = activeLookup?.bubbleId,
@@ -803,7 +825,6 @@ fun MangaViewerScreen(
                         LaunchedEffect(pagerState.currentPage, spreads) {
                             currentStepIndex = pagerState.currentPage
                             currentPageIndex = MangaGestureMath.pageIndexForSpread(spreads, pagerState.currentPage)
-                            activeZoomController.reset()
                         }
                         LaunchedEffect(pagerState, motionEnabled) {
                             navigateStepCallback = { target ->
@@ -820,17 +841,12 @@ fun MangaViewerScreen(
                             state = pagerState,
                             reverseLayout = true,
                             userScrollEnabled = !activeZoomController.isZoomed && !drawBoxMode,
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier.fillMaxSize().onSwipePastEnd(pagerState, Offset(1f, 0f)) { showEndOverlay = true },
                         ) { spreadIdx ->
                             val spread = spreads[spreadIdx]
                             val rightBmp = rememberPageBitmap(opened, bitmapCache, spread.rightPageIndex)
                             val leftBmp = spread.leftPageIndex?.let {
                                 rememberPageBitmap(opened, bitmapCache, it)
-                            }
-                            val pageController = if (spreadIdx == pagerState.currentPage) {
-                                activeZoomController
-                            } else {
-                                remember(spreadIdx) { MangaZoomController() }
                             }
                             MangaGestureCanvas(
                                 rightPage = MangaRenderedPage(
@@ -845,7 +861,7 @@ fun MangaViewerScreen(
                                         ocr = ocrByPage[lIdx],
                                     )
                                 },
-                                controller = pageController,
+                                controller = zoomControllerOf(spreadIdx),
                                 showBubbleOutlines = showBubbleOutlines,
                                 drawBoxMode = drawBoxMode,
                                 selectedBubbleId = activeLookup?.bubbleId,
@@ -868,7 +884,6 @@ fun MangaViewerScreen(
                         LaunchedEffect(pagerState.currentPage) {
                             currentStepIndex = pagerState.currentPage
                             currentPageIndex = pagerState.currentPage
-                            activeZoomController.reset()
                         }
                         LaunchedEffect(pagerState, motionEnabled) {
                             navigateStepCallback = { target ->
@@ -884,17 +899,12 @@ fun MangaViewerScreen(
                         VerticalPager(
                             state = pagerState,
                             userScrollEnabled = !activeZoomController.isZoomed && !drawBoxMode,
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier.fillMaxSize().onSwipePastEnd(pagerState, Offset(0f, -1f)) { showEndOverlay = true },
                         ) { pageIdx ->
                             val bitmap = rememberPageBitmap(opened, bitmapCache, pageIdx)
-                            val pageController = if (pageIdx == pagerState.currentPage) {
-                                activeZoomController
-                            } else {
-                                remember(pageIdx) { MangaZoomController() }
-                            }
                             MangaGestureCanvas(
                                 rightPage = MangaRenderedPage(pageIdx, bitmap, ocrByPage[pageIdx]),
-                                controller = pageController,
+                                controller = zoomControllerOf(pageIdx),
                                 showBubbleOutlines = showBubbleOutlines,
                                 drawBoxMode = drawBoxMode,
                                 selectedBubbleId = activeLookup?.bubbleId,
@@ -913,14 +923,33 @@ fun MangaViewerScreen(
                         val listState = rememberLazyListState(
                             initialFirstVisibleItemIndex = currentPageIndex.coerceIn(0, pageCount - 1),
                         )
-                        val firstVisible by remember {
-                            derivedStateOf { listState.firstVisibleItemIndex.coerceIn(0, pageCount - 1) }
+                        // The first page in the window, or the last one once its end is in view: a short
+                        // last page never gets to the top, and the chapter would stay unfinished.
+                        val shownPage by remember {
+                            derivedStateOf {
+                                val layout = listState.layoutInfo
+                                val last = layout.visibleItemsInfo.firstOrNull { it.index == pageCount - 1 }
+                                val lastEndsInView = last != null && last.offset + last.size <= layout.viewportEndOffset
+                                if (lastEndsInView) pageCount - 1 else listState.firstVisibleItemIndex.coerceIn(0, pageCount - 1)
+                            }
                         }
-                        LaunchedEffect(firstVisible) {
-                            currentStepIndex = firstVisible
-                            currentPageIndex = firstVisible
+                        val pagesInView by remember {
+                            derivedStateOf {
+                                listState.layoutInfo.visibleItemsInfo.map { it.index }.filter { it < pageCount }
+                            }
                         }
+                        LaunchedEffect(shownPage) {
+                            currentStepIndex = shownPage
+                            currentPageIndex = shownPage
+                        }
+                        LaunchedEffect(pagesInView) { continuousPages = pagesInView }
                         LaunchedEffect(listState, motionEnabled) {
+                            scrollByWindow = { share ->
+                                scope.launch {
+                                    val distance = listState.layoutInfo.viewportSize.height * share
+                                    if (motionEnabled) listState.animateScrollBy(distance) else listState.scrollBy(distance)
+                                }
+                            }
                             navigateStepCallback = { target ->
                                 scope.launch {
                                     val clamped = target.coerceIn(0, pageCount - 1)
@@ -1185,7 +1214,7 @@ fun MangaViewerScreen(
         }
 
         // Floating "Scan visible area" pill whenever zoomed in (> 1.25f)
-        if (activeZoomController.scale > 1.25f && activeLookup == null && !showEndOverlay) {
+        if (readingMode != MangaReadingMode.CONTINUOUS_VERTICAL && activeZoomController.scale > 1.25f && activeLookup == null && !showEndOverlay) {
             FilledTonalButton(
                 onClick = {
                     val box = activeZoomController.currentVisibleBox()
@@ -1360,15 +1389,12 @@ fun MangaViewerScreen(
                 MangaBubbleSheet(
                     request = current.request,
                     engine = current.engine,
-                    onRequestUpdated = { updatedRequest, updatedEngine ->
-                        activeLookup = current.copy(
-                            request = updatedRequest,
-                            engine = updatedEngine,
-                        )
-                    },
+                    onRequestUpdated = { request, engine -> updateLookup(current, request, engine) },
                     onClose = { activeLookup = null },
                     lookupSlot = lookupSlot,
-                    modifier = Modifier.align(Alignment.BottomCenter),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .onFocusChanged { lookupFocused = it.hasFocus },
                 )
             }
         }
@@ -1380,18 +1406,40 @@ fun MangaViewerScreen(
                 MangaBubbleSheet(
                     request = current.request,
                     engine = current.engine,
-                    onRequestUpdated = { updatedRequest, updatedEngine ->
-                        activeLookup = current.copy(
-                            request = updatedRequest,
-                            engine = updatedEngine,
-                        )
-                    },
+                    onRequestUpdated = { request, engine -> updateLookup(current, request, engine) },
                     onClose = { activeLookup = null },
                     lookupSlot = lookupSlot,
+                    modifier = Modifier.onFocusChanged { lookupFocused = it.hasFocus },
                 )
             }
         }
     }
+}
+
+/**
+ * Calls [action] when the last page is swiped on towards the next one, which [forward] points to.
+ * Taps and keys already know when there is no further page; the pager itself just stops.
+ */
+@Composable
+private fun Modifier.onSwipePastEnd(pagerState: PagerState, forward: Offset, action: () -> Unit): Modifier {
+    val currentAction by rememberUpdatedState(action)
+    val threshold = with(LocalDensity.current) { 48.dp.toPx() }
+    val connection = remember(pagerState, forward, threshold) {
+        object : NestedScrollConnection {
+            private var past = 0f
+
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                val onwards = available.x * forward.x + available.y * forward.y
+                past = if (source == NestedScrollSource.UserInput && !pagerState.canScrollForward && onwards > 0f) past + onwards else 0f
+                if (past >= threshold) {
+                    past = 0f
+                    currentAction()
+                }
+                return Offset.Zero
+            }
+        }
+    }
+    return nestedScroll(connection)
 }
 
 @Composable
@@ -1463,7 +1511,7 @@ private fun ContinuousVerticalPageItem(
     }
 
     val aspect = if (bitmap != null && bitmap.height > 0) {
-        (bitmap.width.toFloat() / bitmap.height.toFloat()).coerceIn(0.35f, 3f)
+        (bitmap.width.toFloat() / bitmap.height.toFloat()).coerceIn(0.02f, 10f)
     } else {
         0.7f
     }
@@ -1494,25 +1542,15 @@ private fun ContinuousVerticalPageItem(
 
     val inputModifier = if (drawBoxMode) {
         Modifier.pointerInput(pageIndex, boxSize) {
-            detectDragGestures(
-                onDragStart = { s ->
-                    dragStart = s
-                    dragEnd = s
+            detectBoxDrag(
+                onChange = { start, end ->
+                    dragStart = start
+                    dragEnd = end
                 },
-                onDrag = { change, amount ->
-                    change.consume()
-                    dragEnd = (dragEnd ?: change.position) + amount
-                },
-                onDragEnd = {
-                    val s = dragStart
-                    val e = dragEnd
+                onEnd = { start, end ->
                     dragStart = null
                     dragEnd = null
-                    if (s != null && e != null) completeBox(s, e)
-                },
-                onDragCancel = {
-                    dragStart = null
-                    dragEnd = null
+                    if (end != null) completeBox(start, end)
                 },
             )
         }
@@ -1576,9 +1614,9 @@ private fun ContinuousVerticalPageItem(
                         dragStart = s
                         dragEnd = s
                     },
-                    onDrag = { change, amount ->
+                    onDrag = { change, _ ->
                         change.consume()
-                        dragEnd = (dragEnd ?: change.position) + amount
+                        dragEnd = change.position
                     },
                     onDragEnd = {
                         val s = dragStart

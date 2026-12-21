@@ -35,6 +35,7 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
@@ -42,6 +43,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -126,6 +129,7 @@ fun MangaShelfScreen(
 
     var filter by rememberSaveable { mutableStateOf(MangaShelfFilter.ON_DEVICE) }
     var busyMessage by remember { mutableStateOf<String?>(null) }
+    var showMoreMenu by remember { mutableStateOf(false) }
     var showFoldersDialog by remember { mutableStateOf(false) }
     var tachibkCandidate by remember { mutableStateOf<TachibkPromptCandidate?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -246,7 +250,9 @@ fun MangaShelfScreen(
                     }
                 },
                 actions = {
-                    if (snapshot.watchedFolders.isNotEmpty()) {
+                    // On a phone these two would leave no room for the title.
+                    val compact = layoutMode == LayoutMode.Compact
+                    if (!compact && snapshot.watchedFolders.isNotEmpty()) {
                         TextButton(
                             onClick = { showFoldersDialog = true },
                             enabled = busyMessage == null,
@@ -276,11 +282,13 @@ fun MangaShelfScreen(
                             )
                         }
                     }
-                    TextButton(
-                        onClick = ::importStandaloneCbz,
-                        enabled = busyMessage == null,
-                    ) {
-                        Text("Import .cbz")
+                    if (!compact) {
+                        TextButton(
+                            onClick = ::importStandaloneCbz,
+                            enabled = busyMessage == null,
+                        ) {
+                            Text("Import .cbz")
+                        }
                     }
                     FilledTonalButton(
                         onClick = ::addMangaFolder,
@@ -295,6 +303,31 @@ fun MangaShelfScreen(
                         )
                         Spacer(Modifier.width(4.dp))
                         Text("Add folder")
+                    }
+                    if (compact) {
+                        Box {
+                            IconButton(onClick = { showMoreMenu = true }, enabled = busyMessage == null) {
+                                Icon(Icons.Filled.MoreVert, contentDescription = "More")
+                            }
+                            DropdownMenu(expanded = showMoreMenu, onDismissRequest = { showMoreMenu = false }) {
+                                DropdownMenuItem(
+                                    text = { Text("Import .cbz") },
+                                    onClick = {
+                                        showMoreMenu = false
+                                        importStandaloneCbz()
+                                    },
+                                )
+                                if (snapshot.watchedFolders.isNotEmpty()) {
+                                    DropdownMenuItem(
+                                        text = { Text("Folders (${snapshot.watchedFolders.size})") },
+                                        onClick = {
+                                            showMoreMenu = false
+                                            showFoldersDialog = true
+                                        },
+                                    )
+                                }
+                            }
+                        }
                     }
                 },
             )

@@ -632,6 +632,12 @@ class DesktopContainer(
                 .collect { glossIndex.sync() }
         }
         applicationScope.launch {
+            ttuLibrary.progress.collect { books -> bookDao.setProgressByTtuIds(books.associate { it.id to it.progress }) }
+        }
+        applicationScope.launch {
+            ttuLibrary.finished.collect { ttuId -> bookDao.setFinishedByTtuId(ttuId, System.currentTimeMillis()) }
+        }
+        applicationScope.launch {
             autoBackup.checkOffer()
             syncFolder.sync()
         }
@@ -648,25 +654,33 @@ class DesktopContainer(
     }
 
     override fun saveAutoBackup(force: Boolean) {
-        applicationScope.launch {
-            readingTracker.settled()
-            val outcome = autoBackup.save(force) {
-                val readerSettings = try {
-                    ttuLibrary.readSettings()
-                } catch (_: TtuLibraryException) {
-                    null
-                }
-                backup.export(readerSettings).withoutCatalogs()
+        applicationScope.launch { writeAutoBackup(force) }
+    }
+
+    /** What must be saved before the program ends: the reading time counted last, and the backup. */
+    suspend fun finishBeforeExit() {
+        readingTracker.setForeground(false)
+        writeAutoBackup(force = false)
+    }
+
+    private suspend fun writeAutoBackup(force: Boolean) {
+        readingTracker.settled()
+        val outcome = autoBackup.save(force) {
+            val readerSettings = try {
+                ttuLibrary.readSettings()
+            } catch (_: TtuLibraryException) {
+                null
             }
-            if (folderBackup.folder == null || folderBackup.folder != syncFolder.folder) {
-                when (outcome) {
-                    AutoBackup.Outcome.Saved -> folderBackup.copy(autoBackup.file)
-                    AutoBackup.Outcome.Large -> folderBackup.copy(autoBackup.largeFile)
-                    AutoBackup.Outcome.Skipped -> Unit
-                }
-            }
-            syncFolder.write()
+            backup.export(readerSettings).withoutCatalogs()
         }
+        if (folderBackup.folder == null || folderBackup.folder != syncFolder.folder) {
+            when (outcome) {
+                AutoBackup.Outcome.Saved -> folderBackup.copy(autoBackup.file)
+                AutoBackup.Outcome.Large -> folderBackup.copy(autoBackup.largeFile)
+                AutoBackup.Outcome.Skipped -> Unit
+            }
+        }
+        syncFolder.write()
     }
 
     override fun syncWithFolder() {

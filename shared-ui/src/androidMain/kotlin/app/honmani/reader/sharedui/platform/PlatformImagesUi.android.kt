@@ -6,6 +6,14 @@ import androidx.compose.ui.graphics.asImageBitmap
 
 actual fun decodeImageBitmap(bytes: ByteArray): ImageBitmap? {
     if (bytes.isEmpty()) return null
-    val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+    var sample = 1
+    while (bounds.outWidth.toLong() * bounds.outHeight / (sample * sample) > MAX_PIXELS) sample *= 2
+    val options = BitmapFactory.Options().apply { inSampleSize = sample }
+    val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) ?: return null
     return bitmap.asImageBitmap()
 }
+
+/** 64 MB in memory. Android refuses to draw a bitmap over 100 MB, and a few such scans fill the RAM. */
+private const val MAX_PIXELS = 16_000_000L

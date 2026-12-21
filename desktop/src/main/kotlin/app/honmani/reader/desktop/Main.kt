@@ -2,7 +2,11 @@ package app.honmani.reader.desktop
 
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
@@ -33,6 +37,11 @@ import javax.imageio.ImageIO
 import javax.swing.UIManager
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+
+/** Longest wait for the last writes when the window is closed. */
+private const val EXIT_TIMEOUT_MS = 5_000L
 
 private val SUPPORTED_DROP_EXTENSIONS = setOf("epub", "txt", "pdf", "cbz")
 
@@ -59,6 +68,15 @@ fun main() {
     application {
         val windowState = remember { windowStateStore.toComposeWindowState() }
 
+        val scope = rememberCoroutineScope()
+        var closing by remember { mutableStateOf(false) }
+
+        // Reading time counts while the window is there to be read. Not "while it is active": the
+        // reader is a window of its own to Windows, and a dictionary may be open next to the book.
+        LaunchedEffect(windowState) {
+            snapshotFlow { windowState.isMinimized }.collect { container.readingTracker.setForeground(!it) }
+        }
+
         LaunchedEffect(windowState) {
             snapshotFlow {
                 Triple(windowState.placement, windowState.size, windowState.position)
@@ -71,10 +89,18 @@ fun main() {
 
         Window(
             onCloseRequest = {
-                windowStateStore.saveFromCompose(windowState)
-                container.close()
-                exitApplication()
+                if (!closing) {
+                    closing = true
+                    windowStateStore.saveFromCompose(windowState)
+                    scope.launch {
+                        // The reading time and the backup; the reader page still has to answer for it.
+                        withTimeoutOrNull(EXIT_TIMEOUT_MS) { container.finishBeforeExit() }
+                        container.close()
+                        exitApplication()
+                    }
+                }
             },
+            visible = !closing,
             state = windowState,
             title = "Honmani",
             icon = appIcon,
@@ -126,7 +152,7 @@ fun main() {
             SharedHonmaniApp(
                 container = container,
                 actions = actions,
-                readerSlot = { visible, modifier, onBridgeMessage, onRegisterEval ->
+                readerSlot = { visible, modifier, onBridgeMessage, onRegisterEval, pageMessages ->
                     DesktopReaderWebView(
                         visible = visible,
                         modifier = modifier,
@@ -135,6 +161,7 @@ fun main() {
                         userDataDir = container.webView2Dir,
                         onBridgeMessage = onBridgeMessage,
                         onRegisterEval = onRegisterEval,
+                        pageMessages = pageMessages,
                     )
                 },
                 mangaShelfSlot = { onOpenSeries, onOpenChapter ->

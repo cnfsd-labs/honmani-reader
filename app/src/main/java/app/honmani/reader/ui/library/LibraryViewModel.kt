@@ -1,13 +1,10 @@
 package app.honmani.reader.ui.library
 
-import app.honmani.reader.diagnostics.logWarning
-import app.honmani.reader.readaloud.AudiobookExportResult
-import app.honmani.reader.readaloud.AudiobookExporter
 import android.content.ContentResolver
 import android.net.Uri
-import androidx.compose.runtime.Immutable
 import android.provider.OpenableColumns
 import android.widget.Toast
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
@@ -17,24 +14,25 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.honmani.reader.HonmaniApplication
 import app.honmani.reader.R
-import app.honmani.reader.data.difficulty.StoredDifficulty
+import app.honmani.reader.data.BoundedInputStream
 import app.honmani.reader.data.backup.WaitingBook
+import app.honmani.reader.data.difficulty.StoredDifficulty
 import app.honmani.reader.data.library.BookDao
 import app.honmani.reader.data.library.BookEntity
 import app.honmani.reader.data.library.BookFormat
 import app.honmani.reader.data.library.BookImporter
 import app.honmani.reader.data.library.BookSource
 import app.honmani.reader.data.library.DocumentTree
-import app.honmani.reader.data.library.LibraryExporter
 import app.honmani.reader.data.library.FolderResult
 import app.honmani.reader.data.library.Folders
-import app.honmani.reader.data.settings.LibraryFolderView
+import app.honmani.reader.data.library.LibraryExporter
 import app.honmani.reader.data.library.RemovedBookEntity
 import app.honmani.reader.data.library.ResolverDocumentTree
 import app.honmani.reader.data.library.SampleBook
 import app.honmani.reader.data.library.TreeWalker
 import app.honmani.reader.data.library.WatchedFolder
 import app.honmani.reader.data.library.WatchedFolderScan
+import app.honmani.reader.data.library.bookFileName
 import app.honmani.reader.data.manga.ComicInfo
 import app.honmani.reader.data.manga.MangaArchive
 import app.honmani.reader.data.manga.MangaLibraryStore
@@ -44,13 +42,16 @@ import app.honmani.reader.data.ocr.PlatformImages
 import app.honmani.reader.data.ocr.computeSha256
 import app.honmani.reader.data.ocr.openPdfPageSource
 import app.honmani.reader.data.opds.AutoImportStatus
-import app.honmani.reader.data.BoundedInputStream
+import app.honmani.reader.data.settings.LibraryFolderView
 import app.honmani.reader.data.stats.FinishedBookEntity
 import app.honmani.reader.data.stats.FinishedBooks
 import app.honmani.reader.data.stats.ReadingStats
 import app.honmani.reader.data.sync.SyncQuestion
+import app.honmani.reader.diagnostics.logWarning
 import app.honmani.reader.lookup.Romaji
 import app.honmani.reader.lookup.TextReading
+import app.honmani.reader.readaloud.AudiobookExportResult
+import app.honmani.reader.readaloud.AudiobookExporter
 import app.honmani.reader.ui.reader.TtuBook
 import app.honmani.reader.ui.reader.TtuLibrary
 import app.honmani.reader.ui.reader.TtuLibraryException
@@ -73,9 +74,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -1254,10 +1255,7 @@ class LibraryViewModel(
         fun readerFileName(book: BookEntity): String = copyFileName(book.title, book.format)
 
         /** The book's title as a file name with its format's extension. */
-        fun copyFileName(title: String, format: BookFormat): String {
-            val safeTitle = title.replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), "_").take(100)
-            return "${safeTitle.ifBlank { "book" }}.${format.extension}"
-        }
+        fun copyFileName(title: String, format: BookFormat): String = bookFileName(title, format)
 
         /** Identifies one opening of a book: opening it (or another) again brings the bubble back. */
         fun continueKey(book: BookEntity): String = "${book.id}:${book.lastOpenedAt}"

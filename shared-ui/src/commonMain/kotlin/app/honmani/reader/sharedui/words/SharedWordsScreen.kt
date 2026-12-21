@@ -28,6 +28,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -48,12 +52,15 @@ import app.honmani.reader.data.words.WordEntity
 import app.honmani.reader.data.words.WordStatus
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.action_undo
 import app.honmani.reader.sharedui.resources.ic_listen
 import app.honmani.reader.sharedui.resources.nav_words
+import app.honmani.reader.sharedui.resources.word_deleted
 import app.honmani.reader.sharedui.theme.ja
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -75,6 +82,7 @@ fun SharedWordsScreen(
 ) {
     val container = LocalHonmaniContainer.current
     val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
 
     var selectedTab by rememberSaveable { mutableStateOf(WordsTab.LEARNING) }
     var searchVisible by rememberSaveable { mutableStateOf(false) }
@@ -115,11 +123,16 @@ fun SharedWordsScreen(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(Res.string.nav_words)) },
                 actions = {
-                    IconButton(onClick = { searchVisible = !searchVisible }) {
+                    IconButton(onClick = {
+                        searchVisible = !searchVisible
+                        // A hidden search would still hide words.
+                        if (!searchVisible) query = ""
+                    }) {
                         Icon(
                             imageVector = if (searchVisible) Icons.Default.Close else Icons.Default.Search,
                             contentDescription = "Search words",
@@ -220,7 +233,17 @@ fun SharedWordsScreen(
                             },
                             onDelete = {
                                 scope.launch {
-                                    withContext(Dispatchers.IO) { container.wordRepository.delete(word.id) }
+                                    val deleted = withContext(Dispatchers.IO) { container.wordRepository.delete(word.id) }
+                                        ?: return@launch
+                                    snackbarHostState.currentSnackbarData?.dismiss()
+                                    val answer = snackbarHostState.showSnackbar(
+                                        message = getString(Res.string.word_deleted, word.expression),
+                                        actionLabel = getString(Res.string.action_undo),
+                                        duration = SnackbarDuration.Long,
+                                    )
+                                    if (answer == SnackbarResult.ActionPerformed) {
+                                        withContext(Dispatchers.IO) { container.wordRepository.restore(deleted) }
+                                    }
                                 }
                             },
                         )

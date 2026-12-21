@@ -11,6 +11,8 @@ package app.honmani.reader.sharedui.manga
 import app.honmani.reader.data.manga.MangaBubble
 import app.honmani.reader.data.manga.MangaChapter
 import app.honmani.reader.data.manga.MangaOcrSource
+import app.honmani.reader.data.manga.MangaPageOcr
+import app.honmani.reader.data.manga.MangaReadStatus
 import app.honmani.reader.data.manga.MangaReadingMode
 
 /** Logical directional arrow key used for desktop manga navigation. */
@@ -98,6 +100,21 @@ object MangaViewerState {
             }
             else -> clampedPage
         }
+    }
+
+    /** The pages on screen together with [pageIndex] in [mode]. */
+    fun pagesShownWith(mode: MangaReadingMode, pageIndex: Int, pageCount: Int): List<Int> {
+        if (pageCount <= 0) return emptyList()
+        val page = pageIndex.coerceIn(0, pageCount - 1)
+        if (mode != MangaReadingMode.DOUBLE_SPREAD) return listOf(page)
+        val spreads = MangaGestureMath.buildSpreads(pageCount, coverSingle = true)
+        return spreads.getOrNull(MangaGestureMath.spreadIndexForPage(spreads, page))?.pageIndices ?: listOf(page)
+    }
+
+    /** The page to open [chapter] at: where it was left, or the start if it was read to the end. */
+    fun startPage(chapter: MangaChapter): Int {
+        val readToEnd = chapter.status == MangaReadStatus.COMPLETED && chapter.lastPage >= chapter.pageCount - 2
+        return if (readToEnd) 0 else chapter.lastPage.coerceAtLeast(0)
     }
 
     /** Maps a step index in [mode] back to its primary zero-based page index. */
@@ -204,5 +221,50 @@ object MangaViewerState {
             .map { it.text.trim() }
             .filter { it.isNotEmpty() }
         return before to after
+    }
+}
+
+/**
+ * Reading time and characters of one opened chapter, not saved yet. Belongs to the chapter rather
+ * than the screen, so what is left when switching chapters is saved instead of dropped.
+ */
+internal class MangaChapterStats(private val ocr: Map<Int, MangaPageOcr>) {
+    var seconds = 0L
+        private set
+    var characters = 0L
+        private set
+
+    private var shown = emptyList<Int>()
+    private var shownSince = 0L
+    private val credited = HashSet<Int>()
+
+    fun addSeconds(amount: Long) {
+        seconds += amount
+    }
+
+    /** [pages] are on screen from [nowMs] on; credits the ones before with what was read there. */
+    fun show(pages: List<Int>, nowMs: Long) {
+        if (pages == shown) return
+        val dwellMs = nowMs - shownSince
+        if (shown.isNotEmpty() && dwellMs >= MIN_PAGE_READ_MS) {
+            // Without its text yet, a page can still be credited on a later visit.
+            val read = shown.filter { it in ocr && it !in credited }
+            val letters = read.sumOf { page -> ocr[page]?.bubbles.orEmpty().sumOf { b -> b.text.count { !it.isWhitespace() } } }
+            credited += read
+            characters += letters.toLong().coerceAtMost(dwellMs / 1_000L * MAX_CHARS_PER_SECOND)
+        }
+        shown = pages
+        shownSince = nowMs
+    }
+
+    /** Hands over the seconds and characters counted so far and starts again at 0. */
+    fun take(): Pair<Long, Long> = (seconds to characters).also {
+        seconds = 0L
+        characters = 0L
+    }
+
+    private companion object {
+        const val MIN_PAGE_READ_MS = 3_000L
+        const val MAX_CHARS_PER_SECOND = 30L
     }
 }

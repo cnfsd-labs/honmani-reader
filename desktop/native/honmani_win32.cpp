@@ -542,8 +542,8 @@ struct WebViewInstance {
 class WebViewStaDispatcher {
 public:
     static WebViewStaDispatcher& Instance() {
-        static WebViewStaDispatcher instance;
-        return instance;
+        static WebViewStaDispatcher* instance = new WebViewStaDispatcher();  // Never destroyed, see g_webviews.
+        return *instance;
     }
 
     bool EnsureStarted() {
@@ -670,7 +670,11 @@ private:
 };
 
 std::mutex g_webviewsMutex;
-std::unordered_map<jlong, std::shared_ptr<WebViewInstance>> g_webviews;
+// Never destroyed, like the thread owners above and below: when the program exits, Windows ends all
+// threads before this library's destructors run. A destructor would then release COM objects without
+// their thread, or find a std::thread that was never joined, which aborts with a crash report.
+std::unordered_map<jlong, std::shared_ptr<WebViewInstance>>& g_webviews =
+    *new std::unordered_map<jlong, std::shared_ptr<WebViewInstance>>();
 
 std::shared_ptr<WebViewInstance> FindWebView(jlong handle) {
     std::lock_guard<std::mutex> lock(g_webviewsMutex);
@@ -1057,8 +1061,8 @@ ComPtr<ISpObjectToken> ResolveJapaneseVoiceToken(const std::wstring& requestedVo
 class TtsWorker {
 public:
     static TtsWorker& Instance() {
-        static TtsWorker worker;
-        return worker;
+        static TtsWorker* worker = new TtsWorker();  // Never destroyed, see g_webviews.
+        return *worker;
     }
 
     void Speak(std::wstring voiceId, std::wstring text, double rate, jlong requestId) {
@@ -1206,8 +1210,8 @@ std::mutex g_mfMutex;
 class MtaKeeper {
 public:
     static MtaKeeper& Instance() {
-        static MtaKeeper keeper;
-        return keeper;
+        static MtaKeeper* keeper = new MtaKeeper();  // Never destroyed, see g_webviews.
+        return *keeper;
     }
 
     void EnsureStarted() {
@@ -1336,7 +1340,8 @@ struct AudioInstance {
 
 std::mutex g_audioMutex;
 std::atomic<jlong> g_nextAudioHandle{1};
-std::unordered_map<jlong, std::shared_ptr<AudioInstance>> g_audioPlayers;
+std::unordered_map<jlong, std::shared_ptr<AudioInstance>>& g_audioPlayers =
+    *new std::unordered_map<jlong, std::shared_ptr<AudioInstance>>();  // Never destroyed, see g_webviews.
 
 std::shared_ptr<AudioInstance> FindAudioPlayer(jlong handle) {
     std::lock_guard<std::mutex> lock(g_audioMutex);

@@ -6,6 +6,7 @@ import androidx.compose.ui.Modifier
 import app.honmani.reader.data.manga.MangaBox
 import app.honmani.reader.data.manga.MangaOcrSource
 import app.honmani.reader.ui.reader.BridgeMessage
+import kotlinx.coroutines.flow.Flow
 
 /** Adaptive layout bucket: phone-width bottom sheets vs tablet/desktop side panes and rail. */
 enum class LayoutMode {
@@ -20,7 +21,8 @@ data class MangaLookupRequest(
     val beforeSentences: List<String> = emptyList(),
     val afterSentences: List<String> = emptyList(),
     val bubbleBox: MangaBox,
-    val panelImageBytes: ByteArray? = null,
+    /** The panel around the bubble as a JPEG, for an Anki card; made only when it is needed. */
+    val panelImage: suspend () -> ByteArray? = { null },
     val seriesId: String,
     val seriesTitle: String,
     val chapterKey: String,
@@ -39,6 +41,8 @@ typealias ReaderSlot = @Composable (
     modifier: Modifier,
     onBridgeMessage: (BridgeMessage) -> Unit,
     onRegisterEval: (suspend (String) -> String?) -> Unit,
+    /** Messages for the page, to pass on as they come. */
+    pageMessages: Flow<String>,
 ) -> Unit
 
 val LocalHonmaniContainer = staticCompositionLocalOf<HonmaniContainer> {

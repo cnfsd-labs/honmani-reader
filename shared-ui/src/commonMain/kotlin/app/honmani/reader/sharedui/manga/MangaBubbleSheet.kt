@@ -62,6 +62,7 @@ import app.honmani.reader.sharedui.platform.LocalSharedMotionEnabled
 import app.honmani.reader.sharedui.platform.MangaLookupRequest
 import app.honmani.reader.sharedui.reader.LookupPaneSizing
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /**
@@ -114,6 +115,8 @@ internal fun MangaBubbleSheet(
                 } else {
                     errorMessage = "No text detected with ${MangaViewerState.ocrSourceLabel(targetEngine)}."
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 errorMessage = e.message ?: "Re-read failed"
             } finally {

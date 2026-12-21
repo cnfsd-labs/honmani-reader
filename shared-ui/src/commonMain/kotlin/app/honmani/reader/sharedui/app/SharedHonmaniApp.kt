@@ -46,8 +46,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.data.ai.AiSentenceContext
@@ -55,10 +57,12 @@ import app.honmani.reader.data.library.BookEntity
 import app.honmani.reader.data.library.BookImporter
 import app.honmani.reader.data.library.BookText
 import app.honmani.reader.data.library.SearchHit
+import app.honmani.reader.data.library.bookFileName
 import app.honmani.reader.data.manga.MangaArchive
 import app.honmani.reader.data.ocr.computeSha256
 import app.honmani.reader.data.ocr.openPdfPageSource
 import app.honmani.reader.data.words.LookupOrigin
+import app.honmani.reader.platform.HonmaniLog
 import app.honmani.reader.sharedui.library.LibraryShelf
 import app.honmani.reader.sharedui.library.PendingPdfOcr
 import app.honmani.reader.sharedui.library.SharedLibraryScreen
@@ -92,16 +96,34 @@ import app.honmani.reader.sharedui.theme.MotionSpinner
 import app.honmani.reader.sharedui.theme.ja
 import app.honmani.reader.sharedui.words.SharedWordsScreen
 import app.honmani.reader.ui.reader.BridgeMessage
+import app.honmani.reader.ui.reader.CLEAR_HIGHLIGHT_MESSAGE
+import app.honmani.reader.ui.reader.MARKS_RESET_MESSAGE
+import app.honmani.reader.ui.reader.TapLookup
 import app.honmani.reader.ui.reader.TtuBook
 import app.honmani.reader.ui.reader.TtuLibrary
+import app.honmani.reader.ui.reader.highlightMessage
+import app.honmani.reader.ui.reader.marksReply
 import java.io.File
+import java.io.IOException
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+
+/** ttu's book list. */
+private const val TTU_LIBRARY_PATH = "/manage"
 
 private enum class AppTab {
     LIBRARY,
@@ -208,9 +230,16 @@ private fun SharedHonmaniShell(
     var inBookSearchOpen by rememberSaveable { mutableStateOf(false) }
     var reviewOpen by rememberSaveable { mutableStateOf(false) }
     var mangaRoute by remember { mutableStateOf<MangaRoute?>(null) }
+    // The tap [activeLookup] came from, for marking the word on the page.
+    var lookupTap by remember { mutableStateOf<TapLookup?>(null) }
     var activeLookup by remember { mutableStateOf<LookupRequest?>(null) }
     var pendingPdf by remember { mutableStateOf<PendingPdfOcr?>(null) }
-    var libraryInitialShelf by rememberSaveable { mutableStateOf(LibraryShelf.BOOKS) }
+    var libraryShelf by rememberSaveable { mutableStateOf(LibraryShelf.BOOKS) }
+    val pageMessages = remember { MutableSharedFlow<String>(extraBufferCapacity = 64) }
+    // Bumped at every reset of the word marks: the page has forgotten what it asked before.
+    val marksGeneration = remember { AtomicInteger() }
+    val markColor = "#%06X".format(MaterialTheme.colorScheme.primary.toArgb() and 0xFFFFFF)
+    var openJob by remember { mutableStateOf<Job?>(null) }
     var evalJs by remember { mutableStateOf<(suspend (String) -> String?)?>(null) }
 
     val readerVisible = openEpub != null &&
@@ -226,6 +255,58 @@ private fun SharedHonmaniShell(
 
     LaunchedEffect(activeLookup != null) {
         container.readingTracker.setLookupOpen(activeLookup != null)
+        if (activeLookup == null) pageMessages.emit(CLEAR_HIGHLIGHT_MESSAGE)
+    }
+
+    // A closed book leaves ttu's reader too: only its book list can take in the next new book.
+    var bookWasOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(openEpub != null) {
+        if (openEpub != null) {
+            bookWasOpen = true
+        } else if (bookWasOpen) {
+            bookWasOpen = false
+            container.ttuLibrary.show(TTU_LIBRARY_PATH)
+            container.readingTracker.setVisible(false)
+            container.saveAutoBackup()
+        }
+    }
+
+    // Marked words follow lookups, "Known" and reviews while a book is open.
+    LaunchedEffect(openEpub != null) {
+        if (openEpub == null) return@LaunchedEffect
+        combine(
+            container.wordKnowledge.map { listOf(it.learning, it.learningForms, it.known, it.ignored) },
+            container.reviewRepository.observeDueToday(container.reviewSettings.reviewsPerDay).map { due -> due.mapTo(HashSet()) { it.expression } },
+            container.ankiSettings.sentenceEnds,
+        ) { words, due, ends -> Triple(words, due, ends) }
+            .distinctUntilChanged()
+            .drop(1)
+            .collect {
+                marksGeneration.incrementAndGet()
+                pageMessages.emit(MARKS_RESET_MESSAGE)
+            }
+    }
+
+    fun closeBook() {
+        openJob?.cancel()
+        activeLookup = null
+        inBookSearchOpen = false
+        openEpub = null
+    }
+
+    /** Leaves whatever is open for [shelf], where a dropped file shows up. */
+    fun showShelf(shelf: LibraryShelf) {
+        closeBook()
+        mangaRoute = null
+        reviewOpen = false
+        readerSettingsOpen = false
+        libraryShelf = shelf
+        selectedTab = AppTab.LIBRARY
+    }
+
+    /** Without waiting for the message to go away again. */
+    fun notify(message: String) {
+        scope.launch { snackbarHostState.showSnackbar(message) }
     }
 
     // Handle drag-and-drop files (desktop or platform drop targets).
@@ -237,8 +318,12 @@ private fun SharedHonmaniShell(
                 when (ext) {
                     "epub", "txt" -> {
                         val result = withContext(Dispatchers.IO) {
-                            file.inputStream().use { stream ->
-                                container.bookImporter.import(stream, file.name)
+                            try {
+                                file.inputStream().use { stream ->
+                                    container.bookImporter.import(stream, file.name)
+                                }
+                            } catch (_: IOException) {
+                                BookImporter.Result.Unreadable
                             }
                         }
                         val msg = when (result) {
@@ -251,12 +336,16 @@ private fun SharedHonmaniShell(
                             BookImporter.Result.Unreadable,
                             -> "Could not import ${file.name}."
                         }
-                        snackbarHostState.showSnackbar(msg)
+                        notify(msg)
                     }
 
                     "pdf" -> {
                         val outcome = withContext(Dispatchers.IO) {
-                            val hash = computeSha256(file)
+                            val hash = try {
+                                computeSha256(file)
+                            } catch (_: IOException) {
+                                return@withContext null to null
+                            }
                             val existing = container.bookDao.findByHash(hash)
                             if (existing != null) {
                                 return@withContext existing to null
@@ -274,16 +363,16 @@ private fun SharedHonmaniShell(
                         val (duplicate, pending) = outcome
                         when {
                             duplicate != null -> {
-                                snackbarHostState.showSnackbar("“${duplicate.title}” is already in your library.")
+                                notify("“${duplicate.title}” is already in your library.")
                             }
                             pending != null -> {
-                                selectedTab = AppTab.LIBRARY
-                                openEpub = null
-                                mangaRoute = null
+                                showShelf(LibraryShelf.BOOKS)
                                 pendingPdf = pending
+                                // One question at a time: the next file waits for the answer.
+                                snapshotFlow { pendingPdf }.first { it == null }
                             }
                             else -> {
-                                snackbarHostState.showSnackbar("Could not read PDF ${file.name}.")
+                                notify("Could not read PDF ${file.name}.")
                             }
                         }
                     }
@@ -309,12 +398,10 @@ private fun SharedHonmaniShell(
                             }.getOrNull()
                         }
                         if (imported != null) {
-                            libraryInitialShelf = LibraryShelf.MANGA
-                            selectedTab = AppTab.LIBRARY
-                            openEpub = null
-                            snackbarHostState.showSnackbar("Added “${imported.title}” to Manga.")
+                            showShelf(LibraryShelf.MANGA)
+                            notify("Added “${imported.title}” to Manga.")
                         } else {
-                            snackbarHostState.showSnackbar("Could not import ${file.name}.")
+                            notify("Could not import ${file.name}.")
                         }
                     }
                 }
@@ -323,12 +410,13 @@ private fun SharedHonmaniShell(
     }
 
     fun openBook(book: BookEntity) {
+        openJob?.cancel()
         openEpub = book
         activeLookup = null
         inBookSearchOpen = false
         readerSettingsOpen = false
-        scope.launch {
-            runCatching {
+        openJob = scope.launch {
+            try {
                 val now = System.currentTimeMillis()
                 withContext(Dispatchers.IO) { container.bookDao.setLastOpened(book.id, now) }
                 val keepIds = withContext(Dispatchers.IO) { container.bookDao.ttuIdsExcept(book.id) }
@@ -342,8 +430,9 @@ private fun SharedHonmaniShell(
                 val ensured = container.ttuLibrary.ensure(
                     known = known,
                     url = TtuLibrary.BOOK_FILES_PATH + book.fileName,
-                    fileName = book.fileName,
+                    fileName = bookFileName(book.title, book.format),
                     keepIds = keepIds,
+                    titleSuffix = " (${book.id})",
                 )
                 withContext(Dispatchers.IO) {
                     container.bookDao.setTtuBook(book.id, ensured.id, ensured.title)
@@ -351,17 +440,45 @@ private fun SharedHonmaniShell(
                 }
                 openEpub = book.copy(ttuId = ensured.id, ttuTitle = ensured.title, lastOpenedAt = now)
                 container.ttuLibrary.open(ensured.id)
-            }.onFailure {
-                snackbarHostState.showSnackbar("Could not open “${book.title}”.")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                HonmaniLog.w("Honmani.library", "Opening a book failed", e)
+                // Back to the library: the message would be hidden behind the reader.
+                openEpub = null
+                notify("Could not open “${book.title}”.")
             }
         }
     }
 
     fun handleBridgeMessage(message: BridgeMessage) {
         when (message) {
-            is BridgeMessage.Library -> container.ttuLibrary.onMessage(message.message)
+            is BridgeMessage.Marks -> {
+                val generation = marksGeneration.get()
+                scope.launch {
+                    val stale = { marksGeneration.get() != generation }
+                    // A failure answers too, with no marks, so the page stops waiting.
+                    val found = try {
+                        container.wordMarker.mark(
+                            message.blocks.map { it.text },
+                            message.mode,
+                            message.knownFurigana,
+                            message.unknownSentences,
+                            message.dueMarks,
+                            stale,
+                        )
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        HonmaniLog.w("Honmani.reader", "Marks for the page failed", e)
+                        null
+                    }
+                    if (!stale()) pageMessages.emit(marksReply(message, found.orEmpty(), markColor))
+                }
+            }
             is BridgeMessage.Lookup -> {
                 val tap = message.tap
+                lookupTap = tap
                 val current = openEpub
                 activeLookup = LookupRequest(
                     text = tap.text,
@@ -381,7 +498,7 @@ private fun SharedHonmaniShell(
                     activeLookup != null -> activeLookup = null
                     inBookSearchOpen -> inBookSearchOpen = false
                     readerSettingsOpen -> readerSettingsOpen = false
-                    openEpub != null -> openEpub = null
+                    openEpub != null -> closeBook()
                 }
             }
             BridgeMessage.Search -> {
@@ -435,11 +552,16 @@ private fun SharedHonmaniShell(
         }
     }
 
+    fun markWord(length: Int) {
+        val tap = lookupTap ?: return
+        pageMessages.tryEmit(highlightMessage(length, markColor, tap.tapNumber, tap.fromRubyBase))
+    }
+
     PlatformBackHandler(enabled = openEpub != null && readerVisible) {
         if (activeLookup != null) {
             activeLookup = null
         } else {
-            openEpub = null
+            closeBook()
         }
     }
 
@@ -459,10 +581,7 @@ private fun SharedHonmaniShell(
                     },
                     navigationIcon = {
                         IconButton(
-                            onClick = {
-                                activeLookup = null
-                                openEpub = null
-                            },
+                            onClick = ::closeBook,
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
@@ -502,6 +621,7 @@ private fun SharedHonmaniShell(
                             Modifier.fillMaxSize(),
                             ::handleBridgeMessage,
                             { fn -> evalJs = fn },
+                        pageMessages,
                         )
                     }
                     val lookup = activeLookup
@@ -510,6 +630,7 @@ private fun SharedHonmaniShell(
                             request = lookup,
                             onClose = { activeLookup = null },
                             resolveAiContext = { resolveEpubAiContext(lookup) },
+                            onWordFound = ::markWord,
                         )
                     }
                 }
@@ -520,6 +641,7 @@ private fun SharedHonmaniShell(
                         Modifier.fillMaxSize(),
                         ::handleBridgeMessage,
                         { fn -> evalJs = fn },
+                        pageMessages,
                     )
                     val lookup = activeLookup
                     if (readerVisible && lookup != null) {
@@ -528,6 +650,7 @@ private fun SharedHonmaniShell(
                                 request = lookup,
                                 onClose = { activeLookup = null },
                                 resolveAiContext = { resolveEpubAiContext(lookup) },
+                            onWordFound = ::markWord,
                             )
                         }
                     }
@@ -598,7 +721,8 @@ private fun SharedHonmaniShell(
                                 when (selectedTab) {
                                     AppTab.LIBRARY -> SharedLibraryScreen(
                                         onOpenBook = ::openBook,
-                                        initialShelf = libraryInitialShelf,
+                                        shelf = libraryShelf,
+                                        onShelfChange = { libraryShelf = it },
                                         pendingPdf = pendingPdf,
                                         onPendingPdfChange = { pendingPdf = it },
                                         mangaShelfContent = {
