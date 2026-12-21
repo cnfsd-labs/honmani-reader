@@ -16,6 +16,9 @@
 
 #include <jni.h>
 #include <windows.h>
+#ifdef GetCurrentTime
+#undef GetCurrentTime
+#endif
 #include <objbase.h>
 #include <ole2.h>
 #include <oleauto.h>

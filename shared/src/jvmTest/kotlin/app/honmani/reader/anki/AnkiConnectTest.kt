@@ -230,12 +230,16 @@ class AnkiConnectTest {
                     } catch (_: SocketException) {
                         break
                     }
+                    if (!running) {
+                        try { client.close() } catch (_: Exception) {}
+                        break
+                    }
                     try {
                         handle(client)
                     } catch (_: Exception) {
                         // Ignore transient client errors in test server.
                     } finally {
-                        runCatching { client.close() }
+                        try { client.close() } catch (_: Exception) {}
                     }
                 }
             }
@@ -379,7 +383,8 @@ class AnkiConnectTest {
 
         override fun close() {
             running = false
-            runCatching { socket.close() }
+            try { socket.close() } catch (_: Exception) {}
+            worker?.join(5_000)
         }
     }
 }

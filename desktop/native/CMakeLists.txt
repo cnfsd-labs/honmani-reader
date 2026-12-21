@@ -75,4 +75,5 @@ target_link_libraries(honmani_win32 PRIVATE
     gdi32
     winmm
     propsys
+    version
 )

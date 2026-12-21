@@ -61,6 +61,8 @@ jobs:
           path: |
             app/build/reports/
             app/build/test-results/
+            shared/build/reports/tests/
+            shared-ui/build/reports/tests/
           if-no-files-found: ignore
 
       - name: Upload release APK
