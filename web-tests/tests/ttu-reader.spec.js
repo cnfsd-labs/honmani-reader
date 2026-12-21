@@ -340,6 +340,29 @@ test('a page turn saves the reading position right away, without a bookmark butt
   expect(await page.locator('div.fixed.h-3.w-3.opacity-25').count()).toBe(0);
 });
 
+test('PageDown and Space turn one page like the arrow key, with the desktop shortcuts loaded', async ({ page }) => {
+  await setUp(page, { ...userFont, writingMode: 'horizontal-tb', viewMode: 'paginated' });
+  await page.addInitScript({ path: path.join(ASSETS, 'desktop-input.js') });
+  await countPageChanges(page);
+  const paragraphs = Array.from({ length: 60 }, (_, i) => `第${i + 1}段落。吾輩は猫である。名前はまだ無い。どこで生れたかとんと見当がつかぬ。`);
+  await importAndOpen(page, { ...nekoEpub, name: 'long.epub', buffer: buildEpub({ title: '長い本', paragraphs }) }, '長い本');
+  const shown = async () => Number.parseInt((await page.getByText(/^\s*\d+ \/ \d+/).first().textContent()) ?? '', 10);
+  /** Characters read after one press of `key`; a second page turn would come right after the first. */
+  const after = async (key) => {
+    expect(await untilPageChange(page, () => page.keyboard.press(key), 2_000)).toBe(true);
+    await page.waitForTimeout(300);
+    return shown();
+  };
+
+  const start = await shown();
+  const onePageOn = await after('ArrowRight');
+  expect(onePageOn).toBeGreaterThan(start);
+  expect(await after('PageUp')).toBe(start);
+  expect(await after('PageDown')).toBe(onePageOn);
+  expect(await after('Shift+Space')).toBe(start);
+  expect(await after('Space')).toBe(onePageOn);
+});
+
 for (const writingMode of ['vertical-rl', 'horizontal-tb']) {
   test(`turning back over a chapter boundary saves that page, not the chapter's start (${writingMode})`, async ({ page }) => {
     await setUp(page, { ...userFont, writingMode, viewMode: 'paginated' });

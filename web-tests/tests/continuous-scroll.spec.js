@@ -298,13 +298,13 @@ test.describe('desktop-input.js', () => {
     ]);
   });
 
-  test('Space, Shift+Space, PageDown and PageUp dispatch ArrowDown/ArrowUp in paginated mode', async ({ page }) => {
+  test('Space and Shift+Space turn the page in paginated mode; PageDown and PageUp are left to ttu', async ({ page }) => {
     await setupDesktopPage(page, 'paginated');
     await page.keyboard.press('Space');
     await page.keyboard.press('Shift+Space');
     await page.keyboard.press('PageDown');
     await page.keyboard.press('PageUp');
-    expect(await page.evaluate(() => window.__keys)).toEqual(['ArrowDown', 'ArrowUp', 'ArrowDown', 'ArrowUp']);
+    expect(await page.evaluate(() => window.__keys)).toEqual(['ArrowDown', 'ArrowUp']);
   });
 
   test('ignores keyboard events when an input is focused', async ({ page }) => {
