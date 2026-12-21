@@ -91,10 +91,13 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
   `DesktopAssetServer` answers the same origin, everything else gets 403. SmartScreen and crash upload are off (privacy policy).
 - **Desktop layers:** WebView2 is a real window above Compose, which can't draw over it. It stays mounted and is hidden
   (`readerVisible` in `SharedHonmaniApp`) for every other screen; messages must appear after leaving the book.
+  Hidden, its `SwingPanel` must have size 0: Compose holds it in an opaque panel that otherwise covers the whole window in grey.
+  A book opens only after its page has the window's size (`onRegisterAwaitShown`): ttu loses the place if the size changes while it loads.
 - **Desktop Escape:** `PlatformBackHandler` registers in `BackHandlers`, last one first, like Android's back. Escape on the page arrives
   as `BridgeMessage.Escape`, elsewhere as a key of the window; both call `BackHandlers.back()`.
 - **Smoke test:** `WindowsSmokeTest` drives the packaged app from outside: data folder through `LOCALAPPDATA`, the page through WebView2's
-  own debugging variable, clicks and keys through `Robot`. Keep the shipped app free of test hooks.
+  own policy key (the environment variable is ignored for administrators), clicks and keys through `Robot`. Close with the
+  window's X: `taskkill` also hits the launcher's hidden window and hangs it. Keep the shipped app free of test hooks.
 - **Manga:** the library is `manga-library.json`, not Room; recognised text is cached per page outside the backup. Text comes from a `.mokuro`
   file, then the cache, then the models; one page at a time (`MangaPageOcrService`), a new chapter job replaces the running one.
 - **PDF OCR:** every PDF is read by OCR; a checkpoint per page lets a retry go on; the EPUB keeps the PDF's hash, so the same PDF is recognised.

@@ -134,6 +134,11 @@ internal class ReaderPage private constructor(url: String) : WebSocket.Listener 
     companion object {
         private val client: HttpClient = HttpClient.newHttpClient()
 
+        /** What the browser has open, for the log. */
+        fun openPages(port: Int): String = runCatching {
+            client.send(HttpRequest.newBuilder(URI("http://127.0.0.1:$port/json/list")).build(), HttpResponse.BodyHandlers.ofString()).body()
+        }.getOrElse { "$it" }
+
         /** The app's page, once WebView2 is up; null until then. */
         fun find(port: Int): ReaderPage? = runCatching {
             val body = client.send(

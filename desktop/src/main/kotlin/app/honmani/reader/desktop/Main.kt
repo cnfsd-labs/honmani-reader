@@ -161,7 +161,7 @@ fun main() {
             SharedHonmaniApp(
                 container = container,
                 actions = actions,
-                readerSlot = { visible, modifier, onBridgeMessage, onRegisterEval, pageMessages ->
+                readerSlot = { visible, modifier, onBridgeMessage, onRegisterEval, onRegisterAwaitShown, pageMessages ->
                     DesktopReaderWebView(
                         visible = visible,
                         modifier = modifier,
@@ -170,6 +170,7 @@ fun main() {
                         userDataDir = container.webView2Dir,
                         onBridgeMessage = onBridgeMessage,
                         onRegisterEval = onRegisterEval,
+                        onRegisterAwaitShown = onRegisterAwaitShown,
                         pageMessages = pageMessages,
                     )
                 },

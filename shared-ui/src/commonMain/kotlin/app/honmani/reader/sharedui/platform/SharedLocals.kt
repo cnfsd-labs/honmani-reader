@@ -41,6 +41,8 @@ typealias ReaderSlot = @Composable (
     modifier: Modifier,
     onBridgeMessage: (BridgeMessage) -> Unit,
     onRegisterEval: (suspend (String) -> String?) -> Unit,
+    /** What to wait for before a book opens: ttu loses the reading place when its page changes size meanwhile. */
+    onRegisterAwaitShown: (suspend () -> Unit) -> Unit,
     /** Messages for the page, to pass on as they come. */
     pageMessages: Flow<String>,
 ) -> Unit

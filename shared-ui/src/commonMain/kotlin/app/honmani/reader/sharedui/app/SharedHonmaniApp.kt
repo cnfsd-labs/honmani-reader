@@ -241,6 +241,7 @@ private fun SharedHonmaniShell(
     var highlightsRequest by remember { mutableStateOf<PageRequest?>(null) }
     var openJob by remember { mutableStateOf<Job?>(null) }
     var evalJs by remember { mutableStateOf<(suspend (String) -> String?)?>(null) }
+    var awaitReaderShown by remember { mutableStateOf<(suspend () -> Unit)?>(null) }
 
     val readerVisible = openEpub != null &&
         !readerSettingsOpen &&
@@ -438,6 +439,7 @@ private fun SharedHonmaniShell(
         openJob = scope.launch {
             try {
                 openEpub = bookOpener.prepare(book)
+                awaitReaderShown?.invoke()
                 openEpub?.ttuId?.let { container.ttuLibrary.open(it) }
             } catch (e: CancellationException) {
                 throw e
@@ -601,7 +603,8 @@ private fun SharedHonmaniShell(
                             Modifier.fillMaxSize(),
                             ::handleBridgeMessage,
                             { fn -> evalJs = fn },
-                        pageMessages,
+                            { fn -> awaitReaderShown = fn },
+                            pageMessages,
                         )
                     }
                     val lookup = activeLookup
@@ -621,6 +624,7 @@ private fun SharedHonmaniShell(
                         Modifier.fillMaxSize(),
                         ::handleBridgeMessage,
                         { fn -> evalJs = fn },
+                        { fn -> awaitReaderShown = fn },
                         pageMessages,
                     )
                     val lookup = activeLookup

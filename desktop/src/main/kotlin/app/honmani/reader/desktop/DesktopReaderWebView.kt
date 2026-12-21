@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -47,6 +48,7 @@ import javax.swing.JPanel
 import javax.swing.SwingUtilities
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.withTimeoutOrNull
@@ -103,10 +105,12 @@ fun DesktopReaderWebView(
     userDataDir: File,
     onBridgeMessage: (BridgeMessage) -> Unit,
     onRegisterEval: (suspend (String) -> String?) -> Unit,
+    onRegisterAwaitShown: (suspend () -> Unit) -> Unit,
     pageMessages: Flow<String> = emptyFlow(),
 ) {
     val currentOnBridgeMessage by rememberUpdatedState(onBridgeMessage)
     val currentOnRegisterEval by rememberUpdatedState(onRegisterEval)
+    val currentOnRegisterAwaitShown by rememberUpdatedState(onRegisterAwaitShown)
     val currentVisible by rememberUpdatedState(visible)
 
     val assetServer = remember(container.booksDir, container.fontsDir) {
@@ -131,16 +135,7 @@ fun DesktopReaderWebView(
     LaunchedEffect(Unit) {
         currentOnRegisterEval { script ->
             val h = handleRef.get()
-            if (h <= 0L) return@currentOnRegisterEval null
-            val deferred = CompletableDeferred<String?>()
-            val evalId = NativeWin32Bridge.evalJs(h, script) { result ->
-                deferred.complete(result)
-            }
-            try {
-                withTimeoutOrNull(EVAL_TIMEOUT_MS) { deferred.await() }
-            } finally {
-                NativeWin32Bridge.cancelEval(evalId)
-            }
+            if (h > 0L) evaluate(h, script) else null
         }
     }
 
@@ -193,19 +188,24 @@ fun DesktopReaderWebView(
         }
     }
 
+    LaunchedEffect(hostPanel) {
+        currentOnRegisterAwaitShown {
+            withTimeoutOrNull(SHOWN_TIMEOUT_MS) {
+                while (true) {
+                    val h = handleRef.get()
+                    val size = hostPanel.canvas.sizeInPixels()
+                    if (h > 0L && currentVisible && size != null && evaluate(h, pageHasSize(size)) == "true") break
+                    delay(SHOWN_POLL_MS)
+                }
+            }
+        }
+    }
+
     SwingPanel(
-        modifier = modifier,
+        // Hidden, it must not take any room: Compose holds it in an opaque panel that would cover the whole window.
+        modifier = if (visible) modifier else Modifier.size(0.dp),
         factory = {
             val canvas = hostPanel.canvas
-
-            fun scaledBounds(c: Canvas): Pair<Int, Int> {
-                val transform = c.graphicsConfiguration?.defaultTransform
-                val sx = transform?.scaleX ?: 1.0
-                val sy = transform?.scaleY ?: 1.0
-                val w = (c.width * sx).roundToInt().coerceAtLeast(1)
-                val h = (c.height * sy).roundToInt().coerceAtLeast(1)
-                return w to h
-            }
 
             fun attachWebViewIfReady() {
                 if (handleRef.get() > 0L || !canvas.isDisplayable) return
@@ -218,7 +218,8 @@ fun DesktopReaderWebView(
                 }
                 if (hwnd == 0L) return
                 userDataDir.mkdirs()
-                val (w, h) = scaledBounds(canvas)
+                // Not shown yet: the page is laid out for some window, not for a single pixel.
+                val (w, h) = canvas.sizeInPixels() ?: (HIDDEN_WIDTH to HIDDEN_HEIGHT)
 
                 val created = NativeWin32Bridge.createWebView(
                     hwnd = hwnd,
@@ -300,20 +301,16 @@ fun DesktopReaderWebView(
             // A monitor with another scaling: same size for AWT, other pixels for Windows.
             canvas.addPropertyChangeListener("graphicsConfiguration") {
                 val h = handleRef.get()
-                if (h > 0L) {
-                    val (w, height) = scaledBounds(canvas)
-                    NativeWin32Bridge.resize(h, 0, 0, w, height)
-                }
+                val size = canvas.sizeInPixels()
+                if (h > 0L && size != null) NativeWin32Bridge.resize(h, 0, 0, size.first, size.second)
             }
             canvas.addComponentListener(
                 object : ComponentAdapter() {
                     override fun componentResized(e: ComponentEvent) {
                         attachWebViewIfReady()
                         val h = handleRef.get()
-                        if (h > 0L) {
-                            val (w, height) = scaledBounds(canvas)
-                            NativeWin32Bridge.resize(h, 0, 0, w, height)
-                        }
+                        val size = canvas.sizeInPixels()
+                        if (h > 0L && size != null) NativeWin32Bridge.resize(h, 0, 0, size.first, size.second)
                     }
 
                     override fun componentShown(e: ComponentEvent) {
@@ -330,22 +327,34 @@ fun DesktopReaderWebView(
             val h = handleRef.get()
             if (h > 0L) {
                 NativeWin32Bridge.setVisible(h, visible)
-                if (visible && panel.canvas.width > 0 && panel.canvas.height > 0) {
-                    val transform = panel.canvas.graphicsConfiguration?.defaultTransform
-                    val sx = transform?.scaleX ?: 1.0
-                    val sy = transform?.scaleY ?: 1.0
-                    NativeWin32Bridge.resize(
-                        handle = h,
-                        x = 0,
-                        y = 0,
-                        width = (panel.canvas.width * sx).roundToInt().coerceAtLeast(1),
-                        height = (panel.canvas.height * sy).roundToInt().coerceAtLeast(1),
-                    )
-                }
+                val size = panel.canvas.sizeInPixels()
+                if (visible && size != null) NativeWin32Bridge.resize(h, 0, 0, size.first, size.second)
             }
         },
     )
 }
+
+private suspend fun evaluate(handle: Long, script: String): String? {
+    val deferred = CompletableDeferred<String?>()
+    val evalId = NativeWin32Bridge.evalJs(handle, script) { result -> deferred.complete(result) }
+    return try {
+        withTimeoutOrNull(EVAL_TIMEOUT_MS) { deferred.await() }
+    } finally {
+        NativeWin32Bridge.cancelEval(evalId)
+    }
+}
+
+/** The size in pixels of the screen, or null while the canvas has no room (hidden or not laid out yet). */
+private fun Canvas.sizeInPixels(): Pair<Int, Int>? {
+    if (width <= 1 || height <= 1) return null
+    val transform = graphicsConfiguration?.defaultTransform
+    return (width * (transform?.scaleX ?: 1.0)).roundToInt() to (height * (transform?.scaleY ?: 1.0)).roundToInt()
+}
+
+/** Whether the page is laid out for [size]; rounding with a scaled screen may be a pixel or two off. */
+private fun pageHasSize(size: Pair<Int, Int>): String =
+    "Math.abs(innerWidth * devicePixelRatio - ${size.first}) <= 2 && " +
+        "Math.abs(innerHeight * devicePixelRatio - ${size.second}) <= 2"
 
 @Composable
 private fun WebViewFallbackPanel(
@@ -409,4 +418,8 @@ private fun WebViewFallbackPanel(
 
 private const val TAG = "Honmani.webview"
 private const val EVAL_TIMEOUT_MS = 10_000L
+private const val SHOWN_TIMEOUT_MS = 2_000L
+private const val SHOWN_POLL_MS = 20L
+private const val HIDDEN_WIDTH = 1000
+private const val HIDDEN_HEIGHT = 700
 const val WEBVIEW2_DOWNLOAD_URL = "https://developer.microsoft.com/en-us/microsoft-edge/webview2/"

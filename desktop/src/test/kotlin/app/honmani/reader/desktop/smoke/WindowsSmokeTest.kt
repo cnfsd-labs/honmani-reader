@@ -24,7 +24,8 @@ import kotlinx.coroutines.runBlocking
  * runs it against `createDistributable`'s output, only in CI.
  *
  * The app itself is the shipped one without any hook. Its data folder follows `LOCALAPPDATA`, and
- * WebView2 reads its debugging port from Microsoft's own environment variable.
+ * WebView2 reads its debugging port from Microsoft's own policy key: the environment variable for it is
+ * ignored in a program that runs as administrator, as everything does on the build machine.
  */
 fun main(args: Array<String>) {
     val smoke = WindowsSmokeTest(exe = File(args[0]), out = File(args[1]))
@@ -45,6 +46,7 @@ private class WindowsSmokeTest(private val exe: File, private val out: File) {
         out.mkdirs()
         return try {
             step("prepare a library") { seed() }
+            step("open the page's debugging port") { allowDebugging() }
             firstStart()
             step("check what was saved") { checkSaved() }
             secondStart()
@@ -52,6 +54,8 @@ private class WindowsSmokeTest(private val exe: File, private val out: File) {
             true
         } catch (e: Throwable) {
             screenshot("failure")
+            println("open pages: ${ReaderPage.openPages(DEBUG_PORT)}")
+            saveThreads()
             println("SMOKE TEST FAILED: ${e.message}")
             e.printStackTrace(System.out)
             false
@@ -130,18 +134,19 @@ private class WindowsSmokeTest(private val exe: File, private val out: File) {
                 .redirectOutput(File(out, "output-$name.txt"))
                 .apply {
                     environment()["LOCALAPPDATA"] = localAppData.path
-                    environment()["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = "--remote-debugging-port=$DEBUG_PORT"
                     environment()["JAVA_TOOL_OPTIONS"] = "-Djava.util.logging.config.file=${logging.path}"
                 }.start()
         }
         return step("wait for the reader page") {
+            Thread.sleep(8_000)
+            // The build machine's own console may lie over the app; the window's title bar stays free.
+            click(TITLE_X, TITLE_Y)
+            screenshot("started")
             val page = waitFor("the reader's page", 90) {
                 check(app?.isAlive == true) { "The app ended by itself with ${app?.exitValue()}" }
                 ReaderPage.find(DEBUG_PORT)
             }
             waitFor("the reader's book list", 30) { page.path().takeIf { it == "/manage" } }
-            // The build machine's own console may lie over the app; the window's title bar stays free.
-            click(TITLE_X, TITLE_Y)
             Thread.sleep(1_000)
             screenshot("library")
             page
@@ -167,8 +172,7 @@ private class WindowsSmokeTest(private val exe: File, private val out: File) {
     private fun close(page: ReaderPage) = step("close the window") {
         page.close()
         val process = app ?: return@step
-        // As the window's X does: a request, not a kill.
-        ProcessBuilder("taskkill", "/IM", exe.name).inheritIO().start().waitFor()
+        click(CLOSE_X, TITLE_Y)
         check(process.waitFor(20, TimeUnit.SECONDS)) { "The app was still running 20 s after closing its window" }
         check(process.exitValue() == 0) { "The app ended with ${process.exitValue()}" }
         app = null
@@ -214,6 +218,30 @@ private class WindowsSmokeTest(private val exe: File, private val out: File) {
         }.onFailure { println("No screenshot: $it") }
     }
 
+    private fun allowDebugging() {
+        check(System.getenv("CI") != null) { "Changes the registry: only for the build machine" }
+        val key = """HKLM\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"""
+        val done = ProcessBuilder("reg", "add", key, "/v", exe.name, "/t", "REG_SZ", "/d", "--remote-debugging-port=$DEBUG_PORT", "/f")
+            .inheritIO().start().waitFor()
+        check(done == 0) { "reg add ended with $done" }
+    }
+
+    /** What the app is doing, for the case that it hangs. */
+    private fun saveThreads() {
+        val process = app?.takeIf { it.isAlive } ?: return
+        val jcmd = File(System.getProperty("java.home"), "bin/jcmd.exe").path
+        val pids = listOf(process.pid()) + process.descendants().map { it.pid() }.toList()
+        val out = File(out, "threads.txt")
+        for (pid in pids) {
+            runCatching {
+                ProcessBuilder(jcmd, "$pid", "Thread.print").redirectErrorStream(true)
+                    .redirectOutput(ProcessBuilder.Redirect.appendTo(out)).start().waitFor(15, TimeUnit.SECONDS)
+            }.onFailure { println("No threads of $pid: $it") }
+        }
+        val list = "Get-CimInstance Win32_Process | Where-Object Name -match 'Honmani|webview' | Format-List Name,ProcessId,CommandLine"
+        ProcessBuilder("powershell", "-NoProfile", "-Command", list).redirectOutput(File(this.out, "processes.txt")).start().waitFor(20, TimeUnit.SECONDS)
+    }
+
     private fun <T> step(name: String, block: () -> T): T {
         val started = System.nanoTime()
         println("- $name")
@@ -234,6 +262,9 @@ private class WindowsSmokeTest(private val exe: File, private val out: File) {
 
         const val TITLE_X = 300
         const val TITLE_Y = 15
+
+        /** The window's X. */
+        const val CLOSE_X = 968
 
         /** The middle of the first book's cover in a window of 1000 x 700 at the screen's corner. */
         const val BOOK_X = 180
