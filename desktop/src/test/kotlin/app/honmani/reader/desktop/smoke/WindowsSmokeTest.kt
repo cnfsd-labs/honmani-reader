@@ -140,6 +140,8 @@ private class WindowsSmokeTest(private val exe: File, private val out: File) {
                 ReaderPage.find(DEBUG_PORT)
             }
             waitFor("the reader's book list", 30) { page.path().takeIf { it == "/manage" } }
+            // The build machine's own console may lie over the app; the window's title bar stays free.
+            click(TITLE_X, TITLE_Y)
             Thread.sleep(1_000)
             screenshot("library")
             page
@@ -149,9 +151,7 @@ private class WindowsSmokeTest(private val exe: File, private val out: File) {
     private fun openBook(page: ReaderPage) = step("open the book") {
         waitFor("the book open", 60) {
             if (page.path().startsWith("/b")) return@waitFor true
-            robot.mouseMove(BOOK_X, BOOK_Y)
-            robot.mousePress(InputEvent.BUTTON1_DOWN_MASK)
-            robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK)
+            click(BOOK_X, BOOK_Y)
             // Opening takes a moment; a second click would land in the book.
             repeat(40) {
                 if (page.path().startsWith("/b")) return@waitFor true
@@ -196,6 +196,12 @@ private class WindowsSmokeTest(private val exe: File, private val out: File) {
 
     // --- tools
 
+    private fun click(x: Int, y: Int) {
+        robot.mouseMove(x, y)
+        robot.mousePress(InputEvent.BUTTON1_DOWN_MASK)
+        robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK)
+    }
+
     private fun press(key: Int) {
         robot.keyPress(key)
         robot.keyRelease(key)
@@ -225,6 +231,9 @@ private class WindowsSmokeTest(private val exe: File, private val out: File) {
 
     private companion object {
         const val DEBUG_PORT = 9333
+
+        const val TITLE_X = 300
+        const val TITLE_Y = 15
 
         /** The middle of the first book's cover in a window of 1000 x 700 at the screen's corner. */
         const val BOOK_X = 180

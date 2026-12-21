@@ -32,7 +32,7 @@ interface NativeAudioCallbacks {
  * Every high-level wrapper checks [isAvailable] so non-Windows runs degrade silently without
  * throwing [UnsatisfiedLinkError].
  */
-object NativeWin32Bridge {
+internal object NativeWin32Bridge {
     private val webViewListeners = ConcurrentHashMap<Long, NativeWebViewCallbacks>()
     private val evalCallbacks = ConcurrentHashMap<Long, (String?) -> Unit>()
     private val ttsCallbacks = ConcurrentHashMap<Long, (Boolean) -> Unit>()
@@ -47,11 +47,12 @@ object NativeWin32Bridge {
 
     // --- Native JNI entrypoints (exact signatures matched in honmani_win32.cpp) ---
 
+    // Not `internal`: Kotlin would rename them (`nativeInit$Honmani_desktop`) and Windows would not find them in the DLL.
     @JvmStatic
-    internal external fun nativeInit(): Boolean
+    external fun nativeInit(): Boolean
 
     @JvmStatic
-    internal external fun webviewCreate(
+    external fun webviewCreate(
         handle: Long,
         hwnd: Long,
         userDataFolder: String,
@@ -63,34 +64,34 @@ object NativeWin32Bridge {
     ): Long
 
     @JvmStatic
-    internal external fun webviewNavigate(handle: Long, url: String)
+    external fun webviewNavigate(handle: Long, url: String)
 
     @JvmStatic
-    internal external fun webviewEvalJs(handle: Long, script: String, evalId: Long)
+    external fun webviewEvalJs(handle: Long, script: String, evalId: Long)
 
     @JvmStatic
-    internal external fun webviewPostMessage(handle: Long, json: String)
+    external fun webviewPostMessage(handle: Long, json: String)
 
     @JvmStatic
-    internal external fun webviewResize(handle: Long, x: Int, y: Int, width: Int, height: Int)
+    external fun webviewResize(handle: Long, x: Int, y: Int, width: Int, height: Int)
 
     @JvmStatic
-    internal external fun webviewSetVisible(handle: Long, visible: Boolean)
+    external fun webviewSetVisible(handle: Long, visible: Boolean)
 
     @JvmStatic
-    internal external fun webviewDestroy(handle: Long)
+    external fun webviewDestroy(handle: Long)
 
     @JvmStatic
-    internal external fun ttsListVoices(): Array<String>?
+    external fun ttsListVoices(): Array<String>?
 
     @JvmStatic
-    internal external fun ttsSpeak(voiceId: String, text: String, rate: Double, requestId: Long)
+    external fun ttsSpeak(voiceId: String, text: String, rate: Double, requestId: Long)
 
     @JvmStatic
-    internal external fun ttsStop()
+    external fun ttsStop()
 
     @JvmStatic
-    internal external fun ttsSynthesizeWav(
+    external fun ttsSynthesizeWav(
         voiceId: String,
         text: String,
         rate: Double,
@@ -98,34 +99,34 @@ object NativeWin32Bridge {
     ): Boolean
 
     @JvmStatic
-    internal external fun audioCreate(): Long
+    external fun audioCreate(): Long
 
     @JvmStatic
-    internal external fun audioLoad(handle: Long, uriOrPath: String): Boolean
+    external fun audioLoad(handle: Long, uriOrPath: String): Boolean
 
     @JvmStatic
-    internal external fun audioPlay(handle: Long): Boolean
+    external fun audioPlay(handle: Long): Boolean
 
     @JvmStatic
-    internal external fun audioPause(handle: Long)
+    external fun audioPause(handle: Long)
 
     @JvmStatic
-    internal external fun audioSeek(handle: Long, positionMs: Long)
+    external fun audioSeek(handle: Long, positionMs: Long)
 
     @JvmStatic
-    internal external fun audioSetRate(handle: Long, rate: Double)
+    external fun audioSetRate(handle: Long, rate: Double)
 
     @JvmStatic
-    internal external fun audioGetPositionMs(handle: Long): Long
+    external fun audioGetPositionMs(handle: Long): Long
 
     @JvmStatic
-    internal external fun audioGetDurationMs(handle: Long): Long
+    external fun audioGetDurationMs(handle: Long): Long
 
     @JvmStatic
-    internal external fun audioStop(handle: Long)
+    external fun audioStop(handle: Long)
 
     @JvmStatic
-    internal external fun audioDestroy(handle: Long)
+    external fun audioDestroy(handle: Long)
 
     // --- Safe Kotlin wrappers ---
 
