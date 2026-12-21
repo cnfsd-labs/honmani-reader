@@ -1,0 +1,125 @@
+/*
+ * Copyright (C) 2026 CNFSD Labs
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ */
+package app.honmani.reader.sharedui.manga
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import app.honmani.reader.data.manga.MangaChapter
+
+/** Shown after the last page: the next chapter, or where to get one. */
+@Composable
+internal fun ChapterEndCard(
+    endState: ChapterEndState,
+    mihonInstalled: Boolean,
+    eInk: Boolean,
+    onNextChapter: (MangaChapter) -> Unit,
+    onOpenMihon: () -> Unit,
+    onBackToSeries: () -> Unit,
+    onStay: (() -> Unit)? = null,
+) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(
+            1.dp,
+            if (eInk) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.outlineVariant,
+        ),
+        modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth(),
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.padding(20.dp),
+        ) {
+            when (endState) {
+                is ChapterEndState.NextChapterAvailable -> {
+                    Text(
+                        text = "Finished chapter",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = "Up next: ${endState.chapter.title}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Button(
+                        onClick = { onNextChapter(endState.chapter) },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("Next chapter")
+                    }
+                }
+                ChapterEndState.NoMoreDownloadedChapters -> {
+                    Text(
+                        text = "No more downloaded chapters",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = "Download more chapters to keep reading. Your progress here is saved.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    if (mihonInstalled) {
+                        Button(
+                            onClick = onOpenMihon,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text("Open Mihon")
+                        }
+                    }
+                }
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                OutlinedButton(
+                    onClick = onBackToSeries,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text("Back to series")
+                }
+                if (onStay != null) {
+                    TextButton(
+                        onClick = onStay,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text("Stay on page")
+                    }
+                }
+            }
+        }
+    }
+}

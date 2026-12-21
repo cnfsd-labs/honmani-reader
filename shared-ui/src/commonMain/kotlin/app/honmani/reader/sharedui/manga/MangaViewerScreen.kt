@@ -9,12 +9,9 @@
 package app.honmani.reader.sharedui.manga
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.animateScrollBy
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,7 +21,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,7 +30,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -59,7 +54,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -87,13 +81,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isAltPressed
@@ -106,22 +96,15 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isAltPressed
 import androidx.compose.ui.input.pointer.isCtrlPressed
 import androidx.compose.ui.input.pointer.isMetaPressed
 import androidx.compose.ui.input.pointer.isShiftPressed
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.toSize
 import app.honmani.reader.data.manga.MangaBox
 import app.honmani.reader.data.manga.MangaBubble
 import app.honmani.reader.data.manga.MangaLibraryStore
@@ -132,6 +115,7 @@ import app.honmani.reader.data.ocr.PlatformImages
 import app.honmani.reader.data.stats.ReadingDayEntity
 import app.honmani.reader.platform.HonmaniLog
 import app.honmani.reader.platform.inWriteTransaction
+import app.honmani.reader.sharedui.platform.BackHandlers
 import app.honmani.reader.sharedui.platform.LayoutMode
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.platform.LocalLayoutMode
@@ -141,7 +125,6 @@ import app.honmani.reader.sharedui.platform.LocalSharedMotionEnabled
 import app.honmani.reader.sharedui.platform.MangaLookupRequest
 import app.honmani.reader.sharedui.platform.PlatformBackHandler
 import app.honmani.reader.sharedui.platform.decodeImageBitmap
-import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -502,7 +485,8 @@ fun MangaViewerScreen(
 
     /** Shows a re-read bubble's new text and keeps it, so the next tap on the bubble finds it too. */
     fun updateLookup(current: ActiveMangaLookup, request: MangaLookupRequest, engine: MangaOcrSource) {
-        activeLookup = current.copy(request = request, engine = engine)
+        // A slow answer must not push away the lookup of a bubble tapped since.
+        if (activeLookup?.request === current.request) activeLookup = current.copy(request = request, engine = engine)
         val page = ocrByPage[request.pageIndex] ?: return
         if (current.bubbleId == null) return
         val updated = page.copy(
@@ -698,7 +682,8 @@ fun MangaViewerScreen(
                         true
                     }
                     Key.Escape -> {
-                        handleBackPress()
+                        // On desktop the lookup panel over the page comes first.
+                        if (!BackHandlers.back()) handleBackPress()
                         true
                     }
                     Key.Plus, Key.Equals, Key.NumPadAdd -> {
@@ -1475,332 +1460,4 @@ private fun rememberPageBitmap(
         }
     }
     return loaded
-}
-
-@Composable
-private fun ContinuousVerticalPageItem(
-    pageIndex: Int,
-    bitmap: ImageBitmap?,
-    ocr: MangaPageOcr?,
-    showBubbleOutlines: Boolean,
-    drawBoxMode: Boolean,
-    selectedBubbleId: String?,
-    shiftHeld: Boolean = false,
-    eInk: Boolean,
-    motionEnabled: Boolean,
-    onBubbleTap: (pageIndex: Int, bubble: MangaBubble) -> Unit,
-    onRegionSelected: (pageIndex: Int, box: MangaBox) -> Unit,
-    onToggleHud: () -> Unit,
-) {
-    var boxSize by remember { mutableStateOf(Size.Zero) }
-    var dragStart by remember { mutableStateOf<Offset?>(null) }
-    var dragEnd by remember { mutableStateOf<Offset?>(null) }
-    var lastHoverPoint by remember { mutableStateOf<Offset?>(null) }
-    var lastShiftHoverBubbleId by remember { mutableStateOf<String?>(null) }
-    val latestOcr by rememberUpdatedState(ocr)
-    val latestSelectedBubbleId by rememberUpdatedState(selectedBubbleId)
-    val latestOnBubbleTap by rememberUpdatedState(onBubbleTap)
-    val latestDrawBoxMode by rememberUpdatedState(drawBoxMode)
-
-    fun triggerShiftHover(point: Offset) {
-        if (boxSize.width <= 0f || boxSize.height <= 0f) return
-        val nx = point.x / boxSize.width
-        val ny = point.y / boxSize.height
-        val hit = latestOcr?.bubbles
-            ?.filter { b -> nx in b.box.x..b.box.right && ny in b.box.y..b.box.bottom }
-            ?.minByOrNull { it.box.width * it.box.height }
-        if (hit != null && hit.id != lastShiftHoverBubbleId && hit.id != latestSelectedBubbleId) {
-            lastShiftHoverBubbleId = hit.id
-            latestOnBubbleTap(pageIndex, hit)
-        }
-    }
-
-    LaunchedEffect(shiftHeld) {
-        if (shiftHeld && !latestDrawBoxMode) {
-            lastHoverPoint?.let(::triggerShiftHover)
-        } else if (!shiftHeld) {
-            lastShiftHoverBubbleId = null
-        }
-    }
-
-    val aspect = if (bitmap != null && bitmap.height > 0) {
-        (bitmap.width.toFloat() / bitmap.height.toFloat()).coerceIn(0.02f, 10f)
-    } else {
-        0.7f
-    }
-
-    val bubbleStrokeColor = if (eInk) {
-        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-    } else {
-        MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
-    }
-    val selectedStrokeColor = MaterialTheme.colorScheme.tertiary
-    val drawBoxStrokeColor = MaterialTheme.colorScheme.secondary
-
-    fun completeBox(start: Offset, end: Offset) {
-        if (boxSize.width <= 0f || boxSize.height <= 0f) return
-        val base = Rect(0f, 0f, boxSize.width, boxSize.height)
-        val box = MangaGestureMath.normalizedRectFromPointsInRect(
-            start = start,
-            end = end,
-            baseRect = base,
-            scale = 1f,
-            panOffset = Offset.Zero,
-            containerSize = boxSize,
-        )
-        if (box.width >= 0.015f && box.height >= 0.015f) {
-            onRegionSelected(pageIndex, box)
-        }
-    }
-
-    val inputModifier = if (drawBoxMode) {
-        Modifier.pointerInput(pageIndex, boxSize) {
-            detectBoxDrag(
-                onChange = { start, end ->
-                    dragStart = start
-                    dragEnd = end
-                },
-                onEnd = { start, end ->
-                    dragStart = null
-                    dragEnd = null
-                    if (end != null) completeBox(start, end)
-                },
-            )
-        }
-    } else {
-        Modifier
-            .pointerInput(pageIndex, boxSize) {
-                awaitPointerEventScope {
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        when (event.type) {
-                            PointerEventType.Exit -> {
-                                lastHoverPoint = null
-                                lastShiftHoverBubbleId = null
-                            }
-                            PointerEventType.Move -> {
-                                if (event.changes.none { it.pressed }) {
-                                    val pos = event.changes.firstOrNull()?.position
-                                    lastHoverPoint = pos
-                                    val mods = event.keyboardModifiers
-                                    if (pos != null &&
-                                        mods.isShiftPressed &&
-                                        !mods.isCtrlPressed &&
-                                        !mods.isAltPressed &&
-                                        !mods.isMetaPressed &&
-                                        !latestDrawBoxMode
-                                    ) {
-                                        triggerShiftHover(pos)
-                                    } else if (!mods.isShiftPressed) {
-                                        lastShiftHoverBubbleId = null
-                                    }
-                                }
-                            }
-                            else -> Unit
-                        }
-                    }
-                }
-            }
-            .pointerInput(pageIndex, ocr, boxSize) {
-                detectTapGestures(
-                    onTap = { tap ->
-                        if (boxSize.width <= 0f || boxSize.height <= 0f) {
-                            onToggleHud()
-                            return@detectTapGestures
-                        }
-                        val nx = tap.x / boxSize.width
-                        val ny = tap.y / boxSize.height
-                        val hit = ocr?.bubbles
-                            ?.filter { b -> nx in b.box.x..b.box.right && ny in b.box.y..b.box.bottom }
-                            ?.minByOrNull { it.box.width * it.box.height }
-                        if (hit != null) {
-                            onBubbleTap(pageIndex, hit)
-                        } else {
-                            onToggleHud()
-                        }
-                    },
-                )
-            }
-            .pointerInput(pageIndex, boxSize) {
-                detectDragGesturesAfterLongPress(
-                    onDragStart = { s ->
-                        dragStart = s
-                        dragEnd = s
-                    },
-                    onDrag = { change, _ ->
-                        change.consume()
-                        dragEnd = change.position
-                    },
-                    onDragEnd = {
-                        val s = dragStart
-                        val e = dragEnd
-                        dragStart = null
-                        dragEnd = null
-                        if (s != null && e != null) completeBox(s, e)
-                    },
-                    onDragCancel = {
-                        dragStart = null
-                        dragEnd = null
-                    },
-                )
-            }
-    }
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .aspectRatio(aspect)
-            .onSizeChanged { boxSize = it.toSize() }
-            .then(inputModifier),
-    ) {
-        if (bitmap == null) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                if (motionEnabled) {
-                    CircularProgressIndicator(modifier = Modifier.size(24.dp))
-                } else {
-                    Text(
-                        text = "Page ${pageIndex + 1}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        } else {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                drawImage(
-                    image = bitmap,
-                    dstOffset = IntOffset.Zero,
-                    dstSize = IntSize(size.width.roundToInt().coerceAtLeast(1), size.height.roundToInt().coerceAtLeast(1)),
-                )
-                val strokePx = 1.5.dp.toPx()
-                val corner = CornerRadius(6.dp.toPx(), 6.dp.toPx())
-                for (bubble in ocr?.bubbles.orEmpty()) {
-                    val isSelected = selectedBubbleId != null && bubble.id == selectedBubbleId
-                    if (!showBubbleOutlines && !isSelected) continue
-                    val left = bubble.box.x * size.width
-                    val top = bubble.box.y * size.height
-                    val w = bubble.box.width * size.width
-                    val h = bubble.box.height * size.height
-                    if (w <= 1f || h <= 1f) continue
-                    drawRoundRect(
-                        color = if (isSelected) selectedStrokeColor else bubbleStrokeColor,
-                        topLeft = Offset(left, top),
-                        size = Size(w, h),
-                        cornerRadius = corner,
-                        style = Stroke(width = if (isSelected) 2.5.dp.toPx() else strokePx),
-                    )
-                }
-                val s = dragStart
-                val e = dragEnd
-                if (s != null && e != null) {
-                    val left = minOf(s.x, e.x)
-                    val top = minOf(s.y, e.y)
-                    val w = abs(e.x - s.x)
-                    val h = abs(e.y - s.y)
-                    if (w > 2f && h > 2f) {
-                        drawRect(
-                            color = drawBoxStrokeColor,
-                            topLeft = Offset(left, top),
-                            size = Size(w, h),
-                            style = Stroke(width = 2.dp.toPx()),
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ChapterEndCard(
-    endState: ChapterEndState,
-    mihonInstalled: Boolean,
-    eInk: Boolean,
-    onNextChapter: (app.honmani.reader.data.manga.MangaChapter) -> Unit,
-    onOpenMihon: () -> Unit,
-    onBackToSeries: () -> Unit,
-    onStay: (() -> Unit)? = null,
-) {
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(
-            1.dp,
-            if (eInk) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.outlineVariant,
-        ),
-        modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth(),
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.padding(20.dp),
-        ) {
-            when (endState) {
-                is ChapterEndState.NextChapterAvailable -> {
-                    Text(
-                        text = "Finished chapter",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Text(
-                        text = "Up next: ${endState.chapter.title}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Button(
-                        onClick = { onNextChapter(endState.chapter) },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text("Next chapter")
-                    }
-                }
-                ChapterEndState.NoMoreDownloadedChapters -> {
-                    Text(
-                        text = "No more downloaded chapters",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Text(
-                        text = "Download more chapters to keep reading. Your progress here is saved.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    if (mihonInstalled) {
-                        Button(
-                            onClick = onOpenMihon,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text("Open Mihon")
-                        }
-                    }
-                }
-            }
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                OutlinedButton(
-                    onClick = onBackToSeries,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text("Back to series")
-                }
-                if (onStay != null) {
-                    TextButton(
-                        onClick = onStay,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Text("Stay on page")
-                    }
-                }
-            }
-        }
-    }
 }
