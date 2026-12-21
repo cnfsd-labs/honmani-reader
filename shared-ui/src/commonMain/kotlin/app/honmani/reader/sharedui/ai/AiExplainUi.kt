@@ -94,9 +94,21 @@ import app.honmani.reader.sharedui.resources.ic_visible
 import app.honmani.reader.sharedui.resources.ocr_pdf_cancel
 import app.honmani.reader.sharedui.theme.MotionSpinner
 import app.honmani.reader.sharedui.theme.ja
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+
+/** One conversation about a sentence; outlives [AiExplainSection] being scrolled out of a list. */
+class AiExplainState(context: AiSentenceContext) {
+    internal var activeContext by mutableStateOf(context)
+    internal var turns by mutableStateOf<List<AiTurn>>(emptyList())
+    internal var initialQuestion by mutableStateOf("")
+    internal var followUpInput by mutableStateOf("")
+    internal var loading by mutableStateOf(false)
+    internal var error by mutableStateOf<AiError?>(null)
+}
 
 /**
  * Optional BYOK AI sentence explanation section shown inside the dictionary lookup panel.
@@ -109,6 +121,9 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun AiExplainSection(
     context: AiSentenceContext,
+    // Pass both to keep the conversation while the section is out of sight.
+    state: AiExplainState = remember(context) { AiExplainState(context) },
+    scope: CoroutineScope = rememberCoroutineScope(),
     aiSettings: AiSettings,
     geminiClient: GeminiClient,
     onLookupJapanese: (String) -> Unit,
@@ -122,46 +137,36 @@ fun AiExplainSection(
     val configured = remember(enabled, hasDedicatedKey, reuseGoogleKey) { aiSettings.isConfigured }
     if (!configured) return
 
-    val scope = rememberCoroutineScope()
-    var activeContext by remember(context) { mutableStateOf(context) }
-    var turns by remember(context) { mutableStateOf<List<AiTurn>>(emptyList()) }
-    var initialQuestion by remember(context) { mutableStateOf("") }
-    var followUpInput by remember(context) { mutableStateOf("") }
-    var loading by remember(context) { mutableStateOf(false) }
-    var error by remember(context) { mutableStateOf<AiError?>(null) }
-
     fun triggerExplain(question: String?, isFollowUp: Boolean) {
-        if (loading) return
+        if (state.loading || state.activeContext.selectedSentence.isBlank()) return
         val cleanQuestion = question?.trim()?.ifEmpty { null }
-        loading = true
-        error = null
+        state.loading = true
+        state.error = null
         scope.launch {
             val ctx = if (!isFollowUp && resolveContext != null) {
-                runCatching { resolveContext() }.getOrDefault(activeContext)
+                try {
+                    resolveContext()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    state.activeContext
+                }
             } else {
-                activeContext
+                state.activeContext
             }
-            activeContext = ctx
-            val priorHistory = if (isFollowUp) turns else emptyList()
+            state.activeContext = ctx
+            val priorHistory = if (isFollowUp) state.turns else emptyList()
             when (val result = geminiClient.explainSentence(ctx, userQuestion = cleanQuestion, history = priorHistory)) {
                 is AiResult.Success -> {
-                    turns = if (isFollowUp) {
-                        val appended = if (cleanQuestion != null) {
-                            priorHistory + AiTurn(GeminiClient.ROLE_USER, cleanQuestion)
-                        } else {
-                            priorHistory
-                        }
-                        appended + AiTurn(GeminiClient.ROLE_MODEL, result.text)
-                    } else {
-                        listOf(AiTurn(GeminiClient.ROLE_MODEL, result.text))
-                    }
-                    if (isFollowUp) followUpInput = "" else initialQuestion = ""
+                    val asked = listOfNotNull(cleanQuestion?.let { AiTurn(GeminiClient.ROLE_USER, it) })
+                    state.turns = priorHistory + asked + AiTurn(GeminiClient.ROLE_MODEL, result.text)
+                    if (isFollowUp) state.followUpInput = "" else state.initialQuestion = ""
                 }
                 is AiResult.Failure -> {
-                    error = result.error
+                    state.error = result.error
                 }
             }
-            loading = false
+            state.loading = false
         }
     }
 
@@ -181,24 +186,24 @@ fun AiExplainSection(
                 color = MaterialTheme.colorScheme.primary,
             )
 
-            if (turns.isEmpty()) {
+            if (state.turns.isEmpty()) {
                 OutlinedTextField(
-                    value = initialQuestion,
-                    onValueChange = { initialQuestion = it },
+                    value = state.initialQuestion,
+                    onValueChange = { state.initialQuestion = it },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     placeholder = { Text(stringResource(Res.string.ai_explain_confusing_hint)) },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                    keyboardActions = KeyboardActions(onSend = { triggerExplain(initialQuestion, isFollowUp = false) }),
+                    keyboardActions = KeyboardActions(onSend = { triggerExplain(state.initialQuestion, isFollowUp = false) }),
                 )
                 Button(
-                    onClick = { triggerExplain(initialQuestion, isFollowUp = false) },
-                    enabled = !loading && activeContext.selectedSentence.isNotBlank(),
+                    onClick = { triggerExplain(state.initialQuestion, isFollowUp = false) },
+                    enabled = !state.loading && state.activeContext.selectedSentence.isNotBlank(),
                 ) {
                     Text(stringResource(Res.string.ai_explain_button))
                 }
             } else {
-                turns.forEachIndexed { index, turn ->
+                state.turns.forEachIndexed { index, turn ->
                     if (index > 0) HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                     if (turn.role == GeminiClient.ROLE_USER) {
                         Text(
@@ -221,28 +226,28 @@ fun AiExplainSection(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     OutlinedTextField(
-                        value = followUpInput,
-                        onValueChange = { followUpInput = it },
+                        value = state.followUpInput,
+                        onValueChange = { state.followUpInput = it },
                         modifier = Modifier.weight(1f),
                         singleLine = true,
                         placeholder = { Text(stringResource(Res.string.ai_explain_followup_hint)) },
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                         keyboardActions = KeyboardActions(
                             onSend = {
-                                if (followUpInput.isNotBlank()) triggerExplain(followUpInput, isFollowUp = true)
+                                if (state.followUpInput.isNotBlank()) triggerExplain(state.followUpInput, isFollowUp = true)
                             },
                         ),
                     )
                     Button(
-                        onClick = { triggerExplain(followUpInput, isFollowUp = true) },
-                        enabled = !loading && followUpInput.isNotBlank(),
+                        onClick = { triggerExplain(state.followUpInput, isFollowUp = true) },
+                        enabled = !state.loading && state.followUpInput.isNotBlank(),
                     ) {
                         Text(stringResource(Res.string.ai_explain_send))
                     }
                 }
             }
 
-            if (loading) {
+            if (state.loading) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -256,7 +261,7 @@ fun AiExplainSection(
                 }
             }
 
-            error?.let { err ->
+            state.error?.let { err ->
                 Text(
                     text = aiErrorMessage(err),
                     style = MaterialTheme.typography.bodySmall,

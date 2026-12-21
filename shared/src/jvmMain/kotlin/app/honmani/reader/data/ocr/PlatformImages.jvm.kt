@@ -10,9 +10,17 @@ import javax.imageio.stream.MemoryCacheImageOutputStream
 import kotlin.math.roundToInt
 
 actual object PlatformImages {
+    /**
+     * Decodes what Java's own ImageIO cannot (WebP, which most Mihon downloads are, and CMYK JPEG).
+     * The desktop app sets it to Skia, which comes with Compose and not with this module.
+     */
+    @Volatile
+    var fallbackDecoder: ((ByteArray) -> RgbImage?)? = null
+
     actual fun decode(bytes: ByteArray, maxDimension: Int): RgbImage? {
         if (bytes.isEmpty()) return null
-        val buffered = ImageIO.read(ByteArrayInputStream(bytes)) ?: return null
+        val buffered = runCatching { ImageIO.read(ByteArrayInputStream(bytes)) }.getOrNull()
+            ?: return fallbackDecoder?.invoke(bytes)?.let { shrink(it, maxDimension) }
         val w = buffered.width
         val h = buffered.height
         if (w <= 0 || h <= 0) return null
@@ -21,7 +29,12 @@ actual object PlatformImages {
         for (i in pixels.indices) {
             pixels[i] = pixels[i] and 0xFFFFFF
         }
-        val image = RgbImage(w, h, pixels)
+        return shrink(RgbImage(w, h, pixels), maxDimension)
+    }
+
+    private fun shrink(image: RgbImage, maxDimension: Int): RgbImage {
+        val w = image.width
+        val h = image.height
         if (maxDimension <= 0) return image
         val longest = maxOf(w, h)
         if (longest <= maxDimension) return image

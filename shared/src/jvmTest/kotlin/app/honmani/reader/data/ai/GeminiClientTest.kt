@@ -119,7 +119,7 @@ class GeminiClientTest {
         val text = payload["contents"]!!.jsonArray[0].jsonObject["parts"]!!.jsonArray[0]
             .jsonObject["text"]!!.jsonPrimitive.content
         assertEquals("Reply with OK.", text)
-        assertEquals(16, payload["generationConfig"]!!.jsonObject["maxOutputTokens"]!!.jsonPrimitive.intOrNull)
+        assertEquals(256, payload["generationConfig"]!!.jsonObject["maxOutputTokens"]!!.jsonPrimitive.intOrNull)
 
         val logEntry = networkLog.entries().single()
         assertEquals(NetworkPurpose.AI_EXPLAIN, logEntry.purpose)
@@ -153,7 +153,7 @@ class GeminiClientTest {
         val body = Json.parseToJsonElement(server.requests.single().body).jsonObject
         assertNotNull(body["system_instruction"])
         val contents = body["contents"]!!.jsonArray
-        assertEquals(4, contents.size)
+        assertEquals(listOf("user", "model", "user"), contents.map { it.jsonObject["role"]!!.jsonPrimitive.content })
 
         val firstText = contents[0].jsonObject["parts"]!!.jsonArray[0].jsonObject["text"]!!.jsonPrimitive.content
         assertTrue(firstText.contains("本を読んでいます。"))
@@ -163,12 +163,40 @@ class GeminiClientTest {
         assertFalse("Dropped distant after sentence", firstText.contains("too-far"))
         assertTrue(firstText.contains("読む"))
 
-        assertEquals("user", contents[1].jsonObject["role"]!!.jsonPrimitive.content)
-        assertEquals("What is the verb tense?", contents[1].jsonObject["parts"]!!.jsonArray[0].jsonObject["text"]!!.jsonPrimitive.content)
-        assertEquals("model", contents[2].jsonObject["role"]!!.jsonPrimitive.content)
-        assertEquals("It is progressive (ている).", contents[2].jsonObject["parts"]!!.jsonArray[0].jsonObject["text"]!!.jsonPrimitive.content)
-        assertEquals("user", contents[3].jsonObject["role"]!!.jsonPrimitive.content)
-        assertEquals("Is it polite?", contents[3].jsonObject["parts"]!!.jsonArray[0].jsonObject["text"]!!.jsonPrimitive.content)
+        fun texts(index: Int) = contents[index].jsonObject["parts"]!!.jsonArray.map { it.jsonObject["text"]!!.jsonPrimitive.content }
+        assertEquals("What is the verb tense?", texts(0).last())
+        assertEquals(listOf("It is progressive (ている)."), texts(1))
+        assertEquals(listOf("Is it polite?"), texts(2))
+    }
+
+    @Test
+    fun speakersAlternateHoweverALongChatIsCut() = runBlocking {
+        settings.setEnabled(true)
+        settings.setApiKey("AIzaSecretKey")
+        val chat = (1..7).flatMap { listOf(AiTurn("user", "q$it"), AiTurn("model", "a$it")) }
+        for (history in listOf(chat, chat.drop(1), chat.dropLast(1))) {
+            client.explainSentence(AiSentenceContext("猫。"), userQuestion = "last", history = history)
+            val roles = Json.parseToJsonElement(server.requests.last().body).jsonObject["contents"]!!.jsonArray
+                .map { it.jsonObject["role"]!!.jsonPrimitive.content }
+            assertEquals("user", roles.first())
+            assertEquals("user", roles.last())
+            assertTrue(roles.zipWithNext().all { (a, b) -> a != b })
+        }
+    }
+
+    @Test
+    fun thinkingIsNotPartOfTheAnswerAndAMistypedKeyIsNamed() = runBlocking {
+        settings.setEnabled(true)
+        settings.setApiKey("AIzaSecretKey")
+        server.nextBody = """{"candidates":[{"content":{"parts":[{"text":"Hmm…","thought":true},{"text":"A cat."}]}}]}"""
+        assertEquals(AiResult.Success("A cat."), client.explainSentence(AiSentenceContext("猫。")))
+
+        server.nextBody = """{"candidates":[{"content":{},"finishReason":"MAX_TOKENS"}]}"""
+        assertTrue(client.testConnection() is AiResult.Success)
+
+        server.nextStatus = 400
+        server.nextBody = """{"error":{"message":"API key not valid.","details":[{"reason":"API_KEY_INVALID"}]}}"""
+        assertEquals(AiResult.Failure(AiError.Unauthorized), client.testConnection())
     }
 
     @Test
@@ -227,11 +255,14 @@ class GeminiClientTest {
 
         server.nextStatus = 200
         server.nextBody = """{"candidates":[]}"""
-        assertEquals(AiResult.Failure(AiError.EmptyOrBlocked), client.testConnection())
+        // Key and model work, which is all the test is about; an explanation needs text.
+        assertEquals(AiResult.Success(""), client.testConnection())
+        val context = AiSentenceContext(selectedSentence = "今日は。", beforeSentences = emptyList(), afterSentences = emptyList(), targetWord = "今日")
+        assertEquals(AiResult.Failure(AiError.EmptyOrBlocked), client.explainSentence(context))
 
         server.nextStatus = 200
         server.nextBody = """{"promptFeedback":{"blockReason":"SAFETY"}}"""
-        assertEquals(AiResult.Failure(AiError.EmptyOrBlocked), client.testConnection())
+        assertEquals(AiResult.Failure(AiError.EmptyOrBlocked), client.explainSentence(context))
 
         server.nextStatus = 200
         server.nextBody = "{not json"

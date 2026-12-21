@@ -154,14 +154,12 @@ class MangaLibraryStore(
     fun removeWatchedFolder(folderId: String) {
         synchronized(lock) {
             if (watchedFoldersMap.remove(folderId) == null) return
-            val ts = now()
             for ((key, chapter) in chaptersMap.entries.toList()) {
                 if (chapter.watchedFolderId == folderId && chapter.isDownloaded) {
                     chaptersMap[key] = chapter.copy(
                         isDownloaded = false,
                         fileHandle = null,
                         mokuroHandle = null,
-                        updatedAt = ts,
                     )
                     ocrCache?.purgeChapter(chapter.seriesId, chapter.canonicalChapterKey)
                 }
@@ -181,12 +179,15 @@ class MangaLibraryStore(
      *   `fileHandle`/`mokuroHandle`, purges their OCR cache, and **permanently preserves** `status`,
      *   `lastPage`, `pageCount`, and `lastReadAt`.
      * - Reconnects re-downloaded chapters cleanly to their existing progress rows.
+     *
+     * A scan that could not read everything (an unplugged drive, a revoked permission) only adds:
+     * what it did not see may still be there. `updatedAt` says when the reader changed something, so
+     * a scan leaves it alone; otherwise every rescan would count as newer than another device's change.
      */
     fun applyScan(
         scan: MangaLibraryScanResult,
         coverThumbnailWriter: ((ScannedMangaSeries) -> String?)? = null,
     ) = synchronized(lock) {
-        val ts = now()
         val seenKeys = HashSet<Pair<String, String>>()
         val touchedSeriesIds = HashSet<String>()
 
@@ -209,7 +210,6 @@ class MangaLibraryStore(
                 sourceName = scannedSeries.sourceName ?: matchedSeries?.sourceName,
                 coverThumbPath = thumbPath,
                 watchedFolderId = scan.watchedFolderId,
-                updatedAt = maxOf(matchedSeries?.updatedAt ?: 0L, ts),
             )
 
             for (ch in scannedSeries.chapters) {
@@ -228,7 +228,6 @@ class MangaLibraryStore(
                         sourceFolderId = scannedSeries.folderId,
                         mokuroHandle = ch.mokuroHandle,
                         pageCount = if (ch.pageCount > 0) ch.pageCount else existing.pageCount,
-                        updatedAt = maxOf(existing.updatedAt, ts),
                     )
                 } else {
                     MangaChapter(
@@ -254,13 +253,13 @@ class MangaLibraryStore(
         }
 
         // Reconcile chapters that belonged to this watched folder and have now vanished on disk.
-        for ((key, chapter) in chaptersMap.entries.toList()) {
+        val vanished = if (scan.unreadableFolders > 0) emptyList() else chaptersMap.entries.toList()
+        for ((key, chapter) in vanished) {
             if (chapter.watchedFolderId == scan.watchedFolderId && chapter.isDownloaded && key !in seenKeys) {
                 chaptersMap[key] = chapter.copy(
                     isDownloaded = false,
                     fileHandle = null,
                     mokuroHandle = null,
-                    updatedAt = maxOf(chapter.updatedAt, ts),
                 )
                 ocrCache?.purgeChapter(chapter.seriesId, chapter.canonicalChapterKey)
                 touchedSeriesIds.add(chapter.seriesId)
@@ -373,6 +372,13 @@ class MangaLibraryStore(
                 lastReadAt = if (status == MangaReadStatus.UNREAD) existing.lastReadAt else ts,
                 updatedAt = ts,
             )
+            // "Mark as unread" on the furthest chapter also takes back how far the series was read.
+            val number = existing.chapterNumber
+            if (status != MangaReadStatus.COMPLETED && number != null) {
+                seriesMap[seriesId]?.takeIf { it.highestChapterRead == number }?.let {
+                    seriesMap[seriesId] = it.copy(highestChapterRead = null)
+                }
+            }
             recomputeSeriesStatsLocked(seriesId)
             persistAndPublishLocked()
         }

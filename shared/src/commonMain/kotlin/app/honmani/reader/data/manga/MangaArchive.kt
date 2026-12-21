@@ -8,7 +8,9 @@ import app.honmani.reader.data.readBytesAtMost
 import app.honmani.reader.platform.HonmaniLog
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.io.InputStream
+import java.nio.channels.SeekableByteChannel
 import java.util.Locale
 import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
@@ -158,14 +160,27 @@ object MangaArchive {
     /**
      * Opens a `.cbz`/`.zip` archive in place. When [localFile] exists on disk, uses random-access
      * [ZipFile]; otherwise indexes entry names in one pass over [openStream] and streams only the
-     * requested page entry on demand without buffering the whole archive in memory.
+     * requested page entry on demand without buffering the whole archive in memory. [openChannel]
+     * spares that pass where the platform can seek in the file.
      */
     fun openArchive(
         openStream: () -> InputStream?,
         localFile: File? = null,
+        openChannel: () -> SeekableByteChannel? = { null },
     ): MangaChapterSource {
         if (localFile != null && localFile.isFile) {
             return LocalZipChapterSource(localFile)
+        }
+        openChannel()?.let { channel ->
+            try {
+                return SeekableZipChapterSource(SeekableZip(channel, MAX_ZIP_ENTRIES))
+            } catch (e: IOException) {
+                runCatching { channel.close() }
+                HonmaniLog.i(TAG, "Reading an archive from the start: ${e.message}")
+            } catch (t: Throwable) {
+                runCatching { channel.close() }
+                throw t
+            }
         }
         return StreamZipChapterSource(openStream)
     }
@@ -174,7 +189,11 @@ object MangaArchive {
     fun openTreeArchive(tree: DocumentTree, entryId: String): MangaChapterSource {
         val handle = runCatching { tree.handleOf(entryId) }.getOrNull()
         val localFile = resolveLocalFile(handle)
-        return openArchive(openStream = { tree.open(entryId) }, localFile = localFile)
+        return openArchive(
+            openStream = { tree.open(entryId) },
+            localFile = localFile,
+            openChannel = { tree.openChannel(entryId) },
+        )
     }
 
     /** Opens a loose image chapter folder inside a [DocumentTree] in place without copying. */
@@ -288,6 +307,28 @@ object MangaArchive {
             val entry = zip.getEntry(ref.entryId) ?: return null
             return zip.getInputStream(entry).use { it.readBytesAtMost(MAX_PAGE_BYTES) }
         }
+
+        override fun close() {
+            runCatching { zip.close() }
+        }
+    }
+
+    private class SeekableZipChapterSource(private val zip: SeekableZip) : MangaChapterSource {
+        private val comicInfoEntryName = zip.names.firstOrNull(::isComicInfoName)
+        override val pages: List<MangaPageRef> = zip.names
+            .filter(::isSupportedImageName)
+            .sortedWith(NaturalOrderComparator)
+            .mapIndexed { idx, name -> MangaPageRef(index = idx, name = name, entryId = name) }
+
+        override fun readComicInfo(): ComicInfo? = try {
+            comicInfoEntryName?.let(zip::open)?.use { ComicInfoParser.parse(it) }
+        } catch (e: Exception) {
+            HonmaniLog.w(TAG, "Failed to parse ComicInfo.xml in archive", e)
+            null
+        }
+
+        override fun readPageBytes(pageIndex: Int): ByteArray? =
+            pages.getOrNull(pageIndex)?.let { zip.open(it.entryId) }?.use { it.readBytesAtMost(MAX_PAGE_BYTES) }
 
         override fun close() {
             runCatching { zip.close() }

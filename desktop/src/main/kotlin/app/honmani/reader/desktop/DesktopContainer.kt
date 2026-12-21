@@ -107,6 +107,7 @@ import app.honmani.reader.platform.HonmaniLog
 import app.honmani.reader.platform.KeyValueStore
 import app.honmani.reader.platform.inWriteTransaction
 import app.honmani.reader.sharedui.platform.HonmaniContainer
+import app.honmani.reader.sharedui.platform.installSkiaImageDecoding
 import app.honmani.reader.ui.reader.TtuLibrary
 import app.honmani.reader.ui.reader.TtuLibraryException
 import java.io.File
@@ -161,6 +162,10 @@ class DesktopContainer(
 
     override val deviceStore: KeyValueStore by lazy {
         FileKeyValueStore(File(dataDir, "device.json"))
+    }
+
+    init {
+        installSkiaImageDecoding()
     }
 
     private val credentialCipher: DpapiCredentialCipher by lazy {

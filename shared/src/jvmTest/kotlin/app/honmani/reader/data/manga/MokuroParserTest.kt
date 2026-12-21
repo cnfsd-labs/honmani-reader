@@ -84,4 +84,15 @@ class MokuroParserTest {
         assertEquals(1, page1.pageIndex)
         assertEquals("おはようございます！", page1.bubbles[0].text)
     }
+
+    @Test
+    fun aPageMatchedByNameKeepsItsPlaceBeforeOneGuessedByPosition() {
+        fun page(path: String, text: String) =
+            """{"img_width":10,"img_height":10,"img_path":"$path","blocks":[{"box":[1,1,5,9],"lines":["$text"]}]}"""
+        val mapped = MokuroParser.parseMapped(
+            jsonText = """{"pages":[${page("cover-missing.jpg", "表紙")},${page("001.jpg", "一")},${page("002.jpg", "二")}]}""",
+            pageNames = listOf("001.jpg", "002.jpg"),
+        )
+        assertEquals(mapOf(0 to "一", 1 to "二"), mapped.mapValues { it.value.bubbles.single().text })
+    }
 }

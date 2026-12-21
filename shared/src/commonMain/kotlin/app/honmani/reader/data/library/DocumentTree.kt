@@ -1,6 +1,7 @@
 package app.honmani.reader.data.library
 
 import java.io.InputStream
+import java.nio.channels.SeekableByteChannel
 
 /**
  * One entry of a folder in a [DocumentTree]: [id] is the document id inside the tree. [size] and
@@ -29,6 +30,9 @@ interface DocumentTree {
 
     /** Opens file [id] for reading; null if it cannot be read. */
     fun open(id: String): InputStream?
+
+    /** Opens file [id] for reading at any position; null if this folder's provider cannot (use [open]). */
+    fun openChannel(id: String): SeekableByteChannel? = null
 
     /** Makes a new file in folder [folderId] (the provider may change the name); null if it cannot. */
     fun createFile(folderId: String, mimeType: String, name: String): String?

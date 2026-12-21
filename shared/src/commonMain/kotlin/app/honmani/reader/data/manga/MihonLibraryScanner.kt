@@ -4,6 +4,7 @@ import app.honmani.reader.data.library.DocumentTree
 import app.honmani.reader.data.library.TreeEntry
 import java.io.File
 import java.math.BigDecimal
+import java.net.URLDecoder
 import java.security.MessageDigest
 import java.text.Normalizer
 import java.util.Locale
@@ -40,12 +41,14 @@ object MangaSeriesId {
  */
 object MangaChapterKeys {
     private val EXPLICIT_CHAPTER_PATTERNS = listOf(
-        Regex("""(?i)(?:chapter|chap\.?|ch\.?|episode|ep\.?|#)\s*(\d+(?:\.\d+)?)"""),
+        Regex("""(?i)(?<![a-z])(?:chapter|chap\.?|ch\.?|episode|ep\.?)\s*(\d+(?:\.\d+)?)"""),
+        Regex("""#\s*(\d+(?:\.\d+)?)"""),
         Regex("""第\s*(\d+(?:\.\d+)?)\s*[話章]"""),
         Regex("""(?i)\bc(\d+(?:\.\d+)?)\b"""),
     )
     private val VOLUME_ONLY_PATTERN = Regex("""(?i)\b(?:vol\.?|volume|v\.?)\s*\d+(?:\.\d+)?\b|第\s*\d+(?:\.\d+)?\s*巻""")
     private val STANDALONE_NUMBER_PATTERN = Regex("""(?<!\d)(\d+(?:\.\d+)?)(?!\d)""")
+    private val BRACKETED = Regex("""\([^)]*\)|\[[^\]]*\]""")
     private val ARCHIVE_EXT = Regex("""(?i)\.(cbz|zip)$""")
 
     /** Extracts a chapter number from [comicInfoNumber] or [title], or null if none is present. */
@@ -57,8 +60,10 @@ object MangaChapterKeys {
             val parsed = match?.groupValues?.getOrNull(1)?.toFloatOrNull()
             if (parsed != null && parsed.isFinite() && parsed >= 0f) return parsed
         }
-        // Remove explicit volume markers before falling back to a bare chapter number.
-        val withoutVol = VOLUME_ONLY_PATTERN.replace(base, " ").trim()
+        // A bare number is the chapter. With a volume marker only one after it counts: in
+        // "Mob Psycho 100 Vol. 02 (2019)" neither the title's number nor the year is a chapter.
+        val volume = VOLUME_ONLY_PATTERN.find(base)
+        val withoutVol = if (volume == null) base else BRACKETED.replace(base.substring(volume.range.last + 1), " ").trim()
         if (withoutVol.isNotEmpty()) {
             val matches = STANDALONE_NUMBER_PATTERN.findAll(withoutVol).toList()
             if (matches.size == 1) {
@@ -149,6 +154,24 @@ object MihonLibraryScanner {
         tree: DocumentTree,
         watchedFolderId: String,
         readArchiveComicInfo: Boolean = true,
+    ): MangaLibraryScanResult {
+        val reported = FailureNotingTree(tree)
+        val result = scanTree(reported, watchedFolderId, readArchiveComicInfo)
+        return result.copy(unreadableFolders = reported.unreadable.size)
+    }
+
+    /** Remembers every folder that could not be listed, at whatever depth: such a scan is incomplete. */
+    private class FailureNotingTree(private val tree: DocumentTree) : DocumentTree by tree {
+        val unreadable = HashSet<String>()
+
+        override fun children(folderId: String): List<TreeEntry>? =
+            tree.children(folderId).also { if (it == null) unreadable.add(folderId) }
+    }
+
+    private suspend fun scanTree(
+        tree: DocumentTree,
+        watchedFolderId: String,
+        readArchiveComicInfo: Boolean,
     ): MangaLibraryScanResult {
         val seriesOut = ArrayList<ScannedMangaSeries>()
         val tachibkOut = ArrayList<ScannedTachibk>()
@@ -273,13 +296,12 @@ object MihonLibraryScanner {
             .filter { it.isFolder && !MangaArchive.isIgnoredEntry(it.name) && !it.name.equals("autobackup", ignoreCase = true) }
             .sortedWith(compareBy(NaturalOrderComparator) { it.name })
 
-        // Check if container itself directly holds CBZ chapters (single-series root).
+        // Check if the container itself is one series: it directly holds CBZ or image chapters.
         val directArchives = children.filter { !it.isFolder && MangaArchive.isArchiveFileName(it.name) }
-        if (directArchives.isNotEmpty() && subFolders.none { hasDirectChapters(tree, it.id) }) {
-            val fallbackName = runCatching {
-                val handle = tree.handleOf(containerId)
-                File(handle).name.ifBlank { "Manga" }
-            }.getOrDefault("Manga")
+        val oneSeries = (directArchives.isNotEmpty() || subFolders.any { holdsPages(tree, it.id) }) &&
+            subFolders.none { hasDirectChapters(tree, it.id) }
+        if (oneSeries) {
+            val fallbackName = runCatching { folderNameOf(tree.handleOf(containerId)) }.getOrDefault("").ifBlank { "Manga" }
             val scanned = scanSeriesFolder(
                 tree = tree,
                 seriesFolderId = containerId,
@@ -328,6 +350,19 @@ object MihonLibraryScanner {
             }
         }
         return unreadable
+    }
+
+    /** Whether the folder directly holds page images, not just a lone series cover. */
+    private fun holdsPages(tree: DocumentTree, folderId: String): Boolean =
+        tree.children(folderId).orEmpty().any {
+            !it.isFolder && MangaArchive.isSupportedImageName(it.name) && !MangaArchive.isCoverImageName(it.name)
+        }
+
+    /** The folder's own name from its handle: a path, or a content URI ending in `primary%3AManga%2FTitle`. */
+    internal fun folderNameOf(handle: String): String {
+        if (!handle.startsWith("content://")) return File(handle).name
+        val document = URLDecoder.decode(handle.substringAfterLast('/').replace("+", "%2B"), "UTF-8")
+        return document.trimEnd('/').substringAfterLast('/').substringAfterLast(':')
     }
 
     private fun hasDirectChapters(tree: DocumentTree, folderId: String): Boolean {

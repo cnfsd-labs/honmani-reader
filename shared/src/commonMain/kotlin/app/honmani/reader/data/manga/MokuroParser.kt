@@ -112,17 +112,23 @@ object MokuroParser {
         }
 
         val mapped = LinkedHashMap<Int, MangaPageOcr>(doc.pages.size)
+        val unmatched = ArrayList<MokuroPageEntry>()
         for (entry in doc.pages) {
             val matchedIndex = entry.imgPath?.takeIf { it.isNotBlank() }?.let { rawPath ->
                 val norm = normalizePath(rawPath)
                 val base = norm.substringAfterLast('/')
                 val stem = base.substringBeforeLast('.')
                 byNormalizedPath[norm] ?: byBasename[base] ?: byStem[stem]
-            } ?: entry.pageIndex.takeIf { it in pageNames.indices }
-
-            if (matchedIndex != null && matchedIndex !in mapped) {
-                mapped[matchedIndex] = entry.pageOcr.copy(pageIndex = matchedIndex)
             }
+            when (matchedIndex) {
+                null -> unmatched.add(entry)
+                !in mapped -> mapped[matchedIndex] = entry.pageOcr.copy(pageIndex = matchedIndex)
+            }
+        }
+        // By position only where no name matched, so a guess never takes a named page's place.
+        for (entry in unmatched) {
+            val index = entry.pageIndex
+            if (index in pageNames.indices && index !in mapped) mapped[index] = entry.pageOcr.copy(pageIndex = index)
         }
         return mapped
     }

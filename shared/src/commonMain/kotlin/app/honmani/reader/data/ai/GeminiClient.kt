@@ -114,24 +114,21 @@ class GeminiClient(
             }
         }.trim()
 
-        val contents = buildList {
-            add(ContentDto(role = ROLE_USER, parts = listOf(PartDto(text = contextPrompt))))
-            cleanHistory.forEach { turn ->
-                add(ContentDto(role = turn.role, parts = listOf(PartDto(text = turn.text))))
-            }
-            if (cleanQuestion != null && cleanHistory.isNotEmpty()) {
-                add(ContentDto(role = ROLE_USER, parts = listOf(PartDto(text = cleanQuestion))))
-            }
+        val turns = buildList {
+            add(AiTurn(ROLE_USER, contextPrompt))
+            addAll(cleanHistory)
+            if (cleanQuestion != null && cleanHistory.isNotEmpty()) add(AiTurn(ROLE_USER, cleanQuestion))
         }
 
+        // Thinking counts towards maxOutputTokens, so the limits leave room for more than the answer.
         val payload = GenerateContentRequest(
             systemInstruction = ContentDto(
                 parts = listOf(PartDto(text = EXPLAIN_SYSTEM_INSTRUCTION)),
             ),
-            contents = contents,
+            contents = alternating(turns),
             generationConfig = GenerationConfigDto(
                 temperature = 0.3,
-                maxOutputTokens = 1024,
+                maxOutputTokens = 4096,
             ),
         )
         return postGenerateContent(payload)
@@ -161,7 +158,7 @@ class GeminiClient(
             ),
             generationConfig = GenerationConfigDto(
                 temperature = 0.0,
-                maxOutputTokens = 256,
+                maxOutputTokens = 2048,
             ),
         )
         return postGenerateContent(payload)
@@ -178,10 +175,27 @@ class GeminiClient(
             ),
             generationConfig = GenerationConfigDto(
                 temperature = 0.0,
-                maxOutputTokens = 16,
+                maxOutputTokens = 256,
             ),
         )
-        return postGenerateContent(payload)
+        val result = postGenerateContent(payload)
+        // An answer without text (a model that spent it all on thinking) still proves key and model work.
+        return if (result == AiResult.Failure(AiError.EmptyOrBlocked)) AiResult.Success("") else result
+    }
+
+    /** One message per speaker in turn: the API rejects two of the same role in a row. */
+    private fun alternating(turns: List<AiTurn>): List<ContentDto> {
+        val merged = ArrayList<ContentDto>()
+        for (turn in turns) {
+            val part = PartDto(text = turn.text)
+            val last = merged.lastOrNull()
+            if (last?.role == turn.role) {
+                merged[merged.lastIndex] = last.copy(parts = last.parts + part)
+            } else {
+                merged.add(ContentDto(role = turn.role, parts = listOf(part)))
+            }
+        }
+        return merged
     }
 
     private suspend fun postGenerateContent(payload: GenerateContentRequest): AiResult {
@@ -264,6 +278,7 @@ class GeminiClient(
         val candidate = response.candidates.firstOrNull()
             ?: return AiResult.Failure(AiError.EmptyOrBlocked)
         val combined = candidate.content?.parts
+            ?.filterNot { it.thought }
             ?.mapNotNull { it.text }
             ?.joinToString(separator = "")
             ?.trim()
@@ -275,6 +290,12 @@ class GeminiClient(
     }
 
     private fun mapHttpError(status: Int, errorBody: String, apiKey: String): AiError = when (status) {
+        // A mistyped key is a 400 here, with this reason in the body.
+        400 -> if ("API_KEY_INVALID" in errorBody) {
+            AiError.Unauthorized
+        } else {
+            AiError.Server(status, extractErrorMessage(errorBody, apiKey))
+        }
         401 -> AiError.Unauthorized
         403 -> if (isApiNotEnabled(errorBody)) AiError.ApiNotEnabled else AiError.Unauthorized
         429 -> AiError.RateLimited
@@ -327,6 +348,8 @@ class GeminiClient(
     private data class PartDto(
         val text: String? = null,
         @SerialName("inline_data") val inlineData: InlineDataDto? = null,
+        /** The model's reasoning, not part of the answer. */
+        val thought: Boolean = false,
     )
 
     @Serializable

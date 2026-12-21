@@ -13,6 +13,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -72,6 +73,7 @@ class CoroutineMangaOcrScheduler(
 
     private val lock = Any()
     private var activeJob: Job? = null
+    private var generation = 0L
 
     override fun enqueue(
         seriesId: String,
@@ -92,6 +94,11 @@ class CoroutineMangaOcrScheduler(
                 completedPages = 0,
                 totalPages = pageCount.coerceAtLeast(0),
             )
+            val job = ++generation
+            fun report(change: (MangaOcrJobState) -> MangaOcrJobState) = synchronized(lock) {
+                // A job that was replaced or cancelled has nothing to say about the one running now.
+                if (job == generation) _state.value = change(_state.value)
+            }
             activeJob = scope.launch(Dispatchers.Default) {
                 try {
                     service.ocrChapter(
@@ -102,25 +109,25 @@ class CoroutineMangaOcrScheduler(
                         mokuroPages = mokuroPages,
                         rightToLeft = rightToLeft,
                         onProgress = { completed, total ->
-                            _state.value = _state.value.copy(
+                            report { it.copy(
                                 completedPages = completed,
                                 totalPages = total,
-                            )
+                            ) }
                         },
                     )
-                    _state.value = _state.value.copy(
+                    report { it.copy(
                         status = MangaOcrJobStatus.COMPLETED,
                         completedPages = pageCount.coerceAtLeast(0),
-                    )
+                    ) }
                 } catch (e: CancellationException) {
-                    _state.value = _state.value.copy(status = MangaOcrJobStatus.CANCELLED)
+                    report { it.copy(status = MangaOcrJobStatus.CANCELLED) }
                     throw e
                 } catch (e: Exception) {
                     HonmaniLog.w(TAG, "Batch manga OCR failed for $seriesId/$chapterKey", e)
-                    _state.value = _state.value.copy(
+                    report { it.copy(
                         status = MangaOcrJobStatus.FAILED,
                         errorMessage = e.message ?: e.javaClass.simpleName,
-                    )
+                    ) }
                 }
             }
         }
@@ -131,6 +138,7 @@ class CoroutineMangaOcrScheduler(
             val current = _state.value
             if (seriesId != null && current.seriesId != seriesId) return
             if (chapterKey != null && current.chapterKey != chapterKey) return
+            generation++
             activeJob?.cancel()
             activeJob = null
             if (current.status == MangaOcrJobStatus.RUNNING) {
@@ -200,16 +208,16 @@ class MangaPageOcrService(
         if (!forceRecompute) {
             cache.get(seriesId, chapterKey, pageIndex)?.let { return it }
         }
-        val result = inferenceMutex.withLock {
+        return inferenceMutex.withLock {
             if (!forceRecompute) {
                 cache.get(seriesId, chapterKey, pageIndex)?.let { return it }
             }
-            withContext(Dispatchers.Default) {
-                runPageInference(pageIndex, image, rightToLeft)
+            // A page takes seconds and cannot be stopped halfway: keep the result even if the reader
+            // has turned the page meanwhile.
+            withContext(Dispatchers.Default + NonCancellable) {
+                runPageInference(pageIndex, image, rightToLeft).also { cache.put(seriesId, chapterKey, it) }
             }
         }
-        cache.put(seriesId, chapterKey, result)
-        return result
     }
 
     /**
@@ -291,13 +299,13 @@ class MangaPageOcrService(
         bubbleBox: MangaBox,
         engine: MangaOcrSource,
     ): Result<String> = when (engine) {
-        MangaOcrSource.LOCAL_MANGA_OCR -> runCatching {
+        MangaOcrSource.LOCAL_MANGA_OCR -> catchingFailures {
             ocrRegion(fullResPage, bubbleBox, tightMargin = 0.03f)
         }
         MangaOcrSource.LOCAL_NDL_OCR -> {
             val fallback = ndlOcrFallback
                 ?: return Result.failure(UnsupportedOperationException("Local NDL OCR fallback is not configured"))
-            runCatching {
+            catchingFailures {
                 val pixelBox = bubbleBox.toPixelBox(fullResPage.width, fullResPage.height)
                 val crop = fullResPage.crop(pixelBox.x, pixelBox.y, pixelBox.width, pixelBox.height)
                 fallback(crop)
@@ -318,6 +326,15 @@ class MangaPageOcrService(
         MangaOcrSource.MOKURO -> Result.failure(
             UnsupportedOperationException("Mokuro annotations are static sidecar files and cannot be re-run"),
         )
+    }
+
+    /** Like [runCatching], but a cancelled re-read is not a failure to show. */
+    private inline fun catchingFailures(read: () -> String): Result<String> = try {
+        Result.success(read())
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
     }
 
     /** Runs batch OCR across all [pageCount] pages of a chapter, reporting progress after each page. */

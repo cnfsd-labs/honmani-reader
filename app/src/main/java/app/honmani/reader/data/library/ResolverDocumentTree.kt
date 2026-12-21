@@ -2,9 +2,11 @@ package app.honmani.reader.data.library
 
 import android.content.ContentResolver
 import android.net.Uri
+import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import app.honmani.reader.platform.HonmaniLog
 import java.io.InputStream
+import java.nio.channels.SeekableByteChannel
 
 /** A [DocumentTree] on a tree address from `OpenDocumentTree`; needs no permission beyond the pick. */
 class ResolverDocumentTree(private val resolver: ContentResolver, private val tree: Uri) : DocumentTree {
@@ -50,6 +52,20 @@ class ResolverDocumentTree(private val resolver: ContentResolver, private val tr
         resolver.openInputStream(uriOf(id))
     } catch (e: Exception) {
         HonmaniLog.w("Honmani.library", "Could not read a file in the chosen folder", e)
+        null
+    }
+
+    override fun openChannel(id: String): SeekableByteChannel? = try {
+        val file = resolver.openFileDescriptor(uriOf(id), "r")
+        // A pipe (a cloud provider) has no size and cannot seek.
+        if (file == null || file.statSize < 0) {
+            file?.close()
+            null
+        } else {
+            ParcelFileDescriptor.AutoCloseInputStream(file).channel
+        }
+    } catch (e: Exception) {
+        HonmaniLog.w("Honmani.library", "Could not open a file in the chosen folder", e)
         null
     }
 

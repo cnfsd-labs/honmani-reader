@@ -1,5 +1,6 @@
 package app.honmani.reader.data.manga
 
+import app.honmani.reader.data.library.DocumentTree
 import app.honmani.reader.data.library.FileDocumentTree
 import app.honmani.reader.data.ocr.PlatformImages
 import app.honmani.reader.data.ocr.RgbImage
@@ -141,5 +142,49 @@ class MihonLibraryScannerTest {
         assertEquals("Vol 1.cbz", first.name)
         assertEquals("Vol 1 (2).cbz", second.name)
         assertTrue(first.isFile && second.isFile)
+    }
+
+    @Test
+    fun volumesAreNotTakenForTheChapterInTheirTitleOrTheirYear() {
+        fun key(name: String) = MangaChapterKeys.canonicalKey(name, MangaChapterKeys.parseChapterNumber(name))
+        assertEquals("name:mob psycho 100 vol. 01", key("Mob Psycho 100 Vol. 01.cbz"))
+        assertEquals("name:mob psycho 100 vol. 02 (2019)", key("Mob Psycho 100 Vol. 02 (2019).cbz"))
+        assertEquals("ch:12", key("Vol. 3 Ch. 12"))
+        assertEquals("ch:12", key("Vol. 3 - 12"))
+        assertEquals("ch:5", key("High-Tech 9 #5"))
+        assertEquals("ch:7.5", key("Scans_Ch.7.5"))
+        assertEquals("ch:14", key("第2巻 第14話"))
+    }
+
+    @Test
+    fun aWatchedFolderThatIsItselfOneSeriesOfImageFoldersIsFound() = runTest {
+        val series = tempFolder.newFolder("よつばと！")
+        for (chapter in listOf("Ch. 1", "Ch. 2")) {
+            File(series, chapter).mkdirs()
+            File(series, "$chapter/01.png").writeBytes(tinyPngBytes())
+        }
+        val found = MihonLibraryScanner.scan(FileDocumentTree(series), "wf").series.single()
+        assertEquals("よつばと！", found.title)
+        assertEquals(listOf("ch:1", "ch:2"), found.chapters.map { it.canonicalChapterKey })
+        assertEquals(
+            "よつばと！",
+            MihonLibraryScanner.folderNameOf("content://x/tree/primary%3AManga/document/primary%3AManga%2F%E3%82%88%E3%81%A4%E3%81%B0%E3%81%A8%EF%BC%81"),
+        )
+    }
+
+    @Test
+    fun aFolderThatCannotBeListedMakesTheScanIncomplete() = runTest {
+        val root = tempFolder.newFolder("downloads")
+        writeCbz(File(root, "Source/One/Ch. 1.cbz"), mapOf("1.png" to tinyPngBytes()))
+        writeCbz(File(root, "Source/Two/Ch. 1.cbz"), mapOf("1.png" to tinyPngBytes()))
+        val files = FileDocumentTree(root)
+        val tree = object : DocumentTree by files {
+            override fun children(folderId: String) = if (folderId == "Source/Two") null else files.children(folderId)
+        }
+        val result = MihonLibraryScanner.scan(tree, "wf")
+        assertEquals(listOf("One"), result.series.map { it.title })
+        assertEquals(1, result.unreadableFolders)
+
+        assertEquals(1, MihonLibraryScanner.scan(FileDocumentTree(File(root, "unplugged")), "wf").unreadableFolders)
     }
 }

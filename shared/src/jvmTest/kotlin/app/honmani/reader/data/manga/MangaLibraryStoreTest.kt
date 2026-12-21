@@ -4,6 +4,7 @@ import app.honmani.reader.data.backup.BackupCodec
 import app.honmani.reader.data.backup.BackupFile
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -190,5 +191,68 @@ class MangaLibraryStoreTest {
         assertNull(bCh2.fileHandle)
 
         assertEquals(MangaReadingMode.DOUBLE_SPREAD, storeB.seriesById(sid)?.readingMode)
+    }
+
+    private fun chapter(number: Int) = ScannedMangaChapter(
+        canonicalChapterKey = "ch:$number",
+        title = "Chapter $number",
+        chapterNumber = number.toFloat(),
+        volume = null,
+        entryId = "ch$number.cbz",
+        fileHandle = "/manga/ch$number.cbz",
+        isArchive = true,
+        pageCount = 10,
+    )
+
+    @Test
+    fun aScanThatCouldNotReadEverythingRemovesNothing() {
+        val cache = MangaOcrCache(tempFolder.newFolder("nobackup"))
+        val store = MangaLibraryStore(tempFolder.newFolder("data"), ocrCache = cache)
+        val folder = store.addWatchedFolder("/manga", "Manga")
+        store.applyScan(sampleScan(folder.id, "Yotsuba", listOf(chapter(1), chapter(2))))
+        val id = MangaSeriesId.of("Yotsuba")
+        cache.put(id, "ch:2", MangaPageOcr(0, 10, 10, emptyList(), MangaOcrSource.LOCAL_MANGA_OCR))
+
+        // The drive is unplugged: nothing at all can be listed.
+        store.applyScan(MangaLibraryScanResult(folder.id, emptyList(), emptyList(), unreadableFolders = 1))
+        assertEquals(2, store.chaptersOf(id).count { it.isDownloaded })
+        assertNotNull(cache.get(id, "ch:2", 0))
+
+        // Readable again, and chapter 2 is really gone.
+        store.applyScan(sampleScan(folder.id, "Yotsuba", listOf(chapter(1))))
+        assertEquals(listOf("ch:1"), store.chaptersOf(id).filter { it.isDownloaded }.map { it.canonicalChapterKey })
+        assertNull(cache.get(id, "ch:2", 0))
+    }
+
+    @Test
+    fun rescanningDoesNotLookLikeANewerChangeToOtherDevices() {
+        var clock = 1_000L
+        val store = MangaLibraryStore(tempFolder.newFolder("data"), now = { clock })
+        val folder = store.addWatchedFolder("/manga", "Manga")
+        val scan = sampleScan(folder.id, "Yotsuba", listOf(chapter(1), chapter(2)))
+        store.applyScan(scan)
+        val id = MangaSeriesId.of("Yotsuba")
+        store.recordProgress(id, "ch:1", pageIndex = 3, pageCount = 10)
+        val before = store.exportProgress()
+
+        clock = 9_000L
+        store.applyScan(scan)
+        assertEquals(before, store.exportProgress())
+        assertEquals(listOf("ch:1"), before.single().chapters.map { it.canonicalKey })
+    }
+
+    @Test
+    fun markingTheFurthestChapterUnreadTakesTheSeriesBack() {
+        val store = MangaLibraryStore(tempFolder.newFolder("data"))
+        val folder = store.addWatchedFolder("/manga", "Manga")
+        store.applyScan(sampleScan(folder.id, "Yotsuba", listOf(chapter(1), chapter(2), chapter(3))))
+        val id = MangaSeriesId.of("Yotsuba")
+        store.markChapterStatus(id, "ch:1", MangaReadStatus.COMPLETED)
+        store.markChapterStatus(id, "ch:3", MangaReadStatus.COMPLETED)
+        assertEquals(3f, store.seriesById(id)?.highestChapterRead)
+
+        store.markChapterStatus(id, "ch:3", MangaReadStatus.UNREAD)
+        assertEquals(1f, store.seriesById(id)?.highestChapterRead)
+        assertEquals("ch:2", store.nextChapterToContinue(id)?.canonicalChapterKey)
     }
 }
