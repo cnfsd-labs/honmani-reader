@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
@@ -59,6 +60,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -107,10 +109,12 @@ import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import app.honmani.reader.data.manga.MangaBox
@@ -988,6 +992,7 @@ fun MangaViewerScreen(
                             }
                             item(key = "continuous-end-card") {
                                 Box(
+                                    contentAlignment = Alignment.Center,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(16.dp),
@@ -1286,25 +1291,20 @@ fun MangaViewerScreen(
 
                         if (stepTotal > 1) {
                             val maxStep = (stepTotal - 1).toFloat()
-                            val sliderVal = if (isRtlSlider) {
-                                maxStep - currentStepIndex.coerceIn(0, stepTotal - 1).toFloat()
-                            } else {
-                                currentStepIndex.coerceIn(0, stepTotal - 1).toFloat()
+                            // Mirrored as a whole, so it fills from the right as the pages do.
+                            CompositionLocalProvider(
+                                LocalLayoutDirection provides if (isRtlSlider) LayoutDirection.Rtl else LayoutDirection.Ltr,
+                            ) {
+                                Slider(
+                                    value = currentStepIndex.coerceIn(0, stepTotal - 1).toFloat(),
+                                    onValueChange = { raw ->
+                                        markActivity()
+                                        navigateStepCallback(raw.roundToInt().coerceIn(0, stepTotal - 1))
+                                    },
+                                    valueRange = 0f..maxStep,
+                                    modifier = Modifier.weight(1f),
+                                )
                             }
-                            Slider(
-                                value = sliderVal,
-                                onValueChange = { raw ->
-                                    markActivity()
-                                    val mapped = if (isRtlSlider) {
-                                        (maxStep - raw).roundToInt()
-                                    } else {
-                                        raw.roundToInt()
-                                    }.coerceIn(0, stepTotal - 1)
-                                    navigateStepCallback(mapped)
-                                },
-                                valueRange = 0f..maxStep,
-                                modifier = Modifier.weight(1f),
-                            )
                         } else {
                             Spacer(Modifier.weight(1f))
                         }
@@ -1718,7 +1718,7 @@ private fun ChapterEndCard(
             1.dp,
             if (eInk) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.outlineVariant,
         ),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth(),
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,

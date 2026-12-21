@@ -259,7 +259,7 @@ private fun SettingsHubContent(
                 Triple(SharedSettingsPage.FLASHCARDS, "Flashcards & Anki", "FSRS limits, AnkiConnect (127.0.0.1:8765), deck"),
                 Triple(SharedSettingsPage.DICTIONARIES, "Dictionaries", "Install, reorder, or download Yomitan dictionaries"),
                 Triple(SharedSettingsPage.OCR_AND_MANGA, "OCR & Manga", "NDLOCR-Lite & Manga OCR models, watched folders, .tachibk sync"),
-                Triple(SharedSettingsPage.AI_EXPLAIN, "AI Explanation", "Optional BYOK Gemini sentence tutor & model selector"),
+                Triple(SharedSettingsPage.AI_EXPLAIN, "AI Explanation", "Optional: explains sentences with your own Gemini key"),
                 Triple(SharedSettingsPage.BOOKS_AND_SYNC, "Books & Sync", "Daily goal, sync folder, backup"),
                 Triple(SharedSettingsPage.NETWORK_ACTIVITY, "Diagnostics & Network", "Session network log and diagnostics"),
                 Triple(SharedSettingsPage.ABOUT, "About Honmani", "GPL-3.0-or-later, licences, credits, privacy policy"),

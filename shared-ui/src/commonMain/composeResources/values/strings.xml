@@ -2108,4 +2108,5 @@
 
     <string name="library_remove">Remove</string>
     <string name="library_remove_message">The book and your reading position are deleted from Honmani. The file you added it from stays where it is. Your reading time, words and statistics stay.</string>
+    <string name="library_empty_message_files">Add an EPUB, a text file or a scanned PDF with the plus button. Then open it and tap any word to look it up.</string>
 </resources>

@@ -92,6 +92,7 @@ import app.honmani.reader.sharedui.platform.LocalSharedEInk
 import app.honmani.reader.sharedui.platform.LocalSharedMotionEnabled
 import app.honmani.reader.sharedui.platform.decodeImageBitmap
 import java.io.File
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -141,6 +142,11 @@ fun MangaShelfScreen(
         MangaShelfFilter.NOT_ON_DEVICE -> notOnDeviceSeries
     }
 
+    /** Without waiting for the message to go away: the buttons work again right after the scan. */
+    fun notify(message: String) {
+        scope.launch { snackbarHostState.showSnackbar(message) }
+    }
+
     fun runFolderScan(folders: List<MangaWatchedFolder>) {
         if (busyMessage != null) return
         if (folders.isEmpty()) {
@@ -167,10 +173,12 @@ fun MangaShelfScreen(
                         append(" (${outcome.unreadableFolders} unreadable)")
                     }
                 }
-                snackbarHostState.showSnackbar(note)
+                notify(note)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 HonmaniLog.w(SHELF_TAG, "Manga folder scan failed", e)
-                snackbarHostState.showSnackbar("Folder scan failed: ${e.message ?: "unknown error"}")
+                notify("Folder scan failed: ${e.message ?: "unknown error"}")
             } finally {
                 busyMessage = null
             }
@@ -222,10 +230,12 @@ fun MangaShelfScreen(
                     )
                 }
                 filter = MangaShelfFilter.ON_DEVICE
-                snackbarHostState.showSnackbar("Imported ${imported.title}")
+                notify("Imported ${imported.title}")
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 HonmaniLog.w(SHELF_TAG, "Standalone CBZ import failed", e)
-                snackbarHostState.showSnackbar("Import failed: ${e.message ?: "could not open archive"}")
+                notify("Import failed: ${e.message ?: "could not open archive"}")
             } finally {
                 busyMessage = null
             }

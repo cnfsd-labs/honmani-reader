@@ -89,7 +89,7 @@ import app.honmani.reader.sharedui.resources.action_cancel
 import app.honmani.reader.sharedui.resources.action_sort
 import app.honmani.reader.sharedui.resources.ic_book_file
 import app.honmani.reader.sharedui.resources.ic_sort
-import app.honmani.reader.sharedui.resources.library_empty_message
+import app.honmani.reader.sharedui.resources.library_empty_message_files
 import app.honmani.reader.sharedui.resources.library_empty_title
 import app.honmani.reader.sharedui.resources.library_remove
 import app.honmani.reader.sharedui.resources.library_remove_message
@@ -506,7 +506,7 @@ fun SharedLibraryScreen(
                                 style = MaterialTheme.typography.titleLarge,
                             )
                             Text(
-                                text = stringResource(Res.string.library_empty_message),
+                                text = stringResource(Res.string.library_empty_message_files),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
