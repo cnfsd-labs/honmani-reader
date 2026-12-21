@@ -1,0 +1,233 @@
+package app.honmani.reader.desktop.smoke
+
+import app.honmani.reader.data.library.BookEntity
+import app.honmani.reader.data.library.BookImporter
+import app.honmani.reader.data.words.WordEntity
+import app.honmani.reader.desktop.DesktopContainer
+import app.honmani.reader.desktop.DesktopWindowState
+import app.honmani.reader.desktop.SavedWindowBounds
+import java.awt.Rectangle
+import java.awt.Robot
+import java.awt.Toolkit
+import java.awt.event.InputEvent
+import java.awt.event.KeyEvent
+import java.io.File
+import java.util.concurrent.TimeUnit
+import javax.imageio.ImageIO
+import kotlin.system.exitProcess
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+
+/**
+ * Drives the built app on a real Windows desktop as a reader would: opens a book from the library,
+ * looks a word up, turns pages, closes the window, starts again. Not a unit test: `:desktop:smokeTest`
+ * runs it against `createDistributable`'s output, only in CI.
+ *
+ * The app itself is the shipped one without any hook. Its data folder follows `LOCALAPPDATA`, and
+ * WebView2 reads its debugging port from Microsoft's own environment variable.
+ */
+fun main(args: Array<String>) {
+    val smoke = WindowsSmokeTest(exe = File(args[0]), out = File(args[1]))
+    val passed = smoke.run()
+    // Not returning: AWT and the HTTP client keep threads.
+    exitProcess(if (passed) 0 else 1)
+}
+
+private class WindowsSmokeTest(private val exe: File, private val out: File) {
+    private val localAppData = File(out, "localappdata")
+    private val dataDir = File(localAppData, "Honmani")
+    private val robot = Robot().apply { autoDelay = 40 }
+    private var app: Process? = null
+    private var shots = 0
+
+    fun run(): Boolean {
+        out.deleteRecursively()
+        out.mkdirs()
+        return try {
+            step("prepare a library") { seed() }
+            firstStart()
+            step("check what was saved") { checkSaved() }
+            secondStart()
+            println("SMOKE TEST PASSED")
+            true
+        } catch (e: Throwable) {
+            screenshot("failure")
+            println("SMOKE TEST FAILED: ${e.message}")
+            e.printStackTrace(System.out)
+            false
+        } finally {
+            app?.let { process ->
+                process.descendants().forEach { it.destroyForcibly() }
+                process.destroyForcibly()
+            }
+            File(out, "app.log").takeIf { it.isFile }?.let { println("--- app.log\n${it.readText().takeLast(20_000)}") }
+        }
+    }
+
+    private fun firstStart() {
+        val page = start("1")
+        openBook(page)
+        step("look a word up") {
+            page.click(waitFor("the text of the book", 30) { page.rectOf("猫") })
+            // The answer comes from the app: only a word its dictionary knows is marked.
+            waitFor("the word marked in the page", 20) { page.isMarked().takeIf { it } }
+            Thread.sleep(500)
+            screenshot("lookup")
+        }
+        step("close the lookup with the Escape key") {
+            press(KeyEvent.VK_ESCAPE)
+            waitFor("the mark gone", 10) { (!page.isMarked()).takeIf { it } }
+            check(page.path().startsWith("/b")) { "Escape closed the book, not only the lookup" }
+        }
+        step("turn pages") {
+            val before = page.position()
+            repeat(3) {
+                press(KeyEvent.VK_PAGE_DOWN)
+                Thread.sleep(700)
+            }
+            waitFor("another page", 10) { page.position().takeIf { it != before } }
+            Thread.sleep(1_500)
+            screenshot("turned")
+        }
+        close(page)
+    }
+
+    private fun checkSaved() = withData { container ->
+        val words = container.database.wordDao().observeAll().first()
+        check(words.any { it.expression == "猫" }) { "The looked-up word was not saved: ${words.map(WordEntity::expression)}" }
+        val book = container.bookDao.observeAll().first().single()
+        check(book.ttuId != null) { "The book has no id in the reader" }
+        check(book.characters > 0) { "The reading position was not saved: $book" }
+    }
+
+    private fun secondStart() {
+        val page = start("2")
+        openBook(page)
+        step("continue where the book was closed") {
+            val position = waitFor("a later page than the first", 30) { page.position().takeIf { it > 0 } }
+            println("position $position")
+            screenshot("reopened")
+        }
+        close(page)
+    }
+
+    // --- the app
+
+    private fun start(name: String): ReaderPage {
+        step("start $name") {
+            // The packaged launcher has no console; the log goes to a file through java.util.logging.
+            val logging = File(out, "logging.properties").apply {
+                writeText(
+                    """
+                    handlers=java.util.logging.FileHandler
+                    java.util.logging.FileHandler.pattern=${File(out, "app.log").path.replace('\\', '/')}
+                    java.util.logging.FileHandler.append=true
+                    java.util.logging.FileHandler.formatter=java.util.logging.SimpleFormatter
+                    """.trimIndent(),
+                )
+            }
+            app = ProcessBuilder(exe.path).directory(exe.parentFile).redirectErrorStream(true)
+                .redirectOutput(File(out, "output-$name.txt"))
+                .apply {
+                    environment()["LOCALAPPDATA"] = localAppData.path
+                    environment()["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = "--remote-debugging-port=$DEBUG_PORT"
+                    environment()["JAVA_TOOL_OPTIONS"] = "-Djava.util.logging.config.file=${logging.path}"
+                }.start()
+        }
+        return step("wait for the reader page") {
+            val page = waitFor("the reader's page", 90) {
+                check(app?.isAlive == true) { "The app ended by itself with ${app?.exitValue()}" }
+                ReaderPage.find(DEBUG_PORT)
+            }
+            waitFor("the reader's book list", 30) { page.path().takeIf { it == "/manage" } }
+            Thread.sleep(1_000)
+            screenshot("library")
+            page
+        }
+    }
+
+    private fun openBook(page: ReaderPage) = step("open the book") {
+        waitFor("the book open", 60) {
+            if (page.path().startsWith("/b")) return@waitFor true
+            robot.mouseMove(BOOK_X, BOOK_Y)
+            robot.mousePress(InputEvent.BUTTON1_DOWN_MASK)
+            robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK)
+            // Opening takes a moment; a second click would land in the book.
+            repeat(40) {
+                if (page.path().startsWith("/b")) return@waitFor true
+                Thread.sleep(250)
+            }
+            null
+        }
+        waitFor("the text of the book", 30) { page.rectOf("猫") }
+        Thread.sleep(1_000)
+        screenshot("book")
+    }
+
+    private fun close(page: ReaderPage) = step("close the window") {
+        page.close()
+        val process = app ?: return@step
+        // As the window's X does: a request, not a kill.
+        ProcessBuilder("taskkill", "/IM", exe.name).inheritIO().start().waitFor()
+        check(process.waitFor(20, TimeUnit.SECONDS)) { "The app was still running 20 s after closing its window" }
+        check(process.exitValue() == 0) { "The app ended with ${process.exitValue()}" }
+        app = null
+    }
+
+    // --- its data
+
+    private fun seed() = withData { container ->
+        val epub = SmokeBook.epub()
+        val added = container.bookImporter.import(epub.inputStream(), "smoke.epub")
+        check(added is BookImporter.Result.Added) { "Importing the sample book: $added" }
+        val dictionary = File(out, "dictionary.zip").apply { writeBytes(SmokeBook.dictionary()) }
+        container.dictionaryImporter.import(dictionary)
+        DesktopWindowState(container.deviceStore).save(SavedWindowBounds(width = 1000, height = 700, x = 0, y = 0, maximized = false))
+    }
+
+    private fun <T> withData(block: suspend (DesktopContainer) -> T): T {
+        val container = DesktopContainer(dataDir)
+        return try {
+            runBlocking { block(container) }
+        } finally {
+            container.close()
+        }
+    }
+
+    // --- tools
+
+    private fun press(key: Int) {
+        robot.keyPress(key)
+        robot.keyRelease(key)
+    }
+
+    private fun screenshot(name: String) {
+        runCatching {
+            val image = robot.createScreenCapture(Rectangle(Toolkit.getDefaultToolkit().screenSize))
+            ImageIO.write(image, "png", File(out, "%02d-%s.png".format(++shots, name)))
+        }.onFailure { println("No screenshot: $it") }
+    }
+
+    private fun <T> step(name: String, block: () -> T): T {
+        val started = System.nanoTime()
+        println("- $name")
+        return block().also { println("  done in ${(System.nanoTime() - started) / 1_000_000} ms") }
+    }
+
+    private fun <T : Any> waitFor(what: String, seconds: Int, poll: () -> T?): T {
+        val end = System.nanoTime() + TimeUnit.SECONDS.toNanos(seconds.toLong())
+        while (System.nanoTime() < end) {
+            poll()?.let { return it }
+            Thread.sleep(250)
+        }
+        error("Waited $seconds s for $what")
+    }
+
+    private companion object {
+        const val DEBUG_PORT = 9333
+
+        /** The middle of the first book's cover in a window of 1000 x 700 at the screen's corner. */
+        const val BOOK_X = 180
+        const val BOOK_Y = 260
+    }
+}

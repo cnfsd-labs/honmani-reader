@@ -53,3 +53,16 @@ compose.desktop {
         }
     }
 }
+
+// Drives the built Windows app: see WindowsSmokeTest. Needs :desktop:createDistributable's output.
+tasks.register<JavaExec>("smokeTest") {
+    group = "verification"
+    description = "Opens a book, looks a word up and restarts the built app on a Windows desktop (CI)."
+    val test = sourceSets["test"]
+    classpath = test.runtimeClasspath
+    mainClass.set("app.honmani.reader.desktop.smoke.WindowsSmokeTestKt")
+    args(
+        layout.buildDirectory.file("compose/binaries/main/app/Honmani/Honmani.exe").get().asFile.path,
+        layout.buildDirectory.dir("smoke").get().asFile.path,
+    )
+}

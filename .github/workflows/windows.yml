@@ -100,3 +100,18 @@ jobs:
         with:
           name: honmani-windows-portable
           path: desktop/build/Honmani-windows-portable.zip
+
+      - name: Smoke test (start the app, open a book, look a word up, restart)
+        timeout-minutes: 10
+        run: ./gradlew --stacktrace :desktop:smokeTest
+
+      - name: Upload smoke test screenshots and log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-smoke-test
+          path: |
+            desktop/build/smoke/*.png
+            desktop/build/smoke/*.txt
+            desktop/build/smoke/app.log
+          if-no-files-found: ignore
