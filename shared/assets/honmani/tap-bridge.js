@@ -29,7 +29,10 @@
  * A long press on book text (a finger held still for 400 ms) marks the word under it with the
  * lookup mark; dragging then extends the mark, and when the finger lifts it is looked up in the same
  * message, with "selection": true: "text" is the marked text from its start, up to SCAN_LENGTH
- * characters. Android's own selection (a selection that
+ * characters. On desktop, holding Shift while hovering over book text (or pressing Shift while
+ * already hovering) looks up the word under the pointer without clicking (Yomitan-style); releasing
+ * Shift resets deduplication, and hovering over gaps, punctuation, images, or during drags does not
+ * fire or dismiss. Android's own selection (a selection that
  * settles for 250 ms) is looked up the same way and deselected. localStorage
  * "honmaniSelectionLookup" = "0" (Honmani's reader settings) turns both off and leaves the book
  * text natively selectable (otherwise it is not: user-select: none). A selection message also
@@ -83,6 +86,8 @@
   const PICTURE_SIDES = [2400, 1600, 1000];
   const { isSkipped, blockAncestor, isGaiji, textData, CLOSING_QUOTES, isSentenceEnd, sentenceBounds } = window.honmaniText;
   const INTERACTIVE_SELECTOR = 'a[href], button, input, textarea, select, [role="button"]';
+  const EDITABLE_SELECTOR = 'input, textarea, select, [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"]';
+  const HOVER_DEBOUNCE_MS = 60;
   /** Stands for a gaiji picture in the text (isGaiji): no word runs across it. */
   const GAIJI = '\uFFFC';
   const NOT_WORD_START = /^[\p{P}\p{S}]/u;
@@ -336,12 +341,19 @@
     return first ? { node: first, index: 0 } : null;
   }
 
-  function lookupAt(x, y, target) {
+  function hitAt(x, y, target) {
+    if (!(target instanceof Element)) return null;
     const root = target.closest(BOOK_ROOT_SELECTOR);
     if (!root || target.closest(INTERACTIVE_SELECTOR)) return null;
-
     const hit = rubyBaseOf(target) || charAt(x, y);
     if (!hit || !root.contains(hit.node)) return null;
+    return { root, hit };
+  }
+
+  function lookupAt(x, y, target) {
+    const found = hitAt(x, y, target);
+    if (!found) return null;
+    const { root, hit } = found;
     const message = lookupFrom(root, hit.node, hit.index, Infinity);
     // A tap inside a highlight (highlights.js) names it, so the panel can recolour or remove it.
     const highlighted = message && window.honmaniHighlights ? window.honmaniHighlights.idAt(hit.node, hit.index) : null;
@@ -526,6 +538,7 @@
       if (Number.isInteger(message.tap) && message.tap < tapNumber) return;
       highlight(message.length, message.color, message.fromRubyBase === true, message.learning !== false);
     } else if (message.type === 'clear') {
+      lastHoverHit = null;
       clearHighlight();
     }
   }
@@ -729,6 +742,9 @@
   let noSelectElement = null;
   let hold = null;
   let mouseDrag = null;
+  let lastPointer = null;
+  let lastHoverHit = null;
+  let hoverTimer = 0;
   /** Where and when the last long press ended, so the click that follows is kept from ttu once. */
   let lastLongPress = null;
   /** Where and when the last mouse drag selection ended, so the click that follows is suppressed once. */
@@ -897,6 +913,37 @@
       current.endpoints = [range.startContainer, range.startOffset, range.endContainer, range.endOffset];
       if (notify) post({ type: 'reader.longPressExtend' });
     }
+  }
+
+  function cancelHoverLookup(resetHit = false) {
+    clearTimeout(hoverTimer);
+    hoverTimer = 0;
+    if (resetHit) lastHoverHit = null;
+  }
+
+  function runHoverLookup(x, y, target, arrived) {
+    if (hold || mouseDrag || !(target instanceof Element)) return;
+    const selection = window.getSelection();
+    if (selection && !selection.isCollapsed) return;
+    if (pictureAtPoint(x, y, target)) return;
+    const found = hitAt(x, y, target);
+    if (!found) return;
+    if (lastHoverHit && lastHoverHit.node === found.hit.node && lastHoverHit.index === found.hit.index) return;
+    const message = lookupAt(x, y, target);
+    if (!message) return;
+    lastHoverHit = { node: found.hit.node, index: found.hit.index };
+    clearHighlight();
+    post(message);
+    tapTiming = { up: arrived, arrived, posted: performance.now(), via: 'hover' };
+  }
+
+  function scheduleHoverLookup(x, y, target, arrived) {
+    clearTimeout(hoverTimer);
+    hoverTimer = setTimeout(() => {
+      hoverTimer = 0;
+      const el = document.elementFromPoint(x, y) || target;
+      runHoverLookup(x, y, el, arrived);
+    }, HOVER_DEBOUNCE_MS);
   }
 
   function cancelMouseDrag() {
@@ -1203,6 +1250,7 @@
   window.addEventListener(
     'pointerdown',
     (event) => {
+      cancelHoverLookup(true);
       tapStart = event.isPrimary ? { x: event.clientX, y: event.clientY, time: event.timeStamp } : null;
       if (event.isPrimary) {
         startHold(event);
@@ -1218,9 +1266,18 @@
     'pointermove',
     (event) => {
       if (!event.isPrimary) return;
-      if (mouseDrag && event.pointerType === 'mouse') {
-        moveMouseDrag(event);
-        return;
+      if (event.pointerType === 'mouse') {
+        lastPointer = { x: event.clientX, y: event.clientY };
+        if (mouseDrag) {
+          cancelHoverLookup(true);
+          moveMouseDrag(event);
+          return;
+        }
+        if (event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey && event.buttons === 0) {
+          scheduleHoverLookup(event.clientX, event.clientY, event.target, event.timeStamp);
+          return;
+        }
+        cancelHoverLookup(false);
       }
       if (!hold) return;
       if (hold.range) extendHold(hold, event.clientX, event.clientY);
@@ -1228,6 +1285,33 @@
     },
     true,
   );
+  window.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.key !== 'Shift' || event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
+      if (hold || mouseDrag || !lastPointer) return;
+      if (event.target instanceof Element && (event.target.isContentEditable || event.target.closest(EDITABLE_SELECTOR))) return;
+      cancelHoverLookup(false);
+      const el = document.elementFromPoint(lastPointer.x, lastPointer.y);
+      if (el) runHoverLookup(lastPointer.x, lastPointer.y, el, event.timeStamp);
+    },
+    true,
+  );
+  window.addEventListener(
+    'keyup',
+    (event) => {
+      if (event.key === 'Shift') cancelHoverLookup(true);
+    },
+    true,
+  );
+  window.addEventListener('blur', () => {
+    lastPointer = null;
+    cancelHoverLookup(true);
+  });
+  document.documentElement?.addEventListener('pointerleave', () => {
+    lastPointer = null;
+    cancelHoverLookup(true);
+  });
   // Two-finger pinch-out on a picture (including cover art) opens the zoom viewer directly.
   const PINCH_THRESHOLD = 20;
   let pinch = null;
@@ -1321,6 +1405,7 @@
     if (overlayMark) drawOverlay();
   };
   window.addEventListener('scroll', () => {
+    cancelHoverLookup(true);
     if (hold && !hold.range) cancelHold();
   }, true);
   window.addEventListener('scroll', redrawOverlay, true);

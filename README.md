@@ -18,8 +18,9 @@ conjugated: 食べさせられなかった leads straight to 食べる.
   quantized Manga-OCR ONNX) and region re-OCR, Mihon in-place watched folders (no duplicate copies),
   ahead-only `.tachibk` progress sync, and Anki panel screenshot cards
 - Windows Desktop app: runs on Microsoft WebView2 offline under the same Content-Security-Policy,
-  connects to desktop Anki via AnkiConnect (`127.0.0.1:8765`), uses Windows TTS and Media Foundation
-  for speech/audio, encrypts secrets with Windows DPAPI, and syncs across devices with `SyncFolder`
+  supports Yomitan-style Shift + hover word lookup in books and manga, connects to desktop Anki via
+  AnkiConnect (`127.0.0.1:8765`), uses Windows TTS and Media Foundation for speech/audio, encrypts
+  secrets with Windows DPAPI, and syncs across devices with `SyncFolder`
 - Optional AI sentence explanation (BYOK via Google Gemini API): off by default, sends only the selected
   sentence plus at most 2–3 surrounding sentences (or a single cropped manga bubble JPEG for Vision
   re-read) on explicit tap with your own encrypted API key

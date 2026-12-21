@@ -1393,3 +1393,123 @@ test.describe('desktop mouse drag-select and AI context', () => {
     });
   });
 });
+
+test.describe('desktop Shift + hover lookup (Yomitan-style)', () => {
+  test('holding Shift while moving mouse over text looks up the hovered word and highlights on reply', async ({ page }) => {
+    const { x, y } = await charCenter(page, '#h1', '本');
+    await page.keyboard.down('Shift');
+    await page.mouse.move(x, y);
+    await page.waitForTimeout(120);
+
+    const lookups = (await messages(page)).filter((m) => m.type === 'lookup');
+    expect(lookups).toHaveLength(1);
+    expect(lookups[0].text).toContain('本を読');
+
+    await reply(page, { type: 'highlight', length: 1, tap: lookups[0].tap });
+    expect(await page.evaluate(() => CSS.highlights.has('honmani-lookup'))).toBe(true);
+    await page.keyboard.up('Shift');
+  });
+
+  test('hovering over a character first and then pressing Shift immediately looks it up', async ({ page }) => {
+    const { x, y } = await charCenter(page, '#h1', '本');
+    await page.mouse.move(x, y);
+    await page.waitForTimeout(120);
+    expect(await messages(page)).toEqual([]);
+
+    await page.keyboard.down('Shift');
+    await page.waitForTimeout(50);
+
+    const lookups = (await messages(page)).filter((m) => m.type === 'lookup');
+    expect(lookups).toHaveLength(1);
+    expect(lookups[0].text).toContain('本を読');
+    await page.keyboard.up('Shift');
+  });
+
+  test('moving the mouse without Shift emits no lookup', async ({ page }) => {
+    const a = await charCenter(page, '#h1', '本');
+    const b = await charCenter(page, '#h1', '読');
+    await page.mouse.move(a.x, a.y);
+    await page.waitForTimeout(120);
+    await page.mouse.move(b.x, b.y);
+    await page.waitForTimeout(120);
+
+    expect(await messages(page)).toEqual([]);
+  });
+
+  test('movement within the same character does not duplicate lookups; moving to another character does', async ({ page }) => {
+    const a = await charCenter(page, '#h1', '本');
+    const b = await charCenter(page, '#h1', '読');
+    await page.keyboard.down('Shift');
+    await page.mouse.move(a.x, a.y);
+    await page.waitForTimeout(120);
+    await page.mouse.move(a.x + 1, a.y + 1);
+    await page.waitForTimeout(120);
+
+    expect((await messages(page)).filter((m) => m.type === 'lookup')).toHaveLength(1);
+
+    await page.mouse.move(b.x, b.y);
+    await page.waitForTimeout(120);
+    const lookups = (await messages(page)).filter((m) => m.type === 'lookup');
+    expect(lookups).toHaveLength(2);
+    expect(lookups[1].text.startsWith('読')).toBe(true);
+    await page.keyboard.up('Shift');
+  });
+
+  test('releasing Shift, clearing, and pressing Shift again re-triggers lookup on the same character', async ({ page }) => {
+    const { x, y } = await charCenter(page, '#h1', '本');
+    await page.mouse.move(x, y);
+    await page.keyboard.down('Shift');
+    await page.waitForTimeout(50);
+    expect((await messages(page)).filter((m) => m.type === 'lookup')).toHaveLength(1);
+
+    await page.keyboard.up('Shift');
+    await reply(page, { type: 'clear' });
+    await page.keyboard.down('Shift');
+    await page.waitForTimeout(50);
+    expect((await messages(page)).filter((m) => m.type === 'lookup')).toHaveLength(2);
+    await page.keyboard.up('Shift');
+  });
+
+  test('Shift + hover over punctuation, outside book content, or over a picture emits nothing', async ({ page }) => {
+    await page.evaluate(() => {
+      document.querySelector('#horizontal').insertAdjacentHTML(
+        'beforeend',
+        '<p id="punct">、。</p><img id="pic" alt="" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==" style="width:120px;height:120px;display:block">',
+      );
+    });
+    const punct = await charCenter(page, '#punct', '。');
+    const outsideBox = await page.locator('#outside').boundingBox();
+    const picBox = await page.locator('#pic').boundingBox();
+    const outside = { x: outsideBox.x + outsideBox.width / 2, y: outsideBox.y + outsideBox.height / 2 };
+    const pic = { x: picBox.x + picBox.width / 2, y: picBox.y + picBox.height / 2 };
+
+    await page.keyboard.down('Shift');
+    await page.mouse.move(punct.x, punct.y);
+    await page.waitForTimeout(120);
+    await page.mouse.move(outside.x, outside.y);
+    await page.waitForTimeout(120);
+    await page.mouse.move(pic.x, pic.y);
+    await page.waitForTimeout(120);
+    await page.keyboard.up('Shift');
+
+    expect(await messages(page)).toEqual([]);
+  });
+
+  test('Shift + drag with left mouse button pressed does not trigger hover lookup', async ({ page }) => {
+    const start = await charCenter(page, '#h1', '本');
+    const end = await charCenter(page, '#h1', '読');
+    await page.mouse.move(start.x, start.y);
+    await page.keyboard.down('Shift');
+    await page.waitForTimeout(50);
+    const beforeDrag = (await messages(page)).filter((m) => m.type === 'lookup').length;
+
+    await page.mouse.down({ button: 'left' });
+    await page.mouse.move(end.x, end.y, { steps: 4 });
+    await page.waitForTimeout(120);
+
+    const duringDrag = (await messages(page)).filter((m) => m.type === 'lookup').length;
+    expect(duringDrag).toBe(beforeDrag);
+    await page.mouse.up({ button: 'left' });
+    await page.keyboard.up('Shift');
+  });
+});

@@ -46,7 +46,10 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isAltPressed
 import androidx.compose.ui.input.pointer.isCtrlPressed
+import androidx.compose.ui.input.pointer.isMetaPressed
+import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.onSizeChanged
@@ -156,6 +159,7 @@ internal fun MangaGestureCanvas(
     showBubbleOutlines: Boolean = false,
     drawBoxMode: Boolean = false,
     selectedBubbleId: String? = null,
+    shiftHeld: Boolean = false,
     isVerticalPaging: Boolean = false,
     invertHorizontalTurn: Boolean = true,
     onBubbleTap: (pageIndex: Int, bubble: MangaBubble) -> Unit = { _, _ -> },
@@ -171,12 +175,15 @@ internal fun MangaGestureCanvas(
     var containerSize by remember { mutableStateOf(Size.Zero) }
     var dragStart by remember { mutableStateOf<Offset?>(null) }
     var dragEnd by remember { mutableStateOf<Offset?>(null) }
+    var lastHoverPoint by remember { mutableStateOf<Offset?>(null) }
+    var lastShiftHoverBubbleId by remember { mutableStateOf<String?>(null) }
 
     var zoomAnimJob by remember { mutableStateOf<Job?>(null) }
 
     val latestRightPage by rememberUpdatedState(rightPage)
     val latestLeftPage by rememberUpdatedState(leftPage)
     val latestDrawBoxMode by rememberUpdatedState(drawBoxMode)
+    val latestSelectedBubbleId by rememberUpdatedState(selectedBubbleId)
     val latestMotionEnabled by rememberUpdatedState(motionEnabled)
     val latestOnBubbleTap by rememberUpdatedState(onBubbleTap)
     val latestOnRegionSelected by rememberUpdatedState(onRegionSelected)
@@ -286,6 +293,22 @@ internal fun MangaGestureCanvas(
         return bestMatch
     }
 
+    fun triggerShiftHover(point: Offset) {
+        val hit = findHitBubble(point)
+        if (hit != null && hit.second.id != lastShiftHoverBubbleId && hit.second.id != latestSelectedBubbleId) {
+            lastShiftHoverBubbleId = hit.second.id
+            latestOnBubbleTap(hit.first.page.pageIndex, hit.second)
+        }
+    }
+
+    LaunchedEffect(shiftHeld) {
+        if (shiftHeld && !latestDrawBoxMode) {
+            lastHoverPoint?.let(::triggerShiftHover)
+        } else if (!shiftHeld) {
+            lastShiftHoverBubbleId = null
+        }
+    }
+
     fun resolveLayoutForViewportPoint(viewportPoint: Offset): PageLayoutRect? {
         val layouts = latestLayouts.filter { !it.baseRect.isEmpty }
         if (layouts.isEmpty()) return null
@@ -393,18 +416,45 @@ internal fun MangaGestureCanvas(
         }
     } else {
         Modifier
-            // Desktop Ctrl + mouse wheel zoom
+            // Desktop Ctrl + mouse wheel zoom & Shift + hover bubble lookup (Yomitan-style)
             .pointerInput(Unit) {
                 awaitPointerEventScope {
                     while (true) {
                         val event = awaitPointerEvent()
-                        if (event.type == PointerEventType.Scroll && event.keyboardModifiers.isCtrlPressed) {
-                            val scrollY = event.changes.firstOrNull()?.scrollDelta?.y ?: 0f
-                            if (scrollY != 0f) {
-                                val factor = if (scrollY < 0f) 1.15f else 1f / 1.15f
-                                controller.zoomByFactor(factor)
-                                event.changes.forEach { it.consume() }
+                        when (event.type) {
+                            PointerEventType.Scroll -> {
+                                if (event.keyboardModifiers.isCtrlPressed) {
+                                    val scrollY = event.changes.firstOrNull()?.scrollDelta?.y ?: 0f
+                                    if (scrollY != 0f) {
+                                        val factor = if (scrollY < 0f) 1.15f else 1f / 1.15f
+                                        controller.zoomByFactor(factor)
+                                        event.changes.forEach { it.consume() }
+                                    }
+                                }
                             }
+                            PointerEventType.Exit -> {
+                                lastHoverPoint = null
+                                lastShiftHoverBubbleId = null
+                            }
+                            PointerEventType.Move -> {
+                                if (event.changes.none { it.pressed }) {
+                                    val pos = event.changes.firstOrNull()?.position
+                                    lastHoverPoint = pos
+                                    val mods = event.keyboardModifiers
+                                    if (pos != null &&
+                                        mods.isShiftPressed &&
+                                        !mods.isCtrlPressed &&
+                                        !mods.isAltPressed &&
+                                        !mods.isMetaPressed &&
+                                        !latestDrawBoxMode
+                                    ) {
+                                        triggerShiftHover(pos)
+                                    } else if (!mods.isShiftPressed) {
+                                        lastShiftHoverBubbleId = null
+                                    }
+                                }
+                            }
+                            else -> Unit
                         }
                     }
                 }

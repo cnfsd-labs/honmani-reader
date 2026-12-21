@@ -85,10 +85,18 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isAltPressed
+import androidx.compose.ui.input.pointer.isCtrlPressed
+import androidx.compose.ui.input.pointer.isMetaPressed
+import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
@@ -244,6 +252,7 @@ fun MangaViewerScreen(
     var drawBoxMode by remember { mutableStateOf(false) }
     var showModeMenu by remember { mutableStateOf(false) }
     var showEndOverlay by remember(seriesId, chapterKey) { mutableStateOf(false) }
+    var shiftHeld by remember { mutableStateOf(false) }
     var modelHintDismissed by rememberSaveable { mutableStateOf(false) }
     var scanningRegion by remember { mutableStateOf(false) }
     var statusBanner by remember { mutableStateOf<String?>(null) }
@@ -621,6 +630,11 @@ fun MangaViewerScreen(
             .focusRequester(focusRequester)
             .focusable()
             .onPreviewKeyEvent { event ->
+                if (event.key == Key.ShiftLeft || event.key == Key.ShiftRight) {
+                    shiftHeld = event.type == KeyEventType.KeyDown &&
+                        !event.isCtrlPressed && !event.isAltPressed && !event.isMetaPressed
+                    return@onPreviewKeyEvent false
+                }
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 when (event.key) {
                     Key.DirectionLeft -> {
@@ -758,6 +772,7 @@ fun MangaViewerScreen(
                                 showBubbleOutlines = showBubbleOutlines,
                                 drawBoxMode = drawBoxMode,
                                 selectedBubbleId = activeLookup?.bubbleId,
+                                shiftHeld = shiftHeld,
                                 isVerticalPaging = false,
                                 invertHorizontalTurn = isRtl,
                                 onBubbleTap = ::openBubbleLookup,
@@ -828,6 +843,7 @@ fun MangaViewerScreen(
                                 showBubbleOutlines = showBubbleOutlines,
                                 drawBoxMode = drawBoxMode,
                                 selectedBubbleId = activeLookup?.bubbleId,
+                                shiftHeld = shiftHeld,
                                 isVerticalPaging = false,
                                 invertHorizontalTurn = true,
                                 onBubbleTap = ::openBubbleLookup,
@@ -876,6 +892,7 @@ fun MangaViewerScreen(
                                 showBubbleOutlines = showBubbleOutlines,
                                 drawBoxMode = drawBoxMode,
                                 selectedBubbleId = activeLookup?.bubbleId,
+                                shiftHeld = shiftHeld,
                                 isVerticalPaging = true,
                                 invertHorizontalTurn = false,
                                 onBubbleTap = ::openBubbleLookup,
@@ -923,6 +940,7 @@ fun MangaViewerScreen(
                                     showBubbleOutlines = showBubbleOutlines,
                                     drawBoxMode = drawBoxMode,
                                     selectedBubbleId = activeLookup?.bubbleId,
+                                    shiftHeld = shiftHeld,
                                     eInk = eInk,
                                     motionEnabled = motionEnabled,
                                     onBubbleTap = ::openBubbleLookup,
@@ -1384,6 +1402,7 @@ private fun ContinuousVerticalPageItem(
     showBubbleOutlines: Boolean,
     drawBoxMode: Boolean,
     selectedBubbleId: String?,
+    shiftHeld: Boolean = false,
     eInk: Boolean,
     motionEnabled: Boolean,
     onBubbleTap: (pageIndex: Int, bubble: MangaBubble) -> Unit,
@@ -1393,6 +1412,33 @@ private fun ContinuousVerticalPageItem(
     var boxSize by remember { mutableStateOf(Size.Zero) }
     var dragStart by remember { mutableStateOf<Offset?>(null) }
     var dragEnd by remember { mutableStateOf<Offset?>(null) }
+    var lastHoverPoint by remember { mutableStateOf<Offset?>(null) }
+    var lastShiftHoverBubbleId by remember { mutableStateOf<String?>(null) }
+    val latestOcr by rememberUpdatedState(ocr)
+    val latestSelectedBubbleId by rememberUpdatedState(selectedBubbleId)
+    val latestOnBubbleTap by rememberUpdatedState(onBubbleTap)
+    val latestDrawBoxMode by rememberUpdatedState(drawBoxMode)
+
+    fun triggerShiftHover(point: Offset) {
+        if (boxSize.width <= 0f || boxSize.height <= 0f) return
+        val nx = point.x / boxSize.width
+        val ny = point.y / boxSize.height
+        val hit = latestOcr?.bubbles
+            ?.filter { b -> nx in b.box.x..b.box.right && ny in b.box.y..b.box.bottom }
+            ?.minByOrNull { it.box.width * it.box.height }
+        if (hit != null && hit.id != lastShiftHoverBubbleId && hit.id != latestSelectedBubbleId) {
+            lastShiftHoverBubbleId = hit.id
+            latestOnBubbleTap(pageIndex, hit)
+        }
+    }
+
+    LaunchedEffect(shiftHeld) {
+        if (shiftHeld && !latestDrawBoxMode) {
+            lastHoverPoint?.let(::triggerShiftHover)
+        } else if (!shiftHeld) {
+            lastShiftHoverBubbleId = null
+        }
+    }
 
     val aspect = if (bitmap != null && bitmap.height > 0) {
         (bitmap.width.toFloat() / bitmap.height.toFloat()).coerceIn(0.35f, 3f)
@@ -1450,6 +1496,38 @@ private fun ContinuousVerticalPageItem(
         }
     } else {
         Modifier
+            .pointerInput(pageIndex, boxSize) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        when (event.type) {
+                            PointerEventType.Exit -> {
+                                lastHoverPoint = null
+                                lastShiftHoverBubbleId = null
+                            }
+                            PointerEventType.Move -> {
+                                if (event.changes.none { it.pressed }) {
+                                    val pos = event.changes.firstOrNull()?.position
+                                    lastHoverPoint = pos
+                                    val mods = event.keyboardModifiers
+                                    if (pos != null &&
+                                        mods.isShiftPressed &&
+                                        !mods.isCtrlPressed &&
+                                        !mods.isAltPressed &&
+                                        !mods.isMetaPressed &&
+                                        !latestDrawBoxMode
+                                    ) {
+                                        triggerShiftHover(pos)
+                                    } else if (!mods.isShiftPressed) {
+                                        lastShiftHoverBubbleId = null
+                                    }
+                                }
+                            }
+                            else -> Unit
+                        }
+                    }
+                }
+            }
             .pointerInput(pageIndex, ocr, boxSize) {
                 detectTapGestures(
                     onTap = { tap ->
