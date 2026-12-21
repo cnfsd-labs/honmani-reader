@@ -10,6 +10,8 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** Combined download progress across all NDLOCR-Lite v2 models. */
@@ -54,6 +56,8 @@ class OcrModelStore(
         if (file.isFile) file.length() else 0L
     }
 
+    private val downloading = Mutex()
+
     /**
      * Downloads any missing or invalid NDLOCR-Lite models, verifying exact size and SHA-256
      * before atomic promotion. Resumes interrupted transfers via `.part` files.
@@ -61,17 +65,73 @@ class OcrModelStore(
     suspend fun downloadAll(
         onProgress: suspend (OcrDownloadProgress) -> Unit = {},
     ) = withContext(Dispatchers.IO) {
-        modelsDir.mkdirs()
-        DictionaryDownloader.sweepStalePartials(modelsDir)
+        // Settings and a waiting conversion may both ask: the second finds the files in place.
+        downloading.withLock {
+            modelsDir.mkdirs()
+            DictionaryDownloader.sweepStalePartials(modelsDir)
 
-        val totalBytes = models.sumOf { it.sizeBytes }
-        var completedBytes = 0L
+            val totalBytes = models.sumOf { it.sizeBytes }
+            var completedBytes = 0L
 
-        try {
-            models.forEachIndexed { index, spec ->
-                ensureActive()
-                val destination = modelFile(spec)
-                if (isVerifiedFile(destination, spec)) {
+            try {
+                models.forEachIndexed { index, spec ->
+                    ensureActive()
+                    val destination = modelFile(spec)
+                    if (isVerifiedFile(destination, spec)) {
+                        completedBytes += spec.sizeBytes
+                        onProgress(
+                            OcrDownloadProgress(
+                                modelIndex = index,
+                                modelCount = models.size,
+                                currentModelId = spec.id,
+                                bytesDone = completedBytes.coerceAtMost(totalBytes),
+                                bytesTotal = totalBytes,
+                            ),
+                        )
+                        return@forEachIndexed
+                    }
+                    if (destination.exists()) {
+                        destination.delete()
+                    }
+
+                    val partial = DictionaryDownloader.partialFile(modelsDir, spec.url)
+                    val staged = File(modelsDir, "${spec.fileName}.staging")
+                    staged.delete()
+
+                    val baseDone = completedBytes
+                    try {
+                        downloader.download(
+                            url = spec.url,
+                            destination = staged,
+                            purpose = NetworkPurpose.OCR_MODELS,
+                            partial = partial,
+                            onProgress = { bytesDone, _ ->
+                                val overallDone = (baseDone + bytesDone.coerceAtMost(spec.sizeBytes))
+                                    .coerceAtMost(totalBytes)
+                                onProgress(
+                                    OcrDownloadProgress(
+                                        modelIndex = index,
+                                        modelCount = models.size,
+                                        currentModelId = spec.id,
+                                        bytesDone = overallDone,
+                                        bytesTotal = totalBytes,
+                                    ),
+                                )
+                            },
+                        )
+                        ensureActive()
+                        verifyOrThrow(staged, spec)
+                        moveAtomically(staged, destination)
+                    } catch (e: Throwable) {
+                        if (staged.exists()) {
+                            staged.delete()
+                        }
+                        if (e is OcrModelVerificationException) {
+                            DictionaryDownloader.discardPartial(partial)
+                        }
+                        throw e
+                    }
+
                     completedBytes += spec.sizeBytes
                     onProgress(
                         OcrDownloadProgress(
@@ -82,63 +142,10 @@ class OcrModelStore(
                             bytesTotal = totalBytes,
                         ),
                     )
-                    return@forEachIndexed
                 }
-                if (destination.exists()) {
-                    destination.delete()
-                }
-
-                val partial = DictionaryDownloader.partialFile(modelsDir, spec.url)
-                val staged = File(modelsDir, "${spec.fileName}.staging")
-                staged.delete()
-
-                val baseDone = completedBytes
-                try {
-                    downloader.download(
-                        url = spec.url,
-                        destination = staged,
-                        purpose = NetworkPurpose.OCR_MODELS,
-                        partial = partial,
-                        onProgress = { bytesDone, _ ->
-                            val overallDone = (baseDone + bytesDone.coerceAtMost(spec.sizeBytes))
-                                .coerceAtMost(totalBytes)
-                            onProgress(
-                                OcrDownloadProgress(
-                                    modelIndex = index,
-                                    modelCount = models.size,
-                                    currentModelId = spec.id,
-                                    bytesDone = overallDone,
-                                    bytesTotal = totalBytes,
-                                ),
-                            )
-                        },
-                    )
-                    ensureActive()
-                    verifyOrThrow(staged, spec)
-                    moveAtomically(staged, destination)
-                } catch (e: Throwable) {
-                    if (staged.exists()) {
-                        staged.delete()
-                    }
-                    if (e is OcrModelVerificationException) {
-                        DictionaryDownloader.discardPartial(partial)
-                    }
-                    throw e
-                }
-
-                completedBytes += spec.sizeBytes
-                onProgress(
-                    OcrDownloadProgress(
-                        modelIndex = index,
-                        modelCount = models.size,
-                        currentModelId = spec.id,
-                        bytesDone = completedBytes.coerceAtMost(totalBytes),
-                        bytesTotal = totalBytes,
-                    ),
-                )
+            } finally {
+                _isInstalled.value = checkInstalledInternal()
             }
-        } finally {
-            _isInstalled.value = checkInstalledInternal()
         }
     }
 

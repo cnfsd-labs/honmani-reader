@@ -167,4 +167,49 @@ class OcrCheckpointTest {
         assertEquals(1, PdfOcrPipeline.estimateMinutes(20))
         assertEquals(7, PdfOcrPipeline.estimateMinutes(200))
     }
+
+    @Test
+    fun textBeforeTheFirstHeadingStaysAndATwoLineHeadingIsNotRepeated() = runBlocking {
+        val workDir = folder.newFolder("ocrHeading")
+        val store = OcrModelStore(folder.newFolder("modelsHeading"))
+        store.modelsDir.mkdirs()
+        for (spec in OcrModelCatalog.models) {
+            java.io.RandomAccessFile(store.modelFile(spec), "rw").use { it.setLength(spec.sizeBytes) }
+        }
+        // Vertical lines, from right to left.
+        fun line(text: String, column: Int, kind: NdlLayoutClass = NdlLayoutClass.LINE_MAIN) =
+            OcrLine(text, kind.classIndex, 900 - column * 50, 100, 930 - column * 50, 800)
+        val page = OcrPageResult(
+            pageIndex = 0,
+            pageWidth = 1000,
+            pageHeight = 1000,
+            lines = listOf(
+                line("昔の話をしよう。", 0),
+                line("第一章", 2, NdlLayoutClass.LINE_TITLE),
+                line("始まりの朝", 3, NdlLayoutClass.LINE_TITLE),
+                line("翌朝、駅へ向かった。", 5),
+            ),
+        )
+        OcrCheckpointStore.save(workDir, OcrJobCheckpoint(sourceHash = "hash-heading", title = "本", pageCount = 1, completedPages = mapOf(0 to page)))
+        val pipeline = PdfOcrPipeline(
+            modelStore = store,
+            openSession = { _, _ -> error("Every page is done") },
+            openPdf = {
+                object : PdfPageSource {
+                    override val metadata = PdfMetadata(pageCount = 1, title = null, author = null, outline = emptyList())
+                    override fun renderPage(pageIndex: Int, dpi: Int, maxDimension: Int): RgbImage = error("Every page is done")
+                    override fun close() {}
+                }
+            },
+        )
+        val epub = pipeline.processPdf(folder.newFile("heading.pdf"), workDir, File(folder.root, "heading.epub"), "本", sourceHash = "hash-heading")
+
+        val texts = java.util.zip.ZipFile(epub).use { zip ->
+            zip.entries().toList().filter { it.name.endsWith(".xhtml") }.map { zip.getInputStream(it).readBytes().decodeToString() }
+        }
+        assertEquals(1, texts.count { "昔の話をしよう。" in it })
+        val chapter = texts.single { "翌朝" in it }.substringAfter("<body")
+        assertEquals(1, chapter.split("始まりの朝").size - 1)
+        assertEquals(1, chapter.split("第一章").size - 1)
+    }
 }

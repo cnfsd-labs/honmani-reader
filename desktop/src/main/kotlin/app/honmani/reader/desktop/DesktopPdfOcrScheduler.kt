@@ -144,7 +144,8 @@ class DesktopPdfOcrScheduler(
                     cancelled = true,
                 )
                 throw e
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
+                // Errors too: a missing native library or too little memory must not leave the job "running".
                 HonmaniLog.w(TAG, "Desktop PDF OCR failed for ${next.title}", e)
                 _state.value = PdfOcrJobState.Failed(
                     jobId = next.jobId,

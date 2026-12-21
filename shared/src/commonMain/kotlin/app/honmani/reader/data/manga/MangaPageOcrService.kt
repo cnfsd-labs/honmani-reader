@@ -122,7 +122,8 @@ class CoroutineMangaOcrScheduler(
                 } catch (e: CancellationException) {
                     report { it.copy(status = MangaOcrJobStatus.CANCELLED) }
                     throw e
-                } catch (e: Exception) {
+                } catch (e: Throwable) {
+                    // Errors too: a missing native library or too little memory must not leave it "running".
                     HonmaniLog.w(TAG, "Batch manga OCR failed for $seriesId/$chapterKey", e)
                     report { it.copy(
                         status = MangaOcrJobStatus.FAILED,

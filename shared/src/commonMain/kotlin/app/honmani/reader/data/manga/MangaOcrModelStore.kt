@@ -12,6 +12,8 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** Aggregate progress reported while downloading manga OCR model weights. */
@@ -72,6 +74,8 @@ class MangaOcrModelStore(
         if (file.isFile) file.length() else 0L
     }
 
+    private val downloading = Mutex()
+
     /**
      * Downloads any missing or corrupt model files, resuming interrupted `.part` transfers when
      * supported by the server. Verifies exact size and SHA-256 before moving each model into place.
@@ -79,92 +83,95 @@ class MangaOcrModelStore(
     suspend fun downloadAll(
         onProgress: suspend (MangaOcrDownloadProgress) -> Unit = {},
     ) = withContext(Dispatchers.IO) {
-        modelsDir.mkdirs()
-        DictionaryDownloader.sweepStalePartials(modelsDir)
-        val totalBytes = specs.sumOf { it.sizeBytes }
-        var completedBytes = 0L
+        // Settings and a waiting conversion may both ask: the second finds the files in place.
+        downloading.withLock {
+            modelsDir.mkdirs()
+            DictionaryDownloader.sweepStalePartials(modelsDir)
+            val totalBytes = specs.sumOf { it.sizeBytes }
+            var completedBytes = 0L
 
-        try {
-            for ((index, spec) in specs.withIndex()) {
-                ensureActive()
-                val target = modelFile(spec)
-                if (target.isFile && target.length() == spec.sizeBytes &&
-                    sha256Of(target).equals(spec.sha256, ignoreCase = true)
-                ) {
-                    completedBytes += spec.sizeBytes
-                    onProgress(
-                        MangaOcrDownloadProgress(
-                            spec = spec,
-                            fileIndex = index,
-                            fileCount = specs.size,
-                            fileBytesDone = spec.sizeBytes,
-                            fileBytesTotal = spec.sizeBytes,
-                            totalBytesDone = completedBytes,
-                            totalBytes = totalBytes,
-                        ),
-                    )
-                    continue
-                }
-
-                val partial = DictionaryDownloader.partialFile(modelsDir, spec.url)
-                val staging = File(modelsDir, "${spec.fileName}.staging")
-                if (staging.exists()) staging.delete()
-
-                try {
-                    val baseDone = completedBytes
-                    downloader.download(
-                        url = spec.url,
-                        destination = staging,
-                        purpose = NetworkPurpose.MANGA_OCR_MODELS,
-                        partial = partial,
-                        onProgress = { done, total ->
-                            val effectiveTotal = if (total > 0) total else spec.sizeBytes
-                            onProgress(
-                                MangaOcrDownloadProgress(
-                                    spec = spec,
-                                    fileIndex = index,
-                                    fileCount = specs.size,
-                                    fileBytesDone = done,
-                                    fileBytesTotal = effectiveTotal,
-                                    totalBytesDone = (baseDone + done).coerceAtMost(totalBytes),
-                                    totalBytes = totalBytes,
-                                ),
-                            )
-                        },
-                    )
-
-                    val actualSize = staging.length()
-                    if (actualSize != spec.sizeBytes) {
-                        DictionaryDownloader.discardPartial(partial)
-                        throw DownloadException(
-                            "Downloaded ${spec.fileName} has unexpected size ($actualSize vs ${spec.sizeBytes} bytes)",
+            try {
+                for ((index, spec) in specs.withIndex()) {
+                    ensureActive()
+                    val target = modelFile(spec)
+                    if (target.isFile && target.length() == spec.sizeBytes &&
+                        sha256Of(target).equals(spec.sha256, ignoreCase = true)
+                    ) {
+                        completedBytes += spec.sizeBytes
+                        onProgress(
+                            MangaOcrDownloadProgress(
+                                spec = spec,
+                                fileIndex = index,
+                                fileCount = specs.size,
+                                fileBytesDone = spec.sizeBytes,
+                                fileBytesTotal = spec.sizeBytes,
+                                totalBytesDone = completedBytes,
+                                totalBytes = totalBytes,
+                            ),
                         )
-                    }
-                    val actualHash = sha256Of(staging)
-                    if (!actualHash.equals(spec.sha256, ignoreCase = true)) {
-                        DictionaryDownloader.discardPartial(partial)
-                        throw DownloadException("Checksum mismatch for ${spec.fileName}")
+                        continue
                     }
 
-                    moveIntoPlace(staging, target)
-                    completedBytes += spec.sizeBytes
-                    onProgress(
-                        MangaOcrDownloadProgress(
-                            spec = spec,
-                            fileIndex = index,
-                            fileCount = specs.size,
-                            fileBytesDone = spec.sizeBytes,
-                            fileBytesTotal = spec.sizeBytes,
-                            totalBytesDone = completedBytes,
-                            totalBytes = totalBytes,
-                        ),
-                    )
-                } finally {
+                    val partial = DictionaryDownloader.partialFile(modelsDir, spec.url)
+                    val staging = File(modelsDir, "${spec.fileName}.staging")
                     if (staging.exists()) staging.delete()
+
+                    try {
+                        val baseDone = completedBytes
+                        downloader.download(
+                            url = spec.url,
+                            destination = staging,
+                            purpose = NetworkPurpose.MANGA_OCR_MODELS,
+                            partial = partial,
+                            onProgress = { done, total ->
+                                val effectiveTotal = if (total > 0) total else spec.sizeBytes
+                                onProgress(
+                                    MangaOcrDownloadProgress(
+                                        spec = spec,
+                                        fileIndex = index,
+                                        fileCount = specs.size,
+                                        fileBytesDone = done,
+                                        fileBytesTotal = effectiveTotal,
+                                        totalBytesDone = (baseDone + done).coerceAtMost(totalBytes),
+                                        totalBytes = totalBytes,
+                                    ),
+                                )
+                            },
+                        )
+
+                        val actualSize = staging.length()
+                        if (actualSize != spec.sizeBytes) {
+                            DictionaryDownloader.discardPartial(partial)
+                            throw DownloadException(
+                                "Downloaded ${spec.fileName} has unexpected size ($actualSize vs ${spec.sizeBytes} bytes)",
+                            )
+                        }
+                        val actualHash = sha256Of(staging)
+                        if (!actualHash.equals(spec.sha256, ignoreCase = true)) {
+                            DictionaryDownloader.discardPartial(partial)
+                            throw DownloadException("Checksum mismatch for ${spec.fileName}")
+                        }
+
+                        moveIntoPlace(staging, target)
+                        completedBytes += spec.sizeBytes
+                        onProgress(
+                            MangaOcrDownloadProgress(
+                                spec = spec,
+                                fileIndex = index,
+                                fileCount = specs.size,
+                                fileBytesDone = spec.sizeBytes,
+                                fileBytesTotal = spec.sizeBytes,
+                                totalBytesDone = completedBytes,
+                                totalBytes = totalBytes,
+                            ),
+                        )
+                    } finally {
+                        if (staging.exists()) staging.delete()
+                    }
                 }
+            } finally {
+                _isInstalled.value = checkInstalledInternal()
             }
-        } finally {
-            _isInstalled.value = checkInstalledInternal()
         }
     }
 

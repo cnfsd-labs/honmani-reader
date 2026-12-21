@@ -209,7 +209,9 @@ object ChapterDetector {
 
         val pageCount = pages.size
         val chapters = ArrayList<DetectedChapter>(hits.size + 1)
-        if (hits.first().pageIndex > 0) {
+        // Also when the first page starts with text and its heading comes later: a chapter of no whole
+        // page, which only gets the lines before that heading.
+        if (hits.first().pageIndex > 0 || hits.first().lineIndex > 0) {
             chapters.add(
                 DetectedChapter(
                     title = bookTitle?.takeIf { it.isNotBlank() } ?: "はじめに",

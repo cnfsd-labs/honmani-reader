@@ -315,7 +315,8 @@ object OcrPostProcessor {
         }
 
         val paragraphBuffer = ArrayList<OcrInline>()
-        var skippedHeading = false
+        // The heading's lines still to come: "第一章" and "始まりの朝" make one heading.
+        var headingLeft = chapterHeading?.trim().orEmpty().takeIf { skipFirstHeadingText }.orEmpty()
 
         fun flushParagraph() {
             if (paragraphBuffer.isEmpty()) return
@@ -351,10 +352,8 @@ object OcrPostProcessor {
                         val trimmed = processed.plainText.trim()
                         if (trimmed.isEmpty()) continue
 
-                        if (skipFirstHeadingText && !skippedHeading && chapterHeading != null &&
-                            trimmed == chapterHeading.trim()
-                        ) {
-                            skippedHeading = true
+                        if (headingLeft.isNotEmpty() && (trimmed == headingLeft || headingLeft.startsWith("$trimmed "))) {
+                            headingLeft = headingLeft.removePrefix(trimmed).trimStart()
                             prevLine = null
                             continue
                         }
