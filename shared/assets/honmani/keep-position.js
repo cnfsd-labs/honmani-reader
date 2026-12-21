@@ -95,29 +95,40 @@
     }, REMEMBER_MS);
   }
 
-  /** The element that scrolls the book in continuous mode. */
-  function scrollerOf(element) {
+  /** The element that scrolls the book in continuous mode, preferring the reading axis. */
+  function scrollerOf(element, vertical) {
+    let fallback = null;
     for (let current = element; current; current = current.parentElement) {
       const style = getComputedStyle(current);
       const scrollsY = /auto|scroll/.test(style.overflowY) && current.scrollHeight > current.clientHeight;
       const scrollsX = /auto|scroll/.test(style.overflowX) && current.scrollWidth > current.clientWidth;
-      if (scrollsX || scrollsY) return current;
+      if (vertical ? scrollsX : scrollsY) return current;
+      if (!fallback && (scrollsX || scrollsY)) fallback = current;
     }
-    return document.scrollingElement;
+    return fallback || document.scrollingElement || document.documentElement;
   }
 
   /** Continuous mode: scrolls so that the anchor starts the screen (top, or right in vertical text). */
   function scrollToAnchor() {
+    if (!anchor || !anchor.node.isConnected || anchor.offset >= anchor.node.data.length) return;
+    const root = document.querySelector(BOOK_ROOT_SELECTOR);
+    if (!root) return;
     const range = document.createRange();
     range.setStart(anchor.node, anchor.offset);
     range.setEnd(anchor.node, anchor.offset + 1);
     const rect = Array.from(range.getClientRects()).find((r) => r.width > 0 && r.height > 0);
     if (!rect) return;
-    const root = document.querySelector(BOOK_ROOT_SELECTOR);
     const vertical = getComputedStyle(root).writingMode.startsWith('vertical');
-    const scroller = scrollerOf(root);
-    if (vertical) scroller.scrollBy({ left: rect.right - innerWidth, behavior: 'instant' });
-    else scroller.scrollBy({ top: rect.top, behavior: 'instant' });
+    const scroller = scrollerOf(root, vertical);
+    if (!scroller) return;
+    const docScroller = document.scrollingElement || document.documentElement;
+    if (vertical) {
+      const viewRight = scroller === docScroller ? innerWidth : scroller.getBoundingClientRect().right;
+      scroller.scrollBy({ left: rect.right - viewRight, behavior: 'instant' });
+    } else {
+      const viewTop = scroller === docScroller ? 0 : scroller.getBoundingClientRect().top;
+      scroller.scrollBy({ top: rect.top - viewTop, behavior: 'instant' });
+    }
   }
 
   async function restore() {

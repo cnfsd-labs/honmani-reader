@@ -728,8 +728,11 @@
   const WORD_WINDOW = 40;
   let noSelectElement = null;
   let hold = null;
+  let mouseDrag = null;
   /** Where and when the last long press ended, so the click that follows is kept from ttu once. */
   let lastLongPress = null;
+  /** Where and when the last mouse drag selection ended, so the click that follows is suppressed once. */
+  let lastMouseDrag = null;
   let wordSegmenter;
 
   /** Keeps the book text unselectable while selection lookups are on. */
@@ -862,7 +865,7 @@
    * selection switches from the initial word to character-by-character from the anchor character,
    * so the reader can shrink inside a segmented word or pick a single kanji as well as extend.
    */
-  function extendHold(current, x, y) {
+  function extendHold(current, x, y, notify = true) {
     const element = document.elementFromPoint(x, y);
     const hit = (element && rubyBaseOf(element)) || charAt(x, y);
     if (!hit || !current.root.contains(hit.node)) return;
@@ -892,8 +895,83 @@
       prev[3] !== range.endOffset
     ) {
       current.endpoints = [range.startContainer, range.startOffset, range.endContainer, range.endOffset];
-      post({ type: 'reader.longPressExtend' });
+      if (notify) post({ type: 'reader.longPressExtend' });
     }
+  }
+
+  function cancelMouseDrag() {
+    const drag = mouseDrag;
+    mouseDrag = null;
+    if (drag && drag.active && drag.range) clearHighlight();
+  }
+
+  function startMouseDrag(event) {
+    cancelMouseDrag();
+    lastMouseDrag = null;
+    if (!event.isPrimary || event.pointerType !== 'mouse' || event.button !== 0) return;
+    syncNoSelect();
+    const target = event.target;
+    if (!selectionLookupOn() || !(target instanceof Element)) return;
+    const root = target.closest(BOOK_ROOT_SELECTOR);
+    if (!root || target.closest(INTERACTIVE_SELECTOR) || pictureAtPoint(event.clientX, event.clientY, target)) return;
+    const startHit = rubyBaseOf(target) || charAt(event.clientX, event.clientY);
+    if (!startHit || !root.contains(startHit.node)) return;
+    mouseDrag = {
+      x: event.clientX,
+      y: event.clientY,
+      time: event.timeStamp,
+      target,
+      root,
+      startHit,
+      word: null,
+      anchor: null,
+      range: null,
+      dragged: false,
+      active: false,
+      endpoints: null,
+    };
+  }
+
+  function moveMouseDrag(event) {
+    const drag = mouseDrag;
+    if (!drag || !event.isPrimary || event.pointerType !== 'mouse') return;
+    if (event.buttons === 0) {
+      cancelMouseDrag();
+      return;
+    }
+    if (!drag.active) {
+      if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) <= TAP_SLOP) return;
+      const found = wordAndAnchorAt(drag.x, drag.y, drag.target, drag.root);
+      const anchor = found ? found.anchor : charRangeOf(drag.startHit);
+      const range = found ? found.word : anchor;
+      const ranges = range ? textRanges(range, drag.root) : [];
+      if (!anchor || ranges.length === 0) {
+        cancelMouseDrag();
+        return;
+      }
+      drag.active = true;
+      drag.word = found ? found.word : null;
+      drag.anchor = anchor;
+      drag.range = range;
+      drag.dragged = !found;
+      drag.endpoints = [range.startContainer, range.startOffset, range.endContainer, range.endOffset];
+      const selection = window.getSelection();
+      if (selection) selection.removeAllRanges();
+      clearHighlight();
+      showMark(ranges, null);
+    }
+    extendHold(drag, event.clientX, event.clientY, false);
+  }
+
+  function endMouseDrag(event) {
+    const drag = mouseDrag;
+    mouseDrag = null;
+    if (!drag || !drag.active || !drag.range) return false;
+    lastMouseDrag = { x: event.clientX, y: event.clientY, time: event.timeStamp };
+    const selection = window.getSelection();
+    if (selection) selection.removeAllRanges();
+    if (!lookupRange(drag.range, drag.root)) clearHighlight();
+    return true;
   }
 
   /**
@@ -1078,6 +1156,18 @@
   window.addEventListener(
     'click',
     (event) => {
+      // The click that follows a mouse drag selection is suppressed once.
+      const drag = lastMouseDrag;
+      lastMouseDrag = null;
+      if (
+        drag &&
+        event.timeStamp - drag.time < CLICK_AFTER_TAP &&
+        Math.hypot(event.clientX - drag.x, event.clientY - drag.y) <= LONG_PRESS_SLOP
+      ) {
+        event.stopImmediatePropagation();
+        event.preventDefault();
+        return;
+      }
       // The click that follows a long press is kept from ttu (it would reveal furigana, say).
       const press = lastLongPress;
       lastLongPress = null;
@@ -1114,15 +1204,25 @@
     'pointerdown',
     (event) => {
       tapStart = event.isPrimary ? { x: event.clientX, y: event.clientY, time: event.timeStamp } : null;
-      if (event.isPrimary) startHold(event);
-      else cancelHold();
+      if (event.isPrimary) {
+        startHold(event);
+        startMouseDrag(event);
+      } else {
+        cancelHold();
+        cancelMouseDrag();
+      }
     },
     true,
   );
   window.addEventListener(
     'pointermove',
     (event) => {
-      if (!hold || !event.isPrimary) return;
+      if (!event.isPrimary) return;
+      if (mouseDrag && event.pointerType === 'mouse') {
+        moveMouseDrag(event);
+        return;
+      }
+      if (!hold) return;
       if (hold.range) extendHold(hold, event.clientX, event.clientY);
       else if (Math.hypot(event.clientX - hold.x, event.clientY - hold.y) > LONG_PRESS_SLOP) cancelHold();
     },
@@ -1201,6 +1301,7 @@
       tapStart = null;
       lastUp = event.timeStamp;
       if (!start || !event.isPrimary) return;
+      if (endMouseDrag(event)) return;
       if (endHold(event)) return;
       const moved = Math.hypot(event.clientX - start.x, event.clientY - start.y);
       if (moved > TAP_SLOP || event.timeStamp - start.time > TAP_TIME) return;
@@ -1211,6 +1312,7 @@
   );
   window.addEventListener('pointercancel', (event) => {
     tapStart = null;
+    cancelMouseDrag();
     endHold(event);
   }, true);
 
@@ -1224,6 +1326,103 @@
   window.addEventListener('scroll', redrawOverlay, true);
   window.addEventListener('resize', redrawOverlay);
 
+  function capSentence(text, maxLength = MAX_SENTENCE_LENGTH) {
+    if (text.length <= maxLength) return text;
+    let end = maxLength;
+    if (/[\uD800-\uDBFF]/.test(text[end - 1])) end--;
+    return text.slice(0, end);
+  }
+
+  function splitSentences(text) {
+    const spans = [];
+    for (let pos = 0; pos < text.length; ) {
+      const { end } = sentenceBounds(text, pos);
+      const next = end > pos ? end : pos + 1;
+      const slice = text.slice(pos, next).replaceAll(GAIJI, '\u3013').trim();
+      if (slice) spans.push(capSentence(slice));
+      pos = next;
+    }
+    return spans;
+  }
+
+  function lastDescendant(node) {
+    let current = node;
+    while (current.lastChild) current = current.lastChild;
+    return current;
+  }
+
+  function blockSentencesBefore(block, root, needed) {
+    if (!root || block === root || needed <= 0) return [];
+    const collected = [];
+    const visited = new Set([block]);
+    const walker = textWalker(root);
+    walker.currentNode = block;
+    while (collected.length < needed) {
+      const node = walker.previousNode();
+      if (!node) break;
+      const candidate = blockAncestor(node, root);
+      if (visited.has(candidate) || candidate.contains(block) || block.contains(candidate)) continue;
+      visited.add(candidate);
+      const { text } = blockText(candidate, null, 0);
+      const parts = splitSentences(text);
+      if (parts.length > 0) collected.unshift(...parts);
+    }
+    return collected.slice(-needed);
+  }
+
+  function blockSentencesAfter(block, root, needed) {
+    if (!root || block === root || needed <= 0) return [];
+    const collected = [];
+    const visited = new Set([block]);
+    const walker = textWalker(root);
+    walker.currentNode = lastDescendant(block);
+    while (collected.length < needed) {
+      const node = walker.nextNode();
+      if (!node) break;
+      const candidate = blockAncestor(node, root);
+      if (visited.has(candidate) || candidate.contains(block) || block.contains(candidate)) continue;
+      visited.add(candidate);
+      const { text } = blockText(candidate, null, 0);
+      const parts = splitSentences(text);
+      if (parts.length > 0) collected.push(...parts);
+    }
+    return collected.slice(0, needed);
+  }
+
+  /**
+   * Sentences around the last looked-up tap for on-demand AI context, skipping furigana and
+   * walking sibling blocks in `.book-content` when the current block holds fewer than requested.
+   * Returns null when there is no connected last tap.
+   */
+  function getContext(maxBefore = 3, maxAfter = 3) {
+    if (!lastTap || !lastTap.node || !lastTap.node.isConnected || !lastTap.block || !lastTap.block.isConnected) return null;
+    const beforeLimit = Number.isFinite(maxBefore) ? Math.max(0, Math.min(20, Math.floor(maxBefore))) : 3;
+    const afterLimit = Number.isFinite(maxAfter) ? Math.max(0, Math.min(20, Math.floor(maxAfter))) : 3;
+    const { text, position } = blockText(lastTap.block, lastTap.node, lastTap.index);
+    if (position < 0) return null;
+
+    let start = position;
+    while (start < text.length && OPENING_BRACKETS.includes(text[start])) start++;
+    const safePos = Math.min(start, Math.max(0, text.length - 1));
+    const bounds = sentenceBounds(text, safePos);
+    const sentence = sentenceAround(text, safePos).sentence.replaceAll(GAIJI, '\u3013');
+    const root = lastTap.block.closest(BOOK_ROOT_SELECTOR);
+
+    let before = beforeLimit > 0 ? splitSentences(text.slice(0, bounds.start)) : [];
+    if (before.length < beforeLimit) {
+      before = [...blockSentencesBefore(lastTap.block, root, beforeLimit - before.length), ...before];
+    }
+    before = beforeLimit === 0 ? [] : before.slice(-beforeLimit);
+
+    let after = afterLimit > 0 ? splitSentences(text.slice(bounds.end)) : [];
+    if (after.length < afterLimit) {
+      after = [...after, ...blockSentencesAfter(lastTap.block, root, afterLimit - after.length)];
+    }
+    after = after.slice(0, afterLimit);
+
+    return { before, sentence, after };
+  }
+
   /**
    * Where lookup number `tap` started ({ node, offset }, a text node of the book), while it is the
    * latest tap and its text is still in the page; else null. Read aloud starts there on request.
@@ -1232,4 +1431,5 @@
     if (!lastTap || tap !== tapNumber || !lastTap.node.isConnected || lastTap.node.nodeType !== Node.TEXT_NODE) return null;
     return { node: lastTap.node, offset: lastTap.index };
   };
+  window.honmaniTapBridge = Object.freeze({ getContext });
 })();

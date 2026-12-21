@@ -83,6 +83,8 @@ data class BackupFile(
     val folderTimes: Map<String, Long> = emptyMap(),
     /** Sync files only: the few settings that follow the reader across phones (see [SyncSettings]). */
     val syncSettings: Map<String, BackupSyncSetting> = emptyMap(),
+    /** Manga series and chapter reading progress (metadata only; no images, OCR cache, or local URIs). */
+    val mangaProgress: List<BackupMangaSeries> = emptyList(),
 ) {
     companion object {
         const val FORMAT = "honmani-backup"
@@ -292,6 +294,34 @@ data class BackupCatalog(
     val url: String,
     val username: String? = null,
     val autoImport: Boolean = true,
+)
+
+/** Reading progress for one manga series (metadata only; never images, OCR cache, or local URIs). */
+@Serializable
+data class BackupMangaSeries(
+    val seriesId: String,
+    val title: String,
+    val altTitles: List<String> = emptyList(),
+    val sourceName: String? = null,
+    val highestChapterRead: Float? = null,
+    val readingMode: String? = null,
+    val lastReadMs: Long = 0,
+    val updatedMs: Long = 0,
+    val chapters: List<BackupMangaChapter> = emptyList(),
+)
+
+/** Reading progress for one manga chapter keyed by canonical chapter key. */
+@Serializable
+data class BackupMangaChapter(
+    val canonicalKey: String,
+    val title: String,
+    val chapterNumber: Float? = null,
+    val volume: String? = null,
+    val status: String,
+    val lastPage: Int = 0,
+    val pageCount: Int = 0,
+    val lastReadMs: Long = 0,
+    val updatedMs: Long = 0,
 )
 
 /** The file isn't a Honmani backup, or one from a newer Honmani. */

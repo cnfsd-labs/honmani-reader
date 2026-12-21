@@ -49,6 +49,8 @@ data class ReaderSettings(
     val lineHeight: Float = DEFAULT_LINE_HEIGHT,
     val vertical: Boolean = true,
     val paginated: Boolean = true,
+    /** Horizontal continuous scroll snaps cleanly by viewport step (`vertical-snap.js`); off by default. */
+    val verticalPageSnap: Boolean = false,
     val furigana: Boolean = true,
     /** ttu's character counter and percentage at the bottom of the page. */
     val showProgress: Boolean = true,
@@ -93,6 +95,7 @@ data class ReaderSettings(
         put(LINE_HEIGHT, String.format(Locale.ROOT, "%.2f", lineHeight).trimEnd('0').trimEnd('.'))
         put(WRITING_MODE, if (vertical) VERTICAL else HORIZONTAL)
         put(VIEW_MODE, if (paginated) PAGINATED else CONTINUOUS)
+        put(VERTICAL_SNAP, flag(verticalPageSnap))
         put(HIDE_FURIGANA, flag(!furigana))
         put(CHARACTER_COUNTER, flag(showProgress))
         put(PERCENTAGE, flag(showProgress))
@@ -126,6 +129,7 @@ data class ReaderSettings(
         private const val LINE_HEIGHT = "lineHeight"
         private const val WRITING_MODE = "writingMode"
         private const val VIEW_MODE = "viewMode"
+        private const val VERTICAL_SNAP = "honmaniVerticalSnap"
         private const val HIDE_FURIGANA = "hideFurigana"
         private const val CHARACTER_COUNTER = "showCharacterCounter"
         private const val PERCENTAGE = "showPercentage"
@@ -167,6 +171,7 @@ data class ReaderSettings(
                 lineHeight = values[LINE_HEIGHT]?.toFloatOrNull() ?: defaults.lineHeight,
                 vertical = values[WRITING_MODE]?.let { it != HORIZONTAL } ?: defaults.vertical,
                 paginated = values[VIEW_MODE]?.let { it != CONTINUOUS } ?: defaults.paginated,
+                verticalPageSnap = flag(VERTICAL_SNAP, defaults.verticalPageSnap),
                 furigana = !flag(HIDE_FURIGANA, !defaults.furigana),
                 showProgress = flag(CHARACTER_COUNTER, defaults.showProgress) || flag(PERCENTAGE, defaults.showProgress),
                 progressBar = flag(PROGRESS_BAR, defaults.progressBar),

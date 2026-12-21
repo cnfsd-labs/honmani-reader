@@ -1,0 +1,194 @@
+package app.honmani.reader.data.manga
+
+import app.honmani.reader.data.backup.BackupCodec
+import app.honmani.reader.data.backup.BackupFile
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class MangaLibraryStoreTest {
+    @get:Rule
+    val tempFolder = TemporaryFolder()
+
+    private fun sampleScan(
+        watchedFolderId: String,
+        seriesTitle: String,
+        chapters: List<ScannedMangaChapter>,
+    ): MangaLibraryScanResult {
+        val sid = MangaSeriesId.of(seriesTitle)
+        return MangaLibraryScanResult(
+            watchedFolderId = watchedFolderId,
+            series = listOf(
+                ScannedMangaSeries(
+                    seriesId = sid,
+                    title = seriesTitle,
+                    sourceName = "MangaDex",
+                    folderId = "MangaDex/$seriesTitle",
+                    chapters = chapters,
+                ),
+            ),
+            tachibkFiles = emptyList(),
+        )
+    }
+
+    @Test
+    fun vanishedChapterPreservesCompletedStatusPurgesOcrCacheAndReconnectsWithoutDuplicates() {
+        val dataDir = tempFolder.newFolder("data")
+        val noBackupDir = tempFolder.newFolder("nobackup")
+        var clock = 1_000L
+        val cache = MangaOcrCache(noBackupDir)
+        val store = MangaLibraryStore(dataDir, ocrCache = cache, now = { clock })
+
+        val wf = store.addWatchedFolder("/mihon/downloads", "Mihon")
+        val ch1 = ScannedMangaChapter(
+            canonicalChapterKey = "ch:1",
+            title = "Chapter 1",
+            chapterNumber = 1f,
+            volume = "1",
+            entryId = "ch1.cbz",
+            fileHandle = "/mihon/downloads/MangaDex/Yotsuba/Ch. 1.cbz",
+            isArchive = true,
+            pageCount = 24,
+        )
+        val ch2 = ScannedMangaChapter(
+            canonicalChapterKey = "ch:2",
+            title = "Chapter 2",
+            chapterNumber = 2f,
+            volume = "1",
+            entryId = "ch2.cbz",
+            fileHandle = "/mihon/downloads/MangaDex/Yotsuba/Ch. 2.cbz",
+            isArchive = true,
+            pageCount = 20,
+        )
+
+        store.applyScan(sampleScan(wf.id, "Yotsuba", listOf(ch1, ch2)))
+        val seriesId = MangaSeriesId.of("Yotsuba")
+
+        // User completes Chapter 1 and caches OCR on page 0.
+        clock = 2_000L
+        store.recordProgress(seriesId, "ch:1", pageIndex = 23, pageCount = 24, completed = true)
+        cache.put(
+            seriesId,
+            "ch:1",
+            MangaPageOcr(
+                pageIndex = 0,
+                imageWidth = 1000,
+                imageHeight = 1500,
+                bubbles = listOf(MangaBubble("b0", MangaBox(0.1f, 0.1f, 0.2f, 0.2f), "おはよう")),
+                source = MangaOcrSource.LOCAL_MANGA_OCR,
+            ),
+        )
+        assertTrue(cache.hasChapterCache(seriesId, "ch:1"))
+        assertEquals("ch:2", store.nextChapterToContinue(seriesId)?.canonicalChapterKey)
+
+        // Mihon auto-deletes Chapter 1 on disk -> rescan only sees Chapter 2.
+        clock = 3_000L
+        store.applyScan(sampleScan(wf.id, "Yotsuba", listOf(ch2)))
+
+        val chaptersAfterDelete = store.chaptersOf(seriesId)
+        assertEquals(2, chaptersAfterDelete.size)
+        val vanishedCh1 = chaptersAfterDelete.first { it.canonicalChapterKey == "ch:1" }
+        assertFalse(vanishedCh1.isDownloaded)
+        assertNull(vanishedCh1.fileHandle)
+        assertEquals(MangaReadStatus.COMPLETED, vanishedCh1.status)
+        assertEquals(23, vanishedCh1.lastPage)
+        assertEquals(2_000L, vanishedCh1.lastReadAt)
+        // OCR cache for vanished chapter was automatically purged.
+        assertFalse(cache.hasChapterCache(seriesId, "ch:1"))
+
+        // Summary reflects 1 read, 1 downloaded, 2 total known.
+        val summary = store.summary(seriesId)
+        assertEquals(1, summary.readCount)
+        assertEquals(1, summary.downloadedCount)
+        assertEquals(2, summary.totalKnown)
+
+        // Now Chapter 2 also vanishes -> series moves from active to Not on device.
+        clock = 4_000L
+        store.applyScan(MangaLibraryScanResult(wf.id, emptyList(), emptyList()))
+        assertTrue(store.activeSeries().isEmpty())
+        assertEquals(listOf(seriesId), store.notOnDeviceSeries().map { it.seriesId })
+
+        // Re-downloading Chapter 1 reconnects to the exact existing row with zero duplicates.
+        clock = 5_000L
+        store.applyScan(sampleScan(wf.id, "Yotsuba", listOf(ch1)))
+        val afterRedownload = store.chaptersOf(seriesId)
+        assertEquals(2, afterRedownload.size)
+        val reconnected = afterRedownload.first { it.canonicalChapterKey == "ch:1" }
+        assertTrue(reconnected.isDownloaded)
+        assertEquals(ch1.fileHandle, reconnected.fileHandle)
+        assertEquals(MangaReadStatus.COMPLETED, reconnected.status)
+        assertEquals(23, reconnected.lastPage)
+        assertEquals(listOf(seriesId), store.activeSeries().map { it.seriesId })
+        assertTrue(store.notOnDeviceSeries().isEmpty())
+    }
+
+    @Test
+    fun mangaStatsBookIdIsDeterministicStrictlyNegativeAndNeverMinValue() {
+        val id1 = mangaStatsBookId(MangaSeriesId.of("Yotsuba"))
+        val id2 = mangaStatsBookId(MangaSeriesId.of("Yotsuba"))
+        val id3 = mangaStatsBookId(MangaSeriesId.of("Frieren"))
+
+        assertEquals(id1, id2)
+        assertNotEquals(id1, id3)
+        assertTrue("Expected < -1L, got $id1", id1 < -1L)
+        assertTrue("Expected != Long.MIN_VALUE", id1 != Long.MIN_VALUE)
+        assertTrue("Expected < -1L, got $id3", id3 < -1L)
+    }
+
+    @Test
+    fun backupAndSyncMergeRoundTripsProgressWithoutClearingLocalDownloadState() {
+        val dirA = tempFolder.newFolder("deviceA")
+        val dirB = tempFolder.newFolder("deviceB")
+        val storeA = MangaLibraryStore(dirA, now = { 10_000L })
+        val storeB = MangaLibraryStore(dirB, now = { 5_000L })
+
+        val wfA = storeA.addWatchedFolder("/phoneA/mihon", "Mihon")
+        val wfB = storeB.addWatchedFolder("/phoneB/mihon", "Mihon")
+
+        val ch1A = ScannedMangaChapter("ch:1", "Ch 1", 1f, null, "1", "/phoneA/ch1.cbz", true, pageCount = 20)
+        val ch1B = ScannedMangaChapter("ch:1", "Ch 1", 1f, null, "1", "/phoneB/ch1.cbz", true, pageCount = 20)
+        val ch2A = ScannedMangaChapter("ch:2", "Ch 2", 2f, null, "2", "/phoneA/ch2.cbz", true, pageCount = 22)
+
+        storeA.applyScan(sampleScan(wfA.id, "Yotsuba", listOf(ch1A, ch2A)))
+        storeB.applyScan(sampleScan(wfB.id, "Yotsuba", listOf(ch1B)))
+
+        val sid = MangaSeriesId.of("Yotsuba")
+        storeA.recordProgress(sid, "ch:1", pageIndex = 19, pageCount = 20, completed = true)
+        storeA.recordProgress(sid, "ch:2", pageIndex = 8, pageCount = 22, completed = false)
+        storeA.setReadingMode(sid, MangaReadingMode.DOUBLE_SPREAD)
+
+        // Device B is only on page 4 of ch:1.
+        storeB.recordProgress(sid, "ch:1", pageIndex = 4, pageCount = 20, completed = false)
+
+        // Round-trip through BackupCodec ZIP/JSON!
+        val exported = BackupFile(exportedAt = 10_000L, mangaProgress = storeA.exportProgress())
+        val zipOut = ByteArrayOutputStream()
+        BackupCodec.write(exported, zipOut)
+        val decoded = BackupCodec.read(ByteArrayInputStream(zipOut.toByteArray()))
+
+        storeB.mergeProgress(decoded.mangaProgress)
+
+        val bCh1 = storeB.chaptersOf(sid).first { it.canonicalChapterKey == "ch:1" }
+        assertEquals(MangaReadStatus.COMPLETED, bCh1.status)
+        assertEquals(19, bCh1.lastPage)
+        // Local download state and fileHandle on Device B stay intact!
+        assertTrue(bCh1.isDownloaded)
+        assertEquals("/phoneB/ch1.cbz", bCh1.fileHandle)
+
+        // Chapter 2 from Device A arrives as not-on-device IN_PROGRESS.
+        val bCh2 = storeB.chaptersOf(sid).first { it.canonicalChapterKey == "ch:2" }
+        assertEquals(MangaReadStatus.IN_PROGRESS, bCh2.status)
+        assertEquals(8, bCh2.lastPage)
+        assertFalse(bCh2.isDownloaded)
+        assertNull(bCh2.fileHandle)
+
+        assertEquals(MangaReadingMode.DOUBLE_SPREAD, storeB.seriesById(sid)?.readingMode)
+    }
+}

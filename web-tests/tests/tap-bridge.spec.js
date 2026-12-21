@@ -1307,3 +1307,89 @@ test.describe('pictures (zoom viewer)', () => {
     expect((await messages(page)).map((m) => m.type)).toEqual(['lookup']);
   });
 });
+
+test.describe('desktop mouse drag-select and AI context', () => {
+  test('single mouse click emits a normal lookup without selection', async ({ page }) => {
+    await tapChar(page, '#h1', '本');
+
+    const lookups = (await messages(page)).filter((m) => m.type === 'lookup');
+    expect(lookups).toHaveLength(1);
+    expect(lookups[0].text).toContain('本を読');
+    expect(lookups[0]).not.toHaveProperty('selection');
+  });
+
+  test('mouse drag-select marks text, emits selection lookup with highlight, and suppresses trailing click', async ({ page }) => {
+    const HIGHLIGHTS = path.join(__dirname, '../../shared/assets/honmani/highlights.js');
+    // Override window.honmani before highlights.js runs so it can receive its sections map.
+    await page.addInitScript(() => {
+      const listeners = [];
+      window.__messages = [];
+      window.honmani = {
+        postMessage: (message) => window.__messages.push(JSON.parse(message)),
+        onmessage: null,
+        addEventListener: (type, fn) => {
+          if (type === 'message') listeners.push(fn);
+        },
+        __send: (message) => {
+          for (const fn of listeners) fn({ data: JSON.stringify(message) });
+        },
+      };
+    });
+    await page.addInitScript({ path: HIGHLIGHTS });
+    await page.route('http://localhost:9/b?id=1', (route) =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: `<!doctype html><html lang="ja"><head><meta charset="utf-8"><style>body{margin:0;font-size:24px;line-height:2;font-family:"IPAGothic",serif;}</style></head><body><div class="book-content"><div id="ttu-s1"><p id="p1">昨日は本を読みませんでした。</p></div></div></body></html>`,
+      }),
+    );
+    await page.goto('http://localhost:9/b?id=1');
+    await page.evaluate(() => {
+      window.honmani.__send({ type: 'highlights', bookId: 1, sections: [['ttu-s1', 0]], items: [] });
+    });
+
+    const start = await charCenter(page, '#p1', '昨');
+    const end = await charCenter(page, '#p1', '本');
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down({ button: 'left' });
+    await page.mouse.move(end.x, end.y, { steps: 6 });
+
+    expect(await page.evaluate(() => CSS.highlights.has('honmani-lookup'))).toBe(true);
+
+    await page.mouse.up({ button: 'left' });
+    await page.waitForTimeout(200);
+
+    const lookups = (await messages(page)).filter((m) => m.type === 'lookup');
+    expect(lookups).toHaveLength(1);
+    expect(lookups[0].selection).toBe(true);
+    expect(lookups[0].text).toContain('昨日は本');
+    expect(lookups[0].highlight).toBeTruthy();
+    expect(lookups[0].highlight.word).toMatchObject({ start: 0, text: expect.stringContaining('昨日は本') });
+  });
+
+  test('window.honmaniTapBridge.getContext returns null before tap and gathers sentences across blocks', async ({ page }) => {
+    expect(await page.evaluate(() => window.honmaniTapBridge.getContext(3, 3))).toBeNull();
+
+    await page.evaluate(() => {
+      const root = document.querySelector('#horizontal');
+      root.innerHTML =
+        '<p id="b0">第一の文。<ruby>第二<rt>だいに</rt></ruby>の文。</p>' +
+        '<p id="b1">第三の文。ここが<ruby>対象<rt>たいしょう</rt></ruby>の文。第四の文。</p>' +
+        '<p id="b2">第五の文。第六の文。</p>';
+    });
+    await tapChar(page, '#b1', '対');
+
+    const ctx = await page.evaluate(() => window.honmaniTapBridge.getContext(3, 3));
+    expect(ctx).toEqual({
+      before: ['第一の文。', '第二の文。', '第三の文。'],
+      sentence: 'ここが対象の文。',
+      after: ['第四の文。', '第五の文。', '第六の文。'],
+    });
+
+    const narrow = await page.evaluate(() => window.honmaniTapBridge.getContext(1, 0));
+    expect(narrow).toEqual({
+      before: ['第三の文。'],
+      sentence: 'ここが対象の文。',
+      after: [],
+    });
+  });
+});

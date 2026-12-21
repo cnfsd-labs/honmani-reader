@@ -72,7 +72,7 @@ class SyncMergeTest {
         val restored = RestoredBooks(dir.resolve("restored.json"))
         val restoring = Mutex()
         val backup = Backup(db, AndroidKeyValueStore(settings), milestones, stretches, progress, restored, { emptyMap() }, { id }, { clock }, restoring)
-        private val merger = SyncMerge(db, milestones, stretches, progress, restored, now = { clock }, restoring = restoring) { id }
+        private val merger = SyncMerge(db, milestones, stretches, progress, restored, now = { clock }, restoring = restoring, installationId = { id })
         private val syncSettings = SyncSettings(AndroidKeyValueStore(settings), AndroidKeyValueStore(device)) { clock }
         val address = "$folderName/${SyncFolder.fileName(id)}"
         var merges = 0

@@ -56,6 +56,7 @@
     'honmaniImmersive',
     'honmaniEInk',
     'honmaniBookGothic',
+    'honmaniVerticalSnap',
     'honmaniCustomCss',
   ];
   const USER_FONTS = 'userfonts';

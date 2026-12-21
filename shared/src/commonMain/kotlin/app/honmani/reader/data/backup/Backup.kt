@@ -12,6 +12,7 @@ import app.honmani.reader.data.library.FOLDER_NAME_MAX
 import app.honmani.reader.data.library.FolderEntity
 import app.honmani.reader.data.library.BookSource
 import app.honmani.reader.data.library.RemovedBookEntity
+import app.honmani.reader.data.manga.MangaLibraryStore
 import app.honmani.reader.data.opds.OpdsCatalogEntity
 import app.honmani.reader.data.review.ReadDayEntity
 import app.honmani.reader.data.review.ReviewCardEntity
@@ -112,6 +113,8 @@ class Backup(
     private val restoring: Mutex = Mutex(),
     /** This phone's model, named in backups so a restore offer can say which phone made one. */
     private val deviceName: () -> String? = { null },
+    /** Optional decoupled manga progress store; null keeps callers backward-compatible. */
+    private val mangaLibrary: MangaLibraryStore? = null,
 ) {
     private val dao = database.backupDao()
     private val wordDao = database.wordDao()
@@ -255,6 +258,7 @@ class Backup(
             deviceName = sync?.deviceName ?: deviceName(),
             tombstones = tables.tombstones.map { BackupTombstone(it.kind, it.key, it.deletedAt) },
             folderTimes = tables.folderTimes,
+            mangaProgress = mangaLibrary?.exportProgress().orEmpty(),
         )
     }
 
@@ -513,6 +517,9 @@ class Backup(
             step("position") { restored.setPosition(book.contentHash, position(book, savedAt[book.id] ?: backup.exportedAt)) }
         }
         step("word progress") { wordProgress.restore(progress) }
+        step("manga progress") {
+            if (backup.mangaProgress.isNotEmpty()) mangaLibrary?.mergeProgress(backup.mangaProgress)
+        }
         failure?.let { throw it }
         return RestoreSummary(
             booksInLibrary = booksInLibrary,

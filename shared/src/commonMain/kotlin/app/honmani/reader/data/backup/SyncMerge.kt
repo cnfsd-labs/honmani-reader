@@ -13,6 +13,7 @@ import app.honmani.reader.data.library.HighlightEntity
 import app.honmani.reader.data.library.PRONUNCIATION_READING_MAX
 import app.honmani.reader.data.library.PRONUNCIATION_TEXT_MAX
 import app.honmani.reader.data.library.PronunciationEntity
+import app.honmani.reader.data.manga.MangaLibraryStore
 import app.honmani.reader.data.merge.SyncKeys
 import app.honmani.reader.data.review.ReadDayEntity
 import app.honmani.reader.data.review.ReviewCardEntity
@@ -53,6 +54,8 @@ class SyncMerge(
     /** [Backup]'s restore lock: a merge waits for a running restore, as an export does. */
     private val restoring: Mutex = Mutex(),
     private val installationId: () -> String,
+    /** Optional decoupled manga progress store; null keeps callers backward-compatible. */
+    private val mangaLibrary: MangaLibraryStore? = null,
 ) {
     private val dao = database.backupDao()
     private val wordDao = database.wordDao()
@@ -123,6 +126,9 @@ class SyncMerge(
         milestones.restore(file.milestones.mapNotNull { (id, day) -> runCatching { id to LocalDate.parse(day) }.getOrNull() }.toMap())
         stretches.merge(file.stretches.mapValues { (_, steps) -> steps.toIntArray() })
         wordProgress.restore(progress)
+        if (file.mangaProgress.isNotEmpty()) {
+            mangaLibrary?.mergeProgress(file.mangaProgress, maxTimestampMs = SyncStamps.ceiling(now()))
+        }
     }
 
     /** Deletes what the file's markers delete, and keeps those markers; a newer row here rejects its marker. */

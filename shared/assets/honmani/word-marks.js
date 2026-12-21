@@ -295,6 +295,16 @@
     return style.overflowX !== 'visible' || style.overflowY !== 'visible';
   }
 
+  /** The element IntersectionObserver should watch against: `.book-content` if it clips, else its nearest scroll container. */
+  function observerRoot(content) {
+    if (clips(content)) return content;
+    for (let current = content.parentElement; current && current !== document.body && current !== document.documentElement; current = current.parentElement) {
+      const style = getComputedStyle(current);
+      if (/auto|scroll/.test(style.overflowX) || /auto|scroll/.test(style.overflowY)) return current;
+    }
+    return null;
+  }
+
   /**
    * Lets go of the paragraphs ttu took out of the book (in page mode it holds one chapter at a
    * time, in the same box), so that a reset doesn't observe every chapter read so far again.
@@ -692,9 +702,9 @@
           }
         }
       },
-      // In page mode the book box clips the rest of the chapter: the margin only reaches past
-      // the page when the box is the root.
-      { root: clips(content) ? content : null, rootMargin: AHEAD },
+      // In page mode the book box clips the rest of the chapter; in continuous mode an ancestor
+      // box may be the scroll container. Watching against that box keeps the ahead margin effective.
+      { root: observerRoot(content), rootMargin: AHEAD },
     );
     scan();
     // ttu fills the book in after the page shows (and again after some settings).
