@@ -14,6 +14,7 @@ import app.honmani.reader.data.manga.MangaOcrSource
 import app.honmani.reader.data.manga.MangaPageOcr
 import app.honmani.reader.data.manga.MangaReadStatus
 import app.honmani.reader.data.manga.MangaReadingMode
+import app.honmani.reader.data.manga.MangaSeriesSummary
 
 /** Logical directional arrow key used for desktop manga navigation. */
 enum class MangaArrowKey {
@@ -44,6 +45,10 @@ object MangaViewerState {
     /** True when the mode lays out pages vertically. */
     fun isVertical(mode: MangaReadingMode): Boolean =
         mode == MangaReadingMode.CONTINUOUS_VERTICAL || mode == MangaReadingMode.VERTICAL_SNAP
+
+    /** The button that opens [next]: nothing to continue in a series not begun yet. */
+    fun continueLabel(summary: MangaSeriesSummary, next: MangaChapter): String =
+        if (summary.readCount == 0 && next.status == MangaReadStatus.UNREAD) "Start reading" else "Continue"
 
     /** Human-readable label for a [MangaReadingMode]. */
     fun readingModeLabel(mode: MangaReadingMode): String = when (mode) {

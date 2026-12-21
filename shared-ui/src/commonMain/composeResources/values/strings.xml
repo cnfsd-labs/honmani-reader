@@ -88,7 +88,7 @@
     <string name="settings_count_lookup_time_details">Off: the timer pauses while the lookup panel is open.</string>
     <string name="examples_download_title">Download example sentences, %1$s?</string>
     <string name="examples_download_message">The Japanese sentences with English translations come from Tatoeba and are downloaded once from GitHub. You can delete them again here.</string>
-    <string name="examples_downloading">Downloading… %1$d%%</string>
+    <string name="examples_downloading">Downloading… %1$d%</string>
     <string name="examples_delete_title">Delete the example sentences?</string>
     <string name="examples_delete_message">The downloaded file (%1$s) is removed from this phone. You can download it again.</string>
     <string name="examples_keep">Keep file</string>
@@ -104,9 +104,9 @@
     <string name="lookup_book_count_search">Search the book for this word</string>
     <string name="lookup_examples_expanded">Expanded</string>
     <string name="lookup_examples_collapsed">Collapsed</string>
-    <string name="settings_lookup_text_size">Lookup text size: %1$d%%</string>
+    <string name="settings_lookup_text_size">Lookup text size: %1$d%</string>
     <string name="settings_lookup_text_size_label">Lookup text size</string>
-    <string name="settings_lookup_text_size_value">%1$d%%</string>
+    <string name="settings_lookup_text_size_value">%1$d%</string>
     <string name="settings_lookup_text_size_details">Scales the text in the lookup panel; 100% is the usual size</string>
     <string name="settings_show_pitch">Show pitch accent</string>
     <string name="settings_show_pitch_details">Pitch accent over the reading. Anki cards get it either way.</string>
@@ -172,7 +172,7 @@
     <string name="action_add_book">Add book</string>
     <string name="library_opening">Opening…</string>
     <string name="library_adding">Adding %1$s…</string>
-    <string name="library_progress">%1$d%%</string>
+    <string name="library_progress">%1$d%</string>
     <string name="library_already_added">“%1$s” is already in your library.</string>
     <string name="library_unsupported">%1$s is not a book Honmani can open. Add an EPUB or a TXT file.</string>
     <string name="library_unreadable">%1$s could not be read as a book.</string>
@@ -505,7 +505,7 @@
     </plurals>
     <string name="words_delete_many_text">They are removed with everything saved about them. You can undo this right after.</string>
     <string name="words_read_no_entry">Your dictionaries have no entry for this word.</string>
-    <string name="word_progress">%1$d%%</string>
+    <string name="word_progress">%1$d%</string>
     <plurals name="word_read_times">
         <item quantity="one">read %1$d time</item>
         <item quantity="other">read %1$d times</item>
@@ -685,19 +685,19 @@
     <string name="book_search_none">No passages match.</string>
     <string name="book_search_unavailable">This book can\'t be searched.</string>
     <string name="book_search_more">Showing the first %1$d matches. Type more to narrow it down.</string>
-    <string name="book_search_position">%1$d%%</string>
+    <string name="book_search_position">%1$d%</string>
     <plurals name="book_search_count">
         <item quantity="one">%1$d match</item>
         <item quantity="other">%1$d matches</item>
     </plurals>
     <string name="reader_menu_slider">Go to a place in the book</string>
-    <string name="reader_menu_slider_label">%1$d%% · %2$s / %3$s</string>
+    <string name="reader_menu_slider_label">%1$d% · %2$s / %3$s</string>
     <string name="reader_menu_add_bookmark">Add bookmark</string>
     <string name="reader_menu_remove_bookmark">Remove bookmark</string>
     <string name="reader_menu_bookmarks">Bookmarks</string>
     <string name="bookmark_rename_title">Rename bookmark</string>
     <string name="bookmark_name_label">Name</string>
-    <string name="bookmark_default_name">Bookmark at %1$d%%</string>
+    <string name="bookmark_default_name">Bookmark at %1$d%</string>
     <string name="bookmark_added">Bookmark added</string>
     <string name="bookmark_list_empty">No bookmarks yet. "Add bookmark" in the reader menu saves the place you are at.</string>
     <string name="bookmark_rename">Rename</string>
@@ -721,7 +721,7 @@
     <string name="highlight_delete">Delete highlight</string>
     <string name="highlight_share">Share highlight</string>
     <string name="highlight_share_all">Share all</string>
-    <string name="jump_back_message">Jumped to %1$d%%</string>
+    <string name="jump_back_message">Jumped to %1$d%</string>
     <string name="jump_back_action">Back to where you were</string>
     <string name="reader_menu_close_book">Close book</string>
     <string name="reader_menu_progress">Show progress</string>
@@ -1056,7 +1056,7 @@
     <string name="widget_description">Continue your book, see the cards due and today\'s reading goal.</string>
     <string name="widget_continue_reading">Continue reading</string>
     <string name="widget_no_book">Open a book in Honmani to continue it from here.</string>
-    <string name="widget_percent_read">%1$d%% read</string>
+    <string name="widget_percent_read">%1$d% read</string>
     <string name="widget_no_cards_due">Nothing to review</string>
     <plurals name="widget_cards_due">
         <item quantity="one">%1$d card to review</item>
@@ -1543,7 +1543,7 @@
     <string name="progress_reviews_time">Review time today</string>
     <string name="progress_reviews_time_note">An estimate from the pace of your answers</string>
     <string name="progress_retention">Retention</string>
-    <string name="progress_retention_value">%1$d%%</string>
+    <string name="progress_retention_value">%1$d%</string>
     <plurals name="progress_retention_note">
         <item quantity="one">%1$d repeat review in the last 30 days</item>
         <item quantity="other">%1$d repeat reviews in the last 30 days</item>
@@ -1640,8 +1640,8 @@
     <string name="stats_days_read">Days read</string>
     <string name="stats_days_of_week">%1$d of 7</string>
     <string name="stats_speed_recent">Speed, last 2 weeks</string>
-    <string name="stats_faster">▲ %1$d%% vs. %2$s</string>
-    <string name="stats_slower">▼ %1$d%% vs. %2$s</string>
+    <string name="stats_faster">▲ %1$d% vs. %2$s</string>
+    <string name="stats_slower">▼ %1$d% vs. %2$s</string>
     <string name="stats_same_speed">Same as %1$s</string>
     <string name="stats_vs_last_week">the 7 days before today</string>
     <string name="stats_vs_week_before">the 7 days before</string>
@@ -1689,13 +1689,13 @@
     <string name="book_select_multiple">Select multiple books</string>
     <string name="book_hidden">Hidden from the library</string>
     <string name="book_difficulty">Difficulty %1$d</string>
-    <string name="book_difficulty_detail">Counting a word\'s first few uses: %1$d%% of its words are beyond the 10,000 most common, kanji in %2$d%% of the words. %3$d characters per sentence; %4$s different words in %5$s.</string>
+    <string name="book_difficulty_detail">Counting a word\'s first few uses: %1$d% of its words are beyond the 10,000 most common, kanji in %2$d% of the words. %3$d characters per sentence; %4$s different words in %5$s.</string>
     <string name="book_difficulty_grading">Working out how hard this book is…</string>
     <string name="book_difficulty_no_dictionaries">The difficulty needs a dictionary and a frequency list, such as Jiten.</string>
     <string name="book_time_whole">About %1$s to read</string>
     <string name="book_time_left">About %1$s left</string>
     <string name="book_coverage_all">You know all its words, or are learning them.</string>
-    <string name="book_known_words">Known words %1$d%%</string>
+    <string name="book_known_words">Known words %1$d%</string>
     <plurals name="book_new_words">
         <item quantity="one">%1$s new word</item>
         <item quantity="other">%1$s new words</item>
@@ -1907,12 +1907,12 @@
     <string name="sync_done">Progress synced.</string>
     <string name="sync_still_failed">Progress still not synced. The reason is in the menu.</string>
     <string name="reader_menu_sync_failed">Progress sync failed: %1$s</string>
-    <string name="sync_continued">Continued at %1$d%% from %2$s</string>
-    <string name="sync_back_to">Back to %1$d%%</string>
+    <string name="sync_continued">Continued at %1$d% from %2$s</string>
+    <string name="sync_back_to">Back to %1$d%</string>
     <string name="sync_question_title">Where to continue?</string>
-    <string name="sync_question_message">%1$s was last at %2$d%%, an earlier place than this phone (%3$d%%).</string>
-    <string name="sync_question_stay">Stay at %1$d%%</string>
-    <string name="sync_question_go">Go to %1$d%%</string>
+    <string name="sync_question_message">%1$s was last at %2$d%, an earlier place than this phone (%3$d%).</string>
+    <string name="sync_question_stay">Stay at %1$d%</string>
+    <string name="sync_question_go">Go to %1$d%</string>
     <string name="backup_title">Back up and restore</string>
     <string name="backup_details">Settings, progress, statistics, words and reviews in one file</string>
     <string name="backup_message">A backup keeps your settings, book titles, reading progress, bookmarks, highlights, statistics, skill, saved words, review cards, milestones and book server addresses with user names (no passwords) in one file, saved where you choose (nothing is sent anywhere). Books are not in it: after a restore, add them again (from your book server, or the same files) and their progress comes back with them.\n\nRestoring adds to what is on this phone; it never deletes anything. Review cards in the file replace the same word\'s card here.</string>
@@ -2012,7 +2012,7 @@
     <string name="ocr_pdf_cancel">Cancel</string>
     <string name="ocr_pdf_dismiss">Dismiss</string>
     <string name="ocr_pdf_stage_queued">Queued (%1$d pages)</string>
-    <string name="ocr_pdf_stage_downloading">Downloading OCR models… %1$d%%</string>
+    <string name="ocr_pdf_stage_downloading">Downloading OCR models… %1$d%</string>
     <string name="ocr_pdf_stage_preparing">Preparing PDF…</string>
     <string name="ocr_pdf_stage_recognizing">Page %1$d of %2$d</string>
     <string name="ocr_pdf_stage_recognizing_eta">Page %1$d of %2$d · ~%3$s left</string>
@@ -2022,14 +2022,14 @@
     <string name="ocr_pdf_stage_failed">Conversion failed: %1$s</string>
     <string name="ocr_models_title">On-device OCR models</string>
     <string name="ocr_models_ndlocr_title">PDF OCR (NDLOCR-Lite)</string>
-    <string name="ocr_models_ndlocr_desc">National Diet Library Japanese OCR for converting scanned PDFs (~157 MB).</string>
+    <string name="ocr_models_ndlocr_desc">National Diet Library Japanese OCR for converting scanned PDFs.</string>
     <string name="ocr_models_manga_title">Manga OCR</string>
-    <string name="ocr_models_manga_desc">Speech bubble detector and Japanese manga recognizer (~211 MB).</string>
+    <string name="ocr_models_manga_desc">Speech bubble detector and Japanese manga recognizer.</string>
     <string name="ocr_models_installed">Installed (%1$s MB)</string>
-    <string name="ocr_models_not_installed">Not installed (~%1$d MB)</string>
+    <string name="ocr_models_not_installed">Not installed (%1$d MB to download)</string>
     <string name="ocr_models_download">Download</string>
     <string name="ocr_models_delete">Delete</string>
-    <string name="ocr_models_downloading">Downloading… %1$d%%</string>
+    <string name="ocr_models_downloading">Downloading… %1$d%</string>
 
     <!-- Track 2: Desktop & AnkiConnect -->
     <string name="anki_connect_title">AnkiConnect (Desktop)</string>

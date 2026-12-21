@@ -145,7 +145,7 @@ fun MangaSeriesScreen(
     fun startChapterOcr(chapter: MangaChapter) {
         if (!mangaOcrInstalled) {
             scope.launch {
-                snackbarHostState.showSnackbar("Download Manga OCR models in Settings first.")
+                snackbarHostState.showSnackbar("Reading the text needs the Manga OCR models first: Settings → Books and sync.")
             }
             return
         }
@@ -376,7 +376,6 @@ fun MangaSeriesScreen(
                         ocrJob = ocrJob,
                         isOcrRunningThis = isRunningThis,
                         cachedPages = cachedPages,
-                        mangaOcrInstalled = mangaOcrInstalled,
                         eInk = eInk,
                         onOpen = { onOpenChapter(seriesId, chapter.canonicalChapterKey) },
                         onToggleRead = {
@@ -522,7 +521,7 @@ private fun MangaSeriesHeaderCard(
                                 modifier = Modifier.size(18.dp),
                             )
                             Spacer(Modifier.width(4.dp))
-                            Text("Continue")
+                            Text(MangaViewerState.continueLabel(summary, continueChapter))
                         }
                     }
                     if (showOpenMihon) {
@@ -545,7 +544,6 @@ private fun DownloadedChapterRow(
     ocrJob: MangaOcrJobState,
     isOcrRunningThis: Boolean,
     cachedPages: Int,
-    mangaOcrInstalled: Boolean,
     eInk: Boolean,
     onOpen: () -> Unit,
     onToggleRead: () -> Unit,
@@ -667,7 +665,7 @@ private fun DownloadedChapterRow(
                     ) {
                         FilledTonalButton(
                             onClick = onStartOcr,
-                            enabled = mangaOcrInstalled && ocrJob.status != MangaOcrJobStatus.RUNNING,
+                            enabled = ocrJob.status != MangaOcrJobStatus.RUNNING,
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                         ) {
                             Text(

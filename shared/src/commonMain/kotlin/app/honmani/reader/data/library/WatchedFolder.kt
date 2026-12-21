@@ -107,6 +107,13 @@ class WatchedFolder(
             return id.substringAfterLast('/').substringAfterLast(':').ifBlank { id }
         }
 
+        /** Where a folder is, readable; null for a provider whose ids say nothing (`msd:269`). */
+        fun pathOf(folder: String): String? {
+            if (!folder.startsWith("content://")) return folder
+            if (!folder.startsWith("content://com.android.externalstorage.documents/")) return null
+            return decodePercent(folder.trimEnd('/').substringAfterLast('/')).substringAfter(':').ifBlank { null }
+        }
+
         private fun decodePercent(value: String): String {
             if ('%' !in value) return value
             val out = ByteArrayOutputStream(value.length)

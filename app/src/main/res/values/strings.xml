@@ -2027,10 +2027,11 @@
     <string name="reader_settings_vertical_page_snap">Vertical page snap</string>
     <string name="reader_settings_vertical_page_snap_details">Snap horizontal scrolling cleanly one screen at a time.</string>
 
+    <string name="settings_ocr_page_title">OCR models</string>
     <string name="settings_ocr_models_title">PDF OCR models</string>
-    <string name="settings_ocr_models_summary">On-device NDLOCR-Lite models for converting scanned Japanese PDFs to EPUB</string>
+    <string name="settings_ocr_models_summary">Read the text in scanned Japanese PDFs and turn them into books. Works offline after one download.</string>
     <string name="settings_manga_ocr_models_title">Manga OCR models</string>
-    <string name="settings_manga_ocr_models_summary">On-device comic text detector and manga OCR models for speech bubbles</string>
+    <string name="settings_manga_ocr_models_summary">Read the text in speech bubbles so you can tap words. Works offline after one download.</string>
     <string name="settings_ocr_status_installed">Installed on this device</string>
     <string name="settings_manga_ocr_cache_title">Manga OCR cache</string>
     <string name="settings_manga_ocr_cache_size">%1$s MB cached on this device</string>

@@ -19,6 +19,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import app.honmani.reader.HonmaniApplication
 import app.honmani.reader.R
+import app.honmani.reader.data.library.DEVICE_STORAGE_URI
 import app.honmani.reader.data.library.WatchedFolder
 
 /**
@@ -61,7 +62,7 @@ fun WatchedFolderSection() {
                 )
             }
         },
-        modifier = Modifier.clickable { picker.launch(null) },
+        modifier = Modifier.clickable { picker.launch(DEVICE_STORAGE_URI) },
     )
     if (watching) {
         ListItem(

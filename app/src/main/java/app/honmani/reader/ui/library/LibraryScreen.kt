@@ -80,6 +80,7 @@ import app.honmani.reader.HonmaniApplication
 import app.honmani.reader.R
 import app.honmani.reader.readaloud.AudiobookExportResult
 import app.honmani.reader.audio.UiSound
+import app.honmani.reader.data.library.DEVICE_STORAGE_URI
 import app.honmani.reader.data.library.BookFormat
 import app.honmani.reader.data.ocr.PdfOcrJobState
 import app.honmani.reader.data.opds.AutoImportStatus
@@ -550,7 +551,7 @@ fun LibraryScreen(
             },
             onPickFolder = {
                 choosingSource = false
-                folderPicker.launch(null)
+                folderPicker.launch(DEVICE_STORAGE_URI)
             },
             onFreeBooks = {
                 choosingSource = false

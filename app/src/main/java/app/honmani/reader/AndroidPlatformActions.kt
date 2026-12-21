@@ -28,8 +28,10 @@ import androidx.core.content.FileProvider
 import app.honmani.reader.anki.AnkiDroid
 import app.honmani.reader.audio.UiSound
 import app.honmani.reader.audio.UiSounds
+import app.honmani.reader.data.backup.ContentFolderTarget
 import app.honmani.reader.data.library.DocumentTree
 import app.honmani.reader.data.library.ResolverDocumentTree
+import app.honmani.reader.data.library.DEVICE_STORAGE_URI
 import app.honmani.reader.data.library.WatchedFolder
 import app.honmani.reader.sharedui.platform.PickedPlatformFile
 import app.honmani.reader.sharedui.platform.PickedPlatformFolder
@@ -96,7 +98,8 @@ class AndroidPlatformActions(
             cont.resume(
                 PickedPlatformFolder(
                     handle = handle,
-                    displayName = WatchedFolder.nameOf(handle),
+                    displayName = ContentFolderTarget(appContext.contentResolver).displayName(handle)?.takeIf { it.isNotBlank() }
+                        ?: WatchedFolder.nameOf(handle),
                 ),
             )
         }
@@ -134,7 +137,7 @@ class AndroidPlatformActions(
             }
             runOnMain {
                 try {
-                    openDocumentTreeLauncher.launch(null)
+                    openDocumentTreeLauncher.launch(DEVICE_STORAGE_URI)
                 } catch (_: ActivityNotFoundException) {
                     if (pendingFolderContinuation === cont) pendingFolderContinuation = null
                     if (cont.isActive) cont.resume(null)

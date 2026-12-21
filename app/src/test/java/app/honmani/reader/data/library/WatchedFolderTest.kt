@@ -288,4 +288,11 @@ internal class FakeFolderTarget : FolderTarget {
     override fun canRename(file: String): Boolean = false
 
     override fun rename(file: String, name: String): String = file
+
+    @Test
+    fun aFoldersPathIsShownOnlyWhereItIsReadable() {
+        assertEquals("Download/漫画", WatchedFolder.pathOf("content://com.android.externalstorage.documents/tree/primary%3ADownload%2F%E6%BC%AB%E7%94%BB"))
+        assertNull(WatchedFolder.pathOf("content://com.android.providers.downloads.documents/tree/msd%3A269"))
+        assertEquals("C:\\Manga", WatchedFolder.pathOf("C:\\Manga"))
+    }
 }

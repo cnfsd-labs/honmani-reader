@@ -13,6 +13,7 @@ import app.honmani.reader.data.manga.MangaBubble
 import app.honmani.reader.data.manga.MangaChapter
 import app.honmani.reader.data.manga.MangaReadStatus
 import app.honmani.reader.data.manga.MangaReadingMode
+import app.honmani.reader.data.manga.MangaSeriesSummary
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -133,6 +134,15 @@ class MangaViewerStateTest {
         val (startBefore, startAfter) = MangaViewerState.extractSurroundingContext(bubbles, selectedIndex = 0, maxEachSide = 3)
         assertTrue(startBefore.isEmpty())
         assertEquals(listOf("台詞1", "台詞2", "台詞3"), startAfter)
+    }
+
+    @Test
+    fun aSeriesNotBegunYetIsStartedNotContinued() {
+        val unread = chapter("c2", 2f, true, MangaReadStatus.UNREAD)
+        fun label(read: Int, next: MangaChapter) = MangaViewerState.continueLabel(MangaSeriesSummary("series-1", read, 2, 2), next)
+        assertEquals("Start reading", label(0, unread))
+        assertEquals("Continue", label(1, unread))
+        assertEquals("Continue", label(0, unread.copy(status = MangaReadStatus.IN_PROGRESS)))
     }
 
     private fun chapter(

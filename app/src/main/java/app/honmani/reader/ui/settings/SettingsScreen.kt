@@ -595,7 +595,7 @@ private fun OcrModelsSettingsScreen(onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var cacheBytes by remember { mutableStateOf(container.mangaOcrCache.totalBytes()) }
     Scaffold(
-        topBar = { HonmaniTopAppBar(title = stringResource(R.string.settings_ocr_models_title), onBack = onBack) },
+        topBar = { HonmaniTopAppBar(title = stringResource(R.string.settings_ocr_page_title), onBack = onBack) },
     ) { padding ->
         Column(
             modifier = Modifier

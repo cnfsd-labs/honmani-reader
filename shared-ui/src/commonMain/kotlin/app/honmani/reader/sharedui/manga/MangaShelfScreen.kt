@@ -76,6 +76,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.honmani.reader.data.library.WatchedFolder
 import app.honmani.reader.data.manga.MangaArchive
 import app.honmani.reader.data.manga.MangaChapter
 import app.honmani.reader.data.manga.MangaSeries
@@ -674,7 +675,7 @@ private fun MangaSeriesShelfCard(
                         )
                         Spacer(Modifier.width(4.dp))
                         Text(
-                            text = "Continue",
+                            text = MangaViewerState.continueLabel(summary, continueChapter),
                             style = MaterialTheme.typography.labelMedium,
                             maxLines = 1,
                         )
@@ -846,13 +847,15 @@ private fun WatchedFoldersDialog(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
-                                Text(
-                                    text = folder.treeHandle,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
+                                WatchedFolder.pathOf(folder.treeHandle)?.let { path ->
+                                    Text(
+                                        text = path,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
                             }
                             IconButton(onClick = { onRemoveFolder(folder) }) {
                                 Icon(
