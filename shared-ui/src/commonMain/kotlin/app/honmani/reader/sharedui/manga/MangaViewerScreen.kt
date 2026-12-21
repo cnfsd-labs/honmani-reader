@@ -22,15 +22,20 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
@@ -1016,6 +1021,9 @@ fun MangaViewerScreen(
             }
         }
 
+        val topBarInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+        val bottomBarInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
+
         // Top HUD bar
         if (hudVisible && !loadingChapter) {
             Surface(
@@ -1027,7 +1035,9 @@ fun MangaViewerScreen(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
+                    // Clear of the clock and the camera; only the bar's background reaches the edge.
                     modifier = Modifier
+                        .windowInsetsPadding(topBarInsets)
                         .fillMaxWidth()
                         .padding(horizontal = 6.dp, vertical = 4.dp),
                 ) {
@@ -1118,6 +1128,7 @@ fun MangaViewerScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier
                 .align(Alignment.TopCenter)
+                .windowInsetsPadding(topBarInsets)
                 .padding(top = if (hudVisible) 64.dp else 16.dp, start = 16.dp, end = 16.dp),
         ) {
             if (drawBoxMode) {
@@ -1230,6 +1241,7 @@ fun MangaViewerScreen(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
+                    .windowInsetsPadding(bottomBarInsets)
                     .padding(bottom = if (hudVisible) 88.dp else 24.dp),
             ) {
                 if (scanningRegion && motionEnabled) {
@@ -1262,6 +1274,7 @@ fun MangaViewerScreen(
             ) {
                 Column(
                     modifier = Modifier
+                        .windowInsetsPadding(bottomBarInsets)
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                 ) {
