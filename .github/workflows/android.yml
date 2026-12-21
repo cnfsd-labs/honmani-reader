@@ -36,8 +36,8 @@ jobs:
       # Also validates the Gradle wrapper jar checksum.
       - uses: gradle/actions/setup-gradle@v6
 
-      - name: Lint, unit tests, release and test builds
-        run: ./gradlew --stacktrace lintDebug testDebugUnitTest assembleRelease assembleInternal assembleDebug
+      - name: Shared unit tests, lint, Android unit tests, release and test builds
+        run: ./gradlew --stacktrace :shared:jvmTest :shared-ui:jvmTest lintDebug testDebugUnitTest assembleRelease assembleInternal assembleDebug
 
       - name: Database schema unchanged (or exported as a new version)
         run: |

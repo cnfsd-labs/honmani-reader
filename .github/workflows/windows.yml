@@ -1,0 +1,90 @@
+name: Windows
+
+on:
+  push:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.3.4
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24.21.0
+          cache: pnpm
+          cache-dependency-path: third_party/ttu-ebook-reader/pnpm-lock.yaml
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Download Microsoft.Web.WebView2 native SDK
+        shell: pwsh
+        run: |
+          $pkgDir = Join-Path $PWD "desktop/native/packages/Microsoft.Web.WebView2.1.0.4402.50"
+          $nupkg = Join-Path $PWD "desktop/native/webview2.zip"
+          New-Item -ItemType Directory -Force (Split-Path $pkgDir) | Out-Null
+          Invoke-WebRequest -Uri "https://www.nuget.org/api/v2/package/Microsoft.Web.WebView2/1.0.4402.50" -OutFile $nupkg
+          Expand-Archive -Path $nupkg -DestinationPath $pkgDir -Force
+          Remove-Item $nupkg
+
+      - name: Build honmani_win32.dll (WebView2, TTS, Media Foundation)
+        shell: pwsh
+        run: |
+          $pkgDir = Join-Path $PWD "desktop/native/packages/Microsoft.Web.WebView2.1.0.4402.50"
+          cmake -S desktop/native -B desktop/native/build -G "Visual Studio 17 2022" -A x64 `
+            -DWEBVIEW2_INCLUDE_DIR="$pkgDir/build/native/include" `
+            -DWEBVIEW2_LIB_DIR="$pkgDir/build/native/x64"
+          cmake --build desktop/native/build --config Release
+          $dest = Join-Path $PWD "desktop/src/main/resources/native/win32-x86-64"
+          New-Item -ItemType Directory -Force $dest | Out-Null
+          Copy-Item "desktop/native/build/Release/honmani_win32.dll" "$dest/honmani_win32.dll" -Force
+
+      - name: Test shared, shared-ui and desktop; build distributable and MSI
+        run: ./gradlew --stacktrace :shared:jvmTest :shared-ui:jvmTest :desktop:test :desktop:createDistributable :desktop:packageMsi
+
+      - name: Package portable ZIP
+        shell: pwsh
+        run: |
+          $appDir = Join-Path $PWD "desktop/build/compose/binaries/main/app/Honmani"
+          $zipPath = Join-Path $PWD "desktop/build/Honmani-windows-portable.zip"
+          if (Test-Path $zipPath) { Remove-Item $zipPath }
+          Compress-Archive -Path "$appDir/*" -DestinationPath $zipPath
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-test-reports
+          path: |
+            shared/build/reports/tests/
+            shared-ui/build/reports/tests/
+            desktop/build/reports/tests/
+          if-no-files-found: ignore
+
+      - name: Upload Windows MSI
+        uses: actions/upload-artifact@v7
+        with:
+          name: honmani-windows-msi
+          path: desktop/build/compose/binaries/main/msi/*.msi
+
+      - name: Upload Windows portable ZIP
+        uses: actions/upload-artifact@v7
+        with:
+          name: honmani-windows-portable
+          path: desktop/build/Honmani-windows-portable.zip
