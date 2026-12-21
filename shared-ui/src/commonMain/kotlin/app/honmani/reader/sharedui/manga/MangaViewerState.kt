@@ -1,0 +1,208 @@
+/*
+ * Copyright (C) 2026 CNFSD Labs
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ */
+package app.honmani.reader.sharedui.manga
+
+import app.honmani.reader.data.manga.MangaBubble
+import app.honmani.reader.data.manga.MangaChapter
+import app.honmani.reader.data.manga.MangaOcrSource
+import app.honmani.reader.data.manga.MangaReadingMode
+
+/** Logical directional arrow key used for desktop manga navigation. */
+enum class MangaArrowKey {
+    LEFT,
+    RIGHT,
+    UP,
+    DOWN,
+}
+
+/** End-of-chapter resolution for the manga viewer. */
+sealed interface ChapterEndState {
+    /** Another downloaded chapter follows the current one in series order. */
+    data class NextChapterAvailable(val chapter: MangaChapter) : ChapterEndState
+
+    /** No further downloaded chapters remain on this device. */
+    data object NoMoreDownloadedChapters : ChapterEndState
+}
+
+/**
+ * Pure state and navigation helpers for all 5 [MangaReadingMode]s, bubble context extraction,
+ * engine labels, and end-of-chapter detection.
+ */
+object MangaViewerState {
+    /** True when the mode advances pages right-to-left horizontally. */
+    fun isRtlHorizontal(mode: MangaReadingMode): Boolean =
+        mode == MangaReadingMode.RTL_PAGED || mode == MangaReadingMode.DOUBLE_SPREAD
+
+    /** True when the mode lays out pages vertically. */
+    fun isVertical(mode: MangaReadingMode): Boolean =
+        mode == MangaReadingMode.CONTINUOUS_VERTICAL || mode == MangaReadingMode.VERTICAL_SNAP
+
+    /** Human-readable label for a [MangaReadingMode]. */
+    fun readingModeLabel(mode: MangaReadingMode): String = when (mode) {
+        MangaReadingMode.RTL_PAGED -> "Right-to-left"
+        MangaReadingMode.LTR_PAGED -> "Left-to-right"
+        MangaReadingMode.DOUBLE_SPREAD -> "Double spread (RTL)"
+        MangaReadingMode.CONTINUOUS_VERTICAL -> "Continuous vertical"
+        MangaReadingMode.VERTICAL_SNAP -> "Vertical snap"
+    }
+
+    /** Compact badge label for a [MangaReadingMode]. */
+    fun readingModeShortLabel(mode: MangaReadingMode): String = when (mode) {
+        MangaReadingMode.RTL_PAGED -> "RTL"
+        MangaReadingMode.LTR_PAGED -> "LTR"
+        MangaReadingMode.DOUBLE_SPREAD -> "Spread"
+        MangaReadingMode.CONTINUOUS_VERTICAL -> "Webtoon"
+        MangaReadingMode.VERTICAL_SNAP -> "V-Snap"
+    }
+
+    /** Human-readable badge label for a [MangaOcrSource]. */
+    fun ocrSourceLabel(source: MangaOcrSource): String = when (source) {
+        MangaOcrSource.MOKURO -> "Mokuro"
+        MangaOcrSource.LOCAL_MANGA_OCR -> "Manga OCR"
+        MangaOcrSource.LOCAL_NDL_OCR -> "NDLOCR-Lite"
+        MangaOcrSource.AI_VISION -> "AI Vision"
+    }
+
+    /** Number of discrete pager/scroll steps for [mode] and [pageCount]. */
+    fun stepCount(
+        mode: MangaReadingMode,
+        pageCount: Int,
+        coverSingle: Boolean = true,
+    ): Int {
+        if (pageCount <= 0) return 0
+        return when (mode) {
+            MangaReadingMode.DOUBLE_SPREAD -> MangaGestureMath.buildSpreads(pageCount, coverSingle).size
+            else -> pageCount
+        }
+    }
+
+    /** Maps a zero-based [pageIndex] to its step index in [mode]. */
+    fun stepIndexForPage(
+        mode: MangaReadingMode,
+        pageIndex: Int,
+        pageCount: Int,
+        coverSingle: Boolean = true,
+    ): Int {
+        if (pageCount <= 0) return 0
+        val clampedPage = pageIndex.coerceIn(0, pageCount - 1)
+        return when (mode) {
+            MangaReadingMode.DOUBLE_SPREAD -> {
+                val spreads = MangaGestureMath.buildSpreads(pageCount, coverSingle)
+                MangaGestureMath.spreadIndexForPage(spreads, clampedPage)
+            }
+            else -> clampedPage
+        }
+    }
+
+    /** Maps a step index in [mode] back to its primary zero-based page index. */
+    fun pageIndexForStep(
+        mode: MangaReadingMode,
+        stepIndex: Int,
+        pageCount: Int,
+        coverSingle: Boolean = true,
+    ): Int {
+        if (pageCount <= 0) return 0
+        return when (mode) {
+            MangaReadingMode.DOUBLE_SPREAD -> {
+                val spreads = MangaGestureMath.buildSpreads(pageCount, coverSingle)
+                MangaGestureMath.pageIndexForSpread(spreads, stepIndex)
+            }
+            else -> stepIndex.coerceIn(0, pageCount - 1)
+        }
+    }
+
+    /** Maps an arrow key press to a logical [PageTurnDirection] for [mode]. */
+    fun directionForArrowKey(mode: MangaReadingMode, key: MangaArrowKey): PageTurnDirection =
+        when (key) {
+            MangaArrowKey.LEFT -> if (isRtlHorizontal(mode)) PageTurnDirection.NEXT else PageTurnDirection.PREVIOUS
+            MangaArrowKey.RIGHT -> if (isRtlHorizontal(mode)) PageTurnDirection.PREVIOUS else PageTurnDirection.NEXT
+            MangaArrowKey.UP -> PageTurnDirection.PREVIOUS
+            MangaArrowKey.DOWN -> PageTurnDirection.NEXT
+        }
+
+    /**
+     * Computes the target step index when turning in [direction] from [currentStep], or `null`
+     * if advancing past the final step (signaling end-of-chapter).
+     */
+    fun targetStepForTurn(
+        mode: MangaReadingMode,
+        currentStep: Int,
+        direction: PageTurnDirection,
+        pageCount: Int,
+        coverSingle: Boolean = true,
+    ): Int? {
+        val total = stepCount(mode, pageCount, coverSingle)
+        if (total <= 0) return null
+        return when (direction) {
+            PageTurnDirection.NEXT -> {
+                val next = currentStep + 1
+                if (next >= total) null else next
+            }
+            PageTurnDirection.PREVIOUS -> (currentStep - 1).coerceAtLeast(0)
+        }
+    }
+
+    /**
+     * Resolves what happens after finishing [currentChapterKey] given the series' sorted [chapters].
+     * Picks the next downloaded chapter in order, or [ChapterEndState.NoMoreDownloadedChapters].
+     */
+    fun resolveChapterEndState(
+        chapters: List<MangaChapter>,
+        currentChapterKey: String,
+    ): ChapterEndState {
+        val currentIdx = chapters.indexOfFirst { it.canonicalChapterKey == currentChapterKey }
+        val candidates = if (currentIdx >= 0) {
+            chapters.subList(currentIdx + 1, chapters.size)
+        } else {
+            emptyList()
+        }
+        val nextDownloaded = candidates.firstOrNull { it.isDownloaded }
+        return if (nextDownloaded != null) {
+            ChapterEndState.NextChapterAvailable(nextDownloaded)
+        } else {
+            ChapterEndState.NoMoreDownloadedChapters
+        }
+    }
+
+    /** Finds the previous downloaded chapter before [currentChapterKey], if any. */
+    fun previousDownloadedChapter(
+        chapters: List<MangaChapter>,
+        currentChapterKey: String,
+    ): MangaChapter? {
+        val currentIdx = chapters.indexOfFirst { it.canonicalChapterKey == currentChapterKey }
+        if (currentIdx <= 0) return null
+        for (i in currentIdx - 1 downTo 0) {
+            if (chapters[i].isDownloaded) return chapters[i]
+        }
+        return null
+    }
+
+    /**
+     * Extracts up to [maxEachSide] non-blank bubble texts before and after [selectedIndex] in
+     * page reading order for dictionary/AI sentence context.
+     */
+    fun extractSurroundingContext(
+        bubbles: List<MangaBubble>,
+        selectedIndex: Int,
+        maxEachSide: Int = 3,
+    ): Pair<List<String>, List<String>> {
+        if (selectedIndex !in bubbles.indices || maxEachSide <= 0) {
+            return emptyList<String>() to emptyList()
+        }
+        val beforeStart = (selectedIndex - maxEachSide).coerceAtLeast(0)
+        val before = bubbles.subList(beforeStart, selectedIndex)
+            .map { it.text.trim() }
+            .filter { it.isNotEmpty() }
+        val afterEnd = (selectedIndex + 1 + maxEachSide).coerceAtMost(bubbles.size)
+        val after = bubbles.subList(selectedIndex + 1, afterEnd)
+            .map { it.text.trim() }
+            .filter { it.isNotEmpty() }
+        return before to after
+    }
+}

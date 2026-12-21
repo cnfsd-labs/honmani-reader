@@ -1,0 +1,251 @@
+/*
+ * Copyright (C) 2026 CNFSD Labs
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ */
+package app.honmani.reader.sharedui.manga
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import app.honmani.reader.data.manga.MangaOcrSource
+import app.honmani.reader.sharedui.platform.LayoutMode
+import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
+import app.honmani.reader.sharedui.platform.LocalLayoutMode
+import app.honmani.reader.sharedui.platform.LocalSharedEInk
+import app.honmani.reader.sharedui.platform.LocalSharedMotionEnabled
+import app.honmani.reader.sharedui.platform.MangaLookupRequest
+import kotlinx.coroutines.launch
+
+/**
+ * Adaptive lookup sheet/side-pane wrapping the host's [lookupSlot] with an OCR engine badge and a
+ * "Re-read bubble" menu supporting tighter local manga-ocr, NDLOCR-Lite, and optional AI Vision.
+ */
+@Composable
+internal fun MangaBubbleSheet(
+    request: MangaLookupRequest,
+    engine: MangaOcrSource,
+    onRequestUpdated: (MangaLookupRequest, MangaOcrSource) -> Unit,
+    onClose: () -> Unit,
+    lookupSlot: @Composable (request: MangaLookupRequest, onClose: () -> Unit) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val container = LocalHonmaniContainer.current
+    val layoutMode = LocalLayoutMode.current
+    val motionEnabled = LocalSharedMotionEnabled.current
+    val eInk = LocalSharedEInk.current
+    val scope = rememberCoroutineScope()
+
+    val ndlInstalled by container.ocrModelStore.isInstalled.collectAsState()
+    val aiEnabled by container.aiSettings.enabled.collectAsState()
+    val aiHasKey by container.aiSettings.hasDedicatedKey.collectAsState()
+    val aiReuseKey by container.aiSettings.reuseGoogleCloudKey.collectAsState()
+    val aiConfigured = remember(aiEnabled, aiHasKey, aiReuseKey) {
+        container.aiSettings.isConfigured
+    }
+
+    var menuExpanded by remember { mutableStateOf(false) }
+    var rereading by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    fun triggerReread(targetEngine: MangaOcrSource) {
+        menuExpanded = false
+        if (rereading) return
+        scope.launch {
+            rereading = true
+            errorMessage = null
+            try {
+                val rereadText = request.onRereadBubble(targetEngine)?.trim()
+                if (!rereadText.isNullOrEmpty()) {
+                    onRequestUpdated(
+                        request.copy(
+                            text = rereadText,
+                            sentence = rereadText,
+                        ),
+                        targetEngine,
+                    )
+                } else {
+                    errorMessage = "No text detected with ${MangaViewerState.ocrSourceLabel(targetEngine)}."
+                }
+            } catch (e: Exception) {
+                errorMessage = e.message ?: "Re-read failed"
+            } finally {
+                rereading = false
+            }
+        }
+    }
+
+    val shape = if (layoutMode == LayoutMode.Expanded) {
+        RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp)
+    } else {
+        RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
+    }
+
+    val containerModifier = if (layoutMode == LayoutMode.Expanded) {
+        modifier
+            .widthIn(min = 340.dp, max = 440.dp)
+            .fillMaxHeight()
+    } else {
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = 240.dp, max = 480.dp)
+    }
+
+    Surface(
+        modifier = containerModifier,
+        shape = shape,
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = if (eInk) 0.dp else 4.dp,
+        shadowElevation = if (eInk) 0.dp else 8.dp,
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (eInk) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.outlineVariant,
+        ),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            // Compact header bar with engine badge, "Re-read bubble" menu, and close button.
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                ) {
+                    Text(
+                        text = MangaViewerState.ocrSourceLabel(engine),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                    )
+                }
+
+                if (rereading) {
+                    if (motionEnabled) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                        )
+                    }
+                    Text(
+                        text = "Re-reading…",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
+                Spacer(Modifier.weight(1f))
+
+                Box {
+                    TextButton(
+                        onClick = { menuExpanded = true },
+                        enabled = !rereading,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Refresh,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text("Re-read bubble")
+                    }
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false },
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Re-read (tighter crop)") },
+                            onClick = { triggerReread(MangaOcrSource.LOCAL_MANGA_OCR) },
+                        )
+                        if (ndlInstalled) {
+                            DropdownMenuItem(
+                                text = { Text("Retry with NDLOCR-Lite") },
+                                onClick = { triggerReread(MangaOcrSource.LOCAL_NDL_OCR) },
+                            )
+                        }
+                        if (aiConfigured) {
+                            DropdownMenuItem(
+                                text = { Text("Re-read with AI Vision") },
+                                onClick = { triggerReread(MangaOcrSource.AI_VISION) },
+                            )
+                        }
+                    }
+                }
+
+                IconButton(onClick = onClose) {
+                    Icon(
+                        imageVector = Icons.Filled.Close,
+                        contentDescription = "Close lookup",
+                    )
+                }
+            }
+
+            errorMessage?.let { err ->
+                Surface(
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = err,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    )
+                }
+            }
+
+            HorizontalDivider()
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = layoutMode == LayoutMode.Expanded),
+            ) {
+                lookupSlot(request, onClose)
+            }
+        }
+    }
+}

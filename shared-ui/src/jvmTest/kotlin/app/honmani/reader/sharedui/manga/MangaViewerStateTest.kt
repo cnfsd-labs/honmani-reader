@@ -1,0 +1,151 @@
+/*
+ * Copyright (C) 2026 CNFSD Labs
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ */
+package app.honmani.reader.sharedui.manga
+
+import app.honmani.reader.data.manga.MangaBox
+import app.honmani.reader.data.manga.MangaBubble
+import app.honmani.reader.data.manga.MangaChapter
+import app.honmani.reader.data.manga.MangaReadStatus
+import app.honmani.reader.data.manga.MangaReadingMode
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class MangaViewerStateTest {
+
+    @Test
+    fun allFiveReadingModesMapPagesStepsAndDirectionsCorrectly() {
+        val pageCount = 7
+
+        // 1. RTL_PAGED: 7 steps, ArrowLeft -> NEXT, ArrowRight -> PREVIOUS.
+        assertEquals(7, MangaViewerState.stepCount(MangaReadingMode.RTL_PAGED, pageCount))
+        assertEquals(3, MangaViewerState.stepIndexForPage(MangaReadingMode.RTL_PAGED, 3, pageCount))
+        assertEquals(3, MangaViewerState.pageIndexForStep(MangaReadingMode.RTL_PAGED, 3, pageCount))
+        assertEquals(
+            PageTurnDirection.NEXT,
+            MangaViewerState.directionForArrowKey(MangaReadingMode.RTL_PAGED, MangaArrowKey.LEFT),
+        )
+        assertEquals(
+            PageTurnDirection.PREVIOUS,
+            MangaViewerState.directionForArrowKey(MangaReadingMode.RTL_PAGED, MangaArrowKey.RIGHT),
+        )
+
+        // 2. LTR_PAGED: 7 steps, ArrowLeft -> PREVIOUS, ArrowRight -> NEXT.
+        assertEquals(7, MangaViewerState.stepCount(MangaReadingMode.LTR_PAGED, pageCount))
+        assertEquals(
+            PageTurnDirection.PREVIOUS,
+            MangaViewerState.directionForArrowKey(MangaReadingMode.LTR_PAGED, MangaArrowKey.LEFT),
+        )
+        assertEquals(
+            PageTurnDirection.NEXT,
+            MangaViewerState.directionForArrowKey(MangaReadingMode.LTR_PAGED, MangaArrowKey.RIGHT),
+        )
+
+        // 3. DOUBLE_SPREAD: cover 0 solo + (1,2), (3,4), (5,6) = 4 steps; RTL horizontal arrows.
+        assertEquals(4, MangaViewerState.stepCount(MangaReadingMode.DOUBLE_SPREAD, pageCount))
+        assertEquals(0, MangaViewerState.stepIndexForPage(MangaReadingMode.DOUBLE_SPREAD, 0, pageCount))
+        assertEquals(1, MangaViewerState.stepIndexForPage(MangaReadingMode.DOUBLE_SPREAD, 2, pageCount))
+        assertEquals(3, MangaViewerState.stepIndexForPage(MangaReadingMode.DOUBLE_SPREAD, 6, pageCount))
+        assertEquals(5, MangaViewerState.pageIndexForStep(MangaReadingMode.DOUBLE_SPREAD, 3, pageCount))
+        assertEquals(
+            PageTurnDirection.NEXT,
+            MangaViewerState.directionForArrowKey(MangaReadingMode.DOUBLE_SPREAD, MangaArrowKey.LEFT),
+        )
+        assertEquals(
+            PageTurnDirection.PREVIOUS,
+            MangaViewerState.directionForArrowKey(MangaReadingMode.DOUBLE_SPREAD, MangaArrowKey.RIGHT),
+        )
+        assertNull(
+            MangaViewerState.targetStepForTurn(
+                mode = MangaReadingMode.DOUBLE_SPREAD,
+                currentStep = 3,
+                direction = PageTurnDirection.NEXT,
+                pageCount = pageCount,
+            ),
+        )
+
+        // 4. CONTINUOUS_VERTICAL & 5. VERTICAL_SNAP: 7 steps, vertical flags true, UP/DOWN nav.
+        for (verticalMode in listOf(MangaReadingMode.CONTINUOUS_VERTICAL, MangaReadingMode.VERTICAL_SNAP)) {
+            assertTrue(MangaViewerState.isVertical(verticalMode))
+            assertEquals(7, MangaViewerState.stepCount(verticalMode, pageCount))
+            assertEquals(
+                PageTurnDirection.PREVIOUS,
+                MangaViewerState.directionForArrowKey(verticalMode, MangaArrowKey.UP),
+            )
+            assertEquals(
+                PageTurnDirection.NEXT,
+                MangaViewerState.directionForArrowKey(verticalMode, MangaArrowKey.DOWN),
+            )
+            assertEquals(
+                4,
+                MangaViewerState.targetStepForTurn(verticalMode, 3, PageTurnDirection.NEXT, pageCount),
+            )
+            assertNull(
+                MangaViewerState.targetStepForTurn(verticalMode, 6, PageTurnDirection.NEXT, pageCount),
+            )
+        }
+    }
+
+    @Test
+    fun resolveChapterEndStatePicksNextDownloadedOrSignalsNoMoreDownloaded() {
+        val chapters = listOf(
+            chapter("ch:1", number = 1f, downloaded = false, status = MangaReadStatus.COMPLETED),
+            chapter("ch:2", number = 2f, downloaded = true, status = MangaReadStatus.IN_PROGRESS),
+            chapter("ch:3", number = 3f, downloaded = false, status = MangaReadStatus.UNREAD),
+            chapter("ch:4", number = 4f, downloaded = true, status = MangaReadStatus.UNREAD),
+            chapter("ch:5", number = 5f, downloaded = false, status = MangaReadStatus.UNREAD),
+        )
+
+        // From ch:2 -> skips non-downloaded ch:3 and returns downloaded ch:4.
+        val afterCh2 = MangaViewerState.resolveChapterEndState(chapters, "ch:2")
+        assertTrue(afterCh2 is ChapterEndState.NextChapterAvailable)
+        assertEquals("ch:4", (afterCh2 as ChapterEndState.NextChapterAvailable).chapter.canonicalChapterKey)
+
+        // From ch:4 -> ch:5 is not downloaded -> NoMoreDownloadedChapters.
+        val afterCh4 = MangaViewerState.resolveChapterEndState(chapters, "ch:4")
+        assertEquals(ChapterEndState.NoMoreDownloadedChapters, afterCh4)
+
+        // Previous downloaded chapter from ch:4 -> ch:2.
+        val prevFromCh4 = MangaViewerState.previousDownloadedChapter(chapters, "ch:4")
+        assertEquals("ch:2", prevFromCh4?.canonicalChapterKey)
+    }
+
+    @Test
+    fun extractSurroundingContextCapsAtThreeBeforeAndThreeAfter() {
+        val bubbles = (0..8).map { i ->
+            MangaBubble(
+                id = "b$i",
+                box = MangaBox(0.1f, 0.1f, 0.1f, 0.1f),
+                text = "台詞$i",
+            )
+        }
+        val (before, after) = MangaViewerState.extractSurroundingContext(bubbles, selectedIndex = 4, maxEachSide = 3)
+        assertEquals(listOf("台詞1", "台詞2", "台詞3"), before)
+        assertEquals(listOf("台詞5", "台詞6", "台詞7"), after)
+
+        val (startBefore, startAfter) = MangaViewerState.extractSurroundingContext(bubbles, selectedIndex = 0, maxEachSide = 3)
+        assertTrue(startBefore.isEmpty())
+        assertEquals(listOf("台詞1", "台詞2", "台詞3"), startAfter)
+    }
+
+    private fun chapter(
+        key: String,
+        number: Float,
+        downloaded: Boolean,
+        status: MangaReadStatus,
+    ): MangaChapter = MangaChapter(
+        seriesId = "series-1",
+        canonicalChapterKey = key,
+        title = "Chapter ${number.toInt()}",
+        chapterNumber = number,
+        isDownloaded = downloaded,
+        status = status,
+    )
+}

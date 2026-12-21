@@ -43,9 +43,18 @@ kotlin {
             implementation(libs.jb.lifecycle.runtime.compose)
             implementation(libs.jb.lifecycle.viewmodel.compose)
         }
+        androidMain.dependencies {
+            implementation(libs.androidx.activity.compose)
+            implementation(libs.androidx.core.ktx)
+        }
         jvmTest.dependencies {
             implementation(libs.junit)
             implementation(libs.kotlinx.coroutines.test)
         }
     }
+}
+
+compose.resources {
+    publicResClass = true
+    packageOfResClass = "app.honmani.reader.sharedui.resources"
 }

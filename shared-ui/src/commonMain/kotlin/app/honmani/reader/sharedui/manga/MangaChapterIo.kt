@@ -1,0 +1,323 @@
+/*
+ * Copyright (C) 2026 CNFSD Labs
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ */
+package app.honmani.reader.sharedui.manga
+
+import androidx.compose.ui.graphics.ImageBitmap
+import app.honmani.reader.data.library.DocumentTree
+import app.honmani.reader.data.manga.MangaArchive
+import app.honmani.reader.data.manga.MangaChapter
+import app.honmani.reader.data.manga.MangaChapterSource
+import app.honmani.reader.data.manga.MangaLibraryStore
+import app.honmani.reader.data.manga.MangaPageOcr
+import app.honmani.reader.data.manga.MangaWatchedFolder
+import app.honmani.reader.data.manga.MihonLibraryScanner
+import app.honmani.reader.data.manga.MokuroParser
+import app.honmani.reader.data.manga.ScannedMangaSeries
+import app.honmani.reader.data.manga.TachibkPromptCandidate
+import app.honmani.reader.data.manga.TachibkSync
+import app.honmani.reader.data.ocr.PlatformImages
+import app.honmani.reader.data.readBytesAtMost
+import app.honmani.reader.platform.HonmaniLog
+import app.honmani.reader.sharedui.platform.PlatformActions
+import java.io.File
+import java.io.FileOutputStream
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+private const val IO_TAG = "Honmani.manga.ui"
+private const val COVER_MAX_DIMENSION = 360
+private const val COVER_JPEG_QUALITY = 82
+
+/** An opened in-place manga chapter source along with any parsed `.mokuro` sidecar pages. */
+internal data class OpenedMangaChapter(
+    val source: MangaChapterSource,
+    val mokuroPages: Map<Int, MangaPageOcr>,
+) : AutoCloseable {
+    override fun close() {
+        runCatching { source.close() }
+    }
+}
+
+/** Bounded thread-safe LRU bitmap cache so decoded page bitmaps never exhaust RAM. */
+internal class MangaBitmapCache<K>(
+    private val maxEntries: Int = 8,
+) {
+    private val lock = Any()
+    private val map = object : LinkedHashMap<K, ImageBitmap>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<K, ImageBitmap>?): Boolean =
+            size > maxEntries
+    }
+
+    operator fun get(key: K): ImageBitmap? = synchronized(lock) { map[key] }
+
+    fun put(key: K, bitmap: ImageBitmap) {
+        synchronized(lock) { map[key] = bitmap }
+    }
+
+    fun clear() {
+        synchronized(lock) { map.clear() }
+    }
+}
+
+internal fun mangaCoversDir(dataDir: File): File = File(dataDir, "manga-covers")
+
+internal fun mangaCoverFile(dataDir: File, seriesId: String): File =
+    File(mangaCoversDir(dataDir), "$seriesId.jpg")
+
+internal fun resolveExistingLocalFile(handle: String?): File? {
+    if (handle.isNullOrBlank()) return null
+    if (handle.startsWith("content://") || handle.startsWith("file://")) return null
+    val candidate = File(handle)
+    return candidate.takeIf { it.exists() }
+}
+
+/**
+ * Opens a [MangaChapter] strictly in place (zero chapter media copy) via local file or SAF
+ * [DocumentTree], and parses any sibling `.mokuro` sidecar file.
+ */
+internal fun openChapterInPlace(
+    chapter: MangaChapter,
+    watchedFolders: List<MangaWatchedFolder>,
+    actions: PlatformActions,
+): OpenedMangaChapter? {
+    val fileHandle = chapter.fileHandle ?: return null
+    val localFile = resolveExistingLocalFile(fileHandle)
+    if (localFile != null) {
+        val source = when {
+            chapter.isArchive && localFile.isFile -> MangaArchive.openArchive(localFile)
+            !chapter.isArchive && localFile.isDirectory -> MangaArchive.openLooseFolder(localFile)
+            localFile.isFile -> MangaArchive.openArchive(localFile)
+            localFile.isDirectory -> MangaArchive.openLooseFolder(localFile)
+            else -> return null
+        }
+        val mokuro = loadLocalMokuro(chapter.mokuroHandle, source)
+        return OpenedMangaChapter(source = source, mokuroPages = mokuro)
+    }
+
+    val folder = watchedFolders.firstOrNull { it.id == chapter.watchedFolderId } ?: return null
+    val tree = actions.openDocumentTree(folder.treeHandle) ?: return null
+    val entryId = findEntryIdByHandle(
+        tree = tree,
+        targetHandle = fileHandle,
+        preferredParentId = chapter.sourceFolderId,
+    ) ?: return null
+
+    val source = if (chapter.isArchive) {
+        MangaArchive.openTreeArchive(tree, entryId)
+    } else {
+        MangaArchive.openLooseFolder(tree, entryId)
+    }
+
+    val mokuro = loadTreeMokuro(
+        tree = tree,
+        mokuroHandle = chapter.mokuroHandle,
+        seriesFolderId = chapter.sourceFolderId,
+        chapterFolderId = if (chapter.isArchive) null else entryId,
+        source = source,
+    )
+    return OpenedMangaChapter(source = source, mokuroPages = mokuro)
+}
+
+private fun loadLocalMokuro(
+    mokuroHandle: String?,
+    source: MangaChapterSource,
+): Map<Int, MangaPageOcr> {
+    val mokuroFile = resolveExistingLocalFile(mokuroHandle) ?: return emptyMap()
+    if (!mokuroFile.isFile) return emptyMap()
+    return runCatching {
+        val text = mokuroFile.inputStream().use {
+            it.readBytesAtMost(MokuroParser.MAX_MOKURO_BYTES).toString(Charsets.UTF_8)
+        }
+        MokuroParser.parseMapped(text, source.pages.map { it.name })
+    }.onFailure {
+        HonmaniLog.w(IO_TAG, "Failed to parse local .mokuro sidecar", it)
+    }.getOrDefault(emptyMap())
+}
+
+private fun loadTreeMokuro(
+    tree: DocumentTree,
+    mokuroHandle: String?,
+    seriesFolderId: String?,
+    chapterFolderId: String?,
+    source: MangaChapterSource,
+): Map<Int, MangaPageOcr> {
+    if (mokuroHandle.isNullOrBlank()) return emptyMap()
+    val local = resolveExistingLocalFile(mokuroHandle)
+    if (local != null && local.isFile) {
+        return loadLocalMokuro(mokuroHandle, source)
+    }
+    val entryId = findEntryIdByHandle(tree, mokuroHandle, seriesFolderId)
+        ?: chapterFolderId?.let { findEntryIdByHandle(tree, mokuroHandle, it) }
+        ?: return emptyMap()
+    return runCatching {
+        val text = tree.open(entryId)?.use {
+            it.readBytesAtMost(MokuroParser.MAX_MOKURO_BYTES).toString(Charsets.UTF_8)
+        } ?: return emptyMap()
+        MokuroParser.parseMapped(text, source.pages.map { it.name })
+    }.onFailure {
+        HonmaniLog.w(IO_TAG, "Failed to parse tree .mokuro sidecar", it)
+    }.getOrDefault(emptyMap())
+}
+
+/**
+ * Resolves a stored [targetHandle] back to its [DocumentTree] entry ID, checking
+ * [preferredParentId] first before falling back to a bounded breadth-first walk.
+ */
+private fun findEntryIdByHandle(
+    tree: DocumentTree,
+    targetHandle: String,
+    preferredParentId: String?,
+    maxDepth: Int = 4,
+): String? {
+    if (!preferredParentId.isNullOrEmpty()) {
+        val direct = tree.children(preferredParentId)
+        if (direct != null) {
+            for (child in direct) {
+                val h = runCatching { tree.handleOf(child.id) }.getOrNull()
+                if (h == targetHandle) return child.id
+            }
+        }
+    }
+
+    val queue = ArrayDeque<Pair<String, Int>>()
+    queue.add(tree.rootId to 0)
+    while (queue.isNotEmpty()) {
+        val (folderId, depth) = queue.removeFirst()
+        val children = tree.children(folderId) ?: continue
+        for (child in children) {
+            val h = runCatching { tree.handleOf(child.id) }.getOrNull()
+            if (h == targetHandle) return child.id
+            if (child.isFolder && depth < maxDepth) {
+                queue.add(child.id to (depth + 1))
+            }
+        }
+    }
+    return null
+}
+
+/** Writes a downscaled JPEG cover thumbnail for a scanned series into `<dataDir>/manga-covers/`. */
+internal fun writeSeriesCoverThumbnail(
+    dataDir: File,
+    tree: DocumentTree,
+    scanned: ScannedMangaSeries,
+): String? {
+    val dest = mangaCoverFile(dataDir, scanned.seriesId)
+    val coverEntryId = scanned.coverEntryId
+    if (coverEntryId != null) {
+        val raw = runCatching {
+            tree.open(coverEntryId)?.use { it.readBytesAtMost(MangaArchive.MAX_PAGE_BYTES) }
+        }.getOrNull()
+        if (raw != null && writeDownscaledCover(raw, dest)) {
+            return dest.absolutePath
+        }
+    }
+    if (dest.isFile) return dest.absolutePath
+    val firstChapter = scanned.chapters.firstOrNull() ?: return null
+    val fallbackBytes = runCatching {
+        val src = if (firstChapter.isArchive) {
+            MangaArchive.openTreeArchive(tree, firstChapter.entryId)
+        } else {
+            MangaArchive.openLooseFolder(tree, firstChapter.entryId)
+        }
+        src.use { it.readPageBytes(0) }
+    }.getOrNull()
+    if (fallbackBytes != null && writeDownscaledCover(fallbackBytes, dest)) {
+        return dest.absolutePath
+    }
+    return null
+}
+
+/** Writes a downscaled JPEG cover thumbnail from page 0 of an imported standalone CBZ. */
+internal fun writeStandaloneCoverThumbnail(
+    dataDir: File,
+    seriesId: String,
+    source: MangaChapterSource,
+): String? {
+    val dest = mangaCoverFile(dataDir, seriesId)
+    if (dest.isFile) return dest.absolutePath
+    val bytes = runCatching { source.readPageBytes(0) }.getOrNull() ?: return null
+    return if (writeDownscaledCover(bytes, dest)) dest.absolutePath else null
+}
+
+private fun writeDownscaledCover(rawBytes: ByteArray, dest: File): Boolean {
+    return runCatching {
+        val decoded = PlatformImages.decode(rawBytes, maxDimension = COVER_MAX_DIMENSION) ?: return false
+        val encoded = PlatformImages.encodeJpeg(decoded, quality = COVER_JPEG_QUALITY)
+        dest.parentFile?.mkdirs()
+        val temp = File(dest.parentFile, "${dest.name}.tmp")
+        FileOutputStream(temp).use { it.write(encoded) }
+        if (!temp.renameTo(dest)) {
+            temp.copyTo(dest, overwrite = true)
+            temp.delete()
+        }
+        true
+    }.onFailure {
+        HonmaniLog.w(IO_TAG, "Failed to write manga cover thumbnail", it)
+    }.getOrDefault(false)
+}
+
+/** Result of scanning one or more watched manga folders. */
+internal data class MangaFolderScanOutcome(
+    val foldersScanned: Int,
+    val unreadableFolders: Int,
+    val seriesDiscovered: Int,
+    val tachibkCandidate: TachibkPromptCandidate?,
+)
+
+/** Scans [folders] in place, reconciles [store], and evaluates any discovered `.tachibk` backups. */
+internal suspend fun scanWatchedFolders(
+    folders: List<MangaWatchedFolder>,
+    store: MangaLibraryStore,
+    tachibkSync: TachibkSync,
+    actions: PlatformActions,
+): MangaFolderScanOutcome = withContext(Dispatchers.IO) {
+    val dataDir = store.storeFile.parentFile ?: File(".")
+    var scannedCount = 0
+    var unreadableTotal = 0
+    var seriesTotal = 0
+    var latestCandidate: TachibkPromptCandidate? = null
+
+    for (folder in folders) {
+        val tree = actions.openDocumentTree(folder.treeHandle)
+        if (tree == null) {
+            unreadableTotal++
+            continue
+        }
+        val result = MihonLibraryScanner.scan(tree, folder.id)
+        store.applyScan(result) { scanned ->
+            writeSeriesCoverThumbnail(dataDir, tree, scanned)
+        }
+        scannedCount++
+        unreadableTotal += result.unreadableFolders
+        seriesTotal += result.series.size
+
+        if (result.tachibkFiles.isNotEmpty()) {
+            val candidate = runCatching {
+                tachibkSync.evaluateLatestBackup(result.tachibkFiles) { tb ->
+                    tb.localFile?.takeIf { it.isFile }?.inputStream() ?: tree.open(tb.id)
+                }
+            }.onFailure {
+                HonmaniLog.w(IO_TAG, "Failed to evaluate .tachibk backup", it)
+            }.getOrNull()
+            if (candidate != null) {
+                val prev = latestCandidate
+                if (prev == null || candidate.file.modified > prev.file.modified) {
+                    latestCandidate = candidate
+                }
+            }
+        }
+    }
+
+    MangaFolderScanOutcome(
+        foldersScanned = scannedCount,
+        unreadableFolders = unreadableTotal,
+        seriesDiscovered = seriesTotal,
+        tachibkCandidate = latestCandidate,
+    )
+}

@@ -1,0 +1,291 @@
+/*
+ * Copyright (C) 2026 CNFSD Labs
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ */
+package app.honmani.reader.sharedui.manga
+
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import app.honmani.reader.data.manga.MangaBox
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class MangaGestureMathTest {
+
+    private val container = Size(1000f, 1600f)
+    private val portraitImage = Size(800f, 1200f)
+
+    @Test
+    fun fitImageRectCentersAspectFittedImage() {
+        val rect = MangaGestureMath.fitImageRect(container, portraitImage)
+        // Image aspect is 800/1200 = 2/3; container is 1000x1600 -> width-limited to 1000x1500.
+        assertEquals(0f, rect.left, 1e-3f)
+        assertEquals(50f, rect.top, 1e-3f)
+        assertEquals(1000f, rect.width, 1e-3f)
+        assertEquals(1500f, rect.height, 1e-3f)
+    }
+
+    @Test
+    fun coordinateTransformsRoundTripAcrossScalesAndOffsets() {
+        val cases = listOf(
+            Triple(1f, Offset.Zero, Offset(0.25f, 0.75f)),
+            Triple(2.5f, Offset(180f, -240f), Offset(0.62f, 0.31f)),
+            Triple(4f, Offset(-650f, 920f), Offset(0.12f, 0.88f)),
+            Triple(4f, Offset(500f, -400f), Offset(0.5f, 0.5f)),
+        )
+        for ((scale, pan, normPoint) in cases) {
+            val vp = MangaGestureMath.imageToViewport(
+                normalizedPoint = normPoint,
+                scale = scale,
+                panOffset = pan,
+                containerSize = container,
+                imageSize = portraitImage,
+            )
+            val roundTrip = MangaGestureMath.viewportToImage(
+                viewportPoint = vp,
+                scale = scale,
+                panOffset = pan,
+                containerSize = container,
+                imageSize = portraitImage,
+            )
+            assertEquals("x mismatch at scale=$scale", normPoint.x, roundTrip.x, 1e-4f)
+            assertEquals("y mismatch at scale=$scale", normPoint.y, roundTrip.y, 1e-4f)
+        }
+    }
+
+    @Test
+    fun clampOffsetStaysZeroWhenUnzoomedAndBoundsWhenZoomed() {
+        val unzoomed = MangaGestureMath.clampOffset(
+            offset = Offset(200f, -300f),
+            scale = 1f,
+            containerSize = container,
+            imageSize = portraitImage,
+        )
+        assertEquals(0f, unzoomed.x, 1e-4f)
+        assertEquals(0f, unzoomed.y, 1e-4f)
+
+        // At scale 2f: fitted 1000x1500 -> 2000x3000 inside 1000x1600 -> maxPan = (500, 700).
+        val zoomed = MangaGestureMath.clampOffset(
+            offset = Offset(999f, -999f),
+            scale = 2f,
+            containerSize = container,
+            imageSize = portraitImage,
+        )
+        assertEquals(500f, zoomed.x, 1e-3f)
+        assertEquals(-700f, zoomed.y, 1e-3f)
+    }
+
+    @Test
+    fun normalizedRectFromPointsOrdersCornersAndClamps() {
+        val p1 = MangaGestureMath.imageToViewport(
+            normalizedPoint = Offset(0.7f, 0.8f),
+            scale = 2.5f,
+            panOffset = Offset(100f, -150f),
+            containerSize = container,
+            imageSize = portraitImage,
+        )
+        val p2 = MangaGestureMath.imageToViewport(
+            normalizedPoint = Offset(0.3f, 0.2f),
+            scale = 2.5f,
+            panOffset = Offset(100f, -150f),
+            containerSize = container,
+            imageSize = portraitImage,
+        )
+        val box = MangaGestureMath.normalizedRectFromPoints(
+            start = p1,
+            end = p2,
+            scale = 2.5f,
+            panOffset = Offset(100f, -150f),
+            containerSize = container,
+            imageSize = portraitImage,
+        )
+        assertEquals(0.3f, box.x, 1e-4f)
+        assertEquals(0.2f, box.y, 1e-4f)
+        assertEquals(0.4f, box.width, 1e-4f)
+        assertEquals(0.6f, box.height, 1e-4f)
+    }
+
+    @Test
+    fun doubleTapTargetCentersOnBubbleAndResetsWhenAlreadyZoomed() {
+        val bubble = MangaBox(x = 0.42f, y = 0.35f, width = 0.16f, height = 0.22f)
+        val bubbleCenterVp = MangaGestureMath.imageToViewport(
+            normalizedPoint = Offset(bubble.x + bubble.width / 2f, bubble.y + bubble.height / 2f),
+            scale = 1f,
+            panOffset = Offset.Zero,
+            containerSize = container,
+            imageSize = portraitImage,
+        )
+
+        val zoomed = MangaGestureMath.doubleTapTarget(
+            tapPoint = bubbleCenterVp,
+            currentScale = 1f,
+            currentPan = Offset.Zero,
+            containerSize = container,
+            imageSize = portraitImage,
+            tappedBubble = bubble,
+        )
+        assertTrue(
+            "Expected bubble zoom in [2.2, 3.5], got ${zoomed.scale}",
+            zoomed.scale in MangaGestureMath.DEFAULT_DOUBLE_TAP_ZOOM..MangaGestureMath.MAX_BUBBLE_ZOOM,
+        )
+        // Bubble center should map right onto the viewport center (500, 800).
+        val mappedCenter = MangaGestureMath.imageToViewport(
+            normalizedPoint = Offset(bubble.x + bubble.width / 2f, bubble.y + bubble.height / 2f),
+            scale = zoomed.scale,
+            panOffset = zoomed.panOffset,
+            containerSize = container,
+            imageSize = portraitImage,
+        )
+        assertEquals(container.width / 2f, mappedCenter.x, 1f)
+        assertEquals(container.height / 2f, mappedCenter.y, 1f)
+
+        // Second double-tap while zoomed resets cleanly back to 1f at Offset.Zero.
+        val reset = MangaGestureMath.doubleTapTarget(
+            tapPoint = bubbleCenterVp,
+            currentScale = zoomed.scale,
+            currentPan = zoomed.panOffset,
+            containerSize = container,
+            imageSize = portraitImage,
+            tappedBubble = bubble,
+        )
+        assertEquals(1f, reset.scale, 1e-4f)
+        assertEquals(Offset.Zero, reset.panOffset)
+    }
+
+    @Test
+    fun doubleTapTargetWithoutBubbleZoomsToDefaultScaleAndClampsEdgeTap() {
+        val edgeTap = Offset(10f, 60f)
+        val target = MangaGestureMath.doubleTapTarget(
+            tapPoint = edgeTap,
+            currentScale = 1f,
+            currentPan = Offset.Zero,
+            containerSize = container,
+            imageSize = portraitImage,
+            tappedBubble = null,
+        )
+        assertEquals(MangaGestureMath.DEFAULT_DOUBLE_TAP_ZOOM, target.scale, 1e-4f)
+        val clamped = MangaGestureMath.clampOffset(
+            offset = target.panOffset,
+            scale = target.scale,
+            containerSize = container,
+            imageSize = portraitImage,
+        )
+        assertEquals(clamped.x, target.panOffset.x, 1e-3f)
+        assertEquals(clamped.y, target.panOffset.y, 1e-3f)
+    }
+
+    @Test
+    fun shouldTurnPageAtEdgeRespectsZoomAndPinning() {
+        // Below threshold -> no turn.
+        assertNull(
+            MangaGestureMath.shouldTurnPageAtEdge(
+                dragDelta = 40f,
+                scale = 1f,
+                currentOffsetAxis = 0f,
+                maxOffsetAxis = 0f,
+                invertDirection = true,
+            ),
+        )
+
+        // Unzoomed RTL: dragging right (+100) pulls next page from left -> NEXT.
+        assertEquals(
+            PageTurnDirection.NEXT,
+            MangaGestureMath.shouldTurnPageAtEdge(
+                dragDelta = 100f,
+                scale = 1f,
+                currentOffsetAxis = 0f,
+                maxOffsetAxis = 0f,
+                invertDirection = true,
+            ),
+        )
+        // Unzoomed LTR: dragging right (+100) pulls previous page -> PREVIOUS.
+        assertEquals(
+            PageTurnDirection.PREVIOUS,
+            MangaGestureMath.shouldTurnPageAtEdge(
+                dragDelta = 100f,
+                scale = 1f,
+                currentOffsetAxis = 0f,
+                maxOffsetAxis = 0f,
+                invertDirection = false,
+            ),
+        )
+
+        // Zoomed in the middle -> suppressed.
+        assertNull(
+            MangaGestureMath.shouldTurnPageAtEdge(
+                dragDelta = 120f,
+                scale = 2.5f,
+                currentOffsetAxis = 0f,
+                maxOffsetAxis = 500f,
+                invertDirection = true,
+            ),
+        )
+
+        // Zoomed and firmly pinned at positive edge -> fires handoff.
+        val edgeTurn = MangaGestureMath.shouldTurnPageAtEdge(
+            dragDelta = 120f,
+            scale = 2.5f,
+            currentOffsetAxis = 498f,
+            maxOffsetAxis = 500f,
+            invertDirection = true,
+        )
+        assertNotNull(edgeTurn)
+        assertEquals(PageTurnDirection.NEXT, edgeTurn)
+
+        // Zoomed and pinned at negative edge, dragging negative -> PREVIOUS in RTL.
+        assertEquals(
+            PageTurnDirection.PREVIOUS,
+            MangaGestureMath.shouldTurnPageAtEdge(
+                dragDelta = -120f,
+                scale = 2.5f,
+                currentOffsetAxis = -499f,
+                maxOffsetAxis = 500f,
+                invertDirection = true,
+            ),
+        )
+    }
+
+    @Test
+    fun buildSpreadsKeepsCoverSoloAndPairsInRtlOrder() {
+        val oddSpreads = MangaGestureMath.buildSpreads(pageCount = 5, coverSingle = true)
+        assertEquals(
+            listOf(
+                MangaSpread(rightPageIndex = 0, leftPageIndex = null),
+                MangaSpread(rightPageIndex = 1, leftPageIndex = 2),
+                MangaSpread(rightPageIndex = 3, leftPageIndex = 4),
+            ),
+            oddSpreads,
+        )
+        assertEquals(0, MangaGestureMath.spreadIndexForPage(oddSpreads, 0))
+        assertEquals(1, MangaGestureMath.spreadIndexForPage(oddSpreads, 1))
+        assertEquals(1, MangaGestureMath.spreadIndexForPage(oddSpreads, 2))
+        assertEquals(2, MangaGestureMath.spreadIndexForPage(oddSpreads, 4))
+        assertEquals(3, MangaGestureMath.pageIndexForSpread(oddSpreads, 2))
+
+        val evenSpreads = MangaGestureMath.buildSpreads(pageCount = 4, coverSingle = true)
+        assertEquals(
+            listOf(
+                MangaSpread(rightPageIndex = 0, leftPageIndex = null),
+                MangaSpread(rightPageIndex = 1, leftPageIndex = 2),
+                MangaSpread(rightPageIndex = 3, leftPageIndex = null),
+            ),
+            evenSpreads,
+        )
+
+        val pairedFromStart = MangaGestureMath.buildSpreads(pageCount = 4, coverSingle = false)
+        assertEquals(
+            listOf(
+                MangaSpread(rightPageIndex = 0, leftPageIndex = 1),
+                MangaSpread(rightPageIndex = 2, leftPageIndex = 3),
+            ),
+            pairedFromStart,
+        )
+    }
+}

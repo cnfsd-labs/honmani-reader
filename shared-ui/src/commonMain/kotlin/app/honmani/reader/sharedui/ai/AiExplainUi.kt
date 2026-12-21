@@ -1,0 +1,653 @@
+package app.honmani.reader.sharedui.ai
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import app.honmani.reader.data.ai.AiError
+import app.honmani.reader.data.ai.AiResult
+import app.honmani.reader.data.ai.AiSentenceContext
+import app.honmani.reader.data.ai.AiSettings
+import app.honmani.reader.data.ai.AiTurn
+import app.honmani.reader.data.ai.ExplainBlock
+import app.honmani.reader.data.ai.ExplainInline
+import app.honmani.reader.data.ai.ExplainMarkdown
+import app.honmani.reader.data.ai.GeminiClient
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.ai_error_api_not_enabled
+import app.honmani.reader.sharedui.resources.ai_error_disabled
+import app.honmani.reader.sharedui.resources.ai_error_empty_or_blocked
+import app.honmani.reader.sharedui.resources.ai_error_invalid_response
+import app.honmani.reader.sharedui.resources.ai_error_missing_key
+import app.honmani.reader.sharedui.resources.ai_error_network
+import app.honmani.reader.sharedui.resources.ai_error_rate_limited
+import app.honmani.reader.sharedui.resources.ai_error_server
+import app.honmani.reader.sharedui.resources.ai_error_unauthorized
+import app.honmani.reader.sharedui.resources.ai_explain_button
+import app.honmani.reader.sharedui.resources.ai_explain_confusing_hint
+import app.honmani.reader.sharedui.resources.ai_explain_disclaimer
+import app.honmani.reader.sharedui.resources.ai_explain_followup_hint
+import app.honmani.reader.sharedui.resources.ai_explain_loading
+import app.honmani.reader.sharedui.resources.ai_explain_send
+import app.honmani.reader.sharedui.resources.ai_explain_title
+import app.honmani.reader.sharedui.resources.ai_settings_custom_model_hint
+import app.honmani.reader.sharedui.resources.ai_settings_disclosure_accept
+import app.honmani.reader.sharedui.resources.ai_settings_disclosure_body
+import app.honmani.reader.sharedui.resources.ai_settings_disclosure_title
+import app.honmani.reader.sharedui.resources.ai_settings_enable
+import app.honmani.reader.sharedui.resources.ai_settings_key_clear
+import app.honmani.reader.sharedui.resources.ai_settings_key_label
+import app.honmani.reader.sharedui.resources.ai_settings_key_save
+import app.honmani.reader.sharedui.resources.ai_settings_key_saved
+import app.honmani.reader.sharedui.resources.ai_settings_model_label
+import app.honmani.reader.sharedui.resources.ai_settings_reuse_google_key
+import app.honmani.reader.sharedui.resources.ai_settings_reuse_google_key_details
+import app.honmani.reader.sharedui.resources.ai_settings_summary
+import app.honmani.reader.sharedui.resources.ai_settings_test
+import app.honmani.reader.sharedui.resources.ai_settings_test_ok
+import app.honmani.reader.sharedui.resources.ai_settings_title
+import app.honmani.reader.sharedui.resources.ic_hidden
+import app.honmani.reader.sharedui.resources.ic_visible
+import app.honmani.reader.sharedui.resources.ocr_pdf_cancel
+import app.honmani.reader.sharedui.theme.MotionSpinner
+import app.honmani.reader.sharedui.theme.ja
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
+
+/**
+ * Optional BYOK AI sentence explanation section shown inside the dictionary lookup panel.
+ *
+ * Renders **only** when [aiSettings.isConfigured] is `true`. Supports an optional initial
+ * "What's confusing?" question, multi-turn follow-ups, tappable Japanese inline runs via
+ * [ExplainMarkdown], and an optional lazy [resolveContext] supplier invoked only when the user
+ * explicitly triggers an explanation.
+ */
+@Composable
+fun AiExplainSection(
+    context: AiSentenceContext,
+    aiSettings: AiSettings,
+    geminiClient: GeminiClient,
+    onLookupJapanese: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    resolveContext: (suspend () -> AiSentenceContext)? = null,
+) {
+    // Observe flows so changes in Settings recompose immediately.
+    val enabled by aiSettings.enabled.collectAsState()
+    val hasDedicatedKey by aiSettings.hasDedicatedKey.collectAsState()
+    val reuseGoogleKey by aiSettings.reuseGoogleCloudKey.collectAsState()
+    val configured = remember(enabled, hasDedicatedKey, reuseGoogleKey) { aiSettings.isConfigured }
+    if (!configured) return
+
+    val scope = rememberCoroutineScope()
+    var activeContext by remember(context) { mutableStateOf(context) }
+    var turns by remember(context) { mutableStateOf<List<AiTurn>>(emptyList()) }
+    var initialQuestion by remember(context) { mutableStateOf("") }
+    var followUpInput by remember(context) { mutableStateOf("") }
+    var loading by remember(context) { mutableStateOf(false) }
+    var error by remember(context) { mutableStateOf<AiError?>(null) }
+
+    fun triggerExplain(question: String?, isFollowUp: Boolean) {
+        if (loading) return
+        val cleanQuestion = question?.trim()?.ifEmpty { null }
+        loading = true
+        error = null
+        scope.launch {
+            val ctx = if (!isFollowUp && resolveContext != null) {
+                runCatching { resolveContext() }.getOrDefault(activeContext)
+            } else {
+                activeContext
+            }
+            activeContext = ctx
+            val priorHistory = if (isFollowUp) turns else emptyList()
+            when (val result = geminiClient.explainSentence(ctx, userQuestion = cleanQuestion, history = priorHistory)) {
+                is AiResult.Success -> {
+                    turns = if (isFollowUp) {
+                        val appended = if (cleanQuestion != null) {
+                            priorHistory + AiTurn(GeminiClient.ROLE_USER, cleanQuestion)
+                        } else {
+                            priorHistory
+                        }
+                        appended + AiTurn(GeminiClient.ROLE_MODEL, result.text)
+                    } else {
+                        listOf(AiTurn(GeminiClient.ROLE_MODEL, result.text))
+                    }
+                    if (isFollowUp) followUpInput = "" else initialQuestion = ""
+                }
+                is AiResult.Failure -> {
+                    error = result.error
+                }
+            }
+            loading = false
+        }
+    }
+
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = stringResource(Res.string.ai_explain_title),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
+
+            if (turns.isEmpty()) {
+                OutlinedTextField(
+                    value = initialQuestion,
+                    onValueChange = { initialQuestion = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    placeholder = { Text(stringResource(Res.string.ai_explain_confusing_hint)) },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                    keyboardActions = KeyboardActions(onSend = { triggerExplain(initialQuestion, isFollowUp = false) }),
+                )
+                Button(
+                    onClick = { triggerExplain(initialQuestion, isFollowUp = false) },
+                    enabled = !loading && activeContext.selectedSentence.isNotBlank(),
+                ) {
+                    Text(stringResource(Res.string.ai_explain_button))
+                }
+            } else {
+                turns.forEachIndexed { index, turn ->
+                    if (index > 0) HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                    if (turn.role == GeminiClient.ROLE_USER) {
+                        Text(
+                            text = turn.text,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    } else {
+                        val blocks = remember(turn.text) { ExplainMarkdown.parse(turn.text) }
+                        ExplainMarkdownContent(
+                            blocks = blocks,
+                            onLookupJapanese = onLookupJapanese,
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    OutlinedTextField(
+                        value = followUpInput,
+                        onValueChange = { followUpInput = it },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                        placeholder = { Text(stringResource(Res.string.ai_explain_followup_hint)) },
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                        keyboardActions = KeyboardActions(
+                            onSend = {
+                                if (followUpInput.isNotBlank()) triggerExplain(followUpInput, isFollowUp = true)
+                            },
+                        ),
+                    )
+                    Button(
+                        onClick = { triggerExplain(followUpInput, isFollowUp = true) },
+                        enabled = !loading && followUpInput.isNotBlank(),
+                    ) {
+                        Text(stringResource(Res.string.ai_explain_send))
+                    }
+                }
+            }
+
+            if (loading) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    MotionSpinner(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Text(
+                        text = stringResource(Res.string.ai_explain_loading),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            error?.let { err ->
+                Text(
+                    text = aiErrorMessage(err),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+
+            Text(
+                text = stringResource(Res.string.ai_explain_disclaimer),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ExplainMarkdownContent(
+    blocks: List<ExplainBlock>,
+    onLookupJapanese: (String) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (block in blocks) {
+            when (block) {
+                is ExplainBlock.Heading -> {
+                    val style = when (block.level) {
+                        1, 2 -> MaterialTheme.typography.titleSmall
+                        else -> MaterialTheme.typography.labelLarge
+                    }
+                    ExplainInlineText(
+                        inlines = block.inlines,
+                        style = style.ja(),
+                        onLookupJapanese = onLookupJapanese,
+                    )
+                }
+
+                is ExplainBlock.Bullet -> {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = "•",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        ExplainInlineText(
+                            inlines = block.inlines,
+                            style = MaterialTheme.typography.bodyMedium.ja(),
+                            onLookupJapanese = onLookupJapanese,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+
+                is ExplainBlock.Paragraph -> {
+                    ExplainInlineText(
+                        inlines = block.inlines,
+                        style = MaterialTheme.typography.bodyMedium.ja(),
+                        onLookupJapanese = onLookupJapanese,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExplainInlineText(
+    inlines: List<ExplainInline>,
+    style: androidx.compose.ui.text.TextStyle,
+    onLookupJapanese: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val jpColor = MaterialTheme.colorScheme.primary
+    val codeBg = MaterialTheme.colorScheme.surfaceContainerHighest
+    val annotated = remember(inlines, jpColor, codeBg) {
+        buildAnnotatedString {
+            for (inline in inlines) {
+                val spanStyle = SpanStyle(
+                    fontWeight = if (inline.bold) FontWeight.SemiBold else null,
+                    fontFamily = if (inline.code) FontFamily.Monospace else null,
+                    background = if (inline.code) codeBg else androidx.compose.ui.graphics.Color.Unspecified,
+                    color = if (inline.isJapanese) jpColor else androidx.compose.ui.graphics.Color.Unspecified,
+                    textDecoration = if (inline.isJapanese) TextDecoration.Underline else null,
+                )
+                if (inline.isJapanese) {
+                    val query = inline.text
+                    withLink(
+                        LinkAnnotation.Clickable(
+                            tag = "jp",
+                            linkInteractionListener = { onLookupJapanese(query) },
+                        ),
+                    ) {
+                        withStyle(spanStyle) { append(inline.text) }
+                    }
+                } else {
+                    withStyle(spanStyle) { append(inline.text) }
+                }
+            }
+        }
+    }
+    Text(
+        text = annotated,
+        style = style,
+        modifier = modifier,
+    )
+}
+
+/**
+ * Settings section for configuring optional BYOK Gemini AI explanations.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun AiSettingsSection(
+    aiSettings: AiSettings,
+    geminiClient: GeminiClient,
+    hasGoogleCloudKey: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val scope = rememberCoroutineScope()
+    val enabled by aiSettings.enabled.collectAsState()
+    val hasDedicatedKey by aiSettings.hasDedicatedKey.collectAsState()
+    val reuseGoogleKey by aiSettings.reuseGoogleCloudKey.collectAsState()
+    val activeModel by aiSettings.model.collectAsState()
+    val privacyAccepted by aiSettings.privacyAccepted.collectAsState()
+
+    var showDisclosure by remember { mutableStateOf(false) }
+    var keyInput by remember { mutableStateOf("") }
+    var showKeyPlain by remember { mutableStateOf(false) }
+    var customModelInput by remember(activeModel) {
+        mutableStateOf(if (activeModel in AiSettings.PRESET_MODELS) "" else activeModel)
+    }
+    var testing by remember { mutableStateOf(false) }
+    var testMessage by remember { mutableStateOf<String?>(null) }
+    var testIsError by remember { mutableStateOf(false) }
+
+    val testOkLabel = stringResource(Res.string.ai_settings_test_ok)
+
+    if (showDisclosure) {
+        AlertDialog(
+            onDismissRequest = { showDisclosure = false },
+            title = { Text(stringResource(Res.string.ai_settings_disclosure_title)) },
+            text = { Text(stringResource(Res.string.ai_settings_disclosure_body)) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        aiSettings.setPrivacyAccepted(true)
+                        aiSettings.setEnabled(true)
+                        showDisclosure = false
+                    },
+                ) {
+                    Text(stringResource(Res.string.ai_settings_disclosure_accept))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDisclosure = false }) {
+                    Text(stringResource(Res.string.ocr_pdf_cancel))
+                }
+            },
+        )
+    }
+
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text(stringResource(Res.string.ai_settings_title), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        text = stringResource(Res.string.ai_settings_summary),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(
+                    checked = enabled,
+                    onCheckedChange = { turnOn ->
+                        if (turnOn && !privacyAccepted) {
+                            showDisclosure = true
+                        } else {
+                            aiSettings.setEnabled(turnOn)
+                        }
+                    },
+                )
+            }
+
+            if (enabled) {
+                HorizontalDivider()
+
+                OutlinedTextField(
+                    value = keyInput,
+                    onValueChange = { keyInput = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text(stringResource(Res.string.ai_settings_key_label)) },
+                    supportingText = if (hasDedicatedKey) {
+                        { Text(stringResource(Res.string.ai_settings_key_saved)) }
+                    } else {
+                        null
+                    },
+                    visualTransformation = if (showKeyPlain) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        IconButton(onClick = { showKeyPlain = !showKeyPlain }) {
+                            Icon(
+                                painter = painterResource(if (showKeyPlain) Res.drawable.ic_hidden else Res.drawable.ic_visible),
+                                contentDescription = null,
+                            )
+                        }
+                    },
+                )
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = {
+                            if (aiSettings.setApiKey(keyInput)) {
+                                keyInput = ""
+                                testMessage = null
+                            }
+                        },
+                        enabled = keyInput.isNotBlank(),
+                    ) {
+                        Text(stringResource(Res.string.ai_settings_key_save))
+                    }
+                    if (hasDedicatedKey) {
+                        OutlinedButton(
+                            onClick = {
+                                aiSettings.setApiKey("")
+                                keyInput = ""
+                                testMessage = null
+                            },
+                        ) {
+                            Text(stringResource(Res.string.ai_settings_key_clear))
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(
+                            text = stringResource(Res.string.ai_settings_reuse_google_key),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Text(
+                            text = stringResource(Res.string.ai_settings_reuse_google_key_details),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = reuseGoogleKey,
+                        onCheckedChange = { aiSettings.setReuseGoogleCloudKey(it) },
+                        enabled = hasGoogleCloudKey || reuseGoogleKey,
+                    )
+                }
+
+                HorizontalDivider()
+
+                Text(
+                    text = stringResource(Res.string.ai_settings_model_label),
+                    style = MaterialTheme.typography.titleSmall,
+                )
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    for (preset in AiSettings.PRESET_MODELS) {
+                        FilterChip(
+                            selected = activeModel == preset,
+                            onClick = {
+                                aiSettings.setModel(preset)
+                                customModelInput = ""
+                            },
+                            label = { Text(preset) },
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    OutlinedTextField(
+                        value = customModelInput,
+                        onValueChange = { customModelInput = it },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                        placeholder = { Text(stringResource(Res.string.ai_settings_custom_model_hint)) },
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            val clean = AiSettings.sanitizeModel(customModelInput)
+                            aiSettings.setModel(clean)
+                            customModelInput = if (clean in AiSettings.PRESET_MODELS) "" else clean
+                        },
+                        enabled = customModelInput.isNotBlank(),
+                    ) {
+                        Text(stringResource(Res.string.ai_settings_key_save))
+                    }
+                }
+
+                Spacer(Modifier.height(4.dp))
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            if (testing) return@OutlinedButton
+                            testing = true
+                            testMessage = null
+                            scope.launch {
+                                when (val result = geminiClient.testConnection()) {
+                                    is AiResult.Success -> {
+                                        testIsError = false
+                                        testMessage = testOkLabel
+                                    }
+                                    is AiResult.Failure -> {
+                                        testIsError = true
+                                        testMessage = aiErrorPlainMessage(result.error)
+                                    }
+                                }
+                                testing = false
+                            }
+                        },
+                        enabled = !testing && aiSettings.resolveApiKey() != null,
+                    ) {
+                        Text(stringResource(Res.string.ai_settings_test))
+                    }
+                    if (testing) {
+                        MotionSpinner(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    }
+                }
+
+                testMessage?.let { msg ->
+                    Text(
+                        text = msg,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (testIsError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                    )
+                }
+
+                Text(
+                    text = stringResource(Res.string.ai_settings_disclosure_body),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun aiErrorMessage(error: AiError): String = when (error) {
+    AiError.Disabled -> stringResource(Res.string.ai_error_disabled)
+    AiError.MissingKey -> stringResource(Res.string.ai_error_missing_key)
+    AiError.Unauthorized -> stringResource(Res.string.ai_error_unauthorized)
+    AiError.ApiNotEnabled -> stringResource(Res.string.ai_error_api_not_enabled)
+    AiError.RateLimited -> stringResource(Res.string.ai_error_rate_limited)
+    AiError.EmptyOrBlocked -> stringResource(Res.string.ai_error_empty_or_blocked)
+    AiError.InvalidResponse -> stringResource(Res.string.ai_error_invalid_response)
+    is AiError.Network -> stringResource(Res.string.ai_error_network, error.message)
+    is AiError.Server -> stringResource(Res.string.ai_error_server, error.status, error.message)
+}
+
+private fun aiErrorPlainMessage(error: AiError): String = when (error) {
+    AiError.Disabled -> "AI explanation is turned off in Settings."
+    AiError.MissingKey -> "Add a Gemini API key in Settings to use AI explanations."
+    AiError.Unauthorized -> "The API key was rejected. Check your Gemini API key in Settings."
+    AiError.ApiNotEnabled -> "Generative Language API is not enabled for this Google Cloud key. Enable it in Google Cloud Console or enter a dedicated Google AI Studio key."
+    AiError.RateLimited -> "Rate limit reached. Wait a moment and try again."
+    AiError.EmptyOrBlocked -> "No explanation was returned for this sentence."
+    AiError.InvalidResponse -> "Received an unexpected response from the AI service."
+    is AiError.Network -> "Network error: ${error.message}"
+    is AiError.Server -> "Server error (${error.status}): ${error.message}"
+}

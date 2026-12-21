@@ -1,0 +1,685 @@
+/*
+ * Copyright (C) 2026 CNFSD Labs
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ */
+package app.honmani.reader.sharedui.manga
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isCtrlPressed
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
+import app.honmani.reader.data.manga.MangaBox
+import app.honmani.reader.data.manga.MangaBubble
+import app.honmani.reader.data.manga.MangaPageOcr
+import app.honmani.reader.sharedui.platform.LocalSharedEInk
+import app.honmani.reader.sharedui.platform.LocalSharedMotionEnabled
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+
+/** Rendered bitmap + optional OCR overlay data for a single page inside [MangaGestureCanvas]. */
+internal data class MangaRenderedPage(
+    val pageIndex: Int,
+    val bitmap: ImageBitmap?,
+    val ocr: MangaPageOcr?,
+)
+
+/**
+ * Shared zoom/pan state controller exposed to [MangaViewerScreen] so keyboard shortcuts (`+`/`-`/`0`)
+ * and the floating "Scan visible area" action stay in sync with the active page canvas.
+ */
+internal class MangaZoomController {
+    var scale by mutableFloatStateOf(MangaGestureMath.MIN_SCALE)
+        private set
+    var panOffset by mutableStateOf(Offset.Zero)
+        private set
+    var containerSize by mutableStateOf(Size.Zero)
+        internal set
+    var contentBaseSize by mutableStateOf(Size.Zero)
+        internal set
+    var primaryPageIndex by mutableIntStateOf(0)
+        internal set
+    var primaryBaseRect by mutableStateOf(Rect.Zero)
+        internal set
+
+    val isZoomed: Boolean
+        get() = scale > MangaGestureMath.ZOOMED_THRESHOLD
+
+    fun updateTransform(newScale: Float, newPan: Offset) {
+        val clampedScale = newScale.coerceIn(MangaGestureMath.MIN_SCALE, MangaGestureMath.MAX_SCALE)
+        scale = clampedScale
+        panOffset = if (clampedScale <= MangaGestureMath.ZOOMED_THRESHOLD) {
+            Offset.Zero
+        } else {
+            MangaGestureMath.clampOffsetForContent(
+                offset = newPan,
+                scale = clampedScale,
+                containerSize = containerSize,
+                contentBaseSize = contentBaseSize,
+            )
+        }
+    }
+
+    fun zoomByDelta(delta: Float) {
+        val target = (scale + delta).coerceIn(MangaGestureMath.MIN_SCALE, MangaGestureMath.MAX_SCALE)
+        updateTransform(target, if (target <= MangaGestureMath.ZOOMED_THRESHOLD) Offset.Zero else panOffset)
+    }
+
+    fun zoomByFactor(factor: Float) {
+        val target = (scale * factor).coerceIn(MangaGestureMath.MIN_SCALE, MangaGestureMath.MAX_SCALE)
+        updateTransform(target, if (target <= MangaGestureMath.ZOOMED_THRESHOLD) Offset.Zero else panOffset)
+    }
+
+    fun reset() {
+        scale = MangaGestureMath.MIN_SCALE
+        panOffset = Offset.Zero
+    }
+
+    /** Normalized visible region of the primary displayed page for "Scan visible area". */
+    fun currentVisibleBox(): MangaBox {
+        if (primaryBaseRect.isEmpty || containerSize.width <= 0f || containerSize.height <= 0f) {
+            return MangaBox(0f, 0f, 1f, 1f)
+        }
+        return MangaGestureMath.visibleImageBoxInRect(
+            baseRect = primaryBaseRect,
+            scale = scale,
+            panOffset = panOffset,
+            containerSize = containerSize,
+        )
+    }
+}
+
+private data class PageLayoutRect(
+    val page: MangaRenderedPage,
+    val baseRect: Rect,
+)
+
+/**
+ * Interactive manga page / double-page spread canvas supporting:
+ * - Pinch-to-zoom (`1f..5f`), smooth double-tap zoom (bubble-aware), and desktop Ctrl+wheel zoom
+ * - Clamped panning when zoomed with clean edge page-turn handoff
+ * - Toggleable subtle bubble outlines projected with exact [MangaGestureMath] transforms
+ * - Bubble tap hit-testing and draw-a-box region OCR (via toolbar toggle or long-press + drag).
+ */
+@Composable
+internal fun MangaGestureCanvas(
+    rightPage: MangaRenderedPage,
+    leftPage: MangaRenderedPage? = null,
+    controller: MangaZoomController = remember { MangaZoomController() },
+    showBubbleOutlines: Boolean = false,
+    drawBoxMode: Boolean = false,
+    selectedBubbleId: String? = null,
+    isVerticalPaging: Boolean = false,
+    invertHorizontalTurn: Boolean = true,
+    onBubbleTap: (pageIndex: Int, bubble: MangaBubble) -> Unit = { _, _ -> },
+    onRegionSelected: (pageIndex: Int, box: MangaBox) -> Unit = { _, _ -> },
+    onTapZone: (normalizedX: Float) -> Unit = {},
+    onTurnPage: (PageTurnDirection) -> Unit = {},
+    modifier: Modifier = Modifier,
+) {
+    val motionEnabled = LocalSharedMotionEnabled.current
+    val eInk = LocalSharedEInk.current
+    val scope = rememberCoroutineScope()
+
+    var containerSize by remember { mutableStateOf(Size.Zero) }
+    var dragStart by remember { mutableStateOf<Offset?>(null) }
+    var dragEnd by remember { mutableStateOf<Offset?>(null) }
+
+    var zoomAnimJob by remember { mutableStateOf<Job?>(null) }
+
+    val latestRightPage by rememberUpdatedState(rightPage)
+    val latestLeftPage by rememberUpdatedState(leftPage)
+    val latestDrawBoxMode by rememberUpdatedState(drawBoxMode)
+    val latestMotionEnabled by rememberUpdatedState(motionEnabled)
+    val latestOnBubbleTap by rememberUpdatedState(onBubbleTap)
+    val latestOnRegionSelected by rememberUpdatedState(onRegionSelected)
+    val latestOnTapZone by rememberUpdatedState(onTapZone)
+    val latestOnTurnPage by rememberUpdatedState(onTurnPage)
+    val latestIsVertical by rememberUpdatedState(isVerticalPaging)
+    val latestInvertHorizontal by rememberUpdatedState(invertHorizontalTurn)
+
+    // Compute exact unzoomed base rectangles for single page or RTL double spread.
+    val pageLayouts: List<PageLayoutRect> = remember(
+        containerSize,
+        rightPage.pageIndex,
+        rightPage.bitmap,
+        leftPage?.pageIndex,
+        leftPage?.bitmap,
+    ) {
+        if (containerSize.width <= 0f || containerSize.height <= 0f) {
+            emptyList()
+        } else if (leftPage == null) {
+            val bmp = rightPage.bitmap
+            val rect = if (bmp != null) {
+                MangaGestureMath.fitImageRect(
+                    containerSize = containerSize,
+                    imageSize = Size(bmp.width.toFloat(), bmp.height.toFloat()),
+                )
+            } else {
+                Rect.Zero
+            }
+            listOf(PageLayoutRect(rightPage, rect))
+        } else {
+            val halfW = containerSize.width / 2f
+            val leftSlot = Rect(0f, 0f, halfW, containerSize.height)
+            val rightSlot = Rect(halfW, 0f, containerSize.width, containerSize.height)
+            val leftRect = leftPage.bitmap?.let { bmp ->
+                MangaGestureMath.fitImageInSlot(
+                    slotRect = leftSlot,
+                    imageSize = Size(bmp.width.toFloat(), bmp.height.toFloat()),
+                    alignRight = true,
+                )
+            } ?: Rect.Zero
+            val rightRect = rightPage.bitmap?.let { bmp ->
+                MangaGestureMath.fitImageInSlot(
+                    slotRect = rightSlot,
+                    imageSize = Size(bmp.width.toFloat(), bmp.height.toFloat()),
+                    alignRight = false,
+                )
+            } ?: Rect.Zero
+            listOf(
+                PageLayoutRect(leftPage, leftRect),
+                PageLayoutRect(rightPage, rightRect),
+            )
+        }
+    }
+
+    val contentBaseSize: Size = remember(pageLayouts) {
+        val nonEmpty = pageLayouts.map { it.baseRect }.filter { !it.isEmpty }
+        if (nonEmpty.isEmpty()) {
+            Size.Zero
+        } else {
+            val minL = nonEmpty.minOf { it.left }
+            val minT = nonEmpty.minOf { it.top }
+            val maxR = nonEmpty.maxOf { it.right }
+            val maxB = nonEmpty.maxOf { it.bottom }
+            Size(maxR - minL, maxB - minT)
+        }
+    }
+
+    val latestLayouts by rememberUpdatedState(pageLayouts)
+    val latestContentBaseSize by rememberUpdatedState(contentBaseSize)
+
+    LaunchedEffect(containerSize, contentBaseSize, pageLayouts, rightPage.pageIndex) {
+        controller.containerSize = containerSize
+        controller.contentBaseSize = contentBaseSize
+        controller.primaryPageIndex = rightPage.pageIndex
+        controller.primaryBaseRect = pageLayouts.firstOrNull { it.page.pageIndex == rightPage.pageIndex }?.baseRect
+            ?: Rect.Zero
+    }
+
+    fun findHitBubble(viewportPoint: Offset): Pair<PageLayoutRect, MangaBubble>? {
+        val currentScale = controller.scale
+        val currentPan = controller.panOffset
+        var bestMatch: Pair<PageLayoutRect, MangaBubble>? = null
+        var bestArea = Float.MAX_VALUE
+        for (layout in latestLayouts) {
+            val baseRect = layout.baseRect
+            val bubbles = layout.page.ocr?.bubbles.orEmpty()
+            if (baseRect.isEmpty || bubbles.isEmpty()) continue
+            val norm = MangaGestureMath.viewportToImageInRect(
+                viewportPoint = viewportPoint,
+                baseRect = baseRect,
+                scale = currentScale,
+                panOffset = currentPan,
+                containerSize = containerSize,
+            )
+            if (norm.x !in 0f..1f || norm.y !in 0f..1f) continue
+            for (bubble in bubbles) {
+                val b = bubble.box
+                if (norm.x in b.x..b.right && norm.y in b.y..b.bottom) {
+                    val area = b.width * b.height
+                    if (area < bestArea) {
+                        bestArea = area
+                        bestMatch = layout to bubble
+                    }
+                }
+            }
+        }
+        return bestMatch
+    }
+
+    fun resolveLayoutForViewportPoint(viewportPoint: Offset): PageLayoutRect? {
+        val layouts = latestLayouts.filter { !it.baseRect.isEmpty }
+        if (layouts.isEmpty()) return null
+        if (layouts.size == 1) return layouts.first()
+        for (layout in layouts) {
+            val norm = MangaGestureMath.viewportToImageInRect(
+                viewportPoint = viewportPoint,
+                baseRect = layout.baseRect,
+                scale = controller.scale,
+                panOffset = controller.panOffset,
+                containerSize = containerSize,
+            )
+            if (norm.x in 0f..1f && norm.y in 0f..1f) return layout
+        }
+        return layouts.first()
+    }
+
+    fun finishSelectionBox(start: Offset, end: Offset) {
+        val mid = Offset((start.x + end.x) / 2f, (start.y + end.y) / 2f)
+        val layout = resolveLayoutForViewportPoint(mid) ?: return
+        val box = MangaGestureMath.normalizedRectFromPointsInRect(
+            start = start,
+            end = end,
+            baseRect = layout.baseRect,
+            scale = controller.scale,
+            panOffset = controller.panOffset,
+            containerSize = containerSize,
+        )
+        if (box.width >= 0.015f && box.height >= 0.015f) {
+            latestOnRegionSelected(layout.page.pageIndex, box)
+        }
+    }
+
+    fun animateOrSnapZoom(target: ZoomTarget) {
+        zoomAnimJob?.cancel()
+        if (!latestMotionEnabled) {
+            controller.updateTransform(target.scale, target.panOffset)
+            return
+        }
+        val startScale = controller.scale
+        val startPan = controller.panOffset
+        zoomAnimJob = scope.launch {
+            val progress = Animatable(0f)
+            progress.animateTo(1f, animationSpec = tween(durationMillis = 220)) {
+                val t = value
+                val s = startScale + (target.scale - startScale) * t
+                val p = Offset(
+                    x = startPan.x + (target.panOffset.x - startPan.x) * t,
+                    y = startPan.y + (target.panOffset.y - startPan.y) * t,
+                )
+                controller.updateTransform(s, p)
+            }
+            controller.updateTransform(target.scale, target.panOffset)
+        }
+    }
+
+    val bubbleStrokeColor = if (eInk) {
+        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+    } else {
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+    }
+    val bubbleFillColor = if (eInk) {
+        Color.Transparent
+    } else {
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.07f)
+    }
+    val selectedStrokeColor = MaterialTheme.colorScheme.tertiary
+    val selectedFillColor = if (eInk) {
+        Color.Transparent
+    } else {
+        MaterialTheme.colorScheme.tertiary.copy(alpha = 0.16f)
+    }
+    val drawBoxStrokeColor = MaterialTheme.colorScheme.secondary
+    val drawBoxFillColor = if (eInk) {
+        Color.Transparent
+    } else {
+        MaterialTheme.colorScheme.secondary.copy(alpha = 0.18f)
+    }
+
+    val gestureModifier = if (drawBoxMode) {
+        Modifier.pointerInput(Unit) {
+            detectDragGestures(
+                onDragStart = { start ->
+                    dragStart = start
+                    dragEnd = start
+                },
+                onDrag = { change, dragAmount ->
+                    change.consume()
+                    dragEnd = (dragEnd ?: change.position) + dragAmount
+                },
+                onDragEnd = {
+                    val s = dragStart
+                    val e = dragEnd
+                    dragStart = null
+                    dragEnd = null
+                    if (s != null && e != null) {
+                        finishSelectionBox(s, e)
+                    }
+                },
+                onDragCancel = {
+                    dragStart = null
+                    dragEnd = null
+                },
+            )
+        }
+    } else {
+        Modifier
+            // Desktop Ctrl + mouse wheel zoom
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        if (event.type == PointerEventType.Scroll && event.keyboardModifiers.isCtrlPressed) {
+                            val scrollY = event.changes.firstOrNull()?.scrollDelta?.y ?: 0f
+                            if (scrollY != 0f) {
+                                val factor = if (scrollY < 0f) 1.15f else 1f / 1.15f
+                                controller.zoomByFactor(factor)
+                                event.changes.forEach { it.consume() }
+                            }
+                        }
+                    }
+                }
+            }
+            // Pinch-to-zoom, zoomed pan, and edge page-turn handoff
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    var edgeAccumulated = 0f
+                    var turnedThisGesture = false
+
+                    do {
+                        val event = awaitPointerEvent()
+                        val pressedCount = event.changes.count { it.pressed }
+                        if (pressedCount == 0) break
+                        if (latestDrawBoxMode) continue
+
+                        val zoomChange = event.calculateZoom()
+                        val panChange = event.calculatePan()
+                        val isMultiTouch = pressedCount >= 2
+
+                        if (isMultiTouch || controller.isZoomed) {
+                            val oldScale = controller.scale
+                            val targetScale = (oldScale * zoomChange).coerceIn(
+                                MangaGestureMath.MIN_SCALE,
+                                MangaGestureMath.MAX_SCALE,
+                            )
+                            val centroid = event.calculateCentroid(useCurrent = true)
+                            val center = Offset(containerSize.width / 2f, containerSize.height / 2f)
+                            val scaleRatio = if (oldScale > 0f) targetScale / oldScale else 1f
+                            val zoomShift = if (isMultiTouch && centroid != Offset.Unspecified) {
+                                (center - centroid) * (scaleRatio - 1f)
+                            } else {
+                                Offset.Zero
+                            }
+
+                            val rawPan = controller.panOffset * scaleRatio + panChange + zoomShift
+                            val maxPan = MangaGestureMath.maxPanOffset(
+                                scale = targetScale,
+                                containerSize = containerSize,
+                                contentBaseSize = latestContentBaseSize,
+                            )
+                            val clampedPan = MangaGestureMath.clampOffsetForContent(
+                                offset = rawPan,
+                                scale = targetScale,
+                                containerSize = containerSize,
+                                contentBaseSize = latestContentBaseSize,
+                            )
+                            controller.updateTransform(targetScale, clampedPan)
+
+                            // Track edge overscroll on single-finger pan when firmly pinned at edge.
+                            if (!isMultiTouch && !turnedThisGesture && targetScale > MangaGestureMath.ZOOMED_THRESHOLD) {
+                                val axisDelta = if (latestIsVertical) panChange.y else panChange.x
+                                val axisCurrent = if (latestIsVertical) clampedPan.y else clampedPan.x
+                                val axisMax = if (latestIsVertical) maxPan.y else maxPan.x
+                                val pinnedAtEdge =
+                                    (axisDelta > 0f && axisCurrent >= axisMax - 4f) ||
+                                        (axisDelta < 0f && axisCurrent <= -axisMax + 4f)
+                                if (pinnedAtEdge) {
+                                    edgeAccumulated += axisDelta
+                                    val turn = MangaGestureMath.shouldTurnPageAtEdge(
+                                        dragDelta = edgeAccumulated,
+                                        scale = targetScale,
+                                        currentOffsetAxis = axisCurrent,
+                                        maxOffsetAxis = axisMax,
+                                        thresholdPx = 96f,
+                                        invertDirection = !latestIsVertical && latestInvertHorizontal,
+                                    )
+                                    if (turn != null) {
+                                        turnedThisGesture = true
+                                        controller.reset()
+                                        latestOnTurnPage(turn)
+                                    }
+                                } else if (abs(axisDelta) > 2f) {
+                                    edgeAccumulated = 0f
+                                }
+                            }
+
+                            event.changes.forEach { change ->
+                                if (change.positionChanged()) change.consume()
+                            }
+                        }
+                    } while (event.changes.any { it.pressed })
+                }
+            }
+            // Tap bubble / HUD zones & bubble-aware double-tap zoom
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onTap = { tap ->
+                        val hit = findHitBubble(tap)
+                        if (hit != null) {
+                            latestOnBubbleTap(hit.first.page.pageIndex, hit.second)
+                        } else if (containerSize.width > 0f) {
+                            latestOnTapZone((tap.x / containerSize.width).coerceIn(0f, 1f))
+                        }
+                    },
+                    onDoubleTap = { tap ->
+                        val hit = findHitBubble(tap)
+                        val primaryBmp = latestRightPage.bitmap
+                        val target = if (controller.isZoomed) {
+                            ZoomTarget(MangaGestureMath.MIN_SCALE, Offset.Zero)
+                        } else if (latestLeftPage == null && primaryBmp != null) {
+                            MangaGestureMath.doubleTapTarget(
+                                tapPoint = tap,
+                                currentScale = controller.scale,
+                                currentPan = controller.panOffset,
+                                containerSize = containerSize,
+                                imageSize = Size(primaryBmp.width.toFloat(), primaryBmp.height.toFloat()),
+                                tappedBubble = hit?.second?.box,
+                            )
+                        } else {
+                            // Double-spread zoom centered around the tapped viewport location.
+                            val targetScale = MangaGestureMath.DEFAULT_DOUBLE_TAP_ZOOM
+                            val center = Offset(containerSize.width / 2f, containerSize.height / 2f)
+                            val desiredPan = Offset(
+                                x = -(tap.x - center.x) * targetScale,
+                                y = -(tap.y - center.y) * targetScale,
+                            )
+                            ZoomTarget(
+                                scale = targetScale,
+                                panOffset = MangaGestureMath.clampOffsetForContent(
+                                    offset = desiredPan,
+                                    scale = targetScale,
+                                    containerSize = containerSize,
+                                    contentBaseSize = latestContentBaseSize,
+                                ),
+                            )
+                        }
+                        animateOrSnapZoom(target)
+                    },
+                )
+            }
+            // Long-press + drag anywhere to draw a quick ad-hoc OCR box
+            .pointerInput(Unit) {
+                detectDragGesturesAfterLongPress(
+                    onDragStart = { start ->
+                        dragStart = start
+                        dragEnd = start
+                    },
+                    onDrag = { change, dragAmount ->
+                        change.consume()
+                        dragEnd = (dragEnd ?: change.position) + dragAmount
+                    },
+                    onDragEnd = {
+                        val s = dragStart
+                        val e = dragEnd
+                        dragStart = null
+                        dragEnd = null
+                        if (s != null && e != null) {
+                            finishSelectionBox(s, e)
+                        }
+                    },
+                    onDragCancel = {
+                        dragStart = null
+                        dragEnd = null
+                    },
+                )
+            }
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .onSizeChanged { containerSize = it.toSize() }
+            .then(gestureModifier),
+    ) {
+        val anyBitmap = rightPage.bitmap != null || leftPage?.bitmap != null
+        if (!anyBitmap) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                if (motionEnabled) {
+                    CircularProgressIndicator()
+                } else {
+                    Text(
+                        text = "Loading page…",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        } else {
+            // Page image canvas transformed via graphicsLayer matching MangaGestureMath exactly.
+            Canvas(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = controller.scale
+                        scaleY = controller.scale
+                        translationX = controller.panOffset.x
+                        translationY = controller.panOffset.y
+                        transformOrigin = TransformOrigin.Center
+                    },
+            ) {
+                for (layout in pageLayouts) {
+                    val bmp = layout.page.bitmap ?: continue
+                    val rect = layout.baseRect
+                    if (rect.isEmpty) continue
+                    drawImage(
+                        image = bmp,
+                        dstOffset = IntOffset(rect.left.roundToInt(), rect.top.roundToInt()),
+                        dstSize = IntSize(
+                            width = rect.width.roundToInt().coerceAtLeast(1),
+                            height = rect.height.roundToInt().coerceAtLeast(1),
+                        ),
+                    )
+                }
+            }
+
+            // Crisp viewport-space overlay for bubble outlines and active draw-box selection.
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val strokePx = 1.5.dp.toPx()
+                val selectedStrokePx = 2.5.dp.toPx()
+                val corner = CornerRadius(6.dp.toPx(), 6.dp.toPx())
+
+                for (layout in pageLayouts) {
+                    val baseRect = layout.baseRect
+                    val bubbles = layout.page.ocr?.bubbles.orEmpty()
+                    if (baseRect.isEmpty || bubbles.isEmpty()) continue
+                    for (bubble in bubbles) {
+                        val isSelected = selectedBubbleId != null && bubble.id == selectedBubbleId
+                        if (!showBubbleOutlines && !isSelected) continue
+                        val vpRect = MangaGestureMath.boxToViewportRectInRect(
+                            box = bubble.box,
+                            baseRect = baseRect,
+                            scale = controller.scale,
+                            panOffset = controller.panOffset,
+                            containerSize = containerSize,
+                        )
+                        if (vpRect.width <= 1f || vpRect.height <= 1f) continue
+                        val fill = if (isSelected) selectedFillColor else bubbleFillColor
+                        val stroke = if (isSelected) selectedStrokeColor else bubbleStrokeColor
+                        if (fill != Color.Transparent) {
+                            drawRoundRect(
+                                color = fill,
+                                topLeft = vpRect.topLeft,
+                                size = vpRect.size,
+                                cornerRadius = corner,
+                            )
+                        }
+                        drawRoundRect(
+                            color = stroke,
+                            topLeft = vpRect.topLeft,
+                            size = vpRect.size,
+                            cornerRadius = corner,
+                            style = Stroke(width = if (isSelected) selectedStrokePx else strokePx),
+                        )
+                    }
+                }
+
+                val s = dragStart
+                val e = dragEnd
+                if (s != null && e != null) {
+                    val left = minOf(s.x, e.x)
+                    val top = minOf(s.y, e.y)
+                    val width = abs(e.x - s.x)
+                    val height = abs(e.y - s.y)
+                    if (width > 2f && height > 2f) {
+                        if (drawBoxFillColor != Color.Transparent) {
+                            drawRect(
+                                color = drawBoxFillColor,
+                                topLeft = Offset(left, top),
+                                size = Size(width, height),
+                            )
+                        }
+                        drawRect(
+                            color = drawBoxStrokeColor,
+                            topLeft = Offset(left, top),
+                            size = Size(width, height),
+                            style = Stroke(width = 2.dp.toPx()),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

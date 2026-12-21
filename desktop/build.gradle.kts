@@ -23,7 +23,9 @@ dependencies {
     implementation(project(":shared-ui"))
     implementation(project(":shared"))
     implementation(compose.desktop.currentOs)
+    implementation(libs.jb.compose.material3)
     implementation(libs.kotlinx.coroutines.swing)
+    implementation(libs.kotlinx.serialization.json)
     implementation(libs.jna)
     implementation(libs.jna.platform)
 
@@ -40,11 +42,13 @@ compose.desktop {
             packageName = "Honmani"
             packageVersion = "1.0.0"
             vendor = "CNFSD Labs"
+            modules("java.sql", "java.logging", "java.naming", "jdk.unsupported", "java.desktop")
 
             windows {
                 menu = true
                 shortcut = true
                 upgradeUuid = "7e4c9a12-3b68-4f52-9d01-8b2a5c3f6e40"
+                iconFile.set(project.file("src/main/resources/honmani.ico"))
             }
         }
     }

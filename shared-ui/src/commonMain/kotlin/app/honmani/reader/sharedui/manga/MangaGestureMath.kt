@@ -1,0 +1,456 @@
+/*
+ * Copyright (C) 2026 CNFSD Labs
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ */
+package app.honmani.reader.sharedui.manga
+
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import app.honmani.reader.data.manga.MangaBox
+import kotlin.math.abs
+
+/** Direction of a page-turn handoff emitted when dragging unzoomed or pinned at an image edge. */
+enum class PageTurnDirection {
+    PREVIOUS,
+    NEXT,
+}
+
+/** Target scale and pan offset for a zoom gesture such as double-tap. */
+data class ZoomTarget(
+    val scale: Float,
+    val panOffset: Offset,
+)
+
+/**
+ * One spread entry in `DOUBLE_SPREAD` mode in Japanese RTL visual order:
+ * [rightPageIndex] is the lower page index (displayed on the right) and [leftPageIndex] is the
+ * optional higher page index (displayed on the left).
+ */
+data class MangaSpread(
+    val rightPageIndex: Int,
+    val leftPageIndex: Int?,
+) {
+    val primaryPageIndex: Int get() = rightPageIndex
+
+    val pageIndices: List<Int>
+        get() = if (leftPageIndex != null) listOf(rightPageIndex, leftPageIndex) else listOf(rightPageIndex)
+}
+
+/**
+ * Pure geometry and gesture helpers for manga page rendering, coordinate mapping, double-tap
+ * zoom targeting, edge page-turn handoff, and RTL double-page spread pairing.
+ */
+object MangaGestureMath {
+    const val MIN_SCALE: Float = 1f
+    const val MAX_SCALE: Float = 5f
+    const val ZOOMED_THRESHOLD: Float = 1.05f
+    const val DEFAULT_DOUBLE_TAP_ZOOM: Float = 2.2f
+    const val MAX_BUBBLE_ZOOM: Float = 3.5f
+
+    /**
+     * Computes the aspect-fit rectangle of [imageSize] centered inside [containerSize] at
+     * `scale = 1f` and `panOffset = Offset.Zero`.
+     */
+    fun fitImageRect(containerSize: Size, imageSize: Size): Rect {
+        if (containerSize.width <= 0f || containerSize.height <= 0f ||
+            imageSize.width <= 0f || imageSize.height <= 0f
+        ) {
+            return Rect.Zero
+        }
+        val fitScale = minOf(
+            containerSize.width / imageSize.width,
+            containerSize.height / imageSize.height,
+        )
+        val fittedW = imageSize.width * fitScale
+        val fittedH = imageSize.height * fitScale
+        val left = (containerSize.width - fittedW) / 2f
+        val top = (containerSize.height - fittedH) / 2f
+        return Rect(left, top, left + fittedW, top + fittedH)
+    }
+
+    /**
+     * Computes the aspect-fit rectangle of [imageSize] inside [slotRect], horizontally aligned
+     * according to [alignRight] so two pages in a double-page spread meet cleanly at the spine.
+     */
+    fun fitImageInSlot(slotRect: Rect, imageSize: Size, alignRight: Boolean): Rect {
+        if (slotRect.width <= 0f || slotRect.height <= 0f ||
+            imageSize.width <= 0f || imageSize.height <= 0f
+        ) {
+            return Rect.Zero
+        }
+        val fitScale = minOf(
+            slotRect.width / imageSize.width,
+            slotRect.height / imageSize.height,
+        )
+        val fittedW = imageSize.width * fitScale
+        val fittedH = imageSize.height * fitScale
+        val left = if (alignRight) slotRect.right - fittedW else slotRect.left
+        val top = slotRect.top + (slotRect.height - fittedH) / 2f
+        return Rect(left, top, left + fittedW, top + fittedH)
+    }
+
+    /**
+     * Maps a normalized image point (`0f..1f` x `0f..1f`) into viewport coordinates for a single
+     * page centered in [containerSize].
+     */
+    fun imageToViewport(
+        normalizedPoint: Offset,
+        scale: Float,
+        panOffset: Offset,
+        containerSize: Size,
+        imageSize: Size,
+    ): Offset {
+        val base = fitImageRect(containerSize, imageSize)
+        return imageToViewportInRect(
+            normalizedPoint = normalizedPoint,
+            baseRect = base,
+            scale = scale,
+            panOffset = panOffset,
+            containerSize = containerSize,
+        )
+    }
+
+    /**
+     * Maps a normalized image point (`0f..1f` x `0f..1f`) into viewport coordinates given an
+     * arbitrary unzoomed [baseRect] inside [containerSize].
+     */
+    fun imageToViewportInRect(
+        normalizedPoint: Offset,
+        baseRect: Rect,
+        scale: Float,
+        panOffset: Offset,
+        containerSize: Size,
+    ): Offset {
+        if (baseRect.isEmpty) return Offset.Zero
+        val center = Offset(containerSize.width / 2f, containerSize.height / 2f)
+        val baseX = baseRect.left + normalizedPoint.x * baseRect.width
+        val baseY = baseRect.top + normalizedPoint.y * baseRect.height
+        return Offset(
+            x = center.x + (baseX - center.x) * scale + panOffset.x,
+            y = center.y + (baseY - center.y) * scale + panOffset.y,
+        )
+    }
+
+    /**
+     * Inverse of [imageToViewport]: maps a viewport coordinate back into normalized image
+     * coordinates (not clamped, so callers can detect taps outside the fitted image).
+     */
+    fun viewportToImage(
+        viewportPoint: Offset,
+        scale: Float,
+        panOffset: Offset,
+        containerSize: Size,
+        imageSize: Size,
+    ): Offset {
+        val base = fitImageRect(containerSize, imageSize)
+        return viewportToImageInRect(
+            viewportPoint = viewportPoint,
+            baseRect = base,
+            scale = scale,
+            panOffset = panOffset,
+            containerSize = containerSize,
+        )
+    }
+
+    /**
+     * Inverse of [imageToViewportInRect]: maps a viewport coordinate back into normalized image
+     * coordinates relative to [baseRect].
+     */
+    fun viewportToImageInRect(
+        viewportPoint: Offset,
+        baseRect: Rect,
+        scale: Float,
+        panOffset: Offset,
+        containerSize: Size,
+    ): Offset {
+        if (baseRect.isEmpty || scale <= 0f) return Offset.Zero
+        val center = Offset(containerSize.width / 2f, containerSize.height / 2f)
+        val baseX = (viewportPoint.x - panOffset.x - center.x) / scale + center.x
+        val baseY = (viewportPoint.y - panOffset.y - center.y) / scale + center.y
+        return Offset(
+            x = (baseX - baseRect.left) / baseRect.width,
+            y = (baseY - baseRect.top) / baseRect.height,
+        )
+    }
+
+    /** Projects a normalized [MangaBox] into viewport coordinates. */
+    fun boxToViewportRect(
+        box: MangaBox,
+        scale: Float,
+        panOffset: Offset,
+        containerSize: Size,
+        imageSize: Size,
+    ): Rect {
+        val base = fitImageRect(containerSize, imageSize)
+        return boxToViewportRectInRect(box, base, scale, panOffset, containerSize)
+    }
+
+    /** Projects a normalized [MangaBox] relative to [baseRect] into viewport coordinates. */
+    fun boxToViewportRectInRect(
+        box: MangaBox,
+        baseRect: Rect,
+        scale: Float,
+        panOffset: Offset,
+        containerSize: Size,
+    ): Rect {
+        if (baseRect.isEmpty) return Rect.Zero
+        val tl = imageToViewportInRect(Offset(box.x, box.y), baseRect, scale, panOffset, containerSize)
+        val br = imageToViewportInRect(Offset(box.right, box.bottom), baseRect, scale, panOffset, containerSize)
+        return Rect(
+            left = minOf(tl.x, br.x),
+            top = minOf(tl.y, br.y),
+            right = maxOf(tl.x, br.x),
+            bottom = maxOf(tl.y, br.y),
+        )
+    }
+
+    /**
+     * Returns the normalized portion of the page currently visible inside [containerSize], clamped
+     * to `0f..1f`. Used by the "Scan visible area" floating action when zoomed in.
+     */
+    fun visibleImageBox(
+        scale: Float,
+        panOffset: Offset,
+        containerSize: Size,
+        imageSize: Size,
+    ): MangaBox {
+        val base = fitImageRect(containerSize, imageSize)
+        return visibleImageBoxInRect(base, scale, panOffset, containerSize)
+    }
+
+    /** Variant of [visibleImageBox] for an arbitrary [baseRect]. */
+    fun visibleImageBoxInRect(
+        baseRect: Rect,
+        scale: Float,
+        panOffset: Offset,
+        containerSize: Size,
+    ): MangaBox {
+        if (baseRect.isEmpty || containerSize.width <= 0f || containerSize.height <= 0f) {
+            return MangaBox(0f, 0f, 0f, 0f)
+        }
+        val tl = viewportToImageInRect(Offset.Zero, baseRect, scale, panOffset, containerSize)
+        val br = viewportToImageInRect(
+            Offset(containerSize.width, containerSize.height),
+            baseRect,
+            scale,
+            panOffset,
+            containerSize,
+        )
+        val left = minOf(tl.x, br.x).coerceIn(0f, 1f)
+        val top = minOf(tl.y, br.y).coerceIn(0f, 1f)
+        val right = maxOf(tl.x, br.x).coerceIn(left, 1f)
+        val bottom = maxOf(tl.y, br.y).coerceIn(top, 1f)
+        return MangaBox(x = left, y = top, width = right - left, height = bottom - top)
+    }
+
+    /**
+     * Converts two viewport drag points ([start], [end]) into a normalized [MangaBox] clamped to
+     * `0f..1f` image bounds.
+     */
+    fun normalizedRectFromPoints(
+        start: Offset,
+        end: Offset,
+        scale: Float,
+        panOffset: Offset,
+        containerSize: Size,
+        imageSize: Size,
+    ): MangaBox {
+        val base = fitImageRect(containerSize, imageSize)
+        return normalizedRectFromPointsInRect(start, end, base, scale, panOffset, containerSize)
+    }
+
+    /** Variant of [normalizedRectFromPoints] relative to an arbitrary [baseRect]. */
+    fun normalizedRectFromPointsInRect(
+        start: Offset,
+        end: Offset,
+        baseRect: Rect,
+        scale: Float,
+        panOffset: Offset,
+        containerSize: Size,
+    ): MangaBox {
+        if (baseRect.isEmpty) return MangaBox(0f, 0f, 0f, 0f)
+        val p1 = viewportToImageInRect(start, baseRect, scale, panOffset, containerSize)
+        val p2 = viewportToImageInRect(end, baseRect, scale, panOffset, containerSize)
+        val left = minOf(p1.x, p2.x).coerceIn(0f, 1f)
+        val top = minOf(p1.y, p2.y).coerceIn(0f, 1f)
+        val right = maxOf(p1.x, p2.x).coerceIn(left, 1f)
+        val bottom = maxOf(p1.y, p2.y).coerceIn(top, 1f)
+        return MangaBox(x = left, y = top, width = right - left, height = bottom - top)
+    }
+
+    /** Maximum absolute pan offset allowed on each axis for a content box of [contentBaseSize]. */
+    fun maxPanOffset(
+        scale: Float,
+        containerSize: Size,
+        contentBaseSize: Size,
+    ): Offset {
+        if (containerSize.width <= 0f || containerSize.height <= 0f ||
+            contentBaseSize.width <= 0f || contentBaseSize.height <= 0f
+        ) {
+            return Offset.Zero
+        }
+        val safeScale = scale.coerceAtLeast(MIN_SCALE)
+        val maxX = ((contentBaseSize.width * safeScale - containerSize.width) / 2f).coerceAtLeast(0f)
+        val maxY = ((contentBaseSize.height * safeScale - containerSize.height) / 2f).coerceAtLeast(0f)
+        return Offset(maxX, maxY)
+    }
+
+    /** Clamps [offset] cleanly so the scaled image never pans past the viewport edges. */
+    fun clampOffset(
+        offset: Offset,
+        scale: Float,
+        containerSize: Size,
+        imageSize: Size,
+    ): Offset {
+        val base = fitImageRect(containerSize, imageSize)
+        return clampOffsetForContent(offset, scale, containerSize, base.size)
+    }
+
+    /** Clamps [offset] for an arbitrary fitted [contentBaseSize] (e.g. a two-page spread). */
+    fun clampOffsetForContent(
+        offset: Offset,
+        scale: Float,
+        containerSize: Size,
+        contentBaseSize: Size,
+    ): Offset {
+        val max = maxPanOffset(scale, containerSize, contentBaseSize)
+        return Offset(
+            x = offset.x.coerceIn(-max.x, max.x),
+            y = offset.y.coerceIn(-max.y, max.y),
+        )
+    }
+
+    /**
+     * Computes the zoom target for a double-tap gesture:
+     * - If already zoomed (`currentScale > 1.05f`), zooms back to `1f` at `Offset.Zero`.
+     * - Otherwise zooms to [defaultZoom] (or fits [tappedBubble] nicely up to [maxBubbleZoom]),
+     *   centered on the tap point (or bubble center) and clamped cleanly to bounds.
+     */
+    fun doubleTapTarget(
+        tapPoint: Offset,
+        currentScale: Float,
+        currentPan: Offset,
+        containerSize: Size,
+        imageSize: Size,
+        tappedBubble: MangaBox? = null,
+        defaultZoom: Float = DEFAULT_DOUBLE_TAP_ZOOM,
+        maxBubbleZoom: Float = MAX_BUBBLE_ZOOM,
+    ): ZoomTarget {
+        if (currentScale > ZOOMED_THRESHOLD) {
+            return ZoomTarget(scale = MIN_SCALE, panOffset = Offset.Zero)
+        }
+        val base = fitImageRect(containerSize, imageSize)
+        if (base.isEmpty) {
+            return ZoomTarget(scale = MIN_SCALE, panOffset = Offset.Zero)
+        }
+        val center = Offset(containerSize.width / 2f, containerSize.height / 2f)
+
+        val (targetScale, focusNormalized) = if (tappedBubble != null && !tappedBubble.isEmpty) {
+            val bubbleW = (tappedBubble.width * base.width).coerceAtLeast(1f)
+            val bubbleH = (tappedBubble.height * base.height).coerceAtLeast(1f)
+            val fitBubbleScale = minOf(
+                (containerSize.width * 0.7f) / bubbleW,
+                (containerSize.height * 0.7f) / bubbleH,
+            )
+            val clampedScale = fitBubbleScale.coerceIn(defaultZoom, maxBubbleZoom)
+            val bubbleCenter = Offset(
+                x = (tappedBubble.x + tappedBubble.width / 2f).coerceIn(0f, 1f),
+                y = (tappedBubble.y + tappedBubble.height / 2f).coerceIn(0f, 1f),
+            )
+            clampedScale to bubbleCenter
+        } else {
+            val rawImg = viewportToImageInRect(tapPoint, base, currentScale, currentPan, containerSize)
+            val clampedImg = Offset(rawImg.x.coerceIn(0f, 1f), rawImg.y.coerceIn(0f, 1f))
+            defaultZoom.coerceIn(MIN_SCALE, MAX_SCALE) to clampedImg
+        }
+
+        val focusBase = Offset(
+            x = base.left + focusNormalized.x * base.width,
+            y = base.top + focusNormalized.y * base.height,
+        )
+        val desiredPan = Offset(
+            x = -(focusBase.x - center.x) * targetScale,
+            y = -(focusBase.y - center.y) * targetScale,
+        )
+        return ZoomTarget(
+            scale = targetScale,
+            panOffset = clampOffsetForContent(desiredPan, targetScale, containerSize, base.size),
+        )
+    }
+
+    /**
+     * Decides whether a drag along the primary paging axis should turn the page.
+     *
+     * Returns `null` if the drag distance is below [thresholdPx] or if the image is zoomed in and
+     * not firmly pinned at the relevant edge. When [invertDirection] is `true` (RTL horizontal
+     * manga), dragging positive (left-to-right, pulling the next page from the left) yields
+     * [PageTurnDirection.NEXT] and dragging negative yields [PageTurnDirection.PREVIOUS].
+     */
+    fun shouldTurnPageAtEdge(
+        dragDelta: Float,
+        scale: Float,
+        currentOffsetAxis: Float,
+        maxOffsetAxis: Float,
+        thresholdPx: Float = 72f,
+        edgeTolerancePx: Float = 4f,
+        invertDirection: Boolean = false,
+    ): PageTurnDirection? {
+        if (abs(dragDelta) < thresholdPx) return null
+
+        val isUnzoomed = scale <= ZOOMED_THRESHOLD || maxOffsetAxis <= edgeTolerancePx
+        if (!isUnzoomed) {
+            val atPositiveEdge = currentOffsetAxis >= maxOffsetAxis - edgeTolerancePx
+            val atNegativeEdge = currentOffsetAxis <= -maxOffsetAxis + edgeTolerancePx
+            if (dragDelta > 0f && !atPositiveEdge) return null
+            if (dragDelta < 0f && !atNegativeEdge) return null
+        }
+
+        return if (dragDelta > 0f) {
+            if (invertDirection) PageTurnDirection.NEXT else PageTurnDirection.PREVIOUS
+        } else {
+            if (invertDirection) PageTurnDirection.PREVIOUS else PageTurnDirection.NEXT
+        }
+    }
+
+    /**
+     * Pairs pages into RTL spreads for `DOUBLE_SPREAD` mode:
+     * - When [coverSingle] is `true`, page `0` stands alone on the right and subsequent pages pair
+     *   as `(right=1, left=2)`, `(right=3, left=4)`, etc.
+     * - When [coverSingle] is `false`, pages pair from `(right=0, left=1)`, `(right=2, left=3)`.
+     */
+    fun buildSpreads(pageCount: Int, coverSingle: Boolean = true): List<MangaSpread> {
+        if (pageCount <= 0) return emptyList()
+        val spreads = ArrayList<MangaSpread>((pageCount / 2) + 1)
+        var index = 0
+        if (coverSingle) {
+            spreads.add(MangaSpread(rightPageIndex = 0, leftPageIndex = null))
+            index = 1
+        }
+        while (index < pageCount) {
+            val left = (index + 1).takeIf { it < pageCount }
+            spreads.add(MangaSpread(rightPageIndex = index, leftPageIndex = left))
+            index += 2
+        }
+        return spreads
+    }
+
+    /** Returns the spread index containing [pageIndex], clamped cleanly to `spreads.indices`. */
+    fun spreadIndexForPage(spreads: List<MangaSpread>, pageIndex: Int): Int {
+        if (spreads.isEmpty()) return 0
+        val found = spreads.indexOfFirst { it.rightPageIndex == pageIndex || it.leftPageIndex == pageIndex }
+        if (found >= 0) return found
+        return if (pageIndex <= 0) 0 else spreads.lastIndex
+    }
+
+    /** Returns the primary (lower) page index for [spreadIndex]. */
+    fun pageIndexForSpread(spreads: List<MangaSpread>, spreadIndex: Int): Int {
+        if (spreads.isEmpty()) return 0
+        val clamped = spreadIndex.coerceIn(0, spreads.lastIndex)
+        return spreads[clamped].primaryPageIndex
+    }
+}
