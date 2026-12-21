@@ -257,8 +257,8 @@ class PdfOcrPipeline(
             for (page in slicePages) {
                 for (fig in page.figures) {
                     if (fig.fileName !in figureBytes) {
-                        val file = File(figuresDir, fig.fileName)
-                        if (file.isFile) {
+                        val file = resolveContainedFile(figuresDir, fig.fileName)
+                        if (file != null && file.isFile) {
                             runCatching { figureBytes[fig.fileName] = file.readBytes() }
                                 .onFailure { HonmaniLog.w(TAG, "Could not read figure ${fig.fileName}", it) }
                         }
@@ -275,8 +275,8 @@ class PdfOcrPipeline(
         }
 
         val coverBytes = checkpoint.coverFileName?.let {
-            val file = File(workDir, it)
-            if (file.isFile) runCatching { file.readBytes() }.getOrNull() else null
+            val file = resolveContainedFile(workDir, it)
+            if (file != null && file.isFile) runCatching { file.readBytes() }.getOrNull() else null
         }
 
         val epubBook = OcrEpubBook(
@@ -330,6 +330,17 @@ class PdfOcrPipeline(
             }
         }
         return result
+    }
+
+    private fun resolveContainedFile(dir: File, name: String): File? {
+        if (name.isBlank() || name == "." || name == ".." || '/' in name || '\\' in name) return null
+        return try {
+            val basePath = dir.canonicalPath + File.separator
+            val candidate = File(dir, name)
+            if (candidate.canonicalPath.startsWith(basePath)) candidate else null
+        } catch (_: Exception) {
+            null
+        }
     }
 
     companion object {

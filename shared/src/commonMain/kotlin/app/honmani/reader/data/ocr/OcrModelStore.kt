@@ -1,6 +1,7 @@
 package app.honmani.reader.data.ocr
 
 import app.honmani.reader.data.dictionary.DictionaryDownloader
+import app.honmani.reader.data.replaceFileAtomically
 import app.honmani.reader.diagnostics.NetworkPurpose
 import java.io.File
 import java.io.IOException
@@ -178,11 +179,7 @@ class OcrModelStore(
     }
 
     private fun moveAtomically(staged: File, destination: File) {
-        if (staged.renameTo(destination)) return
-        if (destination.exists()) {
-            destination.delete()
-            if (staged.renameTo(destination)) return
-        }
+        if (replaceFileAtomically(staged, destination)) return
         staged.delete()
         throw IOException("Could not move verified model into place: ${destination.name}")
     }

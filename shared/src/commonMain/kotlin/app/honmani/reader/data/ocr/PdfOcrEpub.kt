@@ -214,9 +214,11 @@ object PdfOcrEpub {
         }
     }
 
-    private fun sanitizeFileName(raw: String): String =
-        raw.substringAfterLast('/').substringAfterLast('\\')
+    private fun sanitizeFileName(raw: String): String {
+        val cleaned = raw.substringAfterLast('/').substringAfterLast('\\')
             .filter { it.isLetterOrDigit() || it == '.' || it == '-' || it == '_' }
+        return if (cleaned.isEmpty() || cleaned == "." || cleaned == "..") "" else cleaned
+    }
 
     /** Escapes XML markup and drops characters forbidden by XML 1.0 (control chars, U+FFFE/U+FFFF, lone surrogates). */
     internal fun escape(text: String): String = withoutForbiddenXml(text)

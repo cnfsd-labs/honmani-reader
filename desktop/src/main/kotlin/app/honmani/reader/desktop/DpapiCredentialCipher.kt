@@ -4,6 +4,8 @@ import app.honmani.reader.data.opds.CredentialCipher
 import app.honmani.reader.data.opds.CredentialException
 import com.sun.jna.platform.win32.Crypt32Util
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.attribute.PosixFilePermissions
 import java.security.SecureRandom
 import java.util.Base64
 import javax.crypto.Cipher
@@ -97,11 +99,20 @@ class DpapiCredentialCipher(
         if (file != null) {
             runCatching {
                 file.parentFile?.mkdirs()
-                file.writeText(Base64.getEncoder().encodeToString(generated))
-                file.setReadable(false, false)
-                file.setReadable(true, true)
-                file.setWritable(false, false)
-                file.setWritable(true, true)
+                val encoded = Base64.getEncoder().encodeToString(generated)
+                val path = file.toPath()
+                try {
+                    if (Files.exists(path)) Files.delete(path)
+                    val perms = PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------"))
+                    Files.createFile(path, perms)
+                    Files.writeString(path, encoded)
+                } catch (_: UnsupportedOperationException) {
+                    file.writeText(encoded)
+                    file.setReadable(false, false)
+                    file.setReadable(true, true)
+                    file.setWritable(false, false)
+                    file.setWritable(true, true)
+                }
             }
         }
         return generated

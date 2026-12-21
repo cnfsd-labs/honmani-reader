@@ -1,6 +1,7 @@
 package app.honmani.reader.data.examples
 
 import app.honmani.reader.data.dictionary.FailureReason
+import app.honmani.reader.data.replaceFileAtomically
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
@@ -105,7 +106,7 @@ class ExampleStore(
                     }
                     // A cancelled download that was busy unpacking must not install itself after all.
                     ensureActive()
-                    if (!unpacked.renameTo(file)) throw IOException("Could not save the example sentences")
+                    if (!replaceFileAtomically(unpacked, file)) throw IOException("Could not save the example sentences")
                     gz.delete()
                 }
                 _state.value = ExampleState.Installed

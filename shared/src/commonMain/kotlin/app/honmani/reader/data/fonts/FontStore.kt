@@ -2,6 +2,7 @@ package app.honmani.reader.data.fonts
 
 import app.honmani.reader.data.dictionary.DownloadException
 import app.honmani.reader.data.dictionary.FailureReason
+import app.honmani.reader.data.replaceFileAtomically
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
@@ -77,7 +78,7 @@ class FontStore(
                 withContext(io) {
                     if (part.length() > limit) throw DownloadException("The download is larger than this font")
                     if (sha256(part) != font.sha256) throw IOException("The downloaded file is damaged")
-                    if (!part.renameTo(file(font))) throw IOException("Could not save the font")
+                    if (!replaceFileAtomically(part, file(font))) throw IOException("Could not save the font")
                 }
                 set(font, FontState.Installed)
             } catch (e: Exception) {

@@ -62,6 +62,8 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.honmani.reader.data.BoundedInputStream
+import app.honmani.reader.data.TooLargeException
 import app.honmani.reader.data.library.BookEntity
 import app.honmani.reader.data.library.BookImporter
 import app.honmani.reader.data.library.LibrarySort
@@ -107,6 +109,7 @@ data class PendingPdfOcr(
     val displayName: String,
     val sourceHash: String,
     val pageCount: Int,
+    val deleteOnDismiss: Boolean = false,
 )
 
 /**
@@ -173,32 +176,61 @@ fun SharedLibraryScreen(
         when (ext) {
             "pdf" -> {
                 val staged = withContext(Dispatchers.IO) {
+                    val isStagedCopy = picked.localFile == null
                     val file = picked.localFile ?: run {
                         val dir = File(container.booksDir, "pdf-staging").apply { mkdirs() }
-                        val target = File(dir, "${System.currentTimeMillis()}_${picked.name}")
-                        picked.openStream()?.use { input -> target.outputStream().use { input.copyTo(it) } }
-                            ?: return@withContext null
-                        target
+                        val temp = File.createTempFile("pdf-stage-", ".pdf", dir)
+                        try {
+                            val stream = picked.openStream()
+                            if (stream == null) {
+                                temp.delete()
+                                return@withContext null
+                            }
+                            stream.use { input ->
+                                BoundedInputStream(input, MAX_STAGED_PDF_BYTES).use { bounded ->
+                                    temp.outputStream().use { out -> bounded.copyTo(out, bufferSize = 64 * 1024) }
+                                }
+                            }
+                            temp
+                        } catch (_: TooLargeException) {
+                            temp.delete()
+                            return@withContext PdfStageOutcome.TooLarge
+                        } catch (_: Exception) {
+                            temp.delete()
+                            return@withContext PdfStageOutcome.Unreadable
+                        }
                     }
-                    val hash = computeSha256(file)
+                    val hash = try {
+                        computeSha256(file)
+                    } catch (_: Exception) {
+                        if (isStagedCopy) file.delete()
+                        return@withContext PdfStageOutcome.Unreadable
+                    }
                     val existing = container.bookDao.findByHash(hash)
                     if (existing != null) {
+                        if (isStagedCopy) file.delete()
                         return@withContext PdfStageOutcome.Duplicate(existing)
                     }
                     val pageCount = runCatching {
                         openPdfPageSource(file).use { it.metadata.pageCount }
-                    }.getOrNull() ?: return@withContext PdfStageOutcome.Unreadable
+                    }.getOrNull()
+                    if (pageCount == null || pageCount <= 0) {
+                        if (isStagedCopy) file.delete()
+                        return@withContext PdfStageOutcome.Unreadable
+                    }
                     PdfStageOutcome.Ready(
                         PendingPdfOcr(
                             file = file,
                             displayName = picked.name,
                             sourceHash = hash,
                             pageCount = pageCount,
+                            deleteOnDismiss = isStagedCopy,
                         ),
                     )
                 }
                 when (staged) {
                     null, PdfStageOutcome.Unreadable -> snackbarHostState.showSnackbar("Could not read ${picked.name}.")
+                    PdfStageOutcome.TooLarge -> snackbarHostState.showSnackbar("${picked.name} exceeds the maximum file size.")
                     is PdfStageOutcome.Duplicate -> snackbarHostState.showSnackbar("“${staged.book.title}” is already in your library.")
                     is PdfStageOutcome.Ready -> setPendingPdf(staged.pending)
                 }
@@ -275,7 +307,12 @@ fun SharedLibraryScreen(
                 )
                 setPendingPdf(null)
             },
-            onDismiss = { setPendingPdf(null) },
+            onDismiss = {
+                if (pending.deleteOnDismiss) {
+                    scope.launch(Dispatchers.IO) { pending.file.delete() }
+                }
+                setPendingPdf(null)
+            },
         )
     }
 
@@ -580,8 +617,11 @@ private fun BookGridCard(
     }
 }
 
+private const val MAX_STAGED_PDF_BYTES = 512L * 1024L * 1024L
+
 private sealed interface PdfStageOutcome {
     data class Ready(val pending: PendingPdfOcr) : PdfStageOutcome
     data class Duplicate(val book: BookEntity) : PdfStageOutcome
+    data object TooLarge : PdfStageOutcome
     data object Unreadable : PdfStageOutcome
 }

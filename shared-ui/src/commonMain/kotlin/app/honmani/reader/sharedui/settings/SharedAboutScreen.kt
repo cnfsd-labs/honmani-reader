@@ -34,12 +34,20 @@ import app.honmani.reader.data.fonts.FontCatalog
 import app.honmani.reader.sharedui.platform.LocalPlatformActions
 import app.honmani.reader.sharedui.platform.PlatformBackHandler
 import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.about_android_libraries
+import app.honmani.reader.sharedui.resources.about_android_libraries_details
+import app.honmani.reader.sharedui.resources.about_aozora
+import app.honmani.reader.sharedui.resources.about_aozora_details
+import app.honmani.reader.sharedui.resources.about_aozora_difficulty
+import app.honmani.reader.sharedui.resources.about_aozora_difficulty_details
 import app.honmani.reader.sharedui.resources.about_built_with
 import app.honmani.reader.sharedui.resources.about_comic_text_detector
 import app.honmani.reader.sharedui.resources.about_comic_text_detector_details
 import app.honmani.reader.sharedui.resources.about_copyright
 import app.honmani.reader.sharedui.resources.about_downloads
 import app.honmani.reader.sharedui.resources.about_downloads_details
+import app.honmani.reader.sharedui.resources.about_examples
+import app.honmani.reader.sharedui.resources.about_examples_details
 import app.honmani.reader.sharedui.resources.about_fonts
 import app.honmani.reader.sharedui.resources.about_fonts_details
 import app.honmani.reader.sharedui.resources.about_free_software
@@ -61,10 +69,20 @@ import app.honmani.reader.sharedui.resources.about_pdfbox
 import app.honmani.reader.sharedui.resources.about_pdfbox_details
 import app.honmani.reader.sharedui.resources.about_privacy_policy
 import app.honmani.reader.sharedui.resources.about_privacy_policy_details
+import app.honmani.reader.sharedui.resources.about_radicals
+import app.honmani.reader.sharedui.resources.about_radicals_details
+import app.honmani.reader.sharedui.resources.about_sample_book
+import app.honmani.reader.sharedui.resources.about_sample_book_details
+import app.honmani.reader.sharedui.resources.about_sounds
+import app.honmani.reader.sharedui.resources.about_sounds_details
 import app.honmani.reader.sharedui.resources.about_source
 import app.honmani.reader.sharedui.resources.about_title
 import app.honmani.reader.sharedui.resources.about_ttu
 import app.honmani.reader.sharedui.resources.about_ttu_details
+import app.honmani.reader.sharedui.resources.about_ttu_libraries
+import app.honmani.reader.sharedui.resources.about_ttu_libraries_details
+import app.honmani.reader.sharedui.resources.about_unihan
+import app.honmani.reader.sharedui.resources.about_unihan_details
 import app.honmani.reader.sharedui.resources.about_webview2
 import app.honmani.reader.sharedui.resources.about_webview2_details
 import app.honmani.reader.sharedui.resources.action_back
@@ -164,7 +182,42 @@ fun SharedAboutScreen(
                 AboutEntry(
                     title = stringResource(Res.string.about_ttu),
                     details = stringResource(Res.string.about_ttu_details),
-                    onClick = { openLicence = SharedLicence.BSD_3_CLAUSE },
+                    onClick = { openLicence = SharedLicence.TTU },
+                )
+            }
+            item(key = "ttu_libraries") {
+                AboutEntry(
+                    title = stringResource(Res.string.about_ttu_libraries),
+                    details = stringResource(Res.string.about_ttu_libraries_details),
+                    onClick = { openLicence = SharedLicence.TTU_LIBRARIES },
+                )
+            }
+            item(key = "core_libraries") {
+                AboutEntry(
+                    title = stringResource(Res.string.about_android_libraries),
+                    details = stringResource(Res.string.about_android_libraries_details),
+                    onClick = { openLicence = SharedLicence.APACHE_2_0 },
+                )
+            }
+            item(key = "unihan") {
+                AboutEntry(
+                    title = stringResource(Res.string.about_unihan),
+                    details = stringResource(Res.string.about_unihan_details),
+                    onClick = { openLicence = SharedLicence.UNICODE },
+                )
+            }
+            item(key = "radicals") {
+                AboutEntry(
+                    title = stringResource(Res.string.about_radicals),
+                    details = stringResource(Res.string.about_radicals_details),
+                    onClick = { actions.openExternalUrl(EDRDG_LICENCE_URL) },
+                )
+            }
+            item(key = "examples") {
+                AboutEntry(
+                    title = stringResource(Res.string.about_examples),
+                    details = stringResource(Res.string.about_examples_details),
+                    onClick = { actions.openExternalUrl(TATOEBA_LICENCE_URL) },
                 )
             }
             item(key = "onnx") {
@@ -227,7 +280,7 @@ fun SharedAboutScreen(
                 AboutEntry(
                     title = stringResource(Res.string.about_fsrs),
                     details = stringResource(Res.string.about_fsrs_details),
-                    onClick = { openLicence = SharedLicence.MIT },
+                    onClick = { actions.openExternalUrl(FSRS_URL) },
                 )
             }
 
@@ -257,6 +310,32 @@ fun SharedAboutScreen(
                             ),
                         )
                     },
+                )
+            }
+            item(key = "sounds") {
+                ListItem(
+                    headlineContent = { Text(stringResource(Res.string.about_sounds)) },
+                    supportingContent = { Text(stringResource(Res.string.about_sounds_details)) },
+                )
+            }
+            item(key = "aozora") {
+                AboutEntry(
+                    title = stringResource(Res.string.about_aozora),
+                    details = stringResource(Res.string.about_aozora_details),
+                    onClick = { actions.openExternalUrl(AOZORA_LICENCE_URL) },
+                )
+            }
+            item(key = "aozora_difficulty") {
+                AboutEntry(
+                    title = stringResource(Res.string.about_aozora_difficulty),
+                    details = stringResource(Res.string.about_aozora_difficulty_details),
+                    onClick = { actions.openExternalUrl(CC_BY_SA_LICENCE_URL) },
+                )
+            }
+            item(key = "sample_book") {
+                ListItem(
+                    headlineContent = { Text(stringResource(Res.string.about_sample_book)) },
+                    supportingContent = { Text(stringResource(Res.string.about_sample_book_details)) },
                 )
             }
         }
@@ -345,3 +424,8 @@ private fun SharedLicenceViewerScreen(
 
 const val SHARED_SOURCE_URL = "https://github.com/cnfsd-labs/honmani-reader"
 const val SHARED_PRIVACY_POLICY_URL = "https://cnfsd-labs.github.io/honmani-reader/privacy-policy.html"
+private const val TATOEBA_LICENCE_URL = "https://creativecommons.org/licenses/by/2.0/fr/"
+private const val CC_BY_SA_LICENCE_URL = "https://creativecommons.org/licenses/by-sa/4.0/"
+private const val AOZORA_LICENCE_URL = "https://creativecommons.org/licenses/by/4.0/"
+private const val EDRDG_LICENCE_URL = "https://www.edrdg.org/edrdg/licence.html"
+private const val FSRS_URL = "https://github.com/open-spaced-repetition/fsrs4anki"

@@ -97,6 +97,7 @@ interface MangaChapterSource : AutoCloseable {
 object MangaArchive {
     const val MAX_PAGE_BYTES = 32 * 1024 * 1024
     const val MAX_IMPORT_CBZ_BYTES = 512L * 1024 * 1024
+    private const val MAX_ZIP_ENTRIES = 10_000
     private const val TAG = "Honmani.manga.archive"
 
     private val IMAGE_EXTENSIONS = setOf("jpg", "jpeg", "png", "webp")
@@ -241,24 +242,33 @@ object MangaArchive {
         override val pages: List<MangaPageRef>
 
         init {
-            val imageNames = ArrayList<String>()
-            var comicInfo: String? = null
-            val entries = zip.entries()
-            while (entries.hasMoreElements()) {
-                val entry = entries.nextElement()
-                if (entry.isDirectory) continue
-                val name = entry.name
-                if (isIgnoredEntry(name)) continue
-                if (comicInfo == null && isComicInfoName(name)) {
-                    comicInfo = name
-                } else if (isSupportedImageName(name)) {
-                    imageNames.add(name)
+            try {
+                val imageNames = ArrayList<String>()
+                var comicInfo: String? = null
+                val entries = zip.entries()
+                var count = 0
+                while (entries.hasMoreElements()) {
+                    if (++count > MAX_ZIP_ENTRIES) {
+                        throw IllegalArgumentException("Archive has more than $MAX_ZIP_ENTRIES entries")
+                    }
+                    val entry = entries.nextElement()
+                    if (entry.isDirectory) continue
+                    val name = entry.name
+                    if (isIgnoredEntry(name)) continue
+                    if (comicInfo == null && isComicInfoName(name)) {
+                        comicInfo = name
+                    } else if (isSupportedImageName(name)) {
+                        imageNames.add(name)
+                    }
                 }
-            }
-            imageNames.sortWith(NaturalOrderComparator)
-            comicInfoEntryName = comicInfo
-            pages = imageNames.mapIndexed { idx, name ->
-                MangaPageRef(index = idx, name = name, entryId = name)
+                imageNames.sortWith(NaturalOrderComparator)
+                comicInfoEntryName = comicInfo
+                pages = imageNames.mapIndexed { idx, name ->
+                    MangaPageRef(index = idx, name = name, entryId = name)
+                }
+            } catch (t: Throwable) {
+                runCatching { zip.close() }
+                throw t
             }
         }
 
@@ -295,7 +305,11 @@ object MangaArchive {
             var comicInfo: String? = null
             openStream()?.use { raw ->
                 ZipInputStream(raw).use { zis ->
+                    var count = 0
                     while (true) {
+                        if (++count > MAX_ZIP_ENTRIES) {
+                            throw IllegalArgumentException("Archive has more than $MAX_ZIP_ENTRIES entries")
+                        }
                         val entry = zis.nextEntry ?: break
                         if (!entry.isDirectory) {
                             val name = entry.name
@@ -339,7 +353,11 @@ object MangaArchive {
             return raw.use { stream ->
                 ZipInputStream(stream).use { zis ->
                     var entry = zis.nextEntry
+                    var count = 0
                     while (entry != null) {
+                        if (++count > MAX_ZIP_ENTRIES) {
+                            throw IllegalArgumentException("Archive has more than $MAX_ZIP_ENTRIES entries")
+                        }
                         if (!entry.isDirectory && entry.name == targetName) {
                             return@use zis.readBytesAtMost(limit)
                         }

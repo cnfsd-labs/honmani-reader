@@ -38,6 +38,7 @@ object NativeWin32Bridge {
     private val ttsCallbacks = ConcurrentHashMap<Long, (Boolean) -> Unit>()
     private val audioListeners = ConcurrentHashMap<Long, NativeAudioCallbacks>()
 
+    private val nextWebViewHandle = AtomicLong(1L)
     private val nextEvalId = AtomicLong(1L)
     private val nextTtsId = AtomicLong(1L)
 
@@ -51,6 +52,7 @@ object NativeWin32Bridge {
 
     @JvmStatic
     internal external fun webviewCreate(
+        handle: Long,
         hwnd: Long,
         userDataFolder: String,
         startUrl: String,
@@ -138,7 +140,10 @@ object NativeWin32Bridge {
         callbacks: NativeWebViewCallbacks,
     ): Long {
         if (!isAvailable || hwnd == 0L) return 0L
-        val handle = webviewCreate(
+        val handle = nextWebViewHandle.getAndIncrement()
+        webViewListeners[handle] = callbacks
+        val created = webviewCreate(
+            handle = handle,
             hwnd = hwnd,
             userDataFolder = userDataFolder,
             startUrl = startUrl,
@@ -147,10 +152,11 @@ object NativeWin32Bridge {
             height = height.coerceAtLeast(1),
             visible = visible,
         )
-        if (handle > 0L) {
-            webViewListeners[handle] = callbacks
+        if (created <= 0L) {
+            webViewListeners.remove(handle)
+            return 0L
         }
-        return handle
+        return created
     }
 
     fun navigate(handle: Long, url: String) {
@@ -158,17 +164,25 @@ object NativeWin32Bridge {
         webviewNavigate(handle, url)
     }
 
-    fun evalJs(handle: Long, script: String, onResult: ((String?) -> Unit)? = null) {
+    fun evalJs(handle: Long, script: String, onResult: ((String?) -> Unit)? = null): Long {
         if (!isAvailable || handle <= 0L) {
             onResult?.invoke(null)
-            return
+            return 0L
         }
-        if (onResult != null) {
+        return if (onResult != null) {
             val id = nextEvalId.getAndIncrement()
             evalCallbacks[id] = onResult
             webviewEvalJs(handle, script, id)
+            id
         } else {
             webviewEvalJs(handle, script, 0L)
+            0L
+        }
+    }
+
+    fun cancelEval(evalId: Long) {
+        if (evalId > 0L) {
+            evalCallbacks.remove(evalId)
         }
     }
 

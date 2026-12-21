@@ -94,6 +94,7 @@ class BookImporter(
         source: BookSource,
         sourceId: String?,
     ): Result {
+        if (!HEX_SHA256.matches(sourceHash)) return Result.Unreadable
         dao.findByHash(sourceHash)?.let { return Result.AlreadyInLibrary(it) }
         if (!epubFile.isFile) return Result.Unreadable
         if (epubFile.length() > maxBytes) return Result.TooLarge
@@ -379,6 +380,9 @@ class BookImporter(
                 }
             }
         }
+
+        /** Matches a lowercase 64-character SHA-256 hex digest. */
+        private val HEX_SHA256 = Regex("^[0-9a-f]{64}$")
 
         /** Matches `<sha256>.<ext>` book and cover files written by [import]. */
         private val HASH_FILE = Regex("^[0-9a-f]{64}\\.[a-z0-9]+$")

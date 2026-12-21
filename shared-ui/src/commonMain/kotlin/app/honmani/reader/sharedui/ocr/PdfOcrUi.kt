@@ -66,6 +66,7 @@ import app.honmani.reader.sharedui.resources.ocr_pdf_stage_queued
 import app.honmani.reader.sharedui.resources.ocr_pdf_stage_recognizing
 import app.honmani.reader.sharedui.resources.ocr_pdf_stage_recognizing_eta
 import app.honmani.reader.sharedui.resources.ocr_pdf_start
+import app.honmani.reader.sharedui.theme.MotionLinearProgress
 import java.util.Locale
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToInt
@@ -193,7 +194,7 @@ fun PdfOcrProgressCard(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    MotionLinearProgress(modifier = Modifier.fillMaxWidth())
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         TextButton(onClick = { onCancel(state.jobId) }) {
                             Text(stringResource(Res.string.ocr_pdf_cancel))
@@ -256,7 +257,7 @@ fun PdfOcrProgressCard(
                             modifier = Modifier.fillMaxWidth(),
                         )
                     } else {
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        MotionLinearProgress(modifier = Modifier.fillMaxWidth())
                     }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         TextButton(onClick = { onCancel(state.jobId) }) {

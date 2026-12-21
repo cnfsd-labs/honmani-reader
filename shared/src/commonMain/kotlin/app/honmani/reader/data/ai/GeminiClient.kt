@@ -81,14 +81,15 @@ class GeminiClient(
             return AiResult.Failure(AiError.InvalidResponse)
         }
 
-        val cleanQuestion = userQuestion?.trim()?.ifEmpty { null }
+        val cleanQuestion = userQuestion?.trim()?.take(MAX_QUESTION_CHARS)?.ifEmpty { null }
         val cleanHistory = history
             .mapNotNull { turn ->
-                val text = turn.text.trim()
+                val text = turn.text.trim().take(MAX_HISTORY_TURN_CHARS)
                 if (text.isEmpty()) return@mapNotNull null
                 val role = if (turn.role == ROLE_MODEL) ROLE_MODEL else ROLE_USER
                 AiTurn(role, text)
             }
+            .takeLast(MAX_HISTORY_TURNS)
 
         val contextPrompt = buildString {
             if (bounded.beforeSentences.isNotEmpty()) {
@@ -140,7 +141,7 @@ class GeminiClient(
     suspend fun readMangaBubble(jpegBytes: ByteArray): AiResult {
         if (!settings.enabled.value) return AiResult.Failure(AiError.Disabled)
         if (settings.resolveApiKey()?.trim().isNullOrEmpty()) return AiResult.Failure(AiError.MissingKey)
-        if (jpegBytes.isEmpty()) return AiResult.Failure(AiError.InvalidResponse)
+        if (jpegBytes.isEmpty() || jpegBytes.size > MAX_IMAGE_BYTES) return AiResult.Failure(AiError.InvalidResponse)
 
         val encoded = Base64.getEncoder().encodeToString(jpegBytes)
         val payload = GenerateContentRequest(
@@ -375,6 +376,10 @@ class GeminiClient(
         const val DEFAULT_READ_TIMEOUT_MS = 30_000
         const val MAX_RESPONSE_BYTES = 256 * 1024
         const val MAX_ERROR_BYTES = 64 * 1024
+        const val MAX_IMAGE_BYTES = 2 * 1024 * 1024
+        const val MAX_QUESTION_CHARS = 500
+        const val MAX_HISTORY_TURNS = 8
+        const val MAX_HISTORY_TURN_CHARS = 1_500
         private const val MAX_ERROR_DETAIL_CHARS = 300
 
         const val ROLE_USER = "user"

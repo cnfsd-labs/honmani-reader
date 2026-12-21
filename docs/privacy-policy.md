@@ -60,8 +60,8 @@ Exporting your library writes copies of your book files only into the folder you
 ## When Honmani connects to the internet
 
 Honmani only connects to the internet for these things, and only to these places. Every request names the app
-only as "Honmani (Android)" in its headers, not your phone model or Android version (progress sync sends the model
-name itself, see below).
+only as "Honmani (Android)" on Android or "Honmani (Windows)" / "Honmani (Desktop)" on desktop in its headers,
+not your phone model or operating system version (progress sync sends the model name itself, see below).
 
 - **Dictionaries and reader fonts** you choose to download, and a check for dictionary
   updates when the app starts (for dictionaries you imported yourself that offer updates, the check goes to the

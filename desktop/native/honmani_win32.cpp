@@ -34,6 +34,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <condition_variable>
 #include <cstdint>
@@ -669,7 +670,6 @@ private:
 };
 
 std::mutex g_webviewsMutex;
-std::atomic<jlong> g_nextWebViewHandle{1};
 std::unordered_map<jlong, std::shared_ptr<WebViewInstance>> g_webviews;
 
 std::shared_ptr<WebViewInstance> FindWebView(jlong handle) {
@@ -1066,7 +1066,7 @@ public:
         uint64_t gen = generation_.load(std::memory_order_acquire);
         {
             std::lock_guard<std::mutex> lock(mutex_);
-            if (stopping_) return;
+            if (stopping_.load(std::memory_order_acquire)) return;
             queue_.push_back(Request{std::move(voiceId), std::move(text), rate, requestId, gen});
         }
         cv_.notify_one();
@@ -1090,7 +1090,7 @@ public:
         {
             std::lock_guard<std::mutex> lock(mutex_);
             if (!started_) return;
-            stopping_ = true;
+            stopping_.store(true, std::memory_order_release);
             queue_.clear();
         }
         cv_.notify_all();
@@ -1121,8 +1121,8 @@ private:
             Request req{};
             {
                 std::unique_lock<std::mutex> lock(mutex_);
-                cv_.wait(lock, [this]() { return stopping_ || !queue_.empty(); });
-                if (stopping_) break;
+                cv_.wait(lock, [this]() { return stopping_.load(std::memory_order_acquire) || !queue_.empty(); });
+                if (stopping_.load(std::memory_order_acquire)) break;
                 req = std::move(queue_.front());
                 queue_.pop_front();
             }
@@ -1161,7 +1161,7 @@ private:
 
             bool completed = false;
             for (;;) {
-                if (stopping_ || req.gen != generation_.load(std::memory_order_acquire)) {
+                if (stopping_.load(std::memory_order_acquire) || req.gen != generation_.load(std::memory_order_acquire)) {
                     voice->Speak(L"", SPF_ASYNC | SPF_PURGEBEFORESPEAK, nullptr);
                     completed = false;
                     break;
@@ -1191,7 +1191,7 @@ private:
     std::thread thread_;
     std::atomic<uint64_t> generation_{0};
     bool started_ = false;
-    bool stopping_ = false;
+    std::atomic<bool> stopping_{false};
 };
 
 // ---------------------------------------------------------------------------
@@ -1201,10 +1201,60 @@ private:
 std::atomic<bool> g_mfStarted{false};
 std::mutex g_mfMutex;
 
+// Keeps a COM MTA apartment alive for the lifetime of Media Foundation instances so CoUninitialize()
+// on short-lived JNI calling threads cannot tear down the process MTA while players are active.
+class MtaKeeper {
+public:
+    static MtaKeeper& Instance() {
+        static MtaKeeper keeper;
+        return keeper;
+    }
+
+    void EnsureStarted() {
+        std::unique_lock<std::mutex> lock(mutex_);
+        if (started_) return;
+        started_ = true;
+        ready_ = false;
+        stop_ = false;
+        thread_ = std::thread([this]() {
+            ComInitGuard com(COINIT_MULTITHREADED);
+            {
+                std::lock_guard<std::mutex> inner(mutex_);
+                ready_ = true;
+            }
+            cv_.notify_all();
+            std::unique_lock<std::mutex> waitLock(mutex_);
+            cv_.wait(waitLock, [this]() { return stop_; });
+        });
+        cv_.wait(lock, [this]() { return ready_; });
+    }
+
+    void Shutdown() {
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            if (!started_) return;
+            stop_ = true;
+        }
+        cv_.notify_all();
+        if (thread_.joinable()) thread_.join();
+        std::lock_guard<std::mutex> lock(mutex_);
+        started_ = false;
+    }
+
+private:
+    std::mutex mutex_;
+    std::condition_variable cv_;
+    std::thread thread_;
+    bool started_ = false;
+    bool ready_ = false;
+    bool stop_ = false;
+};
+
 bool EnsureMediaFoundationStarted() {
     if (g_mfStarted.load(std::memory_order_acquire)) return true;
     std::lock_guard<std::mutex> lock(g_mfMutex);
     if (g_mfStarted.load(std::memory_order_relaxed)) return true;
+    MtaKeeper::Instance().EnsureStarted();
     HRESULT hr = MFStartup(MF_VERSION, MFSTARTUP_LITE);
     if (FAILED(hr)) {
         hr = MFStartup(MF_VERSION, MFSTARTUP_FULL);
@@ -1295,9 +1345,11 @@ std::shared_ptr<AudioInstance> FindAudioPlayer(jlong handle) {
 }
 
 std::wstring PathToMediaUri(const std::wstring& uriOrPath) {
-    if (StartsWithIgnoreCase(uriOrPath, L"file://") ||
-        StartsWithIgnoreCase(uriOrPath, L"http://") ||
+    if (StartsWithIgnoreCase(uriOrPath, L"http://") ||
         StartsWithIgnoreCase(uriOrPath, L"https://")) {
+        return {};
+    }
+    if (StartsWithIgnoreCase(uriOrPath, L"file://")) {
         return uriOrPath;
     }
     DWORD urlLen = 0;
@@ -1325,6 +1377,42 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void*) {
 
 JNIEXPORT void JNICALL JNI_OnUnload(JavaVM*, void*) {
     TtsWorker::Instance().Shutdown();
+
+    // Drain and close all remaining WebView2 COM objects on the STA thread before OleUninitialize().
+    std::vector<std::shared_ptr<WebViewInstance>> remainingWebViews;
+    {
+        std::lock_guard<std::mutex> lock(g_webviewsMutex);
+        remainingWebViews.reserve(g_webviews.size());
+        for (auto& kv : g_webviews) {
+            remainingWebViews.push_back(std::move(kv.second));
+        }
+        g_webviews.clear();
+    }
+    if (!remainingWebViews.empty()) {
+        auto doneMutex = std::make_shared<std::mutex>();
+        auto doneCv = std::make_shared<std::condition_variable>();
+        auto doneFlag = std::make_shared<bool>(false);
+        WebViewStaDispatcher::Instance().Post([views = std::move(remainingWebViews), doneMutex, doneCv, doneFlag]() {
+            for (auto& inst : views) {
+                if (!inst) continue;
+                inst->destroyed = true;
+                if (inst->controller) {
+                    inst->controller->put_IsVisible(FALSE);
+                    inst->controller->Close();
+                }
+                inst->webview.Reset();
+                inst->controller.Reset();
+                inst->environment.Reset();
+            }
+            {
+                std::lock_guard<std::mutex> lock(*doneMutex);
+                *doneFlag = true;
+            }
+            doneCv->notify_all();
+        });
+        std::unique_lock<std::mutex> lock(*doneMutex);
+        doneCv->wait_for(lock, std::chrono::seconds(2), [doneFlag]() { return *doneFlag; });
+    }
     WebViewStaDispatcher::Instance().Shutdown();
 
     {
@@ -1334,6 +1422,7 @@ JNIEXPORT void JNICALL JNI_OnUnload(JavaVM*, void*) {
             if (kv.second->notify) kv.second->notify->Close();
             if (kv.second->engine) kv.second->engine->Shutdown();
             kv.second->engine.Reset();
+            kv.second->notify.Reset();
         }
         g_audioPlayers.clear();
     }
@@ -1341,6 +1430,7 @@ JNIEXPORT void JNICALL JNI_OnUnload(JavaVM*, void*) {
     if (g_mfStarted.exchange(false, std::memory_order_acq_rel)) {
         MFShutdown();
     }
+    MtaKeeper::Instance().Shutdown();
 }
 
 extern "C" {
@@ -1395,6 +1485,7 @@ JNIEXPORT jlong JNICALL
 Java_app_honmani_reader_desktop_NativeWin32Bridge_webviewCreate(
     JNIEnv* env,
     jclass,
+    jlong handle,
     jlong hwnd,
     jstring userDataFolder,
     jstring startUrl,
@@ -1403,11 +1494,11 @@ Java_app_honmani_reader_desktop_NativeWin32Bridge_webviewCreate(
     jint height,
     jboolean visible) {
     try {
-        if (hwnd == 0) return 0;
+        if (handle <= 0 || hwnd == 0) return 0;
         if (!WebViewStaDispatcher::Instance().EnsureStarted()) return 0;
 
         auto inst = std::make_shared<WebViewInstance>();
-        inst->handle = g_nextWebViewHandle.fetch_add(1, std::memory_order_relaxed);
+        inst->handle = handle;
         inst->parentHwnd = reinterpret_cast<HWND>(static_cast<intptr_t>(hwnd));
         inst->userDataFolder = JStringToWString(env, userDataFolder);
         inst->startUrl = JStringToWString(env, startUrl);
@@ -1782,6 +1873,7 @@ Java_app_honmani_reader_desktop_NativeWin32Bridge_audioLoad(
     jlong handle,
     jstring uriOrPath) {
     try {
+        ComInitGuard com(COINIT_MULTITHREADED);
         auto inst = FindAudioPlayer(handle);
         if (!inst) return JNI_FALSE;
         std::wstring uri = PathToMediaUri(JStringToWString(env, uriOrPath));
@@ -1806,6 +1898,7 @@ Java_app_honmani_reader_desktop_NativeWin32Bridge_audioLoad(
 JNIEXPORT jboolean JNICALL
 Java_app_honmani_reader_desktop_NativeWin32Bridge_audioPlay(JNIEnv*, jclass, jlong handle) {
     try {
+        ComInitGuard com(COINIT_MULTITHREADED);
         auto inst = FindAudioPlayer(handle);
         if (!inst) return JNI_FALSE;
         std::lock_guard<std::mutex> lock(inst->mutex);
@@ -1819,6 +1912,7 @@ Java_app_honmani_reader_desktop_NativeWin32Bridge_audioPlay(JNIEnv*, jclass, jlo
 JNIEXPORT void JNICALL
 Java_app_honmani_reader_desktop_NativeWin32Bridge_audioPause(JNIEnv*, jclass, jlong handle) {
     try {
+        ComInitGuard com(COINIT_MULTITHREADED);
         auto inst = FindAudioPlayer(handle);
         if (!inst) return;
         std::lock_guard<std::mutex> lock(inst->mutex);
@@ -1830,6 +1924,7 @@ Java_app_honmani_reader_desktop_NativeWin32Bridge_audioPause(JNIEnv*, jclass, jl
 JNIEXPORT void JNICALL
 Java_app_honmani_reader_desktop_NativeWin32Bridge_audioSeek(JNIEnv*, jclass, jlong handle, jlong positionMs) {
     try {
+        ComInitGuard com(COINIT_MULTITHREADED);
         auto inst = FindAudioPlayer(handle);
         if (!inst) return;
         std::lock_guard<std::mutex> lock(inst->mutex);
@@ -1844,6 +1939,7 @@ Java_app_honmani_reader_desktop_NativeWin32Bridge_audioSeek(JNIEnv*, jclass, jlo
 JNIEXPORT void JNICALL
 Java_app_honmani_reader_desktop_NativeWin32Bridge_audioSetRate(JNIEnv*, jclass, jlong handle, jdouble rate) {
     try {
+        ComInitGuard com(COINIT_MULTITHREADED);
         auto inst = FindAudioPlayer(handle);
         if (!inst) return;
         std::lock_guard<std::mutex> lock(inst->mutex);
@@ -1859,6 +1955,7 @@ Java_app_honmani_reader_desktop_NativeWin32Bridge_audioSetRate(JNIEnv*, jclass, 
 JNIEXPORT jlong JNICALL
 Java_app_honmani_reader_desktop_NativeWin32Bridge_audioGetPositionMs(JNIEnv*, jclass, jlong handle) {
     try {
+        ComInitGuard com(COINIT_MULTITHREADED);
         auto inst = FindAudioPlayer(handle);
         if (!inst) return 0;
         std::lock_guard<std::mutex> lock(inst->mutex);
@@ -1874,6 +1971,7 @@ Java_app_honmani_reader_desktop_NativeWin32Bridge_audioGetPositionMs(JNIEnv*, jc
 JNIEXPORT jlong JNICALL
 Java_app_honmani_reader_desktop_NativeWin32Bridge_audioGetDurationMs(JNIEnv*, jclass, jlong handle) {
     try {
+        ComInitGuard com(COINIT_MULTITHREADED);
         auto inst = FindAudioPlayer(handle);
         if (!inst) return -1;
         std::lock_guard<std::mutex> lock(inst->mutex);
@@ -1889,6 +1987,7 @@ Java_app_honmani_reader_desktop_NativeWin32Bridge_audioGetDurationMs(JNIEnv*, jc
 JNIEXPORT void JNICALL
 Java_app_honmani_reader_desktop_NativeWin32Bridge_audioStop(JNIEnv*, jclass, jlong handle) {
     try {
+        ComInitGuard com(COINIT_MULTITHREADED);
         auto inst = FindAudioPlayer(handle);
         if (!inst) return;
         std::lock_guard<std::mutex> lock(inst->mutex);
@@ -1903,6 +2002,7 @@ Java_app_honmani_reader_desktop_NativeWin32Bridge_audioStop(JNIEnv*, jclass, jlo
 JNIEXPORT void JNICALL
 Java_app_honmani_reader_desktop_NativeWin32Bridge_audioDestroy(JNIEnv*, jclass, jlong handle) {
     try {
+        ComInitGuard com(COINIT_MULTITHREADED);
         std::shared_ptr<AudioInstance> inst;
         {
             std::lock_guard<std::mutex> lock(g_audioMutex);

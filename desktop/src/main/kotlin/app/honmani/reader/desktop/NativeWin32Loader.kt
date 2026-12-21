@@ -108,13 +108,14 @@ object NativeWin32Loader {
             loader.getResourceAsStream(path)?.use { it.readBytes() }
         } ?: return false
 
-        val hash = sha256Prefix(bytes)
-        val cacheDir = File(resolveNativeCacheRoot(), hash)
+        val expectedSha256 = sha256Hex(bytes)
+        val hashPrefix = expectedSha256.take(16)
+        val cacheDir = File(resolveNativeCacheRoot(), hashPrefix)
         cacheDir.mkdirs()
         val target = File(cacheDir, DLL_NAME)
 
         try {
-            if (!target.isFile || target.length() != bytes.size.toLong()) {
+            if (!target.isFile || fileSha256Hex(target) != expectedSha256) {
                 val tmp = File.createTempFile("honmani_win32_", ".tmp", cacheDir)
                 try {
                     tmp.writeBytes(bytes)
@@ -150,9 +151,23 @@ object NativeWin32Loader {
         return File(System.getProperty("java.io.tmpdir"), "honmani-native")
     }
 
-    private fun sha256Prefix(bytes: ByteArray): String =
+    private fun sha256Hex(bytes: ByteArray): String =
         MessageDigest.getInstance("SHA-256")
             .digest(bytes)
-            .take(8)
             .joinToString("") { "%02x".format(it) }
+
+    private fun fileSha256Hex(file: File): String? = try {
+        val digest = MessageDigest.getInstance("SHA-256")
+        val buffer = ByteArray(64 * 1024)
+        file.inputStream().use { input ->
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                digest.update(buffer, 0, read)
+            }
+        }
+        digest.digest().joinToString("") { "%02x".format(it) }
+    } catch (_: Throwable) {
+        null
+    }
 }

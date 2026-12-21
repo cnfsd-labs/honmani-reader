@@ -52,6 +52,7 @@ import app.honmani.reader.sharedui.platform.PlatformBackHandler
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_back
 import app.honmani.reader.sharedui.resources.dictionaries_title
+import app.honmani.reader.sharedui.theme.MotionLinearProgress
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -151,7 +152,7 @@ fun SharedDictionariesScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Text(status, style = MaterialTheme.typography.bodyMedium)
-                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                            MotionLinearProgress(modifier = Modifier.fillMaxWidth())
                         }
                     }
                 }
@@ -265,7 +266,7 @@ private fun ImportStatusCard(
             when (status) {
                 is ImportStatus.Queued -> {
                     Text("Queued: ${status.dictionaryId ?: "Dictionary"}", style = MaterialTheme.typography.bodyMedium)
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    MotionLinearProgress(modifier = Modifier.fillMaxWidth())
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         TextButton(onClick = onCancel) { Text("Cancel") }
                     }
@@ -282,7 +283,7 @@ private fun ImportStatusCard(
                     if (fraction != null) {
                         LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
                     } else {
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        MotionLinearProgress(modifier = Modifier.fillMaxWidth())
                     }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         TextButton(onClick = onCancel) { Text("Cancel") }

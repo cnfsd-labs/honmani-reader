@@ -9,11 +9,13 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.progressSemantics
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.Shapes
@@ -22,6 +24,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -350,6 +353,33 @@ fun MotionSpinner(
                 topLeft = topLeft,
                 size = arcSize,
                 style = Stroke(stroke, cap = StrokeCap.Round),
+            )
+        }
+    }
+}
+
+/**
+ * An indeterminate linear progress bar that freezes to a static bar when [LocalSharedMotionEnabled]
+ * is off so E-ink screens and reduced-motion users don't get continuous full-frame repaints.
+ */
+@Composable
+fun MotionLinearProgress(modifier: Modifier = Modifier) {
+    if (LocalSharedMotionEnabled.current) {
+        LinearProgressIndicator(modifier = modifier)
+    } else {
+        val color = MaterialTheme.colorScheme.primary
+        val track = MaterialTheme.colorScheme.surfaceVariant
+        Canvas(
+            modifier = modifier
+                .height(4.dp)
+                .progressSemantics(),
+        ) {
+            val radius = CornerRadius(size.height / 2f, size.height / 2f)
+            drawRoundRect(color = track, cornerRadius = radius)
+            drawRoundRect(
+                color = color,
+                size = Size(size.width * 0.35f, size.height),
+                cornerRadius = radius,
             )
         }
     }

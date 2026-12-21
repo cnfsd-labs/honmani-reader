@@ -130,10 +130,14 @@ fun DesktopReaderWebView(
             val h = handleRef.get()
             if (h <= 0L) return@currentOnRegisterEval null
             val deferred = CompletableDeferred<String?>()
-            NativeWin32Bridge.evalJs(h, script) { result ->
+            val evalId = NativeWin32Bridge.evalJs(h, script) { result ->
                 deferred.complete(result)
             }
-            withTimeoutOrNull(EVAL_TIMEOUT_MS) { deferred.await() }
+            try {
+                withTimeoutOrNull(EVAL_TIMEOUT_MS) { deferred.await() }
+            } finally {
+                NativeWin32Bridge.cancelEval(evalId)
+            }
         }
     }
 

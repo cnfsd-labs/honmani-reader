@@ -16,11 +16,37 @@ enum class SharedLicence(
         fallbackSummary = "GNU General Public License, version 3 or (at your option) any later version. " +
             "This program is free software and comes with ABSOLUTELY NO WARRANTY.",
     ),
+    TTU(
+        title = "ッツ Ebook Reader (BSD 3-Clause)",
+        assetFileName = "ttu.txt",
+        url = "https://github.com/ttu-ttu/ebook-reader/blob/main/LICENSE",
+        fallbackSummary = "Redistribution and use in source and binary forms, with or without modification, " +
+            "are permitted provided that the BSD 3-Clause conditions are met.",
+    ),
+    TTU_LIBRARIES(
+        title = "Libraries in the reader",
+        assetFileName = "ttu-libraries.txt",
+        url = "https://github.com/ttu-ttu/ebook-reader",
+        fallbackSummary = "Third-party libraries bundled inside ッツ Ebook Reader (Svelte, RxJS, zip.js, Font Awesome, and others).",
+    ),
     APACHE_2_0(
         title = "Apache License 2.0",
         assetFileName = "apache-2.0.txt",
         url = "https://www.apache.org/licenses/LICENSE-2.0",
         fallbackSummary = "Licensed under the Apache License, Version 2.0. You may obtain a copy of the License at the URL below.",
+    ),
+    PROTOBUF(
+        title = "Protocol Buffers (BSD 3-Clause)",
+        assetFileName = "protobuf.txt",
+        url = "https://github.com/protocolbuffers/protobuf/blob/main/LICENSE",
+        fallbackSummary = "Redistribution and use in source and binary forms, with or without modification, " +
+            "are permitted provided that the BSD 3-Clause conditions are met.",
+    ),
+    UNICODE(
+        title = "Unicode License v3",
+        assetFileName = "unicode.txt",
+        url = "https://www.unicode.org/license.txt",
+        fallbackSummary = "Unicode License v3 for Unihan database data (Unicode, Inc.).",
     ),
     CC_BY_4_0(
         title = "Creative Commons Attribution 4.0 (CC BY 4.0)",
@@ -30,7 +56,7 @@ enum class SharedLicence(
             "Used by NDLOCR-Lite models (National Diet Library of Japan) and Aozora Bunko catalogue metadata.",
     ),
     MIT(
-        title = "MIT License",
+        title = "ONNX Runtime (MIT License)",
         assetFileName = "mit.txt",
         url = "https://opensource.org/licenses/MIT",
         fallbackSummary = "Permission is hereby granted, free of charge, to any person obtaining a copy of this software " +
@@ -41,19 +67,6 @@ enum class SharedLicence(
         assetFileName = "webview2.txt",
         url = "https://www.nuget.org/packages/Microsoft.Web.WebView2/license",
         fallbackSummary = "Microsoft WebView2 Runtime / SDK notice (BSD 3-Clause / Microsoft license terms).",
-    ),
-    BSD_3_CLAUSE(
-        title = "BSD 3-Clause License",
-        assetFileName = "protobuf.txt",
-        url = "https://opensource.org/licenses/BSD-3-Clause",
-        fallbackSummary = "Redistribution and use in source and binary forms, with or without modification, " +
-            "are permitted provided that the BSD 3-Clause conditions are met.",
-    ),
-    MPL_2_0(
-        title = "Mozilla Public License 2.0",
-        assetFileName = "mpl-2.0.txt",
-        url = "https://www.mozilla.org/en-US/MPL/2.0/",
-        fallbackSummary = "Mozilla Public License Version 2.0. Covered source code files are subject to the terms of the MPL 2.0.",
     ),
     ;
 }

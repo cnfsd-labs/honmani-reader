@@ -592,10 +592,12 @@ class MangaLibraryStore(
 
         for (incSeries in incoming) {
             if (incSeries.seriesId.isBlank() && incSeries.title.isBlank()) continue
-            val existingSeries = seriesMap[incSeries.seriesId]
+            val safeIncomingId = incSeries.seriesId.takeIf { VALID_SERIES_ID.matches(it) }
+            val existingSeries = safeIncomingId?.let { seriesMap[it] }
                 ?: findSeriesLocked(incSeries.title, incSeries.altTitles)
             val targetSeriesId = existingSeries?.seriesId
-                ?: incSeries.seriesId.ifBlank { MangaSeriesId.of(incSeries.title) }
+                ?: safeIncomingId
+                ?: MangaSeriesId.of(incSeries.title)
 
             val incLastRead = clamp(incSeries.lastReadMs.coerceAtLeast(0L))
             val incUpdated = clamp(incSeries.updatedMs.coerceAtLeast(0L))
@@ -784,6 +786,8 @@ class MangaLibraryStore(
             ignoreUnknownKeys = true
             encodeDefaults = true
         }
+
+        private val VALID_SERIES_ID = Regex("^[0-9a-f]{32}$")
 
         private val SERIES_SHELF_COMPARATOR = compareByDescending<MangaSeries> { it.lastReadAt }
             .thenBy(NaturalOrderComparator) { it.title }

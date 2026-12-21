@@ -58,7 +58,8 @@ done
 for script in 'assets/honmani/text.js' 'assets/honmani/tap-bridge.js' 'assets/honmani/ttu-defaults.js' 'assets/honmani/keep-position.js' \
   'assets/honmani/library-bridge.js' 'assets/honmani/help-text.js' \
   'assets/honmani/book-end.js' 'assets/honmani/reader-style.js' \
-  'assets/honmani/book-shown.js' 'assets/honmani/book-frame.js' 'assets/samples/tebukuro.epub'; do
+  'assets/honmani/book-shown.js' 'assets/honmani/book-frame.js' \
+  'assets/honmani/vertical-snap.js' 'assets/honmani/desktop-input.js' 'assets/samples/tebukuro.epub'; do
     if ! grep -qxF "$script" <<<"$entries"; then
         echo "FAIL: $script is missing"
         failed=1

@@ -1,5 +1,6 @@
 package app.honmani.reader.data.aozora
 
+import app.honmani.reader.data.replaceFileAtomically
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -41,10 +42,7 @@ class AozoraRepository(private val dir: File, private val source: AozoraSource) 
                 ListFetch.NotModified -> kept ?: throw AozoraException(AozoraException.Reason.SERVER, "Not modified, but nothing kept")
                 is ListFetch.Downloaded -> {
                     val index = temp.inputStream().buffered().use(AozoraIndexParser::parse)
-                    if (!temp.renameTo(indexFile)) {
-                        indexFile.delete()
-                        if (!temp.renameTo(indexFile)) throw IOException("Could not keep the work list")
-                    }
+                    if (!replaceFileAtomically(temp, indexFile)) throw IOException("Could not keep the work list")
                     if (fetched.etag != null) etagFile.writeText(fetched.etag) else etagFile.delete()
                     index
                 }

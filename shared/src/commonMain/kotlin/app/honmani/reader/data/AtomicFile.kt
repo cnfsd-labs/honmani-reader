@@ -2,8 +2,42 @@ package app.honmani.reader.data
 
 import app.honmani.reader.platform.HonmaniLog
 import java.io.File
+import java.io.IOException
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 private const val TAG = "Honmani.files"
+
+/**
+ * Atomically moves [source] over [target], replacing an existing regular file on both POSIX
+ * and Windows. Returns `false` if [target] is a directory or cannot be replaced.
+ */
+fun replaceFileAtomically(source: File, target: File): Boolean {
+    if (target.isDirectory) return false
+    return try {
+        Files.move(
+            source.toPath(),
+            target.toPath(),
+            StandardCopyOption.REPLACE_EXISTING,
+            StandardCopyOption.ATOMIC_MOVE,
+        )
+        true
+    } catch (_: AtomicMoveNotSupportedException) {
+        try {
+            Files.move(
+                source.toPath(),
+                target.toPath(),
+                StandardCopyOption.REPLACE_EXISTING,
+            )
+            true
+        } catch (_: IOException) {
+            false
+        }
+    } catch (_: IOException) {
+        false
+    }
+}
 
 /**
  * Writes [file] so that a reader (or a crash half way) sees either the old content or the new,
@@ -24,7 +58,7 @@ fun writeAtomically(file: File, write: (File) -> Unit): Boolean {
         temporary.delete()
         throw e
     }
-    if (temporary.renameTo(file)) return true
+    if (replaceFileAtomically(temporary, file)) return true
     warn("Could not replace ${file.name}")
     temporary.delete()
     return false

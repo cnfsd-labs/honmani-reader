@@ -67,8 +67,12 @@ internal class MangaBitmapCache<K>(
 
 internal fun mangaCoversDir(dataDir: File): File = File(dataDir, "manga-covers")
 
-internal fun mangaCoverFile(dataDir: File, seriesId: String): File =
-    File(mangaCoversDir(dataDir), "$seriesId.jpg")
+internal fun mangaCoverFile(dataDir: File, seriesId: String): File {
+    val safeId = seriesId
+        .filter { it.isLetterOrDigit() || it == '_' || it == '-' }
+        .ifEmpty { "series" }
+    return File(mangaCoversDir(dataDir), "$safeId.jpg")
+}
 
 internal fun resolveExistingLocalFile(handle: String?): File? {
     if (handle.isNullOrBlank()) return null

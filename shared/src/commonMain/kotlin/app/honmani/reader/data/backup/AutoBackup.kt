@@ -1,5 +1,6 @@
 package app.honmani.reader.data.backup
 
+import app.honmani.reader.data.replaceFileAtomically
 import app.honmani.reader.platform.HonmaniLog
 import app.honmani.reader.platform.KeyValueStore
 import java.io.File
@@ -148,7 +149,7 @@ class AutoBackup(
                 partial.outputStream().use { BackupCodec.write(backup, it) }
                 if (partial.length() > MAX_BYTES) {
                     // The last good backup stays in dir; the big one is kept for the backup folder.
-                    if (partial.renameTo(largeFile)) {
+                    if (replaceFileAtomically(partial, largeFile)) {
                         largeFile.setLastModified(now())
                         _tooLarge.value = true
                         Outcome.Large
@@ -157,7 +158,7 @@ class AutoBackup(
                         Outcome.Skipped
                     }
                 } else {
-                    val renamed = partial.renameTo(file)
+                    val renamed = replaceFileAtomically(partial, file)
                     if (renamed) {
                         file.setLastModified(now())
                         largeFile.delete()
