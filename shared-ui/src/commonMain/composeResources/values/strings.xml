@@ -210,7 +210,7 @@
     </plurals>
 
     <string name="add_book_files">Files on this phone</string>
-    <string name="add_book_files_details">EPUB or text files (Aozora Bunko)</string>
+    <string name="add_book_files_details">EPUB, text files (Aozora Bunko) or PDF</string>
     <string name="add_book_paste">Paste text</string>
     <string name="add_book_paste_details">Make a book of the text you copied</string>
     <string name="paste_text_title">Add the copied text</string>

@@ -160,7 +160,7 @@ fun SharedProgressScreen(
                             StatsPeriod.ALL -> "Total time"
                         },
                         value = formatDuration(summary.seconds),
-                        subtitle = "${summary.daysRead} reading days",
+                        subtitle = if (summary.daysRead == 1) "1 reading day" else "${summary.daysRead} reading days",
                         modifier = Modifier.weight(1f),
                     )
                     StatCard(
@@ -208,6 +208,7 @@ fun SharedProgressScreen(
                             LinearProgressIndicator(
                                 progress = { goalProgress.fraction },
                                 modifier = Modifier.fillMaxWidth(),
+                                drawStopIndicator = {},
                             )
                             Text(
                                 text = "Goal streak: ${goalProgress.streak}d (best ${goalProgress.bestStreak}d)",
@@ -254,6 +255,7 @@ fun SharedProgressScreen(
                                     LinearProgressIndicator(
                                         progress = { (bar.seconds.toFloat() / maxSeconds.toFloat()).coerceIn(0f, 1f) },
                                         modifier = Modifier.weight(1f),
+                                        drawStopIndicator = {},
                                     )
                                     Text(
                                         text = formatDuration(bar.seconds),

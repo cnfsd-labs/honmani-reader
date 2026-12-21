@@ -213,6 +213,7 @@ fun PdfOcrProgressCard(
                     LinearProgressIndicator(
                         progress = { state.progress.fraction },
                         modifier = Modifier.fillMaxWidth(),
+                        drawStopIndicator = {},
                     )
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         TextButton(onClick = { onCancel(state.jobId) }) {
@@ -255,6 +256,7 @@ fun PdfOcrProgressCard(
                         LinearProgressIndicator(
                             progress = { progress.fraction },
                             modifier = Modifier.fillMaxWidth(),
+                            drawStopIndicator = {},
                         )
                     } else {
                         MotionLinearProgress(modifier = Modifier.fillMaxWidth())
@@ -487,6 +489,7 @@ private fun OcrBundleRow(
             LinearProgressIndicator(
                 progress = { fraction },
                 modifier = Modifier.fillMaxWidth(),
+                drawStopIndicator = {},
             )
         }
         if (error != null) {

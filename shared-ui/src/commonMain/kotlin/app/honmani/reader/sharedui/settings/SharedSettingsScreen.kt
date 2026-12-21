@@ -256,9 +256,9 @@ private fun SettingsHubContent(
             val groups = listOf(
                 Triple(SharedSettingsPage.READING, "Reading", "Reader settings, lookup panel, pitch accent"),
                 Triple(SharedSettingsPage.APPEARANCE, "Appearance", "Accent colour, animations, sounds"),
-                Triple(SharedSettingsPage.FLASHCARDS, "Flashcards & Anki", "FSRS limits, AnkiConnect (127.0.0.1:8765), deck"),
+                Triple(SharedSettingsPage.FLASHCARDS, "Flashcards & Anki", "Cards per day, Anki connection and deck"),
                 Triple(SharedSettingsPage.DICTIONARIES, "Dictionaries", "Install, reorder, or download Yomitan dictionaries"),
-                Triple(SharedSettingsPage.OCR_AND_MANGA, "OCR & Manga", "NDLOCR-Lite & Manga OCR models, watched folders, .tachibk sync"),
+                Triple(SharedSettingsPage.OCR_AND_MANGA, "OCR & Manga", "Text recognition, manga folders, Mihon progress"),
                 Triple(SharedSettingsPage.AI_EXPLAIN, "AI Explanation", "Optional: explains sentences with your own Gemini key"),
                 Triple(SharedSettingsPage.BOOKS_AND_SYNC, "Books & Sync", "Daily goal, sync folder, backup"),
                 Triple(SharedSettingsPage.NETWORK_ACTIVITY, "Diagnostics & Network", "Session network log and diagnostics"),
@@ -404,7 +404,7 @@ private fun FlashcardsSettingsPage(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Text("FSRS Review", style = MaterialTheme.typography.titleMedium)
+            Text("Review", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(6.dp))
             Text("New words per day: $newPerDay", style = MaterialTheme.typography.bodyMedium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -734,7 +734,7 @@ private fun BooksAndSyncSettingsPage(modifier: Modifier = Modifier) {
                 ) {
                     Text("Backup", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        text = "Write a fresh local snapshot of books, words, FSRS cards, and manga progress.",
+                        text = "Saves your words, reviews, reading progress and manga progress on this computer now.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

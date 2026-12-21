@@ -155,7 +155,7 @@ fun SharedWordsScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                         Text(
-                            text = "FSRS Review",
+                            text = "Review",
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                         )
@@ -206,7 +206,11 @@ fun SharedWordsScreen(
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = if (query.isNotBlank()) "No matching words." else "No words in ${selectedTab.label} yet.",
+                        text = when {
+                            query.isNotBlank() -> "No matching words."
+                            selectedTab == WordsTab.LEARNING -> "No words yet. Words you look up are saved here."
+                            else -> "No words in ${selectedTab.label} yet."
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

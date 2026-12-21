@@ -508,7 +508,7 @@ fun MangaViewerScreen(
         drawBoxMode = false
         val opened = openedChapter ?: return
         if (!mangaOcrInstalled) {
-            statusBanner = "To read a box, download the Manga OCR models: Settings → Books and sync."
+            statusBanner = "To read a box, download the Manga OCR models in Settings first."
             return
         }
         if (scanningRegion) return
@@ -1163,7 +1163,7 @@ fun MangaViewerScreen(
                         modifier = Modifier.padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
                     ) {
                         Text(
-                            text = "To tap words, download the Manga OCR models: Settings → Books and sync",
+                            text = "To tap words, download the Manga OCR models in Settings",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 2,

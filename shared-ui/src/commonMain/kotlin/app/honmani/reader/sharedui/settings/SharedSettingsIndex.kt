@@ -81,13 +81,13 @@ enum class SharedSettingsEntry(
     NEW_PER_DAY(
         page = SharedSettingsPage.FLASHCARDS,
         title = "New words per day",
-        summary = "Daily cap on new FSRS review cards",
+        summary = "Daily cap on new review cards",
         keywords = listOf("fsrs", "review", "limit", "flashcards"),
     ),
     REVIEWS_PER_DAY(
         page = SharedSettingsPage.FLASHCARDS,
         title = "Reviews per day",
-        summary = "Daily cap on due FSRS review cards",
+        summary = "Daily cap on due review cards",
         keywords = listOf("fsrs", "review", "limit", "flashcards"),
     ),
     REVIEW_IN_PANEL(

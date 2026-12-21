@@ -281,7 +281,7 @@ private fun ImportStatusCard(
                             (it.bytesDone.toFloat() / it.bytesTotal.toFloat()).coerceIn(0f, 1f)
                         }
                     if (fraction != null) {
-                        LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
+                        LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth(), drawStopIndicator = {})
                     } else {
                         MotionLinearProgress(modifier = Modifier.fillMaxWidth())
                     }

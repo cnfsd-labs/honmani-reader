@@ -145,7 +145,7 @@ fun MangaSeriesScreen(
     fun startChapterOcr(chapter: MangaChapter) {
         if (!mangaOcrInstalled) {
             scope.launch {
-                snackbarHostState.showSnackbar("Reading the text needs the Manga OCR models first: Settings → Books and sync.")
+                snackbarHostState.showSnackbar("Reading the text needs the Manga OCR models: download them in Settings first.")
             }
             return
         }
@@ -641,6 +641,7 @@ private fun DownloadedChapterRow(
                         LinearProgressIndicator(
                             progress = { fraction },
                             modifier = Modifier.fillMaxWidth(),
+                            drawStopIndicator = {},
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(

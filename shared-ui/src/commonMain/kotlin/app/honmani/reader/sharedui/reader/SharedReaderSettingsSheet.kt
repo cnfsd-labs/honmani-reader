@@ -275,7 +275,7 @@ fun SharedReaderSettingsSheet(
                 )
                 SettingsSwitchRow(
                     title = "Mark due review words",
-                    subtitle = "Tint words whose FSRS card is due today",
+                    subtitle = "Tint words whose review card is due today",
                     checked = settings.markDue,
                     onCheckedChange = { on -> update { it.copy(markDue = on) } },
                 )

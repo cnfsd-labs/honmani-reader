@@ -251,6 +251,7 @@ fun SharedReviewScreen(
             LinearProgressIndicator(
                 progress = { fraction },
                 modifier = Modifier.fillMaxWidth().widthIn(max = 640.dp),
+                drawStopIndicator = {},
             )
             Spacer(Modifier.height(6.dp))
             Text(

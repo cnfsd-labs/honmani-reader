@@ -656,6 +656,7 @@ private fun BookGridCard(
                 LinearProgressIndicator(
                     progress = { book.progress.coerceIn(0f, 1f) },
                     modifier = Modifier.fillMaxWidth(),
+                    drawStopIndicator = {},
                 )
                 Text(
                     text = if (book.finishedAt != null) "Finished" else "$pct%",
