@@ -164,14 +164,14 @@ class AndroidPlatformActions(
         clipboard.setPrimaryClip(ClipData.newPlainText("Honmani", text))
     }
 
-    override fun shareOrSaveFile(file: File, mimeType: String, suggestedName: String) {
-        if (!file.isFile) return
+    override suspend fun shareOrSaveFile(file: File, mimeType: String, suggestedName: String): Boolean {
+        if (!file.isFile) return false
         val shareDir = File(appContext.cacheDir, "share").apply { mkdirs() }
         val safeName = suggestedName.replace(Regex("[^A-Za-z0-9._\\- ]"), "_")
             .trim()
             .ifEmpty { file.name }
         val staged = File(shareDir, safeName)
-        runCatching {
+        return runCatching {
             if (file.canonicalFile != staged.canonicalFile) {
                 file.copyTo(staged, overwrite = true)
             }
@@ -187,7 +187,7 @@ class AndroidPlatformActions(
             val chooser = Intent.createChooser(send, suggestedName)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             appContext.startActivity(chooser)
-        }
+        }.isSuccess
     }
 
     override fun isMihonInstalled(): Boolean = findInstalledMihonPackage() != null

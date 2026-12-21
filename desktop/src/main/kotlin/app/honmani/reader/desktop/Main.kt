@@ -11,6 +11,10 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import app.honmani.reader.platform.HonmaniLog
@@ -18,6 +22,7 @@ import app.honmani.reader.sharedui.app.SharedHonmaniApp
 import app.honmani.reader.sharedui.manga.MangaSeriesScreen
 import app.honmani.reader.sharedui.manga.MangaShelfScreen
 import app.honmani.reader.sharedui.manga.MangaViewerScreen
+import app.honmani.reader.sharedui.platform.BackHandlers
 import app.honmani.reader.sharedui.platform.decodeImageBitmap
 import java.awt.Dimension
 import java.awt.Frame
@@ -104,6 +109,10 @@ fun main() {
             state = windowState,
             title = "Honmani",
             icon = appIcon,
+            // Escape on the book page arrives as BridgeMessage.Escape instead: the page is a window of its own.
+            onKeyEvent = { event ->
+                event.type == KeyEventType.KeyDown && event.key == Key.Escape && BackHandlers.back()
+            },
         ) {
             DisposableEffect(window) {
                 windowRef.set(window)

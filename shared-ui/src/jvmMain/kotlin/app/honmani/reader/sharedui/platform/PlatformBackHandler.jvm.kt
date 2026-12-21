@@ -1,8 +1,19 @@
 package app.honmani.reader.sharedui.platform
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 
 @Composable
 actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) {
-    // Desktop handles Escape and window navigation explicitly via keyboard shortcuts.
+    val handler = remember { BackHandlers.Handler(enabled, onBack) }
+    SideEffect {
+        handler.enabled = enabled
+        handler.onBack = onBack
+    }
+    DisposableEffect(handler) {
+        BackHandlers.add(handler)
+        onDispose { BackHandlers.remove(handler) }
+    }
 }

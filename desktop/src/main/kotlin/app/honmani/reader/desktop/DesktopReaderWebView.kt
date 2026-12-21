@@ -297,6 +297,14 @@ fun DesktopReaderWebView(
                     attachWebViewIfReady()
                 }
             }
+            // A monitor with another scaling: same size for AWT, other pixels for Windows.
+            canvas.addPropertyChangeListener("graphicsConfiguration") {
+                val h = handleRef.get()
+                if (h > 0L) {
+                    val (w, height) = scaledBounds(canvas)
+                    NativeWin32Bridge.resize(h, 0, 0, w, height)
+                }
+            }
             canvas.addComponentListener(
                 object : ComponentAdapter() {
                     override fun componentResized(e: ComponentEvent) {

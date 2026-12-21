@@ -151,7 +151,11 @@ fun SharedReviewScreen(
     }
 
     fun gradeCurrent(grade: Grade) {
-        if (currentCard != null) change { session.answer(grade) }
+        if (currentCard == null) return
+        change {
+            session.answer(grade)
+            actions.playUiSound(if (session.current == null) "session_done" else if (grade == Grade.AGAIN) "forgot" else "got_it")
+        }
     }
 
     fun undoLast() {

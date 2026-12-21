@@ -318,9 +318,11 @@ fun SharedProgressScreen(
                                         val file = withContext(Dispatchers.IO) {
                                             File.createTempFile("honmani-refold-", ".csv").apply { writeText(result.csv) }
                                         }
-                                        actions.shareOrSaveFile(file, "text/csv", "honmani-refold.csv")
-                                        withContext(Dispatchers.IO) {
-                                            container.readingDao.markRefoldExported(result.marks)
+                                        // Cancelled: the time stays in the next export.
+                                        if (actions.shareOrSaveFile(file, "text/csv", "honmani-refold.csv")) {
+                                            withContext(Dispatchers.IO) {
+                                                container.readingDao.markRefoldExported(result.marks)
+                                            }
                                         }
                                     }
                                 }

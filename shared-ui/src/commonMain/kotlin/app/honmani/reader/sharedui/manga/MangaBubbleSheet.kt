@@ -93,8 +93,8 @@ internal fun MangaBubbleSheet(
     }
 
     var menuExpanded by remember { mutableStateOf(false) }
-    var rereading by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var rereading by remember(request) { mutableStateOf(false) }
+    var errorMessage by remember(request) { mutableStateOf<String?>(null) }
 
     fun triggerReread(targetEngine: MangaOcrSource) {
         menuExpanded = false

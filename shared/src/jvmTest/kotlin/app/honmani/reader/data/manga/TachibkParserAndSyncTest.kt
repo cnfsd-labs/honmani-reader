@@ -232,4 +232,28 @@ class TachibkParserAndSyncTest {
         assertTrue(sync.autoApply.value)
         assertTrue(deviceStore.getBoolean(TachibkSync.KEY_AUTO_APPLY, false))
     }
+
+    @Test
+    fun aSkippedBackupStaysSkippedWhenAnotherFolderHasItsOwn() {
+        val dir = tempFolder.newFolder()
+        val sync = TachibkSync(MangaLibraryStore(dir), FileKeyValueStore(File(dir, "device.json")))
+        sync.markPrompted("b")
+        sync.markPrompted("a")
+        assertTrue(sync.hasPromptedFor("a"))
+        assertTrue(sync.hasPromptedFor("b"))
+        assertFalse(sync.hasPromptedFor("c"))
+    }
+
+    @Test
+    fun aSeriesFromTwoSourcesCountsEachChapterOnceWithTheFurthestPlace() {
+        val dir = tempFolder.newFolder()
+        val sync = TachibkSync(MangaLibraryStore(dir), FileKeyValueStore(File(dir, "device.json")))
+        fun manga(source: Long, page: Int) = TachibkManga(
+            source = source,
+            title = "よつばと！",
+            chapters = listOf(TachibkChapter(url = "/$source/1", name = "Chapter 1", read = true, lastPageRead = page, chapterNumber = 1f)),
+        )
+        val diff = sync.computeAheadOnlyDiff(TachibkBackup(listOf(manga(1, 12), manga(2, 30)), emptyList()))
+        assertEquals(listOf(30), diff.updates.map { it.newLastPage })
+    }
 }

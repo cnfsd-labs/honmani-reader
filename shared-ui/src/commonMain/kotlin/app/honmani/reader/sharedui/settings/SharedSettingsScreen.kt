@@ -254,8 +254,8 @@ private fun SettingsHubContent(
             }
         } else {
             val groups = listOf(
-                Triple(SharedSettingsPage.READING, "Reading", "Reader settings, lookup panel, pitch accent, examples"),
-                Triple(SharedSettingsPage.APPEARANCE, "Appearance", "Accent colour, animations, sounds, covers"),
+                Triple(SharedSettingsPage.READING, "Reading", "Reader settings, lookup panel, pitch accent"),
+                Triple(SharedSettingsPage.APPEARANCE, "Appearance", "Accent colour, animations, sounds"),
                 Triple(SharedSettingsPage.FLASHCARDS, "Flashcards & Anki", "FSRS limits, AnkiConnect (127.0.0.1:8765), deck"),
                 Triple(SharedSettingsPage.DICTIONARIES, "Dictionaries", "Install, reorder, or download Yomitan dictionaries"),
                 Triple(SharedSettingsPage.OCR_AND_MANGA, "OCR & Manga", "NDLOCR-Lite & Manga OCR models, watched folders, .tachibk sync"),
@@ -287,10 +287,7 @@ private fun ReadingSettingsPage(
     val container = LocalHonmaniContainer.current
     val prevSentence by container.appearanceSettings.showPreviousSentence.collectAsState()
     val lookupTextPct by container.appearanceSettings.lookupTextPercent.collectAsState()
-    val lookupAnim by container.appearanceSettings.lookupAnimation.collectAsState()
     val showPitch by container.appearanceSettings.showPitch.collectAsState()
-    val showBookCount by container.appearanceSettings.showBookCount.collectAsState()
-    val showExamples by container.appearanceSettings.showExamples.collectAsState()
 
     LazyColumn(
         modifier = modifier,
@@ -316,28 +313,10 @@ private fun ReadingSettingsPage(
                 onCheckedChange = container.appearanceSettings::setShowPreviousSentence,
             )
             ToggleSettingRow(
-                title = "Animate lookup panel",
-                subtitle = "Turn off for instant opening on tap",
-                checked = lookupAnim,
-                onCheckedChange = container.appearanceSettings::setLookupAnimation,
-            )
-            ToggleSettingRow(
                 title = "Show pitch accent",
                 subtitle = "Draw pitch accent downsteps over readings",
                 checked = showPitch,
                 onCheckedChange = container.appearanceSettings::setShowPitch,
-            )
-            ToggleSettingRow(
-                title = "Show uses in this book",
-                subtitle = "Display how often the word appears in the open book",
-                checked = showBookCount,
-                onCheckedChange = container.appearanceSettings::setShowBookCount,
-            )
-            ToggleSettingRow(
-                title = "Example sentences",
-                subtitle = "Show Tatoeba example sentences in the lookup panel",
-                checked = showExamples,
-                onCheckedChange = container.appearanceSettings::setShowExamples,
             )
             Spacer(Modifier.height(8.dp))
             Text("Lookup text size · $lookupTextPct%", style = MaterialTheme.typography.titleSmall)
@@ -357,8 +336,6 @@ private fun AppearanceSettingsPage(modifier: Modifier = Modifier) {
     val accent by container.appearanceSettings.accent.collectAsState()
     val sounds by container.appearanceSettings.sounds.collectAsState()
     val animations by container.appearanceSettings.animations.collectAsState()
-    val showDifficulty by container.appearanceSettings.showDifficulty.collectAsState()
-    val showWordFrequency by container.appearanceSettings.showWordFrequency.collectAsState()
 
     LazyColumn(
         modifier = modifier,
@@ -393,18 +370,6 @@ private fun AppearanceSettingsPage(modifier: Modifier = Modifier) {
                 subtitle = "Soft feedback tones for reviews and milestones",
                 checked = sounds,
                 onCheckedChange = container.appearanceSettings::setSounds,
-            )
-            ToggleSettingRow(
-                title = "Difficulty on covers",
-                subtitle = "Display book difficulty badge on library covers",
-                checked = showDifficulty,
-                onCheckedChange = container.appearanceSettings::setShowDifficulty,
-            )
-            ToggleSettingRow(
-                title = "Show frequency in Words",
-                subtitle = "Show word frequency rank in the saved words list",
-                checked = showWordFrequency,
-                onCheckedChange = container.appearanceSettings::setShowWordFrequency,
             )
         }
     }

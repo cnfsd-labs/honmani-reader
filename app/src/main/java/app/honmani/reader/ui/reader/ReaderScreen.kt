@@ -820,7 +820,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
                         mangaViewerChapterKey = null
                     },
                     lookupSlot = { request, onClose ->
-                        SharedLookupPanelForManga(request = request, onClose = onClose)
+                        SharedLookupPanelForManga(request = request, onClose = onClose, whenAnkiReady = anki::whenReady)
                     },
                     onOpenChapter = { s, c ->
                         mangaViewerSeriesId = s

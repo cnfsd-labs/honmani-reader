@@ -74,12 +74,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * Origin the bundled ッツ Ebook Reader is served from (WebViewAssetLoader's default domain).
@@ -636,28 +631,6 @@ private suspend fun fetchAiSentenceContext(view: WebView): AiSentenceContext? = 
         }
     } ?: return@withContext null
     parseAiSentenceContext(raw)
-}
-
-private fun parseAiSentenceContext(raw: String): AiSentenceContext? {
-    val trimmed = raw.trim()
-    if (trimmed.isEmpty() || trimmed == "null" || trimmed == "\"null\"") return null
-    return runCatching {
-        val parsed = Json.parseToJsonElement(trimmed)
-        val obj: JsonObject = when (parsed) {
-            is JsonObject -> parsed
-            is JsonPrimitive -> Json.parseToJsonElement(parsed.content).jsonObject
-            else -> return@runCatching null
-        }
-        val sentence = obj["sentence"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
-        if (sentence.isEmpty()) return@runCatching null
-        val before = obj["before"]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull?.trim()?.takeIf(String::isNotEmpty) }.orEmpty()
-        val after = obj["after"]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull?.trim()?.takeIf(String::isNotEmpty) }.orEmpty()
-        AiSentenceContext(
-            selectedSentence = sentence,
-            beforeSentences = before,
-            afterSentences = after,
-        )
-    }.getOrNull()
 }
 
 /** Sends PageDown (next) or PageUp to the page, as a keyboard would. */

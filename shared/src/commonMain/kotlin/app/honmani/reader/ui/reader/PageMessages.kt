@@ -1,10 +1,20 @@
 package app.honmani.reader.ui.reader
 
+import app.honmani.reader.data.ai.AiSentenceContext
+import app.honmani.reader.data.library.HighlightEntity
+import app.honmani.reader.data.sync.SectionStarts
 import app.honmani.reader.data.words.WordMark
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.addJsonArray
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
@@ -41,3 +51,50 @@ fun marksReply(request: BridgeMessage.Marks, marks: List<List<WordMark>>, color:
             }
         }
     }.toString()
+
+/**
+ * What the page needs to draw a book's highlights (`highlights.js`): where each of its documents
+ * begins, and the highlights as positions in the book. The page ignores an answer for another book.
+ */
+fun highlightsMessage(bookId: Long, sections: SectionStarts, highlights: List<HighlightEntity>): String =
+    buildJsonObject {
+        put("type", "highlights")
+        put("bookId", bookId)
+        putJsonArray("sections") {
+            for ((id, start) in sections.starts) addJsonArray { add(id); add(start) }
+        }
+        put("total", sections.total)
+        putJsonArray("items") {
+            for (highlight in highlights) {
+                addJsonObject {
+                    put("id", highlight.id)
+                    put("start", highlight.start)
+                    put("end", highlight.end)
+                    put("color", highlight.color)
+                }
+            }
+        }
+    }.toString()
+
+/** The sentence around the last tap as `honmaniTapBridge.getContext` gives it; null without one. */
+fun parseAiSentenceContext(raw: String): AiSentenceContext? {
+    val trimmed = raw.trim()
+    if (trimmed.isEmpty() || trimmed == "null" || trimmed == "\"null\"") return null
+    return runCatching {
+        val parsed = Json.parseToJsonElement(trimmed)
+        val obj: JsonObject = when (parsed) {
+            is JsonObject -> parsed
+            is JsonPrimitive -> Json.parseToJsonElement(parsed.content).jsonObject
+            else -> return@runCatching null
+        }
+        val sentence = obj["sentence"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+        if (sentence.isEmpty()) return@runCatching null
+        val before = obj["before"]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull?.trim()?.takeIf(String::isNotEmpty) }.orEmpty()
+        val after = obj["after"]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull?.trim()?.takeIf(String::isNotEmpty) }.orEmpty()
+        AiSentenceContext(
+            selectedSentence = sentence,
+            beforeSentences = before,
+            afterSentences = after,
+        )
+    }.getOrNull()
+}

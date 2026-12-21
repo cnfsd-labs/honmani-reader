@@ -2,14 +2,15 @@
 
 *Last updated: 2026-12-21.*
 
-Honmani is a free reader for Japanese books, published by CNFSD Labs. It has no account, no ads,
-no analytics and no tracking. CNFSD Labs does not receive any data from the app.
+Honmani is a free reader for Japanese books and manga for Android and Windows, published by CNFSD Labs. It has no
+account, no ads, no analytics and no tracking. CNFSD Labs does not receive any data from the app.
 
 ## What stays on your device
 
-Your books, imported dictionaries, saved words, flashcard reviews, recent searches, reading statistics and settings are kept
-in Honmani's own app storage on your phone or computer. Uninstalling the app deletes them. Android's backup can copy part of
-them to your Google account (see below); it is on by default on most phones.
+Your books, imported dictionaries, saved words, flashcard reviews, recent searches, reading statistics, manga progress with
+covers and recognised text, and settings are kept in Honmani's own storage on your phone or computer. On Android, uninstalling
+the app deletes them; on Windows they stay in the folder `%LOCALAPPDATA%\Honmani` until you delete it (see "Deleting your
+data"). Android's backup can copy part of them to your Google account (see below); it is on by default on most phones.
 
 Text you select in another app and look up with Honmani (the "Honmani" entry in the selection or share menu) is looked
 up on your phone, and the word is saved with your other words. Text you share to Honmani as a book ("Add as a book")
@@ -24,47 +25,66 @@ them nowhere.
 If Android's backup to your Google account is on (or you move to a new phone with
 Android's transfer), Android includes Honmani's settings (such as the accent colour and the Anki
 deck) and a copy Honmani keeps of its own backup file (see below: your saved words with their
-sentences, your flashcard reviews, reading progress, statistics, bookmarks and highlights, the titles of your books,
-and your phone's model). On a new phone Honmani
+sentences, your flashcard reviews, reading progress, statistics, bookmarks and highlights, the titles, authors and folders of
+your books, the series and chapter titles of your manga with your progress, when you looked words up, lists of known words,
+corrected readings, your phone's model and a random id Honmani made for this installation). On a new phone Honmani
 offers to restore it. Books, dictionaries, book servers, passwords and keys are never part of it.
 
 Settings → Backup writes your settings, reading progress, statistics, saved words
 and flashcard reviews to a file in a place you choose, such as your phone's storage or a cloud storage app you picked.
 Honmani sends it nowhere itself. The file holds no passwords or keys (note that if a book server puts an API key in its
 address, such as Kavita, that address is part of the file); it does hold your saved
-words with their sentences, your bookmarks and highlights, the titles of your books, the addresses and user names
-of your book servers and your phone's model (so a restore can say which phone made it), so keep it where only you can read it.
+words with their sentences, your bookmarks and highlights, everything else listed for Android's backup above, the addresses
+and user names of your book servers and the name of the device (so a restore can say which one made it), so keep it where only
+you can read it. You can also choose a backup folder: Honmani then keeps a copy of its automatic backup there by itself.
+The name of the device is the phone's model on Android and **the computer's name** on Windows.
+
+On Windows, "Save backup now" and closing the app write the backup into Honmani's own folder. Saving it to a place of your
+choice and restoring one are only in the Android app so far.
 
 Settings → Backup → Sync folder: each device writes one file with your progress, saved words (with their sentences),
-flashcard reviews, reading time, bookmarks and highlights (no passwords or keys) into a folder you choose, and reads the
-files of your other devices from it. The file is not encrypted. Honmani makes no network connection for this; a sync app
+flashcard reviews, reading time, bookmarks, highlights, manga progress, a few settings for review and the day, and the name
+of the device (no passwords or keys) into a folder you choose, and reads the
+files of your other devices from it. On Windows the setting is under Settings → Books & Sync. The file is not encrypted. Honmani makes no network connection for this; a sync app
 (Syncthing, Nextcloud, OneDrive, Dropbox, Google Drive and the like) that you point at that folder can move the files off your device.
 
-### Manga folders and Mihon integration
+### Manga
 
-Watched manga folders are read in place via Android's Storage Access Framework (`DocumentTree`) or local paths on Windows —
-Honmani never requests `MANAGE_EXTERNAL_STORAGE` and keeps no duplicate copies of watched chapter files. Local Mihon
-`.tachibk` backups found in a watched `autobackup/` folder are parsed strictly on-device for ahead-only progress sync.
-Only lightweight reading progress metadata (no images or OCR text) is included in Honmani backups and `SyncFolder` zips.
+Honmani reads manga folders you choose where they are: it asks for no access to all files and keeps no copy of the chapters
+(a single `.cbz` you import is copied). It keeps a small cover per series and the text it recognised in speech bubbles, so a page
+is not read twice. A Mihon backup (`.tachibk`) in a chosen folder is read on your device only, to take over how far you have
+read. Honmani's backups and sync files hold the progress and titles of your manga, never pictures or recognised text.
 
-### Windows Desktop
+### Windows
 
-On Windows, Honmani stores secrets (book server logins, sync logins, and optional API keys) encrypted with Windows DPAPI,
-renders books in Microsoft WebView2 strictly offline under the `ReaderPolicy` Content-Security-Policy, and uses Windows
-TTS and Media Foundation locally for speech and audio playback. AnkiConnect, if enabled, connects only to the loopback
-address `127.0.0.1:8765` on your computer and never leaves the machine. `SyncFolder` works over a local folder you choose
-(for example, synced with Syncthing, OneDrive, or Dropbox).
+Everything is in the folder `%LOCALAPPDATA%\Honmani`, including an automatic backup and the copy of opened books that the
+reader page keeps. Logins and keys in it are encrypted with Windows' own protection for your user account (DPAPI); the rest is not
+encrypted.
+
+Books are shown with **Microsoft Edge WebView2**, a part of Windows made by Microsoft. Honmani blocks the page's requests to
+other sites and switches off WebView2's SmartScreen check and its crash reports to Microsoft. Microsoft still collects
+diagnostic data it calls required from WebView2, more if "Diagnostic data" is on in Windows' settings, and keeps WebView2 up to
+date over the internet. An app cannot switch that off.
+[Microsoft's privacy statement](https://www.microsoft.com/privacy/privacystatement) applies.
+
+Words and sentences are spoken by the Japanese voices installed in Windows.
+
+### Speech on Android
+
+Read aloud, and the phone's voice for words and flashcards, hand the text to the speech engine set in Android's settings (on most
+phones Google's). Many voices work offline; what an engine sends, if anything, is up to that engine and the voice you chose there.
 
 Exporting your library writes copies of your book files only into the folder you choose.
 
 ## When Honmani connects to the internet
 
-Honmani only connects to the internet for these things, and only to these places. Every request names the app
+Honmani only connects to the internet for these things, and only to these places. **The Windows app** has only four of them so
+far: dictionaries, OCR models, AI explanations and Anki on the same computer. The others are in the Android app. Every request names the app
 only as "Honmani (Android)" on Android or "Honmani (Windows)" / "Honmani (Desktop)" on desktop in its headers,
 not your phone model or operating system version (progress sync sends the model name itself, see below).
 
 - **Dictionaries and reader fonts** you choose to download, and a check for dictionary
-  updates when the app starts (for dictionaries you imported yourself that offer updates, the check goes to the
+  updates when the Android app starts (for dictionaries you imported yourself that offer updates, the check goes to the
   update address the dictionary names, which can be any https address): GitHub (github.com, raw.githubusercontent.com; downloads are redirected to other
   githubusercontent.com hosts), Hugging Face (huggingface.co, redirected to hf.co) and Jiten (api.jiten.moe), always over an encrypted connection (https).
   These sites see an ordinary download request (your IP address and the app's name); Honmani
@@ -109,8 +129,8 @@ not your phone model or operating system version (progress sync sends the model 
   key (stored encrypted on your phone, sent only to Google): to make audio for Anki cards, and to say a word when you tap its speaker in a lookup or on a
   flashcard, Honmani sends the word or example sentence and your key to Google
   (texttospeech.googleapis.com), over an encrypted connection. Google's privacy policy applies. The default voice is your
-  phone's own, which works offline. Sound that a flashcard plays by itself (the "Play audio by itself" setting) always uses
-  the phone's voice and never reaches Google.
+  phone's own (see "Speech on Android"). Sound that a flashcard plays by itself (the "Play audio by itself" setting) always uses
+  the phone's voice, never this service.
 - **Audiobook made with a Google voice, only if you start it for a book** (reader menu, Audiobook, "Make one
   with a Google voice (costs money)"; needs your own Google Cloud API key): Honmani sends the book's text,
   sentence by sentence (with the readings written out in place of furigana), and your key to Google
@@ -128,8 +148,8 @@ not your phone model or operating system version (progress sync sends the model 
     (redirected to `hf.co`) over https for on-device manga speech-bubble OCR.
   Every model download is SHA-256 verified and stored in non-backed-up local storage (`noBackupFilesDir` on Android,
   local app data on Windows), excluded from Android AutoBackup, and deletable at any time in Settings. These sites see
-  only an ordinary download request; all OCR inference runs strictly on-device on CPU. Honmani strips the ONNX Runtime
-  telemetry initializer (`ai.onnxruntime.TelemetryInitializer`), so the OCR runtime sends no telemetry.
+  only an ordinary download request; pages are read on your device only. Honmani switches off the usage reports (telemetry) of
+  ONNX Runtime, the Microsoft library that runs the models.
 - **WaniKani, only when you start it** (Settings or Words → Tell Honmani what you already know → WaniKani):
   Honmani sends the read-only API token you pasted to WaniKani (api.wanikani.com), over an encrypted connection, and
   reads back which vocabulary words (and, if you ask, kanji) you have at Guru (stage 5) or above, to mark them as known. The token
@@ -139,18 +159,27 @@ not your phone model or operating system version (progress sync sends the model 
   API key or, optionally, a reused Google Cloud key), and explicitly tap to explain a sentence or re-read a manga bubble.
   Your key is stored encrypted on your device (Android Keystore on Android, Windows DPAPI on Windows), never backed up,
   and sent exclusively in the `x-goog-api-key` header to `generativelanguage.googleapis.com` over https (redirects are
-  disabled so the header is never forwarded elsewhere). Requests are strictly capped: explaining a sentence sends only
-  the selected sentence plus at most 2–3 surrounding sentences (never whole chapters); AI Vision bubble re-read sends only
-  that single cropped speech-bubble JPEG when you explicitly tap it. Note that Google's Gemini API applies different data
+  disabled so the header is never forwarded elsewhere). Explaining a sentence sends that sentence, the word you looked up, up to
+  three sentences before and three after it (at most about 1,200 characters in all, never whole chapters), the question you
+  type, if any, and for a further question the answers so far. Re-reading a speech bubble with AI Vision sends only the
+  picture of that bubble. "Test connection" in Settings sends a short fixed text with your key. Note that Google's Gemini API applies different data
   handling terms to its free tier and paid tier (Google may use prompts and outputs submitted on the free tier to improve
   its products, whereas paid-tier API usage is subject to Google's paid API terms). Review the
   [Gemini API Additional Terms of Service](https://ai.google.dev/gemini-api/terms) and
   [Google's privacy policy](https://policies.google.com/privacy).
 
-The book reader itself never loads anything from the internet.
+- **Anki on the same computer (Windows), only when you add a word to Anki or test the connection:** Honmani hands the card
+  (word, reading, meaning, sentence, book title, and a sound or manga picture if there is one) to the AnkiConnect add-on at
+  `127.0.0.1:8765`, which is your own computer. Anki may then sync it, as you have set it up there.
+
+Links you tap (a publisher's page, a licence, a link in a book) open in your browser.
+
+The book reader itself never loads anything from the internet. On Android, Honmani tells the system's WebView not to send usage
+statistics about it to Google.
 
 Settings → Help and about → Network activity lists the latest requests Honmani made (when, what for, the server's
-name and how it went). The list is kept in memory on your phone only: it holds no addresses,
+name and how it went; requests to Anki on the same computer are not in it). On Windows it is under Settings → Diagnostics &
+Network. The list is kept in memory on your device only: it holds no addresses,
 logins or keys, is not sent anywhere unless you share the diagnostics yourself, and is gone when
 the app stops.
 
@@ -158,6 +187,8 @@ the app stops.
 
 - **On your phone:** uninstall Honmani, or clear its storage (Android Settings → Apps → Honmani → Storage → Clear
   storage). This deletes everything Honmani keeps there.
+- **On Windows:** uninstall Honmani, then delete the folder `%LOCALAPPDATA%\Honmani` (paste that into the address bar of the
+  file explorer). Uninstalling alone keeps your books and words.
 - **Logins and keys:** signing out of progress sync, deleting a book server, or clearing an API key removes it from your device.
 - **Downloaded OCR models:** delete NDLOCR-Lite v2 or Manga-OCR models at any time in Settings; clearing app storage or uninstalling also removes them.
 - **Android's backup:** Google keeps it in your Google account. You can turn backup off in Android's settings
@@ -174,12 +205,24 @@ the app stops.
   where you choose in Android's save dialog. Honmani sends it nowhere.
 - **Export for Refold:** the reading time per day and book (with the book titles) is written to a CSV file
   and Android's share menu opens. You choose who receives it, if anyone. Honmani sends it nowhere.
+- **Sharing highlights or a reading summary** opens Android's share menu with the text or picture. You choose who receives it.
 - **Share diagnostics:** only when you tap it in Settings, Honmani prepares a short technical
   report (app and Android version, the reader's log, why the app last crashed or was closed by
   Android, layout details of the last opened book, which can include short excerpts of its text, and the
   latest network requests with server names only)
   and opens Android's share menu. You choose who receives it, if anyone. The record of the last
   crash stays in the app's storage on your phone.
+
+## Permissions on Android
+
+- **Internet** and **view network connections:** the connections listed above; whether you are on mobile data, and whether the
+  network changed before a login is sent over `http://`.
+- **Foreground service**, **keep awake** and **run at startup:** downloads, imports, text recognition and playback that go on while
+  you use another app, and work you asked for that was cut off by a restart (such as an hourly widget update, if you switched it on).
+- **Notifications:** their progress, and the playback controls. Asked for when one starts.
+- **AnkiDroid's database:** adding cards. Asked for when you first add one.
+
+Honmani asks for no location, contacts, camera, microphone or access to all your files.
 
 ## Children
 

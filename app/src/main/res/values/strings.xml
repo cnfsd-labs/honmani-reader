@@ -2055,13 +2055,13 @@
     <string name="about_onnxruntime">ONNX Runtime</string>
     <string name="about_onnxruntime_details">On-device neural network inference · MIT</string>
     <string name="about_ndlocr">NDLOCR-Lite</string>
-    <string name="about_ndlocr_details">National Diet Library of Japan Japanese OCR models · CC BY 4.0</string>
+    <string name="about_ndlocr_details">Japanese OCR models of the National Diet Library, Japan; their character list is part of the app · CC BY 4.0</string>
     <string name="about_comic_text_detector">comic-text-detector</string>
     <string name="about_comic_text_detector_details">Manga speech bubble detection model · GPL-3.0</string>
     <string name="about_manga_ocr">Manga-OCR</string>
-    <string name="about_manga_ocr_details">Japanese manga text recognition model · Apache 2.0</string>
+    <string name="about_manga_ocr_details">Japanese manga text recognition model; its vocabulary is part of the app · Apache 2.0</string>
     <string name="about_pdfbox">Apache PDFBox</string>
-    <string name="about_pdfbox_details">PDF rendering on desktop · Apache 2.0</string>
+    <string name="about_pdfbox_details">PDF rendering on desktop, with the Liberation Sans font (SIL OFL 1.1) · Apache 2.0</string>
     <string name="about_webview2_lib">Microsoft WebView2</string>
     <string name="about_webview2_lib_details">Desktop embedded reader web view · BSD-3-Clause</string>
     <string name="about_jna">Java Native Access (JNA)</string>

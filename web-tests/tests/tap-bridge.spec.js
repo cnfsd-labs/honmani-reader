@@ -1425,6 +1425,17 @@ test.describe('desktop Shift + hover lookup (Yomitan-style)', () => {
     await page.keyboard.up('Shift');
   });
 
+  test('Shift after the pointer has left the page looks nothing up', async ({ page }) => {
+    const { x, y } = await charCenter(page, '#h1', '本');
+    await page.mouse.move(x, y);
+    // As when the pointer moves on to the title bar or the lookup panel.
+    await page.evaluate(() => document.documentElement.dispatchEvent(new PointerEvent('pointerout', { bubbles: true, pointerType: 'mouse' })));
+    await page.keyboard.down('Shift');
+    await page.waitForTimeout(120);
+    await page.keyboard.up('Shift');
+    expect((await messages(page)).filter((m) => m.type === 'lookup')).toEqual([]);
+  });
+
   test('moving the mouse without Shift emits no lookup', async ({ page }) => {
     const a = await charCenter(page, '#h1', '本');
     const b = await charCenter(page, '#h1', '読');

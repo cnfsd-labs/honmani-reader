@@ -37,7 +37,11 @@ interface PlatformActions {
 
     fun copyToClipboard(text: String)
 
-    fun shareOrSaveFile(file: File, mimeType: String, suggestedName: String)
+    /**
+     * Hands [file] over: a save dialog on desktop, the share menu on Android. False if nothing was
+     * written (cancelled or failed); the share menu does not tell, so opening it counts as true.
+     */
+    suspend fun shareOrSaveFile(file: File, mimeType: String, suggestedName: String): Boolean
 
     fun isMihonInstalled(): Boolean
 

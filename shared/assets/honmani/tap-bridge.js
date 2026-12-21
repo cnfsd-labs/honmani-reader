@@ -1308,10 +1308,16 @@
     lastPointer = null;
     cancelHoverLookup(true);
   });
-  document.documentElement?.addEventListener('pointerleave', () => {
-    lastPointer = null;
-    cancelHoverLookup(true);
-  });
+  // On window: this script runs before the page has an <html> element to listen on.
+  window.addEventListener(
+    'pointerout',
+    (event) => {
+      if (event.pointerType !== 'mouse' || event.relatedTarget) return;
+      lastPointer = null;
+      cancelHoverLookup(true);
+    },
+    true,
+  );
   // Two-finger pinch-out on a picture (including cover art) opens the zoom viewer directly.
   const PINCH_THRESHOLD = 20;
   let pinch = null;

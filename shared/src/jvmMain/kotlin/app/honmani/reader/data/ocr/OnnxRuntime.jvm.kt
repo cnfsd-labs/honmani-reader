@@ -12,7 +12,8 @@ import java.nio.LongBuffer
 
 actual object OnnxRuntime {
     actual fun openSession(modelFile: File, intraOpThreads: Int): OnnxSession {
-        val env = OrtEnvironment.getEnvironment()
+        // Official ONNX Runtime builds report to Microsoft where the system allows it.
+        val env = OrtEnvironment.getEnvironment().apply { setTelemetry(false) }
         val options = OrtSession.SessionOptions().apply {
             setIntraOpNumThreads(intraOpThreads.coerceAtLeast(1))
             setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)

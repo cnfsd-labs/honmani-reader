@@ -54,18 +54,20 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.data.ai.AiSentenceContext
 import app.honmani.reader.data.library.BookEntity
+import app.honmani.reader.data.library.BookFormat
 import app.honmani.reader.data.library.BookImporter
 import app.honmani.reader.data.library.BookText
 import app.honmani.reader.data.library.SearchHit
-import app.honmani.reader.data.library.bookFileName
 import app.honmani.reader.data.manga.MangaArchive
 import app.honmani.reader.data.ocr.computeSha256
 import app.honmani.reader.data.ocr.openPdfPageSource
+import app.honmani.reader.data.sync.EpubPositions
 import app.honmani.reader.data.words.LookupOrigin
 import app.honmani.reader.platform.HonmaniLog
 import app.honmani.reader.sharedui.library.LibraryShelf
 import app.honmani.reader.sharedui.library.PendingPdfOcr
 import app.honmani.reader.sharedui.library.SharedLibraryScreen
+import app.honmani.reader.sharedui.platform.BackHandlers
 import app.honmani.reader.sharedui.platform.HonmaniContainer
 import app.honmani.reader.sharedui.platform.LayoutMode
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
@@ -99,10 +101,10 @@ import app.honmani.reader.ui.reader.BridgeMessage
 import app.honmani.reader.ui.reader.CLEAR_HIGHLIGHT_MESSAGE
 import app.honmani.reader.ui.reader.MARKS_RESET_MESSAGE
 import app.honmani.reader.ui.reader.TapLookup
-import app.honmani.reader.ui.reader.TtuBook
-import app.honmani.reader.ui.reader.TtuLibrary
 import app.honmani.reader.ui.reader.highlightMessage
+import app.honmani.reader.ui.reader.highlightsMessage
 import app.honmani.reader.ui.reader.marksReply
+import app.honmani.reader.ui.reader.parseAiSentenceContext
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicInteger
@@ -132,16 +134,13 @@ private enum class AppTab {
     SETTINGS,
 }
 
+/** A page asking for something of book [ttuId]; each request is a new one, also for the same book. */
+private class PageRequest(val ttuId: Long)
+
 private sealed interface MangaRoute {
     data class Series(val seriesId: String) : MangaRoute
     data class Viewer(val seriesId: String, val chapterKey: String) : MangaRoute
 }
-
-private data class TapBridgeContextPayload(
-    val before: List<String> = emptyList(),
-    val sentence: String = "",
-    val after: List<String> = emptyList(),
-)
 
 /**
  * Root adaptive Compose Multiplatform application shell shared by Android and Windows Desktop.
@@ -239,6 +238,7 @@ private fun SharedHonmaniShell(
     // Bumped at every reset of the word marks: the page has forgotten what it asked before.
     val marksGeneration = remember { AtomicInteger() }
     val markColor = "#%06X".format(MaterialTheme.colorScheme.primary.toArgb() and 0xFFFFFF)
+    var highlightsRequest by remember { mutableStateOf<PageRequest?>(null) }
     var openJob by remember { mutableStateOf<Job?>(null) }
     var evalJs by remember { mutableStateOf<(suspend (String) -> String?)?>(null) }
 
@@ -268,6 +268,19 @@ private fun SharedHonmaniShell(
             container.ttuLibrary.show(TTU_LIBRARY_PATH)
             container.readingTracker.setVisible(false)
             container.saveAutoBackup()
+        }
+    }
+
+    // Saved highlights: drawn when a page asks for them, again when a sync changes them.
+    LaunchedEffect(highlightsRequest) {
+        val ttuId = highlightsRequest?.ttuId ?: return@LaunchedEffect
+        val (book, sections) = withContext(Dispatchers.IO) {
+            val book = container.bookDao.findByTtuId(ttuId)?.takeIf { it.format == BookFormat.EPUB }
+            book to book?.let { EpubPositions.sectionStarts(container.bookImporter.bookFile(it)) }
+        }
+        if (book == null || sections == null) return@LaunchedEffect
+        container.highlightDao.observe(book.contentHash).collect { highlights ->
+            pageMessages.emit(highlightsMessage(ttuId, sections, highlights))
         }
     }
 
@@ -336,6 +349,8 @@ private fun SharedHonmaniShell(
                             BookImporter.Result.Unreadable,
                             -> "Could not import ${file.name}."
                         }
+                        // Out of an open book: its page would cover the message.
+                        showShelf(LibraryShelf.BOOKS)
                         notify(msg)
                     }
 
@@ -363,6 +378,7 @@ private fun SharedHonmaniShell(
                         val (duplicate, pending) = outcome
                         when {
                             duplicate != null -> {
+                                showShelf(LibraryShelf.BOOKS)
                                 notify("“${duplicate.title}” is already in your library.")
                             }
                             pending != null -> {
@@ -372,6 +388,7 @@ private fun SharedHonmaniShell(
                                 snapshotFlow { pendingPdf }.first { it == null }
                             }
                             else -> {
+                                showShelf(LibraryShelf.BOOKS)
                                 notify("Could not read PDF ${file.name}.")
                             }
                         }
@@ -401,6 +418,7 @@ private fun SharedHonmaniShell(
                             showShelf(LibraryShelf.MANGA)
                             notify("Added “${imported.title}” to Manga.")
                         } else {
+                            showShelf(LibraryShelf.MANGA)
                             notify("Could not import ${file.name}.")
                         }
                     }
@@ -408,6 +426,8 @@ private fun SharedHonmaniShell(
             }
         }
     }
+
+    val bookOpener = remember(container) { BookOpener(container.bookDao, container.ttuLibrary) }
 
     fun openBook(book: BookEntity) {
         openJob?.cancel()
@@ -417,29 +437,8 @@ private fun SharedHonmaniShell(
         readerSettingsOpen = false
         openJob = scope.launch {
             try {
-                val now = System.currentTimeMillis()
-                withContext(Dispatchers.IO) { container.bookDao.setLastOpened(book.id, now) }
-                val keepIds = withContext(Dispatchers.IO) { container.bookDao.ttuIdsExcept(book.id) }
-                val ttuId = book.ttuId
-                val ttuTitle = book.ttuTitle
-                val known = if (ttuId != null && ttuTitle != null) {
-                    TtuBook(ttuId, ttuTitle)
-                } else {
-                    null
-                }
-                val ensured = container.ttuLibrary.ensure(
-                    known = known,
-                    url = TtuLibrary.BOOK_FILES_PATH + book.fileName,
-                    fileName = bookFileName(book.title, book.format),
-                    keepIds = keepIds,
-                    titleSuffix = " (${book.id})",
-                )
-                withContext(Dispatchers.IO) {
-                    container.bookDao.setTtuBook(book.id, ensured.id, ensured.title)
-                    container.bookDao.forgetTtuBookExcept(ensured.id, book.id)
-                }
-                openEpub = book.copy(ttuId = ensured.id, ttuTitle = ensured.title, lastOpenedAt = now)
-                container.ttuLibrary.open(ensured.id)
+                openEpub = bookOpener.prepare(book)
+                openEpub?.ttuId?.let { container.ttuLibrary.open(it) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -493,24 +492,19 @@ private fun SharedHonmaniShell(
                 )
             }
             BridgeMessage.Dismiss -> activeLookup = null
-            BridgeMessage.Escape -> {
-                when {
-                    activeLookup != null -> activeLookup = null
-                    inBookSearchOpen -> inBookSearchOpen = false
-                    readerSettingsOpen -> readerSettingsOpen = false
-                    openEpub != null -> closeBook()
-                }
-            }
+            BridgeMessage.Escape -> BackHandlers.back()
             BridgeMessage.Search -> {
                 if (openEpub != null) {
                     activeLookup = null
                     inBookSearchOpen = true
                 }
             }
-            BridgeMessage.OpenSettings -> {
+            // A click on the page's foot; the menu's other entries are in the bar above the book.
+            BridgeMessage.OpenMenu, BridgeMessage.OpenSettings -> {
                 activeLookup = null
                 readerSettingsOpen = true
             }
+            is BridgeMessage.HighlightsRequest -> highlightsRequest = PageRequest(message.bookId)
             BridgeMessage.Activity -> container.readingTracker.onActivity()
             is BridgeMessage.BookShown -> container.readingTracker.setBook(message.id)
             is BridgeMessage.Position -> {
@@ -526,30 +520,16 @@ private fun SharedHonmaniShell(
 
     // Lazily query window.honmaniTapBridge?.getContext(3, 3) ONLY when the user clicks "Explain sentence".
     suspend fun resolveEpubAiContext(fallback: LookupRequest): AiSentenceContext {
-        val evaluator = evalJs
-        val parsed = if (evaluator != null) {
-            val raw = runCatching {
-                evaluator("JSON.stringify(window.honmaniTapBridge ? window.honmaniTapBridge.getContext(3, 3) : null)")
-            }.getOrNull()
-            parseTapBridgeContext(raw)
-        } else {
-            null
-        }
-        return if (parsed != null && parsed.sentence.isNotBlank()) {
-            AiSentenceContext(
-                selectedSentence = parsed.sentence,
-                beforeSentences = parsed.before,
-                afterSentences = parsed.after,
-                targetWord = fallback.text,
-            )
-        } else {
-            AiSentenceContext(
+        val raw = runCatching {
+            evalJs?.invoke("JSON.stringify(window.honmaniTapBridge ? window.honmaniTapBridge.getContext(3, 3) : null)")
+        }.getOrNull()
+        return raw?.let(::parseAiSentenceContext)?.copy(targetWord = fallback.text)
+            ?: AiSentenceContext(
                 selectedSentence = fallback.sentence,
                 beforeSentences = listOfNotNull(fallback.previousSentence.takeIf { it.isNotBlank() }),
                 afterSentences = emptyList(),
                 targetWord = fallback.text,
             )
-        }
     }
 
     fun markWord(length: Int) {
@@ -925,104 +905,4 @@ private fun InBookSearchOverlay(
             }
         }
     }
-}
-
-private fun parseTapBridgeContext(raw: String?): TapBridgeContextPayload? {
-    val trimmed = raw?.trim()?.takeIf { it.isNotEmpty() && it != "null" } ?: return null
-    val unwrapped = if (trimmed.startsWith("\"") && trimmed.endsWith("\"")) {
-        decodeJsonString(trimmed) ?: return null
-    } else {
-        trimmed
-    }.trim()
-    if (unwrapped.isEmpty() || unwrapped == "null" || !unwrapped.startsWith("{")) return null
-    val sentence = extractJsonStringField(unwrapped, "sentence").orEmpty()
-    val before = extractJsonStringArrayField(unwrapped, "before")
-    val after = extractJsonStringArrayField(unwrapped, "after")
-    return TapBridgeContextPayload(before = before, sentence = sentence, after = after)
-}
-
-private fun decodeJsonString(quoted: String): String? {
-    if (quoted.length < 2 || quoted.first() != '"' || quoted.last() != '"') return null
-    val sb = StringBuilder(quoted.length)
-    var i = 1
-    val end = quoted.length - 1
-    while (i < end) {
-        val c = quoted[i]
-        if (c == '\\' && i + 1 < end) {
-            i++
-            when (val esc = quoted[i]) {
-                '"' -> sb.append('"')
-                '\\' -> sb.append('\\')
-                '/' -> sb.append('/')
-                'b' -> sb.append('\b')
-                'f' -> sb.append('\u000C')
-                'n' -> sb.append('\n')
-                'r' -> sb.append('\r')
-                't' -> sb.append('\t')
-                'u' -> {
-                    if (i + 4 < end) {
-                        val code = quoted.substring(i + 1, i + 5).toIntOrNull(16) ?: return null
-                        sb.append(code.toChar())
-                        i += 4
-                    } else {
-                        return null
-                    }
-                }
-                else -> sb.append(esc)
-            }
-        } else {
-            sb.append(c)
-        }
-        i++
-    }
-    return sb.toString()
-}
-
-private fun extractJsonStringField(json: String, field: String): String? {
-    val keyIdx = json.indexOf("\"$field\"")
-    if (keyIdx < 0) return null
-    val colon = json.indexOf(':', keyIdx + field.length + 2)
-    if (colon < 0) return null
-    var i = colon + 1
-    while (i < json.length && json[i].isWhitespace()) i++
-    if (i >= json.length || json[i] != '"') return null
-    val end = findJsonStringEnd(json, i)
-    if (end < 0) return null
-    return decodeJsonString(json.substring(i, end + 1))
-}
-
-private fun extractJsonStringArrayField(json: String, field: String): List<String> {
-    val keyIdx = json.indexOf("\"$field\"")
-    if (keyIdx < 0) return emptyList()
-    val colon = json.indexOf(':', keyIdx + field.length + 2)
-    if (colon < 0) return emptyList()
-    var i = colon + 1
-    while (i < json.length && json[i].isWhitespace()) i++
-    if (i >= json.length || json[i] != '[') return emptyList()
-    i++
-    val items = mutableListOf<String>()
-    while (i < json.length) {
-        while (i < json.length && (json[i].isWhitespace() || json[i] == ',')) i++
-        if (i >= json.length || json[i] == ']') break
-        if (json[i] != '"') break
-        val end = findJsonStringEnd(json, i)
-        if (end < 0) break
-        decodeJsonString(json.substring(i, end + 1))?.let { items += it }
-        i = end + 1
-    }
-    return items
-}
-
-private fun findJsonStringEnd(text: String, openQuote: Int): Int {
-    var i = openQuote + 1
-    while (i < text.length) {
-        val c = text[i]
-        if (c == '\\') {
-            i += 2
-            continue
-        }
-        if (c == '"') return i
-        i++
-    }
-    return -1
 }

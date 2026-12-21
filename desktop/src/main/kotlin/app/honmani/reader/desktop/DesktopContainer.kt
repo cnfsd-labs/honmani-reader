@@ -132,6 +132,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Manual dependency container for Honmani Desktop (`:desktop`), implementing [HonmaniContainer].
@@ -667,7 +668,8 @@ class DesktopContainer(
         readingTracker.settled()
         val outcome = autoBackup.save(force) {
             val readerSettings = try {
-                ttuLibrary.readSettings()
+                // Without WebView2 no page ever answers, and the exit waits only a few seconds in all.
+                withTimeoutOrNull(READER_SETTINGS_TIMEOUT_MS) { ttuLibrary.readSettings() }
             } catch (_: TtuLibraryException) {
                 null
             }
@@ -838,6 +840,9 @@ class DesktopContainer(
 
     companion object {
         private const val KEY_INSTALLATION_ID = "installation_id"
+
+        /** Longest wait for the reader page's settings when a backup is written. */
+        private const val READER_SETTINGS_TIMEOUT_MS = 1_500L
 
         fun resolveDefaultDataDir(): File {
             if (NativeWin32Loader.isWindows) {

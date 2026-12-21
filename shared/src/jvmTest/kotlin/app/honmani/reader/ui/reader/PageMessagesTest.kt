@@ -1,9 +1,14 @@
 package app.honmani.reader.ui.reader
 
+import app.honmani.reader.data.ai.AiSentenceContext
 import app.honmani.reader.data.library.BookFormat
+import app.honmani.reader.data.library.HighlightEntity
 import app.honmani.reader.data.library.bookFileName
+import app.honmani.reader.data.sync.SectionStarts
 import app.honmani.reader.data.words.WordMarksMode
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class PageMessagesTest {
@@ -19,6 +24,29 @@ class PageMessagesTest {
     fun marksWithoutAnyWordStillAnswerTheRequest() {
         val request = BridgeMessage.Marks(requestId = 5, mode = WordMarksMode.NEW, blocks = listOf(BridgeMessage.MarksBlock(1, "猫")))
         assertEquals("""{"type":"marks","requestId":5,"color":"#112233","blocks":[]}""", marksReply(request, emptyList(), "#112233"))
+    }
+
+    @Test
+    fun highlightsComeWithWhereEachDocumentBegins() {
+        val highlight = HighlightEntity(id = 3, contentHash = "h", start = 10, end = 14, text = "猫", color = 2, total = 40, createdAt = 0)
+        assertEquals(
+            """{"type":"highlights","bookId":7,"sections":[["ttu-a",0],["ttu-b",12]],"total":40,""" +
+                """"items":[{"id":3,"start":10,"end":14,"color":2}]}""",
+            highlightsMessage(7, SectionStarts(linkedMapOf("ttu-a" to 0, "ttu-b" to 12), 40), listOf(highlight)),
+        )
+    }
+
+    @Test
+    fun theSentenceContextIsReadAlsoWhenItIsAJsonStringInAString() {
+        val json = """{"before":["「はい」","after"],"sentence":"猫\n\"です\"。","after":["次。"]}"""
+        val expected = AiSentenceContext("猫\n\"です\"。", listOf("「はい」", "after"), listOf("次。"))
+        assertEquals(expected, parseAiSentenceContext(json))
+        assertEquals(expected, parseAiSentenceContext(Json.encodeToString(json)))
+    }
+
+    @Test
+    fun noSentenceContextWithoutASentence() {
+        for (raw in listOf("null", "\"null\"", "", "{}", "[1]", "{oops")) assertNull(parseAiSentenceContext(raw))
     }
 
     @Test

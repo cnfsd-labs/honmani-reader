@@ -27,8 +27,9 @@ data class ReadingBox(
 }
 
 /**
- * Port of NDLOCR-Lite's recursive XY-cut reading order algorithm ([blockXyCut], [smoothOrder],
- * and [reorder]), supporting vertical-RL, horizontal-TB, and multi-column / multi-tier layouts.
+ * Reading order of a page's text lines by recursive XY-cut, a long published method: split the page
+ * at its widest empty strip, then each part again. Written for Honmani (NDLOCR-Lite uses the same
+ * method on a pixel grid; none of its code is here), supporting vertical-RL, horizontal-TB, and multi-column / multi-tier layouts.
  */
 object ReadingOrder {
     private const val MAX_RECURSION_DEPTH = 64

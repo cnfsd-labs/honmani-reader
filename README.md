@@ -12,17 +12,19 @@ conjugated: 食べさせられなかった leads straight to 食べる.
   page-snap; pages turn with a tap, a swipe or the volume buttons. Optional: immersive mode, e-ink mode
   (black on white, no animations, grey marks), your own CSS. A tap on a picture opens it full screen with zoom
 - On-device Japanese PDF OCR → EPUB: optional on-demand NDLOCR-Lite v2 models convert scanned Japanese
-  PDFs into reflowable EPUBs locally on CPU (Apache PDFBox + ONNX Runtime)
+  PDFs into reflowable EPUBs locally on CPU (Apache PDFBox + ONNX Runtime). Every PDF is read this way, also one
+  that already has text in it
 - Manga Reader: five reading modes (RTL paged, LTR paged, double spread, continuous vertical, and
   vertical snap), `.mokuro` overlay support, optional on-demand live Manga OCR (comic-text-detector +
-  quantized Manga-OCR ONNX) and region re-OCR, Mihon in-place watched folders (no duplicate copies),
+  quantized Manga-OCR ONNX) and region re-OCR, Mihon in-place watched folders (no duplicate copies), single `.cbz` files,
   ahead-only `.tachibk` progress sync, and Anki panel screenshot cards
-- Windows Desktop app: runs on Microsoft WebView2 offline under the same Content-Security-Policy,
-  supports Yomitan-style Shift + hover word lookup in books and manga, connects to desktop Anki via
-  AnkiConnect (`127.0.0.1:8765`), uses Windows TTS and Media Foundation for speech/audio, encrypts
-  secrets with Windows DPAPI, and syncs across devices with `SyncFolder`
+- Windows desktop app: books (in WebView2, offline, same Content-Security-Policy), manga, PDF OCR, dictionaries,
+  lookup by click or Shift + hover as in Yomitan, words, review, progress, AI explanations, Anki through AnkiConnect
+  (`127.0.0.1:8765`), words and sentences spoken by the Windows voice, and the sync folder. Not on Windows yet: read aloud,
+  audiobooks, bookmarks, making highlights, book servers, the Aozora catalogue, KOReader sync, radical search,
+  known-word import and restoring a backup file
 - Optional AI sentence explanation (BYOK via Google Gemini API): off by default, sends only the selected
-  sentence plus at most 2–3 surrounding sentences (or a single cropped manga bubble JPEG for Vision
+  sentence, the word, up to 3 sentences on either side and your own question (or a single cropped manga bubble JPEG for Vision
   re-read) on explicit tap with your own encrypted API key
 - Search in the open book (reader menu): every match with its surroundings and place; a tap opens the
   book there and marks it
@@ -90,7 +92,8 @@ conjugated: 食べさせられなかった leads straight to 食べる.
 
 In testing before its first release on Google Play (Android 8.0 and later). Test builds come from CI:
 the `honmani-test-apks` artifact of a green run of the Android workflow (see
-[`docs/device-testing.md`](docs/device-testing.md)).
+[`docs/device-testing.md`](docs/device-testing.md)). Windows builds are the artifacts `honmani-windows-msi`
+and `honmani-windows-portable` of the Windows workflow.
 
 ## Building
 
@@ -112,6 +115,11 @@ cd web-tests && npm ci && npx playwright install --with-deps chromium && npx pla
 Playwright has no Chromium build for Ubuntu 26.04 yet: there, set
 `PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu24.04-x64` for both the install and the run.
 
+The Windows app needs its native bridge `honmani_win32.dll` (CMake, MSVC, WebView2 SDK), which is not in git:
+[`.github/workflows/windows.yml`](.github/workflows/windows.yml) shows how it is built, then runs
+`:desktop:createDistributable :desktop:packageMsi` and drives the built app once through `:desktop:smokeTest`.
+On other systems `./gradlew :desktop:run` starts the app without the book page.
+
 `check-apk.sh` is the release gate CI runs on every push: 16 KB page alignment of native libraries, a
 complete bundled reader, and no Play-restricted permissions.
 
@@ -129,7 +137,9 @@ complete bundled reader, and no Play-restricted permissions.
     library & `.tachibk` sync, backup/`SyncFolder`, Anki/AnkiConnect, and Gemini REST client.
   - `:shared-ui`: Compose Multiplatform UI shared across Android and Desktop.
   - `:app`: Android host (WebView, Keystore, SAF, `PlaybackService`, Glance widget, AnkiDroid).
-  - `:desktop`: Windows Desktop host (WebView2, DPAPI, Windows TTS/Media Foundation, AnkiConnect).
+  - `:desktop`: Windows Desktop host (WebView2, DPAPI, Windows TTS/Media Foundation, AnkiConnect);
+    `desktop/native` is its C++ bridge.
+  - `buildSrc` builds ttu; `web-tests` holds the browser tests of the injected JavaScript.
 - **Library.** Honmani keeps the book files (named by SHA-256) and feeds them to ttu, whose storage is
   only a cache. Text files are converted to UTF-8; Aozora Bunko texts become EPUBs with furigana,
   headings and notation (`data/library/`). Shared or pasted text (`ui/library/SharedText`, at most
@@ -155,7 +165,7 @@ complete bundled reader, and no Play-restricted permissions.
 - **Sync folder.** Settings → Backup → Sync folder: each phone writes its own
   `honmani-sync-<id>.zip` (backup format plus edit times and deletion markers, no passwords) to a folder
   you pick when the app goes to the background, and merges the other phones' files on its next start
-  (`SyncFolder`, `SyncMerge`).
+  (`SyncFolder`, `SyncMerge`). On Windows: Settings → Books & Sync.
 
 ## Licence
 

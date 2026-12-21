@@ -53,6 +53,8 @@ import app.honmani.reader.sharedui.resources.about_fonts_details
 import app.honmani.reader.sharedui.resources.about_free_software
 import app.honmani.reader.sharedui.resources.about_fsrs
 import app.honmani.reader.sharedui.resources.about_fsrs_details
+import app.honmani.reader.sharedui.resources.about_desktop_runtime
+import app.honmani.reader.sharedui.resources.about_desktop_runtime_details
 import app.honmani.reader.sharedui.resources.about_jna
 import app.honmani.reader.sharedui.resources.about_jna_details
 import app.honmani.reader.sharedui.resources.about_licence
@@ -262,6 +264,13 @@ fun SharedAboutScreen(
                     onClick = { openLicence = SharedLicence.WEBVIEW2 },
                 )
             }
+            item(key = "desktop_runtime") {
+                AboutEntry(
+                    title = stringResource(Res.string.about_desktop_runtime),
+                    details = stringResource(Res.string.about_desktop_runtime_details),
+                    onClick = { actions.openExternalUrl(NOTICES_URL) },
+                )
+            }
             item(key = "jna") {
                 AboutEntry(
                     title = stringResource(Res.string.about_jna),
@@ -424,6 +433,7 @@ private fun SharedLicenceViewerScreen(
 
 const val SHARED_SOURCE_URL = "https://github.com/cnfsd-labs/honmani-reader"
 const val SHARED_PRIVACY_POLICY_URL = "https://cnfsd-labs.github.io/honmani-reader/privacy-policy.html"
+private const val NOTICES_URL = "$SHARED_SOURCE_URL/blob/main/THIRD_PARTY_NOTICES.md"
 private const val TATOEBA_LICENCE_URL = "https://creativecommons.org/licenses/by/2.0/fr/"
 private const val CC_BY_SA_LICENCE_URL = "https://creativecommons.org/licenses/by-sa/4.0/"
 private const val AOZORA_LICENCE_URL = "https://creativecommons.org/licenses/by/4.0/"

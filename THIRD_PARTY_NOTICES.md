@@ -10,11 +10,16 @@ this file and shown in the app under Settings → Help and about → About Honma
 | AndroidX / Jetpack libraries (Compose, Glance, Room, Lifecycle, Activity, Core, WebKit, WorkManager) | Apache-2.0 |
 | Protocol Buffers (shaded in AndroidX Glance) | BSD-3-Clause |
 | Kotlin standard library, kotlinx.coroutines, kotlinx.serialization | Apache-2.0 |
-| Material Icons (`app/src/main/res/drawable/ic_*.xml`) | Apache-2.0 |
+| Material Icons (`app/src/main/res/drawable/ic_*.xml`, `shared-ui/src/commonMain/composeResources/drawable/ic_*.xml`, Compose Material Icons) | Apache-2.0 |
 | ONNX Runtime (`1.32.0`, Microsoft Corporation, https://github.com/microsoft/onnxruntime) | MIT (`shared/assets/licenses/mit.txt`) |
-| Apache PDFBox (`3.0.8`, Apache Software Foundation, https://pdfbox.apache.org/) | Apache-2.0 (`shared/assets/licenses/apache-2.0.txt`) |
+| Apache PDFBox (`3.0.8`, Apache Software Foundation, https://pdfbox.apache.org/) | Apache-2.0 (`shared/assets/licenses/apache-2.0.txt`); contains the Liberation Sans font (SIL OFL 1.1) |
 | Microsoft WebView2 SDK (`1.0.4402.50`, https://developer.microsoft.com/en-us/microsoft-edge/webview2/) | BSD-3-Clause / Microsoft license (`shared/assets/licenses/webview2.txt`) |
 | Java Native Access (JNA) (`5.19.1`, https://github.com/java-native-access/jna) | Apache-2.0 / LGPL-2.1 dual-licensed (Apache-2.0 selected; `shared/assets/licenses/apache-2.0.txt`) |
+| Compose Multiplatform and Skiko (JetBrains, Windows app) | Apache-2.0 |
+| Skia (inside Skiko, Windows app, https://skia.org) | BSD-3-Clause |
+| Java runtime (OpenJDK, included in the Windows app, https://openjdk.org) | GPL-2.0 with Classpath Exception (its texts are in the app's `runtime/legal` folder) |
+| SQLite (inside AndroidX SQLite, Windows app, https://sqlite.org) | Public domain |
+| FSRS-6 formulas and default parameters (Open Spaced Repetition, https://github.com/open-spaced-repetition/fsrs4anki) | MIT |
 
 ## ッツ Ebook Reader (bundled as `assets/ttu/`)
 
@@ -98,7 +103,9 @@ none of the dictionaries' own data is published.
 
 ## On-demand OCR models
 
-Honmani ships no OCR model weights. Users download them explicitly from within the app; each file
+Honmani ships no OCR model weights, only the two lists of characters needed to read their output: NDLOCR-Lite's
+(`ndl-charset.txt`, from `src/config/NDLmoji.yaml` of https://github.com/ndl-lab/ndlocr-lite, CC BY 4.0) and Manga-OCR's vocabulary
+(`manga-ocr-vocab.txt`, Apache-2.0). Users download them explicitly from within the app; each file
 is SHA-256 verified and stored locally outside app backups.
 
 | Component | Version / Revision | License | Source | Notice file |
@@ -108,7 +115,7 @@ is SHA-256 verified and stored locally outside app backups.
 | Manga-OCR quantized ONNX | `onnx-community/manga-ocr-base-ONNX` rev `f9023406bb2f6b17df67bc4a327c56ecd20611f0` | Apache-2.0 | `kha-white/manga-ocr-base` / https://huggingface.co/onnx-community/manga-ocr-base-ONNX | `shared/assets/licenses/apache-2.0.txt` |
 
 The ONNX Runtime telemetry initializer (`ai.onnxruntime.TelemetryInitializer`) is removed from the
-Android manifest.
+Android manifest, and telemetry is switched off when the runtime starts (`OnnxRuntime`).
 
 ## Mihon `.tachibk` backup schema
 

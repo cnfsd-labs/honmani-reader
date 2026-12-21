@@ -118,23 +118,23 @@ class DesktopPlatformActions(
         }
     }
 
-    override fun shareOrSaveFile(file: File, mimeType: String, suggestedName: String) {
-        if (!file.isFile || GraphicsEnvironment.isHeadless()) return
-        scope.launch(Dispatchers.Main) {
+    override suspend fun shareOrSaveFile(file: File, mimeType: String, suggestedName: String): Boolean {
+        if (!file.isFile || GraphicsEnvironment.isHeadless()) return false
+        val destination = withContext(Dispatchers.Main) {
             val dialog = FileDialog(parentFrameProvider(), "Save File", FileDialog.SAVE).apply {
                 this.file = suggestedName.ifBlank { file.name }
             }
             dialog.isVisible = true
-            val dir = dialog.directory ?: return@launch
-            val name = dialog.file ?: return@launch
-            val destination = File(dir, name)
-            withContext(Dispatchers.IO) {
-                runCatching {
-                    file.copyTo(destination, overwrite = true)
-                }.onFailure { t ->
-                    HonmaniLog.w(TAG, "Failed saving exported file", t)
-                }
-            }
+            val dir = dialog.directory
+            val name = dialog.file
+            if (dir == null || name == null) null else File(dir, name)
+        } ?: return false
+        return withContext(Dispatchers.IO) {
+            runCatching {
+                file.copyTo(destination, overwrite = true)
+            }.onFailure { t ->
+                HonmaniLog.w(TAG, "Failed saving exported file", t)
+            }.isSuccess
         }
     }
 

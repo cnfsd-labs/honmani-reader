@@ -50,29 +50,11 @@ enum class SharedSettingsEntry(
         summary = "Scales the text inside the dictionary lookup panel",
         keywords = listOf("dictionary", "scale", "font", "size"),
     ),
-    LOOKUP_ANIMATION(
-        page = SharedSettingsPage.READING,
-        title = "Animate lookup panel",
-        summary = "Turn off to snap the lookup panel open immediately",
-        keywords = listOf("motion", "instant", "speed"),
-    ),
     PITCH(
         page = SharedSettingsPage.READING,
         title = "Show pitch accent",
         summary = "Draw pitch accent downsteps over readings in the lookup panel",
         keywords = listOf("kanjium", "accent", "downstep", "mora"),
-    ),
-    BOOK_COUNT(
-        page = SharedSettingsPage.READING,
-        title = "Show uses in this book",
-        summary = "How often a looked-up word appears in the current book",
-        keywords = listOf("frequency", "occurrences", "count"),
-    ),
-    EXAMPLES(
-        page = SharedSettingsPage.READING,
-        title = "Example sentences",
-        summary = "Show Tatoeba example sentences in the lookup panel",
-        keywords = listOf("tatoeba", "sentences"),
     ),
 
     // Appearance
@@ -93,18 +75,6 @@ enum class SharedSettingsEntry(
         title = "Animations",
         summary = "Enable or disable transitions and animated spinners",
         keywords = listOf("motion", "reduced", "eink"),
-    ),
-    COVER_DIFFICULTY(
-        page = SharedSettingsPage.APPEARANCE,
-        title = "Difficulty on covers",
-        summary = "Show each book's difficulty badge in a corner of its cover",
-        keywords = listOf("grade", "level", "badge"),
-    ),
-    WORD_FREQUENCY(
-        page = SharedSettingsPage.APPEARANCE,
-        title = "Show frequency in Words",
-        summary = "Show how common each saved word is using installed frequency lists",
-        keywords = listOf("jiten", "rank", "common"),
     ),
 
     // Flashcards & Anki
@@ -194,9 +164,9 @@ enum class SharedSettingsEntry(
     ),
     BACKUP(
         page = SharedSettingsPage.BOOKS_AND_SYNC,
-        title = "Backup & restore",
-        summary = "Export or restore a Honmani backup archive",
-        keywords = listOf("backup", "restore", "export", "zip"),
+        title = "Backup",
+        summary = "Write a backup of your words, reviews, settings and progress now",
+        keywords = listOf("backup", "export", "zip"),
     ),
 
     // Diagnostics & About

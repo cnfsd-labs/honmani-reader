@@ -2092,17 +2092,19 @@
     <string name="about_onnx_runtime">ONNX Runtime</string>
     <string name="about_onnx_runtime_details">On-device neural network inference for PDF and Manga OCR · MIT licence · © Microsoft</string>
     <string name="about_ndlocr_lite">NDLOCR-Lite</string>
-    <string name="about_ndlocr_lite_details">Japanese layout analysis and text recognition models · CC BY 4.0 · National Diet Library of Japan</string>
+    <string name="about_ndlocr_lite_details">Japanese layout analysis and text recognition models; their character list is part of the app · CC BY 4.0 · National Diet Library of Japan</string>
     <string name="about_comic_text_detector">comic-text-detector</string>
     <string name="about_comic_text_detector_details">Manga speech bubble detection model · GPL-3.0 licence</string>
     <string name="about_manga_ocr">Manga-OCR</string>
-    <string name="about_manga_ocr_details">Japanese manga text recognition model · Apache License 2.0</string>
+    <string name="about_manga_ocr_details">Japanese manga text recognition model; its vocabulary is part of the app · Apache License 2.0</string>
     <string name="about_pdfbox">Apache PDFBox</string>
-    <string name="about_pdfbox_details">PDF page rendering on desktop · Apache License 2.0 · Apache Software Foundation</string>
+    <string name="about_pdfbox_details">PDF page rendering on desktop, with the Liberation Sans font (SIL OFL 1.1) · Apache License 2.0 · Apache Software Foundation</string>
     <string name="about_webview2">Microsoft WebView2</string>
     <string name="about_webview2_details">Embedded reader web view on Windows Desktop · BSD 3-Clause licence · © Microsoft</string>
+    <string name="about_desktop_runtime">Java runtime, Compose Multiplatform, Skia and SQLite</string>
+    <string name="about_desktop_runtime_details">What the Windows app runs on · OpenJDK (GPL-2.0 with Classpath Exception), Compose and Skiko (Apache License 2.0), Skia (BSD 3-Clause, © Google), SQLite (public domain)</string>
     <string name="about_jna">Java Native Access (JNA)</string>
-    <string name="about_jna_details">Native desktop window and WebView2 interop · Apache License 2.0 / LGPL-2.1</string>
+    <string name="about_jna_details">Native desktop window and WebView2 interop · Apache License 2.0</string>
     <string name="about_mihon_backup">Mihon backup schema</string>
     <string name="about_mihon_backup_details">Protobuf schema compatibility for .tachibk progress import · Apache License 2.0</string>
 

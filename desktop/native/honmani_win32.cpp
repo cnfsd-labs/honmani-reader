@@ -31,6 +31,7 @@
 #include <mferror.h>
 #include <propsys.h>
 #include <WebView2.h>
+#include <WebView2EnvironmentOptions.h>
 
 #include <algorithm>
 #include <atomic>
@@ -694,6 +695,11 @@ void ConfigureWebViewOnSta(const std::shared_ptr<WebViewInstance>& inst) {
         settings->put_AreDevToolsEnabled(FALSE);
         settings->put_IsStatusBarEnabled(FALSE);
         settings->put_IsBuiltInErrorPageEnabled(FALSE);
+        // SmartScreen would ask Microsoft about the pages; they are all Honmani's own files.
+        ComPtr<ICoreWebView2Settings8> settings8;
+        if (SUCCEEDED(settings.As(settings8)) && settings8) {
+            settings8->put_IsReputationCheckingRequired(FALSE);
+        }
     }
 
     // Disable external drag-and-drop on WebView2 so dropped files always reach AWT DropTarget.
@@ -954,7 +960,10 @@ void CreateWebViewOnSta(const std::shared_ptr<WebViewInstance>& inst) {
         });
 
     LPCWSTR folder = inst->userDataFolder.empty() ? nullptr : inst->userDataFolder.c_str();
-    HRESULT hr = CreateCoreWebView2EnvironmentWithOptions(nullptr, folder, nullptr, envHandler.Get());
+    // Crash dumps can hold text of the open book: they stay on this computer.
+    auto options = Microsoft::WRL::Make<CoreWebView2EnvironmentOptions>();
+    if (options) options->put_IsCustomCrashReportingEnabled(TRUE);
+    HRESULT hr = CreateCoreWebView2EnvironmentWithOptions(nullptr, folder, options.Get(), envHandler.Get());
     if (FAILED(hr)) {
         NotifyWebViewReady(inst->handle, false, L"CreateCoreWebView2EnvironmentWithOptions failed: " + FormatHResult(hr));
     }
@@ -1653,9 +1662,12 @@ Java_app_honmani_reader_desktop_NativeWin32Bridge_webviewSetVisible(
         if (!inst) return;
         bool vis = (visible == JNI_TRUE);
         WebViewStaDispatcher::Instance().Post([inst, vis]() {
+            const bool shown = vis && !inst->visible;
             inst->visible = vis;
             if (!inst->destroyed && inst->controller) {
                 inst->controller->put_IsVisible(vis ? TRUE : FALSE);
+                // Arrow keys, Space and Escape work at once, without a click into the book first.
+                if (shown) inst->controller->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
             }
         });
     } catch (...) {

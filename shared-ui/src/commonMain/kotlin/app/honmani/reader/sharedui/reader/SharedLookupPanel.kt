@@ -42,6 +42,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -65,6 +66,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.anki.AnkiResult
 import app.honmani.reader.anki.CardContent
@@ -91,6 +93,7 @@ import app.honmani.reader.sharedui.ai.AiExplainState
 import app.honmani.reader.sharedui.platform.LayoutMode
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.platform.LocalLayoutMode
+import app.honmani.reader.sharedui.platform.LocalPlatformActions
 import app.honmani.reader.sharedui.platform.MangaLookupRequest
 import app.honmani.reader.sharedui.platform.PlatformBackHandler
 import app.honmani.reader.sharedui.resources.Res
@@ -178,13 +181,17 @@ fun SharedLookupPanel(
     resolveAiContext: (suspend () -> AiSentenceContext)? = null,
     /** The word found in the sentence itself, for marking it there: its number of characters. */
     onWordFound: (length: Int) -> Unit = {},
+    /** Runs the action once Anki can take cards: Android asks for AnkiDroid's permission first. */
+    whenAnkiReady: (action: () -> Unit) -> Unit = { it() },
 ) {
     val container = LocalHonmaniContainer.current
     val layoutMode = LocalLayoutMode.current
+    val actions = LocalPlatformActions.current
     val scope = rememberCoroutineScope()
 
     val showPitch by container.appearanceSettings.showPitch.collectAsState()
     val showPrevSentence by container.appearanceSettings.showPreviousSentence.collectAsState()
+    val textPercent by container.appearanceSettings.lookupTextPercent.collectAsState()
     val aiConfigured by container.aiSettings.enabled.collectAsState()
 
     val stack = remember(request) {
@@ -299,8 +306,10 @@ fun SharedLookupPanel(
     }
     val aiState = remember(aiContext) { AiExplainState(aiContext) }
 
+    val density = LocalDensity.current
+    val textDensity = remember(density, textPercent) { Density(density.density, density.fontScale * textPercent / 100f) }
     val panelBody: @Composable () -> Unit = {
-        Column(modifier = Modifier.fillMaxWidth()) {
+        CompositionLocalProvider(LocalDensity provides textDensity) { Column(modifier = Modifier.fillMaxWidth()) {
             // Top bar: Back (nested), query title, optional reread, Close
             Row(
                 modifier = Modifier
@@ -469,62 +478,64 @@ fun SharedLookupPanel(
                                 }
                             },
                             onAddToAnki = {
-                                scope.launch {
-                                    ensureWordSaved(container, group, request, sentenceOffset)
-                                    val tempPicture = request.panelImage()?.let { bytes ->
-                                        withContext(Dispatchers.IO) {
-                                            runCatching {
-                                                File.createTempFile("honmani_manga_panel_", ".jpg").apply {
-                                                    writeBytes(bytes)
+                                whenAnkiReady {
+                                    scope.launch {
+                                        ensureWordSaved(container, group, request, sentenceOffset)
+                                        val tempPicture = request.panelImage()?.let { bytes ->
+                                            withContext(Dispatchers.IO) {
+                                                runCatching {
+                                                    File.createTempFile("honmani_manga_panel_", ".jpg").apply {
+                                                        writeBytes(bytes)
+                                                    }
+                                                }.getOrNull()
+                                            }
+                                        }
+                                        try {
+                                            val senses = group.sections.firstOrNull()?.senses?.map { it.glosses }
+                                                ?.filter { it.isNotEmpty() }.orEmpty()
+                                            val content = CardContent(
+                                                expression = group.expression,
+                                                reading = group.reading,
+                                                senses = senses,
+                                                sentence = request.sentence,
+                                                surfaceStart = sentenceOffset,
+                                                surfaceEnd = (sentenceOffset + group.source.length)
+                                                    .coerceAtMost(request.sentence.length),
+                                                bookTitle = request.bookTitle,
+                                                bookId = request.bookId,
+                                                pitches = group.pitches,
+                                                frequency = group.frequencies.firstOrNull()?.label,
+                                                pictureFile = tempPicture,
+                                            )
+                                            val outcome = container.ankiExporter.add(content)
+                                            when (outcome) {
+                                                is AnkiResult.Added -> {
+                                                    inAnkiKeys = inAnkiKeys + wordKey
+                                                    statusMessage = "Added “${group.expression}” to Anki."
                                                 }
-                                            }.getOrNull()
+                                                AnkiResult.AlreadyInAnki -> {
+                                                    inAnkiKeys = inAnkiKeys + wordKey
+                                                    statusMessage = "“${group.expression}” is already in Anki."
+                                                }
+                                                AnkiResult.NotInstalled -> {
+                                                    statusMessage = "Anki is not reachable or installed."
+                                                }
+                                                AnkiResult.NoPermission -> {
+                                                    statusMessage = "Anki permission is required."
+                                                }
+                                                AnkiResult.Refused -> {
+                                                    statusMessage = "Anki refused the card. Make sure your collection is open."
+                                                }
+                                                is AnkiResult.CustomUnusable -> {
+                                                    statusMessage = "Custom note type “${outcome.name}” cannot accept this card."
+                                                }
+                                                is AnkiResult.Failed -> {
+                                                    statusMessage = "Could not export card to Anki."
+                                                }
+                                            }
+                                        } finally {
+                                            tempPicture?.delete()
                                         }
-                                    }
-                                    try {
-                                        val senses = group.sections.firstOrNull()?.senses?.map { it.glosses }
-                                            ?.filter { it.isNotEmpty() }.orEmpty()
-                                        val content = CardContent(
-                                            expression = group.expression,
-                                            reading = group.reading,
-                                            senses = senses,
-                                            sentence = request.sentence,
-                                            surfaceStart = sentenceOffset,
-                                            surfaceEnd = (sentenceOffset + group.source.length)
-                                                .coerceAtMost(request.sentence.length),
-                                            bookTitle = request.bookTitle,
-                                            bookId = request.bookId,
-                                            pitches = group.pitches,
-                                            frequency = group.frequencies.firstOrNull()?.label,
-                                            pictureFile = tempPicture,
-                                        )
-                                        val outcome = container.ankiExporter.add(content)
-                                        when (outcome) {
-                                            is AnkiResult.Added -> {
-                                                inAnkiKeys = inAnkiKeys + wordKey
-                                                statusMessage = "Added “${group.expression}” to Anki."
-                                            }
-                                            AnkiResult.AlreadyInAnki -> {
-                                                inAnkiKeys = inAnkiKeys + wordKey
-                                                statusMessage = "“${group.expression}” is already in Anki."
-                                            }
-                                            AnkiResult.NotInstalled -> {
-                                                statusMessage = "Anki is not reachable or installed."
-                                            }
-                                            AnkiResult.NoPermission -> {
-                                                statusMessage = "Anki permission is required."
-                                            }
-                                            AnkiResult.Refused -> {
-                                                statusMessage = "Anki refused the card. Make sure your collection is open."
-                                            }
-                                            is AnkiResult.CustomUnusable -> {
-                                                statusMessage = "Custom note type “${outcome.name}” cannot accept this card."
-                                            }
-                                            is AnkiResult.Failed -> {
-                                                statusMessage = "Could not export card to Anki."
-                                            }
-                                        }
-                                    } finally {
-                                        tempPicture?.delete()
                                     }
                                 }
                             },
@@ -534,6 +545,7 @@ fun SharedLookupPanel(
                                         container.panelReview.grade(group.expression, group.reading, gotIt, primaryUndo)
                                     }
                                     if (undo != null) {
+                                        actions.playUiSound(if (gotIt) "got_it" else "forgot")
                                         gradedKeys = gradedKeys + (wordKey to undo)
                                         if (undo.markedLearned) {
                                             learnedKeys = learnedKeys + wordKey
@@ -569,7 +581,7 @@ fun SharedLookupPanel(
                     }
                 }
             }
-        }
+        } }
     }
 
     if (embedded) {
@@ -583,7 +595,6 @@ fun SharedLookupPanel(
             panelBody()
         }
     } else if (layoutMode == LayoutMode.Expanded) {
-        val density = LocalDensity.current
         var widthDp by remember {
             mutableFloatStateOf(LookupPaneSizing.loadWidthDp(container.deviceStore).toFloat())
         }
@@ -673,6 +684,7 @@ fun SharedLookupPanelForManga(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     embedded: Boolean = true,
+    whenAnkiReady: (action: () -> Unit) -> Unit = { it() },
 ) {
     val offset = remember(request.sentence, request.text) {
         firstLookupOffset(request.sentence, request.sentence.indexOf(request.text).coerceAtLeast(0))
@@ -695,6 +707,7 @@ fun SharedLookupPanelForManga(
         onClose = onClose,
         modifier = modifier,
         embedded = embedded,
+        whenAnkiReady = whenAnkiReady,
     )
 }
 

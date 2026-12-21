@@ -85,15 +85,17 @@ class TachibkSync(
         fingerprintOf(file.name, file.size, file.modified)
 
     /** True if the user has already been prompted (or auto-synced) for [fingerprint]. */
-    fun hasPromptedFor(fingerprint: String): Boolean =
-        deviceStore.getString(KEY_LAST_PROMPTED_FINGERPRINT, null) == fingerprint
+    fun hasPromptedFor(fingerprint: String): Boolean = fingerprint in promptedFingerprints()
+
+    /** The newest last. Several, as each watched folder can hold its own newest backup. */
+    private fun promptedFingerprints(): List<String> =
+        deviceStore.getString(KEY_LAST_PROMPTED_FINGERPRINT, null).orEmpty().split('\n').filter { it.isNotEmpty() }
 
     /** Records [fingerprint] so this backup version will not prompt again. */
     fun markPrompted(fingerprint: String) {
-        deviceStore.edit { putString(KEY_LAST_PROMPTED_FINGERPRINT, fingerprint) }
+        val kept = (promptedFingerprints() - fingerprint + fingerprint).takeLast(MAX_PROMPTED_FINGERPRINTS)
+        deviceStore.edit { putString(KEY_LAST_PROMPTED_FINGERPRINT, kept.joinToString("\n")) }
     }
-
-    fun shouldPromptFor(file: ScannedTachibk): Boolean = !hasPromptedFor(fingerprintOf(file))
 
     /**
      * Computes all strictly ahead-only chapter updates from [backup] relative to [library].
@@ -232,10 +234,16 @@ class TachibkSync(
         }
 
         return TachibkDiff(
-            updates = updates,
+            updates = onePerChapter(updates),
             matchedSeriesCount = matchedSeriesIds.size,
         )
     }
+
+    /** The same series from two sources in one backup: the update that is further along. */
+    private fun onePerChapter(updates: List<TachibkChapterUpdate>): List<TachibkChapterUpdate> =
+        updates.groupBy { it.seriesId to it.canonicalChapterKey }.values.map { same ->
+            same.maxWith(compareBy({ it.newStatus == MangaReadStatus.COMPLETED }, { it.newLastPage }))
+        }
 
     /** Applies [diff] atomically to [MangaLibraryStore] and returns the count of applied chapter updates. */
     fun applyDiff(diff: TachibkDiff): Int = libraryStore.applyTachibkUpdates(diff.updates)
@@ -290,6 +298,7 @@ class TachibkSync(
 
     companion object {
         const val KEY_AUTO_APPLY = "mihon_tachibk_auto_apply"
+        private const val MAX_PROMPTED_FINGERPRINTS = 20
         const val KEY_LAST_PROMPTED_FINGERPRINT = "mihon_tachibk_last_prompted_fingerprint"
     }
 }
