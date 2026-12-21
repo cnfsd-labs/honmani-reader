@@ -24,7 +24,7 @@ Books are rendered by ッツ Ebook Reader (ttu) in a WebView / WebView2; the res
 - **Database:** schema version 1 is edited in place (commit the regenerated `app/schemas` JSON) until the
   first Play upload or closed test. From then on every change needs a migration and a test; never a
   destructive fallback.
-- **New setting:** a `SettingsEntry` in `SettingsIndex.kt`, and `Backup.SETTING_TYPES` if backed up.
+- **New setting:** a `SettingsEntry` in `SettingsIndex.kt` (desktop: `SharedSettingsIndex.kt`), and `Backup.SETTING_TYPES` if backed up.
 - **New animation:** check `LocalMotionEnabled`.
 - Strings live in resources; user-facing errors are readable sentences. Behaviour changes come with tests.
 - Work goes to `main` (`git push origin HEAD:main`), no PRs unless asked. Pushing cancels the running
@@ -35,7 +35,7 @@ Books are rendered by ッツ Ebook Reader (ttu) in a WebView / WebView2; the res
 JDK 21, Android SDK 37.2, Node 24 + pnpm, `git submodule update --init`. This PC has 2 cores: one Gradle
 build at a time with `--no-daemon --max-workers=1`; leave full lint (over an hour) to CI.
 
-- JVM and desktop: `./gradlew :shared:jvmTest :shared-ui:jvmTest :desktop:test`
+- JVM and desktop: `./gradlew :shared:jvmTest :shared-ui:jvmTest :desktop:test`. Windows only: `:desktop:smokeTest`
 - Android: `./gradlew testDebugUnitTest assembleDebug`, then `scripts/check-apk.sh <apk>`
 - Injected JS: `cd web-tests && npx playwright test` (needs `:app:buildTtu`; on Ubuntu 26.04 set
   `PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu24.04-x64`)

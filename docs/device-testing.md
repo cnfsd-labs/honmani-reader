@@ -122,8 +122,8 @@ Format: do -> expect. Run what a change touches; the Release pass for every rele
   (stage 5) and above; kanji off by default, tick it for kanji too. Bad token -> readable message;
   airplane mode -> "Could not reach WaniKani". Batch "WaniKani vocabulary", Undo removes it. Settings
   -> Help and about -> Network activity lists "WaniKani" with host api.wanikani.com only. Backup/restore carries no token.
-- **Quick quiz** (~45 content words, no particles or pronouns; I know it / I don't, Undo last, close button in title) -> "You seem to know about N words" +
-  slider; Continue -> preview, nothing marked before "Mark as known". "Don't know" never marked, "know"
+- **Quick quiz** (~45 content words, no particles or pronouns; I know it / I don't know it, Undo last, close button in title) -> "You seem to know about N words" +
+  slider; Continue -> preview, nothing marked before "Mark as known". "I don't know it" never marked, "know"
   always. Know up to a point: estimate near it; batch "Quick quiz: about N words", Undo removes it.
 - **Mark words**: "Learning" (default): look up, turn a page -> word and forms (食べた, 食べない) tinted;
   "Learned" removes it. Spelling variants are one word (当たり前 looked up -> 当り前 tinted, one unbroken
@@ -134,8 +134,8 @@ Format: do -> expect. Run what a change touches; the Release pass for every rele
   exactly one unknown word.
 - **Mark words due for review** (on): due-today card -> amber tint (blue if the accent is amber/yellow;
   WebView draws no underlines in highlights). Off -> Learning tint; answered -> Learning tint.
-- **Book sheet** of a graded book: "You know N% of its words; M are new to you": N counts only Known
-  (new user 0 %), Learning is neither. Mark Known -> N rises; "Words to learn before reading" lists the
+- **Book sheet** of a graded book: "Known words N%" and "M new words": N counts only Known
+  (new user 0 %), Learning is neither. Mark Known -> N rises; "Choose what to learn first" lists the
   M, most used first. Difficulty and cover badge unchanged.
 - Book sheet at the largest font: the action tiles (Mark as finished, Reset, Hide, Remove) wrap to two
   per row, labels whole; TalkBack reads each tile once by its label.
@@ -212,7 +212,7 @@ Format: do -> expect. Run what a change touches; the Release pass for every rele
   with Undo (Undo brings the line back), counted in reviews today, word no longer tinted; Forgot -> next
   review tomorrow. Not offered on a long press, for a word over the daily limit or outside the review
   scope, or with the switch off. TalkBack reads "Got it, <word>, review".
-- Book sheet -> "Words to learn before reading" -> "Learn n words": with the book's sentences, most used
+- Book sheet -> "Choose what to learn first" -> "Learn n words": with the book's sentences, most used
   first; words in Learning not listed; "Top 20" ticks the 20 most used.
 - Largest font: chips wrap uncut, buttons and menu usable.
 - Progress: reviews today, review time, retention, words in review. Statistics -> "Export for Refold
@@ -240,8 +240,8 @@ aloud, on a page with furigana.
   speech and mark go on, the page stays, "Follow" (above the bar) brings it back; closing the bar resets.
 - Page end: the book turns itself (a sentence crossing the break turns when the rest is off the page);
   paged/continuous, both directions. Close and reopen: on the page reached.
-- Pause/play resumes at the sentence start; next/previous move a sentence, also paused. Speed
-  0.5/0.75/1/1.25/1.5, kept per book. Fits at 360 dp and the largest font; TalkBack reads each button.
+- Pause/play resumes at the sentence start; next/previous move a sentence, also paused. Speed:
+  a slider, 0.5 to 2.0, kept for all books. Fits at 360 dp and the largest font; TalkBack reads each button.
 - Back ends read aloud, the book stays open; a second Back leaves the book.
 - Tap a word: pauses while the panel is open, resumes from the sentence start on close; the panel's word
   audio never plays over the voice.
@@ -271,8 +271,8 @@ Needs an EPUB, an audio file and an SRT/WebVTT matching the text; use a silent r
   position reaches the server (a far jump does not).
 - Subtitles not in the book change nothing (mark stays); under half found -> the bar says so.
 - Same bar order, volume buttons, swipe-away/Follow and Back as read aloud.
-- Next/previous move one subtitle (previous first restarts the current), also paused. Speed
-  0.5/0.75/1/1.25/1.5, kept.
+- Next/previous move one subtitle (previous first restarts the current), also paused. Speed:
+  a slider, 0.5 to 2.0, kept.
 - Screen off or Home: keeps playing with the notification, as read aloud (switch off: paused, screen no
   longer kept on, Play continues). Another player or unplugging headphones pauses;
   a notification sound or call pauses until it is over, then the audio goes on; a word tap pauses while
@@ -499,6 +499,50 @@ adb shell bmgr enable false
 - Refresh: read a bit and go back to the library, or finish a review session, or change the goal, or leave
   the app: the widget follows. With the hourly switch on, `adb shell dumpsys jobscheduler | grep -i honmani`
   lists a periodic job while a widget is placed; removing the last widget or turning the switch off drops it.
+
+## Manga: shelf and folders
+
+- Library -> Manga -> "Add manga folder" (Mihon downloads or your own), "Scan folders" -> series with covers; nothing is copied.
+  "Import .cbz" -> its series is on the shelf.
+- Series -> chapters on the device and "Read & removed"; delete a chapter file and scan -> it moves there with its status. Removing a
+  folder keeps the reading history.
+- A newer Mihon `.tachibk` in a folder, scan -> "Mihon is further ahead on N manga": Update takes the progress over, never backwards;
+  Skip never asks again for that file, also with two folders that each hold one.
+- "Mihon progress auto-sync" on: taken over without asking.
+
+## Manga: viewer
+
+- All five reading modes, kept per series; edge taps, swipe, slider and chapter arrows go the right way in right-to-left; the bars stay clear
+  of the clock, camera and gesture bar.
+- Tap a bubble -> lookup; a tap on another word of its sentence looks that up. "Re-read bubble", then tap another bubble at once: the
+  panel stays on the second.
+- Long-press drag or the pencil -> the box is read; no OCR models -> a hint, `.mokuro` chapters work anyway.
+- Add to Anki -> card with the panel's picture; without AnkiDroid's permission it is asked for first.
+- "OCR chapter": notification with progress and Cancel, goes on in the background, resumes.
+- Last page -> end card (next chapter, back); reopen -> same page.
+
+## Scanned PDF to EPUB
+
+- + -> a PDF -> pages and estimated minutes; Cancel adds nothing. First time: model download (about 157 MB).
+- Leave the app and lock: the notification goes on. Cancel, add the PDF again -> goes on where it stopped.
+- Result: right reading order, furigana, chapters, cover, pictures, no page numbers; lookup works. Same PDF again -> "already in your library".
+
+## AI explanations (own key, may cost money)
+
+- Off: no "Explain sentence", no "Re-read with AI Vision", nothing in Network activity.
+- On with a key: "Test connection", explain, a further question; Japanese in the answer looks up. Wrong key or airplane mode -> a readable sentence.
+
+## Windows app
+
+CI starts the built app on every push, opens a book, looks a word up, turns pages, closes and reopens it (`:desktop:smokeTest`; screenshots
+and log in the artifact `windows-smoke-test`). By hand on a real PC:
+
+- First start without dictionaries; download one; add EPUB, TXT, PDF and CBZ by + and by dropping them on the window.
+- Click and Shift + hover look up; Escape steps back one lookup, then closes the panel, then the book; keys work right after opening a book.
+- Page keys, wheel, Ctrl+F; no white or black rectangle over search, settings, review or manga; resize; move to a monitor with other scaling.
+- Speakers use the Japanese Windows voice; AnkiConnect: test, add a card with sound and with a manga picture.
+- Sync folder with a phone: words, progress and highlights arrive (highlights are drawn in the book).
+- Refold export, cancel the save -> the next export still has the time.
 
 ## Known limitations (no need to report)
 

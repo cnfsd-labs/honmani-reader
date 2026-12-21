@@ -14,16 +14,16 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
   `web-tests/support/ttu-server.js`); links leave the reader only on a tap.
 - **Network use** is listed in `docs/privacy-policy.md`, which must change with any new network use.
 - **OCR, AI, and Mihon invariants:**
-  - Strip `ai.onnxruntime.TelemetryInitializer` in `app/src/main/AndroidManifest.xml` (verified by `scripts/check-apk.sh`).
+  - ONNX Runtime telemetry stays off: `OnnxRuntime` on both platforms, and strip `ai.onnxruntime.TelemetryInitializer` in `app/src/main/AndroidManifest.xml` (verified by `scripts/check-apk.sh`).
   - NDLOCR-Lite v2 models download over HTTPS from `lab.ndl.go.jp` (`OcrModelCatalog.BASE_URL`); keep `ndl.go.jp` aligned across `OcrModelCatalog`, `docs/privacy-policy.md`, and Android `network_security_config.xml`.
   - Optional Gemini API calls (`GeminiClient`) stay strictly opt-in, off by default, header-only (`x-goog-api-key`), redirects disabled, and context-capped.
   - Mihon integration is zero-copy over watched folders (no `MANAGE_EXTERNAL_STORAGE`) with decoupled, ahead-only `.tachibk` progress sync.
   - Keep `Backup.SETTING_TYPES` aligned with persisted/restored setting keys and types (`BackupSettingKeysTest`).
 - **Library:** Honmani owns the book files (app storage, named by SHA-256); ttu's IndexedDB is a
-  rebuildable cache fed through ttu's import input (`library-bridge.js`). Watched folder: one, rescanned
+  rebuildable cache fed through ttu's import input (`library-bridge.js`). Watched book folder: one (manga has its own list of folders), rescanned
   when the library opens, no background work; a book removed from it stays away (`removed_book`).
 - **Database:** one Room database, schema version 1 in `app/schemas` (configured by `shared/build.gradle.kts`), manual DI in `AppContainer` / `DesktopContainer`
-  (no Hilt). Until the first public release the schema is edited in place (commit the regenerated
+  (no Hilt). Until the first Play upload or closed test the schema is edited in place (commit the regenerated
   JSON); an install from before a schema change must be uninstalled (identity-hash crash, "Room cannot
   verify the data integrity": dev machines only, since both backup rule files exclude the DB).
   **Freeze the schema from the first Play upload or closed test, not later** (testers update over old
@@ -39,7 +39,7 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
   2.5, KSP 2.3 (move together), compileSdk 37.2 (Compose 1.13 needs 37.1+), targetSdk 36 (raise deliberately).
 - **Settings index:** `ui/settings/SettingsIndex.kt` is the one list behind the Settings pages and their search:
   a new setting needs a `SettingsEntry` (title, details, search words), a new block a `SettingsRow`
-  (`SettingsIndexTest` fails otherwise).
+  (`SettingsIndexTest` fails otherwise). Desktop has its own list, `SharedSettingsIndex.kt`: only settings the desktop app acts on.
 - **Reader settings:** ttu's localStorage is the only store (Honmani's own as `honmani*` keys); theme
   follows the system until the reader picks one (`honmaniAutoTheme`).
 - **Motion and sounds.** Animations use the springs in `ui/theme/Motion.kt` and run only when
@@ -85,6 +85,19 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
   positions (`EpubPositions` follows ttu's character counting). Calibre-Web Automated wants its web
   password as HTTP Basic at `<address>/kosync`. No account creation in Honmani (Play would require
   account deletion; the protocol has none).
+- **Desktop reader:** one native library (`desktop/native`, WebView2 + Windows voices + Media Foundation), built only by `windows.yml`;
+  without it (Linux, tests) everything but the book page runs. All WebView2 calls run on its own thread; its global objects are never
+  destroyed on purpose (Windows kills the threads first, a destructor then crashes the exit). There is no `WebViewAssetLoader`:
+  `DesktopAssetServer` answers the same origin, everything else gets 403. SmartScreen and crash upload are off (privacy policy).
+- **Desktop layers:** WebView2 is a real window above Compose, which can't draw over it. It stays mounted and is hidden
+  (`readerVisible` in `SharedHonmaniApp`) for every other screen; messages must appear after leaving the book.
+- **Desktop Escape:** `PlatformBackHandler` registers in `BackHandlers`, last one first, like Android's back. Escape on the page arrives
+  as `BridgeMessage.Escape`, elsewhere as a key of the window; both call `BackHandlers.back()`.
+- **Smoke test:** `WindowsSmokeTest` drives the packaged app from outside: data folder through `LOCALAPPDATA`, the page through WebView2's
+  own debugging variable, clicks and keys through `Robot`. Keep the shipped app free of test hooks.
+- **Manga:** the library is `manga-library.json`, not Room; recognised text is cached per page outside the backup. Text comes from a `.mokuro`
+  file, then the cache, then the models; one page at a time (`MangaPageOcrService`), a new chapter job replaces the running one.
+- **PDF OCR:** every PDF is read by OCR; a checkpoint per page lets a retry go on; the EPUB keeps the PDF's hash, so the same PDF is recognised.
 
 ## Lessons (each cost a CI or device round trip)
 
