@@ -169,6 +169,8 @@ fun LookupPanel(
     onDontCount: (() -> Unit)? = null,
     /** The highlight swatches (a selection's lookup, or a tap on a highlighted word); null shows none. */
     highlight: HighlightControls? = null,
+    /** Optional BYOK AI explanation section shown below dictionary entries on root lookups. */
+    aiExplain: (@Composable () -> Unit)? = null,
 ) {
     // Moved synchronously while dragging; an earlier version queued each move as a coroutine,
     // and moves that ran after the release cancelled the closing animation, leaving the panel
@@ -569,6 +571,11 @@ fun LookupPanel(
                                     onShowKanji = onShowKanji,
                                     furigana = state.furigana[WordRepository.key(group.expression, group.reading)].orEmpty(),
                                 )
+                            }
+                            if (aiExplain != null && state.previous == null) {
+                                item(key = "ai-explain") {
+                                    aiExplain()
+                                }
                             }
                         }
                         is LookupPanelState.Kanji -> {

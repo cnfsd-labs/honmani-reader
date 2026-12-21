@@ -24,6 +24,7 @@
         <domain includeSubdomains="true">aozora.gr.jp</domain>
         <domain includeSubdomains="true">wanikani.com</domain>
         <domain includeSubdomains="true">koreader.rocks</domain>
+        <domain includeSubdomains="true">ndl.go.jp</domain>
         <trust-anchors>
             <certificates src="system" />
         </trust-anchors>

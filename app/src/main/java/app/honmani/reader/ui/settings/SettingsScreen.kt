@@ -12,12 +12,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -28,13 +31,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -76,13 +82,19 @@ import app.honmani.reader.data.library.SampleBook
 import app.honmani.reader.data.opds.OpdsCatalog
 import app.honmani.reader.data.settings.Accent
 import app.honmani.reader.data.settings.customAccentColor
+import app.honmani.reader.sharedui.ai.AiSettingsSection
+import app.honmani.reader.sharedui.ocr.OcrModelsCard
+import app.honmani.reader.sharedui.platform.LocalPlatformActions
 import app.honmani.reader.ui.HonmaniTopAppBar
 import app.honmani.reader.ui.dictionaries.DictionariesScreen
 import app.honmani.reader.ui.known.KnownWordsSettingsRow
 import app.honmani.reader.ui.words.HowItWorksScreen
 import app.honmani.reader.ui.theme.HonmaniTheme
 import app.honmani.reader.ui.theme.readableOn
+import java.util.Locale
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Settings: a search field and a list of groups (reading, appearance, dictionaries, flashcards, goal and
@@ -162,6 +174,14 @@ fun SettingsScreen(
         }
         SettingsPage.VOICE -> {
             VoiceSettingsScreen(onBack = back)
+            return
+        }
+        SettingsPage.OCR_MODELS -> {
+            OcrModelsSettingsScreen(onBack = back)
+            return
+        }
+        SettingsPage.AI_EXPLAIN -> {
+            AiSettingsSubScreen(onBack = back)
             return
         }
         else -> Unit
@@ -394,6 +414,7 @@ private fun SettingsRowContent(
         SettingsRow.PITCH -> LookupPitchSection()
         SettingsRow.BOOK_COUNT -> LookupBookCountSection()
         SettingsRow.EXAMPLES -> ExampleSentencesSection()
+        SettingsRow.AI_EXPLAIN -> AiExplainSettingsRow(onClick = { onOpenPage(SettingsPage.AI_EXPLAIN) })
         SettingsRow.SAMPLE_BOOKS -> SettingsActionRow(SettingsEntry.SAMPLE_BOOKS, onClick = onShowSamples)
         SettingsRow.ACCENT -> AccentSection()
         SettingsRow.RANDOM_ACCENT -> RandomAccentSection()
@@ -423,6 +444,10 @@ private fun SettingsRowContent(
         }
         SettingsRow.MOBILE_DATA -> MobileDataSection()
         SettingsRow.WATCHED_FOLDER -> WatchedFolderSection()
+        SettingsRow.OCR_MODELS -> OcrModelsSettingsRow(onClick = { onOpenPage(SettingsPage.OCR_MODELS) })
+        SettingsRow.MANGA_OCR_MODELS -> MangaOcrModelsSettingsRow(onClick = { onOpenPage(SettingsPage.OCR_MODELS) })
+        SettingsRow.MANGA_FOLDERS -> MangaFoldersSettingsSection()
+        SettingsRow.MIHON_AUTO_SYNC -> MihonAutoSyncSection()
         SettingsRow.PROGRESS_SYNC -> ProgressSyncSection()
         SettingsRow.BACKUP -> BackupSection()
         SettingsRow.HOW_IT_WORKS -> SettingsActionRow(SettingsEntry.HOW_IT_WORKS, onClick = { onOpenPage(SettingsPage.HOW_IT_WORKS) })
@@ -433,6 +458,214 @@ private fun SettingsRowContent(
             supportingContent = { Text(stringResource(R.string.settings_about_details, version)) },
             modifier = Modifier.clickable(role = Role.Button) { onOpenPage(SettingsPage.ABOUT) },
         )
+    }
+}
+
+@Composable
+private fun AiExplainSettingsRow(onClick: () -> Unit) {
+    val context = LocalContext.current
+    val aiSettings = remember { (context.applicationContext as HonmaniApplication).container.aiSettings }
+    val enabled by aiSettings.enabled.collectAsStateWithLifecycle()
+    val hasKey by aiSettings.hasDedicatedKey.collectAsStateWithLifecycle()
+    val reuseGoogle by aiSettings.reuseGoogleCloudKey.collectAsStateWithLifecycle()
+    val configured = remember(enabled, hasKey, reuseGoogle) { aiSettings.isConfigured }
+    ListItem(
+        headlineContent = { Text(stringResource(SettingsEntry.AI_EXPLAIN.title)) },
+        supportingContent = {
+            Text(
+                stringResource(
+                    if (configured) R.string.settings_ai_explain_status_on else R.string.settings_ai_explain_summary,
+                ),
+            )
+        },
+        modifier = Modifier.clickable(role = Role.Button, onClick = onClick),
+    )
+}
+
+@Composable
+private fun OcrModelsSettingsRow(onClick: () -> Unit) {
+    val context = LocalContext.current
+    val store = remember { (context.applicationContext as HonmaniApplication).container.ocrModelStore }
+    val installed by store.isInstalled.collectAsStateWithLifecycle()
+    ListItem(
+        headlineContent = { Text(stringResource(SettingsEntry.OCR_MODELS.title)) },
+        supportingContent = {
+            Text(
+                if (installed) {
+                    stringResource(R.string.settings_ocr_status_installed)
+                } else {
+                    stringResource(SettingsEntry.OCR_MODELS.summary!!)
+                },
+            )
+        },
+        modifier = Modifier.clickable(role = Role.Button, onClick = onClick),
+    )
+}
+
+@Composable
+private fun MangaOcrModelsSettingsRow(onClick: () -> Unit) {
+    val context = LocalContext.current
+    val container = remember { (context.applicationContext as HonmaniApplication).container }
+    val installed by container.mangaOcrModelStore.isInstalled.collectAsStateWithLifecycle()
+    ListItem(
+        headlineContent = { Text(stringResource(SettingsEntry.MANGA_OCR_MODELS.title)) },
+        supportingContent = {
+            Text(
+                if (installed) {
+                    stringResource(R.string.settings_ocr_status_installed)
+                } else {
+                    stringResource(SettingsEntry.MANGA_OCR_MODELS.summary!!)
+                },
+            )
+        },
+        modifier = Modifier.clickable(role = Role.Button, onClick = onClick),
+    )
+}
+
+@Composable
+private fun MangaFoldersSettingsSection() {
+    val context = LocalContext.current
+    val container = remember { (context.applicationContext as HonmaniApplication).container }
+    val actions = LocalPlatformActions.current
+    val snapshot by container.mangaLibraryStore.state.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    val addFolderLabel = stringResource(R.string.settings_manga_folders_add)
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        ListItem(
+            headlineContent = { Text(stringResource(SettingsEntry.MANGA_FOLDERS.title)) },
+            supportingContent = { Text(stringResource(SettingsEntry.MANGA_FOLDERS.summary!!)) },
+            trailingContent = {
+                TextButton(
+                    onClick = {
+                        scope.launch {
+                            val picked = actions.pickFolder(addFolderLabel) ?: return@launch
+                            withContext(Dispatchers.IO) {
+                                container.mangaLibraryStore.addWatchedFolder(picked.handle, picked.displayName)
+                            }
+                        }
+                    },
+                ) {
+                    Text(addFolderLabel)
+                }
+            },
+        )
+        for (folder in snapshot.watchedFolders) {
+            key(folder.id) {
+                ListItem(
+                    headlineContent = { Text(folder.displayName) },
+                    trailingContent = {
+                        IconButton(
+                            onClick = {
+                                scope.launch(Dispatchers.IO) {
+                                    container.mangaLibraryStore.removeWatchedFolder(folder.id)
+                                }
+                            },
+                        ) {
+                            Icon(
+                                Icons.Filled.Delete,
+                                contentDescription = stringResource(R.string.action_remove),
+                            )
+                        }
+                    },
+                    modifier = Modifier.padding(start = 16.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MihonAutoSyncSection() {
+    val context = LocalContext.current
+    val tachibkSync = remember { (context.applicationContext as HonmaniApplication).container.tachibkSync }
+    val autoApply by tachibkSync.autoApply.collectAsStateWithLifecycle()
+    SettingsSwitchRow(
+        entry = SettingsEntry.MIHON_AUTO_SYNC,
+        checked = autoApply,
+        onCheckedChange = tachibkSync::setAutoApply,
+    )
+}
+
+@Composable
+private fun OcrModelsSettingsScreen(onBack: () -> Unit) {
+    BackHandler(onBack = onBack)
+    val context = LocalContext.current
+    val container = remember { (context.applicationContext as HonmaniApplication).container }
+    val scope = rememberCoroutineScope()
+    var cacheBytes by remember { mutableStateOf(container.mangaOcrCache.totalBytes()) }
+    Scaffold(
+        topBar = { HonmaniTopAppBar(title = stringResource(R.string.settings_ocr_models_title), onBack = onBack) },
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            OcrModelsCard(
+                ocrModelStore = container.ocrModelStore,
+                mangaOcrModelStore = container.mangaOcrModelStore,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text(
+                        text = stringResource(R.string.settings_manga_ocr_cache_title),
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    Text(
+                        text = stringResource(
+                            R.string.settings_manga_ocr_cache_size,
+                            String.format(Locale.ROOT, "%.1f", cacheBytes / (1024.0 * 1024.0)),
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                OutlinedButton(
+                    enabled = cacheBytes > 0L,
+                    onClick = {
+                        scope.launch {
+                            withContext(Dispatchers.IO) { container.mangaOcrCache.clearAll() }
+                            cacheBytes = withContext(Dispatchers.IO) { container.mangaOcrCache.totalBytes() }
+                        }
+                    },
+                ) {
+                    Text(stringResource(R.string.action_clear))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AiSettingsSubScreen(onBack: () -> Unit) {
+    BackHandler(onBack = onBack)
+    val context = LocalContext.current
+    val container = remember { (context.applicationContext as HonmaniApplication).container }
+    val hasGoogleKey by container.ankiSettings.hasGoogleKey.collectAsStateWithLifecycle()
+    Scaffold(
+        topBar = { HonmaniTopAppBar(title = stringResource(R.string.settings_ai_explain_title), onBack = onBack) },
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+        ) {
+            AiSettingsSection(
+                aiSettings = container.aiSettings,
+                geminiClient = container.geminiClient,
+                hasGoogleCloudKey = hasGoogleKey,
+            )
+        }
     }
 }
 

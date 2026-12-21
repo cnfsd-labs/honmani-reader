@@ -1,16 +1,28 @@
 # Honmani
 
-Honmani?! (本まに, from the Kansai ほんまに, "really?!") is a Japanese ebook reader for Android
-with a pop-up dictionary. Open a book, tap any word and see what it means, even when it's
+Honmani?! (本まに, from the Kansai ほんまに, "really?!") is a Japanese ebook and manga reader for
+Android and Windows Desktop with a pop-up dictionary. Open a book, tap any word and see what it means, even when it's
 conjugated: 食べさせられなかった leads straight to 食べる.
 
 - Dictionaries with one tap on the first start (English or Japanese definitions), or any
   Yomitan dictionary; a download can be cancelled and picks up where it stopped
 - EPUB and text files (Aozora Bunko too); text shared from another app or pasted becomes a book; an
   optional catalogue of about 17,000 public-domain Aozora works to search and add (online only after a tap)
-- Vertical or horizontal text, furigana, reader fonts; pages turn with a tap, a swipe or the volume
-  buttons. Optional: immersive mode, e-ink mode (black on white, no animations, grey marks), your own
-  CSS. A tap on a picture opens it full screen with zoom
+- Vertical or horizontal text, furigana, reader fonts, continuous scroll and horizontal vertical
+  page-snap; pages turn with a tap, a swipe or the volume buttons. Optional: immersive mode, e-ink mode
+  (black on white, no animations, grey marks), your own CSS. A tap on a picture opens it full screen with zoom
+- On-device Japanese PDF OCR → EPUB: optional on-demand NDLOCR-Lite v2 models convert scanned Japanese
+  PDFs into reflowable EPUBs locally on CPU (Apache PDFBox + ONNX Runtime)
+- Manga Reader: five reading modes (RTL paged, LTR paged, double spread, continuous vertical, and
+  vertical snap), `.mokuro` overlay support, optional on-demand live Manga OCR (comic-text-detector +
+  quantized Manga-OCR ONNX) and region re-OCR, Mihon in-place watched folders (no duplicate copies),
+  ahead-only `.tachibk` progress sync, and Anki panel screenshot cards
+- Windows Desktop app: runs on Microsoft WebView2 offline under the same Content-Security-Policy,
+  connects to desktop Anki via AnkiConnect (`127.0.0.1:8765`), uses Windows TTS and Media Foundation
+  for speech/audio, encrypts secrets with Windows DPAPI, and syncs across devices with `SyncFolder`
+- Optional AI sentence explanation (BYOK via Google Gemini API): off by default, sends only the selected
+  sentence plus at most 2–3 surrounding sentences (or a single cropped manga bubble JPEG for Vision
+  re-read) on explicit tap with your own encrypted API key
 - Search in the open book (reader menu): every match with its surroundings and place; a tap opens the
   book there and marks it
 - Read aloud (reader menu, or "Read aloud from here" in the lookup panel): the phone's Japanese voice
@@ -85,6 +97,7 @@ Requires JDK 21, the Android SDK (platform 37.2), and Node.js 24 with pnpm 12 (f
 
 ```sh
 git clone --recurse-submodules <repo>    # or: git submodule update --init
+./gradlew :shared:jvmTest :shared-ui:jvmTest :desktop:test
 ./gradlew lintDebug testDebugUnitTest assembleRelease assembleInternal assembleDebug
 scripts/check-apk.sh app/build/outputs/apk/release/app-release-unsigned.apk
 ```
@@ -110,9 +123,12 @@ complete bundled reader, and no Play-restricted permissions.
   positions to the app, hand books to ttu, and read and write ttu's settings. ttu shows a book's HTML
   as it is, so pages carry a Content-Security-Policy that keeps scripts in books from running
   (`ReaderPolicy`), and links leave the reader only on a tap.
-- **App.** Kotlin, Jetpack Compose (Material 3), Room, manual dependency injection (`AppContainer`).
-  One screen: library, words, progress and settings are drawn over the reader, which stays loaded
-  underneath.
+- **Multi-module architecture (Kotlin Multiplatform).**
+  - `:shared`: core data, Room database, lookup/deinflection, OCR catalogs/pipelines, manga/Mihon
+    library & `.tachibk` sync, backup/`SyncFolder`, Anki/AnkiConnect, and Gemini REST client.
+  - `:shared-ui`: Compose Multiplatform UI shared across Android and Desktop.
+  - `:app`: Android host (WebView, Keystore, SAF, `PlaybackService`, Glance widget, AnkiDroid).
+  - `:desktop`: Windows Desktop host (WebView2, DPAPI, Windows TTS/Media Foundation, AnkiConnect).
 - **Library.** Honmani keeps the book files (named by SHA-256) and feeds them to ttu, whose storage is
   only a cache. Text files are converted to UTF-8; Aozora Bunko texts become EPUBs with furigana,
   headings and notation (`data/library/`). Shared or pasted text (`ui/library/SharedText`, at most

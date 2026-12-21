@@ -11,6 +11,10 @@ this file and shown in the app under Settings → Help and about → About Honma
 | Protocol Buffers (shaded in AndroidX Glance) | BSD-3-Clause |
 | Kotlin standard library, kotlinx.coroutines, kotlinx.serialization | Apache-2.0 |
 | Material Icons (`app/src/main/res/drawable/ic_*.xml`) | Apache-2.0 |
+| ONNX Runtime (`1.32.0`, Microsoft Corporation, https://github.com/microsoft/onnxruntime) | MIT (`shared/assets/licenses/mit.txt`) |
+| Apache PDFBox (`3.0.8`, Apache Software Foundation, https://pdfbox.apache.org/) | Apache-2.0 (`shared/assets/licenses/apache-2.0.txt`) |
+| Microsoft WebView2 SDK (`1.0.4402.50`, https://developer.microsoft.com/en-us/microsoft-edge/webview2/) | BSD-3-Clause / Microsoft license (`shared/assets/licenses/webview2.txt`) |
+| Java Native Access (JNA) (`5.19.1`, https://github.com/java-native-access/jna) | Apache-2.0 / LGPL-2.1 dual-licensed (Apache-2.0 selected; `shared/assets/licenses/apache-2.0.txt`) |
 
 ## ッツ Ebook Reader (bundled as `assets/ttu/`)
 
@@ -91,3 +95,23 @@ with the app's own difficulty measure from two dictionaries: the Jiten word freq
 (https://jiten.moe, CC BY-SA 4.0) and Jitendex (https://jitendex.org, Stephen Kraus, CC BY-SA 4.0,
 with JMdict and Tatoeba inside). The numbers are derived from them, so they carry this credit;
 none of the dictionaries' own data is published.
+
+## On-demand OCR models
+
+Honmani ships no OCR model weights. Users download them explicitly from within the app; each file
+is SHA-256 verified and stored locally outside app backups.
+
+| Component | Version / Revision | License | Source | Notice file |
+|---|---|---|---|---|
+| NDLOCR-Lite v2 models | v2 (`261124` ONNX release) | CC BY 4.0 | National Diet Library of Japan, https://lab.ndl.go.jp/dataset/ndlocr-lite/onnx/v2/ | `shared/assets/licenses/cc-by-4.0.txt` |
+| comic-text-detector | `dreMaz/mit_models` rev `b7e650e27c946a8449d434e14d53128d00b300e3` | GPL-3.0 | `dmMaze/comic-text-detector`, https://github.com/dmMaze/comic-text-detector (ONNX weights via Hugging Face) | `shared/assets/licenses/gpl-3.0.txt` |
+| Manga-OCR quantized ONNX | `onnx-community/manga-ocr-base-ONNX` rev `f9023406bb2f6b17df67bc4a327c56ecd20611f0` | Apache-2.0 | `kha-white/manga-ocr-base` / https://huggingface.co/onnx-community/manga-ocr-base-ONNX | `shared/assets/licenses/apache-2.0.txt` |
+
+The ONNX Runtime telemetry initializer (`ai.onnxruntime.TelemetryInitializer`) is removed from the
+Android manifest.
+
+## Mihon `.tachibk` backup schema
+
+Mihon `.tachibk` backup reading (`TachibkParser`) implements the public protobuf wire format from
+`mihonapp/mihon` (https://github.com/mihonapp/mihon, Apache-2.0, `shared/assets/licenses/apache-2.0.txt`)
+cleanly in Kotlin without bundling Mihon code or protobuf runtime generators.

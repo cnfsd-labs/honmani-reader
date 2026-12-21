@@ -218,6 +218,15 @@ private fun ReaderSettingsContent(
                 onSelect = { onChange(settings.copy(paginated = it)) },
             )
         }
+        if (!settings.vertical && !settings.paginated) {
+            SwitchRow(
+                R.string.reader_settings_vertical_page_snap,
+                R.string.reader_settings_vertical_page_snap_details,
+                settings.verticalPageSnap,
+            ) {
+                onChange(settings.copy(verticalPageSnap = it))
+            }
+        }
         Section(stringResource(R.string.reader_settings_word_marks)) {
             Choice(
                 options = listOf(

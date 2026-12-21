@@ -53,9 +53,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import app.honmani.reader.audio.UiSound
+import app.honmani.reader.data.ai.AiSentenceContext
 import app.honmani.reader.data.library.BookText
 import app.honmani.reader.data.library.BookmarkEntity
 import app.honmani.reader.readaloud.PronunciationRules
+import app.honmani.reader.sharedui.ai.AiExplainSection
+import app.honmani.reader.sharedui.manga.MangaSeriesScreen
+import app.honmani.reader.sharedui.manga.MangaViewerScreen
+import app.honmani.reader.sharedui.platform.LayoutMode
+import app.honmani.reader.sharedui.platform.LocalLayoutMode
+import app.honmani.reader.sharedui.reader.SharedLookupPanelForManga
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -141,6 +148,11 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
     val homeState = rememberSaveableStateHolder()
     // A picture of the book open in the zoom viewer (a tap on it).
     var picture by remember { mutableStateOf<ByteArray?>(null) }
+    // Manga series/viewer overlays hosted cleanly over the EPUB WebView and tabs.
+    var mangaSeriesId by rememberSaveable { mutableStateOf<String?>(null) }
+    var mangaViewerSeriesId by rememberSaveable { mutableStateOf<String?>(null) }
+    var mangaViewerChapterKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var aiContextProvider by remember { mutableStateOf<(suspend () -> AiSentenceContext?)?>(null) }
     val tabState = rememberSaveable { mutableStateOf(HomeTab.LIBRARY) }
     var tab by tabState
     val context = LocalContext.current
@@ -360,6 +372,9 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
     LaunchedEffect(library) {
         container.openedBooks.received.collect { uris ->
             container.onboardingSettings.finish()
+            mangaSeriesId = null
+            mangaViewerSeriesId = null
+            mangaViewerChapterKey = null
             tab = HomeTab.LIBRARY
             library.addOpened(uris)
         }
@@ -368,6 +383,9 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
     LaunchedEffect(library) {
         container.openedBooks.receivedText.collect { shared ->
             container.onboardingSettings.finish()
+            mangaSeriesId = null
+            mangaViewerSeriesId = null
+            mangaViewerChapterKey = null
             tab = HomeTab.LIBRARY
             library.addText(shared.text, shared.title)
         }
@@ -378,6 +396,9 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
     LaunchedEffect(container) {
         container.searchRequests.received.collect {
             if (!atLibrary) viewModel.closeBook()
+            mangaSeriesId = null
+            mangaViewerSeriesId = null
+            mangaViewerChapterKey = null
             overlays.readerSettings = false
             overlays.reviewShown = false
             tab = HomeTab.WORDS
@@ -391,6 +412,9 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
                 viewModel.closeBook()
                 withTimeoutOrNull(5_000) { snapshotFlow { atLibrary }.first { it } }
             }
+            mangaSeriesId = null
+            mangaViewerSeriesId = null
+            mangaViewerChapterKey = null
             overlays.readerSettings = false
             overlays.reviewShown = false
             tab = HomeTab.LIBRARY
@@ -401,6 +425,9 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
     LaunchedEffect(container) {
         container.searchRequests.reviewReceived.collect {
             if (!atLibrary) viewModel.closeBook()
+            mangaSeriesId = null
+            mangaViewerSeriesId = null
+            mangaViewerChapterKey = null
             overlays.readerSettings = false
             tab = HomeTab.WORDS
             overlays.reviewShown = true
@@ -410,6 +437,9 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
     LaunchedEffect(container) {
         container.searchRequests.progressReceived.collect {
             if (!atLibrary) viewModel.closeBook()
+            mangaSeriesId = null
+            mangaViewerSeriesId = null
+            mangaViewerChapterKey = null
             overlays.readerSettings = false
             overlays.reviewShown = false
             tab = HomeTab.PROGRESS
@@ -419,6 +449,9 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
     LaunchedEffect(container) {
         container.searchRequests.ankiSettingsReceived.collect {
             if (!atLibrary) viewModel.closeBook()
+            mangaSeriesId = null
+            mangaViewerSeriesId = null
+            mangaViewerChapterKey = null
             overlays.readerSettings = false
             overlays.reviewShown = false
             overlays.dictionariesShown = false
@@ -430,6 +463,9 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
     LaunchedEffect(container) {
         container.searchRequests.dictionariesReceived.collect {
             if (!atLibrary) viewModel.closeBook()
+            mangaSeriesId = null
+            mangaViewerSeriesId = null
+            mangaViewerChapterKey = null
             overlays.readerSettings = false
             overlays.reviewShown = false
             overlays.ankiSettingsShown = false
@@ -491,7 +527,8 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
 
     // The book's background, also behind the status and navigation bars while a book is shown.
     var bookBackground by remember { mutableStateOf<Color?>(null) }
-    val appOverlay = overlays.readerSettings || overlays.searchShown || overlays.reviewShown
+    val mangaOpen = mangaSeriesId != null || (mangaViewerSeriesId != null && mangaViewerChapterKey != null)
+    val appOverlay = overlays.readerSettings || overlays.searchShown || overlays.reviewShown || mangaOpen
     val frame = when {
         atLibrary || appOverlay -> null
         picture != null -> Color.Black
@@ -507,7 +544,10 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
     var readAloudBarHeight by remember { mutableStateOf(0.dp) }
     val bookBottom = if (readAloudBarShown || audiobookBarShown) readAloudBarHeight else 0.dp
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val layoutMode = if (maxWidth >= 840.dp) LayoutMode.Expanded else LayoutMode.Compact
+        CompositionLocalProvider(LocalLayoutMode provides layoutMode) {
+        Box(modifier = Modifier.fillMaxSize()) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize().then(frame?.let { Modifier.background(it) } ?: Modifier)) {
             ReaderWebView(
                 onLookup = viewModel::onTap,
@@ -597,6 +637,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
                     audio.audiobook.controller.pageReloaded()
                     bookShown = true
                 },
+                onRegisterContextProvider = { aiContextProvider = it },
                 volumeKeysTurnPages = VolumeKeys.turnPages(appSettings.volumeKeys, readAloudBarShown || audiobookBarShown, panelSpeaking),
                 hideSelectionToolbar = appSettings.selectionLookup,
                 panelOpen = panel != null,
@@ -677,6 +718,34 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
                             viewModel.ttuLibrary.show(LIBRARY_PATH)
                         },
                         highlight = highlightControls(state.tap),
+                        aiExplain = if (state is LookupPanelState.Results && state.tap.sentence.isNotBlank()) {
+                            {
+                                val baseContext = remember(state.tap, state.groups) {
+                                    AiSentenceContext(
+                                        selectedSentence = state.tap.sentence,
+                                        beforeSentences = listOfNotNull(state.tap.previousSentence.takeIf { it.isNotBlank() }),
+                                        afterSentences = emptyList(),
+                                        targetWord = state.groups.firstOrNull()?.expression ?: state.tap.text,
+                                    )
+                                }
+                                AiExplainSection(
+                                    context = baseContext,
+                                    aiSettings = container.aiSettings,
+                                    geminiClient = container.geminiClient,
+                                    onLookupJapanese = viewModel::lookupWord,
+                                    resolveContext = {
+                                        val live = aiContextProvider?.invoke()
+                                        if (live != null && live.selectedSentence.isNotBlank()) {
+                                            live.copy(targetWord = baseContext.targetWord)
+                                        } else {
+                                            baseContext
+                                        }
+                                    },
+                                )
+                            }
+                        } else {
+                            null
+                        },
                         availableHeight = maxHeight,
                         modifier = Modifier.align(Alignment.BottomCenter),
                     )
@@ -718,6 +787,45 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
                 HomeTabs(
                     tabState, focusSearchState, addBookOnStartState, overlays, library, container, viewModel.diagnostics,
                     dueToday, reviewNew, reviewScope, reviewBooks,
+                    onOpenMangaSeries = { mangaSeriesId = it },
+                    onOpenMangaChapter = { s, c ->
+                        mangaViewerSeriesId = s
+                        mangaViewerChapterKey = c
+                    },
+                )
+            }
+        }
+        val openMangaSeries = mangaSeriesId
+        val viewerSeries = mangaViewerSeriesId
+        val viewerChapter = mangaViewerChapterKey
+        if (openMangaSeries != null && viewerSeries == null) {
+            Surface(modifier = Modifier.fillMaxSize()) {
+                MangaSeriesScreen(
+                    seriesId = openMangaSeries,
+                    onBack = { mangaSeriesId = null },
+                    onOpenChapter = { s, c ->
+                        mangaViewerSeriesId = s
+                        mangaViewerChapterKey = c
+                    },
+                )
+            }
+        }
+        if (viewerSeries != null && viewerChapter != null) {
+            Surface(modifier = Modifier.fillMaxSize()) {
+                MangaViewerScreen(
+                    seriesId = viewerSeries,
+                    chapterKey = viewerChapter,
+                    onBack = {
+                        mangaViewerSeriesId = null
+                        mangaViewerChapterKey = null
+                    },
+                    lookupSlot = { request, onClose ->
+                        SharedLookupPanelForManga(request = request, onClose = onClose)
+                    },
+                    onOpenChapter = { s, c ->
+                        mangaViewerSeriesId = s
+                        mangaViewerChapterKey = c
+                    },
                 )
             }
         }
@@ -1001,8 +1109,10 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
                 .then(if (bookBottom > 0.dp) Modifier.padding(bottom = bookBottom) else Modifier.navigationBarsPadding()),
         )
         // Above the home screen's navigation bar.
-        if (atLibrary) {
+        if (atLibrary && !mangaOpen) {
             SwipeableSnackbarHost(sessionSnackbar, modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 80.dp))
+        }
+        }
         }
     }
 }

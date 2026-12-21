@@ -1,14 +1,14 @@
 # Privacy policy for Honmani
 
-*Last updated: 2026-12-02.*
+*Last updated: 2026-12-21.*
 
 Honmani is a free reader for Japanese books, published by CNFSD Labs. It has no account, no ads,
 no analytics and no tracking. CNFSD Labs does not receive any data from the app.
 
-## What stays on your phone
+## What stays on your device
 
 Your books, imported dictionaries, saved words, flashcard reviews, recent searches, reading statistics and settings are kept
-in Honmani's own app storage on your phone. Uninstalling the app deletes them. Android's backup can copy part of
+in Honmani's own app storage on your phone or computer. Uninstalling the app deletes them. Android's backup can copy part of
 them to your Google account (see below); it is on by default on most phones.
 
 Text you select in another app and look up with Honmani (the "Honmani" entry in the selection or share menu) is looked
@@ -35,10 +35,25 @@ address, such as Kavita, that address is part of the file); it does hold your sa
 words with their sentences, your bookmarks and highlights, the titles of your books, the addresses and user names
 of your book servers and your phone's model (so a restore can say which phone made it), so keep it where only you can read it.
 
-Settings → Backup → Sync folder: each phone writes one file with your progress, saved words (with their sentences),
+Settings → Backup → Sync folder: each device writes one file with your progress, saved words (with their sentences),
 flashcard reviews, reading time, bookmarks and highlights (no passwords or keys) into a folder you choose, and reads the
-files of your other phones from it. The file is not encrypted. Honmani makes no network connection for this; a sync app
-(Syncthing, Nextcloud, Google Drive and the like) that you point at that folder can move the files off your phone.
+files of your other devices from it. The file is not encrypted. Honmani makes no network connection for this; a sync app
+(Syncthing, Nextcloud, OneDrive, Dropbox, Google Drive and the like) that you point at that folder can move the files off your device.
+
+### Manga folders and Mihon integration
+
+Watched manga folders are read in place via Android's Storage Access Framework (`DocumentTree`) or local paths on Windows —
+Honmani never requests `MANAGE_EXTERNAL_STORAGE` and keeps no duplicate copies of watched chapter files. Local Mihon
+`.tachibk` backups found in a watched `autobackup/` folder are parsed strictly on-device for ahead-only progress sync.
+Only lightweight reading progress metadata (no images or OCR text) is included in Honmani backups and `SyncFolder` zips.
+
+### Windows Desktop
+
+On Windows, Honmani stores secrets (book server logins, sync logins, and optional API keys) encrypted with Windows DPAPI,
+renders books in Microsoft WebView2 strictly offline under the `ReaderPolicy` Content-Security-Policy, and uses Windows
+TTS and Media Foundation locally for speech and audio playback. AnkiConnect, if enabled, connects only to the loopback
+address `127.0.0.1:8765` on your computer and never leaves the machine. `SyncFolder` works over a local folder you choose
+(for example, synced with Syncthing, OneDrive, or Dropbox).
 
 Exporting your library writes copies of your book files only into the folder you choose.
 
@@ -107,10 +122,30 @@ name itself, see below).
   Google charges the account of your key per character sent; Honmani shows an estimate and keeps your
   spending cap, but cannot see your usage or free allowance. The audio stays on your phone, is kept out of
   Android's backup and is deleted with the book or when you delete it. Google's privacy policy applies.
+- **On-demand OCR models**, only when you explicitly start downloading them in Settings or when opening an OCR action:
+  - **NDLOCR-Lite v2** (about 157 MB, CC BY 4.0) from `lab.ndl.go.jp` over https for on-device Japanese PDF OCR to EPUB.
+  - **comic-text-detector + Manga-OCR quantized ONNX** (about 211 MB, GPL-3.0 / Apache-2.0) from `huggingface.co`
+    (redirected to `hf.co`) over https for on-device manga speech-bubble OCR.
+  Every model download is SHA-256 verified and stored in non-backed-up local storage (`noBackupFilesDir` on Android,
+  local app data on Windows), excluded from Android AutoBackup, and deletable at any time in Settings. These sites see
+  only an ordinary download request; all OCR inference runs strictly on-device on CPU. Honmani strips the ONNX Runtime
+  telemetry initializer (`ai.onnxruntime.TelemetryInitializer`), so the OCR runtime sends no telemetry.
 - **WaniKani, only when you start it** (Settings or Words → Tell Honmani what you already know → WaniKani):
   Honmani sends the read-only API token you pasted to WaniKani (api.wanikani.com), over an encrypted connection, and
   reads back which vocabulary words (and, if you ask, kanji) you have at Guru (stage 5) or above, to mark them as known. The token
   is used for that one run only and is not stored, backed up or logged. WaniKani's privacy policy applies.
+- **Optional AI sentence explanation (bring your own key via Google Gemini API):** 100% optional and off by default.
+  Honmani makes zero network calls to Gemini unless you enable the feature, provide your own API key (a dedicated Gemini
+  API key or, optionally, a reused Google Cloud key), and explicitly tap to explain a sentence or re-read a manga bubble.
+  Your key is stored encrypted on your device (Android Keystore on Android, Windows DPAPI on Windows), never backed up,
+  and sent exclusively in the `x-goog-api-key` header to `generativelanguage.googleapis.com` over https (redirects are
+  disabled so the header is never forwarded elsewhere). Requests are strictly capped: explaining a sentence sends only
+  the selected sentence plus at most 2–3 surrounding sentences (never whole chapters); AI Vision bubble re-read sends only
+  that single cropped speech-bubble JPEG when you explicitly tap it. Note that Google's Gemini API applies different data
+  handling terms to its free tier and paid tier (Google may use prompts and outputs submitted on the free tier to improve
+  its products, whereas paid-tier API usage is subject to Google's paid API terms). Review the
+  [Gemini API Additional Terms of Service](https://ai.google.dev/gemini-api/terms) and
+  [Google's privacy policy](https://policies.google.com/privacy).
 
 The book reader itself never loads anything from the internet.
 
@@ -123,7 +158,8 @@ the app stops.
 
 - **On your phone:** uninstall Honmani, or clear its storage (Android Settings → Apps → Honmani → Storage → Clear
   storage). This deletes everything Honmani keeps there.
-- **Logins:** signing out of progress sync, or deleting a book server, removes its stored login from your phone.
+- **Logins and keys:** signing out of progress sync, deleting a book server, or clearing an API key removes it from your device.
+- **Downloaded OCR models:** delete NDLOCR-Lite v2 or Manga-OCR models at any time in Settings; clearing app storage or uninstalling also removes them.
 - **Android's backup:** Google keeps it in your Google account. You can turn backup off in Android's settings
   (Google → Backup) and delete a phone's backup in the Google Drive app or on drive.google.com (Storage → Backups).
 - **Files you wrote yourself** (backup files, the sync folder, exports) stay where you put them until you delete them.

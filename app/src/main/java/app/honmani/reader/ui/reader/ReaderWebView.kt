@@ -50,6 +50,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.net.toUri
 import app.honmani.reader.MainActivity
 import app.honmani.reader.HonmaniApplication
+import app.honmani.reader.data.ai.AiSentenceContext
 import app.honmani.reader.data.words.Sentences
 import app.honmani.reader.data.words.WordMark
 import app.honmani.reader.data.words.WordMarksMode
@@ -61,6 +62,7 @@ import androidx.webkit.WebViewFeature
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.coroutines.resume
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -69,13 +71,19 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.addJsonArray
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
@@ -177,6 +185,8 @@ fun ReaderWebView(
     onBookShown: () -> Unit = {},
     /** The page's renderer died; with the screen off the new WebView has no size (shows no text) until the app is back. */
     onRendererGone: () -> Unit = {},
+    /** Registers a lazy surrounding-sentence context fetcher for AI Explain (`tap-bridge.js`). */
+    onRegisterContextProvider: (((suspend () -> AiSentenceContext?)?) -> Unit) = {},
 ) {
     val currentOnLookup by rememberUpdatedState(onLookup)
     val currentOnDismiss by rememberUpdatedState(onDismiss)
@@ -196,8 +206,16 @@ fun ReaderWebView(
     val currentOnReadAloud by rememberUpdatedState(onReadAloud)
     val currentOnBookShown by rememberUpdatedState(onBookShown)
     val currentOnRendererGone by rememberUpdatedState(onRendererGone)
+    val currentOnRegisterContextProvider by rememberUpdatedState(onRegisterContextProvider)
     val currentHighlightColor by rememberUpdatedState(highlightColor)
     val webViewRef = remember { WebViewRef() }
+    DisposableEffect(Unit) {
+        currentOnRegisterContextProvider {
+            val view = webViewRef.view ?: return@currentOnRegisterContextProvider null
+            fetchAiSentenceContext(view)
+        }
+        onDispose { currentOnRegisterContextProvider(null) }
+    }
     var atLibrary by remember { mutableStateOf(true) }
     var inBook by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -637,6 +655,39 @@ private fun createReaderWebView(
 /** Tells the page what ends a sentence; every page load needs it again. */
 private fun sendSentenceEnds(view: WebView, ends: String) {
     view.evaluateJavascript("window.honmaniSentenceEnds = ${JsonPrimitive(ends)};", null)
+}
+
+/** Lazily reads up to 3 before/after sentences from `tap-bridge.js` when the user invokes AI Explain. */
+private suspend fun fetchAiSentenceContext(view: WebView): AiSentenceContext? = withContext(Dispatchers.Main) {
+    if (!view.isAttachedToWindow) return@withContext null
+    val raw = suspendCancellableCoroutine<String?> { cont ->
+        view.evaluateJavascript("window.honmaniTapBridge ? window.honmaniTapBridge.getContext(3, 3) : null") { value ->
+            if (cont.isActive) cont.resume(value)
+        }
+    } ?: return@withContext null
+    parseAiSentenceContext(raw)
+}
+
+private fun parseAiSentenceContext(raw: String): AiSentenceContext? {
+    val trimmed = raw.trim()
+    if (trimmed.isEmpty() || trimmed == "null" || trimmed == "\"null\"") return null
+    return runCatching {
+        val parsed = Json.parseToJsonElement(trimmed)
+        val obj: JsonObject = when (parsed) {
+            is JsonObject -> parsed
+            is JsonPrimitive -> Json.parseToJsonElement(parsed.content).jsonObject
+            else -> return@runCatching null
+        }
+        val sentence = obj["sentence"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+        if (sentence.isEmpty()) return@runCatching null
+        val before = obj["before"]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull?.trim()?.takeIf(String::isNotEmpty) }.orEmpty()
+        val after = obj["after"]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull?.trim()?.takeIf(String::isNotEmpty) }.orEmpty()
+        AiSentenceContext(
+            selectedSentence = sentence,
+            beforeSentences = before,
+            afterSentences = after,
+        )
+    }.getOrNull()
 }
 
 /** Sends PageDown (next) or PageUp to the page, as a keyboard would. */

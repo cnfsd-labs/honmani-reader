@@ -70,6 +70,8 @@ internal fun HomeTabs(
     reviewNew: Int,
     reviewScope: ReviewScope,
     reviewBooks: List<BookEntity>,
+    onOpenMangaSeries: (String) -> Unit = {},
+    onOpenMangaChapter: (seriesId: String, chapterKey: String) -> Unit = { _, _ -> },
 ) {
     var tab by tabState
     var focusSearch by focusSearchState
@@ -151,6 +153,8 @@ internal fun HomeTabs(
                         onAddBookStarted = { addBookOnStart = null },
                         onShowProgress = { tab = HomeTab.PROGRESS },
                         scrollToTop = libraryTaps,
+                        onOpenMangaSeries = onOpenMangaSeries,
+                        onOpenMangaChapter = onOpenMangaChapter,
                     )
                     HomeTab.WORDS -> WordsScreen(
                         bottomBar = tabBar,

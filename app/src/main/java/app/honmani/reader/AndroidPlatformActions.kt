@@ -1,0 +1,301 @@
+/*
+ * Copyright (C) 2026 CNFSD Labs
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ */
+package app.honmani.reader
+
+import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.provider.OpenableColumns
+import android.view.WindowManager
+import androidx.activity.ComponentActivity
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
+import app.honmani.reader.anki.AnkiDroid
+import app.honmani.reader.audio.UiSound
+import app.honmani.reader.audio.UiSounds
+import app.honmani.reader.data.library.DocumentTree
+import app.honmani.reader.data.library.ResolverDocumentTree
+import app.honmani.reader.data.library.WatchedFolder
+import app.honmani.reader.sharedui.platform.PickedPlatformFile
+import app.honmani.reader.sharedui.platform.PickedPlatformFolder
+import app.honmani.reader.sharedui.platform.PlatformActions
+import app.honmani.reader.ui.theme.Haptic
+import app.honmani.reader.ui.theme.Haptics
+import java.io.File
+import java.util.Locale
+import kotlin.coroutines.resume
+import kotlinx.coroutines.CancellableContinuation
+import kotlinx.coroutines.suspendCancellableCoroutine
+
+/**
+ * Android implementation of `:shared-ui`'s [PlatformActions], bound to [ComponentActivity]
+ * activity-result launchers for SAF document/folder pickers and Android 13 notification permission.
+ */
+class AndroidPlatformActions(
+    private val activity: ComponentActivity,
+    private val uiSounds: UiSounds,
+) : PlatformActions {
+    private val appContext = activity.applicationContext
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    override val isDesktop: Boolean = false
+    override val supportsAnkiDroid: Boolean = true
+    override val supportsAnkiConnect: Boolean = false
+    override val supportsMobileDataSetting: Boolean = true
+    override val supportsWidget: Boolean = true
+
+    private var pendingFileContinuation: CancellableContinuation<PickedPlatformFile?>? = null
+    private var pendingFolderContinuation: CancellableContinuation<PickedPlatformFolder?>? = null
+    private var pendingNotificationCallback: ((Boolean) -> Unit)? = null
+
+    private val openDocumentLauncher: ActivityResultLauncher<Array<String>> =
+        activity.registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            val cont = pendingFileContinuation
+            pendingFileContinuation = null
+            if (cont == null || !cont.isActive) return@registerForActivityResult
+            if (uri == null) {
+                cont.resume(null)
+                return@registerForActivityResult
+            }
+            val displayName = resolveDisplayName(uri)
+            cont.resume(
+                PickedPlatformFile(
+                    name = displayName,
+                    localFile = null,
+                    openStream = { appContext.contentResolver.openInputStream(uri) },
+                ),
+            )
+        }
+
+    private val openDocumentTreeLauncher: ActivityResultLauncher<Uri?> =
+        activity.registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+            val cont = pendingFolderContinuation
+            pendingFolderContinuation = null
+            if (cont == null || !cont.isActive) return@registerForActivityResult
+            if (uri == null) {
+                cont.resume(null)
+                return@registerForActivityResult
+            }
+            persistTreePermission(uri)
+            val handle = uri.toString()
+            cont.resume(
+                PickedPlatformFolder(
+                    handle = handle,
+                    displayName = WatchedFolder.nameOf(handle),
+                ),
+            )
+        }
+
+    private val requestPermissionLauncher: ActivityResultLauncher<String> =
+        activity.registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            val callback = pendingNotificationCallback
+            pendingNotificationCallback = null
+            callback?.invoke(granted)
+        }
+
+    override suspend fun pickBookFile(extensions: List<String>): PickedPlatformFile? =
+        suspendCancellableCoroutine { cont ->
+            pendingFileContinuation?.cancel()
+            pendingFileContinuation = cont
+            cont.invokeOnCancellation {
+                if (pendingFileContinuation === cont) pendingFileContinuation = null
+            }
+            runOnMain {
+                try {
+                    openDocumentLauncher.launch(arrayOf("*/*"))
+                } catch (_: ActivityNotFoundException) {
+                    if (pendingFileContinuation === cont) pendingFileContinuation = null
+                    if (cont.isActive) cont.resume(null)
+                }
+            }
+        }
+
+    override suspend fun pickFolder(title: String): PickedPlatformFolder? =
+        suspendCancellableCoroutine { cont ->
+            pendingFolderContinuation?.cancel()
+            pendingFolderContinuation = cont
+            cont.invokeOnCancellation {
+                if (pendingFolderContinuation === cont) pendingFolderContinuation = null
+            }
+            runOnMain {
+                try {
+                    openDocumentTreeLauncher.launch(null)
+                } catch (_: ActivityNotFoundException) {
+                    if (pendingFolderContinuation === cont) pendingFolderContinuation = null
+                    if (cont.isActive) cont.resume(null)
+                }
+            }
+        }
+
+    override fun openDocumentTree(handle: String): DocumentTree? {
+        if (handle.isBlank()) return null
+        return try {
+            ResolverDocumentTree(appContext.contentResolver, Uri.parse(handle))
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+    }
+
+    override fun openExternalUrl(url: String) {
+        val uri = runCatching { Uri.parse(url) }.getOrNull() ?: return
+        val scheme = uri.scheme?.lowercase(Locale.ROOT)
+        if (scheme != "http" && scheme != "https") return
+        val intent = Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { appContext.startActivity(intent) }
+    }
+
+    override fun copyToClipboard(text: String) {
+        val clipboard = appContext.getSystemService(ClipboardManager::class.java) ?: return
+        clipboard.setPrimaryClip(ClipData.newPlainText("Honmani", text))
+    }
+
+    override fun shareOrSaveFile(file: File, mimeType: String, suggestedName: String) {
+        if (!file.isFile) return
+        val shareDir = File(appContext.cacheDir, "share").apply { mkdirs() }
+        val safeName = suggestedName.replace(Regex("[^A-Za-z0-9._\\- ]"), "_")
+            .trim()
+            .ifEmpty { file.name }
+        val staged = File(shareDir, safeName)
+        runCatching {
+            if (file.canonicalFile != staged.canonicalFile) {
+                file.copyTo(staged, overwrite = true)
+            }
+            val uri = FileProvider.getUriForFile(
+                appContext,
+                "${appContext.packageName}${AnkiDroid.FILE_PROVIDER_SUFFIX}",
+                staged,
+            )
+            val send = Intent(Intent.ACTION_SEND)
+                .setType(mimeType)
+                .putExtra(Intent.EXTRA_STREAM, uri)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            val chooser = Intent.createChooser(send, suggestedName)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            appContext.startActivity(chooser)
+        }
+    }
+
+    override fun isMihonInstalled(): Boolean = findInstalledMihonPackage() != null
+
+    override fun openMihonApp(): Boolean {
+        val pkg = findInstalledMihonPackage() ?: return false
+        val launch = appContext.packageManager.getLaunchIntentForPackage(pkg) ?: return false
+        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return runCatching {
+            appContext.startActivity(launch)
+            true
+        }.getOrDefault(false)
+    }
+
+    override fun keepScreenOn(on: Boolean) {
+        runOnMain {
+            if (on) {
+                activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            } else {
+                activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            }
+        }
+    }
+
+    override fun hapticTick(confirm: Boolean) {
+        runOnMain {
+            val view = activity.window?.decorView ?: return@runOnMain
+            Haptics.forView(view).perform(if (confirm) Haptic.Confirm else Haptic.Tick)
+        }
+    }
+
+    override fun playUiSound(kind: String) {
+        val sound = UiSound.entries.firstOrNull { it.name.equals(kind, ignoreCase = true) }
+            ?: UiSound.CONFIRM
+        runOnMain {
+            uiSounds.play(sound)
+        }
+    }
+
+    override fun requestNotificationPermission(onResult: (Boolean) -> Unit) {
+        val granted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(appContext, Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            onResult(true)
+            return
+        }
+        runOnMain {
+            pendingNotificationCallback = onResult
+            try {
+                requestPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } catch (_: Exception) {
+                pendingNotificationCallback = null
+                onResult(false)
+            }
+        }
+    }
+
+    private fun findInstalledMihonPackage(): String? {
+        val pm = appContext.packageManager
+        return MIHON_PACKAGES.firstOrNull { pkg -> pm.getLaunchIntentForPackage(pkg) != null }
+    }
+
+    private fun persistTreePermission(uri: Uri) {
+        val resolver = appContext.contentResolver
+        try {
+            resolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+            )
+        } catch (_: SecurityException) {
+            try {
+                resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (_: SecurityException) {
+                // Provider refused persistable grant; current session grant still works.
+            }
+        }
+    }
+
+    private fun resolveDisplayName(uri: Uri): String {
+        val queried = try {
+            appContext.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+        } catch (_: Exception) {
+            null
+        }
+        return queried?.takeIf { it.isNotBlank() }
+            ?: uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
+            ?: "file"
+    }
+
+    private fun runOnMain(block: () -> Unit) {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            block()
+        } else {
+            mainHandler.post(block)
+        }
+    }
+
+    companion object {
+        val MIHON_PACKAGES: List<String> = listOf(
+            "app.mihon",
+            "app.mihon.foss",
+            "app.mihon.dev",
+            "eu.kanade.tachiyomi",
+            "eu.kanade.tachiyomi.sy",
+            "eu.kanade.tachiyomi.j2k",
+            "eu.kanade.tachiyomi.az",
+        )
+    }
+}

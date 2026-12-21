@@ -18,6 +18,7 @@ enum class SettingsRow(val page: SettingsPage) {
     PITCH(SettingsPage.READING),
     BOOK_COUNT(SettingsPage.READING),
     EXAMPLES(SettingsPage.READING),
+    AI_EXPLAIN(SettingsPage.READING),
     SAMPLE_BOOKS(SettingsPage.READING),
 
     // Appearance
@@ -44,6 +45,10 @@ enum class SettingsRow(val page: SettingsPage) {
     AUTO_IMPORT(SettingsPage.BOOKS),
     MOBILE_DATA(SettingsPage.BOOKS),
     WATCHED_FOLDER(SettingsPage.BOOKS),
+    OCR_MODELS(SettingsPage.BOOKS),
+    MANGA_OCR_MODELS(SettingsPage.BOOKS),
+    MANGA_FOLDERS(SettingsPage.BOOKS),
+    MIHON_AUTO_SYNC(SettingsPage.BOOKS),
     PROGRESS_SYNC(SettingsPage.BOOKS),
 
     // Backup
@@ -111,6 +116,10 @@ enum class SettingsEntry(
         SettingsPage.READING, R.string.settings_examples, R.string.settings_examples_details,
         SettingsRow.EXAMPLES, R.string.search_words_examples,
     ),
+    AI_EXPLAIN(
+        SettingsPage.AI_EXPLAIN, R.string.settings_ai_explain_title, R.string.settings_ai_explain_summary,
+        SettingsRow.AI_EXPLAIN, R.string.search_words_ai_explain,
+    ),
     SAMPLE_BOOKS(
         SettingsPage.READING, R.string.settings_sample_books, R.string.settings_sample_books_details,
         SettingsRow.SAMPLE_BOOKS,
@@ -128,6 +137,10 @@ enum class SettingsEntry(
     ),
     READER_DIRECTION(SettingsPage.READER_SETTINGS, R.string.reader_settings_direction, keywords = R.string.search_words_direction),
     READER_PAGE_TURNS(SettingsPage.READER_SETTINGS, R.string.reader_settings_page_turns, keywords = R.string.search_words_page_turns),
+    READER_VERTICAL_PAGE_SNAP(
+        SettingsPage.READER_SETTINGS, R.string.reader_settings_vertical_page_snap,
+        R.string.reader_settings_vertical_page_snap_details,
+    ),
     READER_WORD_MARKS(SettingsPage.READER_SETTINGS, R.string.reader_settings_word_marks, keywords = R.string.search_words_word_marks),
     READER_FURIGANA(SettingsPage.READER_SETTINGS, R.string.reader_settings_furigana, keywords = R.string.search_words_furigana),
     READER_HIDE_KNOWN_FURIGANA(
@@ -282,6 +295,22 @@ enum class SettingsEntry(
     WATCHED_FOLDER(
         SettingsPage.BOOKS, R.string.settings_watched_title, R.string.settings_watched_none,
         SettingsRow.WATCHED_FOLDER, R.string.search_words_watched_folder,
+    ),
+    OCR_MODELS(
+        SettingsPage.OCR_MODELS, R.string.settings_ocr_models_title, R.string.settings_ocr_models_summary,
+        SettingsRow.OCR_MODELS, R.string.search_words_ocr_models,
+    ),
+    MANGA_OCR_MODELS(
+        SettingsPage.OCR_MODELS, R.string.settings_manga_ocr_models_title, R.string.settings_manga_ocr_models_summary,
+        SettingsRow.MANGA_OCR_MODELS, R.string.search_words_manga_ocr_models,
+    ),
+    MANGA_FOLDERS(
+        SettingsPage.BOOKS, R.string.settings_manga_folders_title, R.string.settings_manga_folders_summary,
+        SettingsRow.MANGA_FOLDERS, R.string.search_words_manga_folders,
+    ),
+    MIHON_AUTO_SYNC(
+        SettingsPage.BOOKS, R.string.settings_mihon_auto_sync_title, R.string.settings_mihon_auto_sync_summary,
+        SettingsRow.MIHON_AUTO_SYNC, R.string.search_words_mihon_auto_sync,
     ),
     PROGRESS_SYNC(
         SettingsPage.BOOKS, R.string.sync_title, R.string.sync_summary,

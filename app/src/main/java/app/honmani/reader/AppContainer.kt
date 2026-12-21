@@ -143,16 +143,39 @@ import app.honmani.reader.known.KnownWordResolver
 import app.honmani.reader.known.KnownWords
 import app.honmani.reader.known.RankedWord
 import app.honmani.reader.data.words.WordStatus
+import app.honmani.reader.data.ai.AiResult
+import app.honmani.reader.data.ai.AiSettings
+import app.honmani.reader.data.ai.GeminiClient
+import app.honmani.reader.data.manga.MangaLibraryStore
+import app.honmani.reader.data.manga.MangaOcrCache
+import app.honmani.reader.data.manga.MangaOcrModelStore
+import app.honmani.reader.data.manga.MangaOcrScheduler
+import app.honmani.reader.data.manga.MangaPageOcrService
+import app.honmani.reader.data.manga.TachibkSync
+import app.honmani.reader.data.manga.WorkManagerMangaOcrScheduler
+import app.honmani.reader.data.ocr.OcrModelCatalog
+import app.honmani.reader.data.ocr.OcrModelStore
+import app.honmani.reader.data.ocr.OnnxRuntime
+import app.honmani.reader.data.ocr.ParseqRecognizer
+import app.honmani.reader.data.ocr.PdfOcrPipeline
+import app.honmani.reader.data.ocr.PdfOcrScheduler
+import app.honmani.reader.data.ocr.RgbImage
+import app.honmani.reader.data.ocr.WorkManagerPdfOcrScheduler
+import app.honmani.reader.diagnostics.NetworkLog
 import app.honmani.reader.diagnostics.ReaderDiagnostics
 import app.honmani.reader.lookup.DictionaryLookup
 import app.honmani.reader.lookup.LookupGroups
+import app.honmani.reader.sharedui.platform.HonmaniContainer
 import app.honmani.reader.ui.library.OpenedBooks
 import app.honmani.reader.ui.search.SearchRequests
 import app.honmani.reader.ui.reader.TtuLibrary
 import app.honmani.reader.ui.reader.TtuLibraryException
 import java.io.File
+import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -176,7 +199,7 @@ import kotlinx.coroutines.withContext
 /** Manual dependency container. Objects are created lazily and live as long as the process. */
 class AppContainer(context: Context) {
     private val appContext = context.applicationContext
-    private val database: HonmaniDatabase by lazy { HonmaniDatabase.create(appContext) }
+    internal val database: HonmaniDatabase by lazy { HonmaniDatabase.create(appContext) }
 
     /** For work that outlives a screen, such as automatic imports. */
     val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -213,14 +236,14 @@ class AppContainer(context: Context) {
 
     /** The reader's choices; the only file cloud backup keeps (`res/xml/data_extraction_rules.xml`). */
     private val settingsPreferences by lazy { appContext.getSharedPreferences(SETTINGS, Context.MODE_PRIVATE) }
-    private val settingsStore by lazy { AndroidKeyValueStore(settingsPreferences) }
+    internal val settingsStore by lazy { AndroidKeyValueStore(settingsPreferences) }
 
     /**
      * What only makes sense on this phone, never backed up: with the database and the books left
      * out of backup, a restored "first start done" would skip the dictionary download.
      */
     private val devicePreferences by lazy { appContext.getSharedPreferences(DEVICE_SETTINGS, Context.MODE_PRIVATE) }
-    private val deviceStore by lazy { AndroidKeyValueStore(devicePreferences) }
+    internal val deviceStore by lazy { AndroidKeyValueStore(devicePreferences) }
 
     val appearanceSettings: AppearanceSettings by lazy { AppearanceSettings(settingsStore, deviceStore) }
 
@@ -859,6 +882,7 @@ class AppContainer(context: Context) {
             installationId = ::installationId,
             deviceName = { Build.MODEL },
             restoring = restoreLock,
+            mangaLibrary = mangaLibraryStore,
         )
     }
 
@@ -980,7 +1004,16 @@ class AppContainer(context: Context) {
     }
 
     private val syncMerge: SyncMerge by lazy {
-        SyncMerge(database, milestoneStore, readStretches, wordProgressStore, restoredBooks, installationId = ::installationId, restoring = restoreLock)
+        SyncMerge(
+            database,
+            milestoneStore,
+            readStretches,
+            wordProgressStore,
+            restoredBooks,
+            installationId = ::installationId,
+            restoring = restoreLock,
+            mangaLibrary = mangaLibraryStore,
+        )
     }
 
     private val syncSettings: SyncSettings by lazy { SyncSettings(settingsStore, deviceStore) }
@@ -1095,6 +1128,98 @@ class AppContainer(context: Context) {
     val dictionaryImportScheduler: DictionaryImportScheduler by lazy {
         WorkManagerDictionaryImportScheduler(appContext)
     }
+
+    // Track 1: On-device PDF OCR -> EPUB
+    val ocrModelStore: OcrModelStore by lazy {
+        OcrModelStore(baseDir = appContext.noBackupFilesDir, downloader = dictionaryDownloader)
+    }
+
+    val pdfOcrPipeline: PdfOcrPipeline by lazy { PdfOcrPipeline(ocrModelStore) }
+
+    val pdfOcrScheduler: PdfOcrScheduler by lazy {
+        WorkManagerPdfOcrScheduler(appContext, applicationScope)
+    }
+
+    // Track 3: Manga reader, dedicated Manga OCR, Mihon folders, .tachibk sync
+    val mangaOcrModelStore: MangaOcrModelStore by lazy {
+        MangaOcrModelStore(noBackupDir = appContext.noBackupFilesDir, downloader = dictionaryDownloader)
+    }
+
+    val mangaOcrCache: MangaOcrCache by lazy { MangaOcrCache(appContext.noBackupFilesDir) }
+
+    val mangaLibraryStore: MangaLibraryStore by lazy {
+        MangaLibraryStore(appContext.filesDir, mangaOcrCache)
+    }
+
+    private val ndlFallbackLock = ReentrantLock()
+    private var ndlFallbackRecognizer: ParseqRecognizer? = null
+
+    val mangaPageOcrService: MangaPageOcrService by lazy {
+        MangaPageOcrService(
+            modelStore = mangaOcrModelStore,
+            cache = mangaOcrCache,
+            ndlOcrFallback = { crop -> recognizeBubbleWithNdl(crop) },
+            aiVisionFallback = { jpeg -> recognizeBubbleWithAiVision(jpeg) },
+        )
+    }
+
+    val mangaOcrScheduler: MangaOcrScheduler by lazy {
+        WorkManagerMangaOcrScheduler(appContext, applicationScope)
+    }
+
+    val tachibkSync: TachibkSync by lazy { TachibkSync(mangaLibraryStore, deviceStore) }
+
+    // Track 4: Optional BYOK Gemini AI Explain & Vision
+    val aiSettings: AiSettings by lazy {
+        AiSettings(
+            deviceStore = deviceStore,
+            cipher = credentialCipher,
+            googleCloudKeyProvider = { ankiSettings.googleKey() },
+        )
+    }
+
+    val geminiClient: GeminiClient by lazy {
+        GeminiClient(aiSettings, networkLog = NetworkLog.shared)
+    }
+
+    /** Shared UI contract backed by this Android container for embedded `:shared-ui` screens. */
+    val sharedContainer: HonmaniContainer by lazy { AndroidHonmaniContainer(this) }
+
+    private suspend fun recognizeBubbleWithNdl(crop: RgbImage): String = withContext(Dispatchers.Default) {
+        check(ocrModelStore.checkInstalled()) {
+            "NDLOCR-Lite models are not installed"
+        }
+        ndlFallbackLock.withLock {
+            val recognizer = ndlFallbackRecognizer ?: openNdlRecognizerLocked().also {
+                ndlFallbackRecognizer = it
+            }
+            recognizer.recognizeCrop(crop)
+        }
+    }
+
+    private fun openNdlRecognizerLocked(): ParseqRecognizer {
+        val s30 = OnnxRuntime.openSession(ocrModelStore.modelFile(OcrModelCatalog.parseq30Model))
+        val s50 = try {
+            OnnxRuntime.openSession(ocrModelStore.modelFile(OcrModelCatalog.parseq50Model))
+        } catch (t: Throwable) {
+            runCatching { s30.close() }
+            throw t
+        }
+        val s100 = try {
+            OnnxRuntime.openSession(ocrModelStore.modelFile(OcrModelCatalog.parseq100Model))
+        } catch (t: Throwable) {
+            runCatching { s30.close() }
+            runCatching { s50.close() }
+            throw t
+        }
+        return ParseqRecognizer(s30, s50, s100)
+    }
+
+    private suspend fun recognizeBubbleWithAiVision(jpeg: ByteArray): Result<String> =
+        when (val result = geminiClient.readMangaBubble(jpeg)) {
+            is AiResult.Success -> Result.success(result.text)
+            is AiResult.Failure -> Result.failure(IOException("AI Vision error: ${result.error}"))
+        }
 
     internal companion object {
         /** Shared preferences files; the backup rules in `res/xml` name them as `<name>.xml`. */

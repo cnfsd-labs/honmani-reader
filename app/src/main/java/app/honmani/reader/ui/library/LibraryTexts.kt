@@ -62,6 +62,7 @@ internal fun noticeText(notice: LibraryNotice): String = when (notice) {
     LibraryNotice.NoBooksInFolder -> stringResource(R.string.library_folder_no_books)
     LibraryNotice.NothingToExport -> stringResource(R.string.library_export_empty)
     LibraryNotice.FolderUnusable -> stringResource(R.string.library_folder_unusable)
+    is LibraryNotice.MangaImported -> stringResource(R.string.library_manga_imported, notice.title)
 }
 
 /** How "Export library" ended, for the Library's snackbar and Settings → Back up and restore. */

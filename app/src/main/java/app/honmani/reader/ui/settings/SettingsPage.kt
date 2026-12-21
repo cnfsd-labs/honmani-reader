@@ -21,6 +21,8 @@ enum class SettingsPage(@StringRes val title: Int, val parent: SettingsPage?) {
     HELP(R.string.settings_section_help, MAIN),
     ANKI(R.string.settings_anki, FLASHCARDS),
     VOICE(R.string.settings_voice, FLASHCARDS),
+    OCR_MODELS(R.string.settings_ocr_models_title, BOOKS),
+    AI_EXPLAIN(R.string.settings_ai_explain_title, READING),
     HOW_IT_WORKS(R.string.how_title, HELP),
     NETWORK(R.string.network_activity_title, HELP),
     ABOUT(R.string.about_title, HELP),

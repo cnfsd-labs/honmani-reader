@@ -22,6 +22,8 @@ import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.data.settings.Accent
 import app.honmani.reader.data.settings.customAccentColor
+import app.honmani.reader.sharedui.platform.LocalSharedEInk
+import app.honmani.reader.sharedui.platform.LocalSharedMotionEnabled
 
 /** Whether E-ink mode is active: monochrome palette, no gradients, still indicators. */
 val LocalEInk = staticCompositionLocalOf { false }
@@ -62,6 +64,8 @@ fun HonmaniTheme(
     CompositionLocalProvider(
         LocalMotionEnabled provides animationsOn,
         LocalEInk provides eInk,
+        LocalSharedMotionEnabled provides animationsOn,
+        LocalSharedEInk provides eInk,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

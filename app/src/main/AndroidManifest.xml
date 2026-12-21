@@ -35,6 +35,14 @@
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
+        <!-- Mihon and Tachiyomi forks, to open them from the Manga shelf if installed. -->
+        <package android:name="app.mihon" />
+        <package android:name="app.mihon.foss" />
+        <package android:name="app.mihon.dev" />
+        <package android:name="eu.kanade.tachiyomi" />
+        <package android:name="eu.kanade.tachiyomi.sy" />
+        <package android:name="eu.kanade.tachiyomi.j2k" />
+        <package android:name="eu.kanade.tachiyomi.az" />
     </queries>
 
     <application
@@ -71,13 +79,16 @@
                 <action android:name="app.honmani.reader.action.REVIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
-            <!-- "Open with" for books in file managers and a browser's downloads. -->
+            <!-- "Open with" for books, PDFs, and CBZ manga in file managers and a browser's downloads. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:scheme="content" />
                 <data android:mimeType="application/epub+zip" />
                 <data android:mimeType="text/plain" />
+                <data android:mimeType="application/pdf" />
+                <data android:mimeType="application/vnd.comicbook+zip" />
+                <data android:mimeType="application/x-cbz" />
             </intent-filter>
             <!-- "Share" of EPUB files (shared text is handled separately below as a book or by LookupActivity). -->
             <intent-filter>
@@ -178,7 +189,8 @@
         <provider
             android:name="ai.onnxruntime.TelemetryInitializer"
             android:authorities="${applicationId}.onnxruntime_telemetry_initializer"
-            tools:node="remove" />
+            tools:node="remove"
+            tools:ignore="MissingClass" />
     </application>
 
 </manifest>

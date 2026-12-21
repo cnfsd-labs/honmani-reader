@@ -1,9 +1,22 @@
 # Honmani – notes for Claude
 
-Android reader for Japanese books: tap-to-look-up pop-up dictionary, saved words, Anki cards, reading
-statistics, OPDS book servers, KOReader progress sync. ッツ Ebook Reader (ttu) renders books in a
-WebView; everything around it is Kotlin + Compose. Published by CNFSD Labs, GPL-3.0-or-later.
+Kotlin Multiplatform reader for Japanese books and manga (Android + Windows Desktop): tap-to-look-up
+pop-up dictionary, saved words, Anki/AnkiConnect cards, reading statistics, on-device PDF/manga OCR,
+OPDS book servers, KOReader/Mihon progress sync, and optional BYOK Gemini AI explanations. ッツ Ebook
+Reader (ttu) renders books in a WebView / WebView2; everything around it is Kotlin + Compose
+Multiplatform. Published by CNFSD Labs, GPL-3.0-or-later.
 `README.md` = overview, `docs/device-testing.md` = phone checklist.
+
+## Module layout
+
+- `:shared` — KMP library (Android + JVM): Room DB (schema exported to `app/schemas/`), lookup,
+  backups (`Backup.SETTING_TYPES`), manga/Mihon scanner & `.tachibk` parser, PDF/manga OCR pipelines
+  (`OcrModelCatalog`, `MangaOcrModelCatalog`), Anki/AnkiConnect, and `GeminiClient`. Shared assets
+  live in `shared/assets/` (bundled onto the desktop classpath by `:shared:jvmProcessResources`).
+- `:shared-ui` — Compose Multiplatform shared screens, licence notices (`shared/assets/licenses/`),
+  and strings (`composeResources/values/strings.xml`).
+- `:app` — Android app (WebView, Keystore, SAF, `PlaybackService`, Glance widget, AnkiDroid).
+- `:desktop` — Windows Desktop app (WebView2, DPAPI, Windows TTS/Media Foundation, JNA).
 
 **Product principle:** works without setup (install, one-tap dictionary, open a book, tap words);
 anything configurable has defaults and stays optional.
@@ -28,10 +41,16 @@ public: never copy those notes, personal details or discussions into it.
   by ttu: pages carry a Content-Security-Policy (`ReaderPolicy`, mirrored in
   `web-tests/support/ttu-server.js`); links leave the reader only on a tap.
 - **Network use** is listed in `docs/privacy-policy.md`, which must change with any new network use.
+- **OCR, AI, and Mihon invariants:**
+  - Strip `ai.onnxruntime.TelemetryInitializer` in `app/src/main/AndroidManifest.xml` (verified by `scripts/check-apk.sh`).
+  - NDLOCR-Lite v2 models download over HTTPS from `lab.ndl.go.jp` (`OcrModelCatalog.BASE_URL`); keep `ndl.go.jp` aligned across `OcrModelCatalog`, `docs/privacy-policy.md`, and Android `network_security_config.xml`.
+  - Optional Gemini API calls (`GeminiClient`) stay strictly opt-in, off by default, header-only (`x-goog-api-key`), redirects disabled, and context-capped.
+  - Mihon integration is zero-copy over watched folders (no `MANAGE_EXTERNAL_STORAGE`) with decoupled, ahead-only `.tachibk` progress sync.
+  - Keep `Backup.SETTING_TYPES` aligned with persisted/restored setting keys and types (`BackupSettingKeysTest`).
 - **Library:** Honmani owns the book files (app storage, named by SHA-256); ttu's IndexedDB is a
   rebuildable cache fed through ttu's import input (`library-bridge.js`). Watched folder: one, rescanned
   when the library opens, no background work; a book removed from it stays away (`removed_book`).
-- **Database:** one Room database, schema version 1 in `app/schemas`, manual DI in `AppContainer`
+- **Database:** one Room database, schema version 1 in `app/schemas` (configured by `shared/build.gradle.kts`), manual DI in `AppContainer` / `DesktopContainer`
   (no Hilt). Until the first public release the schema is edited in place (commit the regenerated
   JSON); an install from before a schema change must be uninstalled (identity-hash crash, "Room cannot
   verify the data integrity": dev machines only, since both backup rule files exclude the DB).
@@ -98,6 +117,7 @@ public: never copy those notes, personal details or discussions into it.
 ## Build, test, CI
 
 - Prerequisites: JDK 21, Android SDK 37.2, Node 24 + pnpm 12, `git submodule update --init`.
+- `./gradlew :shared:jvmTest :shared-ui:jvmTest :desktop:test` (JVM unit & desktop tests).
 - `./gradlew lintDebug testDebugUnitTest assembleRelease assembleInternal assembleDebug`, then
   `scripts/check-apk.sh <apk>`.
 - `cd web-tests && npm ci && npx playwright install --with-deps chromium && npx playwright test`

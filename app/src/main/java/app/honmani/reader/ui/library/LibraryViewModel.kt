@@ -35,7 +35,16 @@ import app.honmani.reader.data.library.SampleBook
 import app.honmani.reader.data.library.TreeWalker
 import app.honmani.reader.data.library.WatchedFolder
 import app.honmani.reader.data.library.WatchedFolderScan
+import app.honmani.reader.data.manga.ComicInfo
+import app.honmani.reader.data.manga.MangaArchive
+import app.honmani.reader.data.manga.MangaLibraryStore
+import app.honmani.reader.data.manga.MangaSeriesId
+import app.honmani.reader.data.ocr.PdfOcrWorker
+import app.honmani.reader.data.ocr.PlatformImages
+import app.honmani.reader.data.ocr.computeSha256
+import app.honmani.reader.data.ocr.openPdfPageSource
 import app.honmani.reader.data.opds.AutoImportStatus
+import app.honmani.reader.data.BoundedInputStream
 import app.honmani.reader.data.stats.FinishedBookEntity
 import app.honmani.reader.data.stats.FinishedBooks
 import app.honmani.reader.data.stats.ReadingStats
@@ -215,7 +224,19 @@ sealed interface LibraryNotice {
 
     /** An audiobook export ended with [result]. */
     data class AudiobookExport(val title: String, val result: AudiobookExportResult) : LibraryNotice
+
+    /** A standalone `.cbz` archive was imported into the Manga shelf. */
+    data class MangaImported(val title: String) : LibraryNotice
 }
+
+/** A scanned PDF inspected and waiting for user confirmation before starting NDLOCR-Lite. */
+data class PendingPdfOcr(
+    val file: File,
+    val fileName: String,
+    val title: String,
+    val sourceHash: String,
+    val pageCount: Int,
+)
 
 /** The books, in [sort] order as [books], and what their order depends on. */
 private data class Ordering(
@@ -306,6 +327,12 @@ class LibraryViewModel(
     private val exporter: LibraryExporter? = null,
     /** Keeps a waiting or shown end card through Android killing the app in the background. */
     private val savedState: SavedStateHandle = SavedStateHandle(),
+    /** Staging directory for picked/opened PDFs awaiting OCR confirmation; null disables PDF OCR import. */
+    private val pdfPendingDir: File? = null,
+    /** Decoupled manga store for standalone `.cbz` imports; null disables CBZ routing. */
+    private val mangaLibraryStore: MangaLibraryStore? = null,
+    /** App files directory for standalone `.cbz` imports and manga cover thumbnails. */
+    private val mangaImportsDir: File? = null,
 ) : ViewModel() {
     private val adding = MutableStateFlow<String?>(null)
     private val opening = MutableStateFlow<Long?>(null)
@@ -339,6 +366,25 @@ class LibraryViewModel(
 
     /** The end card of a book that just became finished; null: none. */
     val finishCard: StateFlow<FinishCard?> = _finishCard
+
+    private val _pendingPdfOcr = MutableStateFlow<PendingPdfOcr?>(null)
+
+    /** A picked/opened PDF waiting for the user to confirm OCR conversion; null: none. */
+    val pendingPdfOcr: StateFlow<PendingPdfOcr?> = _pendingPdfOcr
+
+    private val _mangaImported = Channel<Unit>(Channel.BUFFERED)
+
+    /** Emits whenever a standalone `.cbz` is imported so the Library switches to the Manga shelf. */
+    val mangaImported: Flow<Unit> = _mangaImported.receiveAsFlow()
+
+    /** Dismisses the pending PDF OCR confirmation prompt, optionally deleting the staged copy. */
+    fun dismissPendingPdfOcr(deleteFile: Boolean = true) {
+        val pending = _pendingPdfOcr.value ?: return
+        _pendingPdfOcr.value = null
+        if (deleteFile) {
+            viewModelScope.launch(Dispatchers.IO) { runCatching { pending.file.delete() } }
+        }
+    }
 
     /** A book read to its end in the reader (by id), whose end card waits until the book is closed. */
     private var reachedEnd: Long?
@@ -594,6 +640,13 @@ class LibraryViewModel(
     private suspend fun add(picked: PickedFile, added: MutableList<BookEntity>? = null): BookEntity? {
         adding.value = picked.name
         try {
+            if (isPdfFileName(picked.name) && pdfPendingDir != null) {
+                return preparePendingPdf(picked, pdfPendingDir)
+            }
+            if (isCbzFileName(picked.name) && mangaLibraryStore != null && mangaImportsDir != null) {
+                importStandaloneCbz(picked, mangaLibraryStore, mangaImportsDir)
+                return null
+            }
             val result = addQuietly(picked)
             val notice = when (result) {
                 is BookAdder.Result.Added -> null
@@ -613,6 +666,152 @@ class LibraryViewModel(
             }
         } finally {
             adding.value = null
+        }
+    }
+
+    private suspend fun preparePendingPdf(picked: PickedFile, pendingDir: File): BookEntity? {
+        val staged: File = try {
+            withContext(Dispatchers.IO) {
+                pendingDir.mkdirs()
+                val tmp = File.createTempFile("pdf-stage-", ".pdf", pendingDir)
+                try {
+                    picked.input.use { input ->
+                        BoundedInputStream(input, MAX_PDF_BYTES).use { bounded ->
+                            tmp.outputStream().use { out -> bounded.copyTo(out, bufferSize = 64 * 1024) }
+                        }
+                    }
+                    tmp
+                } catch (t: Throwable) {
+                    tmp.delete()
+                    throw t
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: app.honmani.reader.data.TooLargeException) {
+            _notices.send(LibraryNotice.TooLarge(picked.name))
+            return null
+        } catch (e: Exception) {
+            logWarning("Honmani.ocr", "Failed to copy picked PDF", e)
+            _notices.send(LibraryNotice.Unreadable(picked.name))
+            return null
+        }
+
+        val hash = try {
+            withContext(Dispatchers.IO) { computeSha256(staged) }
+        } catch (e: Exception) {
+            staged.delete()
+            _notices.send(LibraryNotice.Unreadable(picked.name))
+            return null
+        }
+
+        val existing = dao.findByHash(hash)
+        if (existing != null) {
+            withContext(Dispatchers.IO) { staged.delete() }
+            _notices.send(LibraryNotice.AlreadyInLibrary(existing.title))
+            return existing
+        }
+
+        val target = File(pendingDir, "$hash.pdf")
+        val metadata = try {
+            withContext(Dispatchers.IO) {
+                if (target.exists() && target != staged) target.delete()
+                if (!staged.renameTo(target)) {
+                    staged.copyTo(target, overwrite = true)
+                    staged.delete()
+                }
+                openPdfPageSource(target).use { it.metadata }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logWarning("Honmani.ocr", "Could not inspect picked PDF", e)
+            withContext(Dispatchers.IO) {
+                staged.delete()
+                target.delete()
+            }
+            _notices.send(LibraryNotice.Unreadable(picked.name))
+            return null
+        }
+
+        if (metadata.pageCount <= 0) {
+            withContext(Dispatchers.IO) { target.delete() }
+            _notices.send(LibraryNotice.Unreadable(picked.name))
+            return null
+        }
+
+        val title = metadata.title?.takeIf { it.isNotBlank() } ?: titleStem(picked.name)
+        _pendingPdfOcr.value = PendingPdfOcr(
+            file = target,
+            fileName = picked.name,
+            title = title,
+            sourceHash = hash,
+            pageCount = metadata.pageCount,
+        )
+        return null
+    }
+
+    private suspend fun importStandaloneCbz(
+        picked: PickedFile,
+        store: MangaLibraryStore,
+        dataDir: File,
+    ) {
+        try {
+            val importedTitle = withContext(Dispatchers.IO) {
+                val cbzFile = picked.input.use { stream ->
+                    MangaArchive.importStandaloneCbz(stream, picked.name, dataDir)
+                }
+                val stem = titleStem(picked.name)
+                var comicInfo: ComicInfo? = null
+                var pageCount = 0
+                MangaArchive.openArchive(cbzFile).use { src ->
+                    comicInfo = src.readComicInfo()
+                    pageCount = src.pageCount
+                    val effectiveTitle = comicInfo?.series?.takeIf { it.isNotBlank() } ?: stem
+                    val matched = store.findSeriesByTitleOrAlt(effectiveTitle, listOf(stem))
+                    val seriesIdHint = matched?.seriesId ?: MangaSeriesId.of(effectiveTitle)
+                    writeCoverThumbnail(dataDir, seriesIdHint, src)
+                }
+                val chapter = store.registerStandaloneImport(
+                    seriesTitle = stem,
+                    chapterTitle = stem,
+                    cbzFile = cbzFile,
+                    comicInfo = comicInfo,
+                    pageCount = pageCount,
+                )
+                store.seriesById(chapter.seriesId)?.title ?: stem
+            }
+            _mangaImported.trySend(Unit)
+            _notices.send(LibraryNotice.MangaImported(importedTitle))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: app.honmani.reader.data.TooLargeException) {
+            _notices.send(LibraryNotice.TooLarge(picked.name))
+        } catch (e: Exception) {
+            logWarning("Honmani.manga", "Standalone CBZ import failed", e)
+            _notices.send(LibraryNotice.Unreadable(picked.name))
+        }
+    }
+
+    private fun writeCoverThumbnail(
+        dataDir: File,
+        seriesId: String,
+        source: app.honmani.reader.data.manga.MangaChapterSource,
+    ) {
+        val coversDir = File(dataDir, "manga-covers")
+        val dest = File(coversDir, "$seriesId.jpg")
+        if (dest.isFile) return
+        val bytes = runCatching { source.readPageBytes(0) }.getOrNull() ?: return
+        runCatching {
+            val decoded = PlatformImages.decode(bytes, maxDimension = 360) ?: return
+            val encoded = PlatformImages.encodeJpeg(decoded, quality = 82)
+            coversDir.mkdirs()
+            val tmp = File(coversDir, "${dest.name}.tmp")
+            tmp.writeBytes(encoded)
+            if (!tmp.renameTo(dest)) {
+                tmp.copyTo(dest, overwrite = true)
+                tmp.delete()
+            }
         }
     }
 
@@ -1065,6 +1264,19 @@ class LibraryViewModel(
 
         private const val REACHED_END = "reachedEnd"
         private const val SHOWN_CARD = "shownFinishCard"
+        private const val MAX_PDF_BYTES = 512L * 1024 * 1024
+
+        private fun isPdfFileName(name: String): Boolean =
+            name.substringAfterLast('.', "").equals("pdf", ignoreCase = true)
+
+        private fun isCbzFileName(name: String): Boolean =
+            name.substringAfterLast('.', "").equals("cbz", ignoreCase = true)
+
+        private fun titleStem(displayName: String): String =
+            displayName.substringAfterLast('/').substringAfterLast('\\')
+                .substringBeforeLast('.')
+                .trim()
+                .ifEmpty { displayName }
 
         val Factory = viewModelFactory {
             initializer {
@@ -1121,6 +1333,9 @@ class LibraryViewModel(
                     recordFinished = container.finishedBookDao::record,
                     exporter = container.libraryExporter,
                     savedState = createSavedStateHandle(),
+                    pdfPendingDir = PdfOcrWorker.pendingPdfDir(application),
+                    mangaLibraryStore = container.mangaLibraryStore,
+                    mangaImportsDir = application.filesDir,
                     finishFacts = { id ->
                         combine(
                             container.readingDao.observeBook(id),
@@ -1206,10 +1421,18 @@ class LibraryViewModel(
 
         /** Opens a file the user picked; null if its app won't give it (its errors must not close Honmani). */
         internal fun openPickedFile(resolver: ContentResolver, uri: Uri): PickedFile? = try {
-            val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            val rawName = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
                 ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
                 ?: uri.lastPathSegment
                 ?: "book"
+            val mime = runCatching { resolver.getType(uri) }.getOrNull()
+            val name = when {
+                '.' in rawName -> rawName
+                mime.equals("application/pdf", ignoreCase = true) -> "$rawName.pdf"
+                mime.equals("application/vnd.comicbook+zip", ignoreCase = true) ||
+                    mime.equals("application/x-cbz", ignoreCase = true) -> "$rawName.cbz"
+                else -> rawName
+            }
             resolver.openInputStream(uri)?.let { PickedFile(name, it) }
         } catch (e: Exception) {
             logWarning("Honmani.library", "Could not open the picked file", e)

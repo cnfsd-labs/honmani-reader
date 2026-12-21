@@ -50,6 +50,9 @@ enum class LicenceText(@StringRes val title: Int, val asset: String, /** Where t
     APACHE(R.string.about_android_libraries, "licenses/apache-2.0.txt", "https://www.apache.org/licenses/LICENSE-2.0"),
     PROTOBUF(R.string.about_protobuf, "licenses/protobuf.txt", "https://github.com/protocolbuffers/protobuf/blob/main/LICENSE"),
     UNICODE(R.string.about_unihan, "licenses/unicode.txt", "https://www.unicode.org/license.txt"),
+    CC_BY_4_0(R.string.about_cc_by_4_0, "licenses/cc-by-4.0.txt", "https://creativecommons.org/licenses/by/4.0/"),
+    MIT(R.string.about_mit, "licenses/mit.txt", "https://opensource.org/licenses/MIT"),
+    WEBVIEW2(R.string.about_webview2, "licenses/webview2.txt", "https://learn.microsoft.com/en-us/microsoft-edge/webview2/"),
     ;
 
     companion object {
@@ -140,6 +143,46 @@ fun AboutScreen(version: String, onBack: () -> Unit) {
             item {
                 Entry(R.string.about_examples, stringResource(R.string.about_examples_details)) {
                     openUrl(context, TATOEBA_LICENCE_URL)
+                }
+            }
+            item {
+                Entry(R.string.about_onnxruntime, stringResource(R.string.about_onnxruntime_details), R.string.about_read_licence) {
+                    open = LicenceText.MIT
+                }
+            }
+            item {
+                Entry(R.string.about_ndlocr, stringResource(R.string.about_ndlocr_details), R.string.about_read_licence) {
+                    open = LicenceText.CC_BY_4_0
+                }
+            }
+            item {
+                Entry(R.string.about_comic_text_detector, stringResource(R.string.about_comic_text_detector_details), R.string.about_read_licence) {
+                    open = LicenceText.GPL
+                }
+            }
+            item {
+                Entry(R.string.about_manga_ocr, stringResource(R.string.about_manga_ocr_details), R.string.about_read_licence) {
+                    open = LicenceText.APACHE
+                }
+            }
+            item {
+                Entry(R.string.about_pdfbox, stringResource(R.string.about_pdfbox_details), R.string.about_read_licence) {
+                    open = LicenceText.APACHE
+                }
+            }
+            item {
+                Entry(R.string.about_webview2_lib, stringResource(R.string.about_webview2_lib_details), R.string.about_read_licence) {
+                    open = LicenceText.WEBVIEW2
+                }
+            }
+            item {
+                Entry(R.string.about_jna, stringResource(R.string.about_jna_details), R.string.about_read_licence) {
+                    open = LicenceText.APACHE
+                }
+            }
+            item {
+                Entry(R.string.about_mihon_schema, stringResource(R.string.about_mihon_schema_details), R.string.about_read_licence) {
+                    open = LicenceText.APACHE
                 }
             }
             item { Heading(R.string.about_downloads) }

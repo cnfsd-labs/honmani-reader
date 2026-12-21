@@ -194,8 +194,29 @@ class AnkiDroid(context: Context) : AnkiApi {
     }
 
     override fun addImage(file: File, preferredName: String): String? {
-        val stored = addMedia(file, preferredName) ?: return null
-        return "<img src=\"$stored\">"
+        val imagesDir = File(context.cacheDir, "anki-images").apply { mkdirs() }
+        val audioDir = File(context.cacheDir, "anki-audio")
+        val canonicalFile = runCatching { file.canonicalFile }.getOrDefault(file)
+        val alreadyShareable = runCatching {
+            val parent = canonicalFile.parentFile
+            parent == imagesDir.canonicalFile || parent == audioDir.canonicalFile
+        }.getOrDefault(false)
+        if (alreadyShareable) {
+            val stored = addMedia(file, preferredName) ?: return null
+            return "<img src=\"$stored\">"
+        }
+        val ext = file.extension.takeIf { it.isNotBlank() } ?: "jpg"
+        val staged = File.createTempFile("anki_img_", ".$ext", imagesDir)
+        return try {
+            file.copyTo(staged, overwrite = true)
+            val stored = addMedia(staged, preferredName) ?: return null
+            "<img src=\"$stored\">"
+        } catch (e: Exception) {
+            logWarning("Honmani.anki", "Could not stage image for AnkiDroid", e)
+            null
+        } finally {
+            staged.delete()
+        }
     }
 
     private fun addMedia(file: File, preferredName: String): String? {

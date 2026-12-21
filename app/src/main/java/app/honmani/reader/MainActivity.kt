@@ -15,6 +15,8 @@ import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
+import app.honmani.reader.sharedui.platform.LocalPlatformActions
 import app.honmani.reader.widget.HonmaniWidget
 import app.honmani.reader.ui.HonmaniApp
 import app.honmani.reader.ui.anki.AnkiProblemDialog
@@ -35,12 +37,14 @@ class MainActivity : ComponentActivity(), AnkiProblemHost {
     var volumePageTurn: ((next: Boolean) -> Unit)? = null
 
     private var lastNightMode = Configuration.UI_MODE_NIGHT_UNDEFINED
+    private lateinit var platformActions: AndroidPlatformActions
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         lastNightMode = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
         super.onCreate(savedInstanceState)
         val container = (application as HonmaniApplication).container
+        platformActions = AndroidPlatformActions(this, container.uiSounds)
         val appearance = container.appearanceSettings
         // A new start of the app (not a rotation) may pick a new random accent, before the first frame.
         if (savedInstanceState == null) appearance.refreshRandomAccent(container.dayClock.today().toEpochDay(), newLaunch = true)
@@ -77,7 +81,11 @@ class MainActivity : ComponentActivity(), AnkiProblemHost {
             val eInk by appearance.eInk.collectAsStateWithLifecycle()
             val animations by appearance.animations.collectAsStateWithLifecycle()
             HonmaniTheme(accent = accent, customHue = customHue, eInk = eInk, animations = animations) {
-                CompositionLocalProvider(LocalExampleSentences provides container.exampleSentences) {
+                CompositionLocalProvider(
+                    LocalExampleSentences provides container.exampleSentences,
+                    LocalHonmaniContainer provides container.sharedContainer,
+                    LocalPlatformActions provides platformActions,
+                ) {
                     HonmaniApp()
                     AnkiProblemDialog(this, onOpenCardSettings = { container.searchRequests.receive(Intent(SearchRequests.ACTION_ANKI_SETTINGS)) })
                 }

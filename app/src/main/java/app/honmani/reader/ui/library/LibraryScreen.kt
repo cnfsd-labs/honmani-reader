@@ -19,11 +19,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -35,9 +39,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -73,8 +81,12 @@ import app.honmani.reader.R
 import app.honmani.reader.readaloud.AudiobookExportResult
 import app.honmani.reader.audio.UiSound
 import app.honmani.reader.data.library.BookFormat
+import app.honmani.reader.data.ocr.PdfOcrJobState
 import app.honmani.reader.data.opds.AutoImportStatus
 import app.honmani.reader.data.dictionary.DictionaryCatalog
+import app.honmani.reader.sharedui.manga.MangaShelfScreen
+import app.honmani.reader.sharedui.ocr.PdfOcrConfirmSheet
+import app.honmani.reader.sharedui.ocr.PdfOcrProgressCard
 import app.honmani.reader.ui.aozora.AozoraScreen
 import app.honmani.reader.ui.dictionaries.DictionariesViewModel
 import app.honmani.reader.ui.onboarding.StarterPackState
@@ -109,6 +121,9 @@ private val BOOK_MIME_TYPES = arrayOf("*/*")
 /** Where the first-start screen asked for a first book: the phone's files or a book server. */
 enum class AddBookStart { FILES, SERVER }
 
+/** Books vs Manga shelf toggle inside the Library tab (keeps the 4-tab bar unchanged). */
+private enum class LibraryShelfMode { BOOKS, MANGA }
+
 /** The app's home: the books in the library. */
 @Composable
 fun LibraryScreen(
@@ -126,10 +141,21 @@ fun LibraryScreen(
     scrollToTop: Int = 0,
     /** Opens Settings → Dictionaries, from a book's difficulty while none is installed. */
     onOpenDictionaries: () -> Unit = {},
+    /** Opens a manga series detail screen. */
+    onOpenMangaSeries: (String) -> Unit = {},
+    /** Opens a manga chapter directly in the viewer. */
+    onOpenMangaChapter: (seriesId: String, chapterKey: String) -> Unit = { _, _ -> },
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val autoImport by viewModel.autoImport.collectAsStateWithLifecycle()
     val opdsState by opds.uiState.collectAsStateWithLifecycle()
+    var shelfMode by rememberSaveable { mutableStateOf(LibraryShelfMode.BOOKS) }
+    LaunchedEffect(viewModel) {
+        viewModel.mangaImported.collect { shelfMode = LibraryShelfMode.MANGA }
+    }
+    BackHandler(enabled = shelfMode == LibraryShelfMode.MANGA) {
+        shelfMode = LibraryShelfMode.BOOKS
+    }
     var choosingSource by rememberSaveable { mutableStateOf(false) }
     // The free books catalogue (Aozora Bunko) replaces the library while it is open.
     var freeBooks by rememberSaveable { mutableStateOf(false) }
@@ -363,10 +389,44 @@ fun LibraryScreen(
             offerOlderBooks = opdsState.catalogs.any { it.id == browsing.catalog.id && it.offerOlderBooks },
             onImportOlder = opds::importOlder,
         )
+    } else if (shelfMode == LibraryShelfMode.MANGA) {
+        Scaffold(
+            modifier = modifier,
+            bottomBar = bottomBar,
+            snackbarHost = { SwipeableSnackbarHost(snackbarHostState) },
+        ) { padding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(bottom = padding.calculateBottomPadding()),
+            ) {
+                LibraryShelfToggle(
+                    selected = shelfMode,
+                    onSelect = { shelfMode = it },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .consumeWindowInsets(WindowInsets.statusBars),
+                ) {
+                    MangaShelfScreen(
+                        onOpenSeries = onOpenMangaSeries,
+                        onOpenChapter = onOpenMangaChapter,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+        }
     } else {
         val container = (LocalContext.current.applicationContext as HonmaniApplication).container
         val grades by container.difficultyStore.grades.collectAsStateWithLifecycle()
         val showDifficulty by container.appearanceSettings.showDifficulty.collectAsStateWithLifecycle()
+        val pdfOcrState by container.pdfOcrScheduler.state.collectAsStateWithLifecycle()
         Box {
         LibraryContent(
             difficulty = { book ->
@@ -412,6 +472,18 @@ fun LibraryScreen(
             scrollToTop = scrollToTop,
             highlightedBook = highlightedBook,
             onHighlightDone = { highlightedBook = null },
+            shelfToggle = {
+                LibraryShelfToggle(
+                    selected = shelfMode,
+                    onSelect = { shelfMode = it },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            },
+            pdfOcrState = pdfOcrState,
+            onCancelPdfOcr = container.pdfOcrScheduler::cancel,
+            onDismissPdfOcr = container.pdfOcrScheduler::dismissFinished,
             bottomBar = bottomBar,
             modifier = modifier,
         )
@@ -423,6 +495,26 @@ fun LibraryScreen(
             modifier = Modifier.align(Alignment.TopCenter),
         )
         }
+    }
+
+    val pendingPdf by viewModel.pendingPdfOcr.collectAsStateWithLifecycle()
+    pendingPdf?.let { pdf ->
+        val container = (appContext as HonmaniApplication).container
+        val ocrModelsInstalled by container.ocrModelStore.isInstalled.collectAsStateWithLifecycle()
+        val startOcr = {
+            viewModel.dismissPendingPdfOcr(deleteFile = false)
+            withNotifications {
+                container.pdfOcrScheduler.enqueue(pdf.file, pdf.title, pdf.sourceHash, pdf.pageCount)
+            }
+        }
+        PdfOcrConfirmSheet(
+            fileName = pdf.fileName,
+            pageCount = pdf.pageCount,
+            modelsInstalled = ocrModelsInstalled,
+            onDownloadAndStart = startOcr,
+            onStart = startOcr,
+            onDismiss = { viewModel.dismissPendingPdfOcr(deleteFile = true) },
+        )
     }
 
     pastedText?.let { text ->
@@ -543,6 +635,10 @@ private fun LibraryContent(
     /** The highlight ran its time. */
     onHighlightDone: () -> Unit = {},
     onOpenDictionaries: () -> Unit = {},
+    shelfToggle: (@Composable () -> Unit)? = null,
+    pdfOcrState: PdfOcrJobState = PdfOcrJobState.Idle,
+    onCancelPdfOcr: (String) -> Unit = {},
+    onDismissPdfOcr: () -> Unit = {},
 ) {
     var pendingRemove by remember { mutableStateOf<LibraryBook?>(null) }
     val scope = rememberCoroutineScope()
@@ -752,6 +848,15 @@ private fun LibraryContent(
                 .fillMaxSize()
                 .padding(top = padding.calculateTopPadding()),
         ) {
+            shelfToggle?.invoke()
+            if (pdfOcrState !is PdfOcrJobState.Idle) {
+                PdfOcrProgressCard(
+                    state = pdfOcrState,
+                    onCancel = onCancelPdfOcr,
+                    onDismiss = onDismissPdfOcr,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+            }
             uiState.adding?.let { AddingRow(stringResource(R.string.library_adding, it)) }
             uiState.batch?.let { BatchRow(it, onCancelBatch) }
             autoImport?.let {
@@ -1101,6 +1206,29 @@ private fun LibraryPreview() {
             onSearch = {},
             bottomBar = {},
         )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LibraryShelfToggle(
+    selected: LibraryShelfMode,
+    onSelect: (LibraryShelfMode) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val options = listOf(
+        LibraryShelfMode.BOOKS to stringResource(R.string.library_shelf_books),
+        LibraryShelfMode.MANGA to stringResource(R.string.library_shelf_manga),
+    )
+    SingleChoiceSegmentedButtonRow(modifier = modifier) {
+        options.forEachIndexed { index, (mode, label) ->
+            SegmentedButton(
+                selected = selected == mode,
+                onClick = { onSelect(mode) },
+                shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
+                label = { Text(label) },
+            )
+        }
     }
 }
 
