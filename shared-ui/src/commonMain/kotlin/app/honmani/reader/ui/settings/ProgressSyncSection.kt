@@ -28,15 +28,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.honmani.reader.HonmaniApplication
 import app.honmani.reader.data.sync.KoSyncException
+import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_cancel
 import app.honmani.reader.sharedui.resources.catalog_error_hotspot
@@ -79,8 +78,7 @@ import org.jetbrains.compose.resources.stringResource
  */
 @Composable
 fun ProgressSyncSection() {
-    val context = LocalContext.current
-    val container = remember { (context.applicationContext as HonmaniApplication).container }
+    val container = LocalHonmaniContainer.current
     val settings = container.koSyncSettings
     val account by settings.account.collectAsStateWithLifecycle()
     // Signed in, but this phone can no longer read the login: the password is needed again.
@@ -153,8 +151,7 @@ fun ProgressSyncSection() {
 
 @Composable
 private fun SignInDialog(onDismiss: () -> Unit, initialServer: String = "", initialUsername: String = "") {
-    val context = LocalContext.current
-    val container = remember { (context.applicationContext as HonmaniApplication).container }
+    val container = LocalHonmaniContainer.current
     val scope = rememberCoroutineScope()
     var server by rememberSaveable { mutableStateOf(initialServer) }
     var username by rememberSaveable { mutableStateOf(initialUsername) }

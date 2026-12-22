@@ -1,7 +1,5 @@
 package app.honmani.reader.ui.settings
 
-import android.os.Build
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -46,8 +44,6 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -63,21 +59,22 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.honmani.reader.HonmaniApplication
 import app.honmani.reader.data.library.SampleBook
 import app.honmani.reader.data.opds.OpdsCatalog
 import app.honmani.reader.data.settings.Accent
 import app.honmani.reader.data.settings.customAccentColor
 import app.honmani.reader.sharedui.ai.AiSettingsSection
 import app.honmani.reader.sharedui.ocr.OcrModelsCard
+import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.platform.LocalPlatformActions
+import app.honmani.reader.sharedui.platform.PlatformBackHandler
+import app.honmani.reader.sharedui.platform.platformDynamicColorScheme
 import app.honmani.reader.sharedui.platform.textOf
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.accent_amber
@@ -154,7 +151,8 @@ import org.jetbrains.compose.resources.stringResource
 fun SettingsScreen(
     bottomBar: @Composable () -> Unit,
     onOpenReaderSettings: () -> Unit,
-    onShareDiagnostics: () -> Unit,
+    /** Shares what the reader page logged; only where [SettingsRow.DIAGNOSTICS] is shown. */
+    onShareDiagnostics: () -> Unit = {},
     /** Counts taps on the Settings tab while it is open: each one returns to the main list. */
     resetToMain: Int = 0,
     /** The Dictionaries screen, kept by the caller so a lookup without dictionaries can open it. */
@@ -166,16 +164,11 @@ fun SettingsScreen(
     /** Adds a sample book to the library (if it isn't there) and opens it. */
     onOpenSample: (SampleBook) -> Unit = {},
 ) {
-    val context = LocalContext.current
-    val container = remember { (context.applicationContext as HonmaniApplication).container }
+    val container = LocalHonmaniContainer.current
     val catalogs by container.opdsRepository.catalogs.collectAsStateWithLifecycle(emptyList())
     val dictionaries by container.dictionaryRepository.dictionaries.collectAsStateWithLifecycle(emptyList())
     val scope = rememberCoroutineScope()
-    val version = remember {
-        runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
-            .getOrNull()
-            .orEmpty()
-    }
+    val version = container.appVersion
     var page by rememberSaveable { mutableStateOf(SettingsPage.MAIN) }
     // The block a search result asked for: the page opens scrolled to it.
     var scrollTo by rememberSaveable { mutableStateOf<SettingsRow?>(null) }
@@ -235,7 +228,7 @@ fun SettingsScreen(
         else -> Unit
     }
     // Back from a group returns to the list; from the list it is the caller's.
-    BackHandler(enabled = page != SettingsPage.MAIN, onBack = back)
+    PlatformBackHandler(enabled = page != SettingsPage.MAIN, onBack = back)
     SettingsContent(
         page = page,
         scrollTo = scrollTo,
@@ -304,13 +297,14 @@ private fun SettingsContent(
         )
     }
     val hasCatalogs = catalogs.isNotEmpty()
+    val isDesktop = LocalPlatformActions.current.isDesktop
     // The blocks of a group page, in the order the index gives them.
     val rows = remember(page, hasCatalogs) {
-        SettingsRow.entries.filter { it.page == page && it.isShown(hasCatalogs) }
+        SettingsRow.entries.filter { it.page == page && it.isShown(hasCatalogs, isDesktop) }
     }
     var query by rememberSaveable { mutableStateOf("") }
     val results = remember(query, hasCatalogs) {
-        SettingsSearch.search(query, text = { textOf(it) }).filter { it.isShown(hasCatalogs) }
+        SettingsSearch.search(query, text = { textOf(it) }).filter { it.isShown(hasCatalogs, isDesktop) }
     }
     val keyboard = LocalSoftwareKeyboardController.current
     // The list has no title (the bottom bar names the tab); a group has a title and Back.
@@ -510,8 +504,7 @@ private fun SettingsRowContent(
 
 @Composable
 private fun AiExplainSettingsRow(onClick: () -> Unit) {
-    val context = LocalContext.current
-    val aiSettings = remember { (context.applicationContext as HonmaniApplication).container.aiSettings }
+    val aiSettings = LocalHonmaniContainer.current.aiSettings
     val enabled by aiSettings.enabled.collectAsStateWithLifecycle()
     val hasKey by aiSettings.hasDedicatedKey.collectAsStateWithLifecycle()
     val reuseGoogle by aiSettings.reuseGoogleCloudKey.collectAsStateWithLifecycle()
@@ -531,8 +524,7 @@ private fun AiExplainSettingsRow(onClick: () -> Unit) {
 
 @Composable
 private fun OcrModelsSettingsRow(onClick: () -> Unit) {
-    val context = LocalContext.current
-    val store = remember { (context.applicationContext as HonmaniApplication).container.ocrModelStore }
+    val store = LocalHonmaniContainer.current.ocrModelStore
     val installed by store.isInstalled.collectAsStateWithLifecycle()
     ListItem(
         headlineContent = { Text(stringResource(SettingsEntry.OCR_MODELS.title)) },
@@ -551,8 +543,7 @@ private fun OcrModelsSettingsRow(onClick: () -> Unit) {
 
 @Composable
 private fun MangaOcrModelsSettingsRow(onClick: () -> Unit) {
-    val context = LocalContext.current
-    val container = remember { (context.applicationContext as HonmaniApplication).container }
+    val container = LocalHonmaniContainer.current
     val installed by container.mangaOcrModelStore.isInstalled.collectAsStateWithLifecycle()
     ListItem(
         headlineContent = { Text(stringResource(SettingsEntry.MANGA_OCR_MODELS.title)) },
@@ -571,8 +562,7 @@ private fun MangaOcrModelsSettingsRow(onClick: () -> Unit) {
 
 @Composable
 private fun MangaFoldersSettingsSection() {
-    val context = LocalContext.current
-    val container = remember { (context.applicationContext as HonmaniApplication).container }
+    val container = LocalHonmaniContainer.current
     val actions = LocalPlatformActions.current
     val snapshot by container.mangaLibraryStore.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
@@ -624,8 +614,7 @@ private fun MangaFoldersSettingsSection() {
 
 @Composable
 private fun MihonAutoSyncSection() {
-    val context = LocalContext.current
-    val tachibkSync = remember { (context.applicationContext as HonmaniApplication).container.tachibkSync }
+    val tachibkSync = LocalHonmaniContainer.current.tachibkSync
     val autoApply by tachibkSync.autoApply.collectAsStateWithLifecycle()
     SettingsSwitchRow(
         entry = SettingsEntry.MIHON_AUTO_SYNC,
@@ -636,9 +625,8 @@ private fun MihonAutoSyncSection() {
 
 @Composable
 private fun OcrModelsSettingsScreen(onBack: () -> Unit) {
-    BackHandler(onBack = onBack)
-    val context = LocalContext.current
-    val container = remember { (context.applicationContext as HonmaniApplication).container }
+    PlatformBackHandler(onBack = onBack)
+    val container = LocalHonmaniContainer.current
     val scope = rememberCoroutineScope()
     var cacheBytes by remember { mutableStateOf(container.mangaOcrCache.totalBytes()) }
     Scaffold(
@@ -693,9 +681,8 @@ private fun OcrModelsSettingsScreen(onBack: () -> Unit) {
 
 @Composable
 private fun AiSettingsSubScreen(onBack: () -> Unit) {
-    BackHandler(onBack = onBack)
-    val context = LocalContext.current
-    val container = remember { (context.applicationContext as HonmaniApplication).container }
+    PlatformBackHandler(onBack = onBack)
+    val container = LocalHonmaniContainer.current
     val hasGoogleKey by container.ankiSettings.hasGoogleKey.collectAsStateWithLifecycle()
     Scaffold(
         topBar = { HonmaniTopAppBar(title = stringResource(Res.string.settings_ai_explain_title), onBack = onBack) },
@@ -771,8 +758,7 @@ private fun SampleBooksDialog(onOpen: (SampleBook) -> Unit, onDismiss: () -> Uni
 /** Settings → Appearance: the accent colour: ten named colours, the system's and one of your own. */
 @Composable
 private fun AccentSection() {
-    val context = LocalContext.current
-    val appearance = remember { (context.applicationContext as HonmaniApplication).container.appearanceSettings }
+    val appearance = LocalHonmaniContainer.current.appearanceSettings
     val accent by appearance.accent.collectAsStateWithLifecycle()
     val customHue by appearance.customHue.collectAsStateWithLifecycle()
     ListItem(
@@ -789,7 +775,6 @@ private fun AccentPicker(
     customHue: Float,
     onCustomHueChange: (Float) -> Unit,
 ) {
-    val context = LocalContext.current
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 12.dp)) {
         // The swatches are 40 dp inside 48 dp touch targets; 4 dp + the 8 dp margin keeps the 12 dp gaps.
@@ -803,9 +788,8 @@ private fun AccentPicker(
                 val swatch = when {
                     accent == Accent.CUSTOM -> Color(customAccentColor(customHue))
                     accentColor != null -> Color(accentColor)
-                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
-                        if (dark) dynamicDarkColorScheme(context).primary else dynamicLightColorScheme(context).primary
-                    else -> continue
+                    // The system's own colours, where it has any to give.
+                    else -> platformDynamicColorScheme(dark)?.primary ?: continue
                 }
                 AccentSwatch(
                     color = swatch,

@@ -38,9 +38,13 @@ import app.honmani.reader.sharedui.platform.PickedPlatformFile
 import app.honmani.reader.sharedui.platform.PickedPlatformFolder
 import app.honmani.reader.sharedui.platform.PlatformActions
 import app.honmani.reader.sharedui.platform.pickedFile
+import app.honmani.reader.sharedui.platform.textOf
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.about_no_browser
 import app.honmani.reader.ui.anki.AnkiProblemNotice
 import app.honmani.reader.ui.lookup.LookupActivity
 import app.honmani.reader.widget.HonmaniWidget
+import app.honmani.reader.widget.WidgetRefreshWorker
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
@@ -181,7 +185,11 @@ class AndroidPlatformActions(
         val scheme = uri.scheme?.lowercase(Locale.ROOT)
         if (scheme != "http" && scheme != "https") return
         val intent = Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        runCatching { appContext.startActivity(intent) }
+        try {
+            appContext.startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            (appContext as HonmaniApplication).container.showMessage(textOf(Res.string.about_no_browser, url))
+        }
     }
 
     override val confirmsCopies: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
@@ -280,6 +288,8 @@ class AndroidPlatformActions(
     }
 
     override fun refreshWidget() = HonmaniWidget.refresh(appContext)
+
+    override fun widgetRefreshChanged() = WidgetRefreshWorker.sync(appContext)
 
     override fun requestNotificationPermission(onResult: (Boolean) -> Unit) {
         val granted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||

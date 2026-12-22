@@ -1,6 +1,5 @@
 package app.honmani.reader.ui.settings
 
-import android.text.format.Formatter
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -17,12 +16,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.honmani.reader.HonmaniApplication
 import app.honmani.reader.data.examples.ExampleState
+import app.honmani.reader.sharedui.platform.HonmaniContainer
+import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
+import app.honmani.reader.sharedui.platform.fileSizeText
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_cancel
 import app.honmani.reader.sharedui.resources.action_delete
@@ -46,8 +46,7 @@ import org.jetbrains.compose.resources.stringResource
  */
 @Composable
 fun ExampleSentencesSection() {
-    val context = LocalContext.current
-    val container = remember { (context.applicationContext as HonmaniApplication).container }
+    val container = LocalHonmaniContainer.current
     val settings = container.appearanceSettings
     val store = container.exampleStore
     val enabled by settings.showExamples.collectAsStateWithLifecycle()
@@ -99,7 +98,7 @@ fun ExampleSentencesSection() {
     if (asking) {
         AlertDialog(
             onDismissRequest = { asking = false },
-            title = { Text(stringResource(Res.string.examples_download_title, Formatter.formatShortFileSize(context, store.catalog.sizeBytes))) },
+            title = { Text(stringResource(Res.string.examples_download_title, fileSizeText(store.catalog.sizeBytes))) },
             text = { Text(stringResource(Res.string.examples_download_message)) },
             confirmButton = {
                 TextButton(
@@ -119,7 +118,7 @@ fun ExampleSentencesSection() {
         AlertDialog(
             onDismissRequest = { deleting = false },
             title = { Text(stringResource(Res.string.examples_delete_title)) },
-            text = { Text(stringResource(Res.string.examples_delete_message, Formatter.formatShortFileSize(context, store.file.length()))) },
+            text = { Text(stringResource(Res.string.examples_delete_message, fileSizeText(store.file.length()))) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -141,7 +140,7 @@ fun ExampleSentencesSection() {
     }
 }
 
-private fun cancel(container: app.honmani.reader.AppContainer) {
+private fun cancel(container: HonmaniContainer) {
     container.exampleStore.delete()
     container.appearanceSettings.setShowExamples(false)
 }

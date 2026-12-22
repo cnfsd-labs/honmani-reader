@@ -1,5 +1,6 @@
 package app.honmani.reader.sharedui.platform
 
+import androidx.compose.runtime.Composable
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -28,3 +29,7 @@ internal fun sizeDecimals(value: Double, unit: String): Int = when {
     value >= 10 -> 1
     else -> 2
 }
+
+/** [hour] o'clock the way this device writes times: "4:00 AM" or "04:00". */
+@Composable
+expect fun hourText(hour: Int): String

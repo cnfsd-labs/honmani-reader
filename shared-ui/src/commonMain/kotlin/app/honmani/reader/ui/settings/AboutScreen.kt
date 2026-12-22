@@ -1,10 +1,5 @@
 package app.honmani.reader.ui.settings
 
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -25,15 +20,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.data.dictionary.DictionaryCatalog
 import app.honmani.reader.data.fonts.FontCatalog
+import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
+import app.honmani.reader.sharedui.platform.LocalPlatformActions
+import app.honmani.reader.sharedui.platform.PlatformBackHandler
 import app.honmani.reader.sharedui.platform.rememberMessages
-import app.honmani.reader.sharedui.platform.textOf
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.about_android_libraries
 import app.honmani.reader.sharedui.resources.about_android_libraries_details
@@ -46,6 +42,8 @@ import app.honmani.reader.sharedui.resources.about_cc_by_4_0
 import app.honmani.reader.sharedui.resources.about_comic_text_detector
 import app.honmani.reader.sharedui.resources.about_comic_text_detector_details
 import app.honmani.reader.sharedui.resources.about_copyright
+import app.honmani.reader.sharedui.resources.about_desktop_runtime
+import app.honmani.reader.sharedui.resources.about_desktop_runtime_details
 import app.honmani.reader.sharedui.resources.about_downloads
 import app.honmani.reader.sharedui.resources.about_downloads_details
 import app.honmani.reader.sharedui.resources.about_examples
@@ -67,7 +65,6 @@ import app.honmani.reader.sharedui.resources.about_mihon_schema_details
 import app.honmani.reader.sharedui.resources.about_mit
 import app.honmani.reader.sharedui.resources.about_ndlocr
 import app.honmani.reader.sharedui.resources.about_ndlocr_details
-import app.honmani.reader.sharedui.resources.about_no_browser
 import app.honmani.reader.sharedui.resources.about_onnxruntime
 import app.honmani.reader.sharedui.resources.about_onnxruntime_details
 import app.honmani.reader.sharedui.resources.about_open_link
@@ -142,8 +139,8 @@ fun AboutScreen(version: String, onBack: () -> Unit) {
         LicenceTextScreen(text, onBack = { open = null })
         return
     }
-    BackHandler(onBack = onBack)
-    val context = LocalContext.current
+    PlatformBackHandler(onBack = onBack)
+    val actions = LocalPlatformActions.current
     val messages = rememberMessages()
     Scaffold(topBar = { HonmaniTopAppBar(title = stringResource(Res.string.about_title), onBack = onBack) }) { padding ->
         LazyColumn(modifier = Modifier.fillMaxSize().padding(padding)) {
@@ -164,11 +161,11 @@ fun AboutScreen(version: String, onBack: () -> Unit) {
                 Entry(Res.string.about_licence, stringResource(Res.string.about_licence_details), Res.string.about_read_licence) { open = LicenceText.GPL }
             }
             item {
-                Entry(Res.string.about_source, SOURCE_URL.removePrefix("https://")) { openUrl(context, SOURCE_URL) }
+                Entry(Res.string.about_source, SOURCE_URL.removePrefix("https://")) { actions.openExternalUrl(SOURCE_URL) }
             }
             item {
                 Entry(Res.string.about_privacy_policy, stringResource(Res.string.about_privacy_policy_details)) {
-                    openUrl(context, PRIVACY_POLICY_URL)
+                    actions.openExternalUrl(PRIVACY_POLICY_URL)
                 }
             }
             item { Heading(Res.string.about_built_with) }
@@ -195,17 +192,17 @@ fun AboutScreen(version: String, onBack: () -> Unit) {
             }
             item {
                 Entry(Res.string.about_radicals, stringResource(Res.string.about_radicals_details)) {
-                    openUrl(context, EDRDG_LICENCE_URL)
+                    actions.openExternalUrl(EDRDG_LICENCE_URL)
                 }
             }
             item {
                 Entry(Res.string.about_fsrs, stringResource(Res.string.about_fsrs_details)) {
-                    openUrl(context, FSRS_URL)
+                    actions.openExternalUrl(FSRS_URL)
                 }
             }
             item {
                 Entry(Res.string.about_examples, stringResource(Res.string.about_examples_details)) {
-                    openUrl(context, TATOEBA_LICENCE_URL)
+                    actions.openExternalUrl(TATOEBA_LICENCE_URL)
                 }
             }
             item {
@@ -236,6 +233,13 @@ fun AboutScreen(version: String, onBack: () -> Unit) {
             item {
                 Entry(Res.string.about_webview2_lib, stringResource(Res.string.about_webview2_lib_details), Res.string.about_read_licence) {
                     open = LicenceText.WEBVIEW2
+                }
+            }
+            if (actions.isDesktop) {
+                item {
+                    Entry(Res.string.about_desktop_runtime, stringResource(Res.string.about_desktop_runtime_details)) {
+                        actions.openExternalUrl(NOTICES_URL)
+                    }
                 }
             }
             item {
@@ -279,12 +283,12 @@ fun AboutScreen(version: String, onBack: () -> Unit) {
             }
             item {
                 Entry(Res.string.about_aozora, stringResource(Res.string.about_aozora_details)) {
-                    openUrl(context, AOZORA_LICENCE_URL)
+                    actions.openExternalUrl(AOZORA_LICENCE_URL)
                 }
             }
             item {
                 Entry(Res.string.about_aozora_difficulty, stringResource(Res.string.about_aozora_difficulty_details)) {
-                    openUrl(context, CC_BY_SA_LICENCE_URL)
+                    actions.openExternalUrl(CC_BY_SA_LICENCE_URL)
                 }
             }
             item {
@@ -324,12 +328,12 @@ private fun Entry(
 /** A licence text, reflowed into paragraphs. */
 @Composable
 private fun LicenceTextScreen(text: LicenceText, onBack: () -> Unit) {
-    BackHandler(onBack = onBack)
-    val context = LocalContext.current
+    PlatformBackHandler(onBack = onBack)
+    val container = LocalHonmaniContainer.current
     val missing = stringResource(Res.string.about_licence_missing, text.url)
     val paragraphs by produceState<List<String>?>(null, text) {
         value = withContext(Dispatchers.IO) {
-            runCatching { context.assets.open(text.asset).use { it.readBytes().toString(Charsets.UTF_8) } }
+            runCatching { container.openAsset(text.asset)?.use { it.readBytes().toString(Charsets.UTF_8) }.orEmpty() }
                 .map(LicenceText::paragraphs)
                 .getOrNull()
                 ?.takeIf { it.isNotEmpty() }
@@ -357,14 +361,6 @@ private fun LicenceTextScreen(text: LicenceText, onBack: () -> Unit) {
     }
 }
 
-private fun openUrl(context: Context, url: String) {
-    try {
-        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    } catch (_: ActivityNotFoundException) {
-        (context.applicationContext as app.honmani.reader.HonmaniApplication).container.showMessage(textOf(Res.string.about_no_browser, url))
-    }
-}
-
 /** Where Honmani's source is published, as GPL-3.0 asks. */
 const val SOURCE_URL = "https://github.com/cnfsd-labs/honmani-reader"
 
@@ -375,4 +371,6 @@ private const val TATOEBA_LICENCE_URL = "https://creativecommons.org/licenses/by
 private const val CC_BY_SA_LICENCE_URL = "https://creativecommons.org/licenses/by-sa/4.0/"
 private const val AOZORA_LICENCE_URL = "https://creativecommons.org/licenses/by/4.0/"
 private const val EDRDG_LICENCE_URL = "https://www.edrdg.org/edrdg/licence.html"
+/** The notices of what only the Windows app brings along. */
+private const val NOTICES_URL = "https://github.com/cnfsd-labs/honmani-reader/blob/main/THIRD_PARTY_NOTICES.md"
 private const val FSRS_URL = "https://github.com/open-spaced-repetition/fsrs4anki"

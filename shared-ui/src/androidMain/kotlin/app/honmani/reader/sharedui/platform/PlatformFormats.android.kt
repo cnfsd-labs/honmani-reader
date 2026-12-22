@@ -5,7 +5,10 @@ import android.icu.util.Measure
 import android.icu.util.MeasureUnit
 import android.text.format.DateFormat
 import android.text.format.DateUtils
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
 import java.time.Instant
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -31,4 +34,11 @@ actual fun fileSizeText(bytes: Long): String {
     val locale = Locale.getDefault()
     val numbers = android.icu.text.NumberFormat.getInstance(locale).apply { maximumFractionDigits = sizeDecimals(value, unit) }
     return MeasureFormat.getInstance(locale, MeasureFormat.FormatWidth.SHORT, numbers).format(Measure(value, measure))
+}
+
+@Composable
+actual fun hourText(hour: Int): String {
+    // The phone's 12/24-hour setting counts, not only its language.
+    val pattern = DateFormat.getBestDateTimePattern(Locale.getDefault(), if (DateFormat.is24HourFormat(LocalContext.current)) "Hm" else "hm")
+    return LocalTime.of(hour, 0).format(DateTimeFormatter.ofPattern(pattern))
 }

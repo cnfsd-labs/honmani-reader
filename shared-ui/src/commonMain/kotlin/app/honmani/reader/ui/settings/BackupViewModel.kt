@@ -1,14 +1,9 @@
 package app.honmani.reader.ui.settings
 
-import android.content.ContentResolver
-import android.net.Uri
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import app.honmani.reader.AppContainer
-import app.honmani.reader.HonmaniApplication
 import app.honmani.reader.data.backup.AutoBackup
 import app.honmani.reader.data.backup.BackupCodec
 import app.honmani.reader.data.backup.BackupContents
@@ -26,6 +21,7 @@ import app.honmani.reader.data.fonts.FontState
 import app.honmani.reader.data.settings.ReaderFont
 import app.honmani.reader.data.settings.ReaderSettings
 import app.honmani.reader.diagnostics.logWarning
+import app.honmani.reader.sharedui.platform.HonmaniContainer
 import app.honmani.reader.ui.reader.TtuLibraryException
 import java.io.File
 import java.io.IOException
@@ -66,9 +62,7 @@ sealed interface BackupState {
  * Runs on the main thread, as the reader page (ttu's settings and positions) needs.
  */
 class BackupViewModel(
-    private val container: AppContainer,
-    private val resolver: ContentResolver,
-    private val cacheDir: File,
+    private val container: HonmaniContainer,
 ) : ViewModel() {
     private val _state = MutableStateFlow<BackupState>(BackupState.Idle)
     val state: StateFlow<BackupState> = _state.asStateFlow()
@@ -85,7 +79,8 @@ class BackupViewModel(
     /** The file name offered when saving. */
     fun fileName(today: LocalDate = LocalDate.now()) = "honmani-backup-$today.zip"
 
-    fun export(uri: Uri) = launchWork {
+    /** Writes the backup to [handle] (see [HonmaniContainer.openOutput]). */
+    fun export(handle: String) = launchWork {
         // ttu's settings live in the reader page; without it the backup has the rest.
         val readerSettings = try {
             container.ttuLibrary.readSettings()
@@ -95,17 +90,18 @@ class BackupViewModel(
         val backup = container.backup.export(readerSettings)
         withContext(Dispatchers.IO) {
             writeViaTemporaryFile(
-                temporary = File(cacheDir, "backup-export.zip"),
+                temporary = File(container.cacheDir, "backup-export.zip"),
                 write = { BackupCodec.write(backup, it) },
-                open = { resolver.openOutputStream(uri, "wt") ?: throw IOException("Cannot write $uri") },
+                open = { container.openOutput(handle) ?: throw IOException("Cannot write $handle") },
             )
         }
         BackupState.Saved
     }
 
-    fun restore(uri: Uri) = launchWork {
+    /** Reads the file [handle] the reader picked; what it holds is shown before anything is restored. */
+    fun restore(handle: String) = launchWork {
         val backup = withContext(Dispatchers.IO) {
-            val input = resolver.openInputStream(uri) ?: throw IOException("Cannot read $uri")
+            val input = container.openPicked(handle)?.input ?: throw IOException("Cannot read $handle")
             input.use { BackupCodec.read(it.buffered()) }
         }
         BackupState.Confirm(backup, backup.contents())
@@ -234,7 +230,7 @@ class BackupViewModel(
          * once it is restored (declining answers it in the dialog): a failed or cancelled restore
          * leaves it, so the next try or start still offers it.
          */
-        internal suspend fun restoreOffered(autoBackup: AutoBackup, restore: suspend (BackupFile) -> BackupState): BackupState {
+        suspend fun restoreOffered(autoBackup: AutoBackup, restore: suspend (BackupFile) -> BackupState): BackupState {
             val state = restore(autoBackup.read())
             if (state is BackupState.Restored) autoBackup.answered()
             return state
@@ -249,7 +245,7 @@ class BackupViewModel(
          * only when it is complete: a write that fails half way (full storage) must not truncate
          * a backup the reader picked to overwrite. [open] truncates, so it is called last.
          */
-        internal fun writeViaTemporaryFile(temporary: File, write: (OutputStream) -> Unit, open: () -> OutputStream) {
+        fun writeViaTemporaryFile(temporary: File, write: (OutputStream) -> Unit, open: () -> OutputStream) {
             try {
                 temporary.parentFile?.mkdirs()
                 temporary.outputStream().use(write)
@@ -262,11 +258,8 @@ class BackupViewModel(
         /** ttu's localStorage key for the font (see `ReaderSettings`). */
         private const val FONT_KEY = "fontFamilyGroupOne"
 
-        val Factory = viewModelFactory {
-            initializer {
-                val application = this[APPLICATION_KEY] as HonmaniApplication
-                BackupViewModel(application.container, application.contentResolver, application.cacheDir)
-            }
+        fun factory(container: HonmaniContainer) = viewModelFactory {
+            initializer { BackupViewModel(container) }
         }
     }
 }

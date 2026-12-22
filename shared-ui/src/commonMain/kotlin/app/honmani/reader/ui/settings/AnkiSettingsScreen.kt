@@ -1,6 +1,5 @@
 package app.honmani.reader.ui.settings
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,24 +33,28 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.honmani.reader.HonmaniApplication
 import app.honmani.reader.anki.AnkiCard
 import app.honmani.reader.anki.AnkiNoteTypeInfo
 import app.honmani.reader.anki.CardStyle
 import app.honmani.reader.data.words.Sentences
 import app.honmani.reader.diagnostics.logWarning
+import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
+import app.honmani.reader.sharedui.platform.LocalPlatformActions
+import app.honmani.reader.sharedui.platform.PlatformBackHandler
 import app.honmani.reader.sharedui.platform.rememberMessages
 import app.honmani.reader.sharedui.platform.textOf
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_cancel
 import app.honmani.reader.sharedui.resources.action_mark_known_from_anki
+import app.honmani.reader.sharedui.resources.anki_connect_connected
+import app.honmani.reader.sharedui.resources.anki_connect_test
+import app.honmani.reader.sharedui.resources.anki_connect_unreachable
 import app.honmani.reader.sharedui.resources.anki_deck
 import app.honmani.reader.sharedui.resources.anki_deck_details
 import app.honmani.reader.sharedui.resources.anki_deck_honmani
@@ -88,9 +91,8 @@ import org.jetbrains.compose.resources.stringResource
 /** Settings' Anki row: the switch and the deck; a tap opens [AnkiSettingsScreen]. */
 @Composable
 fun AnkiSettingsRow(onClick: () -> Unit) {
-    val context = LocalContext.current
     val messages = rememberMessages()
-    val settings = remember { (context.applicationContext as HonmaniApplication).container.ankiSettings }
+    val settings = LocalHonmaniContainer.current.ankiSettings
     val deck by settings.deck.collectAsStateWithLifecycle()
     val enabled = rememberAnkiEnabled()
     Column {
@@ -110,7 +112,7 @@ fun AnkiSettingsRow(onClick: () -> Unit) {
  */
 @Composable
 fun AnkiSettingsScreen(onBack: () -> Unit) {
-    BackHandler(onBack = onBack)
+    PlatformBackHandler(onBack = onBack)
     Scaffold(topBar = { HonmaniTopAppBar(title = stringResource(Res.string.settings_anki), onBack = onBack) }) { padding ->
         Column(
             modifier = Modifier
@@ -126,8 +128,7 @@ fun AnkiSettingsScreen(onBack: () -> Unit) {
 
 @Composable
 private fun AnkiSettingsContent() {
-    val context = LocalContext.current
-    val container = remember { (context.applicationContext as HonmaniApplication).container }
+    val container = LocalHonmaniContainer.current
     val settings = container.ankiSettings
     val deck by settings.deck.collectAsStateWithLifecycle()
     val audiobookSentences by settings.audiobookSentences.collectAsStateWithLifecycle()
@@ -171,6 +172,7 @@ private fun AnkiSettingsContent() {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
         )
+        if (LocalPlatformActions.current.supportsAnkiConnect) AnkiConnectTest()
         DeckPicker(
             deck = deck,
             onOpen = { show ->
@@ -220,12 +222,52 @@ private fun AnkiSettingsContent() {
             modifier = Modifier.clickable(role = Role.Button, onClick = knownFromAnki::start),
         )
         KnownFromAnkiDialogs(knownFromAnki)
-        SettingsSwitchRow(
-            SettingsEntry.ANKI_AUDIOBOOK_SENTENCES,
-            checked = audiobookSentences,
-            onCheckedChange = settings::setAudiobookSentences,
-        )
+        if (container.audiobooks != null) {
+            SettingsSwitchRow(
+                SettingsEntry.ANKI_AUDIOBOOK_SENTENCES,
+                checked = audiobookSentences,
+                onCheckedChange = settings::setAudiobookSentences,
+            )
+        }
     }
+}
+
+/** How Honmani reaches Anki on this computer, and a button that tries it. */
+@Composable
+private fun AnkiConnectTest() {
+    val ankiApi = LocalHonmaniContainer.current.ankiApi
+    val scope = rememberCoroutineScope()
+    var testing by remember { mutableStateOf(false) }
+    var connected by remember { mutableStateOf<Boolean?>(null) }
+    ListItem(
+        headlineContent = { Text(stringResource(SettingsEntry.ANKI_CONNECT.title)) },
+        supportingContent = {
+            Column {
+                Text(stringResource(SettingsEntry.ANKI_CONNECT.summary!!))
+                OutlinedButton(
+                    enabled = !testing,
+                    onClick = {
+                        testing = true
+                        connected = null
+                        scope.launch {
+                            try {
+                                connected = withContext(Dispatchers.IO) { ankiApi.packageName() != null }
+                            } finally {
+                                testing = false
+                            }
+                        }
+                    },
+                    modifier = Modifier.padding(top = 8.dp),
+                ) { Text(stringResource(Res.string.anki_connect_test)) }
+                connected?.let {
+                    Text(
+                        stringResource(if (it) Res.string.anki_connect_connected else Res.string.anki_connect_unreachable),
+                        color = if (it) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+        },
+    )
 }
 
 /**

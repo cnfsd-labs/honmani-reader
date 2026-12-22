@@ -46,6 +46,9 @@ class DesktopContainer(
     override val filesDir: File get() = dataDir
     override val noBackupDir: File = File(dataDir, "local").apply { mkdirs() }
     override val cacheDir: File = File(dataDir, "cache").apply { mkdirs() }
+
+    /** Set by the installed app's launcher; a run from the sources has none. */
+    override val appVersion: String = System.getProperty("jpackage.app-version") ?: "dev"
     val webView2Dir: File = File(dataDir, "WebView2").apply { mkdirs() }
 
     private val databaseInitialized = AtomicBoolean(false)

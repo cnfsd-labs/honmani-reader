@@ -9,13 +9,11 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.honmani.reader.HonmaniApplication
 import app.honmani.reader.data.settings.AccentRandom
+import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.settings_accent_random_daily
 import app.honmani.reader.sharedui.resources.settings_accent_random_launch
@@ -26,8 +24,7 @@ import org.jetbrains.compose.resources.stringResource
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RandomAccentSection() {
-    val context = LocalContext.current
-    val container = remember { (context.applicationContext as HonmaniApplication).container }
+    val container = LocalHonmaniContainer.current
     val mode by container.appearanceSettings.randomAccent.collectAsStateWithLifecycle()
     SettingsTextRow(SettingsEntry.RANDOM_ACCENT)
     Column(modifier = Modifier.padding(horizontal = 16.dp)) {

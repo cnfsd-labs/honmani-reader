@@ -1,6 +1,5 @@
 package app.honmani.reader.ui
 
-import android.media.MediaPlayer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,12 +22,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.anki.CardVoice
 import app.honmani.reader.anki.VoiceException
 import app.honmani.reader.anki.VoiceProblem
+import app.honmani.reader.anki.WordAudioPlayer
+import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.platform.textOf
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_listen
@@ -37,7 +37,9 @@ import app.honmani.reader.sharedui.resources.voice_sample_failed
 import app.honmani.reader.ui.anki.label
 import java.io.File
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
@@ -50,15 +52,15 @@ import org.jetbrains.compose.resources.stringResource
  */
 class VoiceSamplePlayer(
     private val cacheDir: File,
+    private val audio: WordAudioPlayer,
     private val readMessage: (StringResource, StringResource) -> String,
-    private val scope: kotlinx.coroutines.CoroutineScope,
+    private val scope: CoroutineScope,
 ) {
     var playing by mutableStateOf(false)
         private set
     var error by mutableStateOf<String?>(null)
         private set
 
-    private var player: MediaPlayer? = null
     private var job: Job? = null
 
     /** Speaks [text] at [rate]; ignored while a sample is already on its way. */
@@ -68,24 +70,22 @@ class VoiceSamplePlayer(
         error = null
         job = scope.launch {
             try {
-                val file = File(cacheDir, "voice-sample.${voice.extension}")
+                // A new name each time: Windows keeps the file it played last locked.
+                cacheDir.listFiles { old -> old.name.startsWith(FILE_NAME) }?.forEach { it.delete() }
+                val file = File(cacheDir, "$FILE_NAME-${System.nanoTime()}.${voice.extension}")
                 voice.speak(text, file, rate)
-                release()
-                player = MediaPlayer().apply {
-                    setDataSource(file.path)
-                    setOnCompletionListener { playing = false }
-                    setOnErrorListener { _, _, _ -> fail(VoiceProblem.FAILED); true }
-                    prepare()
-                    start()
+                val problem = audio.playFile(file, "voice sample")
+                if (problem != null) {
+                    fail(problem)
+                } else {
+                    audio.playingFlow.first { !it }
+                    playing = false
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: VoiceException) {
                 fail(e.problem)
             } catch (e: java.io.IOException) {
-                fail(VoiceProblem.FAILED)
-            } catch (e: IllegalStateException) {
-                // The phone's media player refused the file.
                 fail(VoiceProblem.FAILED)
             }
         }
@@ -96,15 +96,10 @@ class VoiceSamplePlayer(
         playing = false
     }
 
-    private fun release() {
-        player?.release()
-        player = null
-    }
-
     /** Stops the sound and any request still running. */
     fun stop() {
         job?.cancel()
-        release()
+        if (playing) audio.stop()
         playing = false
     }
 
@@ -113,16 +108,21 @@ class VoiceSamplePlayer(
         stop()
         error = null
     }
+
+    private companion object {
+        const val FILE_NAME = "voice-sample"
+    }
 }
 
 /** A [VoiceSamplePlayer] that stops when the screen or dialog leaves the composition. */
 @Composable
 fun rememberVoiceSamplePlayer(): VoiceSamplePlayer {
-    val context = LocalContext.current
+    val container = LocalHonmaniContainer.current
     val scope = rememberCoroutineScope()
     val player = remember {
         VoiceSamplePlayer(
-            cacheDir = context.cacheDir,
+            cacheDir = container.cacheDir,
+            audio = container.wordAudio,
             readMessage = { template, problem -> textOf(template, textOf(problem)) },
             scope = scope,
         )

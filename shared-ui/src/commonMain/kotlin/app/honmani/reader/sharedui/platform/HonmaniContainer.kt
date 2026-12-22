@@ -91,6 +91,7 @@ import app.honmani.reader.data.settings.RefoldExportSettings
 import app.honmani.reader.data.settings.ReviewSettings
 import app.honmani.reader.data.settings.ReviewSwipeHint
 import app.honmani.reader.data.settings.SearchHistory
+import app.honmani.reader.data.settings.WidgetSettings
 import app.honmani.reader.data.stats.FinishedBookDao
 import app.honmani.reader.data.stats.MilestoneStore
 import app.honmani.reader.data.stats.ReadingDao
@@ -181,7 +182,12 @@ abstract class HonmaniContainer {
 
     /** Files that stay on this device and can be made or downloaded again. */
     protected abstract val noBackupDir: File
-    protected abstract val cacheDir: File
+
+    /** Files that may go at any time. */
+    abstract val cacheDir: File
+
+    /** Honmani's version, as Settings → About shows it. */
+    abstract val appVersion: String
 
     /** The reader's choices; the only file Android's cloud backup keeps. */
     abstract val settingsStore: KeyValueStore
@@ -327,6 +333,9 @@ abstract class HonmaniContainer {
     val onboardingSettings: OnboardingSettings by lazy { OnboardingSettings(deviceStore) }
     val readerMenuHint: ReaderMenuHint by lazy { ReaderMenuHint(deviceStore) }
     val edgeTapsHint: EdgeTapsHint by lazy { EdgeTapsHint(deviceStore) }
+
+    /** The home-screen widget's, where there is one. */
+    val widgetSettings: WidgetSettings by lazy { WidgetSettings(deviceStore) }
     val reviewSwipeHint: ReviewSwipeHint by lazy { ReviewSwipeHint(deviceStore) }
     val searchHistory: SearchHistory by lazy { SearchHistory(deviceStore) }
     val libraryFolderView: LibraryFolderView by lazy { LibraryFolderView(deviceStore) }

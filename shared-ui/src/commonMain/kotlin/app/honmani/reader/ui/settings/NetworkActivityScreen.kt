@@ -1,8 +1,5 @@
 package app.honmani.reader.ui.settings
 
-import android.text.format.DateUtils
-import android.text.format.Formatter
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -16,13 +13,15 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.honmani.reader.diagnostics.NetworkEntry
 import app.honmani.reader.diagnostics.NetworkLog
 import app.honmani.reader.diagnostics.NetworkOutcome
 import app.honmani.reader.diagnostics.NetworkPurpose
+import app.honmani.reader.sharedui.platform.PlatformBackHandler
+import app.honmani.reader.sharedui.platform.dateTimeText
+import app.honmani.reader.sharedui.platform.fileSizeText
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.network_activity_clear
 import app.honmani.reader.sharedui.resources.network_activity_details
@@ -96,8 +95,7 @@ private fun NetworkEntry.readableResult(): String {
  */
 @Composable
 fun NetworkActivityScreen(onBack: () -> Unit, log: NetworkLog = NetworkLog.shared) {
-    BackHandler(onBack = onBack)
-    val context = LocalContext.current
+    PlatformBackHandler(onBack = onBack)
     val entries by log.flow.collectAsStateWithLifecycle()
     Scaffold(
         topBar = {
@@ -135,16 +133,12 @@ fun NetworkActivityScreen(onBack: () -> Unit, log: NetworkLog = NetworkLog.share
                 ListItem(
                     overlineContent = {
                         Text(
-                            DateUtils.formatDateTime(
-                                context,
-                                entry.time,
-                                DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_ALL,
-                            ),
+                            dateTimeText(entry.time)
                         )
                     },
                     headlineContent = { Text(stringResource(entry.purpose.title())) },
                     supportingContent = {
-                        val size = entry.bytes?.let { "  ·  " + Formatter.formatShortFileSize(context, it) }.orEmpty()
+                        val size = entry.bytes?.let { "  ·  " + fileSizeText(it) }.orEmpty()
                         Text(entry.host + "  ·  " + entry.readableResult() + size)
                     },
                 )

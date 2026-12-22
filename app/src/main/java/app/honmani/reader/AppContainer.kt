@@ -33,7 +33,6 @@ import app.honmani.reader.data.net.NetworkWatch
 import app.honmani.reader.data.ocr.PdfOcrScheduler
 import app.honmani.reader.data.ocr.WorkManagerPdfOcrScheduler
 import app.honmani.reader.data.opds.KeystoreCredentialCipher
-import app.honmani.reader.data.settings.WidgetSettings
 import app.honmani.reader.data.sync.EpubPositions
 import app.honmani.reader.data.sync.ProgressSync
 import app.honmani.reader.diagnostics.ReaderDiagnostics
@@ -78,6 +77,10 @@ class AppContainer(context: Context) : HonmaniContainer() {
     override val filesDir: File get() = appContext.filesDir
     override val noBackupDir: File get() = appContext.noBackupFilesDir
     override val cacheDir: File get() = appContext.cacheDir
+
+    override val appVersion: String by lazy {
+        runCatching { appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName }.getOrNull().orEmpty()
+    }
 
     // The settings file is the only one cloud backup keeps (`res/xml/data_extraction_rules.xml`).
     override val settingsStore: KeyValueStore by lazy { store(SETTINGS) }
@@ -146,8 +149,6 @@ class AppContainer(context: Context) : HonmaniContainer() {
 
     /** The reader's voice as the media notification shows it (PlaybackService). */
     val playback = PlaybackHub()
-
-    val widgetSettings: WidgetSettings by lazy { WidgetSettings(deviceStore) }
 
     override val ankiApi: AnkiApi by lazy { AnkiDroid(appContext) }
 

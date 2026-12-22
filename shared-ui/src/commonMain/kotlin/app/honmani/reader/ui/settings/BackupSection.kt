@@ -1,7 +1,5 @@
 package app.honmani.reader.ui.settings
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -30,17 +28,21 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import app.honmani.reader.HonmaniApplication
 import app.honmani.reader.data.backup.BackupCodec
 import app.honmani.reader.data.backup.FolderBackupState
 import app.honmani.reader.data.backup.RestoreSummary
 import app.honmani.reader.data.backup.SyncFolderState
+import app.honmani.reader.sharedui.platform.FileKind
+import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
+import app.honmani.reader.sharedui.platform.LocalPlatformActions
+import app.honmani.reader.sharedui.platform.rememberFilePicker
+import app.honmani.reader.sharedui.platform.rememberFolderPicker
 import app.honmani.reader.sharedui.platform.rememberMessages
+import app.honmani.reader.sharedui.platform.rememberSavePicker
 import app.honmani.reader.sharedui.platform.textOf
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_cancel
@@ -121,29 +123,32 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
+/** Some file managers don't know zip's type, or call it something else. */
+private val BACKUP_FILES = FileKind(
+    listOf(BackupCodec.MIME_TYPE, "application/x-zip-compressed", "application/octet-stream"),
+    listOf("zip"),
+)
+
 /**
  * Settings → Back up and restore: settings, progress, statistics and saved words in one file the
  * reader keeps where they like (no network), for a new phone or after installing Honmani again.
  */
 @Composable
-fun BackupSection(viewModel: BackupViewModel = viewModel(factory = BackupViewModel.Factory)) {
+fun BackupSection(viewModel: BackupViewModel = viewModel(factory = BackupViewModel.factory(LocalHonmaniContainer.current))) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val tooLarge by viewModel.tooLarge.collectAsStateWithLifecycle()
     val folderState by viewModel.folderState.collectAsStateWithLifecycle()
     var choosing by rememberSaveable { mutableStateOf(false) }
-    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(BackupCodec.MIME_TYPE)) { uri ->
-        uri?.let(viewModel::export)
-    }
-    val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri?.let(viewModel::restore)
-    }
+    val save = rememberSavePicker(BackupCodec.MIME_TYPE, viewModel::export)
+    val open = rememberFilePicker(BACKUP_FILES) { viewModel.restore(it.handle) }
 
     ListItem(
         headlineContent = { Text(stringResource(Res.string.backup_title)) },
         supportingContent = {
             Column {
                 Text(stringResource(Res.string.backup_details))
-                if (tooLarge) {
+                // Android's own cloud backup has the limit.
+                if (tooLarge && !LocalPlatformActions.current.isDesktop) {
                     Text(stringResource(Res.string.backup_too_large))
                     if (folderState is FolderBackupState.On) Text(stringResource(Res.string.backup_too_large_folder))
                 }
@@ -163,7 +168,7 @@ fun BackupSection(viewModel: BackupViewModel = viewModel(factory = BackupViewMod
             confirmButton = {
                 TextButton(onClick = {
                     choosing = false
-                    save.launch(viewModel.fileName())
+                    save(viewModel.fileName())
                 }) { Text(stringResource(Res.string.backup_save)) }
             },
             dismissButton = {
@@ -171,8 +176,7 @@ fun BackupSection(viewModel: BackupViewModel = viewModel(factory = BackupViewMod
                     TextButton(onClick = { choosing = false }) { Text(stringResource(Res.string.action_cancel)) }
                     TextButton(onClick = {
                         choosing = false
-                        // Some file managers don't know zip's type, or call it something else.
-                        open.launch(arrayOf(BackupCodec.MIME_TYPE, "application/x-zip-compressed", "application/octet-stream"))
+                        open()
                     }) { Text(stringResource(Res.string.backup_restore)) }
                 }
             },
@@ -198,21 +202,18 @@ fun BackupSection(viewModel: BackupViewModel = viewModel(factory = BackupViewMod
 /** Settings → Back up and restore → Back up to a folder: a copy of the automatic backup in a folder the reader picks. */
 @Composable
 private fun FolderBackupRow() {
-    val context = LocalContext.current
     val messages = rememberMessages()
-    val container = remember { (context.applicationContext as HonmaniApplication).container }
+    val container = LocalHonmaniContainer.current
     val folderBackup = container.folderBackup
     val state by folderBackup.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var backingUp by remember { mutableStateOf(false) }
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+    val pick = rememberFolderPicker { folder ->
         // Right away, so the folder has a copy before the next automatic backup is due.
-        if (uri != null) {
-            if (folderBackup.choose(uri.toString())) {
-                container.saveAutoBackup(force = true)
-            } else {
-                container.showMessage(textOf(Res.string.settings_watched_failed))
-            }
+        if (folderBackup.choose(folder.handle)) {
+            container.saveAutoBackup(force = true)
+        } else {
+            container.showMessage(textOf(Res.string.settings_watched_failed))
         }
     }
     val on = state != FolderBackupState.Off
@@ -244,7 +245,7 @@ private fun FolderBackupRow() {
         },
         modifier = Modifier.toggleable(value = on, role = Role.Switch) { _ ->
             // Off, or no longer reachable: pick the folder (again); otherwise switch off.
-            if (state is FolderBackupState.On) folderBackup.disable() else pick.launch(null)
+            if (state is FolderBackupState.On) folderBackup.disable() else pick()
         },
     )
     if (state is FolderBackupState.On) {
@@ -274,19 +275,16 @@ private fun FolderBackupRow() {
  */
 @Composable
 private fun SyncFolderRow() {
-    val context = LocalContext.current
-    val container = remember { (context.applicationContext as HonmaniApplication).container }
+    val container = LocalHonmaniContainer.current
     val syncFolder = container.syncFolder
     val scope = rememberCoroutineScope()
     val state by syncFolder.state.collectAsStateWithLifecycle()
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+    val pick = rememberFolderPicker { folder ->
         // Right away, so the folder has the file before the app next goes to the background.
-        if (uri != null) {
-            if (syncFolder.choose(uri.toString())) {
-                container.syncWithFolder()
-            } else {
-                container.showMessage(textOf(Res.string.settings_watched_failed))
-            }
+        if (syncFolder.choose(folder.handle)) {
+            container.syncWithFolder()
+        } else {
+            container.showMessage(textOf(Res.string.settings_watched_failed))
         }
     }
     val on = state != SyncFolderState.Off
@@ -342,7 +340,7 @@ private fun SyncFolderRow() {
         },
         modifier = Modifier.toggleable(value = on, role = Role.Switch) { _ ->
             // Off, or no longer reachable: pick the folder (again); otherwise switch off.
-            if (state is SyncFolderState.On) syncFolder.disable() else pick.launch(null)
+            if (state is SyncFolderState.On) syncFolder.disable() else pick()
         },
     )
 }
@@ -415,9 +413,8 @@ fun BackupStateDialog(
  * once, on the first start of a new install; the progress and result show as for a restore from a file.
  */
 @Composable
-fun AutoBackupOffer(viewModel: BackupViewModel = viewModel(factory = BackupViewModel.Factory)) {
-    val context = LocalContext.current
-    val autoBackup = remember { (context.applicationContext as HonmaniApplication).container.autoBackup }
+fun AutoBackupOffer(viewModel: BackupViewModel = viewModel(factory = BackupViewModel.factory(LocalHonmaniContainer.current))) {
+    val autoBackup = LocalHonmaniContainer.current.autoBackup
     val offer by autoBackup.offer.collectAsStateWithLifecycle()
     val state by viewModel.state.collectAsStateWithLifecycle()
     // Its own restore's progress and result only: Settings shows those of its own.
@@ -534,13 +531,10 @@ private fun RestoredText(summary: RestoreSummary) {
  */
 @Composable
 private fun ExportLibraryRow() {
-    val context = LocalContext.current
-    val exporter = remember { (context.applicationContext as HonmaniApplication).container.libraryExporter }
+    val exporter = LocalHonmaniContainer.current.libraryExporter
     val progress by exporter.progress.collectAsStateWithLifecycle()
     val result by exporter.lastResult.collectAsStateWithLifecycle()
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri != null) exporter.start(uri.toString())
-    }
+    val pick = rememberFolderPicker { exporter.start(it.handle) }
     val running = progress
     ListItem(
         headlineContent = { Text(stringResource(Res.string.library_export)) },
@@ -559,6 +553,6 @@ private fun ExportLibraryRow() {
                 }
             }
         },
-        modifier = Modifier.clickable(enabled = running == null) { pick.launch(null) },
+        modifier = Modifier.clickable(enabled = running == null) { pick() },
     )
 }

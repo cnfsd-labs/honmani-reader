@@ -1,7 +1,5 @@
 package app.honmani.reader.ui.settings
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -13,11 +11,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import app.honmani.reader.HonmaniApplication
-import app.honmani.reader.data.library.DEVICE_STORAGE_URI
 import app.honmani.reader.data.library.WatchedFolder
+import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
+import app.honmani.reader.sharedui.platform.rememberFolderPicker
 import app.honmani.reader.sharedui.platform.rememberMessages
 import app.honmani.reader.sharedui.platform.textOf
 import app.honmani.reader.sharedui.resources.Res
@@ -38,9 +35,8 @@ import org.jetbrains.compose.resources.stringResource
  */
 @Composable
 fun WatchedFolderSection() {
-    val context = LocalContext.current
     val messages = rememberMessages()
-    val watched = remember { (context.applicationContext as HonmaniApplication).container.watchedFolder }
+    val watched = LocalHonmaniContainer.current.watchedFolder
     var state by remember { mutableStateOf(watched.state()) }
     // A scan (the library opened meanwhile) or a permission taken back elsewhere changes it too.
     DisposableEffect(watched) {
@@ -51,13 +47,11 @@ fun WatchedFolderSection() {
         state = watched.state()
         onPauseOrDispose {}
     }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri != null) {
-            if (!watched.choose(uri.toString())) {
-                messages.show(textOf(Res.string.settings_watched_failed))
-            }
-            state = watched.state()
+    val picker = rememberFolderPicker { folder ->
+        if (!watched.choose(folder.handle)) {
+            messages.show(textOf(Res.string.settings_watched_failed))
         }
+        state = watched.state()
     }
     val watching = state != WatchedFolder.State.None
     ListItem(
@@ -73,7 +67,7 @@ fun WatchedFolderSection() {
                 )
             }
         },
-        modifier = Modifier.clickable { picker.launch(DEVICE_STORAGE_URI) },
+        modifier = Modifier.clickable { picker() },
     )
     if (watching) {
         ListItem(

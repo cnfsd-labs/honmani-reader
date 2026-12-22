@@ -1,6 +1,5 @@
 package app.honmani.reader.ui.settings
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,7 +41,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
@@ -52,12 +50,13 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.honmani.reader.HonmaniApplication
 import app.honmani.reader.anki.CardAudio
 import app.honmani.reader.anki.CloudVoiceInfo
 import app.honmani.reader.anki.GoogleCloudVoice
 import app.honmani.reader.anki.SentenceSpeed
 import app.honmani.reader.readaloud.generate.GeneratedAudiobook
+import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
+import app.honmani.reader.sharedui.platform.PlatformBackHandler
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_cancel
 import app.honmani.reader.sharedui.resources.action_save
@@ -103,8 +102,7 @@ import org.jetbrains.compose.resources.stringResource
 /** Settings' Voice row: where spoken audio comes from; a tap opens [VoiceSettingsScreen]. */
 @Composable
 fun VoiceSettingsRow(onClick: () -> Unit) {
-    val context = LocalContext.current
-    val settings = remember { (context.applicationContext as HonmaniApplication).container.ankiSettings }
+    val settings = LocalHonmaniContainer.current.ankiSettings
     val audio by settings.audio.collectAsStateWithLifecycle()
     ListItem(
         headlineContent = { Text(stringResource(Res.string.settings_voice)) },
@@ -120,7 +118,7 @@ fun VoiceSettingsRow(onClick: () -> Unit) {
  */
 @Composable
 fun VoiceSettingsScreen(onBack: () -> Unit) {
-    BackHandler(onBack = onBack)
+    PlatformBackHandler(onBack = onBack)
     Scaffold(topBar = { HonmaniTopAppBar(title = stringResource(Res.string.settings_voice), onBack = onBack) }) { padding ->
         Column(
             modifier = Modifier
@@ -139,8 +137,7 @@ fun VoiceSettingsScreen(onBack: () -> Unit) {
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
 private fun VoiceSettingsContent() {
-    val context = LocalContext.current
-    val container = remember { (context.applicationContext as HonmaniApplication).container }
+    val container = LocalHonmaniContainer.current
     val settings = container.ankiSettings
     val audio by settings.audio.collectAsStateWithLifecycle()
     val hasKey by settings.hasGoogleKey.collectAsStateWithLifecycle()

@@ -1,6 +1,5 @@
 package app.honmani.reader.ui.settings
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -45,14 +44,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -68,6 +65,9 @@ import app.honmani.reader.data.settings.ReaderFont
 import app.honmani.reader.data.settings.ReaderSettings
 import app.honmani.reader.data.settings.ReaderTheme
 import app.honmani.reader.data.words.WordMarksMode
+import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
+import app.honmani.reader.sharedui.platform.LocalPlatformActions
+import app.honmani.reader.sharedui.platform.PlatformBackHandler
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_delete
 import app.honmani.reader.sharedui.resources.action_download
@@ -145,9 +145,11 @@ import app.honmani.reader.ui.HonmaniTopAppBar
 import app.honmani.reader.ui.onboarding.messageRes
 import app.honmani.reader.ui.theme.Haptic
 import app.honmani.reader.ui.theme.MotionSpinner
+import app.honmani.reader.ui.theme.fontOfFile
 import app.honmani.reader.ui.theme.ja
 import app.honmani.reader.ui.theme.rememberHaptics
 import java.io.File
+import java.util.Locale
 import kotlin.math.roundToInt
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -163,7 +165,7 @@ private const val TTU_SETTINGS_PATH = "/settings"
 @Composable
 fun ReaderSettingsScreen(
     onClose: () -> Unit,
-    viewModel: ReaderSettingsViewModel = viewModel(factory = ReaderSettingsViewModel.Factory),
+    viewModel: ReaderSettingsViewModel = viewModel(factory = ReaderSettingsViewModel.factory(LocalHonmaniContainer.current)),
 ) {
     LaunchedEffect(viewModel) { viewModel.load() }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -184,7 +186,7 @@ fun ReaderSettingsScreen(
         viewModel.close()
         onClose()
     }
-    BackHandler(onBack = close)
+    PlatformBackHandler(onBack = close)
     Scaffold(
         topBar = { HonmaniTopAppBar(title = stringResource(Res.string.reader_settings_title), onBack = close) },
         snackbarHost = { SnackbarHost(snackbar) },
@@ -224,6 +226,7 @@ private fun ReaderSettingsContent(
     onChange: (ReaderSettings) -> Unit,
     onOpenAll: () -> Unit,
 ) {
+    val isDesktop = LocalPlatformActions.current.isDesktop
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -262,7 +265,7 @@ private fun ReaderSettingsContent(
         }
         val lineSpacingTitle = stringResource(
             Res.string.reader_settings_line_spacing,
-            String.format(LocalConfiguration.current.locales[0], "%.1f", settings.lineHeight),
+            String.format(Locale.getDefault(), "%.1f", settings.lineHeight),
         )
         Section(lineSpacingTitle) {
             Slider(
@@ -345,12 +348,15 @@ private fun ReaderSettingsContent(
         SwitchRow(Res.string.reader_settings_progress_bar, Res.string.reader_settings_progress_bar_details, settings.progressBar) {
             onChange(settings.copy(progressBar = it))
         }
-        SwitchRow(Res.string.reader_settings_keep_screen_on, null, settings.keepScreenOn) { onChange(settings.copy(keepScreenOn = it)) }
-        SwitchRow(Res.string.reader_settings_volume_keys, Res.string.reader_settings_volume_keys_details, settings.volumeKeys) {
-            onChange(settings.copy(volumeKeys = it))
-        }
-        SwitchRow(Res.string.reader_settings_immersive, Res.string.reader_settings_immersive_details, settings.immersive) {
-            onChange(settings.copy(immersive = it))
+        // A computer has no volume keys to spare, no bars to hide, and looks after its screen itself.
+        if (!isDesktop) {
+            SwitchRow(Res.string.reader_settings_keep_screen_on, null, settings.keepScreenOn) { onChange(settings.copy(keepScreenOn = it)) }
+            SwitchRow(Res.string.reader_settings_volume_keys, Res.string.reader_settings_volume_keys_details, settings.volumeKeys) {
+                onChange(settings.copy(volumeKeys = it))
+            }
+            SwitchRow(Res.string.reader_settings_immersive, Res.string.reader_settings_immersive_details, settings.immersive) {
+                onChange(settings.copy(immersive = it))
+            }
         }
         SwitchRow(Res.string.reader_settings_eink, Res.string.reader_settings_eink_details, settings.eInk) {
             onChange(settings.copy(eInk = it))
@@ -379,11 +385,14 @@ private fun ReaderSettingsContent(
             onChange(settings.copy(selectionLookup = it))
         }
         HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-        ListItem(
-            headlineContent = { Text(stringResource(Res.string.reader_settings_all)) },
-            supportingContent = { Text(stringResource(Res.string.reader_settings_all_details)) },
-            modifier = Modifier.clickable(onClick = onOpenAll),
-        )
+        // ttu's own page has no way back in a window that shows the reader only for a book.
+        if (!isDesktop) {
+            ListItem(
+                headlineContent = { Text(stringResource(Res.string.reader_settings_all)) },
+                supportingContent = { Text(stringResource(Res.string.reader_settings_all_details)) },
+                modifier = Modifier.clickable(onClick = onOpenAll),
+            )
+        }
         Text(
             stringResource(Res.string.reader_settings_applied),
             style = MaterialTheme.typography.bodySmall,
@@ -442,7 +451,7 @@ private val fileFamilies = mutableMapOf<String, FontFamily>()
 
 private fun fileFamily(file: File): FontFamily {
     fileFamilies[file.path]?.let { return it }
-    val loaded = runCatching { FontFamily(Font(file)) }.getOrNull() ?: return FontFamily.Serif
+    val loaded = runCatching { FontFamily(fontOfFile(file)) }.getOrNull() ?: return FontFamily.Serif
     fileFamilies[file.path] = loaded
     return loaded
 }

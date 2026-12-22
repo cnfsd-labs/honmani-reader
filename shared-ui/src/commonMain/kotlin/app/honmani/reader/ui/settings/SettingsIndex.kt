@@ -6,6 +6,8 @@ import app.honmani.reader.sharedui.resources.action_mark_known_from_anki
 import app.honmani.reader.sharedui.resources.action_share_diagnostics
 import app.honmani.reader.sharedui.resources.anki_audiobook_sentences
 import app.honmani.reader.sharedui.resources.anki_audiobook_sentences_details
+import app.honmani.reader.sharedui.resources.anki_connect_details
+import app.honmani.reader.sharedui.resources.anki_connect_title
 import app.honmani.reader.sharedui.resources.anki_deck
 import app.honmani.reader.sharedui.resources.anki_deck_details
 import app.honmani.reader.sharedui.resources.anki_known_summary
@@ -253,8 +255,13 @@ enum class SettingsRow(val page: SettingsPage) {
     ABOUT(SettingsPage.HELP),
     ;
 
-    /** Book-server settings show only once a server is added. */
-    fun isShown(hasCatalogs: Boolean): Boolean = hasCatalogs || (this != AUTO_IMPORT && this != MOBILE_DATA)
+    /** Book-server settings show only once a server is added; a computer lacks what the phone's ones are about. */
+    fun isShown(hasCatalogs: Boolean, isDesktop: Boolean): Boolean = when (this) {
+        AUTO_IMPORT -> hasCatalogs
+        MOBILE_DATA -> hasCatalogs && !isDesktop
+        KEEP_PLAYING, WIDGET, DIAGNOSTICS -> !isDesktop
+        else -> true
+    }
 }
 
 /**
@@ -440,6 +447,7 @@ enum class SettingsEntry(
         SettingsPage.FLASHCARDS, Res.string.settings_anki_cards, Res.string.settings_anki_cards_details,
         SettingsRow.ANKI, Res.string.search_words_anki_cards,
     ),
+    ANKI_CONNECT(SettingsPage.ANKI, Res.string.anki_connect_title, Res.string.anki_connect_details),
     ANKI_DECK(SettingsPage.ANKI, Res.string.anki_deck, Res.string.anki_deck_details, keywords = Res.string.search_words_deck),
     ANKI_CARD_TYPE(SettingsPage.ANKI, Res.string.card_style, Res.string.card_style_summary),
     ANKI_CUSTOM_NOTE_TYPE(SettingsPage.ANKI, Res.string.custom_note_type),
@@ -541,6 +549,10 @@ enum class SettingsEntry(
     ABOUT(SettingsPage.ABOUT, Res.string.about_title, row = SettingsRow.ABOUT, keywords = Res.string.search_words_about),
     ;
 
-    /** Whether the setting is on screen: the book-server ones only once a server is added. */
-    fun isShown(hasCatalogs: Boolean): Boolean = row?.isShown(hasCatalogs) ?: true
+    /** Whether the setting is on screen: the book-server ones only once a server is added, and what the platform has. */
+    fun isShown(hasCatalogs: Boolean, isDesktop: Boolean): Boolean = when (this) {
+        READER_KEEP_SCREEN_ON, READER_VOLUME_KEYS, READER_IMMERSIVE, READER_ALL, ANKI_AUDIOBOOK_SENTENCES -> !isDesktop
+        ANKI_CONNECT -> isDesktop
+        else -> row?.isShown(hasCatalogs, isDesktop) ?: true
+    }
 }

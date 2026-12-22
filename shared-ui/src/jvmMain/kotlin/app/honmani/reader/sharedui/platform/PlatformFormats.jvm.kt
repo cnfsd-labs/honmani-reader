@@ -1,7 +1,9 @@
 package app.honmani.reader.sharedui.platform
 
+import androidx.compose.runtime.Composable
 import java.text.NumberFormat
 import java.time.Instant
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -33,3 +35,6 @@ actual fun fileSizeText(bytes: Long): String {
     val (value, unit) = scaledSize(bytes)
     return NumberFormat.getInstance().apply { maximumFractionDigits = sizeDecimals(value, unit) }.format(value) + " " + unit
 }
+
+@Composable
+actual fun hourText(hour: Int): String = LocalTime.of(hour, 0).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))

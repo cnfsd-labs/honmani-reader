@@ -1,8 +1,8 @@
 package app.honmani.reader.ui.settings
 
-import android.text.format.DateUtils
 import androidx.compose.runtime.Composable
 import app.honmani.reader.data.sync.SyncFailure
+import app.honmani.reader.sharedui.platform.relativeTimeText
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.sync_fail_hotspot
 import app.honmani.reader.sharedui.resources.sync_fail_network
@@ -29,8 +29,8 @@ fun syncFailureReason(failure: SyncFailure): String = when (failure.reason) {
 /** "2 minutes ago" (Android says "0 minutes ago" for the first minute). */
 @Composable
 fun syncAgo(at: Long, now: Long = System.currentTimeMillis()): String =
-    if (now - at < DateUtils.MINUTE_IN_MILLIS) {
+    if (now - at < 60_000) {
         stringResource(Res.string.words_just_now)
     } else {
-        DateUtils.getRelativeTimeSpanString(at, now, DateUtils.MINUTE_IN_MILLIS).toString()
+        relativeTimeText(at, now)
     }

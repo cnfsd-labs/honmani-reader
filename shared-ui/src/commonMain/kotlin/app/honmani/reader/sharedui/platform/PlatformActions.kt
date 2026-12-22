@@ -86,5 +86,8 @@ interface PlatformActions {
     /** The home-screen widget shows what changed; nothing without one. */
     fun refreshWidget() = Unit
 
+    /** "Refresh the widget every hour" was switched on or off. */
+    fun widgetRefreshChanged() = Unit
+
     fun requestNotificationPermission(onResult: (Boolean) -> Unit)
 }

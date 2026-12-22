@@ -81,12 +81,10 @@ import app.honmani.reader.sharedui.platform.ReaderSlot
 import app.honmani.reader.sharedui.reader.LookupRequest
 import app.honmani.reader.sharedui.reader.SharedLookupPanel
 import app.honmani.reader.sharedui.reader.SharedLookupPanelForManga
-import app.honmani.reader.sharedui.reader.SharedReaderSettingsSheet
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_back
 import app.honmani.reader.sharedui.resources.ic_tune
 import app.honmani.reader.sharedui.resources.reader_jump_back
-import app.honmani.reader.sharedui.settings.SharedSettingsScreen
 import app.honmani.reader.ui.HomeNavigationBar
 import app.honmani.reader.ui.HomeNavigationRail
 import app.honmani.reader.ui.HomeTab
@@ -111,6 +109,8 @@ import app.honmani.reader.ui.reader.parseAiSentenceContext
 import app.honmani.reader.ui.review.ReadNext
 import app.honmani.reader.ui.review.ReviewScopeChoice
 import app.honmani.reader.ui.review.ReviewScreen
+import app.honmani.reader.ui.settings.ReaderSettingsScreen
+import app.honmani.reader.ui.settings.SettingsScreen
 import app.honmani.reader.ui.theme.HonmaniTheme
 import app.honmani.reader.ui.theme.MotionSpinner
 import app.honmani.reader.ui.theme.ja
@@ -242,6 +242,7 @@ private fun SharedHonmaniShell(
     // The words due and the books, for the Words tab and its badge.
     var wordsTaps by remember { mutableIntStateOf(0) }
     var progressTaps by remember { mutableIntStateOf(0) }
+    var settingsTaps by remember { mutableIntStateOf(0) }
     val books by remember(container) { container.bookDao.observeAll() }.collectAsState(null)
     val library: LibraryViewModel = viewModel(factory = LibraryViewModel.factory(container))
     val libraryState by library.uiState.collectAsStateWithLifecycle()
@@ -642,7 +643,7 @@ private fun SharedHonmaniShell(
             Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 when {
                     readerSettingsOpen -> {
-                        SharedReaderSettingsSheet(onClose = { readerSettingsOpen = false })
+                        ReaderSettingsScreen(onClose = { readerSettingsOpen = false })
                     }
 
                     inBookSearchOpen && openEpub != null -> {
@@ -704,6 +705,7 @@ private fun SharedHonmaniShell(
                             if (tab == selectedTab && tab == HomeTab.LIBRARY) libraryTaps++
                             if (tab == selectedTab && tab == HomeTab.WORDS) wordsTaps++
                             if (tab == selectedTab && tab == HomeTab.PROGRESS) progressTaps++
+                            if (tab == selectedTab && tab == HomeTab.SETTINGS) settingsTaps++
                             selectedTab = tab
                             dictionariesShown = false
                             ankiSettingsShown = false
@@ -748,12 +750,18 @@ private fun SharedHonmaniShell(
                                         onOpenBook = { id -> openBookById(id) },
                                         onOpenLibrary = { selectedTab = HomeTab.LIBRARY },
                                     )
-                                    HomeTab.SETTINGS -> SharedSettingsScreen(
-                                        dictionariesShown = dictionariesShown,
-                                        onDictionariesShown = { dictionariesShown = it },
-                                        ankiShown = ankiSettingsShown,
-                                        onAnkiShown = { ankiSettingsShown = it },
+                                    HomeTab.SETTINGS -> SettingsScreen(
+                                        bottomBar = {},
+                                        resetToMain = settingsTaps,
+                                        showingDictionaries = dictionariesShown,
+                                        onShowDictionaries = { dictionariesShown = it },
+                                        showingAnkiSettings = ankiSettingsShown,
+                                        onShowAnkiSettings = { ankiSettingsShown = it },
                                         onOpenReaderSettings = { readerSettingsOpen = true },
+                                        onOpenSample = {
+                                            selectedTab = HomeTab.LIBRARY
+                                            library.addSample(it)
+                                        },
                                     )
                                 }
                             }

@@ -49,12 +49,26 @@ class SettingsIndexTest {
     @Test
     fun theBookServerBlocksShowOnlyOnceAServerIsAdded() {
         for (row in listOf(SettingsRow.AUTO_IMPORT, SettingsRow.MOBILE_DATA)) {
-            assertFalse(row.isShown(hasCatalogs = false))
-            assertTrue(row.isShown(hasCatalogs = true))
+            assertFalse(row.isShown(hasCatalogs = false, isDesktop = false))
+            assertTrue(row.isShown(hasCatalogs = true, isDesktop = false))
         }
-        assertTrue(SettingsRow.BACKUP.isShown(hasCatalogs = false))
-        assertFalse(SettingsEntry.MOBILE_DATA.isShown(hasCatalogs = false))
-        assertTrue(SettingsEntry.ANKI_DECK.isShown(hasCatalogs = false))
+        assertTrue(SettingsRow.BACKUP.isShown(hasCatalogs = false, isDesktop = false))
+        assertFalse(SettingsEntry.MOBILE_DATA.isShown(hasCatalogs = false, isDesktop = false))
+        assertTrue(SettingsEntry.ANKI_DECK.isShown(hasCatalogs = false, isDesktop = false))
+    }
+
+    @Test
+    fun aComputerDoesNotShowWhatOnlyAPhoneHas() {
+        fun onDesktop(row: SettingsRow) = row.isShown(hasCatalogs = true, isDesktop = true)
+        for (row in listOf(SettingsRow.KEEP_PLAYING, SettingsRow.WIDGET, SettingsRow.MOBILE_DATA, SettingsRow.DIAGNOSTICS)) {
+            assertFalse("$row", onDesktop(row))
+        }
+        for (row in listOf(SettingsRow.BACKUP, SettingsRow.PROGRESS_SYNC, SettingsRow.AUTO_IMPORT)) assertTrue("$row", onDesktop(row))
+        // The search follows: what is hidden is not found either.
+        assertFalse(SettingsEntry.WIDGET_HOURLY.isShown(hasCatalogs = true, isDesktop = true))
+        assertFalse(SettingsEntry.READER_VOLUME_KEYS.isShown(hasCatalogs = true, isDesktop = true))
+        assertTrue(SettingsEntry.ANKI_CONNECT.isShown(hasCatalogs = true, isDesktop = true))
+        assertFalse(SettingsEntry.ANKI_CONNECT.isShown(hasCatalogs = true, isDesktop = false))
     }
 
     @Test

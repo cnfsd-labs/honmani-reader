@@ -1,16 +1,15 @@
 package app.honmani.reader.ui.settings
 
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import app.honmani.reader.HonmaniApplication
 import app.honmani.reader.data.fonts.CatalogFont
 import app.honmani.reader.data.fonts.FontState
 import app.honmani.reader.data.fonts.FontStore
 import app.honmani.reader.data.settings.ReaderFont
 import app.honmani.reader.data.settings.ReaderSettings
+import app.honmani.reader.sharedui.platform.HonmaniContainer
 import app.honmani.reader.ui.reader.TtuLibrary
 import app.honmani.reader.ui.reader.TtuLibraryException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -136,9 +135,8 @@ class ReaderSettingsViewModel(
     }
 
     companion object {
-        val Factory = viewModelFactory {
+        fun factory(container: HonmaniContainer) = viewModelFactory {
             initializer {
-                val container = (this[APPLICATION_KEY] as HonmaniApplication).container
                 ReaderSettingsViewModel(
                     container.ttuLibrary,
                     container.fontStore,
