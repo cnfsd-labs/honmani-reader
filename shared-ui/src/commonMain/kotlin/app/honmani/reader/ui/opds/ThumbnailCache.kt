@@ -7,7 +7,7 @@ import app.honmani.reader.data.opds.OpdsException
  * failed (missing, refused, not an image), so scrolling back does not request them again with the
  * login. A connection failure is not remembered: the cover is tried again once the network is back.
  */
-internal class ThumbnailCache<T : Any>(private val size: Int) {
+class ThumbnailCache<T : Any>(private val size: Int) {
     private val loaded = lru<T>()
     private val failed = lru<Unit>()
 

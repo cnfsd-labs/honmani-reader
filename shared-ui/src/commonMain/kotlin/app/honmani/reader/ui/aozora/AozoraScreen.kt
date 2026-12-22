@@ -1,6 +1,5 @@
 package app.honmani.reader.ui.aozora
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -69,6 +68,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.honmani.reader.data.aozora.AozoraException
 import app.honmani.reader.data.aozora.AozoraSort
 import app.honmani.reader.data.aozora.AozoraWork
+import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
+import app.honmani.reader.sharedui.platform.PlatformBackHandler
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_cancel
 import app.honmani.reader.sharedui.resources.action_clear
@@ -119,7 +120,7 @@ import org.jetbrains.compose.resources.stringResource
 fun AozoraScreen(
     onBack: () -> Unit,
     onBook: (AozoraBook) -> Unit,
-    viewModel: AozoraViewModel = viewModel(factory = AozoraViewModel.Factory),
+    viewModel: AozoraViewModel = viewModel(factory = AozoraViewModel.factory(LocalHonmaniContainer.current)),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val currentOnBook by rememberUpdatedState(onBook)
@@ -150,7 +151,7 @@ private fun AozoraContent(
     onDeselect: () -> Unit,
     onAdd: () -> Unit,
 ) {
-    BackHandler(onBack = onBack)
+    PlatformBackHandler(onBack = onBack)
     Scaffold(
         topBar = {
             HonmaniTopAppBar(

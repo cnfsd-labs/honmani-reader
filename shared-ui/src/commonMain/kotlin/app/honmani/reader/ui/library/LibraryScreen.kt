@@ -1,9 +1,5 @@
 package app.honmani.reader.ui.library
 
-import android.net.Uri
-import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -64,8 +60,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.platform.LocalClipboard
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -73,11 +67,9 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import app.honmani.reader.HonmaniApplication
 import app.honmani.reader.audio.UiSound
 import app.honmani.reader.data.dictionary.DictionaryCatalog
 import app.honmani.reader.data.library.BookFormat
-import app.honmani.reader.data.library.DEVICE_STORAGE_URI
 import app.honmani.reader.data.library.FolderResult
 import app.honmani.reader.data.ocr.PdfOcrJobState
 import app.honmani.reader.data.opds.AutoImportStatus
@@ -86,7 +78,13 @@ import app.honmani.reader.readaloud.AudiobookExportResult
 import app.honmani.reader.sharedui.manga.MangaShelfScreen
 import app.honmani.reader.sharedui.ocr.PdfOcrConfirmSheet
 import app.honmani.reader.sharedui.ocr.PdfOcrProgressCard
+import app.honmani.reader.sharedui.platform.FileKind
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
+import app.honmani.reader.sharedui.platform.PlatformBackHandler
+import app.honmani.reader.sharedui.platform.rememberClipboardText
+import app.honmani.reader.sharedui.platform.rememberFilesPicker
+import app.honmani.reader.sharedui.platform.rememberFolderPicker
+import app.honmani.reader.sharedui.platform.rememberSavePicker
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_cancel
 import app.honmani.reader.sharedui.resources.action_remove
@@ -148,7 +146,7 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /** File managers report EPUBs and Aozora text files under many types; the importer checks. */
-private val BOOK_MIME_TYPES = arrayOf("*/*")
+private val BOOK_FILES = FileKind(mimeTypes = listOf("*/*"), extensions = listOf("epub", "txt", "pdf", "cbz"))
 
 /** Where the first-start screen asked for a first book: the phone's files or a book server. */
 enum class AddBookStart { FILES, SERVER }
@@ -161,8 +159,8 @@ private enum class LibraryShelfMode { BOOKS, MANGA }
 fun LibraryScreen(
     bottomBar: @Composable () -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: LibraryViewModel = viewModel(factory = LibraryViewModel.Factory),
-    opds: OpdsViewModel = viewModel(factory = OpdsViewModel.Factory),
+    viewModel: LibraryViewModel = viewModel(factory = LibraryViewModel.factory(LocalHonmaniContainer.current)),
+    opds: OpdsViewModel = viewModel(factory = OpdsViewModel.factory(LocalHonmaniContainer.current)),
     progress: ProgressViewModel = viewModel(factory = ProgressViewModel.factory(LocalHonmaniContainer.current)),
     dictionaries: DictionariesViewModel = viewModel(factory = DictionariesViewModel.factory(LocalHonmaniContainer.current)),
     /** Adds a book right away, from the first-start screen; null: nothing to do. */
@@ -185,7 +183,7 @@ fun LibraryScreen(
     LaunchedEffect(viewModel) {
         viewModel.mangaImported.collect { shelfMode = LibraryShelfMode.MANGA }
     }
-    BackHandler(enabled = shelfMode == LibraryShelfMode.MANGA) {
+    PlatformBackHandler(enabled = shelfMode == LibraryShelfMode.MANGA) {
         shelfMode = LibraryShelfMode.BOOKS
     }
     var choosingSource by rememberSaveable { mutableStateOf(false) }
@@ -193,30 +191,30 @@ fun LibraryScreen(
     var freeBooks by rememberSaveable { mutableStateOf(false) }
     // Text taken from the clipboard, waiting for a title; not saved, it can be megabytes.
     var pastedText by remember { mutableStateOf<String?>(null) }
-    val clipboard = LocalClipboard.current
+    val clipboardText = rememberClipboardText()
     val pasteScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) {
-        if (it.isNotEmpty()) viewModel.add(it)
+    val picker = rememberFilesPicker(BOOK_FILES) { files ->
+        viewModel.add(files.map { it.handle })
     }
-    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) {
-        if (it != null) viewModel.importFolder(it)
+    val folderPicker = rememberFolderPicker {
+        viewModel.importFolder(it.handle)
     }
-    val exportPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) {
-        if (it != null) viewModel.exportLibrary(it)
+    val exportPicker = rememberFolderPicker {
+        viewModel.exportLibrary(it.handle)
     }
     // A book's audiobook (audio and subtitles) into a folder the reader picks.
     var exportingAudiobook by rememberSaveable { mutableStateOf<Long?>(null) }
-    val audiobookPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) {
+    val audiobookPicker = rememberFolderPicker {
         val id = exportingAudiobook
         exportingAudiobook = null
-        if (it != null && id != null) viewModel.exportAudiobook(id, it)
+        if (id != null) viewModel.exportAudiobook(id, it.handle)
     }
     // Books that appeared in the watched folder since the library was last open.
     LaunchedEffect(viewModel) { viewModel.scanWatchedFolder() }
     LaunchedEffect(addBookOnStart) {
         when (addBookOnStart) {
-            AddBookStart.FILES -> picker.launch(BOOK_MIME_TYPES)
+            AddBookStart.FILES -> picker()
             AddBookStart.SERVER -> opds.startAdding()
             null -> return@LaunchedEffect
         }
@@ -224,17 +222,17 @@ fun LibraryScreen(
     }
     // A copy of a book's file where the reader picks (an OPDS download, say), one launcher per type.
     var savingCopy by rememberSaveable { mutableStateOf<Long?>(null) }
-    val onCopyPicked: (Uri?) -> Unit = { uri ->
+    val onCopyPicked: (String) -> Unit = { uri ->
         val id = savingCopy
         savingCopy = null
-        if (uri != null && id != null) viewModel.saveCopy(id, uri)
+        if (id != null) viewModel.saveCopy(id, uri)
     }
-    val saveEpub = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/epub+zip"), onCopyPicked)
-    val saveText = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain"), onCopyPicked)
+    val saveEpub = rememberSavePicker("application/epub+zip", onCopyPicked)
+    val saveText = rememberSavePicker("text/plain", onCopyPicked)
     val saveCopy: (LibraryBook) -> Unit = { book ->
         savingCopy = book.id
         val name = LibraryViewModel.copyFileName(book.title, book.format)
-        if (book.format == BookFormat.TXT) saveText.launch(name) else saveEpub.launch(name)
+        if (book.format == BookFormat.TXT) saveText(name) else saveEpub(name)
     }
 
     // Notices are shown one at a time; each waits until the previous snackbar is gone.
@@ -342,8 +340,7 @@ fun LibraryScreen(
     }
     val viewProgress = stringResource(Res.string.action_view_progress)
     val haptics = rememberHaptics()
-    val appContext = LocalContext.current.applicationContext
-    val uiSounds = remember { (appContext as HonmaniApplication).container.uiSounds }
+    val uiSounds = LocalHonmaniContainer.current.uiSounds
     var buzzedMoments by rememberSaveable { mutableStateOf(emptyList<String>()) }
     LaunchedEffect(finishCard?.bookId) {
         val card = finishCard ?: return@LaunchedEffect
@@ -455,7 +452,7 @@ fun LibraryScreen(
             }
         }
     } else {
-        val container = (LocalContext.current.applicationContext as HonmaniApplication).container
+        val container = LocalHonmaniContainer.current
         val grades by container.difficultyStore.grades.collectAsStateWithLifecycle()
         val showDifficulty by container.appearanceSettings.showDifficulty.collectAsStateWithLifecycle()
         val pdfOcrState by container.pdfOcrScheduler.state.collectAsStateWithLifecycle()
@@ -487,7 +484,7 @@ fun LibraryScreen(
             audiobookExportable = { viewModel.audiobookExportable(it.contentHash) },
             onExportAudiobook = { book ->
                 exportingAudiobook = book.id
-                audiobookPicker.launch(null)
+                audiobookPicker()
             },
             onFilter = viewModel::setFilter,
             onSelectFolder = viewModel::selectFolder,
@@ -531,7 +528,7 @@ fun LibraryScreen(
 
     val pendingPdf by viewModel.pendingPdfOcr.collectAsStateWithLifecycle()
     pendingPdf?.let { pdf ->
-        val container = (appContext as HonmaniApplication).container
+        val container = LocalHonmaniContainer.current
         val ocrModelsInstalled by container.ocrModelStore.isInstalled.collectAsStateWithLifecycle()
         val startOcr = {
             viewModel.dismissPendingPdfOcr(deleteFile = false)
@@ -566,7 +563,7 @@ fun LibraryScreen(
             catalogs = opdsState.catalogs,
             onPickFiles = {
                 choosingSource = false
-                picker.launch(BOOK_MIME_TYPES)
+                picker()
             },
             onOpenCatalog = {
                 choosingSource = false
@@ -582,7 +579,7 @@ fun LibraryScreen(
             },
             onPickFolder = {
                 choosingSource = false
-                folderPicker.launch(DEVICE_STORAGE_URI)
+                folderPicker()
             },
             onFreeBooks = {
                 choosingSource = false
@@ -591,14 +588,13 @@ fun LibraryScreen(
             onPasteText = {
                 choosingSource = false
                 pasteScope.launch {
-                    val text = clipboard.getClipEntry()?.clipData?.takeIf { it.itemCount > 0 }
-                        ?.getItemAt(0)?.coerceToText(appContext)?.toString()
+                    val text = clipboardText()
                     if (text.isNullOrBlank()) viewModel.addText(null, null) else pastedText = text
                 }
             },
             onExport = {
                 choosingSource = false
-                exportPicker.launch(null)
+                exportPicker()
             },
             onDismiss = { choosingSource = false },
         )
@@ -723,14 +719,14 @@ private fun LibraryContent(
         delay(HIGHLIGHT_MS)
         onHighlightDone()
     }
-    BackHandler(enabled = searching) {
+    PlatformBackHandler(enabled = searching) {
         searching = false
         onSearch("")
     }
     // The hidden shelf is opened like a page (from the end of the library), so back leaves it.
-    BackHandler(enabled = uiState.showHidden && !searching) { onShowHidden(false) }
+    PlatformBackHandler(enabled = uiState.showHidden && !searching) { onShowHidden(false) }
     // Declared last, so it comes first: back ends the selection before anything else.
-    BackHandler(enabled = selecting) { selected = emptySet() }
+    PlatformBackHandler(enabled = selecting) { selected = emptySet() }
 
     Scaffold(
         modifier = modifier,

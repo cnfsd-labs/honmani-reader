@@ -31,6 +31,8 @@ class DesktopPdfOcrScheduler(
     private val bookImporter: BookImporter,
     private val workRoot: File,
     private val scope: CoroutineScope,
+    /** Where the library puts copies of picked PDFs. */
+    private val pendingDir: File? = null,
 ) : PdfOcrScheduler {
     private val _state = MutableStateFlow<PdfOcrJobState>(PdfOcrJobState.Idle)
     override val state: StateFlow<PdfOcrJobState> = _state.asStateFlow()
@@ -155,6 +157,8 @@ class DesktopPdfOcrScheduler(
                 )
             } finally {
                 synchronized(lock) {
+                    // Honmani's own copy of a picked PDF is only needed while a job wants it.
+                    if (next.pdfFile.parentFile == pendingDir && queue.none { it.pdfFile == next.pdfFile }) next.pdfFile.delete()
                     if (activeJobId == next.jobId) {
                         activeJob = null
                         activeJobId = null

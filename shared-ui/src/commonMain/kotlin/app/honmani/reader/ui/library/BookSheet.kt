@@ -54,7 +54,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -64,7 +63,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import app.honmani.reader.HonmaniApplication
 import app.honmani.reader.data.difficulty.GradingState
 import app.honmani.reader.data.library.FolderResult
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
@@ -562,7 +560,6 @@ private fun FitLabel(fit: BookFit) {
 @Composable
 private fun Statistics(stats: BookStatistics) {
     val reading = stats.reading
-    val context = LocalContext.current
     Column(
         modifier = Modifier.padding(horizontal = 24.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -605,7 +602,7 @@ private fun Statistics(stats: BookStatistics) {
             )
         }
         val dateFormat = remember { mediumDateFormat() }
-        val dayClock = remember { (context.applicationContext as HonmaniApplication).container.dayClock }
+        val dayClock = LocalHonmaniContainer.current.dayClock
         val dates = listOfNotNull(
             reading.firstDay?.let { stringResource(Res.string.book_first_read, it.format(dateFormat)) },
             stats.finishedAt?.let {

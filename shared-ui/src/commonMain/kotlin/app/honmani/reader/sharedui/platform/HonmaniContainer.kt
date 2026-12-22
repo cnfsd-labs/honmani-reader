@@ -137,11 +137,13 @@ import app.honmani.reader.lookup.RadicalIndex
 import app.honmani.reader.platform.HonmaniLog
 import app.honmani.reader.platform.KeyValueStore
 import app.honmani.reader.platform.inWriteTransaction
+import app.honmani.reader.readaloud.LibraryAudiobooks
 import app.honmani.reader.ui.library.PickedFile
 import app.honmani.reader.ui.reader.TtuLibrary
 import app.honmani.reader.ui.reader.TtuLibraryException
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import java.io.OutputStream
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
@@ -175,7 +177,7 @@ abstract class HonmaniContainer {
     abstract val database: HonmaniDatabase
 
     /** The app's own files: the books, their covers and everything worked out from them. */
-    protected abstract val filesDir: File
+    abstract val filesDir: File
 
     /** Files that stay on this device and can be made or downloaded again. */
     protected abstract val noBackupDir: File
@@ -198,6 +200,18 @@ abstract class HonmaniContainer {
 
     /** Folders the reader chose. */
     protected abstract val folderTarget: FolderTarget
+
+    /** A file that comes with the app, such as a sample book ("samples/…"); null if it is not there. */
+    abstract fun openAsset(path: String): InputStream?
+
+    /** Whether the reader page takes a new book in as soon as it is added; false: when it is first opened. */
+    open val readerTakesNewBooks: Boolean get() = true
+
+    /** The library's audiobooks; null where the app has none. */
+    open val audiobooks: LibraryAudiobooks? get() = null
+
+    /** PDFs picked for text recognition wait here for the reader's answer. */
+    val pdfPendingDir: File by lazy { File(noBackupDir, "pdf-ocr-pending") }
 
     /** Whether Honmani may still read [folder], a handle of [folderTarget]. */
     protected abstract fun mayRead(folder: String): Boolean

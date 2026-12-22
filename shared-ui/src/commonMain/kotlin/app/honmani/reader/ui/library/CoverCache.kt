@@ -1,11 +1,7 @@
 package app.honmani.reader.ui.library
 
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import java.io.File
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
@@ -18,12 +14,12 @@ import kotlinx.coroutines.withContext
  * their turn. A missing cover file is never handed to the decoder (that logged a stack trace for
  * every one, at every library visit), and a file that held no picture is not decoded again.
  */
-internal object CoverCache {
+object CoverCache {
     private val decoding = Dispatchers.IO.limitedParallelism(DECODERS)
 
     private val memory = CoverMemory<ImageBitmap>(
         maxBytes = (Runtime.getRuntime().maxMemory() / 8).coerceAtMost(MAX_BYTES),
-        sizeOf = { it.asAndroidBitmap().allocationByteCount },
+        sizeOf = { it.width * it.height * 4 },
     )
 
     /** The width the covers on screen asked for last; the book sheet's colour wash uses the same decode. */
@@ -39,7 +35,7 @@ internal object CoverCache {
         return withContext(decoding) {
             // Kept here, not after the switch back: a cover decoded after its card scrolled away
             // is there the next time.
-            memory.load(key(file, width), file) { decode(it, width)?.asImageBitmap() }
+            memory.load(key(file, width), file) { decodeCover(it, width) }
         }
     }
 
@@ -48,7 +44,7 @@ internal object CoverCache {
         val width = lastWidth.takeIf { it > 0 } ?: DEFAULT_WIDTH
         val bitmap = load(file, width) ?: return null
         return withContext(Dispatchers.Default) {
-            Color(Bitmap.createScaledBitmap(bitmap.asAndroidBitmap(), 1, 1, true).getPixel(0, 0))
+            averageOf(bitmap)
         }
     }
 
@@ -67,28 +63,19 @@ internal object CoverCache {
         return sample
     }
 
-    /** [file] decoded and scaled down to [target] pixels wide (never up); null if it isn't a picture. */
-    fun decode(file: File, target: Int): Bitmap? {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(file.path, bounds)
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-        val sample = sampleSize(bounds.outWidth, target)
-        val sampled = bounds.outWidth / sample
-        val options = BitmapFactory.Options().apply {
-            inSampleSize = sample
-            if (sampled > target) {
-                // The decoder scales by target / density: the rest of the way, in the same pass.
-                inScaled = true
-                inDensity = sampled
-                inTargetDensity = target
-            }
+    private fun averageOf(bitmap: ImageBitmap): Color {
+        val pixels = IntArray(bitmap.width * bitmap.height)
+        bitmap.readPixels(pixels)
+        var red = 0L
+        var green = 0L
+        var blue = 0L
+        for (pixel in pixels) {
+            red += pixel shr 16 and 0xFF
+            green += pixel shr 8 and 0xFF
+            blue += pixel and 0xFF
         }
-        return BitmapFactory.decodeFile(file.path, options)?.apply {
-            // Pixels, not a density: the decoder set the scaling's target density.
-            density = Bitmap.DENSITY_NONE
-            // Starts the upload to the GPU now, not on the frame that first draws it.
-            prepareToDraw()
-        }
+        val count = pixels.size
+        return Color((red / count).toInt(), (green / count).toInt(), (blue / count).toInt())
     }
 
     private fun key(file: File, width: Int) = "${file.path}@$width"
@@ -100,12 +87,15 @@ internal object CoverCache {
     private const val DEFAULT_WIDTH = 360
 }
 
+/** [file] decoded and scaled down to [target] pixels wide (never up); null if it isn't a picture. */
+expect fun decodeCover(file: File, target: Int): ImageBitmap?
+
 /**
  * The memory behind [CoverCache]: least recently used entries go first once their [sizeOf] sum
  * passes [maxBytes]. Remembers files that held no picture, by size and date, so they are not
  * decoded again until they change.
  */
-internal class CoverMemory<T : Any>(private val maxBytes: Long, private val sizeOf: (T) -> Int) {
+class CoverMemory<T : Any>(private val maxBytes: Long, private val sizeOf: (T) -> Int) {
     private val entries = LinkedHashMap<String, T>(16, 0.75f, true)
     private val failed = HashMap<String, Pair<Long, Long>>()
     private var bytes = 0L
@@ -140,5 +130,5 @@ internal class CoverMemory<T : Any>(private val maxBytes: Long, private val size
         }
     }
 
-    internal val size: Int get() = synchronized(this) { entries.size }
+    val size: Int get() = synchronized(this) { entries.size }
 }

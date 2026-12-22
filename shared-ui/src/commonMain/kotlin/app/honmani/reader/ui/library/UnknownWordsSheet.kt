@@ -35,7 +35,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -83,9 +82,8 @@ private const val PREPARE_TOP = 20
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun UnknownWordsSheet(contentHash: String, viewModel: StatisticsViewModel, onDismiss: () -> Unit) {
-    val context = LocalContext.current
-    val actions = LocalPlatformActions.current
     val messages = rememberMessages()
+    val actions = LocalPlatformActions.current
     val ofChapter = viewModel.unknownWordsOfChapter
     val flow = remember(contentHash, ofChapter) {
         if (ofChapter) viewModel.unknownWordsAhead(contentHash) else viewModel.unknownWords(contentHash)

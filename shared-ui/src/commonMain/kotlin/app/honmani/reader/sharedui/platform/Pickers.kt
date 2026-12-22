@@ -23,3 +23,7 @@ expect fun rememberSavePicker(mimeType: String, onPicked: (handle: String) -> Un
 /** Asks for a folder. */
 @Composable
 expect fun rememberFolderPicker(onPicked: (PickedPlatformFolder) -> Unit): () -> Unit
+
+/** Reads the clipboard's text when called; null if it holds none. */
+@Composable
+expect fun rememberClipboardText(): suspend () -> String?

@@ -84,6 +84,7 @@ import app.honmani.reader.sharedui.resources.words_read_no_entry
 import app.honmani.reader.sharedui.resources.words_saved_at
 import app.honmani.reader.sharedui.resources.words_select_start
 import app.honmani.reader.ui.ProgressBar
+import app.honmani.reader.ui.onSecondaryClick
 import app.honmani.reader.ui.reader.FrequencyBadge
 import app.honmani.reader.ui.reader.GlossLines
 import app.honmani.reader.ui.theme.Haptic
@@ -249,6 +250,7 @@ internal fun WordRow(
                         onLongPress()
                     },
                 )
+                .onSecondaryClick(onLongPress)
                 .semantics {
                     stateDescription = state
                     if (selecting) this.selected = selected

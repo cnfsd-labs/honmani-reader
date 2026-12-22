@@ -1,15 +1,12 @@
 package app.honmani.reader.ui.library
 
-import android.net.Uri
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import app.honmani.reader.HonmaniApplication
 import app.honmani.reader.data.BoundedInputStream
 import app.honmani.reader.data.backup.WaitingBook
 import app.honmani.reader.data.difficulty.StoredDifficulty
@@ -23,7 +20,6 @@ import app.honmani.reader.data.library.FolderResult
 import app.honmani.reader.data.library.Folders
 import app.honmani.reader.data.library.LibraryExporter
 import app.honmani.reader.data.library.RemovedBookEntity
-import app.honmani.reader.data.library.ResolverDocumentTree
 import app.honmani.reader.data.library.SampleBook
 import app.honmani.reader.data.library.TreeWalker
 import app.honmani.reader.data.library.WatchedFolder
@@ -33,7 +29,6 @@ import app.honmani.reader.data.manga.ComicInfo
 import app.honmani.reader.data.manga.MangaArchive
 import app.honmani.reader.data.manga.MangaLibraryStore
 import app.honmani.reader.data.manga.MangaSeriesId
-import app.honmani.reader.data.ocr.PdfOcrWorker
 import app.honmani.reader.data.ocr.PlatformImages
 import app.honmani.reader.data.ocr.computeSha256
 import app.honmani.reader.data.ocr.openPdfPageSource
@@ -47,7 +42,8 @@ import app.honmani.reader.diagnostics.logWarning
 import app.honmani.reader.lookup.Romaji
 import app.honmani.reader.lookup.TextReading
 import app.honmani.reader.readaloud.AudiobookExportResult
-import app.honmani.reader.readaloud.AudiobookExporter
+import app.honmani.reader.readaloud.LibraryAudiobooks
+import app.honmani.reader.sharedui.platform.HonmaniContainer
 import app.honmani.reader.sharedui.platform.textOf
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.shared_text_title
@@ -259,6 +255,17 @@ fun LibraryUiState.readNext(): ReadNext? {
     }
 }
 
+/** The window's reader, for the desktop: the page is a window of its own there, laid out before a book opens in it. */
+interface ReaderStage {
+    fun show(book: BookEntity)
+
+    /** Opens ttu's book [ttuId] once the page has its size; throws [TtuLibraryException] if it can't. */
+    suspend fun open(ttuId: Long)
+
+    /** The book did not open: back to where the reader was. */
+    fun failed()
+}
+
 /** Which books the library shows: one folder and one reading status (or all), or the hidden ones. */
 private data class Shelf(val status: ReadingStatus? = null, val hidden: Boolean = false, val folderId: Long? = null)
 
@@ -266,7 +273,7 @@ class LibraryViewModel(
     private val dao: BookDao,
     private val importer: BookImporter,
     private val ttu: TtuLibrary,
-    private val openFile: (Uri) -> PickedFile?,
+    private val openFile: (String) -> PickedFile?,
     private val now: () -> Long = System::currentTimeMillis,
     /** Due words passed while reading since the last book closed, counting again from 0. */
     private val takePassedWhileReading: () -> Int = { 0 },
@@ -294,7 +301,7 @@ class LibraryViewModel(
     private val dismissedContinue: Flow<String?> = flowOf(null),
     private val saveDismissedContinue: (String) -> Unit = {},
     /** Writes a book's file to a document the reader picked (a content URI). */
-    private val writeDocument: suspend (File, Uri) -> Unit = { _, _ -> },
+    private val writeDocument: suspend (File, String) -> Unit = { _, _ -> },
     /**
      * Drops what was worked out for a removed book (grade, words, a restored position waiting for
      * it), by content hash; the statistics, lookups and saved words stay. Off the main thread.
@@ -315,21 +322,15 @@ class LibraryViewModel(
     /** The reader's folders; null: no folders. */
     private val folders: Folders? = null,
     /** Opens a folder the user picked (a tree address) for the folder import. */
-    private val openTree: (Uri) -> DocumentTree? = { null },
+    private val openTree: (String) -> DocumentTree? = { null },
     /** Keeps the chosen folder and the open folder row over a restart; null: kept in memory only. */
     private val folderView: LibraryFolderView? = null,
     /** The folder looked at for new books when the library opens; null: none. */
     private val watchedFolder: WatchedFolder? = null,
     /** The title of a shared or pasted text that has none of its own, by default with today's date. */
     private val textTitle: () -> String = { "Shared text" },
-    /** Saves a book's audiobook into a folder the reader picked; null: no audiobooks. */
-    private val audiobookExporter: AudiobookExporter? = null,
-    /** Whether the book (content hash) should be offered as "Continue listening". */
-    private val continueListening: (contentHash: String) -> Boolean = { false },
-    /** Ticks when that may have changed. */
-    private val listeningChanges: Flow<Int> = flowOf(0),
-    /** The next opening of the book (content hash) starts its audiobook. */
-    private val armAutoplay: (contentHash: String) -> Unit = {},
+    /** Exports and continues audiobooks; null: the app has none. */
+    private val audiobooks: LibraryAudiobooks? = null,
     /** What the end card tells about a book (by id): time read, lookups, words saved. */
     private val finishFacts: (bookId: Long) -> Flow<FinishFacts> = { flowOf(FinishFacts()) },
     /** "Export library", shared with Settings; null: no export. */
@@ -342,6 +343,8 @@ class LibraryViewModel(
     private val mangaLibraryStore: MangaLibraryStore? = null,
     /** App files directory for standalone `.cbz` imports and manga cover thumbnails. */
     private val mangaImportsDir: File? = null,
+    /** False: the reader page gets a new book when it is first opened ([BookAdder]). */
+    readerTakesNewBooks: Boolean = true,
 ) : ViewModel() {
     private val adding = MutableStateFlow<String?>(null)
     private val opening = MutableStateFlow<Long?>(null)
@@ -363,7 +366,7 @@ class LibraryViewModel(
     private val readings = MutableStateFlow<Map<Long, String>>(emptyMap())
     private val searchTerms = combine(query, readings) { query, readings -> query to readings }
     private val addMutex = Mutex()
-    private val adder = BookAdder(dao, importer, ttu)
+    private val adder = BookAdder(dao, importer, ttu, readerTakesNewBooks)
     private val _syncQuestion = MutableStateFlow<Pair<SyncQuestion, CompletableDeferred<Boolean>>?>(null)
 
     /** Progress sync asks where to continue the book being opened; answered with [answerSync]. */
@@ -512,8 +515,8 @@ class LibraryViewModel(
                 batch = batch,
             )
         }.let { base ->
-            combine(base, listeningChanges) { state, _ ->
-                state.copy(continueListening = state.continueBook?.let { continueListening(it.contentHash) } == true)
+            combine(base, audiobooks?.changes ?: flowOf(0)) { state, _ ->
+                state.copy(continueListening = state.continueBook?.let { audiobooks?.continueListening(it.contentHash) } == true)
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibraryUiState())
 
@@ -566,7 +569,7 @@ class LibraryViewModel(
     }
 
     /** Adds the picked files one after another, and hands each new book to the reader. */
-    fun add(uris: List<Uri>) {
+    fun add(uris: List<String>) {
         viewModelScope.launch {
             val added = ArrayList<BookEntity>()
             for (uri in uris) addMutex.withLock { addOne(uri, added) }
@@ -589,7 +592,7 @@ class LibraryViewModel(
      * Adds books another app opened or shared with Honmani; a single one is opened as well (also
      * if it is in the library already), as "Open with" asks for.
      */
-    fun addOpened(uris: List<Uri>) {
+    fun addOpened(uris: List<String>) {
         viewModelScope.launch {
             val books = uris.map { uri -> addMutex.withLock { addOne(uri) } }
             books.singleOrNull()?.let { openWhenFree(it.id) }
@@ -635,8 +638,8 @@ class LibraryViewModel(
     }
 
     /** Adds the file at [uri]; returns the book if it is in the library now. */
-    private suspend fun addOne(uri: Uri, added: MutableList<BookEntity>? = null): BookEntity? {
-        val fallbackName = uri.lastPathSegment.orEmpty()
+    private suspend fun addOne(uri: String, added: MutableList<BookEntity>? = null): BookEntity? {
+        val fallbackName = uri.substringAfterLast('/').substringAfterLast('\\')
         val picked = withContext(Dispatchers.IO) { openFile(uri) }
         if (picked == null) {
             _notices.send(LibraryNotice.Unreadable(fallbackName))
@@ -750,6 +753,8 @@ class LibraryViewModel(
         }
 
         val title = metadata.title?.takeIf { it.isNotBlank() } ?: titleStem(picked.name)
+        // One question at a time: the next PDF waits for the answer.
+        _pendingPdfOcr.first { it == null }
         _pendingPdfOcr.value = PendingPdfOcr(
             file = target,
             fileName = picked.name,
@@ -839,7 +844,7 @@ class LibraryViewModel(
         watchJob = viewModelScope.launch {
             val documents = if (watched.isPermitted()) {
                 try {
-                    openTree(Uri.parse(folder))
+                    openTree(folder)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
@@ -857,7 +862,7 @@ class LibraryViewModel(
                 val settledBefore = System.currentTimeMillis() - WatchedFolderScan.SETTLE_MILLIS
                 WatchedFolderScan.find(documents, watched.seen, removedHashes, settledBefore) { entry ->
                     try {
-                        openFile(Uri.parse(documents.handleOf(entry.id)))?.input?.use(WatchedFolderScan::sha256)
+                        openFile(documents.handleOf(entry.id))?.input?.use(WatchedFolderScan::sha256)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (_: Exception) {
@@ -882,7 +887,7 @@ class LibraryViewModel(
                         // Removed while this scan was hashing: it stays away.
                         removedMeanwhile = scan.hashes[file.id] in dao.removedSourceIds(BookSource.FOLDER)
                         if (removedMeanwhile) return@withLock null
-                        val picked = withContext(Dispatchers.IO) { openFile(Uri.parse(documents.handleOf(file.id))) }
+                        val picked = withContext(Dispatchers.IO) { openFile(documents.handleOf(file.id)) }
                         picked?.let { addQuietly(it, BookSource.FOLDER) }
                     }
                     if (removedMeanwhile) {
@@ -911,7 +916,7 @@ class LibraryViewModel(
      * Adds every EPUB and text file in the folder [tree] and its subfolders, one after another,
      * with a progress row and one summary at the end. Does nothing while another batch runs.
      */
-    fun importFolder(tree: Uri) {
+    fun importFolder(tree: String) {
         if (batchJob?.isActive == true || exporter?.running == true) return
         // Started only once it is in batchJob, so a Cancel arriving at once (another thread) finds it.
         batchJob = viewModelScope.launch(start = CoroutineStart.LAZY) {
@@ -939,7 +944,7 @@ class LibraryViewModel(
                 for ((index, file) in scan.files.withIndex()) {
                     batch.value = BatchProgress(exporting = false, done = index, total = scan.files.size, current = file.name)
                     val result = addMutex.withLock {
-                        val picked = withContext(Dispatchers.IO) { openFile(Uri.parse(documents.handleOf(file.id))) }
+                        val picked = withContext(Dispatchers.IO) { openFile(documents.handleOf(file.id)) }
                         picked?.let { addQuietly(it) }
                     }
                     when (result) {
@@ -962,10 +967,10 @@ class LibraryViewModel(
     }
 
     /** Writes every library book's own file into the folder [tree], named by title (see [LibraryExporter]). */
-    fun exportLibrary(tree: Uri) {
+    fun exportLibrary(tree: String) {
         if (batchJob?.isActive == true) return
         // Its result waits in the exporter (see init), so it is shown even if this screen is gone by then.
-        exporter?.start(tree.toString(), announce = true)
+        exporter?.start(tree, announce = true)
     }
 
     /**
@@ -985,13 +990,25 @@ class LibraryViewModel(
         open(id)
     }
 
+    /** Where a book opens if the window shows the reader itself (the desktop); null: the reader page alone does it. */
+    var stage: ReaderStage? = null
+
+    private var openJob: Job? = null
+
+    /** The reader left before the book was open. */
+    fun cancelOpening() {
+        openJob?.cancel()
+    }
+
     /** Opens the book; [listen]: its audiobook starts playing (only after the reader chose "Continue listening"). */
     fun open(id: Long, listen: Boolean = false) {
         if (opening.value != null) return
         opening.value = id
-        viewModelScope.launch {
+        openJob = viewModelScope.launch {
+            var opened = false
             try {
                 val book = dao.find(id) ?: return@launch
+                stage?.show(book)
                 val known = book.ttuId?.let { ttuId -> book.ttuTitle?.let { TtuBook(ttuId, it) } }
                 val ttuBook = try {
                     adder.ensureInReader(book, known)
@@ -1001,12 +1018,14 @@ class LibraryViewModel(
                 }
                 if (ttuBook != known) adder.link(book, ttuBook)
                 syncPosition(book, ttuBook.id, ::askSync)
-                if (listen) armAutoplay(book.contentHash)
-                ttu.open(ttuBook.id)
+                if (listen) audiobooks?.armAutoplay(book.contentHash)
+                stage?.open(ttuBook.id) ?: ttu.open(ttuBook.id)
+                opened = true
                 dao.setLastOpened(book.id, now())
             } catch (_: TtuLibraryException) {
                 _notices.send(LibraryNotice.ReaderFailed(dao.find(id)?.title.orEmpty(), id))
             } finally {
+                if (!opened) stage?.failed()
                 opening.value = null
             }
         }
@@ -1160,7 +1179,7 @@ class LibraryViewModel(
     }
 
     /** Saves a copy of the book's file (as added: EPUB or text) where the reader picked. */
-    fun saveCopy(id: Long, uri: Uri) {
+    fun saveCopy(id: Long, uri: String) {
         viewModelScope.launch {
             val book = dao.find(id) ?: return@launch
             val notice = try {
@@ -1178,16 +1197,16 @@ class LibraryViewModel(
 
     /** Whether the book has an audiobook that can be exported (a finished generated one, or a paired recording). */
     suspend fun audiobookExportable(contentHash: String): Boolean {
-        val exporter = audiobookExporter ?: return false
-        return contentHash.isNotEmpty() && withContext(Dispatchers.IO) { exporter.canExport(contentHash) }
+        val audiobooks = audiobooks ?: return false
+        return contentHash.isNotEmpty() && withContext(Dispatchers.IO) { audiobooks.canExport(contentHash) }
     }
 
     /** Saves the book's audiobook (audio and subtitles) into the folder [tree] the reader picked. */
-    fun exportAudiobook(id: Long, tree: Uri) {
-        val exporter = audiobookExporter ?: return
+    fun exportAudiobook(id: Long, tree: String) {
+        val audiobooks = audiobooks ?: return
         viewModelScope.launch {
             val book = dao.find(id) ?: return@launch
-            val result = exporter.export(book.contentHash, book.title, tree)
+            val result = audiobooks.export(book.contentHash, book.title, tree)
             _notices.send(LibraryNotice.AudiobookExport(book.title, result))
         }
     }
@@ -1284,18 +1303,16 @@ class LibraryViewModel(
                 .trim()
                 .ifEmpty { displayName }
 
-        val Factory = viewModelFactory {
+        fun factory(container: HonmaniContainer) = viewModelFactory {
             initializer {
-                val application = this[APPLICATION_KEY] as HonmaniApplication
-                val container = application.container
                 LibraryViewModel(
                     dao = container.bookDao,
                     importer = container.bookImporter,
                     ttu = container.ttuLibrary,
-                    openFile = { uri -> app.honmani.reader.data.library.openPickedFile(application.contentResolver, uri) },
+                    openFile = container::openPicked,
                     takePassedWhileReading = container.readingPasses::take,
                     openSample = { sample ->
-                        runCatching { PickedFile(sample.fileName, application.assets.open(sample.asset)) }.getOrNull()
+                        container.openAsset(sample.asset)?.let { PickedFile(sample.fileName, it) }
                     },
                     autoImport = container.opdsAutoImport.status,
                     cancelAutoImport = container.opdsAutoImport::cancel,
@@ -1303,27 +1320,12 @@ class LibraryViewModel(
                     folders = container.folders,
                     folderView = container.libraryFolderView,
                     watchedFolder = container.watchedFolder,
-                    audiobookExporter = container.audiobookExporter,
-                    continueListening = { hash ->
-                        container.sessionModes.continueListening(
-                            hash,
-                            container.audiobookStore.pairing(hash) != null,
-                            container.audiobookStore.position(hash),
-                        )
-                    },
-                    listeningChanges = container.sessionModes.changes,
-                    armAutoplay = { hash -> container.sessionModes.armAutoplay(hash, android.os.SystemClock.elapsedRealtime()) },
+                    audiobooks = container.audiobooks,
+                    readerTakesNewBooks = container.readerTakesNewBooks,
                     textTitle = {
                         textOf(Res.string.shared_text_title, java.time.LocalDate.now().toString())
                     },
-                    openTree = { uri ->
-                        try {
-                            ResolverDocumentTree(application.contentResolver, uri)
-                        } catch (_: IllegalArgumentException) {
-                            // Not a tree address.
-                            null
-                        }
-                    },
+                    openTree = container::openDocumentTree,
                     sortName = container.appearanceSettings.librarySort,
                     saveSort = container.appearanceSettings::setLibrarySort,
                     skill = container.skillTracker.estimate.map { it.current }.distinctUntilChanged(),
@@ -1331,17 +1333,16 @@ class LibraryViewModel(
                     saveDismissedContinue = container::dismissContinue,
                     writeDocument = { file, uri ->
                         withContext(Dispatchers.IO) {
-                            val out = application.contentResolver.openOutputStream(uri, "wt")
-                                ?: throw IOException("Cannot write $uri")
+                            val out = container.openOutput(uri) ?: throw IOException("Cannot write $uri")
                             out.use { output -> file.inputStream().use { it.copyTo(output) } }
                         }
                     },
                     recordFinished = container.finishedBookDao::record,
                     exporter = container.libraryExporter,
                     savedState = createSavedStateHandle(),
-                    pdfPendingDir = PdfOcrWorker.pendingPdfDir(application),
+                    pdfPendingDir = container.pdfPendingDir,
                     mangaLibraryStore = container.mangaLibraryStore,
-                    mangaImportsDir = application.filesDir,
+                    mangaImportsDir = container.filesDir,
                     finishFacts = { id ->
                         combine(
                             container.readingDao.observeBook(id),
@@ -1359,14 +1360,7 @@ class LibraryViewModel(
                     forgetPronunciations = container.pronunciationDao::deleteForBook,
                     forgetDerivedData = { hash ->
                         container.difficultyStore.forget(hash)
-                        val pairedAudio = container.audiobookStore.pairing(hash)?.audio
-                        container.audiobookStore.forget(hash)
-                        if (pairedAudio != null) {
-                            app.honmani.reader.ui.reader.AudiobookSession.releaseIfUnused(application, container.audiobookStore, pairedAudio)
-                        }
-                        // A generated audiobook: stop the job, then delete generated/<hash>/ (and its pairing).
-                        container.audiobookScheduler.cancel(hash)
-                        container.audiobookMaker.delete(hash)
+                        container.audiobooks?.forget(hash)
                         container.restoredBooks.forgetPosition(hash)
                     },
                     syncPosition = { book, ttuId, ask ->

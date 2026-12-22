@@ -18,6 +18,8 @@ class BookAdder(
     private val dao: BookDao,
     private val importer: BookImporter,
     private val ttu: TtuLibrary,
+    /** False: the reader gets a new book when it is first opened, not at once. */
+    private val handOver: Boolean = true,
 ) {
     sealed interface Result {
         data class Added(val book: BookEntity) : Result
@@ -58,6 +60,7 @@ class BookAdder(
 
     /** Imports a new book into the reader now, so problems show up at once and it opens fast. */
     private suspend fun handToReader(book: BookEntity): Result {
+        if (!handOver) return Result.Added(importer.restoreFor(book))
         val ttuBook = try {
             ensureInReader(book, null)
         } catch (_: TtuLibraryException) {

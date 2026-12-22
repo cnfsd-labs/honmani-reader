@@ -100,7 +100,7 @@ internal fun rememberAudiobookSetup(
             scope.launch {
                 val result = container.audiobookExporter.export(hash, title, tree)
                 jumpSnackbar.currentSnackbarData?.dismiss()
-                jumpSnackbar.showSnackbar(result.message(context, title))
+                jumpSnackbar.showSnackbar(result.message(title))
             }
         }
     }

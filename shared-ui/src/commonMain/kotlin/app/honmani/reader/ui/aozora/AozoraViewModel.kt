@@ -1,11 +1,9 @@
 package app.honmani.reader.ui.aozora
 
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import app.honmani.reader.HonmaniApplication
 import app.honmani.reader.data.aozora.AozoraClient
 import app.honmani.reader.data.aozora.AozoraException
 import app.honmani.reader.data.aozora.AozoraIndex
@@ -14,6 +12,7 @@ import app.honmani.reader.data.aozora.AozoraSearch
 import app.honmani.reader.data.aozora.AozoraSort
 import app.honmani.reader.data.aozora.AozoraSource
 import app.honmani.reader.data.aozora.AozoraWork
+import app.honmani.reader.sharedui.platform.HonmaniContainer
 import app.honmani.reader.ui.library.SharedText
 import java.io.File
 import java.io.IOException
@@ -220,14 +219,13 @@ class AozoraViewModel(
         fun fileName(work: AozoraWork): String =
             SharedText.title(work.title, "", "Aozora ${work.id}") + ".txt"
 
-        val Factory = viewModelFactory {
+        fun factory(container: HonmaniContainer) = viewModelFactory {
             initializer {
-                val app = this[APPLICATION_KEY] as HonmaniApplication
                 val client = AozoraClient()
                 AozoraViewModel(
-                    AozoraRepository(File(app.filesDir, "aozora"), client),
+                    AozoraRepository(File(container.filesDir, "aozora"), client),
                     client,
-                    skill = app.container.skillTracker.estimate.map { it.current }.distinctUntilChanged(),
+                    skill = container.skillTracker.estimate.map { it.current }.distinctUntilChanged(),
                 )
             }
         }

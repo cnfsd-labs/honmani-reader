@@ -20,7 +20,6 @@ import androidx.compose.ui.window.application
 import app.honmani.reader.platform.HonmaniLog
 import app.honmani.reader.sharedui.app.SharedHonmaniApp
 import app.honmani.reader.sharedui.manga.MangaSeriesScreen
-import app.honmani.reader.sharedui.manga.MangaShelfScreen
 import app.honmani.reader.sharedui.manga.MangaViewerScreen
 import app.honmani.reader.sharedui.platform.BackHandlers
 import app.honmani.reader.sharedui.platform.decodeImageBitmap
@@ -171,12 +170,6 @@ fun main() {
                         onRegisterEval = onRegisterEval,
                         onRegisterAwaitShown = onRegisterAwaitShown,
                         pageMessages = pageMessages,
-                    )
-                },
-                mangaShelfSlot = { onOpenSeries, onOpenChapter ->
-                    MangaShelfScreen(
-                        onOpenSeries = onOpenSeries,
-                        onOpenChapter = onOpenChapter,
                     )
                 },
                 mangaSeriesSlot = { seriesId, onBack, onOpenChapter ->

@@ -1,6 +1,5 @@
 package app.honmani.reader.ui.opds
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -71,6 +70,7 @@ import androidx.compose.ui.unit.dp
 import app.honmani.reader.data.opds.OpdsEntry
 import app.honmani.reader.data.opds.OpdsException
 import app.honmani.reader.data.sync.KoSyncException
+import app.honmani.reader.sharedui.platform.PlatformBackHandler
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_back
 import app.honmani.reader.sharedui.resources.action_cancel
@@ -169,7 +169,7 @@ fun CatalogBrowser(
 ) {
     var searching by rememberSaveable { mutableStateOf(false) }
     var olderRequested by rememberSaveable { mutableStateOf(false) }
-    BackHandler {
+    PlatformBackHandler {
         if (searching) searching = false else onBack()
     }
     val page = state.page

@@ -26,6 +26,7 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.net.InetAddress
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -96,6 +97,11 @@ class DesktopContainer(
         }
     }
 
+    override fun openAsset(path: String): InputStream? = DesktopContainer::class.java.classLoader.getResourceAsStream("assets/$path")
+
+    // The page may be hidden, or WebView2 missing: a book must not fail to be added because of it.
+    override val readerTakesNewBooks: Boolean get() = false
+
     override fun smallStore(name: String): KeyValueStore = FileKeyValueStore(File(dataDir, "$name.json"))
 
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
@@ -155,6 +161,7 @@ class DesktopContainer(
             bookImporter = bookImporter,
             workRoot = File(noBackupDir, "pdf-ocr-jobs"),
             scope = applicationScope,
+            pendingDir = pdfPendingDir,
         )
     }
 
@@ -171,14 +178,14 @@ class DesktopContainer(
         sweepLeftovers()
         startGlossIndex()
         startGrading()
+        opdsAutoImport.start()
         dictionaryUpdateChecker.start()
         checkAutoBackupOffer()
         syncWithFolder()
-        applicationScope.launch {
-            ttuLibrary.progress.collect { books -> bookDao.setProgressByTtuIds(books.associate { it.id to it.progress }) }
-        }
-        applicationScope.launch {
-            ttuLibrary.finished.collect { ttuId -> bookDao.setFinishedByTtuId(ttuId, System.currentTimeMillis()) }
+        // PDFs whose question or conversion the last run did not get to: nothing asks about them again.
+        val started = System.currentTimeMillis()
+        applicationScope.launch(Dispatchers.IO) {
+            pdfPendingDir.listFiles()?.forEach { if (it.lastModified() < started) it.delete() }
         }
     }
 

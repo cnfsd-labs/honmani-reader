@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.widget.Toast
@@ -42,10 +43,12 @@ import app.honmani.reader.lookup.load
 import app.honmani.reader.platform.AndroidKeyValueStore
 import app.honmani.reader.platform.KeyValueStore
 import app.honmani.reader.readaloud.AudioInfo
+import app.honmani.reader.readaloud.AudiobookExportResult
 import app.honmani.reader.readaloud.AudiobookExporter
 import app.honmani.reader.readaloud.AudiobookLoader
 import app.honmani.reader.readaloud.AudiobookStore
 import app.honmani.reader.readaloud.ClipBook
+import app.honmani.reader.readaloud.LibraryAudiobooks
 import app.honmani.reader.readaloud.MediaClipCutter
 import app.honmani.reader.readaloud.PlaybackHub
 import app.honmani.reader.readaloud.SentenceClips
@@ -58,10 +61,14 @@ import app.honmani.reader.readaloud.generate.WorkManagerAudiobookScheduler
 import app.honmani.reader.sharedui.platform.HonmaniContainer
 import app.honmani.reader.ui.library.OpenedBooks
 import app.honmani.reader.ui.library.PickedFile
+import app.honmani.reader.ui.reader.AudiobookSession
 import app.honmani.reader.ui.search.SearchRequests
 import java.io.File
+import java.io.IOException
+import java.io.InputStream
 import java.io.OutputStream
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 
 /** Honmani's dependencies on Android; what the desktop app has too is in [HonmaniContainer]. */
@@ -105,6 +112,12 @@ class AppContainer(context: Context) : HonmaniContainer() {
     }
 
     override fun openPicked(handle: String): PickedFile? = openPickedFile(appContext.contentResolver, Uri.parse(handle))
+
+    override fun openAsset(path: String): InputStream? = try {
+        appContext.assets.open(path)
+    } catch (_: IOException) {
+        null
+    }
 
     override fun showMessage(text: String) {
         ContextCompat.getMainExecutor(appContext).execute {
@@ -215,6 +228,31 @@ class AppContainer(context: Context) : HonmaniContainer() {
             },
             openOutput = { resolver.openOutputStream(it, "wt") },
         )
+    }
+
+    override val audiobooks: LibraryAudiobooks by lazy {
+        object : LibraryAudiobooks {
+            override val changes: Flow<Int> get() = sessionModes.changes
+
+            override fun canExport(bookHash: String): Boolean = audiobookExporter.canExport(bookHash)
+
+            override suspend fun export(bookHash: String, title: String, folder: String): AudiobookExportResult =
+                audiobookExporter.export(bookHash, title, Uri.parse(folder))
+
+            override fun continueListening(bookHash: String): Boolean =
+                sessionModes.continueListening(bookHash, audiobookStore.pairing(bookHash) != null, audiobookStore.position(bookHash))
+
+            override fun armAutoplay(bookHash: String) = sessionModes.armAutoplay(bookHash, SystemClock.elapsedRealtime())
+
+            override suspend fun forget(bookHash: String) {
+                val pairedAudio = audiobookStore.pairing(bookHash)?.audio
+                audiobookStore.forget(bookHash)
+                if (pairedAudio != null) AudiobookSession.releaseIfUnused(appContext, audiobookStore, pairedAudio)
+                // A generated audiobook: stop the job, then delete generated/<hash>/ (and its pairing).
+                audiobookScheduler.cancel(bookHash)
+                audiobookMaker.delete(bookHash)
+            }
+        }
     }
 
     /** What the audiobook worker needs; the worker is created by WorkManager, so it asks for this. */

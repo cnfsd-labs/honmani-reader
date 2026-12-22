@@ -1,6 +1,5 @@
 package app.honmani.reader.ui.library
 
-import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
 import app.honmani.reader.data.library.BookDao
 import app.honmani.reader.data.library.BookEntity
@@ -20,6 +19,7 @@ import app.honmani.reader.data.library.RemovedBookEntity
 import app.honmani.reader.data.library.TestBooks
 import app.honmani.reader.ui.reader.LibraryMessage
 import app.honmani.reader.ui.reader.TtuLibrary
+import app.honmani.reader.ui.reader.TtuLibraryException
 import app.honmani.reader.ui.reader.TtuPage
 import app.honmani.reader.ui.reader.TtuProgress
 import java.io.File
@@ -84,7 +84,7 @@ class LibraryViewModelTest {
             dao = dao,
             importer = importer,
             ttu = ttu,
-            openFile = { uri -> files[uri.lastPathSegment]?.let { PickedFile(uri.lastPathSegment!!, it.inputStream()) } },
+            openFile = { uri -> files[uri.substringAfterLast('/')]?.let { PickedFile(uri.substringAfterLast('/'), it.inputStream()) } },
             now = { 42L },
         )
         ttu.attach(page)
@@ -95,9 +95,9 @@ class LibraryViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun pick(name: String, bytes: ByteArray): Uri {
+    private fun pick(name: String, bytes: ByteArray): String {
         files[name] = bytes
-        return Uri.parse("content://files/$name")
+        return "content://files/$name"
     }
 
     /** Waits for [read] to return a value; the importer works on another thread. */
@@ -178,7 +178,7 @@ class LibraryViewModelTest {
             dao = dao,
             importer = importer,
             ttu = ttu,
-            openFile = { uri -> files[uri.lastPathSegment]?.let { PickedFile(uri.lastPathSegment!!, it.inputStream()) } },
+            openFile = { uri -> files[uri.substringAfterLast('/')]?.let { PickedFile(uri.substringAfterLast('/'), it.inputStream()) } },
             now = { 42L },
             // "Where to continue?" stays up for the first book until answered.
             syncPosition = { book, _, _ -> if (book.id == first.id) answer.await() },
@@ -225,7 +225,7 @@ class LibraryViewModelTest {
             dao = dao,
             importer = importer,
             ttu = ttu,
-            openFile = { uri -> files[uri.lastPathSegment]?.let { PickedFile(uri.lastPathSegment!!, it.inputStream()) } },
+            openFile = { uri -> files[uri.substringAfterLast('/')]?.let { PickedFile(uri.substringAfterLast('/'), it.inputStream()) } },
             now = { 42L },
         )
         page.failImports = true
@@ -298,7 +298,7 @@ class LibraryViewModelTest {
 
     @Test
     fun unsupportedAndUnreadableFilesAreReported() = runBlocking {
-        viewModel.add(listOf(pick("a.pdf", "%PDF".toByteArray()), Uri.parse("content://files/missing.epub")))
+        viewModel.add(listOf(pick("a.pdf", "%PDF".toByteArray()), "content://files/missing.epub"))
 
         assertEquals(LibraryNotice.Unsupported("a.pdf"), nextNotice())
         assertEquals(LibraryNotice.Unreadable("missing.epub"), nextNotice())
@@ -315,6 +315,65 @@ class LibraryViewModelTest {
         assertEquals(book.ttuId, ensure["ttuId"]!!.jsonPrimitive.longOrNull)
         assertEquals("/b?id=${book.ttuId}", page.loads.single())
         assertEquals(42L, eventually { dao.find(book.id)?.lastOpenedAt })
+    }
+
+    /** A window that shows the reader itself, as on the desktop. */
+    private class FakeStage(private val fail: Boolean = false) : ReaderStage {
+        val calls = mutableListOf<String>()
+
+        override fun show(book: BookEntity) {
+            calls += "show ${book.title}"
+        }
+
+        override suspend fun open(ttuId: Long) {
+            calls += "open $ttuId"
+            if (fail) throw TtuLibraryException("no page")
+        }
+
+        override fun failed() {
+            calls += "failed"
+        }
+    }
+
+    private fun desktopLibrary() = LibraryViewModel(
+        dao = dao,
+        importer = importer,
+        ttu = ttu,
+        openFile = { uri -> files[uri.substringAfterLast('/')]?.let { PickedFile(uri.substringAfterLast('/'), it.inputStream()) } },
+        now = { 42L },
+        readerTakesNewBooks = false,
+    )
+
+    @Test
+    fun onTheDesktop_theReaderGetsABookWhenItIsFirstOpened() = runBlocking {
+        val library = desktopLibrary()
+        val stage = FakeStage().also { library.stage = it }
+
+        library.add(listOf(pick("neko.epub", TestBooks.epub())))
+        val book = eventually { dao.books.value.singleOrNull() }
+        assertTrue("nothing asked of the page", page.commands.isEmpty())
+
+        library.open(book.id)
+
+        eventually { dao.find(book.id)?.lastOpenedAt }
+        assertEquals(listOf("show 吾輩は猫である", "open ${page.lastTtuId}"), stage.calls)
+        assertEquals(page.lastTtuId, dao.find(book.id)!!.ttuId)
+        assertTrue("the window opens the book, not the library", page.loads.isEmpty())
+    }
+
+    @Test
+    fun aBookTheWindowCannotOpen_isToldAboutAndLeavesTheReader() = runBlocking {
+        val library = desktopLibrary()
+        val stage = FakeStage(fail = true).also { library.stage = it }
+        library.add(listOf(pick("neko.epub", TestBooks.epub())))
+        val book = eventually { dao.books.value.singleOrNull() }
+
+        library.open(book.id)
+
+        val notice = withTimeout(5_000) { library.notices.first { it is LibraryNotice.ReaderFailed } }
+        assertEquals(LibraryNotice.ReaderFailed("吾輩は猫である", book.id), notice)
+        assertEquals("failed", eventually { stage.calls.lastOrNull()?.takeIf { it == "failed" } })
+        assertNull(dao.find(book.id)!!.lastOpenedAt)
     }
 
     @Test
@@ -360,7 +419,7 @@ class LibraryViewModelTest {
             dao = dao,
             importer = importer,
             ttu = ttu,
-            openFile = { uri -> files[uri.lastPathSegment]?.let { PickedFile(uri.lastPathSegment!!, it.inputStream()) } },
+            openFile = { uri -> files[uri.substringAfterLast('/')]?.let { PickedFile(uri.substringAfterLast('/'), it.inputStream()) } },
             now = { 42L },
             writeDocument = { file, uri ->
                 if (uri.toString().contains("readonly")) throw java.io.IOException("read-only")
@@ -370,11 +429,11 @@ class LibraryViewModelTest {
         val bytes = TestBooks.epub()
         val book = addAndWait("neko.epub", bytes)
 
-        viewModel.saveCopy(book.id, Uri.parse("content://downloads/neko.epub"))
+        viewModel.saveCopy(book.id, "content://downloads/neko.epub")
         assertEquals(LibraryNotice.CopySaved("吾輩は猫である"), nextNotice())
         assertTrue(bytes.contentEquals(saved.getValue("content://downloads/neko.epub")))
 
-        viewModel.saveCopy(book.id, Uri.parse("content://readonly/neko.epub"))
+        viewModel.saveCopy(book.id, "content://readonly/neko.epub")
         assertEquals(LibraryNotice.CopyFailed("吾輩は猫である"), nextNotice())
         assertEquals("a_b.txt", LibraryViewModel.copyFileName("a/b", BookFormat.TXT))
     }
@@ -398,7 +457,8 @@ class LibraryViewModelTest {
         ttu = ttu,
         openFile = { uri ->
             onOpen()
-            stream(uri.path!!.removePrefix("/"))?.let { PickedFile(uri.lastPathSegment!!, it) }
+            val path = android.net.Uri.parse(uri).path!!.removePrefix("/")
+            stream(path)?.let { PickedFile(path.substringAfterLast('/'), it) }
         },
         now = { 42L },
         writeDocument = { file, uri ->
@@ -427,7 +487,7 @@ class LibraryViewModelTest {
         files["root/s/t/c.epub"] = TestBooks.epub(title = "C")
         viewModel = viewModelOn(tree)
 
-        viewModel.importFolder(Uri.parse("content://tree/root"))
+        viewModel.importFolder("content://tree/root")
 
         assertEquals(LibraryNotice.FolderImported(3, 1, 1, stopped = false, incomplete = false), nextNotice())
         assertEquals(listOf("A", "B", "C"), dao.books.value.map { it.title })
@@ -613,7 +673,7 @@ class LibraryViewModelTest {
     fun importingAFolderWithoutBooksSaysSo() = runBlocking {
         viewModel = viewModelOn(FakeDocumentTree(mapOf("root" to listOf(file("root/x.pdf")))))
 
-        viewModel.importFolder(Uri.parse("content://tree/root"))
+        viewModel.importFolder("content://tree/root")
 
         assertEquals(LibraryNotice.NoBooksInFolder, nextNotice())
     }
@@ -626,7 +686,7 @@ class LibraryViewModelTest {
         // The user taps Cancel while the third file is being opened.
         viewModel = viewModelOn(tree, onOpen = { if (++opened == 3) viewModel.cancelBatch() })
 
-        viewModel.importFolder(Uri.parse("content://tree/root"))
+        viewModel.importFolder("content://tree/root")
 
         val notice = nextNotice() as LibraryNotice.FolderImported
         assertEquals(LibraryNotice.FolderImported(2, 0, 0, stopped = true, incomplete = false), notice)
@@ -646,7 +706,7 @@ class LibraryViewModelTest {
         addAndWait("2.epub", second)
         addAndWait("3.epub", third)
 
-        viewModel.exportLibrary(Uri.parse("content://tree/root"))
+        viewModel.exportLibrary("content://tree/root")
 
         assertEquals(LibraryNotice.LibraryExported(3, 0, stopped = false), nextNotice())
         assertEquals(
@@ -680,7 +740,7 @@ class LibraryViewModelTest {
         )
         viewModel = viewModelOn(tree, onOpen = { importing.countDown(); goOn.await() }, exporter = exporter)
 
-        viewModel.importFolder(Uri.parse("content://tree/root"))
+        viewModel.importFolder("content://tree/root")
         eventually { importing.takeIf { it.count == 0L } }
         // Settings starts an export meanwhile; the Library's bar still shows the import.
         assertTrue(exporter.start("content://tree/out"))
@@ -713,7 +773,7 @@ class LibraryViewModelTest {
         )
         val store = ViewModelStore()
         val leaving = ViewModelProvider(store, viewModelFactory { initializer { viewModelOn(tree, exporter = exporter) } })[LibraryViewModel::class.java]
-        leaving.exportLibrary(Uri.parse("content://tree/root"))
+        leaving.exportLibrary("content://tree/root")
         eventually { exporter.progress.value?.takeIf { it.total != null } }
 
         store.clear()
@@ -730,7 +790,7 @@ class LibraryViewModelTest {
     fun exportingAnEmptyLibrarySaysSo() = runBlocking {
         viewModel = viewModelOn(FakeDocumentTree(mapOf("root" to emptyList())))
 
-        viewModel.exportLibrary(Uri.parse("content://tree/root"))
+        viewModel.exportLibrary("content://tree/root")
 
         assertEquals(LibraryNotice.NothingToExport, nextNotice())
     }
@@ -1023,7 +1083,7 @@ class LibraryViewModelTest {
             dao = dao,
             importer = importer,
             ttu = ttu,
-            openFile = { uri -> files[uri.lastPathSegment]?.let { PickedFile(uri.lastPathSegment!!, it.inputStream()) } },
+            openFile = { uri -> files[uri.substringAfterLast('/')]?.let { PickedFile(uri.substringAfterLast('/'), it.inputStream()) } },
             now = { 42L },
             forgetBookmarks = { bookmarks += it },
             forgetHighlights = { highlights += it },
@@ -1044,7 +1104,7 @@ class LibraryViewModelTest {
         dao = dao,
         importer = importer,
         ttu = ttu,
-        openFile = { uri -> files[uri.lastPathSegment]?.let { PickedFile(uri.lastPathSegment!!, it.inputStream()) } },
+        openFile = { uri -> files[uri.substringAfterLast('/')]?.let { PickedFile(uri.substringAfterLast('/'), it.inputStream()) } },
         now = { 42L },
         recordFinished = { recorded += it },
         forgetStatistics = { id, hash -> forgotten += id to hash },
@@ -1088,7 +1148,7 @@ class LibraryViewModelTest {
             dao = dao,
             importer = importer,
             ttu = ttu,
-            openFile = { uri -> files[uri.lastPathSegment]?.let { PickedFile(uri.lastPathSegment!!, it.inputStream()) } },
+            openFile = { uri -> files[uri.substringAfterLast('/')]?.let { PickedFile(uri.substringAfterLast('/'), it.inputStream()) } },
             now = { 42L },
             forgetDerivedData = { synchronized(forgotten) { forgotten += it } },
         )

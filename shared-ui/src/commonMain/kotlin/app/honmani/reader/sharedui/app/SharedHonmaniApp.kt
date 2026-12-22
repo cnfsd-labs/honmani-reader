@@ -45,6 +45,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -55,23 +56,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.viewModel
 import app.honmani.reader.data.ai.AiSentenceContext
 import app.honmani.reader.data.library.BookEntity
 import app.honmani.reader.data.library.BookFormat
-import app.honmani.reader.data.library.BookImporter
 import app.honmani.reader.data.library.BookText
 import app.honmani.reader.data.library.SearchHit
-import app.honmani.reader.data.manga.MangaArchive
-import app.honmani.reader.data.ocr.computeSha256
-import app.honmani.reader.data.ocr.openPdfPageSource
 import app.honmani.reader.data.review.ReviewWord
 import app.honmani.reader.data.sync.EpubPositions
 import app.honmani.reader.data.words.LookupOrigin
 import app.honmani.reader.platform.HonmaniLog
-import app.honmani.reader.sharedui.library.LibraryShelf
-import app.honmani.reader.sharedui.library.PendingPdfOcr
-import app.honmani.reader.sharedui.library.SharedLibraryScreen
 import app.honmani.reader.sharedui.platform.BackHandlers
 import app.honmani.reader.sharedui.platform.HonmaniContainer
 import app.honmani.reader.sharedui.platform.LayoutMode
@@ -95,7 +91,11 @@ import app.honmani.reader.ui.HomeNavigationBar
 import app.honmani.reader.ui.HomeNavigationRail
 import app.honmani.reader.ui.HomeTab
 import app.honmani.reader.ui.anki.AnkiProblemDialog
-import app.honmani.reader.ui.library.ReadingStatus
+import app.honmani.reader.ui.library.LibraryScreen
+import app.honmani.reader.ui.library.LibraryViewModel
+import app.honmani.reader.ui.library.ReaderStage
+import app.honmani.reader.ui.library.SyncQuestionDialog
+import app.honmani.reader.ui.library.readNext
 import app.honmani.reader.ui.lookup.LookupScreen
 import app.honmani.reader.ui.progress.ProgressTab
 import app.honmani.reader.ui.reader.BridgeMessage
@@ -103,6 +103,7 @@ import app.honmani.reader.ui.reader.CLEAR_HIGHLIGHT_MESSAGE
 import app.honmani.reader.ui.reader.LocalExampleSentences
 import app.honmani.reader.ui.reader.MARKS_RESET_MESSAGE
 import app.honmani.reader.ui.reader.TapLookup
+import app.honmani.reader.ui.reader.TtuLibraryException
 import app.honmani.reader.ui.reader.highlightMessage
 import app.honmani.reader.ui.reader.highlightsMessage
 import app.honmani.reader.ui.reader.marksReply
@@ -115,11 +116,9 @@ import app.honmani.reader.ui.theme.MotionSpinner
 import app.honmani.reader.ui.theme.ja
 import app.honmani.reader.ui.words.WordsScreen
 import java.io.File
-import java.io.IOException
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.combine
@@ -161,7 +160,6 @@ fun SharedHonmaniApp(
     container: HonmaniContainer,
     actions: PlatformActions,
     readerSlot: ReaderSlot,
-    mangaShelfSlot: @Composable (onOpenSeries: (String) -> Unit, onOpenChapter: (seriesId: String, chapterKey: String) -> Unit) -> Unit,
     mangaSeriesSlot: @Composable (seriesId: String, onBack: () -> Unit, onOpenChapter: (seriesId: String, chapterKey: String) -> Unit) -> Unit,
     mangaViewerSlot: @Composable (
         seriesId: String,
@@ -202,7 +200,6 @@ fun SharedHonmaniApp(
                 SharedHonmaniShell(
                     container = container,
                     readerSlot = readerSlot,
-                    mangaShelfSlot = mangaShelfSlot,
                     mangaSeriesSlot = mangaSeriesSlot,
                     mangaViewerSlot = mangaViewerSlot,
                     droppedFiles = droppedFiles,
@@ -219,7 +216,6 @@ fun SharedHonmaniApp(
 private fun SharedHonmaniShell(
     container: HonmaniContainer,
     readerSlot: ReaderSlot,
-    mangaShelfSlot: @Composable (onOpenSeries: (String) -> Unit, onOpenChapter: (seriesId: String, chapterKey: String) -> Unit) -> Unit,
     mangaSeriesSlot: @Composable (seriesId: String, onBack: () -> Unit, onOpenChapter: (seriesId: String, chapterKey: String) -> Unit) -> Unit,
     mangaViewerSlot: @Composable (
         seriesId: String,
@@ -247,27 +243,31 @@ private fun SharedHonmaniShell(
     var wordsTaps by remember { mutableIntStateOf(0) }
     var progressTaps by remember { mutableIntStateOf(0) }
     val books by remember(container) { container.bookDao.observeAll() }.collectAsState(null)
-    val readNext = remember(books) { readNext(books) }
+    val library: LibraryViewModel = viewModel(factory = LibraryViewModel.factory(container))
+    val libraryState by library.uiState.collectAsStateWithLifecycle()
+    val readNext = libraryState.readNext()
+    val syncQuestion by library.syncQuestion.collectAsStateWithLifecycle()
+    var libraryTaps by remember { mutableIntStateOf(0) }
+    // Where the next book opens, if not where it was left: its id and the place in characters.
+    var openAt by remember { mutableStateOf<Pair<Long, Long>?>(null) }
     val dueToday by remember(container) { container.reviewRepository.observeDueToday(container.reviewSettings.reviewsPerDay) }
         .collectAsState(emptyList())
     var mangaRoute by remember { mutableStateOf<MangaRoute?>(null) }
     // The tap [activeLookup] came from, for marking the word on the page.
     var lookupTap by remember { mutableStateOf<TapLookup?>(null) }
     var activeLookup by remember { mutableStateOf<LookupRequest?>(null) }
-    var pendingPdf by remember { mutableStateOf<PendingPdfOcr?>(null) }
-    var libraryShelf by rememberSaveable { mutableStateOf(LibraryShelf.BOOKS) }
     val pageMessages = remember { MutableSharedFlow<String>(extraBufferCapacity = 64) }
     // Bumped at every reset of the word marks: the page has forgotten what it asked before.
     val marksGeneration = remember { AtomicInteger() }
     val markColor = "#%06X".format(MaterialTheme.colorScheme.primary.toArgb() and 0xFFFFFF)
     var highlightsRequest by remember { mutableStateOf<PageRequest?>(null) }
     var jumpedFrom by remember { mutableStateOf<JumpedFrom?>(null) }
-    var openJob by remember { mutableStateOf<Job?>(null) }
     var evalJs by remember { mutableStateOf<(suspend (String) -> String?)?>(null) }
     var awaitReaderShown by remember { mutableStateOf<(suspend () -> Unit)?>(null) }
 
     val readerVisible = openEpub != null &&
         !readerSettingsOpen &&
+        syncQuestion == null &&
         !inBookSearchOpen &&
         mangaRoute == null &&
         !reviewOpen
@@ -291,6 +291,7 @@ private fun SharedHonmaniShell(
             bookWasOpen = false
             container.ttuLibrary.show(TTU_LIBRARY_PATH)
             container.readingTracker.setVisible(false)
+            library.bookClosed()
             container.saveAutoBackup()
         }
     }
@@ -325,19 +326,18 @@ private fun SharedHonmaniShell(
     }
 
     fun closeBook() {
-        openJob?.cancel()
+        library.cancelOpening()
         activeLookup = null
         inBookSearchOpen = false
         openEpub = null
     }
 
-    /** Leaves whatever is open for [shelf], where a dropped file shows up. */
-    fun showShelf(shelf: LibraryShelf) {
+    /** Leaves whatever is open for the library, where a dropped file shows up. */
+    fun showLibrary() {
         closeBook()
         mangaRoute = null
         reviewOpen = false
         readerSettingsOpen = false
-        libraryShelf = shelf
         selectedTab = HomeTab.LIBRARY
     }
 
@@ -348,108 +348,11 @@ private fun SharedHonmaniShell(
 
     LaunchedEffect(messages) { messages.collect(::notify) }
 
-    // Handle drag-and-drop files (desktop or platform drop targets).
+    // Files dropped on the window go the way of picked ones. Out of an open book: its page would cover the messages.
     LaunchedEffect(droppedFiles) {
         droppedFiles.collect { files ->
-            for (file in files) {
-                if (!file.isFile) continue
-                val ext = file.extension.lowercase()
-                when (ext) {
-                    "epub", "txt" -> {
-                        val result = withContext(Dispatchers.IO) {
-                            try {
-                                file.inputStream().use { stream ->
-                                    container.bookImporter.import(stream, file.name)
-                                }
-                            } catch (_: IOException) {
-                                BookImporter.Result.Unreadable
-                            }
-                        }
-                        val msg = when (result) {
-                            is BookImporter.Result.Added -> "Added “${result.book.title}”."
-                            is BookImporter.Result.AlreadyInLibrary -> "“${result.book.title}” is already in your library."
-                            BookImporter.Result.CopyProtected -> "${file.name} is copy-protected (DRM)."
-                            BookImporter.Result.TooLarge -> "${file.name} is too large."
-                            BookImporter.Result.NoSpace -> "Not enough free storage space."
-                            BookImporter.Result.Unsupported,
-                            BookImporter.Result.Unreadable,
-                            -> "Could not import ${file.name}."
-                        }
-                        // Out of an open book: its page would cover the message.
-                        showShelf(LibraryShelf.BOOKS)
-                        notify(msg)
-                    }
-
-                    "pdf" -> {
-                        val outcome = withContext(Dispatchers.IO) {
-                            val hash = try {
-                                computeSha256(file)
-                            } catch (_: IOException) {
-                                return@withContext null to null
-                            }
-                            val existing = container.bookDao.findByHash(hash)
-                            if (existing != null) {
-                                return@withContext existing to null
-                            }
-                            val pageCount = runCatching {
-                                openPdfPageSource(file).use { it.metadata.pageCount }
-                            }.getOrNull() ?: return@withContext null to null
-                            null to PendingPdfOcr(
-                                file = file,
-                                displayName = file.name,
-                                sourceHash = hash,
-                                pageCount = pageCount,
-                            )
-                        }
-                        val (duplicate, pending) = outcome
-                        when {
-                            duplicate != null -> {
-                                showShelf(LibraryShelf.BOOKS)
-                                notify("“${duplicate.title}” is already in your library.")
-                            }
-                            pending != null -> {
-                                showShelf(LibraryShelf.BOOKS)
-                                pendingPdf = pending
-                                // One question at a time: the next file waits for the answer.
-                                snapshotFlow { pendingPdf }.first { it == null }
-                            }
-                            else -> {
-                                showShelf(LibraryShelf.BOOKS)
-                                notify("Could not read PDF ${file.name}.")
-                            }
-                        }
-                    }
-
-                    "cbz" -> {
-                        val imported = withContext(Dispatchers.IO) {
-                            runCatching {
-                                val destDir = container.booksDir.parentFile ?: container.booksDir
-                                val copied = file.inputStream().use { stream ->
-                                    MangaArchive.importStandaloneCbz(stream, file.name, destDir)
-                                }
-                                val (comicInfo, pageCount) = MangaArchive.openArchive(copied).use { src ->
-                                    src.readComicInfo() to src.pageCount
-                                }
-                                val baseTitle = file.nameWithoutExtension.ifBlank { file.name }
-                                container.mangaLibraryStore.registerStandaloneImport(
-                                    seriesTitle = comicInfo?.series?.takeIf { it.isNotBlank() } ?: baseTitle,
-                                    chapterTitle = comicInfo?.title?.takeIf { it.isNotBlank() } ?: baseTitle,
-                                    cbzFile = copied,
-                                    comicInfo = comicInfo,
-                                    pageCount = pageCount,
-                                )
-                            }.getOrNull()
-                        }
-                        if (imported != null) {
-                            showShelf(LibraryShelf.MANGA)
-                            notify("Added “${imported.title}” to Manga.")
-                        } else {
-                            showShelf(LibraryShelf.MANGA)
-                            notify("Could not import ${file.name}.")
-                        }
-                    }
-                }
-            }
+            showLibrary()
+            library.add(files.filter { it.isFile }.map { it.path })
         }
     }
 
@@ -483,21 +386,27 @@ private fun SharedHonmaniShell(
         }
     }
 
-    val bookOpener = remember(container) { BookOpener(container.bookDao, container.ttuLibrary) }
+    val currentAwaitShown by rememberUpdatedState(awaitReaderShown)
+    DisposableEffect(library) {
+        library.stage = object : ReaderStage {
+            override fun show(book: BookEntity) {
+                openEpub = book
+                jumpedFrom = null
+                activeLookup = null
+                inBookSearchOpen = false
+                readerSettingsOpen = false
+                reviewOpen = false
+            }
 
-    /** [at]: a place in it, in characters, instead of where it was left. */
-    fun openBook(book: BookEntity, at: Long? = null) {
-        openJob?.cancel()
-        openEpub = book
-        jumpedFrom = null
-        activeLookup = null
-        inBookSearchOpen = false
-        readerSettingsOpen = false
-        openJob = scope.launch {
-            try {
-                openEpub = bookOpener.prepare(book)
-                awaitReaderShown?.invoke()
-                openEpub?.ttuId?.let { ttuId ->
+            override suspend fun open(ttuId: Long) {
+                val book = openEpub?.copy(ttuId = ttuId) ?: throw TtuLibraryException("The book was closed")
+                openEpub = book
+                val at = openAt?.takeIf { it.first == book.id }?.second
+                openAt = null
+                try {
+                    // A question about the place hid the page: shown again, it is laid out first.
+                    snapshotFlow { syncQuestion }.first { it == null }
+                    currentAwaitShown?.invoke()
                     val text = at?.let { container.searchableBook(ttuId) }
                     if (at == null || text == null) {
                         container.ttuLibrary.open(ttuId)
@@ -505,20 +414,29 @@ private fun SharedHonmaniShell(
                         val spot = text.around(at.toInt().coerceIn(0, text.total))
                         jumpTo(ttuId, at.coerceIn(0, text.total.toLong()), text, spot?.hint.orEmpty(), spot?.match.orEmpty())
                     }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: TtuLibraryException) {
+                    throw e
+                } catch (e: Exception) {
+                    HonmaniLog.w("Honmani.library", "Opening a book failed", e)
+                    throw TtuLibraryException("The reader page failed: ${e.message}")
                 }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                HonmaniLog.w("Honmani.library", "Opening a book failed", e)
+            }
+
+            override fun failed() {
                 // Back to the library: the message would be hidden behind the reader.
+                openAt = null
                 openEpub = null
-                notify("Could not open “${book.title}”.")
             }
         }
+        onDispose { library.stage = null }
     }
 
+    /** [position]: a place in it, in characters, instead of where it was left. */
     fun openBookById(id: Long, position: Long? = null) {
-        scope.launch { container.bookDao.find(id)?.let { openBook(it, position) } }
+        openAt = position?.let { id to it }
+        library.open(id)
     }
 
     fun showDictionaries() {
@@ -783,6 +701,7 @@ private fun SharedHonmaniShell(
                         val counts = mapOf(HomeTab.WORDS to dueToday.size)
                         fun selectTab(tab: HomeTab) {
                             // The open tab again: on to its next page, as on the phone.
+                            if (tab == selectedTab && tab == HomeTab.LIBRARY) libraryTaps++
                             if (tab == selectedTab && tab == HomeTab.WORDS) wordsTaps++
                             if (tab == selectedTab && tab == HomeTab.PROGRESS) progressTaps++
                             selectedTab = tab
@@ -792,26 +711,30 @@ private fun SharedHonmaniShell(
                         val tabContent: @Composable (Modifier) -> Unit = { contentModifier ->
                             Box(modifier = contentModifier) {
                                 when (selectedTab) {
-                                    HomeTab.LIBRARY -> SharedLibraryScreen(
-                                        onOpenBook = ::openBook,
-                                        shelf = libraryShelf,
-                                        onShelfChange = { libraryShelf = it },
-                                        pendingPdf = pendingPdf,
-                                        onPendingPdfChange = { pendingPdf = it },
-                                        mangaShelfContent = {
-                                            mangaShelfSlot(
-                                                { seriesId -> mangaRoute = MangaRoute.Series(seriesId) },
-                                                { seriesId, chapterKey ->
-                                                    mangaRoute = MangaRoute.Viewer(seriesId, chapterKey)
-                                                },
-                                            )
-                                        },
+                                    HomeTab.LIBRARY -> LibraryScreen(
+                                        bottomBar = {},
+                                        viewModel = library,
+                                        onShowProgress = { selectedTab = HomeTab.PROGRESS },
+                                        scrollToTop = libraryTaps,
+                                        onOpenDictionaries = ::showDictionaries,
+                                        onOpenMangaSeries = { seriesId -> mangaRoute = MangaRoute.Series(seriesId) },
+                                        onOpenMangaChapter = { seriesId, chapterKey -> mangaRoute = MangaRoute.Viewer(seriesId, chapterKey) },
                                     )
                                     HomeTab.WORDS -> WordsTab(
                                         container = container,
                                         dueToday = dueToday,
                                         books = books.orEmpty(),
                                         readNext = readNext,
+                                        onReadNext = { next ->
+                                            when (next) {
+                                                is ReadNext.Continue -> library.open(next.bookId)
+                                                ReadNext.Library -> selectedTab = HomeTab.LIBRARY
+                                                ReadNext.Sample -> {
+                                                    selectedTab = HomeTab.LIBRARY
+                                                    library.addSample()
+                                                }
+                                            }
+                                        },
                                         pageCycle = wordsTaps,
                                         onOpenDictionaries = ::showDictionaries,
                                         onOpenLibrary = { selectedTab = HomeTab.LIBRARY },
@@ -878,6 +801,8 @@ private fun SharedHonmaniShell(
             }
         }
 
+        SyncQuestionDialog(library)
+
         AnkiProblemDialog(onOpenCardSettings = {
             dictionaryRequest.value = null
             reviewOpen = false
@@ -897,23 +822,13 @@ private class OwnViewModels : ViewModelStoreOwner {
     override val viewModelStore = ViewModelStore()
 }
 
-/** What a finished review offers next; null while the books are still loading. */
-private fun readNext(books: List<BookEntity>?): ReadNext? {
-    if (books == null) return null
-    val last = books.filter { !it.hidden && it.lastOpenedAt != null }.maxByOrNull { it.lastOpenedAt!! }
-    return when {
-        last != null && ReadingStatus.of(last.progress, last.finishedAt) == ReadingStatus.READING -> ReadNext.Continue(last.id, last.title)
-        books.isEmpty() -> ReadNext.Sample
-        else -> ReadNext.Library
-    }
-}
-
 @Composable
 private fun WordsTab(
     container: HonmaniContainer,
     dueToday: List<ReviewWord>,
     books: List<BookEntity>,
     readNext: ReadNext?,
+    onReadNext: (ReadNext) -> Unit,
     pageCycle: Int,
     onOpenDictionaries: () -> Unit,
     onOpenLibrary: () -> Unit,
@@ -934,7 +849,7 @@ private fun WordsTab(
         onStartReview = onStartReview,
         onShowStats = onShowStats,
         readNext = readNext,
-        onReadNext = { next -> if (next is ReadNext.Continue) onOpenBook(next.bookId, null) else onOpenLibrary() },
+        onReadNext = onReadNext,
         reviewChoice = ReviewScopeChoice(scope, books.filter { !it.hidden }) { container.reviewScope.value = it },
         libraryBookIds = remember(books) { books.mapTo(HashSet()) { it.id } },
         onOpenBook = onOpenBook,

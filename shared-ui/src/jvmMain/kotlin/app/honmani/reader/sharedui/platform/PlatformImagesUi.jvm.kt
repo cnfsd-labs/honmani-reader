@@ -1,6 +1,7 @@
 package app.honmani.reader.sharedui.platform
 
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asComposeImageBitmap
 import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import app.honmani.reader.data.ocr.PlatformImages
@@ -11,13 +12,27 @@ import org.jetbrains.skia.Color
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.EncodedImageFormat
+import org.jetbrains.skia.FilterMipmap
+import org.jetbrains.skia.FilterMode
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageInfo
+import org.jetbrains.skia.MipmapMode
 
 actual fun decodeImageBitmap(bytes: ByteArray): ImageBitmap? {
     if (bytes.isEmpty()) return null
     return runCatching { Image.makeFromEncoded(bytes).toComposeImageBitmap() }.getOrNull()
 }
+
+actual fun decodeThumbnail(bytes: ByteArray, maxSide: Int): ImageBitmap? = runCatching {
+    Image.makeFromEncoded(bytes).use { image ->
+        var sample = 1
+        while (maxOf(image.width, image.height) / (sample * 2) >= maxSide) sample *= 2
+        val bitmap = Bitmap()
+        bitmap.allocN32Pixels(image.width / sample, image.height / sample)
+        val scaled = bitmap.peekPixels()?.let { image.scalePixels(it, FilterMipmap(FilterMode.LINEAR, MipmapMode.LINEAR), false) }
+        if (scaled == true) bitmap.asComposeImageBitmap() else null
+    }
+}.getOrNull()
 
 actual fun ImageBitmap.toPng(): ByteArray =
     Image.makeFromBitmap(asSkiaBitmap()).use { image ->

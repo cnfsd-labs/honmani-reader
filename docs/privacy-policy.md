@@ -1,6 +1,6 @@
 # Privacy policy for Honmani
 
-*Last updated: 2026-12-21.*
+*Last updated: 2026-12-22.*
 
 Honmani is a free reader for Japanese books and manga for Android and Windows, published by CNFSD Labs. It has no
 account, no ads, no analytics and no tracking. CNFSD Labs does not receive any data from the app.
@@ -39,13 +39,12 @@ and user names of your book servers and the name of the device (so a restore can
 you can read it. You can also choose a backup folder: Honmani then keeps a copy of its automatic backup there by itself.
 The name of the device is the phone's model on Android and **the computer's name** on Windows.
 
-On Windows, "Save backup now" and closing the app write the backup into Honmani's own folder. Saving it to a place of your
-choice and restoring one are only in the Android app so far.
+On Windows, closing the app also writes a backup into Honmani's own folder.
 
 Settings → Backup → Sync folder: each device writes one file with your progress, saved words (with their sentences),
 flashcard reviews, reading time, bookmarks, highlights, manga progress, a few settings for review and the day, and the name
 of the device (no passwords or keys) into a folder you choose, and reads the
-files of your other devices from it. On Windows the setting is under Settings → Books & Sync. The file is not encrypted. Honmani makes no network connection for this; a sync app
+files of your other devices from it. The file is not encrypted. Honmani makes no network connection for this; a sync app
 (Syncthing, Nextcloud, OneDrive, Dropbox, Google Drive and the like) that you point at that folder can move the files off your device.
 
 ### Manga
@@ -78,10 +77,11 @@ Exporting your library writes copies of your book files only into the folder you
 
 ## When Honmani connects to the internet
 
-Honmani only connects to the internet for these things, and only to these places. **The Windows app** has only five of them so
-far: dictionaries, WaniKani, OCR models, AI explanations and Anki on the same computer. The others are in the Android app. Every request names the app
+Honmani only connects to the internet for these things, and only to these places. They are the same on Android and Windows,
+except that only the Android app makes audiobooks with a Google voice and only the Windows app talks to Anki on the same
+computer. "Your device" below is your phone or your computer. Every request names the app
 only as "Honmani (Android)" on Android or "Honmani (Windows)" / "Honmani (Desktop)" on desktop in its headers,
-not your phone model or operating system version (progress sync sends the model name itself, see below).
+not your device's model or operating system version (progress sync sends the name of the device itself, see below).
 
 - **Dictionaries and reader fonts** you choose to download, and a check for dictionary
   updates when the app starts (for dictionaries you imported yourself that offer updates, the check goes to the
@@ -92,19 +92,19 @@ not your phone model or operating system version (progress sync sends the model 
   policies apply.
 - **Example sentences**, only if you switch them on in Settings: one file (about 4 MB) from
   GitHub (github.com), over https, with the same request details as above. The sentences are
-  looked up on your phone; nothing about the words you look up is sent.
+  looked up on your device; nothing about the words you look up is sent.
 - **Free books (Aozora Bunko), only if you open "Free books" and tap "Load the list"**: Honmani
   asks cnfsd-labs.github.io (GitHub Pages) for the list of public-domain works (about 2.5 MB,
   less compressed), and, when you tap "Add to library" on a book, downloads that book's text
   from www.aozora.gr.jp. Both over https. Nothing is sent but the request itself (the address
   asked for and the app's name; no account, no identifier, nothing about your reading or
-  searches: the search runs on your phone). Neither host is contacted before you tap, and
-  the list is kept on your phone until you refresh it. Their own privacy policies apply.
+  searches: the search runs on your device). Neither host is contacted before you tap, and
+  the list is kept on your device until you refresh it. Their own privacy policies apply.
 - **Book servers you add yourself** (OPDS catalogues such as Calibre-Web). Honmani connects only
   to the addresses you enter, and to the addresses those servers' catalogues link to for covers, pages, search
-  and book files (without your login), when the app starts if automatic import is on (it is by default for a new server; not over mobile data unless you allow it) and when you open
+  and book files (without your login), when the app starts if automatic import is on (it is by default for a new server; on a phone not over mobile data unless you allow it) and when you open
   the catalogue; a search you type in a server's catalogue is sent to that server. If you give a user name and password, the password is stored
-  encrypted on your phone and sent only to that server.
+  encrypted on your device and sent only to that server.
   At an unencrypted address (`http://`) anyone on the same network can read a password that
   is sent, and on another Wi-Fi the address can belong to someone else's device. There Honmani
   sends the login only after the server has asked for one, and asks again on every new
@@ -114,23 +114,24 @@ not your phone model or operating system version (progress sync sends the model 
 - **Reading progress sync, only if you sign in** (Settings → Books and sync) to a
   KOReader sync server of your choice: for EPUB books, Honmani sends that server an identifier
   computed from the book file (not its title or text), your reading position and percentage,
-  the name of your phone model (as "Honmani (model)", also when sync uses a book server's login) and a random id Honmani made for this phone (so the server can
+  the name of your device (as "Honmani (name)", also when sync uses a book server's login: the phone's model on Android,
+  the computer's name on Windows) and a random id Honmani made for this device (so the server can
   tell your devices apart), and reads back the position saved by your other devices: when you
   open a book, and once when you download a book from a book server. After a failed sync, "Sync now"
   (reader menu or Settings) sends the positions not sent yet; if none were waiting, the reader
   reads the open book's position back again and Settings checks your login with the server. You can
   also turn this on from a book server's settings, with that server's address and login.
   For KOReader's sync servers Honmani keeps only an MD5 hash of your password, encrypted on
-  your phone, as KOReader does. Calibre-Web Automated checks your Calibre-Web password
-  itself: for it, the password is stored encrypted on your phone and sent only to that server.
+  your device, as KOReader does. Calibre-Web Automated checks your Calibre-Web password
+  itself: for it, the password is stored encrypted on your device and sent only to that server.
   Signing out deletes the stored login.
   The server's operator's privacy policy applies.
 - **Google Cloud text-to-speech, only if you turn it on** and enter your own Google Cloud API
-  key (stored encrypted on your phone, sent only to Google): to make audio for Anki cards, and to say a word when you tap its speaker in a lookup or on a
+  key (stored encrypted on your device, sent only to Google): to make audio for Anki cards, and to say a word when you tap its speaker in a lookup or on a
   flashcard, Honmani sends the word or example sentence and your key to Google
   (texttospeech.googleapis.com), over an encrypted connection. Google's privacy policy applies. The default voice is your
-  phone's own (see "Speech on Android"). Sound that a flashcard plays by itself (the "Play audio by itself" setting) always uses
-  the phone's voice, never this service.
+  device's own (see "Speech on Android" and "Windows"). Sound that a flashcard plays by itself (the "Play audio by itself" setting) always uses
+  the device's voice, never this service.
 - **Audiobook made with a Google voice, only if you start it for a book** (reader menu, Audiobook, "Make one
   with a Google voice (costs money)"; needs your own Google Cloud API key): Honmani sends the book's text,
   sentence by sentence (with the readings written out in place of furigana), and your key to Google
@@ -178,8 +179,7 @@ The book reader itself never loads anything from the internet. On Android, Honma
 statistics about it to Google.
 
 Settings → Help and about → Network activity lists the latest requests Honmani made (when, what for, the server's
-name and how it went; requests to Anki on the same computer are not in it). On Windows it is under Settings → Diagnostics &
-Network. The list is kept in memory on your device only: it holds no addresses,
+name and how it went; requests to Anki on the same computer are not in it). The list is kept in memory on your device only: it holds no addresses,
 logins or keys, is not sent anywhere unless you share the diagnostics yourself, and is gone when
 the app stops.
 

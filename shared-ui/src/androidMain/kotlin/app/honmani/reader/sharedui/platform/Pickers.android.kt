@@ -6,6 +6,7 @@ import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import app.honmani.reader.data.library.DEVICE_STORAGE_URI
 import app.honmani.reader.data.library.WatchedFolder
@@ -60,4 +61,13 @@ actual fun rememberFolderPicker(onPicked: (PickedPlatformFolder) -> Unit): () ->
         if (uri != null) onPicked(PickedPlatformFolder(uri.toString(), WatchedFolder.nameOf(uri.toString())))
     }
     return { launcher.launch(DEVICE_STORAGE_URI) }
+}
+
+@Composable
+actual fun rememberClipboardText(): suspend () -> String? {
+    val context = LocalContext.current
+    val clipboard = LocalClipboard.current
+    return {
+        clipboard.getClipEntry()?.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context.applicationContext)?.toString()
+    }
 }

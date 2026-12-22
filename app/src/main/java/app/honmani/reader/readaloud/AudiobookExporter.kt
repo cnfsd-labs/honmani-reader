@@ -1,8 +1,6 @@
 package app.honmani.reader.readaloud
 
-import android.content.Context
 import android.net.Uri
-import app.honmani.reader.R
 import app.honmani.reader.data.library.DocumentTree
 import app.honmani.reader.data.library.ExportNames
 import app.honmani.reader.diagnostics.logWarning
@@ -17,40 +15,6 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
-
-/** How an audiobook export ended. */
-sealed interface AudiobookExportResult {
-    /** The audio and the subtitles are in the folder; [audioName] is the name the audio file asked for. */
-    data class Saved(val audioName: String) : AudiobookExportResult
-
-    /** The audio is in the folder, but the book's subtitle copy is gone from this phone, so no subtitle file was written. */
-    data class SavedWithoutSubtitles(val audioName: String) : AudiobookExportResult
-
-    /** The book has no audiobook that is ready (none, or a generated one still in the making). */
-    data object NothingToExport : AudiobookExportResult
-
-    /** The audio file the reader paired is gone or can no longer be read. */
-    data object AudioMissing : AudiobookExportResult
-
-    /** The chosen folder cannot be written. */
-    data object FolderUnusable : AudiobookExportResult
-
-    data object OutOfSpace : AudiobookExportResult
-
-    /** Anything else; what was written has been deleted. */
-    data object Failed : AudiobookExportResult
-
-    /** A readable sentence for a snackbar. */
-    fun message(context: Context, title: String): String = when (this) {
-        is Saved -> context.getString(R.string.audiobook_export_saved, title)
-        is SavedWithoutSubtitles -> context.getString(R.string.audiobook_export_saved_no_subtitles, title)
-        NothingToExport -> context.getString(R.string.audiobook_export_nothing)
-        AudioMissing -> context.getString(R.string.audiobook_export_missing)
-        FolderUnusable -> context.getString(R.string.audiobook_export_folder)
-        OutOfSpace -> context.getString(R.string.audiobook_export_space)
-        Failed -> context.getString(R.string.audiobook_export_failed)
-    }
-}
 
 /** What a content provider says about the audio file the reader paired; either may be unknown. */
 data class AudioInfo(val displayName: String?, val mimeType: String?)

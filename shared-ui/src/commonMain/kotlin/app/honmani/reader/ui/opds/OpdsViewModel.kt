@@ -1,14 +1,10 @@
 package app.honmani.reader.ui.opds
 
-import android.graphics.BitmapFactory
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import app.honmani.reader.HonmaniApplication
 import app.honmani.reader.data.dictionary.FailureReason
 import app.honmani.reader.data.library.BookDao
 import app.honmani.reader.data.library.BookEntity
@@ -25,6 +21,8 @@ import app.honmani.reader.data.opds.OpdsServer
 import app.honmani.reader.data.opds.bookFileName
 import app.honmani.reader.data.sync.CatalogSync
 import app.honmani.reader.data.sync.KoSyncException
+import app.honmani.reader.sharedui.platform.HonmaniContainer
+import app.honmani.reader.sharedui.platform.decodeThumbnail
 import app.honmani.reader.ui.library.BookAdder
 import app.honmani.reader.ui.reader.TtuLibraryException
 import java.io.File
@@ -369,7 +367,7 @@ class OpdsViewModel(
         val server = server ?: return null
         return thumbnails.get(url) {
             val bytes = client.bytes(server, url, OpdsClient.MAX_THUMBNAIL_BYTES)
-            withContext(Dispatchers.Default) { decodeThumbnail(bytes) }
+            withContext(Dispatchers.Default) { decodeThumbnail(bytes, THUMBNAIL_MAX_SIDE) }
         }
     }
 
@@ -566,25 +564,14 @@ class OpdsViewModel(
         private const val THUMBNAIL_MAX_SIDE = 320
 
         /** The name the library sees: the entry's title (TXT books take their title from it). */
-        internal fun fileName(title: String, type: String): String = bookFileName(title, type)
+        fun fileName(title: String, type: String): String = bookFileName(title, type)
 
-        private fun decodeThumbnail(bytes: ByteArray): ImageBitmap? {
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-            var sample = 1
-            while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= THUMBNAIL_MAX_SIDE) sample *= 2
-            val options = BitmapFactory.Options().apply { inSampleSize = sample }
-            return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)?.asImageBitmap()
-        }
-
-        val Factory = viewModelFactory {
+        fun factory(container: HonmaniContainer) = viewModelFactory {
             initializer {
-                val container = (this[APPLICATION_KEY] as HonmaniApplication).container
                 OpdsViewModel(
                     repository = container.opdsRepository,
                     client = container.opdsClient,
-                    adder = BookAdder(container.bookDao, container.bookImporter, container.ttuLibrary),
+                    adder = BookAdder(container.bookDao, container.bookImporter, container.ttuLibrary, container.readerTakesNewBooks),
                     bookDao = container.bookDao,
                     downloadsDir = container.downloadsDir,
                     startAutoImport = { container.opdsAutoImport.start(force = true) },

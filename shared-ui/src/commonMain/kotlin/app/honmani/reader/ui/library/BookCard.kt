@@ -12,6 +12,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,7 +22,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -46,6 +49,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.honmani.reader.sharedui.platform.LocalPlatformActions
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.library_book_not_selected
 import app.honmani.reader.sharedui.resources.library_book_selected
@@ -55,6 +59,7 @@ import app.honmani.reader.sharedui.resources.library_progress
 import app.honmani.reader.sharedui.resources.library_select_toggle
 import app.honmani.reader.sharedui.resources.library_selection_details
 import app.honmani.reader.ui.DifficultyBadge
+import app.honmani.reader.ui.onSecondaryClick
 import app.honmani.reader.ui.theme.LocalEInk
 import app.honmani.reader.ui.theme.MotionSpinner
 import app.honmani.reader.ui.theme.ja
@@ -101,6 +106,7 @@ internal fun BookCard(
                 onLongClickLabel = stringResource(if (selecting) Res.string.library_select_toggle else Res.string.library_selection_details),
                 onLongClick = onLongPress,
             )
+            .onSecondaryClick(onLongPress)
             .semantics {
                 if (selecting) {
                     this.selected = selected
@@ -236,12 +242,20 @@ internal fun BookCard(
                 MotionSpinner(modifier = Modifier.align(Alignment.Center))
             }
         }
-        BookTitle(
-            book.title,
-            style = MaterialTheme.typography.bodyMedium,
-            maxLines = 2,
-            modifier = Modifier.padding(top = 6.dp),
-        )
+        Row {
+            BookTitle(
+                book.title,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 2,
+                modifier = Modifier.weight(1f).padding(top = 6.dp),
+            )
+            // With a mouse nobody thinks of a long press.
+            if (LocalPlatformActions.current.isDesktop && !selecting) {
+                IconButton(onClick = onLongPress, modifier = Modifier.padding(top = 2.dp).size(28.dp)) {
+                    Icon(Icons.Filled.MoreVert, contentDescription = stringResource(Res.string.library_selection_details))
+                }
+            }
+        }
         book.author?.let {
             Text(
                 text = it,

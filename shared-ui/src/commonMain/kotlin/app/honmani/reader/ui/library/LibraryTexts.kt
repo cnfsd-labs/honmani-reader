@@ -5,7 +5,6 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
-import androidx.compose.ui.platform.LocalContext
 import app.honmani.reader.data.library.BookImporter
 import app.honmani.reader.data.library.LibraryExporter
 import app.honmani.reader.sharedui.platform.pluralOf
@@ -75,7 +74,7 @@ internal fun noticeText(notice: LibraryNotice): String = when (notice) {
         }
     is LibraryNotice.CopySaved -> stringResource(Res.string.library_copy_saved, notice.title)
     is LibraryNotice.CopyFailed -> stringResource(Res.string.library_copy_failed, notice.title)
-    is LibraryNotice.AudiobookExport -> notice.result.message(LocalContext.current, notice.title)
+    is LibraryNotice.AudiobookExport -> notice.result.message(notice.title)
     is LibraryNotice.MarkedFinished -> stringResource(Res.string.marked_finished, notice.title)
     is LibraryNotice.MarkedFinishedBooks ->
         pluralStringResource(Res.plurals.marked_finished_books, notice.previous.size, notice.previous.size)
@@ -109,7 +108,7 @@ internal fun noticeText(notice: LibraryNotice): String = when (notice) {
 
 /** How "Export library" ended, for the Library's snackbar and Settings → Back up and restore. */
 @Composable
-internal fun exportResultText(result: LibraryExporter.Result): String = when (result) {
+fun exportResultText(result: LibraryExporter.Result): String = when (result) {
     is LibraryExporter.Result.Exported -> exportedText(result.exported, result.failed, result.stopped)
     LibraryExporter.Result.NothingToExport -> stringResource(Res.string.library_export_empty)
     LibraryExporter.Result.FolderUnusable -> stringResource(Res.string.library_folder_unusable)

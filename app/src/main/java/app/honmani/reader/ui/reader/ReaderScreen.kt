@@ -20,13 +20,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -102,10 +100,6 @@ import app.honmani.reader.sharedui.resources.session_left_book_action
 import app.honmani.reader.sharedui.resources.sync_back_to
 import app.honmani.reader.sharedui.resources.sync_continued
 import app.honmani.reader.sharedui.resources.sync_done
-import app.honmani.reader.sharedui.resources.sync_question_go
-import app.honmani.reader.sharedui.resources.sync_question_message
-import app.honmani.reader.sharedui.resources.sync_question_stay
-import app.honmani.reader.sharedui.resources.sync_question_title
 import app.honmani.reader.sharedui.resources.sync_still_failed
 import app.honmani.reader.ui.HomeTab
 import app.honmani.reader.ui.SwipeableSnackbarHost
@@ -115,6 +109,7 @@ import app.honmani.reader.ui.anki.showAnkiResult
 import app.honmani.reader.ui.anki.showVoiceProblem
 import app.honmani.reader.ui.library.AddBookStart
 import app.honmani.reader.ui.library.LibraryViewModel
+import app.honmani.reader.ui.library.SyncQuestionDialog
 import app.honmani.reader.ui.library.readNext
 import app.honmani.reader.ui.onboarding.OnboardingScreen
 import app.honmani.reader.ui.review.ReadNext
@@ -392,7 +387,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
     LaunchedEffect(audio.audiobookState.phase) {
         if (audio.audiobookState.phase == AudiobookPhase.PLAYING) audio.audiobook.hash?.let(container.sessionModes::played)
     }
-    val library: LibraryViewModel = viewModel(factory = LibraryViewModel.Factory)
+    val library: LibraryViewModel = viewModel(factory = LibraryViewModel.factory(container))
     // Books opened with Honmani from other apps: added in the library, a single one opened.
     LaunchedEffect(library) {
         container.openedBooks.received.collect { uris ->
@@ -401,7 +396,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
             mangaViewerSeriesId = null
             mangaViewerChapterKey = null
             tab = HomeTab.LIBRARY
-            library.addOpened(uris)
+            library.addOpened(uris.map { it.toString() })
         }
     }
     // Text shared from other apps becomes a book and opens.
@@ -857,24 +852,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
         // A backup Android brought back from the previous phone, offered once on a new install.
         AutoBackupOffer()
         // Progress sync asks before going back to another device's earlier place in a book.
-        val syncQuestion by library.syncQuestion.collectAsStateWithLifecycle()
-        syncQuestion?.let { question ->
-            AlertDialog(
-                onDismissRequest = { library.answerSync(false) },
-                title = { Text(stringResource(Res.string.sync_question_title)) },
-                text = { Text(stringResource(Res.string.sync_question_message, question.device, question.theirs, question.ours)) },
-                confirmButton = {
-                    TextButton(onClick = { library.answerSync(false) }) {
-                        Text(stringResource(Res.string.sync_question_stay, question.ours))
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { library.answerSync(true) }) {
-                        Text(stringResource(Res.string.sync_question_go, question.theirs))
-                    }
-                },
-            )
-        }
+        SyncQuestionDialog(library)
         val menuOpen by viewModel.menuOpen.collectAsStateWithLifecycle()
         // The book's text, read once the menu, the bookmark list or a new bookmark needs it (the slider, names, the page's
         // spot) and kept while the book stays open, so the menu's slider is ready at once the next time.

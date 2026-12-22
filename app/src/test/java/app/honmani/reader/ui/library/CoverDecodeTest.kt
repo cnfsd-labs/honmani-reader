@@ -1,6 +1,7 @@
 package app.honmani.reader.ui.library
 
 import android.graphics.Bitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -27,7 +28,7 @@ class CoverDecodeTest {
 
     @Test
     fun aLargeCoverIsScaledToTheTargetWidth() {
-        val decoded = CoverCache.decode(png(1200, 1800), target = 413)!!
+        val decoded = decodeCover(png(1200, 1800), target = 413)!!.asAndroidBitmap()
 
         assertEquals(413, decoded.width)
         assertEquals(620f, decoded.height.toFloat(), 1f)
@@ -36,7 +37,7 @@ class CoverDecodeTest {
 
     @Test
     fun aCoverAsWideAsAPowerOfTwoStepIsOnlySampled() {
-        val decoded = CoverCache.decode(png(800, 1200), target = 400)!!
+        val decoded = decodeCover(png(800, 1200), target = 400)!!.asAndroidBitmap()
 
         assertEquals(400, decoded.width)
         assertEquals(600, decoded.height)
@@ -44,7 +45,7 @@ class CoverDecodeTest {
 
     @Test
     fun aSmallCoverIsNotEnlarged() {
-        val decoded = CoverCache.decode(png(200, 300), target = 413)!!
+        val decoded = decodeCover(png(200, 300), target = 413)!!.asAndroidBitmap()
 
         assertEquals(200, decoded.width)
         assertEquals(300, decoded.height)
@@ -54,6 +55,6 @@ class CoverDecodeTest {
     fun aFileThatIsNoPictureGivesNothing() {
         val file = folder.newFile("cover.jpg").apply { writeText("not a picture") }
 
-        assertNull(CoverCache.decode(file, target = 413))
+        assertNull(decodeCover(file, target = 413))
     }
 }

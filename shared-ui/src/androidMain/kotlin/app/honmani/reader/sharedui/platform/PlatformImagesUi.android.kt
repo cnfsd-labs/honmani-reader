@@ -18,6 +18,16 @@ actual fun decodeImageBitmap(bytes: ByteArray): ImageBitmap? {
     return bitmap.asImageBitmap()
 }
 
+actual fun decodeThumbnail(bytes: ByteArray, maxSide: Int): ImageBitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    var sample = 1
+    while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxSide) sample *= 2
+    val options = BitmapFactory.Options().apply { inSampleSize = sample }
+    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)?.asImageBitmap()
+}
+
 /** 64 MB in memory. Android refuses to draw a bitmap over 100 MB, and a few such scans fill the RAM. */
 private const val MAX_PIXELS = 16_000_000L
 

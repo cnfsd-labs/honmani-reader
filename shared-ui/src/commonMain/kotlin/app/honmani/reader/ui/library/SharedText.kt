@@ -1,7 +1,5 @@
 package app.honmani.reader.ui.library
 
-import android.content.Intent
-
 /**
  * Text that becomes a book: shared from another app (a browser's article, a message) or pasted in
  * the library. It goes the way a text file does (the importer names the book after the file), so
@@ -67,21 +65,6 @@ object SharedText {
         if (bytes.size > MAX_BYTES) return Prepared.TooLarge
         val title = title(requestedTitle, text, fallbackTitle)
         return Prepared.Ready(title, "$title.txt", bytes)
-    }
-
-    /**
-     * The text of a "Share" intent that carries text and no file (a file goes through
-     * [OpenedBooks.bookUris]); null for any other intent. A share with empty text is returned too,
-     * so the reader hears that it was empty.
-     */
-    fun fromIntent(intent: Intent?): Shared? {
-        if (intent?.action != Intent.ACTION_SEND) return null
-        if (intent.type?.startsWith("text/") != true) return null
-        if (intent.hasExtra(Intent.EXTRA_STREAM)) return null
-        val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString().orEmpty()
-        val title = intent.getStringExtra(Intent.EXTRA_SUBJECT)?.takeIf { it.isNotBlank() }
-            ?: intent.getStringExtra(Intent.EXTRA_TITLE)
-        return Shared(text, title)
     }
 
     private val UNSAFE = setOf('/', '\\', ':', '*', '?', '"', '<', '>', '|')
