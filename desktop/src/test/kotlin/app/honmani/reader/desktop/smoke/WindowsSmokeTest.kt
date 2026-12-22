@@ -83,14 +83,17 @@ private class WindowsSmokeTest(private val exe: File, private val out: File) {
             waitFor("the mark gone", 10) { (!page.isMarked()).takeIf { it } }
             check(page.path().startsWith("/b")) { "Escape closed the book, not only the lookup" }
         }
-        step("select text with the mouse") {
+        step("highlight text selected with the mouse") {
             val from = waitFor("the start of a sentence", 10) { page.rectOf("名前") }
             page.drag(from, waitFor("its end", 10) { page.rectOf("無い") })
-            waitFor("the text marked in the page", 20) { page.isMarked().takeIf { it } }
-            Thread.sleep(700)
+            Thread.sleep(1_500)
             screenshot("selection")
+            click(COLOUR_X, COLOUR_Y)
+            Thread.sleep(1_000)
+            screenshot("highlighted")
             press(KeyEvent.VK_ESCAPE)
-            waitFor("the mark gone", 10) { (!page.isMarked()).takeIf { it } }
+            Thread.sleep(700)
+            check(page.path().startsWith("/b")) { "Escape closed the book, not only the lookup" }
         }
         step("enlarge a picture") {
             page.click(waitFor("the picture", 10) { page.picture() })
@@ -119,6 +122,8 @@ private class WindowsSmokeTest(private val exe: File, private val out: File) {
         check(words.any { it.expression == "猫" }) { "The looked-up word was not saved: ${words.map(WordEntity::expression)}" }
         val book = container.bookDao.observeAll().first().single()
         check(book.ttuId != null) { "The book has no id in the reader" }
+        val highlights = container.highlightDao.observe(book.contentHash).first()
+        check(highlights.size == 1) { "The highlight was not saved: $highlights" }
         check(book.characters > 0) { "The reading position was not saved: $book" }
     }
 
@@ -303,6 +308,10 @@ private class WindowsSmokeTest(private val exe: File, private val out: File) {
         /** On the first book's cover in a window of 1000 x 700 at the screen's corner. */
         const val BOOK_X = 140
         const val BOOK_Y = 180
+
+        /** The first highlight colour in the lookup panel. */
+        const val COLOUR_X = 729
+        const val COLOUR_Y = 247
 
         const val RAIL_X = 40
         const val LIBRARY_Y = 265
