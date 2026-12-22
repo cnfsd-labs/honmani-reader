@@ -3,8 +3,8 @@
 Reader for Japanese books and manga with tap-to-look-up (Android + Windows desktop, Kotlin Multiplatform).
 Books are rendered by ッツ Ebook Reader (ttu) in a WebView / WebView2; the rest is Compose Multiplatform.
 
-- `:shared` data and logic, incl. `shared/assets/honmani/` (JS injected into ttu); `:shared-ui` shared
-  screens (desktop, and manga/OCR/AI on Android); `:app` Android; `:desktop` Windows (C++ bridge in `desktop/native`).
+- `:shared` data and logic, incl. `shared/assets/honmani/` (JS injected into ttu); `:shared-ui` the
+  screens of both apps (the reader screen is per platform); `:app` Android; `:desktop` Windows (C++ bridge in `desktop/native`).
 - **Before changing an area, read its entry in `docs/engineering-notes.md`** (decisions, lessons).
   Phone checks: `docs/device-testing.md`.
 - Maintainer's notes (state, open tasks): private repository `cnfsd-labs/notes`, `honmani/README.md`
@@ -21,9 +21,8 @@ Books are rendered by ッツ Ebook Reader (ttu) in a WebView / WebView2; the res
 - **Network:** any new use goes into `docs/privacy-policy.md` in the same commit. Gemini stays opt-in.
 - **Permanent, never change:** application id `app.honmani.reader`, reader origin
   `https://appassets.androidplatform.net`, backed-up setting names and types, Anki note type ids.
-- **Database:** schema version 1 is edited in place (commit the regenerated `app/schemas` JSON) until the
-  first Play upload or closed test. From then on every change needs a migration and a test; never a
-  destructive fallback.
+- **Database:** versions in `app/schemas/released.txt` are frozen (1 since the closed test). Every change needs the
+  next version, a migration and a test; never a destructive fallback.
 - **New setting:** a `SettingsEntry` in `SettingsIndex.kt`, and `Backup.SETTING_TYPES` if backed up.
 - **New animation:** check `LocalMotionEnabled`.
 - Strings live in resources; user-facing errors are readable sentences. Behaviour changes come with tests.
