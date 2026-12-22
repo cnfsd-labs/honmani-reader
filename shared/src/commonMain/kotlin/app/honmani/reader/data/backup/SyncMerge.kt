@@ -218,8 +218,7 @@ class SyncMerge(
         val ownPrefix = "book:${installationId()}:"
         fun idOf(key: String): Long = ids.getOrPut(key) {
             library[key]?.id ?: waitingBefore[key]?.id
-                // Removed from this phone's library: its statistics are still under that id.
-                ?: key.removePrefix(ownPrefix).takeIf { key.startsWith(ownPrefix) }?.toLongOrNull()?.takeIf { it > 0 }
+                ?: Backup.statsIdOf(key, ownPrefix)
                 ?: (nextId--).also { newWaiting += WaitingBook(key, it) }
         }
         for (entry in file.books) {

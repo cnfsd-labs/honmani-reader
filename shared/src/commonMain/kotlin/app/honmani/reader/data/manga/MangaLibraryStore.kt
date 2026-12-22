@@ -30,6 +30,9 @@ fun mangaStatsBookId(seriesId: String): Long {
     return -magnitude
 }
 
+/** Whether [bookId] is one of [mangaStatsBookId]: the same for a series on every device. */
+fun isMangaStatsBookId(bookId: Long): Boolean = bookId <= -0x0000_0001_0000_0000L
+
 /** One watched folder (e.g. Mihon root/downloads or a local manga folder). */
 @Serializable
 data class MangaWatchedFolder(

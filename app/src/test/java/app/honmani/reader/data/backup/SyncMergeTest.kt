@@ -11,6 +11,8 @@ import app.honmani.reader.data.library.BookmarkEntity
 import app.honmani.reader.data.library.FolderEntity
 import app.honmani.reader.data.library.HighlightEntity
 import app.honmani.reader.data.library.PronunciationEntity
+import app.honmani.reader.data.manga.MangaSeriesId
+import app.honmani.reader.data.manga.mangaStatsBookId
 import app.honmani.reader.data.merge.UpdateClock
 import app.honmani.reader.data.review.ReadDayEntity
 import app.honmani.reader.data.review.ReviewCardEntity
@@ -670,6 +672,22 @@ class SyncMergeTest {
         settle(b, a)
 
         assertEquals(0L, a.secondsRead())
+    }
+
+    @Test
+    fun mangaReadingOfBothPhonesCountsForTheSameSeries() = runBlocking<Unit> {
+        val a = phone("a")
+        val b = phone("b")
+        val series = mangaStatsBookId(MangaSeriesId.of("Yotsuba"))
+        a.read(series, 60)
+        b.read(series, 30)
+        settle(a, b)
+        settle(a, b)
+
+        for (phone in listOf(a, b)) {
+            assertEquals(90L, phone.secondsRead())
+            assertEquals(setOf(series), phone.db.backupDao().readingDays().map { it.bookId }.toSet())
+        }
     }
 
     @Test

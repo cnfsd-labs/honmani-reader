@@ -13,6 +13,7 @@ import app.honmani.reader.data.library.FolderEntity
 import app.honmani.reader.data.library.BookSource
 import app.honmani.reader.data.library.RemovedBookEntity
 import app.honmani.reader.data.manga.MangaLibraryStore
+import app.honmani.reader.data.manga.isMangaStatsBookId
 import app.honmani.reader.data.opds.OpdsCatalogEntity
 import app.honmani.reader.data.review.ReadDayEntity
 import app.honmani.reader.data.review.ReviewCardEntity
@@ -292,8 +293,7 @@ class Backup(
             val ownPrefix = "book:${installationId()}:"
             fun idOf(key: String): Long = ids.getOrPut(key) {
                 library[key]?.id ?: waitingBefore[key]?.id
-                    // Removed from this phone's library: its statistics are still under that id.
-                    ?: key.removePrefix(ownPrefix).takeIf { key.startsWith(ownPrefix) }?.toLongOrNull()?.takeIf { it > 0 }
+                    ?: statsIdOf(key, ownPrefix)
                     ?: (nextId--).also { newWaiting += WaitingBook(key, it) }
             }
             for (entry in backup.books) {
@@ -597,6 +597,16 @@ class Backup(
     }
 
     companion object {
+        /**
+         * The id the statistics under [key] (`book:<installation>:<id>`) have here, for books outside the library: one removed
+         * from this phone's library keeps its id, and a manga series has the same id on every device. Null: not known here.
+         */
+        internal fun statsIdOf(key: String, ownPrefix: String): Long? {
+            if (!key.startsWith("book:")) return null
+            val id = key.substringAfterLast(':').toLongOrNull() ?: return null
+            return id.takeIf { isMangaStatsBookId(it) || (it > 0 && key.startsWith(ownPrefix)) }
+        }
+
         private fun names(entries: List<Enum<*>>): (String) -> Boolean = { value -> entries.any { it.name == value } }
 
         /**

@@ -52,6 +52,7 @@ class StatisticsViewModelTest {
         books: List<BookEntity> = emptyList(),
         recorded: List<FinishedBookEntity> = emptyList(),
         markRefoldExported: suspend (List<RefoldExport.Mark>) -> Unit = {},
+        mangaTitles: Map<Long, String> = emptyMap(),
     ) = StatisticsViewModel(
         days = flowOf(days),
         bookDays = { flowOf(emptyList()) },
@@ -64,6 +65,7 @@ class StatisticsViewModelTest {
         zone = { zone },
         now = { clock },
         markRefoldExported = markRefoldExported,
+        mangaTitles = flowOf(mangaTitles),
     )
 
     private fun millis(date: LocalDate, hour: Int) = date.atTime(hour, 0).atZone(zone).toInstant().toEpochMilli()
@@ -91,6 +93,15 @@ class StatisticsViewModelTest {
         assertEquals(4, finished(StatsPeriod.ALL))
         assertEquals(2, finished(StatsPeriod.WEEK))
         assertEquals(0, finished(StatsPeriod.TODAY))
+    }
+
+    @Test
+    fun mangaHasItsTitle() = runTest {
+        val viewModel = viewModel(days = listOf(ReadingDayEntity(-5_000_000_000, today.toString(), seconds = 60)), mangaTitles = mapOf(-5_000_000_000 to "よつばと！"))
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+
+        val state = viewModel.uiState.filterNotNull().first()
+        assertEquals(listOf("よつばと！"), state.summary.books.map { state.titles[it.first] })
     }
 
     @Test

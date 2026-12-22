@@ -12,6 +12,8 @@ import app.honmani.reader.data.library.BookmarkEntity
 import app.honmani.reader.data.library.HIGHLIGHT_TEXT_MAX
 import app.honmani.reader.data.library.HighlightEntity
 import app.honmani.reader.data.library.PronunciationEntity
+import app.honmani.reader.data.manga.MangaSeriesId
+import app.honmani.reader.data.manga.mangaStatsBookId
 import app.honmani.reader.data.review.Grade
 import app.honmani.reader.data.review.ReadDayEntity
 import app.honmani.reader.data.review.ReviewRepository
@@ -958,6 +960,25 @@ class BackupTest {
         assertEquals(1, phone.database.backupDao().lookupEvents().count { it.bookId == 99L })
         assertTrue(phone.restored.waiting().isEmpty())
         assertEquals(before, phone.snapshot())
+    }
+
+    @Test
+    fun mangaReadingIsNotCountedTwice_andStaysWithItsSeriesOnANewPhone() = runTest {
+        val series = mangaStatsBookId(MangaSeriesId.of("Yotsuba"))
+        val phone = oldPhone()
+        phone.read(series, "2026-10-01", seconds = 353, characters = 40)
+        val before = phone.days().toSet()
+        val backup = throughFile(phone.backup.export(readerSettings = null))
+        phone.read(series, "2026-10-02", seconds = 30, characters = 0)
+
+        repeat(2) { phone.backup.restore(backup) }
+
+        assertEquals(before + ReadingDayEntity(series, "2026-10-02", seconds = 30), phone.days().toSet())
+
+        val new = Phone("new")
+        repeat(2) { new.backup.restore(backup) }
+        assertEquals(353L, new.days().filter { it.bookId == series }.sumOf { it.seconds })
+        assertEquals(before.sumOf { it.seconds }, new.days().sumOf { it.seconds })
     }
 
     @Test

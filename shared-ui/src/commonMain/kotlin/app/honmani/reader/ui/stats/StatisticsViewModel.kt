@@ -13,6 +13,7 @@ import app.honmani.reader.data.difficulty.StoredDifficulty
 import app.honmani.reader.data.export.CsvExports
 import app.honmani.reader.data.export.RefoldExport
 import app.honmani.reader.data.library.BookEntity
+import app.honmani.reader.data.manga.mangaStatsBookId
 import app.honmani.reader.data.stats.BookReading
 import app.honmani.reader.data.stats.DayTotal
 import app.honmani.reader.data.stats.FinishedBook
@@ -113,6 +114,8 @@ class StatisticsViewModel(
     private val markRefoldExported: suspend (List<RefoldExport.Mark>) -> Unit = {},
     /** Finished books removed from the library; they still count as finished. */
     private val recordedFinished: Flow<List<FinishedBookEntity>> = flowOf(emptyList()),
+    /** Titles of the manga series, by the id their reading is counted under. */
+    private val mangaTitles: Flow<Map<Long, String>> = flowOf(emptyMap()),
 ) : ViewModel() {
     /** What the Refold export dialog tells: the day of the last export and the rows a new one would hold. */
     data class RefoldInfo(val lastExport: LocalDate?, val newRows: Int)
@@ -153,7 +156,7 @@ class StatisticsViewModel(
         combine(books, recordedFinished) { books, recorded -> books to FinishedBooks.merge(books, recorded) }
 
     val uiState: StateFlow<StatisticsUiState?> =
-        combine(days, libraryBooks, periodLookups, words) { days, (books, finished), (period, today, lookups), words ->
+        combine(days, libraryBooks, periodLookups, words, mangaTitles) { days, (books, finished), (period, today, lookups), words, manga ->
             val from = firstDay(period, today)
             fun inPeriod(millis: Long) = from == null || !dayClock.date(millis).isBefore(from)
             StatisticsUiState(
@@ -164,7 +167,7 @@ class StatisticsViewModel(
                 },
                 lookups = lookups,
                 words = words,
-                titles = books.associate { it.id to it.title },
+                titles = manga + books.associate { it.id to it.title },
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -194,7 +197,7 @@ class StatisticsViewModel(
     }
 
     private suspend fun refoldFile(again: Boolean): RefoldExport.Result {
-        val titles = books.first().associate { it.id to it.title }
+        val titles = mangaTitles.first() + books.first().associate { it.id to it.title }
         return RefoldExport.build(days = days.first(), titles = titles, again = again)
     }
 
@@ -305,6 +308,7 @@ class StatisticsViewModel(
                     setLastRefoldExport = container.refoldExportSettings::setLastExport,
                     markRefoldExported = container.readingDao::markRefoldExported,
                     recordedFinished = container.finishedBookDao.observeAll(),
+                    mangaTitles = container.mangaLibraryStore.state.map { manga -> manga.series.associate { mangaStatsBookId(it.seriesId) to it.title } },
                 )
             }
         }
