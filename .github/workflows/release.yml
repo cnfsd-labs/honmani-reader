@@ -44,6 +44,9 @@ jobs:
         with:
           submodules: true
 
+      - name: Database version frozen
+        run: scripts/check-schema-released.sh
+
       - uses: actions/setup-java@v6
         with:
           distribution: temurin

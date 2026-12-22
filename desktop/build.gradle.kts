@@ -40,7 +40,8 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Msi, TargetFormat.Exe)
             packageName = "Honmani"
-            packageVersion = "1.0.0"
+            // Rises with every build of CI: Windows Installer replaces an installed version only by a higher one.
+            packageVersion = System.getenv("HONMANI_DESKTOP_VERSION") ?: "0.1.0"
             vendor = "CNFSD Labs"
             modules("java.sql", "java.logging", "java.naming", "jdk.unsupported", "java.desktop")
 

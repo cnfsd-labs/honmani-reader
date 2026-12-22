@@ -17,14 +17,14 @@ Books are rendered by ッツ Ebook Reader (ttu) in a WebView / WebView2; the res
 - **Identity:** "CNFSD Labs" everywhere; no personal names in app, docs or commits.
 - **Licence** GPL-3.0-or-later. May copy from GPL-3.0+, LGPL-3.0, Apache-2.0, MPL-2.0, MIT, BSD, ISC,
   0BSD, CC0; not GPL-2.0-only, "non-commercial" or unlicensed; AGPL: ask first. Copied code keeps its notice,
-  names repo, path and commit, and is credited in `AboutScreen` and `SharedAboutScreen`.
+  names repo, path and commit, and is credited in `AboutScreen`.
 - **Network:** any new use goes into `docs/privacy-policy.md` in the same commit. Gemini stays opt-in.
 - **Permanent, never change:** application id `app.honmani.reader`, reader origin
   `https://appassets.androidplatform.net`, backed-up setting names and types, Anki note type ids.
 - **Database:** schema version 1 is edited in place (commit the regenerated `app/schemas` JSON) until the
   first Play upload or closed test. From then on every change needs a migration and a test; never a
   destructive fallback.
-- **New setting:** a `SettingsEntry` in `SettingsIndex.kt` (desktop: `SharedSettingsIndex.kt`), and `Backup.SETTING_TYPES` if backed up.
+- **New setting:** a `SettingsEntry` in `SettingsIndex.kt`, and `Backup.SETTING_TYPES` if backed up.
 - **New animation:** check `LocalMotionEnabled`.
 - Strings live in resources; user-facing errors are readable sentences. Behaviour changes come with tests.
 - Work goes to `main` (`git push origin HEAD:main`), no PRs unless asked. Pushing cancels the running

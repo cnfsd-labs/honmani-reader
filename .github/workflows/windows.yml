@@ -67,6 +67,8 @@ jobs:
           Copy-Item "desktop/native/build/Release/honmani_win32.dll" "$dest/honmani_win32.dll" -Force
 
       - name: Test shared, shared-ui and desktop; build distributable and MSI
+        env:
+          HONMANI_DESKTOP_VERSION: 0.1.${{ github.run_number }}
         run: ./gradlew --stacktrace :shared:jvmTest :shared-ui:jvmTest :desktop:test :desktop:createDistributable :desktop:packageMsi
 
       - name: Package portable ZIP
@@ -103,6 +105,8 @@ jobs:
 
       - name: Smoke test (start the app, open a book, look a word up, restart)
         timeout-minutes: 10
+        env:
+          HONMANI_DESKTOP_VERSION: 0.1.${{ github.run_number }}
         run: ./gradlew --stacktrace :desktop:smokeTest
 
       - name: Upload smoke test screenshots and log
