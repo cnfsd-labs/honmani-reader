@@ -542,6 +542,8 @@ and log in the artifact `windows-smoke-test`). By hand on a real PC:
 - Page keys, wheel, Ctrl+F; no white or black rectangle over search, settings, review or manga; resize; move to a monitor with other scaling.
 - Speakers use the Japanese Windows voice; AnkiConnect: test, add a card with sound and with a manga picture.
 - Sync folder with a phone: words, progress and highlights arrive (highlights are drawn in the book).
+- Drag over text -> highlight, colour, note, undo; click a picture -> enlarged, wheel zooms, Escape closes it.
+- Settings -> Backup: save to a chosen file, restore it; "Back up to a folder".
 - Refold export, cancel the save -> the next export still has the time.
 
 ## Known limitations (no need to report)

@@ -351,10 +351,10 @@
     <string name="settings_section_data">Backup</string>
     <string name="settings_section_help">Help and about</string>
     <string name="settings_section_goal">Goal and time</string>
-    <string name="settings_reading_summary">Reader, keep playing, lookup panel, sample books</string>
+    <string name="settings_reading_summary">Reader, lookup panel, sample books</string>
     <string name="settings_appearance_summary">Accent colour, difficulty on covers, word frequency</string>
     <string name="settings_flashcards_summary">Anki cards, review, known words</string>
-    <string name="settings_goal_summary">Daily goal, day starts at, reading time, widget</string>
+    <string name="settings_goal_summary">Daily goal, day starts at, reading time</string>
     <string name="settings_watched_title">Watched folder</string>
     <string name="settings_watched_none">Optional. Adds new EPUB and text files from a folder you choose.</string>
     <string name="settings_watched_watching">Watching %1$s (and its subfolders). New books are added when the library opens.</string>
@@ -366,7 +366,7 @@
     <string name="settings_watched_failed">That folder could not be kept. Try another one.</string>
     <string name="settings_books_summary">Auto-import and reading progress sync</string>
     <string name="settings_backup_summary">Save and restore your data</string>
-    <string name="settings_help_summary">Diagnostics, network activity, version</string>
+    <string name="settings_help_summary">How it works, network activity, version</string>
     <string name="settings_search_hint">Search settings</string>
     <string name="settings_search_none">No settings match “%1$s”.</string>
     <string name="settings_auto_import">Automatic import from book servers</string>

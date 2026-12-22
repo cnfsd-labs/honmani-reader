@@ -39,7 +39,12 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
   2.5, KSP 2.3 (move together), compileSdk 37.2 (Compose 1.13 needs 37.1+), targetSdk 36 (raise deliberately).
 - **Settings index:** `ui/settings/SettingsIndex.kt` is the one list behind the Settings pages and their search:
   a new setting needs a `SettingsEntry` (title, details, search words), a new block a `SettingsRow`
-  (`SettingsIndexTest` fails otherwise). Desktop has its own list, `SharedSettingsIndex.kt`: only settings the desktop app acts on.
+  (`SettingsIndexTest` fails otherwise). Both apps use it; `isShown(hasCatalogs, isDesktop)` leaves out what the platform lacks.
+- **One set of screens:** library, words, review, dictionaries, progress, settings and backup live in `:shared-ui` and are the same on Android and
+  Windows; only the reader (page, bars, lookup panel) is separate. Platform differences go through `HonmaniContainer`, `PlatformActions`,
+  the pickers and expect/actual. A screen used by both is tested from `:app`, so what its tests need is `public`.
+- **Rotation while a book loads:** ttu loses the place if the page changes size while it lays the book out, so `ReaderWebView` holds the
+  screen's orientation until the book is shown and `keep-position.js` has noted its place.
 - **Reader settings:** ttu's localStorage is the only store (Honmani's own as `honmani*` keys); theme
   follows the system until the reader picks one (`honmaniAutoTheme`).
 - **Motion and sounds.** Animations use the springs in `ui/theme/Motion.kt` and run only when

@@ -3,6 +3,7 @@ package app.honmani.reader.ui.reader
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.pm.ActivityInfo
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.res.Configuration
@@ -102,6 +103,12 @@ private const val SETTINGS_PATH = "/settings"
  * it), and at most this long, should the WebView never say so.
  */
 private const val UNCOVER_SETTLE_MS = 120L
+
+/** How long the screen's orientation is held at most, should a page never report its book shown. */
+private const val HOLD_ORIENTATION_MS = 15_000L
+
+/** Until `keep-position.js` has noted the place of a book that has just come on screen, and can bring it back. */
+private const val PLACE_NOTED_MS = 1_200L
 
 /** Whether this device's WebView supports what the reader needs (WebView 87+, from 2020). */
 fun isReaderWebViewSupported(): Boolean =
@@ -212,6 +219,9 @@ fun ReaderWebView(
     // While a book opens, the caller keeps covering the reader until the book is on screen (or
     // a little while has passed), so ttu's blank page and spinner don't flash up.
     val uncover = remember { arrayOfNulls<Job>(1) }
+    // ttu loses the reading place if the page changes size while it lays out the book, so a turn of the phone waits.
+    var bookLoading by remember { mutableStateOf(false) }
+    HoldOrientation(bookLoading)
     fun uncoverAfter(delayMs: Long) {
         uncover[0]?.cancel()
         uncover[0] = scope.launch {
@@ -356,6 +366,10 @@ fun ReaderWebView(
                             is BridgeMessage.Library -> ttuLibrary.onMessage(message.message)
                             is BridgeMessage.BookShown -> {
                                 currentOnBookShown()
+                                scope.launch {
+                                    delay(PLACE_NOTED_MS)
+                                    bookLoading = false
+                                }
                                 if (uncover[0] != null) uncoverWhenDrawn()
                             }
                             BridgeMessage.SettingsShown ->
@@ -421,6 +435,7 @@ fun ReaderWebView(
                         val wasAtLibrary = atLibrary
                         atLibrary = path in ReaderBack.LIBRARY_PATHS
                         inBook = bookId != null
+                        if (bookId != openBookId[0]) bookLoading = bookId != null
                         openBookId[0] = bookId
                         when {
                             wasAtLibrary && !atLibrary && bookId != null -> uncoverAfter(UNCOVER_TIMEOUT_MS)
@@ -460,6 +475,22 @@ fun ReaderWebView(
                 }
             },
         )
+    }
+}
+
+/** Keeps the screen the way up it is while [held], at most [HOLD_ORIENTATION_MS]; then it turns as the phone is held. */
+@Composable
+private fun HoldOrientation(held: Boolean) {
+    val activity = LocalActivity.current ?: return
+    LaunchedEffect(activity, held) {
+        if (!held) return@LaunchedEffect
+        val before = activity.requestedOrientation
+        activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
+        try {
+            delay(HOLD_ORIENTATION_MS)
+        } finally {
+            activity.requestedOrientation = before
+        }
     }
 }
 
