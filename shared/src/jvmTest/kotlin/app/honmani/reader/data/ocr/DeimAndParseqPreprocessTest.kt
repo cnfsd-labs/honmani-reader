@@ -20,7 +20,7 @@ class DeimAndParseqPreprocessTest {
         assertEquals((0.0f - 0.456f) / 0.224f, tensor[plane], 1e-3f)
         assertEquals((0.0f - 0.406f) / 0.225f, tensor[2 * plane], 1e-3f)
 
-        // Bottom-right pixel (1023, 1023) lies in zero-padded black region (R=0, G=0, B=0).
+        // The bottom-right pixel lies in zero-padded black region (R=0, G=0, B=0).
         val lastIdx = plane - 1
         assertEquals((0.0f - 0.485f) / 0.229f, tensor[lastIdx], 1e-3f)
         assertEquals((0.0f - 0.456f) / 0.224f, tensor[plane + lastIdx], 1e-3f)
@@ -28,8 +28,39 @@ class DeimAndParseqPreprocessTest {
     }
 
     @Test
+    fun deimFeedsTheModelTheSizeItAsksFor() {
+        for (side in listOf(800, 640)) {
+            var fed = longArrayOf()
+            val session = object : OnnxSession {
+                override val inputNames = listOf("images", "orig_target_sizes")
+                override val outputNames = listOf("labels", "boxes", "scores", "char_count")
+                override fun inputShape(name: String) = longArrayOf(-1L, 3L, side.toLong(), side.toLong()).takeIf { name == "images" }
+                override fun run(inputs: Map<String, OnnxTensorValue>): Map<String, OnnxTensorValue> {
+                    val images = inputs.getValue("images") as OnnxTensorValue.FloatTensor
+                    assertEquals(3 * side * side, images.data.size)
+                    fed = images.shape
+                    assertEquals(listOf(side.toLong(), side.toLong()), (inputs.getValue("orig_target_sizes") as OnnxTensorValue.LongTensor).data.toList())
+                    return mapOf(
+                        "labels" to OnnxTensorValue.LongTensor(longArrayOf(2L), longArrayOf(1L, 1L)),
+                        // The right half of the model's square.
+                        "boxes" to OnnxTensorValue.FloatTensor(floatArrayOf(side / 2f, 0f, side.toFloat(), side.toFloat()), longArrayOf(1L, 1L, 4L)),
+                        "scores" to OnnxTensorValue.FloatTensor(floatArrayOf(0.9f), longArrayOf(1L, 1L)),
+                        "char_count" to OnnxTensorValue.LongTensor(longArrayOf(3L), longArrayOf(1L, 1L)),
+                    )
+                }
+                override fun close() = Unit
+            }
+
+            val found = DeimLayoutDetector(session).detect(RgbImage(100, 100, IntArray(100 * 100) { 0xFFFFFF })).single()
+
+            assertEquals(listOf(1L, 3L, side.toLong(), side.toLong()), fed.toList())
+            assertEquals(listOf(50, 0, 100, 100), listOf(found.x1, found.y1, found.x2, found.y2))
+        }
+    }
+
+    @Test
     fun deimDecodeMapsClassIndexRescalesAndSuppressesSameClassOverlaps() {
-        // Image 1000x2000 -> side = 2000 -> scale = 2000 / 1024f.
+        // Image 1000x2000 -> side = 2000 -> scale = 2000 / 800f.
         // Labels are 1-based: label 2 -> classIndex 1 (LINE_MAIN), label 17 -> classIndex 16 (LINE_TITLE).
         val outputs = listOf(
             OnnxTensorValue.LongTensor(longArrayOf(2L, 2L, 17L, 2L), longArrayOf(1L, 4L)),
@@ -63,7 +94,7 @@ class DeimAndParseqPreprocessTest {
         val lineTitle = detections.first { it.layoutClass == NdlLayoutClass.LINE_TITLE }
 
         // Larger LINE_MAIN kept despite lower score than the nested smaller box.
-        val scale = 2000f / 1024f
+        val scale = 2000f / 800f
         assertEquals(100f * scale, lineMain.x1.toFloat(), 1f)
         assertEquals(300f * scale, lineMain.x2.toFloat(), 1f)
         assertEquals(3, lineMain.predCharCount)

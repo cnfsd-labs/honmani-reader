@@ -76,7 +76,6 @@ class DeimLayoutDetector(
     private val overlapThreshold: Float = DEFAULT_OVERLAP_THRESHOLD,
 ) {
     fun detect(image: RgbImage): List<LayoutDetection> {
-        val tensorData = preprocessImage(image)
         val inputNames = session.inputNames
         val imageInputName = inputNames.firstOrNull {
             it.equals("images", ignoreCase = true) || it.contains("image", ignoreCase = true)
@@ -85,14 +84,15 @@ class DeimLayoutDetector(
             it != imageInputName && (it.equals("orig_target_sizes", ignoreCase = true) || it.contains("size", ignoreCase = true))
         } ?: inputNames.firstOrNull { it != imageInputName }
 
+        val inputSize = session.inputShape(imageInputName)?.lastOrNull()?.toInt()?.takeIf { it > 0 } ?: INPUT_SIZE
         val inputs = LinkedHashMap<String, OnnxTensorValue>(2)
         inputs[imageInputName] = OnnxTensorValue.FloatTensor(
-            data = tensorData,
-            shape = longArrayOf(1L, 3L, INPUT_SIZE.toLong(), INPUT_SIZE.toLong()),
+            data = preprocessImage(image, inputSize),
+            shape = longArrayOf(1L, 3L, inputSize.toLong(), inputSize.toLong()),
         )
         if (sizeInputName != null) {
             inputs[sizeInputName] = OnnxTensorValue.LongTensor(
-                data = longArrayOf(INPUT_SIZE.toLong(), INPUT_SIZE.toLong()),
+                data = longArrayOf(inputSize.toLong(), inputSize.toLong()),
                 shape = longArrayOf(1L, 2L),
             )
         }
@@ -109,11 +109,13 @@ class DeimLayoutDetector(
             imageHeight = image.height,
             scoreThreshold = scoreThreshold,
             overlapThreshold = overlapThreshold,
+            inputSize = inputSize,
         )
     }
 
     companion object {
-        const val INPUT_SIZE = 1024
+        /** The pinned model's side: 800, although its file name says 1024x1024. The model itself is asked first. */
+        const val INPUT_SIZE = 800
         const val DEFAULT_SCORE_THRESHOLD = 0.25f
         const val DEFAULT_OVERLAP_THRESHOLD = 0.9f
 
@@ -126,27 +128,27 @@ class DeimLayoutDetector(
 
         /**
          * Zero-pads [image] top-left to a square of `max(width, height)`, bilinearly resizes to
-         * `1024x1024`, and applies ImageNet normalization in NCHW `[1, 3, 1024, 1024]` RGB order.
+         * `[inputSize] x [inputSize]`, and applies ImageNet normalization in NCHW `[1, 3, inputSize, inputSize]` RGB order.
          */
-        fun preprocessImage(image: RgbImage): FloatArray {
+        fun preprocessImage(image: RgbImage, inputSize: Int = INPUT_SIZE): FloatArray {
             val srcW = image.width
             val srcH = image.height
             val rgb = image.rgb
             val side = maxOf(srcW, srcH)
-            val scale = if (side > 1) (side - 1).toFloat() / (INPUT_SIZE - 1).toFloat() else 0f
+            val scale = if (side > 1) (side - 1).toFloat() / (inputSize - 1).toFloat() else 0f
 
-            val plane = INPUT_SIZE * INPUT_SIZE
+            val plane = inputSize * inputSize
             val out = FloatArray(3 * plane)
 
-            for (dy in 0 until INPUT_SIZE) {
+            for (dy in 0 until inputSize) {
                 val sy = dy * scale
                 val y0 = floor(sy).toInt().coerceIn(0, side - 1)
                 val y1 = (y0 + 1).coerceAtMost(side - 1)
                 val fy = sy - y0
                 val oneMinusFy = 1f - fy
-                val dstRow = dy * INPUT_SIZE
+                val dstRow = dy * inputSize
 
-                for (dx in 0 until INPUT_SIZE) {
+                for (dx in 0 until inputSize) {
                     val sx = dx * scale
                     val x0 = floor(sx).toInt().coerceIn(0, side - 1)
                     val x1 = (x0 + 1).coerceAtMost(side - 1)
@@ -203,6 +205,7 @@ class DeimLayoutDetector(
             imageHeight: Int,
             scoreThreshold: Float = DEFAULT_SCORE_THRESHOLD,
             overlapThreshold: Float = DEFAULT_OVERLAP_THRESHOLD,
+            inputSize: Int = INPUT_SIZE,
         ): List<LayoutDetection> {
             if (outputs.size < 3 || imageWidth <= 0 || imageHeight <= 0) return emptyList()
 
@@ -216,7 +219,7 @@ class DeimLayoutDetector(
             if (count <= 0) return emptyList()
 
             val side = maxOf(imageWidth, imageHeight)
-            val scale = side.toFloat() / INPUT_SIZE.toFloat()
+            val scale = side.toFloat() / inputSize.toFloat()
             val raw = ArrayList<LayoutDetection>(count)
 
             for (i in 0 until count) {

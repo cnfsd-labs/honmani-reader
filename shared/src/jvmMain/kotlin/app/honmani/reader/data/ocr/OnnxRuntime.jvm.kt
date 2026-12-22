@@ -3,6 +3,7 @@ package app.honmani.reader.data.ocr
 import ai.onnxruntime.OnnxJavaType
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
+import ai.onnxruntime.OrtException
 import ai.onnxruntime.OrtSession
 import ai.onnxruntime.TensorInfo
 import java.io.File
@@ -33,6 +34,8 @@ private class JvmOnnxSession(
 ) : OnnxSession {
     override val inputNames: List<String> = session.inputNames.toList()
     override val outputNames: List<String> = session.outputNames.toList()
+
+    override fun inputShape(name: String): LongArray? = (session.inputInfo[name]?.info as? TensorInfo)?.shape
 
     override fun run(inputs: Map<String, OnnxTensorValue>): Map<String, OnnxTensorValue> {
         val created = ArrayList<OnnxTensor>(inputs.size)
@@ -83,6 +86,8 @@ private class JvmOnnxSession(
                 }
                 return outputs
             }
+        } catch (e: OrtException) {
+            throw TextRecognitionException(e)
         } finally {
             for (tensor in created) {
                 runCatching { tensor.close() }
