@@ -213,6 +213,7 @@ class Backup(
                         lookedUpAt = lookup.lookedUpAt,
                         origin = lookup.origin.name,
                         position = lookup.position,
+                        manga = lookup.manga?.let(BackupMangaPlace::of),
                     )
                 },
                 card = tables.cards[word.id]?.let { backupCard(it).copy(updatedAt = if (sync != null) it.updatedAt else 0) },
@@ -396,6 +397,7 @@ class Backup(
                             lookedUpAt = lookup.lookedUpAt,
                             origin = LookupOrigin.entries.firstOrNull { it.name == lookup.origin } ?: LookupOrigin.READER,
                             position = lookup.position,
+                            manga = lookup.manga?.toPlace(),
                         )
                     }
                 // The backup's card wins: restoring is meant to bring the review memory back as it was.

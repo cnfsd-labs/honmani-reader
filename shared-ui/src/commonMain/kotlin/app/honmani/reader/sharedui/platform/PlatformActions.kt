@@ -48,6 +48,9 @@ interface PlatformActions {
 
     fun openExternalUrl(url: String)
 
+    /** Opens a new message in the mail program; nothing is sent until the reader sends it there. */
+    fun composeEmail(address: String, subject: String, body: String)
+
     fun copyToClipboard(text: String)
 
     /** The system itself tells that something was copied (Android 13 and later). */

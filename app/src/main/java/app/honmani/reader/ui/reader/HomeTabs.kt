@@ -36,6 +36,7 @@ import app.honmani.reader.AppContainer
 import app.honmani.reader.data.library.BookEntity
 import app.honmani.reader.data.review.ReviewScope
 import app.honmani.reader.data.review.ReviewWord
+import app.honmani.reader.data.words.MangaPlace
 import app.honmani.reader.diagnostics.ReaderDiagnostics
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_share_diagnostics
@@ -52,6 +53,8 @@ import app.honmani.reader.ui.review.ReviewScopeChoice
 import app.honmani.reader.ui.settings.SettingsScreen
 import app.honmani.reader.ui.theme.LocalMotionEnabled
 import app.honmani.reader.ui.theme.motionTween
+import app.honmani.reader.ui.words.OpenablePlaces
+import app.honmani.reader.ui.words.WordPlace
 import app.honmani.reader.ui.words.WordsScreen
 import org.jetbrains.compose.resources.stringResource
 
@@ -74,6 +77,8 @@ internal fun HomeTabs(
     reviewBooks: List<BookEntity>,
     onOpenMangaSeries: (String) -> Unit = {},
     onOpenMangaChapter: (seriesId: String, chapterKey: String) -> Unit = { _, _ -> },
+    openable: OpenablePlaces = OpenablePlaces(),
+    onOpenManga: (MangaPlace) -> Unit = {},
 ) {
     var tab by tabState
     var focusSearch by focusSearchState
@@ -188,11 +193,16 @@ internal fun HomeTabs(
                         reviewChoice = ReviewScopeChoice(reviewScope, reviewBooks.filter { !it.hidden }) {
                             container.reviewScope.value = it
                         },
-                        libraryBookIds = remember(reviewBooks) { reviewBooks.mapTo(HashSet()) { it.id } },
+                        openable = openable,
                         // Back from the book returns to Words.
-                        onOpenBook = { id, position ->
-                            overlays.openAt = position?.let { id to it }
-                            library.open(id)
+                        onOpenPlace = { place ->
+                            when (place) {
+                                is WordPlace.Book -> {
+                                    overlays.openAt = place.position?.let { place.bookId to it }
+                                    library.open(place.bookId)
+                                }
+                                is WordPlace.Manga -> onOpenManga(place.place)
+                            }
                         },
                     )
                     HomeTab.PROGRESS -> ProgressTab(

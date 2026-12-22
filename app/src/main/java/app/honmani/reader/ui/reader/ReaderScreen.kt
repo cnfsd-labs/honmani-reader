@@ -61,10 +61,10 @@ import app.honmani.reader.HonmaniApplication
 import app.honmani.reader.audio.UiSound
 import app.honmani.reader.data.ai.AiSentenceContext
 import app.honmani.reader.data.library.BookText
-import app.honmani.reader.data.library.BookmarkEntity
 import app.honmani.reader.data.settings.ReaderSettings
 import app.honmani.reader.data.stats.ReadingStats
 import app.honmani.reader.data.stats.StatsPeriod
+import app.honmani.reader.data.words.MangaPlace
 import app.honmani.reader.data.words.ReadingSession
 import app.honmani.reader.diagnostics.logWarning
 import app.honmani.reader.readaloud.AudiobookPhase
@@ -119,6 +119,7 @@ import app.honmani.reader.ui.settings.ReaderSettingsScreen
 import app.honmani.reader.ui.settings.syncFailureReason
 import app.honmani.reader.ui.theme.CollectHaptics
 import app.honmani.reader.ui.theme.CollectSounds
+import app.honmani.reader.ui.words.OpenablePlaces
 import app.honmani.reader.widget.HonmaniWidget
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -171,6 +172,14 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
     var mangaSeriesId by rememberSaveable { mutableStateOf<String?>(null) }
     var mangaViewerSeriesId by rememberSaveable { mutableStateOf<String?>(null) }
     var mangaViewerChapterKey by rememberSaveable { mutableStateOf<String?>(null) }
+    // The page the viewer opens at, for a word's "Open in manga"; null: where the reader left the chapter.
+    var mangaViewerPage by rememberSaveable { mutableStateOf<Int?>(null) }
+    LaunchedEffect(mangaViewerSeriesId) { if (mangaViewerSeriesId == null) mangaViewerPage = null }
+    val openMangaAt = { place: MangaPlace ->
+        mangaViewerPage = place.page
+        mangaViewerSeriesId = place.series
+        mangaViewerChapterKey = place.chapter
+    }
     var aiContextProvider by remember { mutableStateOf<(suspend () -> AiSentenceContext?)?>(null) }
     val tabState = rememberSaveable { mutableStateOf(HomeTab.LIBRARY) }
     var tab by tabState
@@ -496,6 +505,10 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
     // Words due, for the badge on the Words tab, and the new words a session would start.
     val reviewScope by container.reviewScope.collectAsStateWithLifecycle()
     val reviewBooks by remember(container) { container.bookDao.observeAll() }.collectAsStateWithLifecycle(emptyList())
+    val mangaLibrary by container.mangaLibraryStore.state.collectAsStateWithLifecycle()
+    val openable = remember(reviewBooks, mangaLibrary) {
+        OpenablePlaces(reviewBooks.mapTo(HashSet()) { it.id }, OpenablePlaces.mangaChapters(mangaLibrary))
+    }
     val dueToday by remember(container) {
         flow { emitAll(container.reviewRepository.observeDueToday(container.reviewSettings.reviewsPerDay)) }
     }.collectAsStateWithLifecycle(emptyList())
@@ -812,6 +825,8 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
                         mangaViewerSeriesId = s
                         mangaViewerChapterKey = c
                     },
+                    openable = openable,
+                    onOpenManga = openMangaAt,
                 )
             }
         }
@@ -835,14 +850,17 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
                 MangaViewerScreen(
                     seriesId = viewerSeries,
                     chapterKey = viewerChapter,
+                    atPage = mangaViewerPage,
                     onBack = {
                         mangaViewerSeriesId = null
                         mangaViewerChapterKey = null
+                        mangaViewerPage = null
                     },
                     lookupSlot = { request, onClose ->
                         SharedLookupPanelForManga(request = request, onClose = onClose, whenAnkiReady = anki::whenReady)
                     },
                     onOpenChapter = { s, c ->
+                        mangaViewerPage = null
                         mangaViewerSeriesId = s
                         mangaViewerChapterKey = c
                     },
@@ -999,21 +1017,17 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
                     val hash = current.hash
                     if (text != null && here != null && hash != null) {
                         viewModel.closeMenu()
-                        val name = BookPlace.defaultName(text.around(here.characters.toInt())?.after.orEmpty())
-                            ?: defaultName(BookPlace.percent(here.characters, here.total.toLong()))
+                        val added = BookPlace.newBookmark(
+                            hash, text, here.characters, defaultName(BookPlace.percent(here.characters, here.total.toLong())), System.currentTimeMillis(),
+                        )
                         // Saved at once under the text found there; the snackbar offers to name it.
                         scope.launch {
-                            val id = container.bookmarkDao.put(
-                                BookmarkEntity(
-                                    contentHash = hash, name = name, characters = here.characters,
-                                    total = here.total.toLong(), createdAt = System.currentTimeMillis(),
-                                ),
-                            )
+                            val id = container.bookmarkDao.put(added)
                             container.uiSounds.play(UiSound.MARK)
                             jumpSnackbar.currentSnackbarData?.dismiss()
                             val result = jumpSnackbar.showSnackbar(bookmarkAdded, renameLabel, duration = SnackbarDuration.Long)
                             if (result == SnackbarResult.ActionPerformed) {
-                                overlays.bookmarkDraft = BookmarkDraft(here.characters, here.total.toLong(), name, id)
+                                overlays.bookmarkDraft = BookmarkDraft(added.characters, added.total, added.name, id)
                             }
                         }
                     }
@@ -1098,6 +1112,11 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
                     overlays.reviewShown = false
                     overlays.openAt = position?.let { id to it }
                     library.open(id)
+                },
+                openable = openable,
+                onOpenManga = { place ->
+                    overlays.reviewShown = false
+                    openMangaAt(place)
                 },
             )
         }

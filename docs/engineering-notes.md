@@ -28,7 +28,9 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
   verify the data integrity": dev machines only, since both backup rule files exclude the DB).
   **Freeze the schema from the first Play upload or closed test, not later** (testers update over old
   data). Day columns: `reading_day.day` is `yyyy-MM-dd` text, `read_day.day` an epoch-day number (both local dates; permanent once frozen). Once frozen: a change needs a new version, a migration in `HonmaniDatabase.MIGRATIONS`, a test
-  in `DatabaseMigrationTest` and the exported JSON committed. No destructive fallback.
+  in `DatabaseMigrationTest` and the exported JSON committed. No destructive fallback. `app/schemas/released.txt` lists the frozen versions: the
+  "Release bundle" workflow refuses one that is missing there, `ReleasedSchemasTest` fails if a listed one is edited or has no migration. Write a
+  migration with `migrate(connection: SQLiteConnection)`: Android and the desktop use different SQLite drivers.
 - **Android backup** keeps the `settings` preferences and `files/auto-backup/` (`AutoBackup`: the
   Settings backup zip, rewritten when the reader leaves a book or the app goes to the background, only
   if its content changed (never on start), dropped over 10 MB, offered once on a new install). Everything tied to this phone (first start, encrypted keys,
@@ -105,7 +107,15 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
   window's X: `taskkill` also hits the launcher's hidden window and hangs it. Keep the shipped app free of test hooks.
 - **Manga:** the library is `manga-library.json`, not Room; recognised text is cached per page outside the backup. Text comes from a `.mokuro`
   file, then the cache, then the models; one page at a time (`MangaPageOcrService`), a new chapter job replaces the running one.
+- **Manga lookups** keep series, chapter and page (`word_lookup.manga_*`, names as in the manga library, so the same on every device) for "Open in
+  manga". Opening a page that way moves the reader's place only once a page is turned.
+- **AI answers** can be reported (a mail to CNFSD Labs, written and sent by the reader): Google Play asks for it. Google's terms allow the Gemini API
+  only from age 18 and in the EEA, Switzerland and the UK only with a paid key: the consent dialog says both.
+- **Windows version:** `0.1.<run number>` from CI (`HONMANI_DESKTOP_VERSION`): Windows Installer replaces an installed version only by a higher one.
+  `upgradeUuid` is permanent.
 - **PDF OCR:** every PDF is read by OCR; a checkpoint per page lets a retry go on; the EPUB keeps the PDF's hash, so the same PDF is recognised.
+  Ask an ONNX model for its input size: `deim-s-1024x1024` takes 800 x 800, and no PDF could be read until 2026-12-22 because tests only used fake
+  models. After a change to models or preprocessing, convert a real PDF on the phone.
 
 ## Lessons (each cost a CI or device round trip)
 

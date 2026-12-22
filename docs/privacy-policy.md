@@ -162,7 +162,9 @@ not your device's model or operating system version (progress sync sends the nam
   and sent exclusively in the `x-goog-api-key` header to `generativelanguage.googleapis.com` over https (redirects are
   disabled so the header is never forwarded elsewhere). Explaining a sentence sends that sentence, the word you looked up, up to
   three sentences before and three after it (at most about 1,200 characters in all, never whole chapters), the question you
-  type, if any, and for a further question the answers so far. Re-reading a speech bubble with AI Vision sends only the
+  type, if any, and for a further question the answers so far. "Report this answer" opens a message to CNFSD Labs in your
+  mail program with the last answer in it; you can change it, and nothing is sent until you send it there. Google allows
+  its Gemini API only to people aged 18 or over, and in the EEA, Switzerland and the UK only with a key on its paid tier. Re-reading a speech bubble with AI Vision sends only the
   picture of that bubble. "Test connection" in Settings sends a short fixed text with your key. Note that Google's Gemini API applies different data
   handling terms to its free tier and paid tier (Google may use prompts and outputs submitted on the free tier to improve
   its products, whereas paid-tier API usage is subject to Google's paid API terms). Review the

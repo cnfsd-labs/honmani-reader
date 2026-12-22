@@ -41,6 +41,7 @@ import app.honmani.reader.sharedui.platform.pickedFile
 import app.honmani.reader.sharedui.platform.textOf
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.about_no_browser
+import app.honmani.reader.sharedui.resources.email_no_app
 import app.honmani.reader.ui.anki.AnkiProblemNotice
 import app.honmani.reader.ui.lookup.LookupActivity
 import app.honmani.reader.widget.HonmaniWidget
@@ -189,6 +190,16 @@ class AndroidPlatformActions(
             appContext.startActivity(intent)
         } catch (_: ActivityNotFoundException) {
             (appContext as HonmaniApplication).container.showMessage(textOf(Res.string.about_no_browser, url))
+        }
+    }
+
+    override fun composeEmail(address: String, subject: String, body: String) {
+        // The whole message in the address: some mail apps ignore the extras of a SENDTO.
+        val uri = Uri.parse("mailto:$address?subject=${Uri.encode(subject)}&body=${Uri.encode(body)}")
+        try {
+            appContext.startActivity(Intent(Intent.ACTION_SENDTO, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: ActivityNotFoundException) {
+            (appContext as HonmaniApplication).container.showMessage(textOf(Res.string.email_no_app, address))
         }
     }
 

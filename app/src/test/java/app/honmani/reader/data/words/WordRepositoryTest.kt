@@ -4,6 +4,8 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import app.honmani.reader.data.HonmaniDatabase
 import app.honmani.reader.ui.words.OpenInBook
+import app.honmani.reader.ui.words.OpenablePlaces
+import app.honmani.reader.ui.words.WordPlace
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -63,7 +65,7 @@ class WordRepositoryTest {
         val id = undo.wordId
         val old = repository.latestLookups(id).single()
         assertEquals(null, old.position)
-        assertEquals(OpenInBook.Place(1L, null), OpenInBook.placeOf(listOf(old), setOf(1L)))
+        assertEquals(WordPlace.Book(1L, null), OpenInBook.placeOf(listOf(old), OpenablePlaces(setOf(1L))))
         now += 2 * 60 * 60 * 1000L
         repository.record(lookup("猫", sentence = "猫が鳴いた。", bookTitle = "本").copy(position = 1_234))
         now += 2 * 60 * 60 * 1000L
@@ -71,7 +73,7 @@ class WordRepositoryTest {
         repository.record(lookup("猫", sentence = "猫だ。", bookTitle = "本"))
         val lookups = repository.latestLookups(id)
         assertEquals(1_234L, lookups.single { it.sentence == "猫が鳴いた。" }.position)
-        assertEquals(OpenInBook.Place(1L, 1_234L), OpenInBook.placeOf(lookups, setOf(1L)))
+        assertEquals(WordPlace.Book(1L, 1_234L), OpenInBook.placeOf(lookups, OpenablePlaces(setOf(1L))))
         // No book, no place: a position is only kept with the book it is in.
         val searched = repository.record(lookup("犬").copy(position = 5))!!
         assertEquals(null, repository.latestLookups(searched.wordId).single().position)
@@ -502,5 +504,18 @@ class WordRepositoryTest {
         repository.setFurigana(id, "猫[ねこ]")
         assertEquals("猫[ねこ]", repository.find(id)!!.furigana)
         assertEquals(mapOf(WordRepository.key("猫", "よみ") to "猫[ねこ]"), repository.furiganaAmong(listOf("猫" to "よみ", "犬" to "よみ")))
+    }
+
+    @Test
+    fun aWordMetInABookAndInAMangaIsOneWordWithBothPlaces() = runTest {
+        repository.record(lookup("猫", sentence = "吾輩は猫である。", surfaceStart = 3, bookTitle = "吾輩は猫である").copy(bookId = 7, position = 3))
+        now += 86_400_000
+        repository.record(lookup("猫", sentence = "猫だ!", bookTitle = "よつばと!").copy(manga = MangaPlace("yotsuba", "1", 12)))
+
+        val word = database.wordDao().observeAll().first().single()
+        assertEquals(2, word.lookupCount)
+        val places = database.wordDao().allLookups(word.id).sortedBy { it.lookedUpAt }
+        assertEquals(listOf("吾輩は猫である" to null, "よつばと!" to MangaPlace("yotsuba", "1", 12)), places.map { it.bookTitle to it.manga })
+        assertEquals(listOf<Long?>(3, null), places.map { it.position })
     }
 }

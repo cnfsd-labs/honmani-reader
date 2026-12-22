@@ -519,6 +519,8 @@ adb shell bmgr enable false
 - Long-press drag or the pencil -> the box is read; no OCR models -> a hint, `.mokuro` chapters work anyway.
 - Add to Anki -> card with the panel's picture; without AnkiDroid's permission it is asked for first.
 - "OCR chapter": notification with progress and Cancel, goes on in the background, resumes.
+- A word looked up in a bubble: Words -> the word -> "Open in manga" shows that page; back without turning a page -> the chapter still
+  continues where it was. Chapter file deleted and scanned -> no "Open in manga". The review card's menu has it too.
 - Last page -> end card (next chapter, back); reopen -> same page.
 
 ## Scanned PDF to EPUB
@@ -530,7 +532,7 @@ adb shell bmgr enable false
 ## AI explanations (own key, may cost money)
 
 - Off: no "Explain sentence", no "Re-read with AI Vision", nothing in Network activity.
-- On with a key: "Test connection", explain, a further question; Japanese in the answer looks up. Wrong key or airplane mode -> a readable sentence.
+- On with a key: "Test connection", explain, a further question; Japanese in the answer looks up; "Report this answer" opens a mail with it. Wrong key or airplane mode -> a readable sentence.
 
 ## Windows app
 
@@ -543,6 +545,8 @@ and log in the artifact `windows-smoke-test`). By hand on a real PC:
 - Speakers use the Japanese Windows voice; AnkiConnect: test, add a card with sound and with a manga picture.
 - Sync folder with a phone: words, progress and highlights arrive (highlights are drawn in the book).
 - Drag over text -> highlight, colour, note, undo; click a picture -> enlarged, wheel zooms, Escape closes it.
+- Bookmark button above the book: add and remove one here, rename, jump ("Back to where you were"); the Highlights tab lists, jumps, copies.
+- Install a newer MSI over an older one: one entry in Windows' app list, books and words still there.
 - Settings -> Backup: save to a chosen file, restore it; "Back up to a folder".
 - Refold export, cancel the save -> the next export still has the time.
 

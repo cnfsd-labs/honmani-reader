@@ -1,6 +1,7 @@
 package app.honmani.reader.ui.reader
 
 import app.honmani.reader.data.library.Around
+import app.honmani.reader.data.library.BookText
 import app.honmani.reader.data.library.BookmarkEntity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -66,5 +67,16 @@ class BookPlaceTest {
         assertNull(BookPlace.lastPassed(places, 99))
         assertNull(BookPlace.lastPassed(places, null))
         assertNull(BookPlace.lastPassed(emptyList(), 10))
+    }
+
+    @Test
+    fun aNewBookmarkIsNamedAfterTheTextAtItsPlace() {
+        val text = BookText(listOf("吾輩は猫である。名前はまだ無い。"))
+        val bookmark = BookPlace.newBookmark("hash", text, characters = 7, fallbackName = "Bookmark at 50%", now = 5)
+        assertEquals(text.total.toLong(), bookmark.total)
+        assertEquals(7L, bookmark.characters)
+        assertEquals(text.around(7)!!.after.trim(), bookmark.name)
+        // At the very end nothing follows.
+        assertEquals("Bookmark at 100%", BookPlace.newBookmark("hash", text, text.total.toLong(), "Bookmark at 100%", 5).name)
     }
 }

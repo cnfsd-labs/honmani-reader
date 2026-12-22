@@ -76,6 +76,7 @@ import app.honmani.reader.data.manga.MangaOcrSource
 import app.honmani.reader.data.review.PanelReviewUndo
 import app.honmani.reader.data.words.LookedUpWord
 import app.honmani.reader.data.words.LookupOrigin
+import app.honmani.reader.data.words.MangaPlace
 import app.honmani.reader.data.words.LookupUndo
 import app.honmani.reader.data.words.WordRepository
 import app.honmani.reader.lookup.GlossItem
@@ -149,6 +150,7 @@ data class LookupRequest(
     val bookId: Long? = null,
     val bookTitle: String? = null,
     val position: Long? = null,
+    val manga: MangaPlace? = null,
     val origin: LookupOrigin = LookupOrigin.READER,
     /** Chosen by dragging over it: the word is only shown, and saved once the reader does something with it. */
     val bySelection: Boolean = false,
@@ -285,6 +287,7 @@ fun SharedLookupPanel(
                             bookTitle = request.bookTitle,
                             origin = request.origin,
                             position = request.position,
+                            manga = request.manga,
                         ),
                     )
                 }
@@ -730,6 +733,7 @@ fun SharedLookupPanelForManga(
             beforeSentences = request.beforeSentences,
             afterSentences = request.afterSentences,
             bookTitle = request.seriesTitle,
+            manga = MangaPlace(request.seriesId, request.chapterKey, request.pageIndex),
             origin = LookupOrigin.READER,
             panelImage = request.panelImage,
             onRereadBubble = request.onRereadBubble,
@@ -1160,6 +1164,7 @@ private suspend fun ensureWordSaved(
                     bookTitle = request.bookTitle,
                     origin = request.origin,
                     position = request.position,
+                    manga = request.manga,
                 ),
             )
         }

@@ -19,9 +19,9 @@ conjugated: 食べさせられなかった leads straight to 食べる.
   quantized Manga-OCR ONNX) and region re-OCR, Mihon in-place watched folders (no duplicate copies), single `.cbz` files,
   ahead-only `.tachibk` progress sync, and Anki panel screenshot cards
 - Windows desktop app: books (in WebView2, offline, same Content-Security-Policy) with lookup by click or Shift + hover as in
-  Yomitan, highlights and enlarged pictures; the same library, book servers, Aozora catalogue, words, review, dictionaries,
+  Yomitan, bookmarks, highlights and enlarged pictures; the same library, book servers, Aozora catalogue, words, review, dictionaries,
   progress, settings, backup and sync screens as on Android; manga, PDF OCR and AI explanations; Anki through AnkiConnect
-  (`127.0.0.1:8765`), words and sentences spoken by the Windows voice. Not on Windows yet: read aloud, audiobooks, bookmarks
+  (`127.0.0.1:8765`), words and sentences spoken by the Windows voice. Not on Windows yet: read aloud, audiobooks
 - Optional AI sentence explanation (BYOK via Google Gemini API): off by default, sends only the selected
   sentence, the word, up to 3 sentences on either side and your own question (or a single cropped manga bubble JPEG for Vision
   re-read) on explicit tap with your own encrypted API key

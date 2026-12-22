@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "12ea7b278477731b1181ef0c44daba90",
+    "identityHash": "6732bfefe4ce7476a33d2389201ad504",
     "entities": [
       {
         "tableName": "dictionary",
@@ -1042,7 +1042,7 @@
       },
       {
         "tableName": "word_lookup",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `word_id` INTEGER NOT NULL, `surface` TEXT NOT NULL, `sentence` TEXT NOT NULL, `surface_start` INTEGER NOT NULL, `surface_end` INTEGER NOT NULL, `book_id` INTEGER, `book_title` TEXT, `looked_up_at` INTEGER NOT NULL, `origin` TEXT NOT NULL DEFAULT 'READER', `position` INTEGER, FOREIGN KEY(`word_id`) REFERENCES `word`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `word_id` INTEGER NOT NULL, `surface` TEXT NOT NULL, `sentence` TEXT NOT NULL, `surface_start` INTEGER NOT NULL, `surface_end` INTEGER NOT NULL, `book_id` INTEGER, `book_title` TEXT, `looked_up_at` INTEGER NOT NULL, `origin` TEXT NOT NULL DEFAULT 'READER', `position` INTEGER, `manga_series` TEXT, `manga_chapter` TEXT, `manga_page` INTEGER, FOREIGN KEY(`word_id`) REFERENCES `word`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "id",
@@ -1106,6 +1106,21 @@
           {
             "fieldPath": "position",
             "columnName": "position",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "manga.series",
+            "columnName": "manga_series",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "manga.chapter",
+            "columnName": "manga_chapter",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "manga.page",
+            "columnName": "manga_page",
             "affinity": "INTEGER"
           }
         ],
@@ -1817,7 +1832,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '12ea7b278477731b1181ef0c44daba90')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '6732bfefe4ce7476a33d2389201ad504')"
     ]
   }
 }

@@ -208,9 +208,9 @@ fun WordsScreen(
     reviewChoice: ReviewScopeChoice = ReviewScopeChoice(),
     /** Opens Settings → Dictionaries, from the Dictionary page while none is installed. */
     onOpenDictionaries: () -> Unit = {},
-    /** Ids of the books in the library: a word's sentence from one of them offers "Open in book". */
-    libraryBookIds: Set<Long> = emptySet(),
-    onOpenBook: (bookId: Long, position: Long?) -> Unit = { _, _ -> },
+    /** The books and manga there are: a word's sentence from one of them offers "Open in book". */
+    openable: OpenablePlaces = OpenablePlaces(),
+    onOpenPlace: (WordPlace) -> Unit = {},
     /** Goes to the Library tab, from an empty word list. */
     onOpenLibrary: () -> Unit = {},
     viewModel: WordsViewModel = viewModel(factory = WordsViewModel.factory(LocalHonmaniContainer.current)),
@@ -456,8 +456,8 @@ fun WordsScreen(
                     onOfferKnown = knownFromAnki::start,
                     onDismissOffer = { ankiSettings.setKnownFromAnkiOffered(true) },
                     dueIds = dueIds,
-                    libraryBookIds = libraryBookIds,
-                    onOpenBook = onOpenBook,
+                    openable = openable,
+                    onOpenPlace = onOpenPlace,
                     onOpenDictionaries = onOpenDictionaries,
                     onOpenLibrary = onOpenLibrary,
                 )
@@ -596,8 +596,8 @@ private fun WordsContent(
     onOfferKnown: () -> Unit = {},
     onDismissOffer: () -> Unit = {},
     dueIds: Set<Long> = emptySet(),
-    libraryBookIds: Set<Long> = emptySet(),
-    onOpenBook: (bookId: Long, position: Long?) -> Unit = { _, _ -> },
+    openable: OpenablePlaces = OpenablePlaces(),
+    onOpenPlace: (WordPlace) -> Unit = {},
     onOpenDictionaries: (() -> Unit)? = null,
     onOpenLibrary: () -> Unit = {},
 ) {
@@ -830,8 +830,8 @@ private fun WordsContent(
             ankiEnabled = ankiEnabled,
             onOfferKnown = onOfferKnown,
             onDismissOffer = onDismissOffer,
-            libraryBookIds = libraryBookIds,
-            onOpenBook = onOpenBook,
+            openable = openable,
+            onOpenPlace = onOpenPlace,
             onOpenDictionaries = onOpenDictionaries,
             onOpenLibrary = onOpenLibrary,
         )
@@ -877,8 +877,8 @@ private fun WordList(
     ankiEnabled: Boolean = true,
     onOfferKnown: () -> Unit = {},
     onDismissOffer: () -> Unit = {},
-    libraryBookIds: Set<Long> = emptySet(),
-    onOpenBook: (bookId: Long, position: Long?) -> Unit = { _, _ -> },
+    openable: OpenablePlaces = OpenablePlaces(),
+    onOpenPlace: (WordPlace) -> Unit = {},
     onOpenDictionaries: (() -> Unit)? = null,
     onOpenLibrary: () -> Unit = {},
 ) {
@@ -979,7 +979,7 @@ private fun WordList(
                 // Removals and reorders glide; still in E-ink mode.
                 Column(if (LocalMotionEnabled.current) Modifier.animateItem() else Modifier) {
                     val allLookups = if (expanded) uiState.lookups.filter { it.wordId == word.id } else emptyList()
-                    val place = OpenInBook.placeOf(allLookups, libraryBookIds)
+                    val place = OpenInBook.placeOf(allLookups, openable)
                     val lookups = distinctSentences(allLookups)
                     WordRow(
                         word = word,
@@ -991,7 +991,8 @@ private fun WordList(
                         due = word.id in dueIds,
                         expanded = expanded,
                         lookups = lookups,
-                        onOpenBook = place?.let { { onOpenBook(it.bookId, it.position) } },
+                        onOpenPlace = place?.let { { onOpenPlace(it) } },
+                        placeIsManga = place is WordPlace.Manga,
                         onToggleExpanded = { if (selecting) onToggleSelected(word.id) else onToggleExpanded(word.id) },
                         selecting = selecting,
                         selected = word.id in selected,

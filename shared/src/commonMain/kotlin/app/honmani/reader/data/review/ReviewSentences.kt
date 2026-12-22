@@ -1,5 +1,6 @@
 package app.honmani.reader.data.review
 
+import app.honmani.reader.data.words.MangaPlace
 import app.honmani.reader.data.words.WordEntity
 import app.honmani.reader.data.words.WordLookupEntity
 
@@ -12,6 +13,8 @@ data class ReviewSentence(
     val bookTitle: String?,
     /** ttu's character count of the lookup in [bookId], if known ("Open in book" goes there). */
     val position: Long? = null,
+    /** The manga page it is from; null for a book. */
+    val manga: MangaPlace? = null,
 )
 
 object ReviewSentences {
@@ -22,7 +25,7 @@ object ReviewSentences {
      */
     fun pick(word: WordEntity, lookups: List<WordLookupEntity>, reviews: Int): ReviewSentence? {
         val found = lookups
-            .map { ReviewSentence(it.sentence, it.surfaceStart, it.surfaceEnd, it.bookId, it.bookTitle, it.position) }
+            .map { ReviewSentence(it.sentence, it.surfaceStart, it.surfaceEnd, it.bookId, it.bookTitle, it.position, it.manga) }
             .filter(::usable)
             .distinctBy { it.text }
         if (found.isNotEmpty()) return found[reviews.coerceAtLeast(0) % found.size]

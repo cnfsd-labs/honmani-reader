@@ -718,6 +718,12 @@
     <string name="highlight_delete">Delete highlight</string>
     <string name="highlight_share">Share highlight</string>
     <string name="highlight_share_all">Share all</string>
+    <string name="highlight_copy">Copy highlight</string>
+    <string name="highlight_copy_all">Copy all</string>
+    <!-- The page of bookmarks and highlights in the Windows app -->
+    <string name="book_places_open">Bookmarks and highlights</string>
+    <string name="book_places_bookmarks_empty">No bookmarks yet. "Add bookmark" saves the place you are at.</string>
+    <string name="book_places_highlights_empty">No highlights yet. Select text in the book with the mouse, then pick a colour beside it.</string>
     <string name="jump_back_message">Jumped to %1$d%</string>
     <string name="jump_back_action">Back to where you were</string>
     <string name="reader_menu_close_book">Close book</string>
@@ -1349,6 +1355,7 @@
     <string name="furigana_invalid">Enter a reading in hiragana or katakana for each part. Nothing else is accepted.</string>
     <string name="furigana_reset">Reset to automatic furigana</string>
     <string name="review_open_in_book">Open in book</string>
+    <string name="review_open_in_manga">Open in manga</string>
     <string name="review_not_a_word">Not a word</string>
     <string name="review_remove">Remove</string>
     <string name="review_edit_title">Meaning of %1$s</string>
@@ -2010,6 +2017,10 @@
     <string name="ai_explain_send">Ask</string>
     <string name="ai_explain_loading">Thinking…</string>
     <string name="ai_explain_disclaimer">AI-generated explanation — verify nuance and grammar against a dictionary.</string>
+    <string name="ai_explain_report">Report this answer</string>
+    <string name="ai_report_subject">Honmani: AI answer reported</string>
+    <string name="ai_report_body">What is wrong with this answer (offensive, harmful, incorrect)?\n\n\n\n--- The answer (delete what you don't want to send) ---\n%1$s</string>
+    <string name="email_no_app">No mail program found. Write to %1$s instead.</string>
     <string name="ai_error_disabled">AI explanation is turned off in Settings.</string>
     <string name="ai_error_missing_key">Add a Gemini API key in Settings to use AI explanations.</string>
     <string name="ai_error_unauthorized">The API key was rejected. Check your Gemini API key in Settings.</string>
@@ -2023,8 +2034,8 @@
     <string name="ai_settings_summary">Optional sentence explanations using your own Gemini API key (off by default).</string>
     <string name="ai_settings_enable">Enable AI explanations</string>
     <string name="ai_settings_disclosure_title">Before you enable AI explanations</string>
-    <string name="ai_settings_disclosure_body">Off by default. Nothing is sent until you tap Explain sentence or reread a manga bubble. Only the selected sentence and up to 2–3 surrounding sentences (never your whole book or library) are sent directly to Google's Gemini API using your own key. Note Google's API terms: Google AI Studio free-tier prompts may be used by Google to improve products, whereas paid Cloud billing tier prompts are not used to train models.</string>
-    <string name="ai_settings_disclosure_accept">I understand</string>
+    <string name="ai_settings_disclosure_body">For readers aged 18 or over: Google's rule for its Gemini API. Off by default. Nothing is sent until you tap Explain sentence or reread a manga bubble. Only the selected sentence and up to 2–3 surrounding sentences (never your whole book or library) are sent directly to Google's Gemini API using your own key. Note Google's API terms: Google AI Studio free-tier prompts may be used by Google to improve products, whereas paid Cloud billing tier prompts are not used to train models. In the EU, the EEA, Switzerland and the UK, Google asks for a key with billing turned on.</string>
+    <string name="ai_settings_disclosure_accept">I am 18 or over and understand</string>
     <string name="ai_settings_key_label">Dedicated Gemini API key</string>
     <string name="ai_settings_key_saved">Dedicated API key saved on this device</string>
     <string name="ai_settings_key_save">Save key</string>

@@ -19,6 +19,7 @@ import app.honmani.reader.data.settings.ReviewSettings
 import app.honmani.reader.data.stats.MilestoneStore
 import app.honmani.reader.data.stats.ReadingDayEntity
 import app.honmani.reader.data.words.LookedUpWord
+import app.honmani.reader.data.words.MangaPlace
 import app.honmani.reader.data.words.LookupOrigin
 import app.honmani.reader.data.words.ReadStretchStore
 import app.honmani.reader.data.words.WordEntity
@@ -395,6 +396,21 @@ class SyncMergeTest {
             assertNull(editor.findWord(first))
             folder.files.clear()
         }
+    }
+
+    @Test
+    fun theMangaPageOfALookupTravelsBySyncAndByBackup() = runBlocking<Unit> {
+        val a = phone("a")
+        val b = phone("b")
+        val c = phone("c")
+        val page = MangaPlace("yotsuba", "1", 12)
+        val id = a.addWord()
+        a.db.wordDao().insertLookup(lookup(id, 10).copy(manga = page))
+        settle(a, b)
+        c.backup.restore(a.backup.export(null))
+
+        assertEquals(page, b.db.wordDao().allLookups(b.findWord()!!.id).single().manga)
+        assertEquals(page, c.db.wordDao().allLookups(c.findWord()!!.id).single().manga)
     }
 
     @Test

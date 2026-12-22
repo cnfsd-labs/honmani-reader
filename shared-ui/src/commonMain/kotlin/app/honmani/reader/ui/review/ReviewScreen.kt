@@ -123,6 +123,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.honmani.reader.audio.UiSound
 import app.honmani.reader.data.review.ReviewSentence
+import app.honmani.reader.data.words.MangaPlace
 import app.honmani.reader.data.words.WordRepository
 import app.honmani.reader.lookup.FuriganaOverride
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
@@ -176,6 +177,7 @@ import app.honmani.reader.sharedui.resources.review_note_label
 import app.honmani.reader.sharedui.resources.review_note_title
 import app.honmani.reader.sharedui.resources.review_now
 import app.honmani.reader.sharedui.resources.review_open_in_book
+import app.honmani.reader.sharedui.resources.review_open_in_manga
 import app.honmani.reader.sharedui.resources.review_remove
 import app.honmani.reader.sharedui.resources.review_shortcuts_hint
 import app.honmani.reader.sharedui.resources.review_show_answer
@@ -211,6 +213,7 @@ import app.honmani.reader.ui.theme.motionBounce
 import app.honmani.reader.ui.theme.motionSpring
 import app.honmani.reader.ui.theme.motionTween
 import app.honmani.reader.ui.theme.rememberHaptics
+import app.honmani.reader.ui.words.OpenablePlaces
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -231,6 +234,9 @@ fun ReviewScreen(
     onClose: () -> Unit,
     /** Opens the book (by its library id) a card's sentence came from, at the sentence's place (ttu's character count) if known. */
     onOpenBook: (bookId: Long, position: Long?) -> Unit,
+    /** The manga there are to open a card's sentence in, and how. */
+    openable: OpenablePlaces = OpenablePlaces(),
+    onOpenManga: (MangaPlace) -> Unit = {},
     /** Opens Settings → Dictionaries from the lookup panel when no dictionaries are installed. */
     onOpenDictionaries: () -> Unit = {},
     /** The book read last, offered when the session is done; null: only Close. */
@@ -351,6 +357,8 @@ fun ReviewScreen(
                     onClose = onClose,
                     onLookUp = { card -> panelModel.showSearched(card.expression, card.reading) },
                     onOpenBook = onOpenBook,
+                    openable = openable,
+                    onOpenManga = onOpenManga,
                 )
             },
             // The answer buttons sit in the bottom bar so a snackbar shows above them, never over them.
@@ -491,6 +499,8 @@ private fun ReviewTopBar(
     onClose: () -> Unit,
     onLookUp: (ReviewCardUi) -> Unit,
     onOpenBook: (Long, Long?) -> Unit,
+    openable: OpenablePlaces,
+    onOpenManga: (MangaPlace) -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf(false) }
@@ -542,6 +552,8 @@ private fun ReviewTopBar(
                         val sentence = card.sentence
                         val bookId = sentence?.bookId
                         if (bookId != null) MenuItem(Res.string.review_open_in_book, close) { onOpenBook(bookId, sentence.position) }
+                        val manga = sentence?.manga?.takeIf(openable::has)
+                        if (manga != null) MenuItem(Res.string.review_open_in_manga, close) { onOpenManga(manga) }
                         MenuItem(Res.string.review_not_a_word, close, viewModel::ignore)
                         MenuItem(Res.string.review_remove, close, viewModel::remove)
                     }

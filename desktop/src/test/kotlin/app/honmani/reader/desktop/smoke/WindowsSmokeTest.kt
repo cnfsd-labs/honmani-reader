@@ -114,6 +114,20 @@ private class WindowsSmokeTest(private val exe: File, private val out: File) {
             Thread.sleep(1_500)
             screenshot("turned")
         }
+        step("add a bookmark and jump to it") {
+            val here = page.position()
+            click(BOOKMARKS_X, BAR_Y)
+            Thread.sleep(2_000)
+            screenshot("bookmarks")
+            click(ADD_BOOKMARK_X, BAR_Y)
+            Thread.sleep(1_000)
+            screenshot("bookmark-added")
+            click(BOOK_X, FIRST_BOOKMARK_Y)
+            Thread.sleep(3_000)
+            waitFor("the text of the book", 30) { page.rectOf("猫") }
+            screenshot("jumped")
+            check(page.position() == here) { "The bookmark of this page led from $here to ${page.position()}" }
+        }
         close(page)
     }
 
@@ -124,6 +138,8 @@ private class WindowsSmokeTest(private val exe: File, private val out: File) {
         check(book.ttuId != null) { "The book has no id in the reader" }
         val highlights = container.highlightDao.observe(book.contentHash).first()
         check(highlights.size == 1) { "The highlight was not saved: $highlights" }
+        val bookmarks = container.bookmarkDao.observe(book.contentHash).first()
+        check(bookmarks.size == 1 && bookmarks[0].characters > 0) { "The bookmark was not saved: $bookmarks" }
         check(book.characters > 0) { "The reading position was not saved: $book" }
     }
 
@@ -312,6 +328,12 @@ private class WindowsSmokeTest(private val exe: File, private val out: File) {
         /** The first highlight colour in the lookup panel. */
         const val COLOUR_X = 729
         const val COLOUR_Y = 247
+
+        /** The bar above an open book, and the page its bookmark button opens. */
+        const val BAR_Y = 63
+        const val BOOKMARKS_X = 916
+        const val ADD_BOOKMARK_X = 910
+        const val FIRST_BOOKMARK_Y = 180
 
         const val RAIL_X = 40
         const val LIBRARY_Y = 265

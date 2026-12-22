@@ -344,6 +344,7 @@ class SyncMerge(
                     lookedUpAt = lookup.lookedUpAt,
                     origin = LookupOrigin.entries.firstOrNull { it.name == lookup.origin } ?: LookupOrigin.READER,
                     position = lookup.position,
+                    manga = lookup.manga?.toPlace(),
                 )
             }
             word.card?.let { card ->

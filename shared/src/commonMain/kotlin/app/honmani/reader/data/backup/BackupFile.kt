@@ -2,6 +2,7 @@ package app.honmani.reader.data.backup
 
 import app.honmani.reader.data.BoundedInputStream
 import app.honmani.reader.data.TooLargeException
+import app.honmani.reader.data.words.MangaPlace
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -11,8 +12,8 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
-import kotlinx.serialization.SerializationException
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.decodeFromStream
@@ -286,7 +287,18 @@ data class BackupWordLookup(
     val origin: String = "READER",
     /** ttu's character count before the looked-up text in [book] ("Open in book" goes there). */
     val position: Long? = null,
+    val manga: BackupMangaPlace? = null,
 )
+
+/** The manga page of a lookup, named as in [BackupFile.mangaProgress]. */
+@Serializable
+data class BackupMangaPlace(val series: String, val chapter: String, val page: Int) {
+    fun toPlace() = MangaPlace(series, chapter, page.coerceAtLeast(0))
+
+    companion object {
+        fun of(place: MangaPlace) = BackupMangaPlace(place.series, place.chapter, place.page)
+    }
+}
 
 @Serializable
 data class BackupCatalog(

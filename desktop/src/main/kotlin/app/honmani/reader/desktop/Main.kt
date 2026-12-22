@@ -63,6 +63,7 @@ fun main() {
     val actions = DesktopPlatformActions(
         parentFrameProvider = { windowRef.get() },
         scope = container.applicationScope,
+        onMessage = container::showMessage,
     )
     val windowStateStore = DesktopWindowState(container.deviceStore)
     val droppedFiles = MutableSharedFlow<List<File>>(extraBufferCapacity = 8)
@@ -179,13 +180,14 @@ fun main() {
                         onOpenChapter = onOpenChapter,
                     )
                 },
-                mangaViewerSlot = { seriesId, chapterKey, onBack, lookupSlot, onOpenChapter ->
+                mangaViewerSlot = { seriesId, chapterKey, onBack, lookupSlot, onOpenChapter, atPage ->
                     MangaViewerScreen(
                         seriesId = seriesId,
                         chapterKey = chapterKey,
                         onBack = onBack,
                         lookupSlot = lookupSlot,
                         onOpenChapter = onOpenChapter,
+                        atPage = atPage,
                     )
                 },
                 droppedFiles = droppedFiles,

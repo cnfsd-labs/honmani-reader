@@ -56,6 +56,7 @@ import app.honmani.reader.data.ai.ExplainBlock
 import app.honmani.reader.data.ai.ExplainInline
 import app.honmani.reader.data.ai.ExplainMarkdown
 import app.honmani.reader.data.ai.GeminiClient
+import app.honmani.reader.sharedui.platform.LocalPlatformActions
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.ai_error_api_not_enabled
 import app.honmani.reader.sharedui.resources.ai_error_disabled
@@ -71,8 +72,11 @@ import app.honmani.reader.sharedui.resources.ai_explain_confusing_hint
 import app.honmani.reader.sharedui.resources.ai_explain_disclaimer
 import app.honmani.reader.sharedui.resources.ai_explain_followup_hint
 import app.honmani.reader.sharedui.resources.ai_explain_loading
+import app.honmani.reader.sharedui.resources.ai_explain_report
 import app.honmani.reader.sharedui.resources.ai_explain_send
 import app.honmani.reader.sharedui.resources.ai_explain_title
+import app.honmani.reader.sharedui.resources.ai_report_body
+import app.honmani.reader.sharedui.resources.ai_report_subject
 import app.honmani.reader.sharedui.resources.ai_settings_custom_model_hint
 import app.honmani.reader.sharedui.resources.ai_settings_disclosure_accept
 import app.honmani.reader.sharedui.resources.ai_settings_disclosure_body
@@ -99,6 +103,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+
+/** The address of the privacy policy. */
+private const val CONTACT_ADDRESS = "cnfsd.labs@gmail.com"
+
+/** Mail programs cut or refuse very long messages opened by a link. */
+private const val AI_REPORT_MAX = 1_200
 
 /** One conversation about a sentence; outlives [AiExplainSection] being scrolled out of a list. */
 class AiExplainState(context: AiSentenceContext) {
@@ -130,6 +140,7 @@ fun AiExplainSection(
     modifier: Modifier = Modifier,
     resolveContext: (suspend () -> AiSentenceContext)? = null,
 ) {
+    val actions = LocalPlatformActions.current
     // Observe flows so changes in Settings recompose immediately.
     val enabled by aiSettings.enabled.collectAsState()
     val hasDedicatedKey by aiSettings.hasDedicatedKey.collectAsState()
@@ -274,6 +285,16 @@ fun AiExplainSection(
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+
+            // Google Play asks for a way to report AI answers to the developer.
+            val answer = state.turns.lastOrNull { it.role == GeminiClient.ROLE_MODEL }?.text
+            if (answer != null) {
+                val subject = stringResource(Res.string.ai_report_subject)
+                val body = stringResource(Res.string.ai_report_body, answer.take(AI_REPORT_MAX))
+                TextButton(onClick = { actions.composeEmail(CONTACT_ADDRESS, subject, body) }) {
+                    Text(stringResource(Res.string.ai_explain_report))
+                }
+            }
         }
     }
 }

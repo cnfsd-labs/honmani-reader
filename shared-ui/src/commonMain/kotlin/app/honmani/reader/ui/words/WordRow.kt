@@ -70,6 +70,7 @@ import app.honmani.reader.sharedui.resources.library_select_toggle
 import app.honmani.reader.sharedui.resources.lookup_examples_collapsed
 import app.honmani.reader.sharedui.resources.lookup_examples_expanded
 import app.honmani.reader.sharedui.resources.review_open_in_book
+import app.honmani.reader.sharedui.resources.review_open_in_manga
 import app.honmani.reader.sharedui.resources.word_due
 import app.honmani.reader.sharedui.resources.word_in_anki
 import app.honmani.reader.sharedui.resources.word_not_selected
@@ -216,7 +217,8 @@ internal fun WordRow(
     adding: Boolean = false,
     onIgnore: () -> Unit = {},
     /** Opens the book of the word's latest sentence; null when that book is not in the library. */
-    onOpenBook: (() -> Unit)? = null,
+    onOpenPlace: (() -> Unit)? = null,
+    placeIsManga: Boolean = false,
     /** Words are being picked for a bulk action: the row shows whether it is [selected]. */
     selecting: Boolean = false,
     selected: Boolean = false,
@@ -379,11 +381,11 @@ internal fun WordRow(
                     )
                 }
             }
-            if (onOpenBook != null) {
+            if (onOpenPlace != null) {
                 TextButton(
-                    onClick = onOpenBook,
+                    onClick = onOpenPlace,
                     modifier = Modifier.padding(horizontal = 8.dp),
-                ) { Text(stringResource(Res.string.review_open_in_book)) }
+                ) { Text(stringResource(if (placeIsManga) Res.string.review_open_in_manga else Res.string.review_open_in_book)) }
             }
             Row(
                 horizontalArrangement = Arrangement.SpaceEvenly,

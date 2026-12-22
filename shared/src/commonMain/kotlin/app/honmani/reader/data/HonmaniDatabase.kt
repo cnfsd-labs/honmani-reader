@@ -51,7 +51,7 @@ import app.honmani.reader.data.words.KnownBatchEntity
 import app.honmani.reader.data.words.KnownBatchWordEntity
 import app.honmani.reader.data.words.WordLookupEntity
 
-// Edited in place (version 1) until the first public release, when the schema freezes: from then
+// Edited in place (version 1) until testers get it (app/schemas/released.txt): from then
 // on every change needs a new version, a migration in MIGRATIONS and a test in
 // DatabaseMigrationTest. Users' data must survive updates.
 @Database(

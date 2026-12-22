@@ -68,6 +68,7 @@ import app.honmani.reader.data.library.SearchHit
 import app.honmani.reader.data.review.ReviewWord
 import app.honmani.reader.data.sync.EpubPositions
 import app.honmani.reader.data.words.LookupOrigin
+import app.honmani.reader.data.words.MangaPlace
 import app.honmani.reader.platform.HonmaniLog
 import app.honmani.reader.sharedui.platform.BackHandlers
 import app.honmani.reader.sharedui.platform.HonmaniContainer
@@ -84,6 +85,8 @@ import app.honmani.reader.sharedui.reader.SharedLookupPanel
 import app.honmani.reader.sharedui.reader.SharedLookupPanelForManga
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_back
+import app.honmani.reader.sharedui.resources.book_places_open
+import app.honmani.reader.sharedui.resources.ic_bookmark
 import app.honmani.reader.sharedui.resources.ic_tune
 import app.honmani.reader.sharedui.resources.reader_jump_back
 import app.honmani.reader.ui.HomeNavigationBar
@@ -116,6 +119,8 @@ import app.honmani.reader.ui.settings.SettingsScreen
 import app.honmani.reader.ui.theme.HonmaniTheme
 import app.honmani.reader.ui.theme.MotionSpinner
 import app.honmani.reader.ui.theme.ja
+import app.honmani.reader.ui.words.OpenablePlaces
+import app.honmani.reader.ui.words.WordPlace
 import app.honmani.reader.ui.words.WordsScreen
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
@@ -145,7 +150,7 @@ private class PageRequest(val ttuId: Long)
 
 private sealed interface MangaRoute {
     data class Series(val seriesId: String) : MangaRoute
-    data class Viewer(val seriesId: String, val chapterKey: String) : MangaRoute
+    data class Viewer(val seriesId: String, val chapterKey: String, val page: Int? = null) : MangaRoute
 }
 
 /**
@@ -169,6 +174,7 @@ fun SharedHonmaniApp(
         onBack: () -> Unit,
         lookupSlot: @Composable (MangaLookupRequest, () -> Unit) -> Unit,
         onOpenChapter: (seriesId: String, chapterKey: String) -> Unit,
+        atPage: Int?,
     ) -> Unit,
     droppedFiles: Flow<List<File>> = emptyFlow(),
     messages: Flow<String> = emptyFlow(),
@@ -225,6 +231,7 @@ private fun SharedHonmaniShell(
         onBack: () -> Unit,
         lookupSlot: @Composable (MangaLookupRequest, () -> Unit) -> Unit,
         onOpenChapter: (seriesId: String, chapterKey: String) -> Unit,
+        atPage: Int?,
     ) -> Unit,
     droppedFiles: Flow<List<File>>,
     messages: Flow<String>,
@@ -255,6 +262,10 @@ private fun SharedHonmaniShell(
     var openAt by remember { mutableStateOf<Pair<Long, Long>?>(null) }
     val dueToday by remember(container) { container.reviewRepository.observeDueToday(container.reviewSettings.reviewsPerDay) }
         .collectAsState(emptyList())
+    val mangaLibrary by container.mangaLibraryStore.state.collectAsState()
+    val openable = remember(books, mangaLibrary) {
+        OpenablePlaces(books.orEmpty().mapTo(HashSet()) { it.id }, OpenablePlaces.mangaChapters(mangaLibrary))
+    }
     var mangaRoute by remember { mutableStateOf<MangaRoute?>(null) }
     // The tap [activeLookup] came from, for marking the word on the page.
     var lookupTap by remember { mutableStateOf<TapLookup?>(null) }
@@ -269,6 +280,9 @@ private fun SharedHonmaniShell(
     // A picture of the open book, enlarged.
     var picture by remember { mutableStateOf<ByteArray?>(null) }
     var highlightsRequest by remember { mutableStateOf<PageRequest?>(null) }
+    // The page of bookmarks and highlights, with the place the reader was at (null: unknown) when it opened.
+    var placesOpen by remember { mutableStateOf(false) }
+    var placesHere by remember { mutableStateOf<Long?>(null) }
     var jumpedFrom by remember { mutableStateOf<JumpedFrom?>(null) }
     var evalJs by remember { mutableStateOf<(suspend (String) -> String?)?>(null) }
     var awaitReaderShown by remember { mutableStateOf<(suspend () -> Unit)?>(null) }
@@ -277,6 +291,7 @@ private fun SharedHonmaniShell(
         !readerSettingsOpen &&
         syncQuestion == null &&
         !inBookSearchOpen &&
+        !placesOpen &&
         picture == null &&
         mangaRoute == null &&
         !reviewOpen
@@ -341,6 +356,7 @@ private fun SharedHonmaniShell(
         activeLookup = null
         picture = null
         inBookSearchOpen = false
+        placesOpen = false
         openEpub = null
     }
 
@@ -383,6 +399,22 @@ private fun SharedHonmaniShell(
         jumpedFrom = JumpedFrom(ttuId, from, text)
     }
 
+    /** Asks the page where the reader is before the bookmarks hide it. */
+    fun openPlaces() {
+        val ttuId = openEpub?.ttuId ?: return
+        activeLookup = null
+        scope.launch {
+            placesHere = try {
+                container.ttuLibrary.bookmark(ttuId).first
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+            if (openEpub?.ttuId == ttuId) placesOpen = true
+        }
+    }
+
     fun jumpBack(place: JumpedFrom) {
         jumpedFrom = null
         scope.launch {
@@ -406,6 +438,7 @@ private fun SharedHonmaniShell(
                 jumpedFrom = null
                 activeLookup = null
                 inBookSearchOpen = false
+                placesOpen = false
                 readerSettingsOpen = false
                 reviewOpen = false
             }
@@ -449,6 +482,10 @@ private fun SharedHonmaniShell(
     fun openBookById(id: Long, position: Long? = null) {
         openAt = position?.let { id to it }
         library.open(id)
+    }
+
+    fun openMangaAt(place: MangaPlace) {
+        mangaRoute = MangaRoute.Viewer(place.series, place.chapter, place.page)
     }
 
     fun showDictionaries() {
@@ -590,6 +627,12 @@ private fun SharedHonmaniShell(
                         ) {
                             Icon(Icons.Default.Search, contentDescription = "Search in book")
                         }
+                        IconButton(onClick = ::openPlaces) {
+                            Icon(
+                                painter = painterResource(Res.drawable.ic_bookmark),
+                                contentDescription = stringResource(Res.string.book_places_open),
+                            )
+                        }
                         IconButton(
                             onClick = {
                                 activeLookup = null
@@ -666,6 +709,22 @@ private fun SharedHonmaniShell(
                         ReaderSettingsScreen(onClose = { readerSettingsOpen = false })
                     }
 
+                    placesOpen && openEpub != null -> {
+                        BookPlacesScreen(
+                            book = openEpub!!,
+                            here = placesHere,
+                            onClose = { placesOpen = false },
+                            onOpen = { characters, text ->
+                                val ttuId = openEpub?.ttuId
+                                placesOpen = false
+                                if (ttuId != null) {
+                                    val spot = text.aroundPageStart(characters.toInt())
+                                    scope.launch { runCatching { jumpTo(ttuId, characters, text, spot?.hint.orEmpty(), spot?.match.orEmpty()) } }
+                                }
+                            },
+                        )
+                    }
+
                     inBookSearchOpen && openEpub != null -> {
                         InBookSearchOverlay(
                             book = openEpub!!,
@@ -694,6 +753,11 @@ private fun SharedHonmaniShell(
                                 reviewOpen = false
                                 openBookById(id, position)
                             },
+                            openable = openable,
+                            onOpenManga = { place ->
+                                reviewOpen = false
+                                openMangaAt(place)
+                            },
                             continueBook = readNext as? ReadNext.Continue,
                         )
                     }
@@ -706,6 +770,7 @@ private fun SharedHonmaniShell(
                             { mangaRoute = MangaRoute.Series(route.seriesId) },
                             { req, onDismiss -> SharedLookupPanelForManga(request = req, onClose = onDismiss) },
                             { sid, chKey -> mangaRoute = MangaRoute.Viewer(sid, chKey) },
+                            route.page,
                         )
                     }
 
@@ -762,7 +827,13 @@ private fun SharedHonmaniShell(
                                         onOpenLibrary = { selectedTab = HomeTab.LIBRARY },
                                         onStartReview = { reviewOpen = true },
                                         onShowStats = { selectedTab = HomeTab.PROGRESS },
-                                        onOpenBook = ::openBookById,
+                                        openable = openable,
+                                        onOpenPlace = { place ->
+                                            when (place) {
+                                                is WordPlace.Book -> openBookById(place.bookId, place.position)
+                                                is WordPlace.Manga -> openMangaAt(place.place)
+                                            }
+                                        },
                                     )
                                     HomeTab.PROGRESS -> ProgressTab(
                                         bottomBar = {},
@@ -862,7 +933,8 @@ private fun WordsTab(
     onOpenLibrary: () -> Unit,
     onStartReview: () -> Unit,
     onShowStats: () -> Unit,
-    onOpenBook: (bookId: Long, position: Long?) -> Unit,
+    openable: OpenablePlaces,
+    onOpenPlace: (WordPlace) -> Unit,
 ) {
     val scope by container.reviewScope.collectAsState()
     val newWords by remember(container) { container.reviewRepository.observeNewAvailable(container.reviewSettings.newPerDay) }.collectAsState(0)
@@ -879,8 +951,8 @@ private fun WordsTab(
         readNext = readNext,
         onReadNext = onReadNext,
         reviewChoice = ReviewScopeChoice(scope, books.filter { !it.hidden }) { container.reviewScope.value = it },
-        libraryBookIds = remember(books) { books.mapTo(HashSet()) { it.id } },
-        onOpenBook = onOpenBook,
+        openable = openable,
+        onOpenPlace = onOpenPlace,
     )
 }
 

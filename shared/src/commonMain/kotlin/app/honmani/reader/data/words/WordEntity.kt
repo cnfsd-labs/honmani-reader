@@ -1,6 +1,7 @@
 package app.honmani.reader.data.words
 
 import androidx.room.ColumnInfo
+import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -91,6 +92,14 @@ enum class WordStatus {
     LEARNED,
 }
 
+/** A page of a manga: the series and chapter as the manga library names them (the same on every device). */
+data class MangaPlace(
+    val series: String,
+    val chapter: String,
+    /** The page's index in the chapter, from 0. */
+    val page: Int,
+)
+
 /** One lookup of a [WordEntity]: where it was read. The latest few per word are kept. */
 @Entity(
     tableName = "word_lookup",
@@ -119,6 +128,8 @@ data class WordLookupEntity(
     @ColumnInfo(defaultValue = "'READER'") val origin: LookupOrigin = LookupOrigin.READER,
     /** ttu's character count before the looked-up text in [bookId] ("Open in book" goes there); null if unknown. */
     val position: Long? = null,
+    /** The manga page it was looked up on; null for a book. */
+    @Embedded(prefix = "manga_") val manga: MangaPlace? = null,
 )
 
 /**

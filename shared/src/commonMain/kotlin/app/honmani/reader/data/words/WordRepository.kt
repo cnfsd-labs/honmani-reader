@@ -29,6 +29,8 @@ data class LookedUpWord(
     val origin: LookupOrigin = LookupOrigin.READER,
     /** ttu's character count before [surface] in the book, if the page measured it. */
     val position: Long? = null,
+    /** The page, for a word in a speech bubble. */
+    val manga: MangaPlace? = null,
 )
 
 data class WordCounts(val learning: Int = 0, val starred: Int = 0, val learned: Int = 0, val forAnki: Int = 0)
@@ -210,6 +212,7 @@ class WordRepository(
                     lookedUpAt = time,
                     origin = word.origin,
                     position = word.position?.takeIf { word.bookId != null },
+                    manga = word.manga,
                 ),
             )
             dao.pruneLookups(wordId, KEPT_LOOKUPS)

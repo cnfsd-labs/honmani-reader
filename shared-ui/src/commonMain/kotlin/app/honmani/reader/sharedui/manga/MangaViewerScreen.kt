@@ -156,6 +156,8 @@ fun MangaViewerScreen(
     onBack: () -> Unit,
     lookupSlot: @Composable (request: MangaLookupRequest, onClose: () -> Unit) -> Unit,
     onOpenChapter: (seriesId: String, chapterKey: String) -> Unit = { _, _ -> },
+    /** Opens at this page instead of the saved one, which stays until the reader turns a page; null: the saved one. */
+    atPage: Int? = null,
     modifier: Modifier = Modifier,
 ) {
     val container = LocalHonmaniContainer.current
@@ -247,8 +249,11 @@ fun MangaViewerScreen(
 
     // Starts at the saved page; a chapter read to its end starts over.
     var currentPageIndex by rememberSaveable(seriesId, chapterKey) {
-        mutableIntStateOf(chapter?.let(MangaViewerState::startPage) ?: 0)
+        mutableIntStateOf(atPage ?: chapter?.let(MangaViewerState::startPage) ?: 0)
     }
+    // Opened to look something up again: that alone doesn't move the reader's place.
+    var turned by rememberSaveable(seriesId, chapterKey) { mutableStateOf(atPage == null) }
+    LaunchedEffect(currentPageIndex) { if (currentPageIndex != atPage) turned = true }
     LaunchedEffect(pageCount) {
         if (pageCount > 0 && currentPageIndex >= pageCount) {
             currentPageIndex = pageCount - 1
@@ -343,6 +348,7 @@ fun MangaViewerScreen(
         markActivity()
         stats.show(MangaViewerState.pagesShownWith(readingMode, currentPageIndex, pageCount), System.currentTimeMillis())
 
+        if (!turned && currentPageIndex == atPage) return@LaunchedEffect
         val reachedEnd = when (readingMode) {
             MangaReadingMode.DOUBLE_SPREAD -> {
                 val spreads = MangaGestureMath.buildSpreads(pageCount, coverSingle = true)

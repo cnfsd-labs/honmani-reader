@@ -8,6 +8,8 @@ import app.honmani.reader.sharedui.app.DictionaryRequest
 import app.honmani.reader.sharedui.platform.PickedPlatformFile
 import app.honmani.reader.sharedui.platform.PickedPlatformFolder
 import app.honmani.reader.sharedui.platform.PlatformActions
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.email_no_app
 import app.honmani.reader.ui.anki.AnkiProblemNotice
 import java.awt.Desktop
 import java.awt.FileDialog
@@ -20,6 +22,7 @@ import java.io.FilenameFilter
 import java.io.IOException
 import java.io.OutputStream
 import java.net.URI
+import java.net.URLEncoder
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.Locale
@@ -28,6 +31,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.getString
 
 /**
  * Desktop implementation of [PlatformActions] using AWT/Swing native dialogs, [FileDocumentTree],
@@ -36,6 +40,8 @@ import kotlinx.coroutines.withContext
 class DesktopPlatformActions(
     private val parentFrameProvider: () -> Frame?,
     private val scope: CoroutineScope,
+    /** Tells the reader something at the foot of the window. */
+    private val onMessage: (String) -> Unit = {},
 ) : PlatformActions {
     override val isDesktop: Boolean = true
     override val supportsAnkiDroid: Boolean = false
@@ -102,6 +108,18 @@ class DesktopPlatformActions(
         if (handle.isBlank() || '\u0000' in handle) return null
         val dir = File(handle)
         return if (dir.isDirectory) FileDocumentTree(dir) else null
+    }
+
+    override fun composeEmail(address: String, subject: String, body: String) {
+        val uri = mailtoUri(address, subject, body)
+        scope.launch(Dispatchers.IO) {
+            try {
+                Desktop.getDesktop().mail(uri)
+            } catch (t: Throwable) {
+                HonmaniLog.w(TAG, "No mail program opened", t)
+                onMessage(getString(Res.string.email_no_app, address))
+            }
+        }
     }
 
     override fun openExternalUrl(url: String) {
@@ -187,6 +205,12 @@ class DesktopPlatformActions(
 
     companion object {
         private const val TAG = "Honmani.actions"
+
+        /** A `mailto:` address with everything in it encoded, so no text can add a field of its own. */
+        fun mailtoUri(address: String, subject: String, body: String): URI {
+            fun encoded(text: String) = URLEncoder.encode(text, Charsets.UTF_8).replace("+", "%20")
+            return URI("mailto:$address?subject=${encoded(subject)}&body=${encoded(body.replace("\n", "\r\n"))}")
+        }
 
         /** Allows only `http://` and `https://` URLs with a non-empty host. */
         fun parseAllowedExternalUri(url: String): URI? {
