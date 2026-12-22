@@ -4,7 +4,7 @@ import kotlin.math.max
 import kotlin.math.min
 
 /** The zoom and pan of the picture viewer, in pixels from the centre of the screen. */
-internal data class Zoom(val scale: Float = 1f, val offsetX: Float = 0f, val offsetY: Float = 0f) {
+data class Zoom(val scale: Float = 1f, val offsetX: Float = 0f, val offsetY: Float = 0f) {
     /**
      * The view after a pinch of [zoomChange] around [centroidX]/[centroidY] (from the screen's
      * centre) and a drag of [panX]/[panY]. The point under the fingers stays under them, the scale

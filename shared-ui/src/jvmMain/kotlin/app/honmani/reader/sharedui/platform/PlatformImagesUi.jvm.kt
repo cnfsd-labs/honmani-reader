@@ -23,12 +23,19 @@ actual fun decodeImageBitmap(bytes: ByteArray): ImageBitmap? {
     return runCatching { Image.makeFromEncoded(bytes).toComposeImageBitmap() }.getOrNull()
 }
 
-actual fun decodeThumbnail(bytes: ByteArray, maxSide: Int): ImageBitmap? = runCatching {
+actual fun decodeThumbnail(bytes: ByteArray, maxSide: Int): ImageBitmap? =
+    decodeSampled(bytes) { side, sample -> side / (sample * 2) >= maxSide }
+
+actual fun decodePictureWithin(bytes: ByteArray, maxSide: Int): ImageBitmap? =
+    decodeSampled(bytes) { side, sample -> side / sample > maxSide }
+
+/** Decoded at half the size as often as [halve] says so for its longer side and how much smaller it is already. */
+private fun decodeSampled(bytes: ByteArray, halve: (side: Int, sample: Int) -> Boolean): ImageBitmap? = runCatching {
     Image.makeFromEncoded(bytes).use { image ->
         var sample = 1
-        while (maxOf(image.width, image.height) / (sample * 2) >= maxSide) sample *= 2
+        while (halve(maxOf(image.width, image.height), sample)) sample *= 2
         val bitmap = Bitmap()
-        bitmap.allocN32Pixels(image.width / sample, image.height / sample)
+        bitmap.allocN32Pixels((image.width / sample).coerceAtLeast(1), (image.height / sample).coerceAtLeast(1))
         val scaled = bitmap.peekPixels()?.let { image.scalePixels(it, FilterMipmap(FilterMode.LINEAR, MipmapMode.LINEAR), false) }
         if (scaled == true) bitmap.asComposeImageBitmap() else null
     }

@@ -9,6 +9,8 @@
 package app.honmani.reader.sharedui.reader
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FirstLookupOffsetTest {
@@ -27,5 +29,15 @@ class FirstLookupOffsetTest {
         assertEquals(3, firstLookupOffset("待って……", 3))
         assertEquals(0, firstLookupOffset(""))
         assertEquals(2, firstLookupOffset("待つ", 9))
+    }
+
+    @Test
+    fun theTitleDoesNotRepeatTheSentenceBelowIt() {
+        assertFalse(titleAddsToSentence("待って！", "「待って！", nested = false))
+        assertFalse(titleAddsToSentence("待って！", "待って！", nested = false))
+        // Another word looked up from a definition, a chosen part of the sentence, or no sentence at all.
+        assertTrue(titleAddsToSentence("待って！", "待って！", nested = true))
+        assertTrue(titleAddsToSentence("待", "待って！", nested = false))
+        assertTrue(titleAddsToSentence("待つ", "", nested = false))
     }
 }

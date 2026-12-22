@@ -18,12 +18,19 @@ actual fun decodeImageBitmap(bytes: ByteArray): ImageBitmap? {
     return bitmap.asImageBitmap()
 }
 
-actual fun decodeThumbnail(bytes: ByteArray, maxSide: Int): ImageBitmap? {
+actual fun decodeThumbnail(bytes: ByteArray, maxSide: Int): ImageBitmap? =
+    decodeSampled(bytes) { side, sample -> side / (sample * 2) >= maxSide }
+
+actual fun decodePictureWithin(bytes: ByteArray, maxSide: Int): ImageBitmap? =
+    decodeSampled(bytes) { side, sample -> side / sample > maxSide }
+
+/** Decoded at half the size as often as [halve] says so for its longer side and how much smaller it is already. */
+private fun decodeSampled(bytes: ByteArray, halve: (side: Int, sample: Int) -> Boolean): ImageBitmap? {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
     if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
     var sample = 1
-    while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxSide) sample *= 2
+    while (halve(maxOf(bounds.outWidth, bounds.outHeight), sample)) sample *= 2
     val options = BitmapFactory.Options().apply { inSampleSize = sample }
     return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)?.asImageBitmap()
 }

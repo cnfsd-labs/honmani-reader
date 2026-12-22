@@ -91,6 +91,7 @@ import app.honmani.reader.lookup.RubySpan
 import app.honmani.reader.platform.KeyValueStore
 import app.honmani.reader.sharedui.ai.AiExplainSection
 import app.honmani.reader.sharedui.ai.AiExplainState
+import app.honmani.reader.sharedui.app.HighlightEditor
 import app.honmani.reader.sharedui.platform.LayoutMode
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.platform.LocalLayoutMode
@@ -98,10 +99,13 @@ import app.honmani.reader.sharedui.platform.LocalPlatformActions
 import app.honmani.reader.sharedui.platform.MangaLookupRequest
 import app.honmani.reader.sharedui.platform.PlatformBackHandler
 import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.action_undo
 import app.honmani.reader.sharedui.resources.ic_add_card
 import app.honmani.reader.sharedui.resources.ic_in_anki
 import app.honmani.reader.sharedui.resources.ic_listen
 import app.honmani.reader.sharedui.resources.ic_star_border
+import app.honmani.reader.ui.reader.HighlightBar
+import app.honmani.reader.ui.reader.TapLookup
 import app.honmani.reader.ui.theme.MotionSpinner
 import app.honmani.reader.ui.theme.ja
 import java.io.File
@@ -110,6 +114,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 
 /** Width clamping and persistence for the resizable desktop/expanded lookup side pane. */
 object LookupPaneSizing {
@@ -145,6 +150,8 @@ data class LookupRequest(
     val bookTitle: String? = null,
     val position: Long? = null,
     val origin: LookupOrigin = LookupOrigin.READER,
+    /** Chosen by dragging over it: the word is only shown, and saved once the reader does something with it. */
+    val bySelection: Boolean = false,
     val panelImage: suspend () -> ByteArray? = { null },
     val onRereadBubble: (suspend (MangaOcrSource) -> String?)? = null,
 )
@@ -155,6 +162,10 @@ private data class LookupStackEntry(
     /** Where [text] starts in the request's sentence; only the first entry comes from there. */
     val sentenceOffset: Int = 0,
 )
+
+/** Whether the looked-up text is worth a title: not while it is only the end (or all) of the sentence shown below it. */
+internal fun titleAddsToSentence(query: String, sentence: String, nested: Boolean): Boolean =
+    nested || !sentence.endsWith(query) || sentence.isBlank()
 
 /** The first letter or digit of [text] from [from] on, past brackets, dots and spaces; [from] if there is none. */
 internal fun firstLookupOffset(text: String, from: Int = 0): Int {
@@ -184,6 +195,9 @@ fun SharedLookupPanel(
     onWordFound: (length: Int) -> Unit = {},
     /** Runs the action once Anki can take cards: Android asks for AnkiDroid's permission first. */
     whenAnkiReady: (action: () -> Unit) -> Unit = { it() },
+    /** The highlight colours for the text looked up, and what was done with them last; null: no highlighting. */
+    highlights: HighlightEditor? = null,
+    highlightTap: TapLookup? = null,
 ) {
     val container = LocalHonmaniContainer.current
     val layoutMode = LocalLayoutMode.current
@@ -256,7 +270,7 @@ fun SharedLookupPanel(
         val pairs = grouped.map { it.expression to it.reading }
         if (pairs.isNotEmpty()) {
             val top = grouped.first()
-            if (stack.size == 1 && request.origin == LookupOrigin.READER) {
+            if (stack.size == 1 && request.origin == LookupOrigin.READER && !request.bySelection) {
                 val firstGloss = top.sections.firstOrNull()?.senses?.firstOrNull()?.glosses?.joinToString("; ").orEmpty()
                 val recorded = withContext(Dispatchers.IO) {
                     container.lookupRecorder.record(
@@ -311,8 +325,10 @@ fun SharedLookupPanel(
     val textDensity = remember(density, textPercent) { Density(density.density, density.fontScale * textPercent / 100f) }
     val panelBody: @Composable () -> Unit = {
         CompositionLocalProvider(LocalDensity provides textDensity) { Column(modifier = Modifier.fillMaxWidth()) {
-            // Top bar: Back (nested), query title, optional reread, Close
-            Row(
+            // Top bar: Back (nested), query title, optional reread, Close. The title is left out while it would only
+            // repeat the sentence below it, and the whole bar where nothing else is in it.
+            val titleShown = titleAddsToSentence(currentQuery.text, request.sentence, nested = stack.size > 1)
+            if (!embedded || titleShown) Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 8.dp, vertical = 4.dp),
@@ -324,7 +340,7 @@ fun SharedLookupPanel(
                     }
                 }
                 Text(
-                    text = currentQuery.text,
+                    text = if (titleShown) currentQuery.text else "",
                     style = MaterialTheme.typography.titleMedium.ja(),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -358,7 +374,20 @@ fun SharedLookupPanel(
                 }
             }
 
-            HorizontalDivider()
+            if (!embedded || titleShown) HorizontalDivider()
+
+            if (stack.size == 1) highlights?.let { editor ->
+                editor.controls(highlightTap)?.let {
+                    Spacer(Modifier.height(8.dp))
+                    HighlightBar(it)
+                }
+                editor.done?.let { done ->
+                    Row(modifier = Modifier.padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(done.message), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                        TextButton(onClick = done.undo) { Text(stringResource(Res.string.action_undo)) }
+                    }
+                }
+            }
 
             statusMessage?.let { msg ->
                 Text(
@@ -686,6 +715,9 @@ fun SharedLookupPanelForManga(
     modifier: Modifier = Modifier,
     embedded: Boolean = true,
     whenAnkiReady: (action: () -> Unit) -> Unit = { it() },
+    /** The highlight colours for the text looked up, and what was done with them last; null: no highlighting. */
+    highlights: HighlightEditor? = null,
+    highlightTap: TapLookup? = null,
 ) {
     val offset = remember(request.sentence, request.text) {
         firstLookupOffset(request.sentence, request.sentence.indexOf(request.text).coerceAtLeast(0))

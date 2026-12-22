@@ -59,6 +59,7 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import app.honmani.reader.audio.UiSound
 import app.honmani.reader.data.ai.AiSentenceContext
 import app.honmani.reader.data.library.BookEntity
 import app.honmani.reader.data.library.BookFormat
@@ -100,6 +101,7 @@ import app.honmani.reader.ui.reader.BridgeMessage
 import app.honmani.reader.ui.reader.CLEAR_HIGHLIGHT_MESSAGE
 import app.honmani.reader.ui.reader.LocalExampleSentences
 import app.honmani.reader.ui.reader.MARKS_RESET_MESSAGE
+import app.honmani.reader.ui.reader.PictureViewer
 import app.honmani.reader.ui.reader.TapLookup
 import app.honmani.reader.ui.reader.TtuLibraryException
 import app.honmani.reader.ui.reader.highlightMessage
@@ -261,6 +263,11 @@ private fun SharedHonmaniShell(
     // Bumped at every reset of the word marks: the page has forgotten what it asked before.
     val marksGeneration = remember { AtomicInteger() }
     val markColor = "#%06X".format(MaterialTheme.colorScheme.primary.toArgb() and 0xFFFFFF)
+    val highlights = remember(container) {
+        HighlightEditor(container.highlightDao, container.highlightSettings, scope) { container.uiSounds.play(UiSound.MARK) }
+    }
+    // A picture of the open book, enlarged.
+    var picture by remember { mutableStateOf<ByteArray?>(null) }
     var highlightsRequest by remember { mutableStateOf<PageRequest?>(null) }
     var jumpedFrom by remember { mutableStateOf<JumpedFrom?>(null) }
     var evalJs by remember { mutableStateOf<(suspend (String) -> String?)?>(null) }
@@ -270,6 +277,7 @@ private fun SharedHonmaniShell(
         !readerSettingsOpen &&
         syncQuestion == null &&
         !inBookSearchOpen &&
+        picture == null &&
         mangaRoute == null &&
         !reviewOpen
 
@@ -299,14 +307,16 @@ private fun SharedHonmaniShell(
 
     // Saved highlights: drawn when a page asks for them, again when a sync changes them.
     LaunchedEffect(highlightsRequest) {
+        highlights.page = null
         val ttuId = highlightsRequest?.ttuId ?: return@LaunchedEffect
         val (book, sections) = withContext(Dispatchers.IO) {
             val book = container.bookDao.findByTtuId(ttuId)?.takeIf { it.format == BookFormat.EPUB }
             book to book?.let { EpubPositions.sectionStarts(container.bookImporter.bookFile(it)) }
         }
         if (book == null || sections == null) return@LaunchedEffect
-        container.highlightDao.observe(book.contentHash).collect { highlights ->
-            pageMessages.emit(highlightsMessage(ttuId, sections, highlights))
+        container.highlightDao.observe(book.contentHash).collect { saved ->
+            highlights.page = PageHighlights(book.contentHash, sections.total.toLong(), saved)
+            pageMessages.emit(highlightsMessage(ttuId, sections, saved))
         }
     }
 
@@ -329,6 +339,7 @@ private fun SharedHonmaniShell(
     fun closeBook() {
         library.cancelOpening()
         activeLookup = null
+        picture = null
         inBookSearchOpen = false
         openEpub = null
     }
@@ -473,6 +484,7 @@ private fun SharedHonmaniShell(
             is BridgeMessage.Lookup -> {
                 val tap = message.tap
                 lookupTap = tap
+                highlights.onLookup()
                 val current = openEpub
                 activeLookup = LookupRequest(
                     text = tap.text,
@@ -484,9 +496,11 @@ private fun SharedHonmaniShell(
                     bookTitle = current?.title,
                     position = tap.position,
                     origin = LookupOrigin.READER,
+                    bySelection = tap.bySelection,
                 )
             }
             BridgeMessage.Dismiss -> activeLookup = null
+            is BridgeMessage.Image -> if (openEpub != null) picture = message.bytes
             BridgeMessage.Escape -> BackHandlers.back()
             BridgeMessage.Search -> {
                 if (openEpub != null) {
@@ -610,6 +624,8 @@ private fun SharedHonmaniShell(
                             onClose = { activeLookup = null },
                             resolveAiContext = { resolveEpubAiContext(lookup) },
                             onWordFound = ::markWord,
+                            highlights = highlights,
+                            highlightTap = lookupTap,
                         )
                     }
                 }
@@ -630,7 +646,9 @@ private fun SharedHonmaniShell(
                                 request = lookup,
                                 onClose = { activeLookup = null },
                                 resolveAiContext = { resolveEpubAiContext(lookup) },
-                            onWordFound = ::markWord,
+                                onWordFound = ::markWord,
+                                highlights = highlights,
+                                highlightTap = lookupTap,
                             )
                         }
                     }
@@ -642,6 +660,8 @@ private fun SharedHonmaniShell(
         if (!readerVisible) {
             Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 when {
+                    picture != null -> PictureViewer(picture!!, onClose = { picture = null })
+
                     readerSettingsOpen -> {
                         ReaderSettingsScreen(onClose = { readerSettingsOpen = false })
                     }

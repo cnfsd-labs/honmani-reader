@@ -1,7 +1,5 @@
 package app.honmani.reader.ui.reader
 
-import android.graphics.BitmapFactory
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -27,29 +25,32 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import app.honmani.reader.sharedui.platform.PlatformBackHandler
+import app.honmani.reader.sharedui.platform.decodePictureWithin
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.picture_viewer_close
 import app.honmani.reader.sharedui.resources.picture_viewer_picture
 import app.honmani.reader.ui.keepTaps
+import kotlin.math.pow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * A picture from the book over the whole reader (a tap on it, `tap-bridge.js`): pinch to zoom,
+ * A picture from the book over the whole reader (a tap on it, `tap-bridge.js`): pinch or turn the wheel to zoom,
  * double tap to zoom in or back, drag to move it. Back or the close button return to the page.
  */
 @Composable
-internal fun PictureViewer(bytes: ByteArray, onClose: () -> Unit, modifier: Modifier = Modifier) {
+fun PictureViewer(bytes: ByteArray, onClose: () -> Unit, modifier: Modifier = Modifier) {
     // Composed after the lookup panel's handler, so back closes the picture first.
-    BackHandler(onBack = onClose)
+    PlatformBackHandler(onBack = onClose)
     var bitmap by remember(bytes) { mutableStateOf<ImageBitmap?>(null) }
     LaunchedEffect(bytes) {
         val decoded = withContext(Dispatchers.Default) { decodePicture(bytes) }
@@ -88,6 +89,21 @@ internal fun PictureViewer(bytes: ByteArray, onClose: () -> Unit, modifier: Modi
                             )
                         }
                     }
+                    .pointerInput(image, size) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                if (event.type != PointerEventType.Scroll) continue
+                                val change = event.changes.first()
+                                zoom = zoom.transformed(
+                                    WHEEL_ZOOM.pow(-change.scrollDelta.y),
+                                    change.position.x - viewWidth / 2f, change.position.y - viewHeight / 2f,
+                                    0f, 0f, viewWidth, viewHeight, contentWidth, contentHeight,
+                                )
+                                change.consume()
+                            }
+                        }
+                    }
                     .graphicsLayer {
                         scaleX = zoom.scale
                         scaleY = zoom.scale
@@ -109,15 +125,11 @@ internal fun PictureViewer(bytes: ByteArray, onClose: () -> Unit, modifier: Modi
     }
 }
 
+/** How much one step of a mouse wheel zooms. */
+private const val WHEEL_ZOOM = 1.2f
+
 /** The longest side the viewer draws: bigger pictures are read at a lower resolution. */
 private const val MAX_SIDE = 4096
 
-private fun decodePicture(bytes: ByteArray): ImageBitmap? {
-    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-    var sample = 1
-    while (maxOf(bounds.outWidth, bounds.outHeight) / sample > MAX_SIDE) sample *= 2
-    val options = BitmapFactory.Options().apply { inSampleSize = sample }
-    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)?.asImageBitmap()
-}
+/** Decoded smaller where it is far bigger than that; an odd size that is in reach is kept whole. */
+private fun decodePicture(bytes: ByteArray): ImageBitmap? = decodePictureWithin(bytes, MAX_SIDE)
