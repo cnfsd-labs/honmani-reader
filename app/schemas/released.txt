@@ -1,3 +1,4 @@
 # Database versions that testers or users have: "<version> <identityHash>", from the exported JSON next to this file.
 # A version listed here is never edited again; a change needs the next version and a migration
 # (ReleasedSchemasTest). The "Release bundle" workflow refuses a version that is not listed.
+1 6732bfefe4ce7476a33d2389201ad504

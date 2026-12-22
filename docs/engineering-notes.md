@@ -23,11 +23,10 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
   rebuildable cache fed through ttu's import input (`library-bridge.js`). Watched book folder: one (manga has its own list of folders), rescanned
   when the library opens, no background work; a book removed from it stays away (`removed_book`).
 - **Database:** one Room database, schema version 1 in `app/schemas` (configured by `shared/build.gradle.kts`), manual DI in `AppContainer` / `DesktopContainer`
-  (no Hilt). Until the first Play upload or closed test the schema is edited in place (commit the regenerated
-  JSON); an install from before a schema change must be uninstalled (identity-hash crash, "Room cannot
+  (no Hilt). Version 1 is frozen since 2026-12-22, for the closed test; it was edited in place before, so
+  an install from before that day must be uninstalled (identity-hash crash, "Room cannot
   verify the data integrity": dev machines only, since both backup rule files exclude the DB).
-  **Freeze the schema from the first Play upload or closed test, not later** (testers update over old
-  data). Day columns: `reading_day.day` is `yyyy-MM-dd` text, `read_day.day` an epoch-day number (both local dates; permanent once frozen). Once frozen: a change needs a new version, a migration in `HonmaniDatabase.MIGRATIONS`, a test
+  Day columns: `reading_day.day` is `yyyy-MM-dd` text, `read_day.day` an epoch-day number (both local dates; permanent). A change needs a new version, a migration in `HonmaniDatabase.MIGRATIONS`, a test
   in `DatabaseMigrationTest` and the exported JSON committed. No destructive fallback. `app/schemas/released.txt` lists the frozen versions: the
   "Release bundle" workflow refuses one that is missing there, `ReleasedSchemasTest` fails if a listed one is edited or has no migration. Write a
   migration with `migrate(connection: SQLiteConnection)`: Android and the desktop use different SQLite drivers.
