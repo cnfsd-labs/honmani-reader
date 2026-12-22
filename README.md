@@ -89,9 +89,8 @@ conjugated: 食べさせられなかった leads straight to 食べる.
 
 ## Status
 
-In testing before its first release on Google Play (Android 8.0 and later). Test builds come from CI:
-the `honmani-test-apks` artifact of a green run of the Android workflow (see
-[`docs/device-testing.md`](docs/device-testing.md)). Windows builds are the artifacts `honmani-windows-msi`
+In testing before its first release on Google Play (Android 8.0 and later). The Android app will be offered
+on Google Play only; there is no APK download here. Windows builds are the artifacts `honmani-windows-msi`
 and `honmani-windows-portable` of the Windows workflow.
 
 ## Building
