@@ -1,6 +1,6 @@
 # Honmani
 
-Honmani?! (本まに, from the Kansai ほんまに, "really?!") is a Japanese ebook and manga reader for
+Honmani (本まに, from the Kansai ほんまに, "really?!") is a Japanese ebook and manga reader for
 Android and Windows Desktop with a pop-up dictionary. Open a book, tap any word and see what it means, even when it's
 conjugated: 食べさせられなかった leads straight to 食べる.
 

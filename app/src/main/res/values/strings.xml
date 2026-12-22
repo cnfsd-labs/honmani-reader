@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
     <!-- The launcher name of release builds (manifest placeholder, so lint sees no use). -->
-    <string name="app_name" tools:ignore="UnusedResources">Honmani?!</string>
+    <string name="app_name" tools:ignore="UnusedResources">Honmani</string>
 
     <string name="share_as_book_label">Add as a book</string>
 
