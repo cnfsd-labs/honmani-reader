@@ -28,43 +28,44 @@ fun computeSha256(file: File): String {
 }
 
 /**
- * Pinned NDLOCR-Lite v2 ONNX models published by the National Diet Library of Japan
- * (CC BY 4.0) along with the bundled 7,141-character recognition charset.
+ * NDLOCR-Lite v2 of the National Diet Library of Japan (CC BY 4.0) in a smaller and faster form, made by
+ * `scripts/ocr-models/build_models.py` and downloaded from Honmani's own release, along with the bundled
+ * 7,141-character recognition charset.
  */
 object OcrModelCatalog {
-    const val BASE_URL = "https://lab.ndl.go.jp/dataset/ndlocr-lite/onnx/v2/"
+    const val BASE_URL = "https://github.com/cnfsd-labs/honmani-reader/releases/download/ocr-models-1/"
     const val CHARSET_RESOURCE_PATH = "/app/honmani/reader/data/ocr/ndl-charset.txt"
 
     val layoutModel = OcrModelSpec(
         id = "deim-layout",
-        fileName = "deim-s-1024x1024-261124.onnx",
-        url = "${BASE_URL}deim-s-1024x1024-261124.onnx",
-        sizeBytes = 40_280_965L,
-        sha256 = "f9a41c8453dd687f370bee199fd6d47ecf583cc14f1d839a0b416db39b356e8c",
+        fileName = "ndl-deim-s-q8.onnx",
+        url = "${BASE_URL}ndl-deim-s-q8.onnx",
+        sizeBytes = 17_882_425L,
+        sha256 = "1b16eeb6d8bcd8174ed0c05889c9aca8870724542ed41f0353344edc2ff2ba1b",
     )
 
     val parseq30Model = OcrModelSpec(
         id = "parseq-30",
-        fileName = "parseq-ndl-24x256-30-tiny-499epoch-261124.onnx",
-        url = "${BASE_URL}parseq-ndl-24x256-30-tiny-499epoch-261124.onnx",
-        sizeBytes = 36_738_502L,
-        sha256 = "063ec5b3201bce79d56c3ad73b5726cf76ec6a82f42e11a89466ae683755296c",
+        fileName = "ndl-parseq-30-q8.onnx",
+        url = "${BASE_URL}ndl-parseq-30-q8.onnx",
+        sizeBytes = 20_500_079L,
+        sha256 = "b541c41001ccd6d11ef8a3a4c12cc7aa10d6745d0ba03cd58011c7913893c7c7",
     )
 
     val parseq50Model = OcrModelSpec(
         id = "parseq-50",
-        fileName = "parseq-ndl-24x384-50-tiny-278epoch-261124.onnx",
-        url = "${BASE_URL}parseq-ndl-24x384-50-tiny-278epoch-261124.onnx",
-        sizeBytes = 37_808_553L,
-        sha256 = "d3dd9e7733aeff5c9f50687c7da6e8d01915a0bf07cfbefe1d9ac58241c61471",
+        fileName = "ndl-parseq-50-q8.onnx",
+        url = "${BASE_URL}ndl-parseq-50-q8.onnx",
+        sizeBytes = 20_635_407L,
+        sha256 = "8fba6cb7f480cd3247e83735552fd32f7908102d303d568a3c17e84e54bffb9a",
     )
 
     val parseq100Model = OcrModelSpec(
         id = "parseq-100",
-        fileName = "parseq-ndl-24x768-100-tiny-153epoch-261124.onnx",
-        url = "${BASE_URL}parseq-ndl-24x768-100-tiny-153epoch-261124.onnx",
-        sizeBytes = 42_588_187L,
-        sha256 = "06462b0dbd5b0b8508545c8c3d485cf20dbf4ffa652fe145e69c9e7457080602",
+        fileName = "ndl-parseq-100-q8.onnx",
+        url = "${BASE_URL}ndl-parseq-100-q8.onnx",
+        sizeBytes = 21_010_594L,
+        sha256 = "0f1ec52764fc9f60c1d353e998812420aa3c2d4f6a2869c7e2fa97f5fe54c94a",
     )
 
     val models: List<OcrModelSpec> = listOf(

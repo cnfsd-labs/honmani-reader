@@ -15,7 +15,8 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
 - **Network use** is listed in `docs/privacy-policy.md`, which must change with any new network use.
 - **OCR, AI, and Mihon invariants:**
   - ONNX Runtime telemetry stays off: `OnnxRuntime` on both platforms, and strip `ai.onnxruntime.TelemetryInitializer` in `app/src/main/AndroidManifest.xml` (verified by `scripts/check-apk.sh`).
-  - NDLOCR-Lite v2 models download over HTTPS from `lab.ndl.go.jp` (`OcrModelCatalog.BASE_URL`); keep `ndl.go.jp` aligned across `OcrModelCatalog`, `docs/privacy-policy.md`, and Android `network_security_config.xml`.
+  - OCR models download from the release `ocr-models-1` of this repository (`OcrModelCatalog.BASE_URL`, both sets); `scripts/ocr-models/build_models.py`
+    makes them. Never replace a file in a release: its hash is pinned in published apps. New models get a new release (`ocr-models-2`) and new file names.
   - Optional Gemini API calls (`GeminiClient`) stay strictly opt-in, off by default, header-only (`x-goog-api-key`), redirects disabled, and context-capped.
   - Mihon integration is zero-copy over watched folders (no `MANAGE_EXTERNAL_STORAGE`) with decoupled, ahead-only `.tachibk` progress sync.
   - Keep `Backup.SETTING_TYPES` aligned with persisted/restored setting keys and types (`BackupSettingKeysTest`).
@@ -117,6 +118,12 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
 - **PDF OCR:** every PDF is read by OCR; a checkpoint per page lets a retry go on; the EPUB keeps the PDF's hash, so the same PDF is recognised.
   Ask an ONNX model for its input size: `deim-s-1024x1024` takes 800 x 800, and no PDF could be read until 2026-12-22 because tests only used fake
   models. After a change to models or preprocessing, convert a real PDF on the phone.
+- **OCR speed (measured on a Snapdragon 855):** half the cores, split between lines or bubbles read side by side and threads for each (`OcrThreads`);
+  every core at once was slower, as the small ones hold the others up. Manga: CharSpot reads a whole bubble in one step (character errors 2.1 %
+  against 5.7 % with manga-ocr on 400 bubbles, 4 times faster). Books: most of the loading time was unrolled PARSeq graphs, so preparing models
+  in advance (ORT's optimised files) is not worth its storage. CharSpot wants Pillow's bicubic resizing with antialiasing (`resizeBicubic`) and a
+  margin around the detector's box, else a final 。 is lost. Per-pixel Kotlin loops need whole numbers and no calls, and tensors a direct buffer:
+  that alone was 3.5 of 5 seconds a page. Measure in the app, not only the models.
 
 ## Lessons (each cost a CI or device round trip)
 

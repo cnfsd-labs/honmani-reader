@@ -307,7 +307,7 @@ fun PdfOcrProgressCard(
 
 /**
  * Settings card displaying installed status, disk usage, resumable downloads, and deletion controls
- * for both NDLOCR-Lite (~157 MB) and Manga OCR (~211 MB) model bundles.
+ * for both NDLOCR-Lite and manga OCR model bundles.
  */
 @Composable
 fun OcrModelsCard(

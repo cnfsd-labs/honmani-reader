@@ -1973,7 +1973,7 @@
     <!-- Track 1: On-device PDF OCR -> EPUB -->
     <string name="ocr_pdf_confirm_title">Convert scanned PDF to EPUB?</string>
     <string name="ocr_pdf_confirm_summary">%1$s · %2$d pages · about %3$d min on this device</string>
-    <string name="ocr_pdf_models_needed">NDLOCR-Lite recognition models (~157 MB) must be downloaded once before converting PDFs.</string>
+    <string name="ocr_pdf_models_needed">NDLOCR-Lite recognition models (~80 MB) must be downloaded once before converting PDFs.</string>
     <string name="ocr_pdf_download_and_start">Download models &amp; convert</string>
     <string name="ocr_pdf_start">Convert to EPUB</string>
     <string name="ocr_pdf_cancel">Cancel</string>
@@ -2055,9 +2055,9 @@
 
     <!-- Shared About credits -->
     <string name="about_comic_text_detector">comic-text-detector</string>
-    <string name="about_comic_text_detector_details">Manga speech bubble detection model · GPL-3.0 licence</string>
-    <string name="about_manga_ocr">Manga-OCR</string>
-    <string name="about_manga_ocr_details">Japanese manga text recognition model; its vocabulary is part of the app · Apache License 2.0</string>
+    <string name="about_comic_text_detector_details">Manga speech bubble detection model, cut down to what Honmani needs · GPL-3.0 licence</string>
+    <string name="about_manga_ocr">CharSpot</string>
+    <string name="about_manga_ocr_details">Japanese manga text recognition model (muscgab/manga-ocr-charspot); its character list is part of the app · Apache License 2.0</string>
     <string name="about_pdfbox">Apache PDFBox</string>
     <string name="about_pdfbox_details">PDF page rendering on desktop, with the Liberation Sans font (SIL OFL 1.1) · Apache License 2.0 · Apache Software Foundation</string>
     <string name="about_webview2">Microsoft WebView2</string>
@@ -2092,7 +2092,7 @@
     <string name="about_onnxruntime">ONNX Runtime</string>
     <string name="about_onnxruntime_details">On-device neural network inference · MIT</string>
     <string name="about_ndlocr">NDLOCR-Lite</string>
-    <string name="about_ndlocr_details">Japanese OCR models of the National Diet Library, Japan; their character list is part of the app · CC BY 4.0</string>
+    <string name="about_ndlocr_details">Japanese OCR models of the National Diet Library, Japan, changed to be smaller and faster; their character list is part of the app · CC BY 4.0</string>
     <string name="about_webview2_lib">Microsoft WebView2</string>
     <string name="about_webview2_lib_details">Desktop embedded reader web view · BSD-3-Clause</string>
     <string name="about_mihon_schema">Mihon backup schema</string>

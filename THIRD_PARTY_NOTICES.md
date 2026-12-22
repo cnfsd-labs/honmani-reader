@@ -104,15 +104,16 @@ none of the dictionaries' own data is published.
 ## On-demand OCR models
 
 Honmani ships no OCR model weights, only the two lists of characters needed to read their output: NDLOCR-Lite's
-(`ndl-charset.txt`, from `src/config/NDLmoji.yaml` of https://github.com/ndl-lab/ndlocr-lite, CC BY 4.0) and Manga-OCR's vocabulary
-(`manga-ocr-vocab.txt`, Apache-2.0). Users download them explicitly from within the app; each file
-is SHA-256 verified and stored locally outside app backups.
+(`ndl-charset.txt`, from `src/config/NDLmoji.yaml` of https://github.com/ndl-lab/ndlocr-lite, CC BY 4.0) and CharSpot's
+(`charspot-vocab.txt`, from `vocab.json` of the revision below, Apache-2.0). Users download the models explicitly from within the app,
+from https://github.com/cnfsd-labs/honmani-reader/releases/tag/ocr-models-1; each file is SHA-256 verified and stored locally outside
+app backups. The files there are changed versions of the published ones, made by `scripts/ocr-models/build_models.py`.
 
-| Component | Version / Revision | License | Source | Notice file |
-|---|---|---|---|---|
-| NDLOCR-Lite v2 models | v2 (`261124` ONNX release) | CC BY 4.0 | National Diet Library of Japan, https://lab.ndl.go.jp/dataset/ndlocr-lite/onnx/v2/ | `shared/assets/licenses/cc-by-4.0.txt` |
-| comic-text-detector | `dreMaz/mit_models` rev `b7e650e27c946a8449d434e14d53128d00b300e3` | GPL-3.0 | `dmMaze/comic-text-detector`, https://github.com/dmMaze/comic-text-detector (ONNX weights via Hugging Face) | `shared/assets/licenses/gpl-3.0.txt` |
-| Manga-OCR quantized ONNX | `onnx-community/manga-ocr-base-ONNX` rev `f9023406bb2f6b17df67bc4a327c56ecd20611f0` | Apache-2.0 | `kha-white/manga-ocr-base` / https://huggingface.co/onnx-community/manga-ocr-base-ONNX | `shared/assets/licenses/apache-2.0.txt` |
+| Component | Version / Revision | License | Source | Changes | Notice file |
+|---|---|---|---|---|---|
+| NDLOCR-Lite v2 models | v2 (`261124` ONNX release) | CC BY 4.0 | National Diet Library of Japan, https://lab.ndl.go.jp/dataset/ndlocr-lite/onnx/v2/ | weights stored in 8 bits; the line readers' graphs rebuilt to stop at the end of the line | `shared/assets/licenses/cc-by-4.0.txt` |
+| comic-text-detector | `dreMaz/mit_models` rev `b7e650e27c946a8449d434e14d53128d00b300e3` | GPL-3.0 | `dmMaze/comic-text-detector`, https://github.com/dmMaze/comic-text-detector (ONNX weights via Hugging Face) | cut down to the boxes, without the masks | `shared/assets/licenses/gpl-3.0.txt` |
+| CharSpot base (manga text) | `muscgab/manga-ocr-charspot` rev `2727722459d7878ea17440ca8e47612179ba47cc` | Apache-2.0 | https://huggingface.co/muscgab/manga-ocr-charspot (`base/model_q8_fast.onnx`) | none | `shared/assets/licenses/apache-2.0.txt` |
 
 The ONNX Runtime telemetry initializer (`ai.onnxruntime.TelemetryInitializer`) is removed from the
 Android manifest, and telemetry is switched off when the runtime starts (`OnnxRuntime`).

@@ -1,6 +1,5 @@
 package app.honmani.reader.data.ocr
 
-import kotlin.math.floor
 import kotlin.math.roundToInt
 
 /** The 17 layout classes predicted by the NDLOCR-Lite v2 DEIM detector. */
@@ -131,64 +130,18 @@ class DeimLayoutDetector(
          * `[inputSize] x [inputSize]`, and applies ImageNet normalization in NCHW `[1, 3, inputSize, inputSize]` RGB order.
          */
         fun preprocessImage(image: RgbImage, inputSize: Int = INPUT_SIZE): FloatArray {
-            val srcW = image.width
-            val srcH = image.height
-            val rgb = image.rgb
-            val side = maxOf(srcW, srcH)
-            val scale = if (side > 1) (side - 1).toFloat() / (inputSize - 1).toFloat() else 0f
-
+            val side = maxOf(image.width, image.height)
+            val pixels = image.resizeBilinear(inputSize, inputSize, side, side).rgb
+            val red = FloatArray(256) { (it / 255f - MEAN_R) / STD_R }
+            val green = FloatArray(256) { (it / 255f - MEAN_G) / STD_G }
+            val blue = FloatArray(256) { (it / 255f - MEAN_B) / STD_B }
             val plane = inputSize * inputSize
             val out = FloatArray(3 * plane)
-
-            for (dy in 0 until inputSize) {
-                val sy = dy * scale
-                val y0 = floor(sy).toInt().coerceIn(0, side - 1)
-                val y1 = (y0 + 1).coerceAtMost(side - 1)
-                val fy = sy - y0
-                val oneMinusFy = 1f - fy
-                val dstRow = dy * inputSize
-
-                for (dx in 0 until inputSize) {
-                    val sx = dx * scale
-                    val x0 = floor(sx).toInt().coerceIn(0, side - 1)
-                    val x1 = (x0 + 1).coerceAtMost(side - 1)
-                    val fx = sx - x0
-                    val oneMinusFx = 1f - fx
-
-                    val c00 = if (x0 < srcW && y0 < srcH) rgb[y0 * srcW + x0] else 0
-                    val c10 = if (x1 < srcW && y0 < srcH) rgb[y0 * srcW + x1] else 0
-                    val c01 = if (x0 < srcW && y1 < srcH) rgb[y1 * srcW + x0] else 0
-                    val c11 = if (x1 < srcW && y1 < srcH) rgb[y1 * srcW + x1] else 0
-
-                    val w00 = oneMinusFx * oneMinusFy
-                    val w10 = fx * oneMinusFy
-                    val w01 = oneMinusFx * fy
-                    val w11 = fx * fy
-
-                    val r = (
-                        ((c00 ushr 16) and 0xFF) * w00 +
-                            ((c10 ushr 16) and 0xFF) * w10 +
-                            ((c01 ushr 16) and 0xFF) * w01 +
-                            ((c11 ushr 16) and 0xFF) * w11
-                        ).roundToInt().coerceIn(0, 255)
-                    val g = (
-                        ((c00 ushr 8) and 0xFF) * w00 +
-                            ((c10 ushr 8) and 0xFF) * w10 +
-                            ((c01 ushr 8) and 0xFF) * w01 +
-                            ((c11 ushr 8) and 0xFF) * w11
-                        ).roundToInt().coerceIn(0, 255)
-                    val b = (
-                        (c00 and 0xFF) * w00 +
-                            (c10 and 0xFF) * w10 +
-                            (c01 and 0xFF) * w01 +
-                            (c11 and 0xFF) * w11
-                        ).roundToInt().coerceIn(0, 255)
-
-                    val idx = dstRow + dx
-                    out[idx] = (r / 255f - MEAN_R) / STD_R
-                    out[plane + idx] = (g / 255f - MEAN_G) / STD_G
-                    out[2 * plane + idx] = (b / 255f - MEAN_B) / STD_B
-                }
+            for (i in 0 until plane) {
+                val pixel = pixels[i]
+                out[i] = red[(pixel ushr 16) and 0xFF]
+                out[plane + i] = green[(pixel ushr 8) and 0xFF]
+                out[2 * plane + i] = blue[pixel and 0xFF]
             }
             return out
         }

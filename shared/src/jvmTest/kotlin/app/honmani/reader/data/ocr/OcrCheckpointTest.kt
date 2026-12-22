@@ -165,7 +165,7 @@ class OcrCheckpointTest {
 
         assertTrue(PdfOcrPipeline.estimateMinutes(1) >= 1)
         assertEquals(1, PdfOcrPipeline.estimateMinutes(20))
-        assertEquals(7, PdfOcrPipeline.estimateMinutes(200))
+        assertEquals(10, PdfOcrPipeline.estimateMinutes(200))
     }
 
     @Test

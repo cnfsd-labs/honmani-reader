@@ -172,6 +172,20 @@ class ModelDownloadLifecycleTest(private val kind: String) {
     }
 
     @Test
+    fun theModelsOfAnEarlierVersionGoOnceTheNewOnesAreThere() = runBlocking<Unit> {
+        models.dir.mkdirs()
+        val old = File(models.dir, "old.onnx").apply { writeText("old") }
+        hangUp = true
+        assertFails { models.download() }
+        assertTrue(old.exists())
+
+        hangUp = false
+        models.download()
+        assertInstalled()
+        assertFalse(old.exists())
+    }
+
+    @Test
     fun deletingFreesTheSpace_alsoOfAnInterruptedDownload() = runBlocking<Unit> {
         hangUp = true
         assertFails { models.download() }

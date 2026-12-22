@@ -38,7 +38,7 @@ class PdfOcrPipeline(
     private val modelStore: OcrModelStore,
     private val openSession: (File, Int) -> OnnxSession = { file, threads -> OnnxRuntime.openSession(file, threads) },
     private val openPdf: (File) -> PdfPageSource = ::openPdfPageSource,
-    private val intraOpThreads: Int = DEFAULT_INTRA_OP_THREADS,
+    private val threads: OcrThreads = OcrThreads(),
     private val renderDpi: Int = PdfPageSource.DEFAULT_RENDER_DPI,
     private val maxDimension: Int = PdfPageSource.DEFAULT_MAX_DIMENSION,
 ) {
@@ -103,10 +103,10 @@ class PdfOcrPipeline(
                 var parseq100Session: OnnxSession? = null
                 try {
                     coroutineContext.ensureActive()
-                    layoutSession = openSession(modelStore.modelFile(OcrModelCatalog.layoutModel), intraOpThreads)
-                    parseq30Session = openSession(modelStore.modelFile(OcrModelCatalog.parseq30Model), intraOpThreads)
-                    parseq50Session = openSession(modelStore.modelFile(OcrModelCatalog.parseq50Model), intraOpThreads)
-                    parseq100Session = openSession(modelStore.modelFile(OcrModelCatalog.parseq100Model), intraOpThreads)
+                    layoutSession = openSession(modelStore.modelFile(OcrModelCatalog.layoutModel), threads.finding)
+                    parseq30Session = openSession(modelStore.modelFile(OcrModelCatalog.parseq30Model), threads.perLine)
+                    parseq50Session = openSession(modelStore.modelFile(OcrModelCatalog.parseq50Model), threads.perLine)
+                    parseq100Session = openSession(modelStore.modelFile(OcrModelCatalog.parseq100Model), threads.perLine)
 
                     val detector = DeimLayoutDetector(layoutSession)
                     val recognizer = ParseqRecognizer(parseq30Session, parseq50Session, parseq100Session, charset)
@@ -143,14 +143,13 @@ class PdfOcrPipeline(
                         val recognizedLines = ArrayList<OcrLine>()
                         val recognizedRubies = ArrayList<OcrLine>()
 
-                        for (det in detections) {
-                            coroutineContext.ensureActive()
-                            if (det.layoutClass.isHeaderFooterBlock) continue
-                            if (!det.layoutClass.isTextLine && det.layoutClass != NdlLayoutClass.BLOCK_RUBI) continue
-                            if (det.width <= 0 || det.height <= 0) continue
-
-                            val crop = pageImage.crop(det.x1, det.y1, det.width, det.height)
-                            val text = recognizer.recognizeLine(crop, det.predCharCount)
+                        val textAreas = detections.filter { det ->
+                            (det.layoutClass.isTextLine || det.layoutClass == NdlLayoutClass.BLOCK_RUBI) && det.width > 0 && det.height > 0
+                        }
+                        val texts = textAreas.mapParallel(threads.linesAtOnce) { det ->
+                            recognizer.recognizeLine(pageImage.crop(det.x1, det.y1, det.width, det.height), det.predCharCount)
+                        }
+                        for ((det, text) in textAreas.zip(texts)) {
                             if (text.isBlank()) continue
 
                             val ocrLine = OcrLine(
@@ -345,12 +344,11 @@ class PdfOcrPipeline(
 
     companion object {
         private const val TAG = "Honmani.ocr"
-        const val DEFAULT_INTRA_OP_THREADS = 2
-        private const val ESTIMATED_SECONDS_PER_PAGE = 2
+        private const val ESTIMATED_SECONDS_PER_PAGE = 3
 
         /**
          * Rough upfront time estimate in minutes for the PDF OCR confirmation sheet
-         * (assuming ~2 seconds/page on-device CPU inference, always at least 1 minute).
+         * (about 3 seconds for a page of a novel on a phone of 2019, always at least 1 minute).
          */
         fun estimateMinutes(pageCount: Int): Int {
             val pages = pageCount.coerceAtLeast(1)

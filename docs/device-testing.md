@@ -525,7 +525,7 @@ adb shell bmgr enable false
 
 ## Scanned PDF to EPUB
 
-- + -> a PDF -> pages and estimated minutes; Cancel adds nothing. First time: model download (about 157 MB).
+- + -> a PDF -> pages and estimated minutes; Cancel adds nothing. First time: model download (about 80 MB).
 - Leave the app and lock: the notification goes on. Cancel, add the PDF again -> goes on where it stopped.
 - Result: right reading order, furigana, chapters, cover, pictures, no page numbers; lookup works. Same PDF again -> "already in your library".
 

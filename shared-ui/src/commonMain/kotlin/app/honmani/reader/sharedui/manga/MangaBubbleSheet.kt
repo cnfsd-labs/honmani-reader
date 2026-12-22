@@ -67,7 +67,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Adaptive lookup sheet/side-pane wrapping the host's [lookupSlot] with an OCR engine badge and a
- * "Re-read bubble" menu supporting tighter local manga-ocr, NDLOCR-Lite, and optional AI Vision.
+ * "Re-read bubble" menu supporting wider local manga OCR, NDLOCR-Lite, and optional AI Vision.
  */
 @Composable
 internal fun MangaBubbleSheet(
@@ -183,7 +183,7 @@ internal fun MangaBubbleSheet(
                         onDismissRequest = { menuExpanded = false },
                     ) {
                         DropdownMenuItem(
-                            text = { Text("Re-read (tighter crop)") },
+                            text = { Text("Re-read (wider crop)") },
                             onClick = { triggerReread(MangaOcrSource.LOCAL_MANGA_OCR) },
                         )
                         if (ndlInstalled) {

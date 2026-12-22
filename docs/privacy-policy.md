@@ -144,11 +144,12 @@ not your device's model or operating system version (progress sync sends the nam
   spending cap, but cannot see your usage or free allowance. The audio stays on your phone, is kept out of
   Android's backup and is deleted with the book or when you delete it. Google's privacy policy applies.
 - **On-demand OCR models**, only when you explicitly start downloading them in Settings or when opening an OCR action:
-  - **NDLOCR-Lite v2** (about 157 MB, CC BY 4.0) from `lab.ndl.go.jp` over https for on-device Japanese PDF OCR to EPUB.
-  - **comic-text-detector + Manga-OCR quantized ONNX** (about 211 MB, GPL-3.0 / Apache-2.0) from `huggingface.co`
-    (redirected to `hf.co`) over https for on-device manga speech-bubble OCR.
+  - **NDLOCR-Lite v2** (about 80 MB, CC BY 4.0) for on-device Japanese PDF OCR to EPUB.
+  - **comic-text-detector + CharSpot** (about 79 MB, GPL-3.0 / Apache-2.0) for on-device manga speech-bubble OCR.
+
+  Both come from Honmani's own releases on GitHub (github.com, redirected to githubusercontent.com) over https.
   Every model download is SHA-256 verified and stored in non-backed-up local storage (`noBackupFilesDir` on Android,
-  local app data on Windows), excluded from Android AutoBackup, and deletable at any time in Settings. These sites see
+  local app data on Windows), excluded from Android AutoBackup, and deletable at any time in Settings. GitHub sees
   only an ordinary download request; pages are read on your device only. Honmani switches off the usage reports (telemetry) of
   ONNX Runtime, the Microsoft library that runs the models.
 - **WaniKani, only when you start it** (Settings or Words → Tell Honmani what you already know → WaniKani):
@@ -192,7 +193,7 @@ the app stops.
 - **On Windows:** uninstall Honmani, then delete the folder `%LOCALAPPDATA%\Honmani` (paste that into the address bar of the
   file explorer). Uninstalling alone keeps your books and words.
 - **Logins and keys:** signing out of progress sync, deleting a book server, or clearing an API key removes it from your device.
-- **Downloaded OCR models:** delete NDLOCR-Lite v2 or Manga-OCR models at any time in Settings; clearing app storage or uninstalling also removes them.
+- **Downloaded OCR models:** delete the book or manga OCR models at any time in Settings; clearing app storage or uninstalling also removes them.
 - **Android's backup:** Google keeps it in your Google account. You can turn backup off in Android's settings
   (Google → Backup) and delete a phone's backup in the Google Drive app or on drive.google.com (Storage → Backups).
 - **Files you wrote yourself** (backup files, the sync folder, exports) stay where you put them until you delete them.

@@ -143,6 +143,7 @@ class OcrModelStore(
                         ),
                     )
                 }
+                deleteOutdatedModels(modelsDir, models.map { it.fileName })
             } finally {
                 _isInstalled.value = checkInstalledInternal()
             }
@@ -194,3 +195,8 @@ class OcrModelStore(
 
 /** Thrown when a downloaded OCR model fails size or SHA-256 verification. */
 class OcrModelVerificationException(message: String) : IOException(message)
+
+/** Deletes the models an earlier version of the app used from [dir], once the [current] ones are in place. */
+internal fun deleteOutdatedModels(dir: File, current: List<String>) {
+    dir.listFiles { file -> file.isFile && file.name.endsWith(".onnx") && file.name !in current }?.forEach { it.delete() }
+}

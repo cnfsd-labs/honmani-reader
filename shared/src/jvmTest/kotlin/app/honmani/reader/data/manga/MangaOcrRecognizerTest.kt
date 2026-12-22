@@ -4,94 +4,67 @@ import app.honmani.reader.data.ocr.OnnxSession
 import app.honmani.reader.data.ocr.OnnxTensorValue
 import app.honmani.reader.data.ocr.RgbImage
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MangaOcrRecognizerTest {
     @Test
-    fun preprocessConvertsToGrayscaleResizes224AndNormalizesToMinusOneToOne() {
-        val black = RgbImage(10, 20, IntArray(200) { 0x000000 })
-        val blackTensor = MangaOcrRecognizer.preprocess(black)
-        assertEquals(3 * 224 * 224, blackTensor.size)
-        assertEquals(-1.0f, blackTensor[0], 1e-5f)
-        assertEquals(-1.0f, blackTensor[224 * 224], 1e-5f)
-        assertEquals(-1.0f, blackTensor[2 * 224 * 224], 1e-5f)
+    fun preprocessKeepsProportionsInWholeCellsAndFillsWithTheBorderColour() {
+        // White with a black middle, tall as a line of vertical text.
+        val crop = RgbImage(60, 300, IntArray(60 * 300) { i -> if (i % 60 in 20..39 && i / 60 in 50..249) 0x000000 else 0xFFFEFD })
+        val input = MangaOcrRecognizer.preprocess(crop)
+        val (one, three, height, width) = input.shape.toList()
 
-        val white = RgbImage(16, 16, IntArray(256) { 0xFFFFFF })
-        val whiteTensor = MangaOcrRecognizer.preprocess(white)
-        assertEquals(1.0f, whiteTensor[0], 1e-5f)
-        assertEquals(1.0f, whiteTensor[224 * 224], 1e-5f)
-        assertEquals(1.0f, whiteTensor[2 * 224 * 224], 1e-5f)
+        assertEquals(listOf(1L, 3L), listOf(one, three))
+        assertEquals(0L, height % 16)
+        assertEquals(0L, width % 16)
+        assertTrue(height / 16 * (width / 16) <= 256)
+        assertEquals(5.0, height.toDouble() / width, 0.6)
 
-        // Pure red (255, 0, 0) -> luminance ~ 76 -> replicated identically across all 3 channels.
-        val red = RgbImage(8, 8, IntArray(64) { 0xFF0000 })
-        val redTensor = MangaOcrRecognizer.preprocess(red)
-        val plane = 224 * 224
-        val expected = 76f / 127.5f - 1.0f
-        assertEquals(expected, redTensor[0], 1e-4f)
-        assertEquals(redTensor[0], redTensor[plane], 1e-6f)
-        assertEquals(redTensor[0], redTensor[2 * plane], 1e-6f)
+        // Raw values, one plane for each colour; the filled corner looks like the bubble's paper.
+        val plane = (height * width).toInt()
+        assertEquals(3 * plane, input.data.size)
+        assertEquals(listOf(255f, 254f, 253f), listOf(plane - 1, 2 * plane - 1, 3 * plane - 1).map { input.data[it] })
+        assertEquals(0f, input.data[plane / 2 + width.toInt() / 2], 0f)
     }
 
     @Test
-    fun decodeTokensSkipsSpecialTokensStripsSubwordMarkersWhitespaceAndNormalizesEllipses() {
-        val vocab = listOf(
-            "[PAD]", "[UNK]", "[CLS]", "[SEP]", "[MASK]",
-            "お", "##は", "よ", "う", "　", " ", "…", "・", "。", "ジョ", "ン", "ス",
-        )
-        val tokens = listOf(
-            2L, // [CLS] skipped
-            4L, // [MASK] skipped
-            5L, // お
-            6L, // ##は -> は
-            9L, // full-width space stripped
-            7L, // よ
-            10L, // ASCII space stripped
-            8L, // う
-            11L, // … -> ...
-            12L, 12L, 12L, // ・・・ -> ... (combined with … becomes ......)
-            3L, // [SEP] stops decoding
-            13L, // trailing token after EOS ignored
-        )
-        assertEquals("おはよう......", MangaOcrRecognizer.decodeTokens(tokens, vocab))
-
-        // Single middle dot in a katakana name is preserved.
-        val nameTokens = listOf(2L, 14L, 15L, 12L, 16L, 3L)
-        assertEquals("ジョン・ス", MangaOcrRecognizer.decodeTokens(nameTokens, vocab))
-    }
-
-    @Test
-    fun recognizeRunsAutoregressiveLoopUntilEos() {
-        val vocab = listOf("[PAD]", "[UNK]", "[CLS]", "[SEP]", "[MASK]", "猫", "##が", "い", "る")
-        val targetSequence = listOf(5, 6, 7, 8, 3)
-
-        val fakeEncoder = object : OnnxSession {
-            override val inputNames = listOf("pixel_values")
-            override val outputNames = listOf("last_hidden_state")
-            override fun run(inputs: Map<String, OnnxTensorValue>): Map<String, OnnxTensorValue> =
-                mapOf("last_hidden_state" to OnnxTensorValue.FloatTensor(FloatArray(4), longArrayOf(1L, 2L, 2L)))
-            override fun close() = Unit
-        }
-        val fakeDecoder = object : OnnxSession {
-            override val inputNames = listOf("input_ids", "encoder_hidden_states", "encoder_attention_mask")
-            override val outputNames = listOf("logits")
+    fun aBubbleIsReadInTheModelsOrder() {
+        val vocab = MangaOcrModelCatalog.loadVocab()
+        fun id(text: String) = vocab.indexOf(text).toLong()
+        val session = object : OnnxSession {
+            override val inputNames = listOf("img")
+            override val outputNames = listOf("boxes", "scores", "ids", "order")
             override fun run(inputs: Map<String, OnnxTensorValue>): Map<String, OnnxTensorValue> {
-                val ids = inputs.getValue("input_ids") as OnnxTensorValue.LongTensor
-                val step = ids.data.size - 1
-                val nextId = targetSequence[step]
-                val logits = FloatArray(ids.data.size * vocab.size) { -10f }
-                logits[(ids.data.size - 1) * vocab.size + nextId] = 10f
+                assertEquals(setOf("img"), inputs.keys)
                 return mapOf(
-                    "logits" to OnnxTensorValue.FloatTensor(
-                        data = logits,
-                        shape = longArrayOf(1L, ids.data.size.toLong(), vocab.size.toLong()),
-                    ),
+                    "ids" to OnnxTensorValue.LongTensor(longArrayOf(id("い"), id("猫"), 6817L + 1 + 1, id("が")), longArrayOf(4L)),
+                    "order" to OnnxTensorValue.LongTensor(longArrayOf(1L, 3L, 0L, 2L), longArrayOf(4L)),
                 )
             }
             override fun close() = Unit
         }
+        // The last one is the model's single character for "!?".
+        assertEquals("猫がい！？", MangaOcrRecognizer(session, vocab).recognize(RgbImage(32, 32, IntArray(1024) { 0xFFFFFF })))
+    }
 
-        val recognizer = MangaOcrRecognizer(fakeEncoder, fakeDecoder, vocab)
-        val result = recognizer.recognize(RgbImage(32, 32, IntArray(1024) { 0xFFFFFF }))
-        assertEquals("猫がいる", result)
+    @Test
+    fun anEmptyBubbleIsNoText() {
+        val session = object : OnnxSession {
+            override val inputNames = listOf("img")
+            override val outputNames = listOf("ids", "order")
+            override fun run(inputs: Map<String, OnnxTensorValue>) = mapOf<String, OnnxTensorValue>(
+                "ids" to OnnxTensorValue.LongTensor(longArrayOf(), longArrayOf(0L)),
+                "order" to OnnxTensorValue.LongTensor(longArrayOf(), longArrayOf(0L)),
+            )
+            override fun close() = Unit
+        }
+        assertEquals("", MangaOcrRecognizer(session).recognize(RgbImage(1, 1, intArrayOf(0))))
+    }
+
+    @Test
+    fun japaneseTextGetsWideMarksAndNoSpaces() {
+        assertEquals("もう！！（怒）…", MangaOcrRecognizer.postProcess("もう !!(怒)…"))
+        assertEquals("OK! Go?", MangaOcrRecognizer.postProcess("OK! Go? "))
     }
 }

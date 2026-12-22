@@ -1,14 +1,16 @@
 package app.honmani.reader.data.manga
 
+import app.honmani.reader.data.ocr.OcrThreads
 import app.honmani.reader.data.ocr.OnnxRuntime
 import app.honmani.reader.data.ocr.OnnxSession
 import app.honmani.reader.data.ocr.PlatformImages
 import app.honmani.reader.data.ocr.RgbImage
+import app.honmani.reader.data.ocr.mapParallel
 import app.honmani.reader.platform.HonmaniLog
 import java.io.File
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
-import kotlin.math.roundToInt
+import kotlin.math.ceil
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -20,6 +22,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -172,18 +175,18 @@ class CoroutineMangaOcrScheduler(
 class MangaPageOcrService(
     private val modelStore: MangaOcrModelStore,
     private val cache: MangaOcrCache,
-    private val sessionFactory: (File) -> OnnxSession = { OnnxRuntime.openSession(it) },
+    private val sessionFactory: (File, Int) -> OnnxSession = { file, threads -> OnnxRuntime.openSession(file, threads) },
     private val ndlOcrFallback: (suspend (RgbImage) -> String)? = null,
     private val aiVisionFallback: (suspend (ByteArray) -> Result<String>)? = null,
     private val vocabProvider: () -> List<String> = { MangaOcrModelCatalog.loadVocab() },
+    private val threads: OcrThreads = OcrThreads(),
 ) : AutoCloseable {
     private val inferenceMutex = Mutex()
     private val sessionLock = ReentrantLock()
     private val prefetchLock = Any()
 
     private var detectorSession: OnnxSession? = null
-    private var encoderSession: OnnxSession? = null
-    private var decoderSession: OnnxSession? = null
+    private var recognizerSession: OnnxSession? = null
     private var detector: ComicTextDetector? = null
     private var recognizer: MangaOcrRecognizer? = null
     private var prefetchJob: Job? = null
@@ -268,17 +271,15 @@ class MangaPageOcrService(
     }
 
     /**
-     * Crops [normalizedRect] (optionally contracted by [tightMargin]) from [fullResPage] and runs
+     * Crops [normalizedRect] with a [margin] (see [cropAround]) from [fullResPage] and runs
      * [MangaOcrRecognizer] directly (used by "Scan visible area" and manual box selection).
      */
     suspend fun ocrRegion(
         fullResPage: RgbImage,
         normalizedRect: MangaBox,
-        tightMargin: Float = 0f,
+        margin: Float = 0f,
     ): String {
-        val adjusted = normalizedRect.adjusted(-tightMargin)
-        val pixelBox = adjusted.toPixelBox(fullResPage.width, fullResPage.height)
-        val crop = fullResPage.crop(pixelBox.x, pixelBox.y, pixelBox.width, pixelBox.height)
+        val crop = fullResPage.cropAround(normalizedRect, margin)
         return inferenceMutex.withLock {
             withContext(Dispatchers.Default) {
                 sessionLock.withLock {
@@ -291,7 +292,7 @@ class MangaPageOcrService(
 
     /**
      * Re-recognizes a single speech bubble crop from [fullResPage] using the chosen [engine]:
-     * - [MangaOcrSource.LOCAL_MANGA_OCR]: tighter full-res crop through local manga-ocr
+     * - [MangaOcrSource.LOCAL_MANGA_OCR]: wider full-res crop through the local manga model
      * - [MangaOcrSource.LOCAL_NDL_OCR]: invokes injected [ndlOcrFallback]
      * - [MangaOcrSource.AI_VISION]: JPEG-encodes the crop via [PlatformImages.encodeJpeg] and invokes [aiVisionFallback].
      */
@@ -301,22 +302,19 @@ class MangaPageOcrService(
         engine: MangaOcrSource,
     ): Result<String> = when (engine) {
         MangaOcrSource.LOCAL_MANGA_OCR -> catchingFailures {
-            ocrRegion(fullResPage, bubbleBox, tightMargin = 0.03f)
+            ocrRegion(fullResPage, bubbleBox, margin = REREAD_MARGIN)
         }
         MangaOcrSource.LOCAL_NDL_OCR -> {
             val fallback = ndlOcrFallback
                 ?: return Result.failure(UnsupportedOperationException("Local NDL OCR fallback is not configured"))
             catchingFailures {
-                val pixelBox = bubbleBox.toPixelBox(fullResPage.width, fullResPage.height)
-                val crop = fullResPage.crop(pixelBox.x, pixelBox.y, pixelBox.width, pixelBox.height)
-                fallback(crop)
+                fallback(fullResPage.cropAround(bubbleBox, MARGIN))
             }
         }
         MangaOcrSource.AI_VISION -> {
             val fallback = aiVisionFallback
                 ?: return Result.failure(UnsupportedOperationException("AI Vision fallback is not configured"))
-            val pixelBox = bubbleBox.toPixelBox(fullResPage.width, fullResPage.height)
-            val crop = fullResPage.crop(pixelBox.x, pixelBox.y, pixelBox.width, pixelBox.height)
+            val crop = fullResPage.cropAround(bubbleBox, MARGIN)
             val jpeg = try {
                 PlatformImages.encodeJpeg(crop, quality = 88)
             } catch (e: Exception) {
@@ -391,11 +389,9 @@ class MangaPageOcrService(
         }
         sessionLock.withLock {
             runCatching { detectorSession?.close() }
-            runCatching { encoderSession?.close() }
-            runCatching { decoderSession?.close() }
+            runCatching { recognizerSession?.close() }
             detectorSession = null
-            encoderSession = null
-            decoderSession = null
+            recognizerSession = null
             detector = null
             recognizer = null
         }
@@ -408,18 +404,15 @@ class MangaPageOcrService(
     ): MangaPageOcr = sessionLock.withLock {
         val (det, rec) = ensureEnginesLocked()
         val boxes = det.detect(image, rightToLeft = rightToLeft)
+        // The lock belongs to this thread, so it waits here while others read the bubbles.
+        val texts = runBlocking {
+            boxes.mapParallel(threads.bubblesAtOnce) { box ->
+                rec.recognize(image.cropAround(box.toNormalizedBox(image.width, image.height), MARGIN))
+            }
+        }
         val bubbles = ArrayList<MangaBubble>(boxes.size)
         for ((idx, box) in boxes.withIndex()) {
-            val pad = 2
-            val cropX = (box.x1.roundToInt() - pad).coerceAtLeast(0)
-            val cropY = (box.y1.roundToInt() - pad).coerceAtLeast(0)
-            val cropRight = (box.x2.roundToInt() + pad).coerceAtMost(image.width)
-            val cropBottom = (box.y2.roundToInt() + pad).coerceAtMost(image.height)
-            val cropW = (cropRight - cropX).coerceAtLeast(1)
-            val cropH = (cropBottom - cropY).coerceAtLeast(1)
-
-            val crop = image.crop(cropX, cropY, cropW, cropH)
-            val text = rec.recognize(crop)
+            val text = texts[idx]
             if (text.isBlank()) continue
             bubbles.add(
                 MangaBubble(
@@ -451,25 +444,17 @@ class MangaPageOcrService(
         check(modelStore.checkInstalled()) {
             "Manga OCR models are not installed in ${modelStore.modelsDir.absolutePath}"
         }
-        val detSess = sessionFactory(modelStore.modelFile(MangaOcrModelCatalog.DETECTOR))
-        val encSess = try {
-            sessionFactory(modelStore.modelFile(MangaOcrModelCatalog.ENCODER))
+        val detSess = sessionFactory(modelStore.modelFile(MangaOcrModelCatalog.DETECTOR), threads.finding)
+        val recSess = try {
+            sessionFactory(modelStore.modelFile(MangaOcrModelCatalog.RECOGNIZER), threads.perBubble)
         } catch (e: Throwable) {
             runCatching { detSess.close() }
-            throw e
-        }
-        val decSess = try {
-            sessionFactory(modelStore.modelFile(MangaOcrModelCatalog.DECODER))
-        } catch (e: Throwable) {
-            runCatching { detSess.close() }
-            runCatching { encSess.close() }
             throw e
         }
         val det = ComicTextDetector(detSess)
-        val rec = MangaOcrRecognizer(encSess, decSess, vocabProvider())
+        val rec = MangaOcrRecognizer(recSess, vocabProvider())
         detectorSession = detSess
-        encoderSession = encSess
-        decoderSession = decSess
+        recognizerSession = recSess
         detector = det
         recognizer = rec
         return det to rec
@@ -477,5 +462,22 @@ class MangaPageOcrService(
 
     private companion object {
         const val TAG = "Honmani.manga.ocr"
+
+        /** The detector's boxes are so tight that a "。" at the end was often cut off. */
+        const val MARGIN = 0.1f
+
+        /** Another look at the same bubble must be a different picture, or it reads the same. */
+        const val REREAD_MARGIN = 0.2f
     }
+}
+
+/** The part of the page in [box], with [margin] of its shorter side added all around. */
+internal fun RgbImage.cropAround(box: MangaBox, margin: Float): RgbImage {
+    val pixels = box.toPixelBox(width, height)
+    val extra = ceil(minOf(pixels.width, pixels.height) * margin).toInt()
+    val left = (pixels.x - extra).coerceAtLeast(0)
+    val top = (pixels.y - extra).coerceAtLeast(0)
+    val right = (pixels.x + pixels.width + extra).coerceAtMost(width)
+    val bottom = (pixels.y + pixels.height + extra).coerceAtMost(height)
+    return crop(left, top, right - left, bottom - top)
 }

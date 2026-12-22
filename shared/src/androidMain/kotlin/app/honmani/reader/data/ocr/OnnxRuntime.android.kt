@@ -7,6 +7,8 @@ import ai.onnxruntime.OrtException
 import ai.onnxruntime.OrtSession
 import ai.onnxruntime.TensorInfo
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.nio.FloatBuffer
 import java.nio.IntBuffer
 import java.nio.LongBuffer
@@ -44,7 +46,7 @@ private class AndroidOnnxSession(
             for ((name, value) in inputs) {
                 val tensor = when (value) {
                     is OnnxTensorValue.FloatTensor ->
-                        OnnxTensor.createTensor(env, FloatBuffer.wrap(value.data), value.shape)
+                        OnnxTensor.createTensor(env, direct(value.data), value.shape)
                     is OnnxTensorValue.LongTensor ->
                         OnnxTensor.createTensor(env, LongBuffer.wrap(value.data), value.shape)
                     is OnnxTensorValue.IntTensor ->
@@ -98,4 +100,11 @@ private class AndroidOnnxSession(
     override fun close() {
         session.close()
     }
+
+    /** ONNX Runtime copies any other buffer number by number, a second for a page on a phone; this one it uses as it is. */
+    private fun direct(data: FloatArray): FloatBuffer =
+        ByteBuffer.allocateDirect(data.size * Float.SIZE_BYTES).order(ByteOrder.nativeOrder()).asFloatBuffer().apply {
+            put(data)
+            rewind()
+        }
 }

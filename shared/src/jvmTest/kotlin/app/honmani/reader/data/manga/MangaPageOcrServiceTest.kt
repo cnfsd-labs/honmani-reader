@@ -1,0 +1,88 @@
+package app.honmani.reader.data.manga
+
+import app.honmani.reader.data.ocr.OcrThreads
+import app.honmani.reader.data.ocr.OnnxSession
+import app.honmani.reader.data.ocr.OnnxTensorValue
+import app.honmani.reader.data.ocr.RgbImage
+import java.util.concurrent.CopyOnWriteArraySet
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class MangaPageOcrServiceTest {
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    /** Bubbles are read side by side, slow ones too, and each keeps its own text and place. */
+    @Test
+    fun bubblesReadAtTheSameTimeKeepTheirOwnText() {
+        // Three bubbles, told apart by their colour: 1, 2 and 3 from right to left.
+        val page = RgbImage(1024, 1024, IntArray(1024 * 1024) { i -> listOf(3, 2, 1, 0)[i % 1024 / 300] * 0x010101 })
+        val running = AtomicInteger()
+        val most = AtomicInteger()
+        val finder = session("images", "blk") {
+            val boxes = FloatArray(3 * 7)
+            listOf(100f, 400f, 700f).forEachIndexed { i, x ->
+                floatArrayOf(x + 50f, 200f, 100f, 300f, 0.9f, 0.9f, 0.1f).copyInto(boxes, i * 7)
+            }
+            mapOf("blk" to OnnxTensorValue.FloatTensor(boxes, longArrayOf(1L, 3L, 7L)))
+        }
+        val reader = session("img", "ids", "order") { inputs ->
+            most.accumulateAndGet(running.incrementAndGet(), ::maxOf)
+            val colour = (inputs.getValue("img") as OnnxTensorValue.FloatTensor).data[0].toLong()
+            Thread.sleep(150 - colour * 40)
+            running.decrementAndGet()
+            mapOf(
+                "ids" to OnnxTensorValue.LongTensor(longArrayOf(colour), longArrayOf(1L)),
+                "order" to OnnxTensorValue.LongTensor(longArrayOf(0L), longArrayOf(1L)),
+            )
+        }
+        val opened = CopyOnWriteArraySet<Pair<String, Int>>()
+        val threads = OcrThreads(cores = 8)
+        val service = MangaPageOcrService(
+            modelStore = MangaOcrModelStore(folder.root, specs = emptyList()),
+            cache = MangaOcrCache(folder.root),
+            sessionFactory = { file, count ->
+                opened += file.name to count
+                if (file.name == MangaOcrModelCatalog.DETECTOR.fileName) finder else reader
+            },
+            vocabProvider = { listOf("零", "一", "二", "三") },
+            threads = threads,
+        )
+
+        val result = runBlocking { service.ocrPage("series", "1", 0, page) }
+
+        assertEquals(listOf("一", "二", "三"), result.bubbles.map { it.text })
+        assertTrue(result.bubbles.zipWithNext().all { (a, b) -> a.box.x > b.box.x })
+        assertEquals(threads.bubblesAtOnce, most.get())
+        assertEquals(
+            setOf(MangaOcrModelCatalog.DETECTOR.fileName to 4, MangaOcrModelCatalog.RECOGNIZER.fileName to 2),
+            opened,
+        )
+        service.close()
+    }
+
+    @Test
+    fun aCropHasAMarginButStaysOnThePage() {
+        val page = RgbImage(100, 200, IntArray(20_000))
+        val inside = page.cropAround(MangaBox(0.5f, 0.25f, 0.25f, 0.5f), 0.1f)
+        assertEquals(31 to 106, inside.width to inside.height)
+        val corner = page.cropAround(MangaBox(0f, 0.75f, 0.25f, 0.25f), 0.1f)
+        assertEquals(28 to 53, corner.width to corner.height)
+    }
+
+    private fun session(
+        input: String,
+        vararg outputs: String,
+        answer: (Map<String, OnnxTensorValue>) -> Map<String, OnnxTensorValue>,
+    ) = object : OnnxSession {
+        override val inputNames = listOf(input)
+        override val outputNames = outputs.toList()
+        override fun run(inputs: Map<String, OnnxTensorValue>) = answer(inputs)
+        override fun close() = Unit
+    }
+}

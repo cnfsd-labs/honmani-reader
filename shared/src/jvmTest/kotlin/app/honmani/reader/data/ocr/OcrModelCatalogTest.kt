@@ -17,24 +17,24 @@ class OcrModelCatalogTest {
 
         val expected = listOf(
             Triple(
-                "deim-s-1024x1024-261124.onnx",
-                40_280_965L,
-                "f9a41c8453dd687f370bee199fd6d47ecf583cc14f1d839a0b416db39b356e8c",
+                "ndl-deim-s-q8.onnx",
+                17_882_425L,
+                "1b16eeb6d8bcd8174ed0c05889c9aca8870724542ed41f0353344edc2ff2ba1b",
             ),
             Triple(
-                "parseq-ndl-24x256-30-tiny-499epoch-261124.onnx",
-                36_738_502L,
-                "063ec5b3201bce79d56c3ad73b5726cf76ec6a82f42e11a89466ae683755296c",
+                "ndl-parseq-30-q8.onnx",
+                20_500_079L,
+                "b541c41001ccd6d11ef8a3a4c12cc7aa10d6745d0ba03cd58011c7913893c7c7",
             ),
             Triple(
-                "parseq-ndl-24x384-50-tiny-278epoch-261124.onnx",
-                37_808_553L,
-                "d3dd9e7733aeff5c9f50687c7da6e8d01915a0bf07cfbefe1d9ac58241c61471",
+                "ndl-parseq-50-q8.onnx",
+                20_635_407L,
+                "8fba6cb7f480cd3247e83735552fd32f7908102d303d568a3c17e84e54bffb9a",
             ),
             Triple(
-                "parseq-ndl-24x768-100-tiny-153epoch-261124.onnx",
-                42_588_187L,
-                "06462b0dbd5b0b8508545c8c3d485cf20dbf4ffa652fe145e69c9e7457080602",
+                "ndl-parseq-100-q8.onnx",
+                21_010_594L,
+                "0f1ec52764fc9f60c1d353e998812420aa3c2d4f6a2869c7e2fa97f5fe54c94a",
             ),
         )
 
@@ -42,14 +42,14 @@ class OcrModelCatalogTest {
         expected.forEachIndexed { i, (fileName, size, sha) ->
             val spec = OcrModelCatalog.models[i]
             assertEquals(fileName, spec.fileName)
-            assertEquals("https://lab.ndl.go.jp/dataset/ndlocr-lite/onnx/v2/$fileName", spec.url)
+            assertEquals("https://github.com/cnfsd-labs/honmani-reader/releases/download/ocr-models-1/$fileName", spec.url)
             assertEquals(size, spec.sizeBytes)
             assertEquals(sha, spec.sha256)
             assertTrue("SHA-256 must be 64 lowercase hex chars", shaRegex.matches(spec.sha256))
         }
 
         assertEquals(
-            40_280_965L + 36_738_502L + 37_808_553L + 42_588_187L,
+            17_882_425L + 20_500_079L + 20_635_407L + 21_010_594L,
             OcrModelCatalog.totalSizeBytes,
         )
     }

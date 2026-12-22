@@ -2,6 +2,7 @@ package app.honmani.reader.data.manga
 
 import app.honmani.reader.data.dictionary.DictionaryDownloader
 import app.honmani.reader.data.dictionary.DownloadException
+import app.honmani.reader.data.ocr.deleteOutdatedModels
 import app.honmani.reader.data.replaceFileAtomically
 import app.honmani.reader.diagnostics.NetworkPurpose
 import java.io.File
@@ -169,6 +170,7 @@ class MangaOcrModelStore(
                         if (staging.exists()) staging.delete()
                     }
                 }
+                deleteOutdatedModels(modelsDir, specs.map { it.fileName })
             } finally {
                 _isInstalled.value = checkInstalledInternal()
             }
