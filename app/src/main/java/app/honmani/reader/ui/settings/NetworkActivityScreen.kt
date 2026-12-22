@@ -1,5 +1,7 @@
 package app.honmani.reader.ui.settings
 
+import android.text.format.DateUtils
+import android.text.format.Formatter
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -15,44 +17,69 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import android.text.format.DateUtils
-import android.text.format.Formatter
-import app.honmani.reader.R
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.honmani.reader.diagnostics.NetworkEntry
 import app.honmani.reader.diagnostics.NetworkLog
 import app.honmani.reader.diagnostics.NetworkOutcome
 import app.honmani.reader.diagnostics.NetworkPurpose
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.network_activity_clear
+import app.honmani.reader.sharedui.resources.network_activity_details
+import app.honmani.reader.sharedui.resources.network_activity_empty
+import app.honmani.reader.sharedui.resources.network_activity_title
+import app.honmani.reader.sharedui.resources.network_purpose_ai_explain
+import app.honmani.reader.sharedui.resources.network_purpose_audiobook
+import app.honmani.reader.sharedui.resources.network_purpose_book_server
+import app.honmani.reader.sharedui.resources.network_purpose_dictionary
+import app.honmani.reader.sharedui.resources.network_purpose_examples
+import app.honmani.reader.sharedui.resources.network_purpose_font
+import app.honmani.reader.sharedui.resources.network_purpose_free_books_book
+import app.honmani.reader.sharedui.resources.network_purpose_free_books_list
+import app.honmani.reader.sharedui.resources.network_purpose_manga_ocr_models
+import app.honmani.reader.sharedui.resources.network_purpose_ocr_models
+import app.honmani.reader.sharedui.resources.network_purpose_sync
+import app.honmani.reader.sharedui.resources.network_purpose_voice
+import app.honmani.reader.sharedui.resources.network_purpose_wanikani
+import app.honmani.reader.sharedui.resources.network_result_answered
+import app.honmani.reader.sharedui.resources.network_result_no_connection
+import app.honmani.reader.sharedui.resources.network_result_not_found
+import app.honmani.reader.sharedui.resources.network_result_refused
+import app.honmani.reader.sharedui.resources.network_result_secure_connection
+import app.honmani.reader.sharedui.resources.network_result_server_error
+import app.honmani.reader.sharedui.resources.network_result_server_not_found
+import app.honmani.reader.sharedui.resources.network_result_sign_in_refused
+import app.honmani.reader.sharedui.resources.network_result_timed_out
 import app.honmani.reader.ui.HonmaniTopAppBar
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 
-private fun NetworkPurpose.title(): Int = when (this) {
-    NetworkPurpose.DICTIONARY -> R.string.network_purpose_dictionary
-    NetworkPurpose.BOOK_SERVER -> R.string.network_purpose_book_server
-    NetworkPurpose.PROGRESS_SYNC -> R.string.network_purpose_sync
-    NetworkPurpose.GOOGLE_VOICE -> R.string.network_purpose_voice
-    NetworkPurpose.GOOGLE_AUDIOBOOK -> R.string.network_purpose_audiobook
-    NetworkPurpose.WANIKANI -> R.string.network_purpose_wanikani
-    NetworkPurpose.FREE_BOOKS_LIST -> R.string.network_purpose_free_books_list
-    NetworkPurpose.FREE_BOOKS_BOOK -> R.string.network_purpose_free_books_book
-    NetworkPurpose.FONT -> R.string.network_purpose_font
-    NetworkPurpose.EXAMPLES -> R.string.network_purpose_examples
-    NetworkPurpose.OCR_MODELS -> R.string.network_purpose_ocr_models
-    NetworkPurpose.MANGA_OCR_MODELS -> R.string.network_purpose_manga_ocr_models
-    NetworkPurpose.AI_EXPLAIN -> R.string.network_purpose_ai_explain
+private fun NetworkPurpose.title(): StringResource = when (this) {
+    NetworkPurpose.DICTIONARY -> Res.string.network_purpose_dictionary
+    NetworkPurpose.BOOK_SERVER -> Res.string.network_purpose_book_server
+    NetworkPurpose.PROGRESS_SYNC -> Res.string.network_purpose_sync
+    NetworkPurpose.GOOGLE_VOICE -> Res.string.network_purpose_voice
+    NetworkPurpose.GOOGLE_AUDIOBOOK -> Res.string.network_purpose_audiobook
+    NetworkPurpose.WANIKANI -> Res.string.network_purpose_wanikani
+    NetworkPurpose.FREE_BOOKS_LIST -> Res.string.network_purpose_free_books_list
+    NetworkPurpose.FREE_BOOKS_BOOK -> Res.string.network_purpose_free_books_book
+    NetworkPurpose.FONT -> Res.string.network_purpose_font
+    NetworkPurpose.EXAMPLES -> Res.string.network_purpose_examples
+    NetworkPurpose.OCR_MODELS -> Res.string.network_purpose_ocr_models
+    NetworkPurpose.MANGA_OCR_MODELS -> Res.string.network_purpose_manga_ocr_models
+    NetworkPurpose.AI_EXPLAIN -> Res.string.network_purpose_ai_explain
 }
 
-private fun NetworkOutcome.phrase(): Int? = when (this) {
-    NetworkOutcome.ANSWERED -> R.string.network_result_answered
-    NetworkOutcome.SIGN_IN_REFUSED -> R.string.network_result_sign_in_refused
-    NetworkOutcome.NOT_FOUND -> R.string.network_result_not_found
-    NetworkOutcome.REFUSED -> R.string.network_result_refused
-    NetworkOutcome.SERVER_ERROR -> R.string.network_result_server_error
-    NetworkOutcome.SERVER_NOT_FOUND -> R.string.network_result_server_not_found
-    NetworkOutcome.NO_CONNECTION -> R.string.network_result_no_connection
-    NetworkOutcome.TIMED_OUT -> R.string.network_result_timed_out
-    NetworkOutcome.SECURE_CONNECTION_FAILED -> R.string.network_result_secure_connection
+private fun NetworkOutcome.phrase(): StringResource? = when (this) {
+    NetworkOutcome.ANSWERED -> Res.string.network_result_answered
+    NetworkOutcome.SIGN_IN_REFUSED -> Res.string.network_result_sign_in_refused
+    NetworkOutcome.NOT_FOUND -> Res.string.network_result_not_found
+    NetworkOutcome.REFUSED -> Res.string.network_result_refused
+    NetworkOutcome.SERVER_ERROR -> Res.string.network_result_server_error
+    NetworkOutcome.SERVER_NOT_FOUND -> Res.string.network_result_server_not_found
+    NetworkOutcome.NO_CONNECTION -> Res.string.network_result_no_connection
+    NetworkOutcome.TIMED_OUT -> Res.string.network_result_timed_out
+    NetworkOutcome.SECURE_CONNECTION_FAILED -> Res.string.network_result_secure_connection
     NetworkOutcome.OTHER -> null
 }
 
@@ -75,13 +102,13 @@ fun NetworkActivityScreen(onBack: () -> Unit, log: NetworkLog = NetworkLog.share
     Scaffold(
         topBar = {
             HonmaniTopAppBar(
-                title = stringResource(R.string.network_activity_title),
+                title = stringResource(Res.string.network_activity_title),
                 onBack = onBack,
                 actions = {
                     TextButton(
                         onClick = log::clear,
                         enabled = entries.isNotEmpty(),
-                    ) { Text(stringResource(R.string.network_activity_clear)) }
+                    ) { Text(stringResource(Res.string.network_activity_clear)) }
                 },
             )
         },
@@ -89,7 +116,7 @@ fun NetworkActivityScreen(onBack: () -> Unit, log: NetworkLog = NetworkLog.share
         LazyColumn(modifier = Modifier.fillMaxSize().padding(padding)) {
             item {
                 Text(
-                    text = stringResource(R.string.network_activity_details),
+                    text = stringResource(Res.string.network_activity_details),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -98,7 +125,7 @@ fun NetworkActivityScreen(onBack: () -> Unit, log: NetworkLog = NetworkLog.share
             if (entries.isEmpty()) {
                 item {
                     Text(
-                        text = stringResource(R.string.network_activity_empty),
+                        text = stringResource(Res.string.network_activity_empty),
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.padding(16.dp),
                     )

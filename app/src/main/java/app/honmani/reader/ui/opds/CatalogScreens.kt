@@ -60,8 +60,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.input.ImeAction
@@ -70,11 +68,80 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.honmani.reader.R
 import app.honmani.reader.data.opds.OpdsEntry
 import app.honmani.reader.data.opds.OpdsException
 import app.honmani.reader.data.sync.KoSyncException
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.action_back
+import app.honmani.reader.sharedui.resources.action_cancel
+import app.honmani.reader.sharedui.resources.action_close_search
+import app.honmani.reader.sharedui.resources.action_delete
+import app.honmani.reader.sharedui.resources.action_done
+import app.honmani.reader.sharedui.resources.action_download
+import app.honmani.reader.sharedui.resources.action_download_book
+import app.honmani.reader.sharedui.resources.action_retry
+import app.honmani.reader.sharedui.resources.action_save
+import app.honmani.reader.sharedui.resources.action_search
+import app.honmani.reader.sharedui.resources.catalog_add_message
+import app.honmani.reader.sharedui.resources.catalog_add_title
+import app.honmani.reader.sharedui.resources.catalog_address
+import app.honmani.reader.sharedui.resources.catalog_address_hint
+import app.honmani.reader.sharedui.resources.catalog_auto_import
+import app.honmani.reader.sharedui.resources.catalog_auto_import_details
+import app.honmani.reader.sharedui.resources.catalog_change_login
+import app.honmani.reader.sharedui.resources.catalog_delete
+import app.honmani.reader.sharedui.resources.catalog_delete_message
+import app.honmani.reader.sharedui.resources.catalog_delete_title
+import app.honmani.reader.sharedui.resources.catalog_download_failed_copy_protected
+import app.honmani.reader.sharedui.resources.catalog_download_failed_network
+import app.honmani.reader.sharedui.resources.catalog_download_failed_no_space
+import app.honmani.reader.sharedui.resources.catalog_download_failed_reader
+import app.honmani.reader.sharedui.resources.catalog_download_failed_server
+import app.honmani.reader.sharedui.resources.catalog_download_failed_too_large
+import app.honmani.reader.sharedui.resources.catalog_download_failed_unreadable
+import app.honmani.reader.sharedui.resources.catalog_edit_server
+import app.honmani.reader.sharedui.resources.catalog_edit_title
+import app.honmani.reader.sharedui.resources.catalog_error_certificate
+import app.honmani.reader.sharedui.resources.catalog_error_hotspot
+import app.honmani.reader.sharedui.resources.catalog_error_http_only
+import app.honmani.reader.sharedui.resources.catalog_error_network
+import app.honmani.reader.sharedui.resources.catalog_error_not_a_catalogue
+import app.honmani.reader.sharedui.resources.catalog_error_server
+import app.honmani.reader.sharedui.resources.catalog_error_too_large
+import app.honmani.reader.sharedui.resources.catalog_error_unauthorized
+import app.honmani.reader.sharedui.resources.catalog_feed_empty
+import app.honmani.reader.sharedui.resources.catalog_import_older
+import app.honmani.reader.sharedui.resources.catalog_import_older_details
+import app.honmani.reader.sharedui.resources.catalog_import_older_started
+import app.honmani.reader.sharedui.resources.catalog_in_library
+import app.honmani.reader.sharedui.resources.catalog_insecure_warning
+import app.honmani.reader.sharedui.resources.catalog_japanese_books
+import app.honmani.reader.sharedui.resources.catalog_japanese_books_details
+import app.honmani.reader.sharedui.resources.catalog_japanese_keep_looking
+import app.honmani.reader.sharedui.resources.catalog_japanese_none
+import app.honmani.reader.sharedui.resources.catalog_japanese_none_yet
+import app.honmani.reader.sharedui.resources.catalog_loading
+import app.honmani.reader.sharedui.resources.catalog_no_epub
+import app.honmani.reader.sharedui.resources.catalog_open_book
+import app.honmani.reader.sharedui.resources.catalog_password_kept
+import app.honmani.reader.sharedui.resources.catalog_password_optional
+import app.honmani.reader.sharedui.resources.catalog_search_hint
+import app.honmani.reader.sharedui.resources.catalog_sync
+import app.honmani.reader.sharedui.resources.catalog_sync_details
+import app.honmani.reader.sharedui.resources.catalog_sync_error_none
+import app.honmani.reader.sharedui.resources.catalog_sync_error_unauthorized
+import app.honmani.reader.sharedui.resources.catalog_sync_replaces
+import app.honmani.reader.sharedui.resources.catalog_username
+import app.honmani.reader.sharedui.resources.download_cancel_description
+import app.honmani.reader.sharedui.resources.error_password_storage
+import app.honmani.reader.sharedui.resources.ic_download
+import app.honmani.reader.sharedui.resources.ic_translate
+import app.honmani.reader.sharedui.resources.sync_error_server
+import app.honmani.reader.sharedui.resources.sync_error_use_https
 import app.honmani.reader.ui.HonmaniTopAppBar
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 
 /** Browsing a catalogue: its feeds, search, and books to download into the library. */
 @Composable
@@ -123,7 +190,7 @@ fun CatalogBrowser(
                     actions = {
                         if (state.search != null) {
                             IconButton(onClick = { searching = true }) {
-                                Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.action_search))
+                                Icon(Icons.Filled.Search, contentDescription = stringResource(Res.string.action_search))
                             }
                         }
                     },
@@ -139,7 +206,7 @@ fun CatalogBrowser(
                         .fillMaxWidth()
                         .navigationBarsPadding()
                         .padding(horizontal = 16.dp, vertical = 8.dp),
-                ) { Text(stringResource(R.string.action_done)) }
+                ) { Text(stringResource(Res.string.action_done)) }
             }
         },
     ) { padding ->
@@ -163,7 +230,7 @@ fun CatalogBrowser(
                     ) {
                         CircularProgressIndicator()
                         Text(
-                            text = stringResource(R.string.catalog_loading),
+                            text = stringResource(Res.string.catalog_loading),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
@@ -179,20 +246,20 @@ fun CatalogBrowser(
                         .padding(32.dp),
                 ) {
                     Text(
-                        text = stringResource(R.string.catalog_feed_empty),
+                        text = stringResource(Res.string.catalog_feed_empty),
                         style = MaterialTheme.typography.bodyMedium,
                         textAlign = TextAlign.Center,
                     )
-                    OutlinedButton(onClick = onBack) { Text(stringResource(R.string.action_back)) }
+                    OutlinedButton(onClick = onBack) { Text(stringResource(Res.string.action_back)) }
                 }
                 else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
                     if (state.pages.size == 1 && state.japaneseShortcut) {
                         item(key = "japanese") {
-                            val title = stringResource(R.string.catalog_japanese_books)
+                            val title = stringResource(Res.string.catalog_japanese_books)
                             ListItem(
-                                leadingContent = { Icon(painterResource(R.drawable.ic_translate), contentDescription = null) },
+                                leadingContent = { Icon(painterResource(Res.drawable.ic_translate), contentDescription = null) },
                                 headlineContent = { Text(title) },
-                                supportingContent = { Text(stringResource(R.string.catalog_japanese_books_details)) },
+                                supportingContent = { Text(stringResource(Res.string.catalog_japanese_books_details)) },
                                 trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
                                 modifier = Modifier.clickable { onOpenJapanese(title) },
                             )
@@ -202,11 +269,11 @@ fun CatalogBrowser(
                     if (state.pages.size == 1 && (offerOlderBooks || olderRequested)) {
                         item(key = "older") {
                             ListItem(
-                                headlineContent = { Text(stringResource(R.string.catalog_import_older)) },
+                                headlineContent = { Text(stringResource(Res.string.catalog_import_older)) },
                                 supportingContent = {
                                     Text(
                                         stringResource(
-                                            if (olderRequested) R.string.catalog_import_older_started else R.string.catalog_import_older_details,
+                                            if (olderRequested) Res.string.catalog_import_older_started else Res.string.catalog_import_older_details,
                                         ),
                                     )
                                 },
@@ -239,7 +306,7 @@ fun CatalogBrowser(
                         item(key = "none") {
                             Text(
                                 text = stringResource(
-                                    if (page.nextUrl == null) R.string.catalog_japanese_none else R.string.catalog_japanese_none_yet,
+                                    if (page.nextUrl == null) Res.string.catalog_japanese_none else Res.string.catalog_japanese_none_yet,
                                 ),
                                 style = MaterialTheme.typography.bodyMedium,
                                 textAlign = TextAlign.Center,
@@ -265,9 +332,9 @@ fun CatalogBrowser(
                                 if (page.loadingMore) {
                                     CircularProgressIndicator(modifier = Modifier.size(24.dp))
                                 } else if (page.loadMoreFailed) {
-                                    TextButton(onClick = onLoadMore) { Text(stringResource(R.string.action_retry)) }
+                                    TextButton(onClick = onLoadMore) { Text(stringResource(Res.string.action_retry)) }
                                 } else if (page.foundNone) {
-                                    TextButton(onClick = onLoadMore) { Text(stringResource(R.string.catalog_japanese_keep_looking)) }
+                                    TextButton(onClick = onLoadMore) { Text(stringResource(Res.string.catalog_japanese_keep_looking)) }
                                 } else {
                                     CircularProgressIndicator(modifier = Modifier.size(24.dp))
                                 }
@@ -297,7 +364,7 @@ private fun SearchBar(onSearch: (String) -> Unit, onClose: () -> Unit) {
             value = terms,
             onValueChange = { terms = it },
             singleLine = true,
-            placeholder = { Text(stringResource(R.string.catalog_search_hint)) },
+            placeholder = { Text(stringResource(Res.string.catalog_search_hint)) },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { if (terms.isNotBlank()) onSearch(terms) }),
             modifier = Modifier
@@ -305,10 +372,10 @@ private fun SearchBar(onSearch: (String) -> Unit, onClose: () -> Unit) {
                 .focusRequester(focus),
         )
         IconButton(onClick = { onSearch(terms) }, enabled = terms.isNotBlank()) {
-            Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.action_search))
+            Icon(Icons.Filled.Search, contentDescription = stringResource(Res.string.action_search))
         }
         IconButton(onClick = onClose) {
-            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.action_close_search))
+            Icon(Icons.Filled.Close, contentDescription = stringResource(Res.string.action_close_search))
         }
     }
 }
@@ -337,31 +404,31 @@ private fun CatalogError(reason: OpdsException.Reason, onRetry: () -> Unit, onCh
             catalogErrorEditAction(reason)?.let { label ->
                 OutlinedButton(onClick = onChangeLogin) { Text(stringResource(label)) }
             }
-            Button(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
+            Button(onClick = onRetry) { Text(stringResource(Res.string.action_retry)) }
         }
     }
 }
 
 /** The button that opens the server's settings next to Retry, for errors a changed address or login can fix. */
-fun catalogErrorEditAction(reason: OpdsException.Reason): Int? = when (reason) {
-    OpdsException.Reason.UNAUTHORIZED -> R.string.catalog_change_login
+fun catalogErrorEditAction(reason: OpdsException.Reason): StringResource? = when (reason) {
+    OpdsException.Reason.UNAUTHORIZED -> Res.string.catalog_change_login
     OpdsException.Reason.NOT_A_CATALOGUE,
     OpdsException.Reason.CERTIFICATE,
     OpdsException.Reason.HTTP_ONLY,
-    -> R.string.catalog_edit_server
+    -> Res.string.catalog_edit_server
     else -> null
 }
 
-fun catalogErrorText(reason: OpdsException.Reason): Int = when (reason) {
-    OpdsException.Reason.UNAUTHORIZED -> R.string.catalog_error_unauthorized
-    OpdsException.Reason.NOT_A_CATALOGUE -> R.string.catalog_error_not_a_catalogue
-    OpdsException.Reason.SERVER -> R.string.catalog_error_server
-    OpdsException.Reason.NETWORK -> R.string.catalog_error_network
-    OpdsException.Reason.CERTIFICATE -> R.string.catalog_error_certificate
-    OpdsException.Reason.HTTP_ONLY -> R.string.catalog_error_http_only
-    OpdsException.Reason.TOO_LARGE -> R.string.catalog_error_too_large
-    OpdsException.Reason.HOTSPOT -> R.string.catalog_error_hotspot
-    OpdsException.Reason.PASSWORD_STORAGE -> R.string.error_password_storage
+fun catalogErrorText(reason: OpdsException.Reason): StringResource = when (reason) {
+    OpdsException.Reason.UNAUTHORIZED -> Res.string.catalog_error_unauthorized
+    OpdsException.Reason.NOT_A_CATALOGUE -> Res.string.catalog_error_not_a_catalogue
+    OpdsException.Reason.SERVER -> Res.string.catalog_error_server
+    OpdsException.Reason.NETWORK -> Res.string.catalog_error_network
+    OpdsException.Reason.CERTIFICATE -> Res.string.catalog_error_certificate
+    OpdsException.Reason.HTTP_ONLY -> Res.string.catalog_error_http_only
+    OpdsException.Reason.TOO_LARGE -> Res.string.catalog_error_too_large
+    OpdsException.Reason.HOTSPOT -> Res.string.catalog_error_hotspot
+    OpdsException.Reason.PASSWORD_STORAGE -> Res.string.error_password_storage
 }
 
 @Composable
@@ -396,9 +463,9 @@ private fun BookRow(
                     Text(entry.authors.joinToString(", "), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 val status = when {
-                    inLibrary -> stringResource(R.string.catalog_in_library)
+                    inLibrary -> stringResource(Res.string.catalog_in_library)
                     download is DownloadState.Failed -> stringResource(downloadFailureText(download.reason))
-                    entry.hasOnlyOtherFormats -> stringResource(R.string.catalog_no_epub)
+                    entry.hasOnlyOtherFormats -> stringResource(Res.string.catalog_no_epub)
                     else -> null
                 }
                 status?.let {
@@ -432,7 +499,7 @@ private fun BookRow(
                         }
                         Icon(
                             Icons.Filled.Close,
-                            contentDescription = stringResource(R.string.download_cancel_description, entry.title),
+                            contentDescription = stringResource(Res.string.download_cancel_description, entry.title),
                             modifier = Modifier.size(16.dp),
                         )
                     }
@@ -440,34 +507,34 @@ private fun BookRow(
                 // The row already offers the download to TalkBack: one focus stop, not two.
                 entry.book != null -> IconButton(onClick = onDownload, modifier = Modifier.clearAndSetSemantics {}) {
                     Icon(
-                        painterResource(R.drawable.ic_download),
-                        contentDescription = stringResource(R.string.action_download_book, entry.title),
+                        painterResource(Res.drawable.ic_download),
+                        contentDescription = stringResource(Res.string.action_download_book, entry.title),
                     )
                 }
             }
         },
         modifier = if (inLibrary) {
-            Modifier.clickable(onClickLabel = stringResource(R.string.catalog_open_book), onClick = onOpen)
+            Modifier.clickable(onClickLabel = stringResource(Res.string.catalog_open_book), onClick = onOpen)
         } else {
             Modifier.clickable(
                 enabled = canDownload,
-                onClickLabel = stringResource(R.string.action_download),
+                onClickLabel = stringResource(Res.string.action_download),
                 onClick = onDownload,
             )
         },
     )
 }
 
-fun downloadFailureText(reason: DownloadFailure): Int = when (reason) {
-    DownloadFailure.NETWORK -> R.string.catalog_download_failed_network
-    DownloadFailure.UNAUTHORIZED -> R.string.catalog_error_unauthorized
-    DownloadFailure.SERVER -> R.string.catalog_download_failed_server
-    DownloadFailure.UNREADABLE -> R.string.catalog_download_failed_unreadable
-    DownloadFailure.COPY_PROTECTED -> R.string.catalog_download_failed_copy_protected
-    DownloadFailure.TOO_LARGE -> R.string.catalog_download_failed_too_large
-    DownloadFailure.READER -> R.string.catalog_download_failed_reader
-    DownloadFailure.HOTSPOT -> R.string.catalog_error_hotspot
-    DownloadFailure.NO_SPACE -> R.string.catalog_download_failed_no_space
+fun downloadFailureText(reason: DownloadFailure): StringResource = when (reason) {
+    DownloadFailure.NETWORK -> Res.string.catalog_download_failed_network
+    DownloadFailure.UNAUTHORIZED -> Res.string.catalog_error_unauthorized
+    DownloadFailure.SERVER -> Res.string.catalog_download_failed_server
+    DownloadFailure.UNREADABLE -> Res.string.catalog_download_failed_unreadable
+    DownloadFailure.COPY_PROTECTED -> Res.string.catalog_download_failed_copy_protected
+    DownloadFailure.TOO_LARGE -> Res.string.catalog_download_failed_too_large
+    DownloadFailure.READER -> Res.string.catalog_download_failed_reader
+    DownloadFailure.HOTSPOT -> Res.string.catalog_error_hotspot
+    DownloadFailure.NO_SPACE -> Res.string.catalog_download_failed_no_space
 }
 
 @Composable
@@ -488,12 +555,12 @@ private fun Thumbnail(url: String?, load: suspend (String) -> ImageBitmap?) {
 }
 
 private fun catalogSyncErrorText(reason: KoSyncException.Reason) = when (reason) {
-    KoSyncException.Reason.UNAUTHORIZED -> R.string.catalog_sync_error_unauthorized
-    KoSyncException.Reason.SERVER -> R.string.sync_error_server
-    KoSyncException.Reason.HOTSPOT -> R.string.catalog_error_hotspot
-    KoSyncException.Reason.PASSWORD_STORAGE -> R.string.error_password_storage
-    KoSyncException.Reason.USE_HTTPS -> R.string.sync_error_use_https
-    else -> R.string.catalog_sync_error_none
+    KoSyncException.Reason.UNAUTHORIZED -> Res.string.catalog_sync_error_unauthorized
+    KoSyncException.Reason.SERVER -> Res.string.sync_error_server
+    KoSyncException.Reason.HOTSPOT -> Res.string.catalog_error_hotspot
+    KoSyncException.Reason.PASSWORD_STORAGE -> Res.string.error_password_storage
+    KoSyncException.Reason.USE_HTTPS -> Res.string.sync_error_use_https
+    else -> Res.string.catalog_sync_error_none
 }
 
 /** Adding a catalogue or changing its address and login. */
@@ -518,7 +585,7 @@ fun CatalogDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text(stringResource(if (editor.id == null) R.string.catalog_add_title else R.string.catalog_edit_title))
+            Text(stringResource(if (editor.id == null) Res.string.catalog_add_title else Res.string.catalog_edit_title))
         },
         text = {
             Column(
@@ -526,13 +593,13 @@ fun CatalogDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
             ) {
                 if (editor.id == null) {
-                    Text(stringResource(R.string.catalog_add_message), style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(Res.string.catalog_add_message), style = MaterialTheme.typography.bodyMedium)
                 }
                 OutlinedTextField(
                     value = address,
                     onValueChange = { address = it },
-                    label = { Text(stringResource(R.string.catalog_address)) },
-                    placeholder = { Text(stringResource(R.string.catalog_address_hint)) },
+                    label = { Text(stringResource(Res.string.catalog_address)) },
+                    placeholder = { Text(stringResource(Res.string.catalog_address_hint)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
                     enabled = !editor.checking,
@@ -540,7 +607,7 @@ fun CatalogDialog(
                 OutlinedTextField(
                     value = username,
                     onValueChange = { username = it },
-                    label = { Text(stringResource(R.string.catalog_username)) },
+                    label = { Text(stringResource(Res.string.catalog_username)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                     enabled = !editor.checking,
@@ -548,9 +615,9 @@ fun CatalogDialog(
                 OutlinedTextField(
                     value = password,
                     onValueChange = { password = it },
-                    label = { Text(stringResource(R.string.catalog_password_optional)) },
+                    label = { Text(stringResource(Res.string.catalog_password_optional)) },
                     placeholder = if (editor.hasPassword) {
-                        { Text(stringResource(R.string.catalog_password_kept)) }
+                        { Text(stringResource(Res.string.catalog_password_kept)) }
                     } else {
                         null
                     },
@@ -564,7 +631,7 @@ fun CatalogDialog(
                     (username.isNotBlank() || password.isNotEmpty() || editor.hasPassword)
                 ) {
                     Text(
-                        stringResource(R.string.catalog_insecure_warning),
+                        stringResource(Res.string.catalog_insecure_warning),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )
@@ -576,9 +643,9 @@ fun CatalogDialog(
                         .toggleable(autoImport, enabled = !editor.checking, role = Role.Switch) { autoImport = it },
                 ) {
                     Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                        Text(stringResource(R.string.catalog_auto_import), style = MaterialTheme.typography.bodyMedium)
+                        Text(stringResource(Res.string.catalog_auto_import), style = MaterialTheme.typography.bodyMedium)
                         Text(
-                            stringResource(R.string.catalog_auto_import_details),
+                            stringResource(Res.string.catalog_auto_import_details),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -593,13 +660,13 @@ fun CatalogDialog(
                             .toggleable(syncProgress, enabled = !editor.checking, role = Role.Switch) { syncProgress = it },
                     ) {
                         Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                            Text(stringResource(R.string.catalog_sync), style = MaterialTheme.typography.bodyMedium)
+                            Text(stringResource(Res.string.catalog_sync), style = MaterialTheme.typography.bodyMedium)
                             val other = editor.otherSyncServer
                             Text(
                                 if (syncProgress && other != null) {
-                                    stringResource(R.string.catalog_sync_replaces, other)
+                                    stringResource(Res.string.catalog_sync_replaces, other)
                                 } else {
-                                    stringResource(R.string.catalog_sync_details)
+                                    stringResource(Res.string.catalog_sync_details)
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -628,7 +695,7 @@ fun CatalogDialog(
                         enabled = !editor.checking,
                         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
                     ) {
-                        Text(stringResource(R.string.catalog_delete))
+                        Text(stringResource(Res.string.catalog_delete))
                     }
                 }
             }
@@ -640,30 +707,30 @@ fun CatalogDialog(
                 }
             } else {
                 TextButton(onClick = save, enabled = address.isNotBlank()) {
-                    Text(stringResource(R.string.action_save))
+                    Text(stringResource(Res.string.action_save))
                 }
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) }
         },
     )
 
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text(stringResource(R.string.catalog_delete_title)) },
-            text = { Text(stringResource(R.string.catalog_delete_message)) },
+            title = { Text(stringResource(Res.string.catalog_delete_title)) },
+            text = { Text(stringResource(Res.string.catalog_delete_message)) },
             confirmButton = {
                 TextButton(
                     onClick = {
                         confirmDelete = false
                         onDelete()
                     },
-                ) { Text(stringResource(R.string.action_delete)) }
+                ) { Text(stringResource(Res.string.action_delete)) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.action_cancel)) }
+                TextButton(onClick = { confirmDelete = false }) { Text(stringResource(Res.string.action_cancel)) }
             },
         )
     }

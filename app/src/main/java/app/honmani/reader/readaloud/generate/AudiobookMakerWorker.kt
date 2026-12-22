@@ -24,6 +24,10 @@ import app.honmani.reader.R
 import app.honmani.reader.anki.VoiceProblem
 import app.honmani.reader.data.dictionary.FailureReason
 import app.honmani.reader.diagnostics.logWarning
+import app.honmani.reader.sharedui.platform.textOf
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.audiobook_problem_other
+import app.honmani.reader.sharedui.resources.audiobook_stopped_for
 import app.honmani.reader.ui.anki.label
 import java.io.IOException
 import java.util.concurrent.TimeUnit
@@ -117,9 +121,9 @@ class AudiobookMakerWorker(
     }
 
     /** The reader's words for a stop (the maker's own English stays in the log). */
-    private fun stoppedText(problem: VoiceProblem?): String = applicationContext.getString(
-        R.string.audiobook_stopped_for,
-        applicationContext.getString(problem?.label() ?: R.string.audiobook_problem_other),
+    private fun stoppedText(problem: VoiceProblem?): String = textOf(
+        Res.string.audiobook_stopped_for,
+        textOf(problem?.label() ?: Res.string.audiobook_problem_other),
     )
 
     private fun pausedText(problem: VoiceProblem): String = applicationContext.getString(

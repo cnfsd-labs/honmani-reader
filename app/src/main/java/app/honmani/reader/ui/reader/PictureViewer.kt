@@ -7,9 +7,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
@@ -32,13 +32,15 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import app.honmani.reader.R
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.picture_viewer_close
+import app.honmani.reader.sharedui.resources.picture_viewer_picture
 import app.honmani.reader.ui.keepTaps
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * A picture from the book over the whole reader (a tap on it, `tap-bridge.js`): pinch to zoom,
@@ -63,7 +65,7 @@ internal fun PictureViewer(bytes: ByteArray, onClose: () -> Unit, modifier: Modi
             val (contentWidth, contentHeight) = Zoom.fit(image.width.toFloat(), image.height.toFloat(), viewWidth, viewHeight)
             Image(
                 bitmap = image,
-                contentDescription = stringResource(R.string.picture_viewer_picture),
+                contentDescription = stringResource(Res.string.picture_viewer_picture),
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
                     .fillMaxSize()
@@ -102,7 +104,7 @@ internal fun PictureViewer(bytes: ByteArray, onClose: () -> Unit, modifier: Modi
                 .padding(8.dp)
                 .background(Color.Black.copy(alpha = 0.55f), CircleShape),
         ) {
-            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.picture_viewer_close), tint = Color.White)
+            Icon(Icons.Filled.Close, contentDescription = stringResource(Res.string.picture_viewer_close), tint = Color.White)
         }
     }
 }

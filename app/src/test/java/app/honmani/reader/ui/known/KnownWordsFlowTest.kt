@@ -1,10 +1,12 @@
 package app.honmani.reader.ui.known
 
-import app.honmani.reader.R
 import app.honmani.reader.data.dictionary.ImportError
 import app.honmani.reader.data.dictionary.ImportStatus
 import app.honmani.reader.known.QuizSetup
 import app.honmani.reader.known.WordListTooLargeException
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.known_file_too_large
+import app.honmani.reader.sharedui.resources.known_file_unreadable
 import java.io.FileNotFoundException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -47,9 +49,9 @@ class KnownWordsFlowTest {
 
     @Test
     fun fileErrorsSayTheFileCouldNotBeRead() {
-        assertEquals(R.string.known_file_unreadable, fileProblem(SecurityException("revoked")))
-        assertEquals(R.string.known_file_unreadable, fileProblem(FileNotFoundException("gone")))
-        assertEquals(R.string.known_file_too_large, fileProblem(WordListTooLargeException()))
+        assertEquals(Res.string.known_file_unreadable, fileProblem(SecurityException("revoked")))
+        assertEquals(Res.string.known_file_unreadable, fileProblem(FileNotFoundException("gone")))
+        assertEquals(Res.string.known_file_too_large, fileProblem(WordListTooLargeException()))
         assertNull(fileProblem(IllegalStateException()))
     }
 }

@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.provider.Settings
-import android.util.Log
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -38,18 +37,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.honmani.reader.AppContainer
-import app.honmani.reader.R
-import app.honmani.reader.ui.theme.LocalMotionEnabled
-import app.honmani.reader.ui.theme.motionEffects
-import app.honmani.reader.ui.theme.motionSpatial
-import app.honmani.reader.ui.theme.motionSpatialFast
 import app.honmani.reader.data.stats.ReadingTracker
+import app.honmani.reader.platform.HonmaniLog
 import app.honmani.reader.readaloud.AudiobookPhase
 import app.honmani.reader.readaloud.AudiobookProblem
 import app.honmani.reader.readaloud.AudiobookState
@@ -58,7 +52,23 @@ import app.honmani.reader.readaloud.PronunciationRules
 import app.honmani.reader.readaloud.ReadAloudController
 import app.honmani.reader.readaloud.ReadAloudPhase
 import app.honmani.reader.readaloud.ReadAloudState
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.audiobook_change
+import app.honmani.reader.sharedui.resources.audiobook_close
+import app.honmani.reader.sharedui.resources.audiobook_doubtful
+import app.honmani.reader.sharedui.resources.audiobook_ended
+import app.honmani.reader.sharedui.resources.audiobook_loading
+import app.honmani.reader.sharedui.resources.audiobook_next
+import app.honmani.reader.sharedui.resources.audiobook_previous
+import app.honmani.reader.sharedui.resources.audiobook_problem
+import app.honmani.reader.sharedui.resources.read_aloud_ended
+import app.honmani.reader.sharedui.resources.read_aloud_problem
+import app.honmani.reader.sharedui.resources.read_aloud_voice_settings
 import app.honmani.reader.ui.anki.label
+import app.honmani.reader.ui.theme.LocalMotionEnabled
+import app.honmani.reader.ui.theme.motionEffects
+import app.honmani.reader.ui.theme.motionSpatial
+import app.honmani.reader.ui.theme.motionSpatialFast
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -68,6 +78,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.receiveAsFlow
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The reader's two voices, one at a time: read aloud (the phone's voice) and the audiobook (the same
@@ -135,7 +146,7 @@ internal fun rememberReaderAudio(container: AppContainer, tracker: ReadingTracke
             initialRate = container.readAloudSettings.rate.value,
             saveRate = container.readAloudSettings::setRate,
             onSpoken = tracker::onActivity,
-            log = { if (debuggable) Log.i("ReadAloud", it) },
+            log = { if (debuggable) HonmaniLog.i("ReadAloud", it) },
             pronunciations = { pronunciationRules[0] },
         )
     }
@@ -150,7 +161,7 @@ internal fun rememberReaderAudio(container: AppContainer, tracker: ReadingTracke
             scope = scope,
             toPage = { audiobookMessages.trySend(it) },
             onPlaying = tracker::onActivity,
-            log = { if (debuggable) Log.i("Audiobook", it) },
+            log = { if (debuggable) HonmaniLog.i("Audiobook", it) },
         )
     }
     val audiobookStateHolder = audiobook.controller.state.collectAsStateWithLifecycle()
@@ -230,11 +241,11 @@ internal fun BoxScope.ReaderAudioBars(
             onMainBarHeightPx = { if (readAloudBarShown) onBarHeight(with(density) { it.toDp() }) },
             message = when {
                 audio.readAloudState.phase == ReadAloudPhase.PROBLEM && problem != null ->
-                    stringResource(R.string.read_aloud_problem, stringResource(problem.label()))
-                ended -> stringResource(R.string.read_aloud_ended)
+                    stringResource(Res.string.read_aloud_problem, stringResource(problem.label()))
+                ended -> stringResource(Res.string.read_aloud_ended)
                 else -> null
             },
-            messageAction = if (audio.readAloudState.phase == ReadAloudPhase.PROBLEM) stringResource(R.string.read_aloud_voice_settings) else null,
+            messageAction = if (audio.readAloudState.phase == ReadAloudPhase.PROBLEM) stringResource(Res.string.read_aloud_voice_settings) else null,
             onMessageAction = { openVoiceSettings(context) },
         )
     }
@@ -263,20 +274,20 @@ internal fun BoxScope.ReaderAudioBars(
             controlsEnabled = audiobookPhase != AudiobookPhase.LOADING && audiobookPhase != AudiobookPhase.PROBLEM,
             message = when {
                 audiobookPhase == AudiobookPhase.PROBLEM && problem != null ->
-                    stringResource(R.string.audiobook_problem, stringResource(problem.label()))
-                audiobookPhase == AudiobookPhase.LOADING -> stringResource(R.string.audiobook_loading)
-                audiobookPhase == AudiobookPhase.ENDED -> stringResource(R.string.audiobook_ended)
-                audio.audiobookState.doubtful -> stringResource(R.string.audiobook_doubtful, audio.audiobookState.matched, audio.audiobookState.total)
+                    stringResource(Res.string.audiobook_problem, stringResource(problem.label()))
+                audiobookPhase == AudiobookPhase.LOADING -> stringResource(Res.string.audiobook_loading)
+                audiobookPhase == AudiobookPhase.ENDED -> stringResource(Res.string.audiobook_ended)
+                audio.audiobookState.doubtful -> stringResource(Res.string.audiobook_doubtful, audio.audiobookState.matched, audio.audiobookState.total)
                 else -> null
             },
-            messageAction = if (needsFiles) stringResource(R.string.audiobook_change) else null,
+            messageAction = if (needsFiles) stringResource(Res.string.audiobook_change) else null,
             onMessageAction = {
                 overlays.openedFromMenu = false
                 overlays.audiobookStep = AudiobookStep.INTRO
             },
-            previousDescription = stringResource(R.string.audiobook_previous),
-            nextDescription = stringResource(R.string.audiobook_next),
-            closeDescription = stringResource(R.string.audiobook_close),
+            previousDescription = stringResource(Res.string.audiobook_previous),
+            nextDescription = stringResource(Res.string.audiobook_next),
+            closeDescription = stringResource(Res.string.audiobook_close),
         )
     }
     // Over the bar, not in it: the book keeps its size when the button comes and goes. Above

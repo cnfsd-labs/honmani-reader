@@ -2,7 +2,6 @@ package app.honmani.reader.ui.settings
 
 import android.os.Build
 import androidx.activity.compose.BackHandler
-import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -19,15 +18,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DateRange
@@ -50,14 +49,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -65,19 +64,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.honmani.reader.HonmaniApplication
-import app.honmani.reader.R
 import app.honmani.reader.data.library.SampleBook
 import app.honmani.reader.data.opds.OpdsCatalog
 import app.honmani.reader.data.settings.Accent
@@ -85,16 +78,71 @@ import app.honmani.reader.data.settings.customAccentColor
 import app.honmani.reader.sharedui.ai.AiSettingsSection
 import app.honmani.reader.sharedui.ocr.OcrModelsCard
 import app.honmani.reader.sharedui.platform.LocalPlatformActions
+import app.honmani.reader.sharedui.platform.textOf
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.accent_amber
+import app.honmani.reader.sharedui.resources.accent_blue
+import app.honmani.reader.sharedui.resources.accent_custom
+import app.honmani.reader.sharedui.resources.accent_custom_hue
+import app.honmani.reader.sharedui.resources.accent_green
+import app.honmani.reader.sharedui.resources.accent_indigo
+import app.honmani.reader.sharedui.resources.accent_orange
+import app.honmani.reader.sharedui.resources.accent_pink
+import app.honmani.reader.sharedui.resources.accent_purple
+import app.honmani.reader.sharedui.resources.accent_red
+import app.honmani.reader.sharedui.resources.accent_slate
+import app.honmani.reader.sharedui.resources.accent_system
+import app.honmani.reader.sharedui.resources.accent_teal
+import app.honmani.reader.sharedui.resources.action_clear
+import app.honmani.reader.sharedui.resources.action_close
+import app.honmani.reader.sharedui.resources.action_remove
+import app.honmani.reader.sharedui.resources.catalog_auto_import_details
+import app.honmani.reader.sharedui.resources.dictionaries_title
+import app.honmani.reader.sharedui.resources.ic_add_card
+import app.honmani.reader.sharedui.resources.ic_cloud
+import app.honmani.reader.sharedui.resources.ic_export
+import app.honmani.reader.sharedui.resources.ic_reading
+import app.honmani.reader.sharedui.resources.ic_tune
+import app.honmani.reader.sharedui.resources.sample_books_hint
+import app.honmani.reader.sharedui.resources.settings_about_details
+import app.honmani.reader.sharedui.resources.settings_ai_explain_status_on
+import app.honmani.reader.sharedui.resources.settings_ai_explain_summary
+import app.honmani.reader.sharedui.resources.settings_ai_explain_title
+import app.honmani.reader.sharedui.resources.settings_appearance_summary
+import app.honmani.reader.sharedui.resources.settings_backup_summary
+import app.honmani.reader.sharedui.resources.settings_books_summary
+import app.honmani.reader.sharedui.resources.settings_dictionaries_installed
+import app.honmani.reader.sharedui.resources.settings_dictionaries_none
+import app.honmani.reader.sharedui.resources.settings_flashcards_summary
+import app.honmani.reader.sharedui.resources.settings_goal_summary
+import app.honmani.reader.sharedui.resources.settings_help_summary
+import app.honmani.reader.sharedui.resources.settings_manga_folders_add
+import app.honmani.reader.sharedui.resources.settings_manga_ocr_cache_size
+import app.honmani.reader.sharedui.resources.settings_manga_ocr_cache_title
+import app.honmani.reader.sharedui.resources.settings_ocr_page_title
+import app.honmani.reader.sharedui.resources.settings_ocr_status_installed
+import app.honmani.reader.sharedui.resources.settings_reading_summary
+import app.honmani.reader.sharedui.resources.settings_sample_books
+import app.honmani.reader.sharedui.resources.settings_section_appearance
+import app.honmani.reader.sharedui.resources.settings_section_books
+import app.honmani.reader.sharedui.resources.settings_section_data
+import app.honmani.reader.sharedui.resources.settings_section_flashcards
+import app.honmani.reader.sharedui.resources.settings_section_goal
+import app.honmani.reader.sharedui.resources.settings_section_help
+import app.honmani.reader.sharedui.resources.settings_section_reading
 import app.honmani.reader.ui.HonmaniTopAppBar
 import app.honmani.reader.ui.dictionaries.DictionariesScreen
 import app.honmani.reader.ui.known.KnownWordsSettingsRow
-import app.honmani.reader.ui.words.HowItWorksScreen
-import app.honmani.reader.ui.theme.HonmaniTheme
 import app.honmani.reader.ui.theme.readableOn
+import app.honmani.reader.ui.words.HowItWorksScreen
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Settings: a search field and a list of groups (reading, appearance, dictionaries, flashcards, goal and
@@ -261,9 +309,8 @@ private fun SettingsContent(
         SettingsRow.entries.filter { it.page == page && it.isShown(hasCatalogs) }
     }
     var query by rememberSaveable { mutableStateOf("") }
-    val resources = LocalResources.current
     val results = remember(query, hasCatalogs) {
-        SettingsSearch.search(query, text = { resources.getString(it) }).filter { it.isShown(hasCatalogs) }
+        SettingsSearch.search(query, text = { textOf(it) }).filter { it.isShown(hasCatalogs) }
     }
     val keyboard = LocalSoftwareKeyboardController.current
     // The list has no title (the bottom bar names the tab); a group has a title and Back.
@@ -318,30 +365,30 @@ private fun SettingsContent(
                 }
                 item {
                     GroupRow(
-                        icon = { Icon(painterResource(R.drawable.ic_reading), contentDescription = null) },
-                        title = R.string.settings_section_reading,
-                        summary = { Text(stringResource(R.string.settings_reading_summary)) },
+                        icon = { Icon(painterResource(Res.drawable.ic_reading), contentDescription = null) },
+                        title = Res.string.settings_section_reading,
+                        summary = { Text(stringResource(Res.string.settings_reading_summary)) },
                         onClick = { onOpenPage(SettingsPage.READING) },
                     )
                 }
                 item {
                     GroupRow(
-                        icon = { Icon(painterResource(R.drawable.ic_tune), contentDescription = null) },
-                        title = R.string.settings_section_appearance,
-                        summary = { Text(stringResource(R.string.settings_appearance_summary)) },
+                        icon = { Icon(painterResource(Res.drawable.ic_tune), contentDescription = null) },
+                        title = Res.string.settings_section_appearance,
+                        summary = { Text(stringResource(Res.string.settings_appearance_summary)) },
                         onClick = { onOpenPage(SettingsPage.APPEARANCE) },
                     )
                 }
                 item {
                     GroupRow(
                         icon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                        title = R.string.dictionaries_title,
+                        title = Res.string.dictionaries_title,
                         summary = {
                             // Updates show only on the Dictionaries page: no dot or nudge here.
                             if (dictionaries == 0) {
-                                Text(stringResource(R.string.settings_dictionaries_none))
+                                Text(stringResource(Res.string.settings_dictionaries_none))
                             } else {
-                                Text(pluralStringResource(R.plurals.settings_dictionaries_installed, dictionaries, dictionaries))
+                                Text(pluralStringResource(Res.plurals.settings_dictionaries_installed, dictionaries, dictionaries))
                             }
                         },
                         onClick = onOpenDictionaries,
@@ -349,41 +396,41 @@ private fun SettingsContent(
                 }
                 item {
                     GroupRow(
-                        icon = { Icon(painterResource(R.drawable.ic_add_card), contentDescription = null) },
-                        title = R.string.settings_section_flashcards,
-                        summary = { Text(stringResource(R.string.settings_flashcards_summary)) },
+                        icon = { Icon(painterResource(Res.drawable.ic_add_card), contentDescription = null) },
+                        title = Res.string.settings_section_flashcards,
+                        summary = { Text(stringResource(Res.string.settings_flashcards_summary)) },
                         onClick = { onOpenPage(SettingsPage.FLASHCARDS) },
                     )
                 }
                 item {
                     GroupRow(
                         icon = { Icon(Icons.Filled.DateRange, contentDescription = null) },
-                        title = R.string.settings_section_goal,
-                        summary = { Text(stringResource(R.string.settings_goal_summary)) },
+                        title = Res.string.settings_section_goal,
+                        summary = { Text(stringResource(Res.string.settings_goal_summary)) },
                         onClick = { onOpenPage(SettingsPage.GOAL) },
                     )
                 }
                 item {
                     GroupRow(
-                        icon = { Icon(painterResource(R.drawable.ic_cloud), contentDescription = null) },
-                        title = R.string.settings_section_books,
-                        summary = { Text(stringResource(R.string.settings_books_summary)) },
+                        icon = { Icon(painterResource(Res.drawable.ic_cloud), contentDescription = null) },
+                        title = Res.string.settings_section_books,
+                        summary = { Text(stringResource(Res.string.settings_books_summary)) },
                         onClick = { onOpenPage(SettingsPage.BOOKS) },
                     )
                 }
                 item {
                     GroupRow(
-                        icon = { Icon(painterResource(R.drawable.ic_export), contentDescription = null) },
-                        title = R.string.settings_section_data,
-                        summary = { Text(stringResource(R.string.settings_backup_summary)) },
+                        icon = { Icon(painterResource(Res.drawable.ic_export), contentDescription = null) },
+                        title = Res.string.settings_section_data,
+                        summary = { Text(stringResource(Res.string.settings_backup_summary)) },
                         onClick = { onOpenPage(SettingsPage.BACKUP) },
                     )
                 }
                 item {
                     GroupRow(
                         icon = { Icon(Icons.Filled.Info, contentDescription = null) },
-                        title = R.string.settings_section_help,
-                        summary = { Text(stringResource(R.string.settings_help_summary)) },
+                        title = Res.string.settings_section_help,
+                        summary = { Text(stringResource(Res.string.settings_help_summary)) },
                         onClick = { onOpenPage(SettingsPage.HELP) },
                     )
                 }
@@ -435,7 +482,7 @@ private fun SettingsRowContent(
                 key(catalog.id) {
                     ListItem(
                         headlineContent = { Text(catalog.title) },
-                        supportingContent = { Text(stringResource(R.string.catalog_auto_import_details)) },
+                        supportingContent = { Text(stringResource(Res.string.catalog_auto_import_details)) },
                         trailingContent = { Switch(checked = catalog.autoImport, onCheckedChange = null) },
                         modifier = Modifier.toggleable(catalog.autoImport, role = Role.Switch) { onAutoImportChange(catalog, it) },
                     )
@@ -455,7 +502,7 @@ private fun SettingsRowContent(
         SettingsRow.NETWORK -> SettingsActionRow(SettingsEntry.NETWORK_ACTIVITY, onClick = { onOpenPage(SettingsPage.NETWORK) })
         SettingsRow.ABOUT -> ListItem(
             headlineContent = { Text(stringResource(SettingsEntry.ABOUT.title)) },
-            supportingContent = { Text(stringResource(R.string.settings_about_details, version)) },
+            supportingContent = { Text(stringResource(Res.string.settings_about_details, version)) },
             modifier = Modifier.clickable(role = Role.Button) { onOpenPage(SettingsPage.ABOUT) },
         )
     }
@@ -474,7 +521,7 @@ private fun AiExplainSettingsRow(onClick: () -> Unit) {
         supportingContent = {
             Text(
                 stringResource(
-                    if (configured) R.string.settings_ai_explain_status_on else R.string.settings_ai_explain_summary,
+                    if (configured) Res.string.settings_ai_explain_status_on else Res.string.settings_ai_explain_summary,
                 ),
             )
         },
@@ -492,7 +539,7 @@ private fun OcrModelsSettingsRow(onClick: () -> Unit) {
         supportingContent = {
             Text(
                 if (installed) {
-                    stringResource(R.string.settings_ocr_status_installed)
+                    stringResource(Res.string.settings_ocr_status_installed)
                 } else {
                     stringResource(SettingsEntry.OCR_MODELS.summary!!)
                 },
@@ -512,7 +559,7 @@ private fun MangaOcrModelsSettingsRow(onClick: () -> Unit) {
         supportingContent = {
             Text(
                 if (installed) {
-                    stringResource(R.string.settings_ocr_status_installed)
+                    stringResource(Res.string.settings_ocr_status_installed)
                 } else {
                     stringResource(SettingsEntry.MANGA_OCR_MODELS.summary!!)
                 },
@@ -529,7 +576,7 @@ private fun MangaFoldersSettingsSection() {
     val actions = LocalPlatformActions.current
     val snapshot by container.mangaLibraryStore.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    val addFolderLabel = stringResource(R.string.settings_manga_folders_add)
+    val addFolderLabel = stringResource(Res.string.settings_manga_folders_add)
 
     Column(modifier = Modifier.fillMaxWidth()) {
         ListItem(
@@ -564,7 +611,7 @@ private fun MangaFoldersSettingsSection() {
                         ) {
                             Icon(
                                 Icons.Filled.Delete,
-                                contentDescription = stringResource(R.string.action_remove),
+                                contentDescription = stringResource(Res.string.action_remove),
                             )
                         }
                     },
@@ -595,7 +642,7 @@ private fun OcrModelsSettingsScreen(onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var cacheBytes by remember { mutableStateOf(container.mangaOcrCache.totalBytes()) }
     Scaffold(
-        topBar = { HonmaniTopAppBar(title = stringResource(R.string.settings_ocr_page_title), onBack = onBack) },
+        topBar = { HonmaniTopAppBar(title = stringResource(Res.string.settings_ocr_page_title), onBack = onBack) },
     ) { padding ->
         Column(
             modifier = Modifier
@@ -616,12 +663,12 @@ private fun OcrModelsSettingsScreen(onBack: () -> Unit) {
             ) {
                 Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                     Text(
-                        text = stringResource(R.string.settings_manga_ocr_cache_title),
+                        text = stringResource(Res.string.settings_manga_ocr_cache_title),
                         style = MaterialTheme.typography.titleSmall,
                     )
                     Text(
                         text = stringResource(
-                            R.string.settings_manga_ocr_cache_size,
+                            Res.string.settings_manga_ocr_cache_size,
                             String.format(Locale.ROOT, "%.1f", cacheBytes / (1024.0 * 1024.0)),
                         ),
                         style = MaterialTheme.typography.bodySmall,
@@ -637,7 +684,7 @@ private fun OcrModelsSettingsScreen(onBack: () -> Unit) {
                         }
                     },
                 ) {
-                    Text(stringResource(R.string.action_clear))
+                    Text(stringResource(Res.string.action_clear))
                 }
             }
         }
@@ -651,7 +698,7 @@ private fun AiSettingsSubScreen(onBack: () -> Unit) {
     val container = remember { (context.applicationContext as HonmaniApplication).container }
     val hasGoogleKey by container.ankiSettings.hasGoogleKey.collectAsStateWithLifecycle()
     Scaffold(
-        topBar = { HonmaniTopAppBar(title = stringResource(R.string.settings_ai_explain_title), onBack = onBack) },
+        topBar = { HonmaniTopAppBar(title = stringResource(Res.string.settings_ai_explain_title), onBack = onBack) },
     ) { padding ->
         Column(
             modifier = Modifier
@@ -673,7 +720,7 @@ private fun AiSettingsSubScreen(onBack: () -> Unit) {
 @Composable
 private fun GroupRow(
     icon: @Composable () -> Unit,
-    @StringRes title: Int,
+    title: StringResource,
     summary: @Composable () -> Unit,
     onClick: () -> Unit,
     trailing: @Composable (() -> Unit)? = null,
@@ -692,11 +739,11 @@ private fun GroupRow(
 private fun SampleBooksDialog(onOpen: (SampleBook) -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.settings_sample_books)) },
+        title = { Text(stringResource(Res.string.settings_sample_books)) },
         text = {
             Column {
                 Text(
-                    text = stringResource(R.string.sample_books_hint),
+                    text = stringResource(Res.string.sample_books_hint),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = 8.dp),
@@ -716,7 +763,7 @@ private fun SampleBooksDialog(onOpen: (SampleBook) -> Unit, onDismiss: () -> Uni
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) }
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_close)) }
         },
     )
 }
@@ -776,7 +823,7 @@ private fun AccentPicker(
 /** A slider over a rainbow for the custom accent's hue. */
 @Composable
 private fun HueSlider(hue: Float, onHueChange: (Float) -> Unit) {
-    val label = stringResource(R.string.accent_custom_hue)
+    val label = stringResource(Res.string.accent_custom_hue)
     Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
         Box(
             modifier = Modifier
@@ -836,7 +883,7 @@ private fun AccentSwatch(
                 Icon(Icons.Filled.Check, contentDescription = null, tint = tint)
             } else if (adjustable) {
                 Icon(
-                    painterResource(R.drawable.ic_tune),
+                    painterResource(Res.drawable.ic_tune),
                     contentDescription = null,
                     tint = tint,
                     modifier = Modifier.size(20.dp),
@@ -846,41 +893,20 @@ private fun AccentSwatch(
     }
 }
 
-private fun Accent.label(): Int = when (this) {
-    Accent.PURPLE -> R.string.accent_purple
-    Accent.BLUE -> R.string.accent_blue
-    Accent.TEAL -> R.string.accent_teal
-    Accent.GREEN -> R.string.accent_green
-    Accent.ORANGE -> R.string.accent_orange
-    Accent.PINK -> R.string.accent_pink
-    Accent.RED -> R.string.accent_red
-    Accent.AMBER -> R.string.accent_amber
-    Accent.INDIGO -> R.string.accent_indigo
-    Accent.SLATE -> R.string.accent_slate
-    Accent.SYSTEM -> R.string.accent_system
-    Accent.CUSTOM -> R.string.accent_custom
+private fun Accent.label(): StringResource = when (this) {
+    Accent.PURPLE -> Res.string.accent_purple
+    Accent.BLUE -> Res.string.accent_blue
+    Accent.TEAL -> Res.string.accent_teal
+    Accent.GREEN -> Res.string.accent_green
+    Accent.ORANGE -> Res.string.accent_orange
+    Accent.PINK -> Res.string.accent_pink
+    Accent.RED -> Res.string.accent_red
+    Accent.AMBER -> Res.string.accent_amber
+    Accent.INDIGO -> Res.string.accent_indigo
+    Accent.SLATE -> Res.string.accent_slate
+    Accent.SYSTEM -> Res.string.accent_system
+    Accent.CUSTOM -> Res.string.accent_custom
 }
 
-@Preview
-@Composable
-private fun SettingsPreview() {
-    HonmaniTheme {
-        SettingsContent(
-            page = SettingsPage.MAIN,
-            scrollTo = null,
-            onBack = {},
-            onOpenPage = {},
-            onOpenEntry = {},
-            version = "0.1",
-            catalogs = listOf(OpdsCatalog(1, "Calibre-Web", "https://books.example/opds", "me", true)),
-            onAutoImportChange = { _, _ -> },
-            bottomBar = {},
-            dictionaries = 3,
-            onOpenDictionaries = {},
-            onOpenReaderSettings = {},
-            onShareDiagnostics = {},
-        )
-    }
-}
 
 private const val SWATCHES_PER_ROW = 6

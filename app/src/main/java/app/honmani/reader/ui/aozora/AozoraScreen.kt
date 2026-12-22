@@ -57,29 +57,62 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import app.honmani.reader.R
-import app.honmani.reader.ui.theme.MotionSpinner
-import app.honmani.reader.ui.theme.ja
 import app.honmani.reader.data.aozora.AozoraException
 import app.honmani.reader.data.aozora.AozoraSort
 import app.honmani.reader.data.aozora.AozoraWork
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.action_cancel
+import app.honmani.reader.sharedui.resources.action_clear
+import app.honmani.reader.sharedui.resources.action_sort
+import app.honmani.reader.sharedui.resources.aozora_add
+import app.honmani.reader.sharedui.resources.aozora_count
+import app.honmani.reader.sharedui.resources.aozora_difficulty
+import app.honmani.reader.sharedui.resources.aozora_difficulty_details
+import app.honmani.reader.sharedui.resources.aozora_error_book
+import app.honmani.reader.sharedui.resources.aozora_error_book_large
+import app.honmani.reader.sharedui.resources.aozora_error_book_network
+import app.honmani.reader.sharedui.resources.aozora_error_list
+import app.honmani.reader.sharedui.resources.aozora_error_list_network
+import app.honmani.reader.sharedui.resources.aozora_error_list_new
+import app.honmani.reader.sharedui.resources.aozora_include_old
+import app.honmani.reader.sharedui.resources.aozora_intro_message
+import app.honmani.reader.sharedui.resources.aozora_intro_title
+import app.honmani.reader.sharedui.resources.aozora_load
+import app.honmani.reader.sharedui.resources.aozora_no_results
+import app.honmani.reader.sharedui.resources.aozora_old_kana
+import app.honmani.reader.sharedui.resources.aozora_old_kana_details
+import app.honmani.reader.sharedui.resources.aozora_old_kanji_details
+import app.honmani.reader.sharedui.resources.aozora_published
+import app.honmani.reader.sharedui.resources.aozora_refresh
+import app.honmani.reader.sharedui.resources.aozora_search
+import app.honmani.reader.sharedui.resources.aozora_sort_no_skill
+import app.honmani.reader.sharedui.resources.aozora_title
+import app.honmani.reader.sharedui.resources.ic_sort
+import app.honmani.reader.sharedui.resources.sort_best_fit
+import app.honmani.reader.sharedui.resources.sort_best_fit_detail
+import app.honmani.reader.sharedui.resources.sort_easiest
+import app.honmani.reader.sharedui.resources.sort_hardest
+import app.honmani.reader.sharedui.resources.sort_title
 import app.honmani.reader.ui.DifficultyBadge
 import app.honmani.reader.ui.HonmaniTopAppBar
 import app.honmani.reader.ui.ProgressBar
 import app.honmani.reader.ui.PullDownSheet
 import app.honmani.reader.ui.difficultyBand
+import app.honmani.reader.ui.theme.MotionSpinner
+import app.honmani.reader.ui.theme.ja
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /** The free books catalogue: an explanation until the user loads the list, then search and download. */
 @Composable
@@ -121,12 +154,12 @@ private fun AozoraContent(
     Scaffold(
         topBar = {
             HonmaniTopAppBar(
-                title = stringResource(R.string.aozora_title),
+                title = stringResource(Res.string.aozora_title),
                 onBack = onBack,
                 actions = {
                     if (state.hasList) {
                         IconButton(onClick = onLoad, enabled = !state.loading) {
-                            Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.aozora_refresh))
+                            Icon(Icons.Filled.Refresh, contentDescription = stringResource(Res.string.aozora_refresh))
                         }
                     }
                 },
@@ -163,12 +196,12 @@ private fun Intro(state: AozoraUiState, onLoad: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            stringResource(R.string.aozora_intro_title),
+            stringResource(Res.string.aozora_intro_title),
             style = MaterialTheme.typography.titleLarge,
             textAlign = TextAlign.Center,
         )
         Text(
-            stringResource(R.string.aozora_intro_message),
+            stringResource(Res.string.aozora_intro_message),
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.padding(top = 12.dp),
         )
@@ -184,7 +217,7 @@ private fun Intro(state: AozoraUiState, onLoad: () -> Unit) {
             MotionSpinner(Modifier.padding(top = 24.dp))
         } else {
             Button(onClick = onLoad, modifier = Modifier.padding(top = 24.dp)) {
-                Text(stringResource(R.string.aozora_load))
+                Text(stringResource(Res.string.aozora_load))
             }
         }
     }
@@ -208,11 +241,11 @@ private fun Browser(
             value = state.query,
             onValueChange = onQuery,
             singleLine = true,
-            label = { Text(stringResource(R.string.aozora_search)) },
+            label = { Text(stringResource(Res.string.aozora_search)) },
             trailingIcon = {
                 if (state.query.isNotEmpty()) {
                     IconButton(onClick = { onQuery("") }) {
-                        Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.action_clear))
+                        Icon(Icons.Filled.Close, contentDescription = stringResource(Res.string.action_clear))
                     }
                 }
             },
@@ -237,7 +270,7 @@ private fun Browser(
             .padding(horizontal = 16.dp),
     ) {
         Text(
-            stringResource(R.string.aozora_include_old),
+            stringResource(Res.string.aozora_include_old),
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.weight(1f),
         )
@@ -253,7 +286,7 @@ private fun Browser(
         )
     }
     Text(
-        pluralStringResource(R.plurals.aozora_count, state.results.size, state.results.size, state.generated),
+        pluralStringResource(Res.plurals.aozora_count, state.results.size, "%,d".format(state.results.size), state.generated),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
@@ -261,7 +294,7 @@ private fun Browser(
     HorizontalDivider()
     if (state.results.isEmpty()) {
         Text(
-            stringResource(R.string.aozora_no_results),
+            stringResource(Res.string.aozora_no_results),
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().padding(32.dp),
@@ -276,7 +309,7 @@ private fun Browser(
                         {
                             DifficultyBadge(
                                 difficulty,
-                                description = stringResource(R.string.aozora_difficulty, difficulty),
+                                description = stringResource(Res.string.aozora_difficulty, difficulty),
                             )
                         }
                     },
@@ -293,7 +326,7 @@ private fun Browser(
 private fun subtitle(work: AozoraWork): String {
     val parts = listOfNotNull(
         work.author.takeIf { it.isNotEmpty() },
-        stringResource(R.string.aozora_old_kana).takeIf { work.oldKana },
+        stringResource(Res.string.aozora_old_kana).takeIf { work.oldKana },
     )
     return parts.joinToString(" · ")
 }
@@ -312,15 +345,15 @@ private fun WorkDetails(work: AozoraWork, download: AozoraDownload?, onAdd: () -
             Text(work.author, style = MaterialTheme.typography.bodyLarge.ja(), modifier = Modifier.padding(top = 4.dp))
         }
         val details = listOfNotNull(
-            stringResource(R.string.aozora_published, work.published).takeIf { work.published.isNotEmpty() },
-            stringResource(R.string.aozora_old_kana_details).takeIf { work.oldKana },
-            stringResource(R.string.aozora_old_kanji_details).takeIf { work.oldKanji },
+            stringResource(Res.string.aozora_published, work.published).takeIf { work.published.isNotEmpty() },
+            stringResource(Res.string.aozora_old_kana_details).takeIf { work.oldKana },
+            stringResource(Res.string.aozora_old_kanji_details).takeIf { work.oldKanji },
         )
         work.difficulty?.let { difficulty ->
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
-                DifficultyBadge(difficulty, description = stringResource(R.string.aozora_difficulty, difficulty))
+                DifficultyBadge(difficulty, description = stringResource(Res.string.aozora_difficulty, difficulty))
                 Text(
-                    stringResource(R.string.aozora_difficulty_details, difficultyBand(difficulty)),
+                    stringResource(Res.string.aozora_difficulty_details, difficultyBand(difficulty)),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 8.dp),
@@ -344,7 +377,7 @@ private fun WorkDetails(work: AozoraWork, download: AozoraDownload?, onAdd: () -
                     ProgressBar(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(top = 16.dp))
                 }
                 OutlinedButton(onClick = onCancel, modifier = Modifier.padding(top = 12.dp, bottom = 16.dp)) {
-                    Text(stringResource(R.string.action_cancel))
+                    Text(stringResource(Res.string.action_cancel))
                 }
             }
             else -> {
@@ -357,23 +390,23 @@ private fun WorkDetails(work: AozoraWork, download: AozoraDownload?, onAdd: () -
                     )
                 }
                 Button(onClick = onAdd, modifier = Modifier.padding(top = 16.dp, bottom = 16.dp)) {
-                    Text(stringResource(R.string.aozora_add))
+                    Text(stringResource(Res.string.aozora_add))
                 }
             }
         }
     }
 }
 
-private fun listErrorText(reason: AozoraException.Reason): Int = when (reason) {
-    AozoraException.Reason.NETWORK -> R.string.aozora_error_list_network
-    AozoraException.Reason.TOO_NEW -> R.string.aozora_error_list_new
-    else -> R.string.aozora_error_list
+private fun listErrorText(reason: AozoraException.Reason): StringResource = when (reason) {
+    AozoraException.Reason.NETWORK -> Res.string.aozora_error_list_network
+    AozoraException.Reason.TOO_NEW -> Res.string.aozora_error_list_new
+    else -> Res.string.aozora_error_list
 }
 
-private fun bookErrorText(reason: AozoraException.Reason): Int = when (reason) {
-    AozoraException.Reason.NETWORK -> R.string.aozora_error_book_network
-    AozoraException.Reason.TOO_LARGE -> R.string.aozora_error_book_large
-    else -> R.string.aozora_error_book
+private fun bookErrorText(reason: AozoraException.Reason): StringResource = when (reason) {
+    AozoraException.Reason.NETWORK -> Res.string.aozora_error_book_network
+    AozoraException.Reason.TOO_LARGE -> Res.string.aozora_error_book_large
+    else -> Res.string.aozora_error_book
 }
 
 /** The list's order, from the same small rounded menu as the library's; the chosen order is marked and tinted. */
@@ -382,7 +415,7 @@ private fun SortButton(sort: AozoraSort, skill: Int?, onSort: (AozoraSort) -> Un
     var open by remember { mutableStateOf(false) }
     Box {
         FilledTonalIconButton(onClick = { open = true }, modifier = Modifier.size(48.dp)) {
-            Icon(painter = painterResource(R.drawable.ic_sort), contentDescription = stringResource(R.string.action_sort))
+            Icon(painter = painterResource(Res.drawable.ic_sort), contentDescription = stringResource(Res.string.action_sort))
         }
         DropdownMenu(
             expanded = open,
@@ -391,7 +424,7 @@ private fun SortButton(sort: AozoraSort, skill: Int?, onSort: (AozoraSort) -> Un
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
             Text(
-                text = stringResource(R.string.action_sort),
+                text = stringResource(Res.string.action_sort),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 8.dp),
@@ -404,10 +437,10 @@ private fun SortButton(sort: AozoraSort, skill: Int?, onSort: (AozoraSort) -> Un
                             Text(
                                 text = stringResource(
                                     when (entry) {
-                                        AozoraSort.BEST_FIT -> R.string.sort_best_fit
-                                        AozoraSort.EASIEST -> R.string.sort_easiest
-                                        AozoraSort.ALPHABETICAL -> R.string.sort_title
-                                        AozoraSort.HARDEST -> R.string.sort_hardest
+                                        AozoraSort.BEST_FIT -> Res.string.sort_best_fit
+                                        AozoraSort.EASIEST -> Res.string.sort_easiest
+                                        AozoraSort.ALPHABETICAL -> Res.string.sort_title
+                                        AozoraSort.HARDEST -> Res.string.sort_hardest
                                     },
                                 ),
                                 style = MaterialTheme.typography.bodyLarge,
@@ -415,9 +448,9 @@ private fun SortButton(sort: AozoraSort, skill: Int?, onSort: (AozoraSort) -> Un
                             if (entry == AozoraSort.BEST_FIT) {
                                 Text(
                                     text = if (skill != null) {
-                                        stringResource(R.string.sort_best_fit_detail, skill)
+                                        stringResource(Res.string.sort_best_fit_detail, skill)
                                     } else {
-                                        stringResource(R.string.aozora_sort_no_skill)
+                                        stringResource(Res.string.aozora_sort_no_skill)
                                     },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,

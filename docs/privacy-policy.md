@@ -78,8 +78,8 @@ Exporting your library writes copies of your book files only into the folder you
 
 ## When Honmani connects to the internet
 
-Honmani only connects to the internet for these things, and only to these places. **The Windows app** has only four of them so
-far: dictionaries, OCR models, AI explanations and Anki on the same computer. The others are in the Android app. Every request names the app
+Honmani only connects to the internet for these things, and only to these places. **The Windows app** has only five of them so
+far: dictionaries, WaniKani, OCR models, AI explanations and Anki on the same computer. The others are in the Android app. Every request names the app
 only as "Honmani (Android)" on Android or "Honmani (Windows)" / "Honmani (Desktop)" on desktop in its headers,
 not your phone model or operating system version (progress sync sends the model name itself, see below).
 

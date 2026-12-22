@@ -103,11 +103,11 @@ import org.jetbrains.compose.resources.stringResource
 /** One conversation about a sentence; outlives [AiExplainSection] being scrolled out of a list. */
 class AiExplainState(context: AiSentenceContext) {
     internal var activeContext by mutableStateOf(context)
-    internal var turns by mutableStateOf<List<AiTurn>>(emptyList())
+    var turns by mutableStateOf<List<AiTurn>>(emptyList())
     internal var initialQuestion by mutableStateOf("")
     internal var followUpInput by mutableStateOf("")
-    internal var loading by mutableStateOf(false)
-    internal var error by mutableStateOf<AiError?>(null)
+    var loading by mutableStateOf(false)
+    var error by mutableStateOf<AiError?>(null)
 }
 
 /**

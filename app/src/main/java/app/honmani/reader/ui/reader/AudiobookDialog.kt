@@ -23,14 +23,44 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import app.honmani.reader.R
 import app.honmani.reader.readaloud.generate.AudiobookJobState
 import app.honmani.reader.readaloud.generate.MakerStatus
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.action_cancel
+import app.honmani.reader.sharedui.resources.audiobook_change
+import app.honmani.reader.sharedui.resources.audiobook_choose_audio
+import app.honmani.reader.sharedui.resources.audiobook_choose_subtitles
+import app.honmani.reader.sharedui.resources.audiobook_export
+import app.honmani.reader.sharedui.resources.audiobook_generated_cancel
+import app.honmani.reader.sharedui.resources.audiobook_generated_cancelled
+import app.honmani.reader.sharedui.resources.audiobook_generated_continue
+import app.honmani.reader.sharedui.resources.audiobook_generated_delete
+import app.honmani.reader.sharedui.resources.audiobook_generated_delete_partial
+import app.honmani.reader.sharedui.resources.audiobook_generated_delete_short
+import app.honmani.reader.sharedui.resources.audiobook_generated_delete_text
+import app.honmani.reader.sharedui.resources.audiobook_generated_delete_title
+import app.honmani.reader.sharedui.resources.audiobook_generated_finished
+import app.honmani.reader.sharedui.resources.audiobook_generated_new_cap
+import app.honmani.reader.sharedui.resources.audiobook_generated_progress
+import app.honmani.reader.sharedui.resources.audiobook_generated_raise
+import app.honmani.reader.sharedui.resources.audiobook_generated_size
+import app.honmani.reader.sharedui.resources.audiobook_generated_waiting
+import app.honmani.reader.sharedui.resources.audiobook_intro
+import app.honmani.reader.sharedui.resources.audiobook_make
+import app.honmani.reader.sharedui.resources.audiobook_make_epub_only
+import app.honmani.reader.sharedui.resources.audiobook_make_no_key
+import app.honmani.reader.sharedui.resources.audiobook_menu_paired
+import app.honmani.reader.sharedui.resources.audiobook_next_step
+import app.honmani.reader.sharedui.resources.audiobook_play
+import app.honmani.reader.sharedui.resources.audiobook_remove
+import app.honmani.reader.sharedui.resources.audiobook_remove_text
+import app.honmani.reader.sharedui.resources.audiobook_remove_title
+import app.honmani.reader.sharedui.resources.audiobook_title
 import java.util.Locale
+import org.jetbrains.compose.resources.stringResource
 
 /** Where the reader is in choosing or managing a book's audiobook. */
 enum class AudiobookStep {
@@ -82,62 +112,62 @@ fun AudiobookDialog(
     if (confirmRemove) {
         AlertDialog(
             onDismissRequest = { confirmRemove = false },
-            title = { Text(stringResource(R.string.audiobook_remove_title)) },
-            text = { Text(stringResource(R.string.audiobook_remove_text)) },
+            title = { Text(stringResource(Res.string.audiobook_remove_title)) },
+            text = { Text(stringResource(Res.string.audiobook_remove_text)) },
             confirmButton = {
-                TextButton(onClick = { confirmRemove = false; onRemove() }) { Text(stringResource(R.string.audiobook_remove)) }
+                TextButton(onClick = { confirmRemove = false; onRemove() }) { Text(stringResource(Res.string.audiobook_remove)) }
             },
-            dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text(stringResource(android.R.string.cancel)) } },
+            dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text(stringResource(Res.string.action_cancel)) } },
         )
     }
     AlertDialog(
         onDismissRequest = onDismiss,
         properties = menuReturnDialogProperties(onBack),
-        title = { Text(stringResource(R.string.audiobook_title)) },
+        title = { Text(stringResource(Res.string.audiobook_title)) },
         text = {
             MenuReturnBack(onBack)
             when (step) {
                 AudiobookStep.INTRO -> Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                    Text(stringResource(R.string.audiobook_intro))
+                    Text(stringResource(Res.string.audiobook_intro))
                     Spacer(Modifier.height(16.dp))
                     OutlinedButton(
                         onClick = { if (makeBlock == MakeBlock.NO_KEY) keyHelp = true else onMake() },
                         enabled = makeBlock != MakeBlock.EPUB_ONLY,
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text(stringResource(R.string.audiobook_make)) }
+                    ) { Text(stringResource(Res.string.audiobook_make)) }
                     if (makeBlock == MakeBlock.EPUB_ONLY) {
-                        Text(stringResource(R.string.audiobook_make_epub_only), style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(Res.string.audiobook_make_epub_only), style = MaterialTheme.typography.bodySmall)
                     }
                     if (keyHelp && makeBlock == MakeBlock.NO_KEY) {
                         Spacer(Modifier.height(8.dp))
-                        Text(stringResource(R.string.audiobook_make_no_key), style = MaterialTheme.typography.bodyMedium)
+                        Text(stringResource(Res.string.audiobook_make_no_key), style = MaterialTheme.typography.bodyMedium)
                     }
                 }
                 AudiobookStep.SUBTITLES -> Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                    Text(stringResource(R.string.audiobook_next_step))
+                    Text(stringResource(Res.string.audiobook_next_step))
                 }
                 AudiobookStep.MANAGE -> Column(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.verticalScroll(rememberScrollState()),
                 ) {
-                    Text(stringResource(R.string.audiobook_menu_paired))
+                    Text(stringResource(Res.string.audiobook_menu_paired))
                     if (onExport != null) ExportButton(onExport)
                 }
             }
         },
         confirmButton = {
             when (step) {
-                AudiobookStep.INTRO -> TextButton(onClick = onChooseAudio) { Text(stringResource(R.string.audiobook_choose_audio)) }
-                AudiobookStep.SUBTITLES -> TextButton(onClick = onChooseSubtitles) { Text(stringResource(R.string.audiobook_choose_subtitles)) }
-                AudiobookStep.MANAGE -> TextButton(onClick = onPlay) { Text(stringResource(R.string.audiobook_play)) }
+                AudiobookStep.INTRO -> TextButton(onClick = onChooseAudio) { Text(stringResource(Res.string.audiobook_choose_audio)) }
+                AudiobookStep.SUBTITLES -> TextButton(onClick = onChooseSubtitles) { Text(stringResource(Res.string.audiobook_choose_subtitles)) }
+                AudiobookStep.MANAGE -> TextButton(onClick = onPlay) { Text(stringResource(Res.string.audiobook_play)) }
             }
         },
         dismissButton = {
             if (step == AudiobookStep.MANAGE) {
-                TextButton(onClick = onChange) { Text(stringResource(R.string.audiobook_change)) }
-                TextButton(onClick = { confirmRemove = true }) { Text(stringResource(R.string.audiobook_remove)) }
+                TextButton(onClick = onChange) { Text(stringResource(Res.string.audiobook_change)) }
+                TextButton(onClick = { confirmRemove = true }) { Text(stringResource(Res.string.audiobook_remove)) }
             } else {
-                TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
+                TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) }
             }
         },
     )
@@ -145,7 +175,7 @@ fun AudiobookDialog(
 
 @Composable
 private fun ExportButton(onExport: () -> Unit) {
-    OutlinedButton(onClick = onExport, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.audiobook_export)) }
+    OutlinedButton(onClick = onExport, modifier = Modifier.fillMaxWidth()) { Text(stringResource(Res.string.audiobook_export)) }
 }
 
 /** The manage step of a generated audiobook: size, where the work is, and what can be done about it. */
@@ -170,20 +200,20 @@ private fun GeneratedManageDialog(
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text(stringResource(R.string.audiobook_generated_delete_title)) },
-            text = { Text(stringResource(R.string.audiobook_generated_delete_text)) },
+            title = { Text(stringResource(Res.string.audiobook_generated_delete_title)) },
+            text = { Text(stringResource(Res.string.audiobook_generated_delete_text)) },
             confirmButton = {
                 TextButton(onClick = { confirmDelete = false; actions.onDelete() }) {
-                    Text(stringResource(if (partial != null) R.string.audiobook_generated_delete_partial else R.string.audiobook_generated_delete_short))
+                    Text(stringResource(if (partial != null) Res.string.audiobook_generated_delete_partial else Res.string.audiobook_generated_delete_short))
                 }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(android.R.string.cancel)) } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(Res.string.action_cancel)) } },
         )
     }
     AlertDialog(
         onDismissRequest = onDismiss,
         properties = menuReturnDialogProperties(onBack),
-        title = { Text(stringResource(R.string.audiobook_title)) },
+        title = { Text(stringResource(Res.string.audiobook_title)) },
         text = {
             MenuReturnBack(onBack)
             Column(
@@ -191,7 +221,7 @@ private fun GeneratedManageDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
             ) {
                 if (partial == null) {
-                    Text(stringResource(R.string.audiobook_generated_finished))
+                    Text(stringResource(Res.string.audiobook_generated_finished))
                 } else {
                     Text(progressText(generated, partial))
                     when {
@@ -205,7 +235,7 @@ private fun GeneratedManageDialog(
                         OutlinedTextField(
                             value = capText,
                             onValueChange = { capText = it },
-                            label = { Text(stringResource(R.string.audiobook_generated_new_cap)) },
+                            label = { Text(stringResource(Res.string.audiobook_generated_new_cap)) },
                             isError = capText.isNotBlank() && !capValid,
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(
@@ -218,26 +248,26 @@ private fun GeneratedManageDialog(
                         )
                     }
                 }
-                Text(stringResource(R.string.audiobook_generated_size, size))
+                Text(stringResource(Res.string.audiobook_generated_size, size))
                 if (onExport != null) ExportButton(onExport)
             }
         },
         confirmButton = {
             when {
-                partial == null -> TextButton(onClick = onPlay) { Text(stringResource(R.string.audiobook_play)) }
-                working -> TextButton(onClick = actions.onCancel) { Text(stringResource(R.string.audiobook_generated_cancel)) }
+                partial == null -> TextButton(onClick = onPlay) { Text(stringResource(Res.string.audiobook_play)) }
+                working -> TextButton(onClick = actions.onCancel) { Text(stringResource(Res.string.audiobook_generated_cancel)) }
                 stoppedForCap -> TextButton(
                     onClick = { actions.onContinue(capText) },
                     enabled = capValid,
-                ) { Text(stringResource(R.string.audiobook_generated_raise)) }
-                else -> TextButton(onClick = { actions.onContinue(null) }) { Text(stringResource(R.string.audiobook_generated_continue)) }
+                ) { Text(stringResource(Res.string.audiobook_generated_raise)) }
+                else -> TextButton(onClick = { actions.onContinue(null) }) { Text(stringResource(Res.string.audiobook_generated_continue)) }
             }
         },
         dismissButton = {
             TextButton(onClick = { confirmDelete = true }) {
                 Text(
-                    if (partial == null) stringResource(R.string.audiobook_generated_delete, size)
-                    else stringResource(R.string.audiobook_generated_delete_partial),
+                    if (partial == null) stringResource(Res.string.audiobook_generated_delete, size)
+                    else stringResource(Res.string.audiobook_generated_delete_partial),
                 )
             }
         },
@@ -252,9 +282,9 @@ private fun progressText(generated: GeneratedManage, partial: MakerStatus.Partia
     val total = running?.progress?.total ?: partial.total
     val spent = usd(running?.progress?.spentUsd ?: partial.spentUsd)
     return when (job) {
-        is AudiobookJobState.Running -> stringResource(R.string.audiobook_generated_progress, done, total, spent, usd(partial.capUsd))
-        is AudiobookJobState.Waiting, is AudiobookJobState.Paused -> stringResource(R.string.audiobook_generated_waiting, done, total, spent)
-        else -> stringResource(R.string.audiobook_generated_cancelled, done, total, spent)
+        is AudiobookJobState.Running -> stringResource(Res.string.audiobook_generated_progress, done, total, spent, usd(partial.capUsd))
+        is AudiobookJobState.Waiting, is AudiobookJobState.Paused -> stringResource(Res.string.audiobook_generated_waiting, done, total, spent)
+        else -> stringResource(Res.string.audiobook_generated_cancelled, done, total, spent)
     }
 }
 

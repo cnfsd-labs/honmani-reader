@@ -2,13 +2,14 @@ package app.honmani.reader.ui.settings
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import app.honmani.reader.R
 import app.honmani.reader.anki.AnkiSettings
 import app.honmani.reader.anki.CloudVoiceInfo
 import app.honmani.reader.anki.VoiceException
 import app.honmani.reader.anki.VoiceProblem
 import app.honmani.reader.data.opds.CredentialCipher
 import app.honmani.reader.platform.AndroidKeyValueStore
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.voice_problem_network
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -75,7 +76,7 @@ class GoogleKeyCheckTest {
         }
         check.save("secret")
         advanceUntilIdle()
-        assertEquals(KeyCheck.Failed(R.string.voice_problem_network, canRetry = true), check.state)
+        assertEquals(KeyCheck.Failed(Res.string.voice_problem_network, canRetry = true), check.state)
 
         check.check()
         advanceUntilIdle()

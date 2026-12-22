@@ -1,7 +1,5 @@
 package app.honmani.reader.ui.library
 
-import android.widget.Toast
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,15 +8,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.Button
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -38,19 +36,40 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.honmani.reader.R
 import app.honmani.reader.data.words.Ahead
 import app.honmani.reader.data.words.UnknownWords
+import app.honmani.reader.sharedui.platform.LocalPlatformActions
+import app.honmani.reader.sharedui.platform.pluralOf
+import app.honmani.reader.sharedui.platform.rememberMessages
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.action_clear
+import app.honmani.reader.sharedui.resources.book_coverage_all
+import app.honmani.reader.sharedui.resources.prepare_button
+import app.honmani.reader.sharedui.resources.prepare_done
+import app.honmani.reader.sharedui.resources.prepare_top
+import app.honmani.reader.sharedui.resources.unknown_words_all
+import app.honmani.reader.sharedui.resources.unknown_words_capped
+import app.honmani.reader.sharedui.resources.unknown_words_chapter_all
+import app.honmani.reader.sharedui.resources.unknown_words_chapter_capped
+import app.honmani.reader.sharedui.resources.unknown_words_chapter_none
+import app.honmani.reader.sharedui.resources.unknown_words_end_of_book
+import app.honmani.reader.sharedui.resources.unknown_words_look_up
+import app.honmani.reader.sharedui.resources.unknown_words_next_chapter
+import app.honmani.reader.sharedui.resources.unknown_words_rest_all
+import app.honmani.reader.sharedui.resources.unknown_words_rest_capped
+import app.honmani.reader.sharedui.resources.unknown_words_rest_none
+import app.honmani.reader.sharedui.resources.unknown_words_title
+import app.honmani.reader.sharedui.resources.unknown_words_uses
+import app.honmani.reader.sharedui.resources.unknown_words_whole_book
 import app.honmani.reader.ui.PullDownSheet
 import app.honmani.reader.ui.stats.StatisticsViewModel
 import app.honmani.reader.ui.stats.number
-import app.honmani.reader.ui.words.openInDictionary
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /** "Top 20" ticks this many words. */
 private const val PREPARE_TOP = 20
@@ -65,6 +84,8 @@ private const val PREPARE_TOP = 20
 @Composable
 fun UnknownWordsSheet(contentHash: String, viewModel: StatisticsViewModel, onDismiss: () -> Unit) {
     val context = LocalContext.current
+    val actions = LocalPlatformActions.current
+    val messages = rememberMessages()
     val ofChapter = viewModel.unknownWordsOfChapter
     val flow = remember(contentHash, ofChapter) {
         if (ofChapter) viewModel.unknownWordsAhead(contentHash) else viewModel.unknownWords(contentHash)
@@ -80,7 +101,7 @@ fun UnknownWordsSheet(contentHash: String, viewModel: StatisticsViewModel, onDis
     PullDownSheet(onDismiss = onDismiss) {
         Column(modifier = Modifier.navigationBarsPadding()) {
             Text(
-                text = stringResource(R.string.unknown_words_title),
+                text = stringResource(Res.string.unknown_words_title),
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.padding(horizontal = 24.dp),
             )
@@ -99,10 +120,10 @@ fun UnknownWordsSheet(contentHash: String, viewModel: StatisticsViewModel, onDis
                 found.words.isEmpty() -> Text(
                     text = stringResource(
                         when (found.ahead) {
-                            null -> R.string.book_coverage_all
-                            Ahead.CHAPTER -> R.string.unknown_words_chapter_none
-                            Ahead.REST_OF_BOOK -> R.string.unknown_words_rest_none
-                            Ahead.END_OF_BOOK -> R.string.unknown_words_end_of_book
+                            null -> Res.string.book_coverage_all
+                            Ahead.CHAPTER -> Res.string.unknown_words_chapter_none
+                            Ahead.REST_OF_BOOK -> Res.string.unknown_words_rest_none
+                            Ahead.END_OF_BOOK -> Res.string.unknown_words_end_of_book
                         },
                     ),
                     style = MaterialTheme.typography.bodyMedium,
@@ -121,18 +142,18 @@ fun UnknownWordsSheet(contentHash: String, viewModel: StatisticsViewModel, onDis
                             text = when {
                                 found.total > found.words.size -> stringResource(
                                     when (found.ahead) {
-                                        null -> R.string.unknown_words_capped
-                                        Ahead.CHAPTER -> R.string.unknown_words_chapter_capped
-                                        else -> R.string.unknown_words_rest_capped
+                                        null -> Res.string.unknown_words_capped
+                                        Ahead.CHAPTER -> Res.string.unknown_words_chapter_capped
+                                        else -> Res.string.unknown_words_rest_capped
                                     },
                                     number(found.words.size.toLong()),
                                     number(found.total.toLong()),
                                 )
                                 else -> pluralStringResource(
                                     when (found.ahead) {
-                                        null -> R.plurals.unknown_words_all
-                                        Ahead.CHAPTER -> R.plurals.unknown_words_chapter_all
-                                        else -> R.plurals.unknown_words_rest_all
+                                        null -> Res.plurals.unknown_words_all
+                                        Ahead.CHAPTER -> Res.plurals.unknown_words_chapter_all
+                                        else -> Res.plurals.unknown_words_rest_all
                                     },
                                     found.total,
                                     number(found.total.toLong()),
@@ -145,12 +166,12 @@ fun UnknownWordsSheet(contentHash: String, viewModel: StatisticsViewModel, onDis
                                 .padding(vertical = 4.dp),
                         )
                         if (selectedKeys.isNotEmpty()) {
-                            TextButton(onClick = { chosen.clear() }) { Text(stringResource(R.string.action_clear)) }
+                            TextButton(onClick = { chosen.clear() }) { Text(stringResource(Res.string.action_clear)) }
                         }
                         TextButton(onClick = {
                             chosen.clear()
                             chosen.addAll(found.words.take(PREPARE_TOP).map { it.key })
-                        }) { Text(stringResource(R.string.prepare_top, PREPARE_TOP)) }
+                        }) { Text(stringResource(Res.string.prepare_top, PREPARE_TOP)) }
                     }
                     LazyColumn(modifier = Modifier.weight(1f, fill = false), overscrollEffect = null) {
                         itemsIndexed(found.words, key = { _, word -> word.key }) { _, word ->
@@ -161,14 +182,14 @@ fun UnknownWordsSheet(contentHash: String, viewModel: StatisticsViewModel, onDis
                                 trailingContent = {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(
-                                            text = pluralStringResource(R.plurals.unknown_words_uses, word.uses, number(word.uses.toLong())),
+                                            text = pluralStringResource(Res.plurals.unknown_words_uses, word.uses, number(word.uses.toLong())),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
-                                        IconButton(onClick = { openInDictionary(context, word.key, preview = true) }) {
+                                        IconButton(onClick = { actions.openInDictionary(word.key, preview = true) }) {
                                             Icon(
                                                 Icons.Filled.Search,
-                                                contentDescription = stringResource(R.string.unknown_words_look_up, word.key),
+                                                contentDescription = stringResource(Res.string.unknown_words_look_up, word.key),
                                             )
                                         }
                                     }
@@ -195,17 +216,13 @@ fun UnknownWordsSheet(contentHash: String, viewModel: StatisticsViewModel, onDis
                                 viewModel.prepare(contentHash, selectedKeys) { added ->
                                     preparing = false
                                     chosen.clear()
-                                    Toast.makeText(
-                                        context,
-                                        context.resources.getQuantityString(R.plurals.prepare_done, added, added),
-                                        Toast.LENGTH_SHORT,
-                                    ).show()
+                                    messages.show(pluralOf(Res.plurals.prepare_done, added, added))
                                 }
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 24.dp, vertical = 12.dp),
-                        ) { Text(pluralStringResource(R.plurals.prepare_button, selectedKeys.size, selectedKeys.size)) }
+                        ) { Text(pluralStringResource(Res.plurals.prepare_button, selectedKeys.size, selectedKeys.size)) }
                     }
                 }
             }
@@ -229,7 +246,7 @@ private fun RangePicker(ofChapter: Boolean, onPick: (Boolean) -> Unit) {
                 shape = SegmentedButtonDefaults.itemShape(index, 2),
                 icon = {},
                 label = {
-                    Text(stringResource(if (chapter) R.string.unknown_words_next_chapter else R.string.unknown_words_whole_book))
+                    Text(stringResource(if (chapter) Res.string.unknown_words_next_chapter else Res.string.unknown_words_whole_book))
                 },
             )
         }

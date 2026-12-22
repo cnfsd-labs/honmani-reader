@@ -18,15 +18,27 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.honmani.reader.HonmaniApplication
-import app.honmani.reader.R
 import app.honmani.reader.data.examples.ExampleState
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.action_cancel
+import app.honmani.reader.sharedui.resources.action_delete
+import app.honmani.reader.sharedui.resources.action_download
+import app.honmani.reader.sharedui.resources.examples_delete_message
+import app.honmani.reader.sharedui.resources.examples_delete_title
+import app.honmani.reader.sharedui.resources.examples_download_message
+import app.honmani.reader.sharedui.resources.examples_download_title
+import app.honmani.reader.sharedui.resources.examples_downloading
+import app.honmani.reader.sharedui.resources.examples_keep
+import app.honmani.reader.sharedui.resources.settings_examples
+import app.honmani.reader.sharedui.resources.settings_examples_credit
+import app.honmani.reader.sharedui.resources.settings_examples_details
 import app.honmani.reader.ui.ProgressBar
 import app.honmani.reader.ui.onboarding.messageRes
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Settings → Reading: example sentences in the lookup panel, off until switched on. Switching on
@@ -46,27 +58,27 @@ fun ExampleSentencesSection() {
     val on = enabled && (state is ExampleState.Installed || state is ExampleState.Downloading)
 
     ListItem(
-        headlineContent = { Text(stringResource(R.string.settings_examples)) },
+        headlineContent = { Text(stringResource(Res.string.settings_examples)) },
         supportingContent = {
             Column {
                 when (val current = state) {
                     is ExampleState.Downloading -> {
                         val percent = (current.progress * 100).toInt()
-                        Text(stringResource(R.string.examples_downloading, percent))
+                        Text(stringResource(Res.string.examples_downloading, percent))
                         ProgressBar(
                             progress = { current.progress },
                             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                         )
-                        TextButton(onClick = { cancel(container) }) { Text(stringResource(R.string.action_cancel)) }
+                        TextButton(onClick = { cancel(container) }) { Text(stringResource(Res.string.action_cancel)) }
                     }
                     is ExampleState.Failed -> Text(
                         stringResource(current.reason.messageRes()),
                         color = MaterialTheme.colorScheme.error,
                     )
-                    else -> Text(stringResource(R.string.settings_examples_details))
+                    else -> Text(stringResource(Res.string.settings_examples_details))
                 }
                 Text(
-                    stringResource(R.string.settings_examples_credit),
+                    stringResource(Res.string.settings_examples_credit),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -87,8 +99,8 @@ fun ExampleSentencesSection() {
     if (asking) {
         AlertDialog(
             onDismissRequest = { asking = false },
-            title = { Text(stringResource(R.string.examples_download_title, Formatter.formatShortFileSize(context, store.catalog.sizeBytes))) },
-            text = { Text(stringResource(R.string.examples_download_message)) },
+            title = { Text(stringResource(Res.string.examples_download_title, Formatter.formatShortFileSize(context, store.catalog.sizeBytes))) },
+            text = { Text(stringResource(Res.string.examples_download_message)) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -96,18 +108,18 @@ fun ExampleSentencesSection() {
                         settings.setShowExamples(true)
                         store.download()
                     },
-                ) { Text(stringResource(R.string.action_download)) }
+                ) { Text(stringResource(Res.string.action_download)) }
             },
             dismissButton = {
-                TextButton(onClick = { asking = false }) { Text(stringResource(R.string.action_cancel)) }
+                TextButton(onClick = { asking = false }) { Text(stringResource(Res.string.action_cancel)) }
             },
         )
     }
     if (deleting) {
         AlertDialog(
             onDismissRequest = { deleting = false },
-            title = { Text(stringResource(R.string.examples_delete_title)) },
-            text = { Text(stringResource(R.string.examples_delete_message, Formatter.formatShortFileSize(context, store.file.length()))) },
+            title = { Text(stringResource(Res.string.examples_delete_title)) },
+            text = { Text(stringResource(Res.string.examples_delete_message, Formatter.formatShortFileSize(context, store.file.length()))) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -115,7 +127,7 @@ fun ExampleSentencesSection() {
                         settings.setShowExamples(false)
                         store.delete()
                     },
-                ) { Text(stringResource(R.string.action_delete)) }
+                ) { Text(stringResource(Res.string.action_delete)) }
             },
             dismissButton = {
                 TextButton(
@@ -123,7 +135,7 @@ fun ExampleSentencesSection() {
                         deleting = false
                         settings.setShowExamples(false)
                     },
-                ) { Text(stringResource(R.string.examples_keep)) }
+                ) { Text(stringResource(Res.string.examples_keep)) }
             },
         )
     }

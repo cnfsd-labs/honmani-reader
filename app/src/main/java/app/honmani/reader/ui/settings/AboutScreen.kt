@@ -4,9 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -28,31 +26,95 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import app.honmani.reader.R
 import app.honmani.reader.data.dictionary.DictionaryCatalog
 import app.honmani.reader.data.fonts.FontCatalog
+import app.honmani.reader.sharedui.platform.rememberMessages
+import app.honmani.reader.sharedui.platform.textOf
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.about_android_libraries
+import app.honmani.reader.sharedui.resources.about_android_libraries_details
+import app.honmani.reader.sharedui.resources.about_aozora
+import app.honmani.reader.sharedui.resources.about_aozora_details
+import app.honmani.reader.sharedui.resources.about_aozora_difficulty
+import app.honmani.reader.sharedui.resources.about_aozora_difficulty_details
+import app.honmani.reader.sharedui.resources.about_built_with
+import app.honmani.reader.sharedui.resources.about_cc_by_4_0
+import app.honmani.reader.sharedui.resources.about_comic_text_detector
+import app.honmani.reader.sharedui.resources.about_comic_text_detector_details
+import app.honmani.reader.sharedui.resources.about_copyright
+import app.honmani.reader.sharedui.resources.about_downloads
+import app.honmani.reader.sharedui.resources.about_downloads_details
+import app.honmani.reader.sharedui.resources.about_examples
+import app.honmani.reader.sharedui.resources.about_examples_details
+import app.honmani.reader.sharedui.resources.about_fonts
+import app.honmani.reader.sharedui.resources.about_fonts_details
+import app.honmani.reader.sharedui.resources.about_free_software
+import app.honmani.reader.sharedui.resources.about_fsrs
+import app.honmani.reader.sharedui.resources.about_fsrs_details
+import app.honmani.reader.sharedui.resources.about_jna
+import app.honmani.reader.sharedui.resources.about_jna_details
+import app.honmani.reader.sharedui.resources.about_licence
+import app.honmani.reader.sharedui.resources.about_licence_details
+import app.honmani.reader.sharedui.resources.about_licence_missing
+import app.honmani.reader.sharedui.resources.about_manga_ocr
+import app.honmani.reader.sharedui.resources.about_manga_ocr_details
+import app.honmani.reader.sharedui.resources.about_mihon_schema
+import app.honmani.reader.sharedui.resources.about_mihon_schema_details
+import app.honmani.reader.sharedui.resources.about_mit
+import app.honmani.reader.sharedui.resources.about_ndlocr
+import app.honmani.reader.sharedui.resources.about_ndlocr_details
+import app.honmani.reader.sharedui.resources.about_no_browser
+import app.honmani.reader.sharedui.resources.about_onnxruntime
+import app.honmani.reader.sharedui.resources.about_onnxruntime_details
+import app.honmani.reader.sharedui.resources.about_open_link
+import app.honmani.reader.sharedui.resources.about_pdfbox
+import app.honmani.reader.sharedui.resources.about_pdfbox_details
+import app.honmani.reader.sharedui.resources.about_privacy_policy
+import app.honmani.reader.sharedui.resources.about_privacy_policy_details
+import app.honmani.reader.sharedui.resources.about_protobuf
+import app.honmani.reader.sharedui.resources.about_protobuf_details
+import app.honmani.reader.sharedui.resources.about_radicals
+import app.honmani.reader.sharedui.resources.about_radicals_details
+import app.honmani.reader.sharedui.resources.about_read_licence
+import app.honmani.reader.sharedui.resources.about_sample_book
+import app.honmani.reader.sharedui.resources.about_sample_book_details
+import app.honmani.reader.sharedui.resources.about_sounds
+import app.honmani.reader.sharedui.resources.about_sounds_details
+import app.honmani.reader.sharedui.resources.about_source
+import app.honmani.reader.sharedui.resources.about_title
+import app.honmani.reader.sharedui.resources.about_ttu
+import app.honmani.reader.sharedui.resources.about_ttu_details
+import app.honmani.reader.sharedui.resources.about_ttu_libraries
+import app.honmani.reader.sharedui.resources.about_ttu_libraries_details
+import app.honmani.reader.sharedui.resources.about_unihan
+import app.honmani.reader.sharedui.resources.about_unihan_details
+import app.honmani.reader.sharedui.resources.about_webview2
+import app.honmani.reader.sharedui.resources.about_webview2_lib
+import app.honmani.reader.sharedui.resources.about_webview2_lib_details
+import app.honmani.reader.sharedui.resources.settings_version
 import app.honmani.reader.ui.HonmaniTopAppBar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 
 /** A licence text in the app's assets. */
-enum class LicenceText(@StringRes val title: Int, val asset: String, /** Where to read it if the asset is missing. */ val url: String) {
-    GPL(R.string.about_licence, "licenses/gpl-3.0.txt", "https://www.gnu.org/licenses/gpl-3.0.html"),
-    TTU(R.string.about_ttu, "licenses/ttu.txt", "https://github.com/ttu-ttu/ebook-reader/blob/main/LICENSE"),
+enum class LicenceText(val title: StringResource, val asset: String, /** Where to read it if the asset is missing. */ val url: String) {
+    GPL(Res.string.about_licence, "licenses/gpl-3.0.txt", "https://www.gnu.org/licenses/gpl-3.0.html"),
+    TTU(Res.string.about_ttu, "licenses/ttu.txt", "https://github.com/ttu-ttu/ebook-reader/blob/main/LICENSE"),
 
     /** Written by the build from ttu's bundle (see `BuildTtuTask`). */
-    TTU_LIBRARIES(R.string.about_ttu_libraries, "licenses/ttu-libraries.txt", "https://github.com/ttu-ttu/ebook-reader"),
-    APACHE(R.string.about_android_libraries, "licenses/apache-2.0.txt", "https://www.apache.org/licenses/LICENSE-2.0"),
-    PROTOBUF(R.string.about_protobuf, "licenses/protobuf.txt", "https://github.com/protocolbuffers/protobuf/blob/main/LICENSE"),
-    UNICODE(R.string.about_unihan, "licenses/unicode.txt", "https://www.unicode.org/license.txt"),
-    CC_BY_4_0(R.string.about_cc_by_4_0, "licenses/cc-by-4.0.txt", "https://creativecommons.org/licenses/by/4.0/"),
-    MIT(R.string.about_mit, "licenses/mit.txt", "https://opensource.org/licenses/MIT"),
-    WEBVIEW2(R.string.about_webview2, "licenses/webview2.txt", "https://learn.microsoft.com/en-us/microsoft-edge/webview2/"),
+    TTU_LIBRARIES(Res.string.about_ttu_libraries, "licenses/ttu-libraries.txt", "https://github.com/ttu-ttu/ebook-reader"),
+    APACHE(Res.string.about_android_libraries, "licenses/apache-2.0.txt", "https://www.apache.org/licenses/LICENSE-2.0"),
+    PROTOBUF(Res.string.about_protobuf, "licenses/protobuf.txt", "https://github.com/protocolbuffers/protobuf/blob/main/LICENSE"),
+    UNICODE(Res.string.about_unihan, "licenses/unicode.txt", "https://www.unicode.org/license.txt"),
+    CC_BY_4_0(Res.string.about_cc_by_4_0, "licenses/cc-by-4.0.txt", "https://creativecommons.org/licenses/by/4.0/"),
+    MIT(Res.string.about_mit, "licenses/mit.txt", "https://opensource.org/licenses/MIT"),
+    WEBVIEW2(Res.string.about_webview2, "licenses/webview2.txt", "https://learn.microsoft.com/en-us/microsoft-edge/webview2/"),
     ;
 
     companion object {
@@ -82,113 +144,114 @@ fun AboutScreen(version: String, onBack: () -> Unit) {
     }
     BackHandler(onBack = onBack)
     val context = LocalContext.current
-    Scaffold(topBar = { HonmaniTopAppBar(title = stringResource(R.string.about_title), onBack = onBack) }) { padding ->
+    val messages = rememberMessages()
+    Scaffold(topBar = { HonmaniTopAppBar(title = stringResource(Res.string.about_title), onBack = onBack) }) { padding ->
         LazyColumn(modifier = Modifier.fillMaxSize().padding(padding)) {
             item {
                 Text(
-                    text = stringResource(R.string.settings_version, version) + "\n" + stringResource(R.string.about_copyright),
+                    text = stringResource(Res.string.settings_version, version) + "\n" + stringResource(Res.string.about_copyright),
                     style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 )
                 Text(
-                    text = stringResource(R.string.about_free_software),
+                    text = stringResource(Res.string.about_free_software),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 )
             }
             item {
-                Entry(R.string.about_licence, stringResource(R.string.about_licence_details), R.string.about_read_licence) { open = LicenceText.GPL }
+                Entry(Res.string.about_licence, stringResource(Res.string.about_licence_details), Res.string.about_read_licence) { open = LicenceText.GPL }
             }
             item {
-                Entry(R.string.about_source, SOURCE_URL.removePrefix("https://")) { openUrl(context, SOURCE_URL) }
+                Entry(Res.string.about_source, SOURCE_URL.removePrefix("https://")) { openUrl(context, SOURCE_URL) }
             }
             item {
-                Entry(R.string.about_privacy_policy, stringResource(R.string.about_privacy_policy_details)) {
+                Entry(Res.string.about_privacy_policy, stringResource(Res.string.about_privacy_policy_details)) {
                     openUrl(context, PRIVACY_POLICY_URL)
                 }
             }
-            item { Heading(R.string.about_built_with) }
-            item { Entry(R.string.about_ttu, stringResource(R.string.about_ttu_details), R.string.about_read_licence) { open = LicenceText.TTU } }
+            item { Heading(Res.string.about_built_with) }
+            item { Entry(Res.string.about_ttu, stringResource(Res.string.about_ttu_details), Res.string.about_read_licence) { open = LicenceText.TTU } }
             item {
-                Entry(R.string.about_ttu_libraries, stringResource(R.string.about_ttu_libraries_details), R.string.about_read_licence) {
+                Entry(Res.string.about_ttu_libraries, stringResource(Res.string.about_ttu_libraries_details), Res.string.about_read_licence) {
                     open = LicenceText.TTU_LIBRARIES
                 }
             }
             item {
-                Entry(R.string.about_android_libraries, stringResource(R.string.about_android_libraries_details), R.string.about_read_licence) {
+                Entry(Res.string.about_android_libraries, stringResource(Res.string.about_android_libraries_details), Res.string.about_read_licence) {
                     open = LicenceText.APACHE
                 }
             }
             item {
-                Entry(R.string.about_protobuf, stringResource(R.string.about_protobuf_details), R.string.about_read_licence) {
+                Entry(Res.string.about_protobuf, stringResource(Res.string.about_protobuf_details), Res.string.about_read_licence) {
                     open = LicenceText.PROTOBUF
                 }
             }
             item {
-                Entry(R.string.about_unihan, stringResource(R.string.about_unihan_details), R.string.about_read_licence) {
+                Entry(Res.string.about_unihan, stringResource(Res.string.about_unihan_details), Res.string.about_read_licence) {
                     open = LicenceText.UNICODE
                 }
             }
             item {
-                Entry(R.string.about_radicals, stringResource(R.string.about_radicals_details)) {
+                Entry(Res.string.about_radicals, stringResource(Res.string.about_radicals_details)) {
                     openUrl(context, EDRDG_LICENCE_URL)
                 }
             }
             item {
-                Entry(R.string.about_fsrs, stringResource(R.string.about_fsrs_details)) {
+                Entry(Res.string.about_fsrs, stringResource(Res.string.about_fsrs_details)) {
                     openUrl(context, FSRS_URL)
                 }
             }
             item {
-                Entry(R.string.about_examples, stringResource(R.string.about_examples_details)) {
+                Entry(Res.string.about_examples, stringResource(Res.string.about_examples_details)) {
                     openUrl(context, TATOEBA_LICENCE_URL)
                 }
             }
             item {
-                Entry(R.string.about_onnxruntime, stringResource(R.string.about_onnxruntime_details), R.string.about_read_licence) {
+                Entry(Res.string.about_onnxruntime, stringResource(Res.string.about_onnxruntime_details), Res.string.about_read_licence) {
                     open = LicenceText.MIT
                 }
             }
             item {
-                Entry(R.string.about_ndlocr, stringResource(R.string.about_ndlocr_details), R.string.about_read_licence) {
+                Entry(Res.string.about_ndlocr, stringResource(Res.string.about_ndlocr_details), Res.string.about_read_licence) {
                     open = LicenceText.CC_BY_4_0
                 }
             }
             item {
-                Entry(R.string.about_comic_text_detector, stringResource(R.string.about_comic_text_detector_details), R.string.about_read_licence) {
+                Entry(Res.string.about_comic_text_detector, stringResource(Res.string.about_comic_text_detector_details), Res.string.about_read_licence) {
                     open = LicenceText.GPL
                 }
             }
             item {
-                Entry(R.string.about_manga_ocr, stringResource(R.string.about_manga_ocr_details), R.string.about_read_licence) {
+                Entry(Res.string.about_manga_ocr, stringResource(Res.string.about_manga_ocr_details), Res.string.about_read_licence) {
                     open = LicenceText.APACHE
                 }
             }
             item {
-                Entry(R.string.about_pdfbox, stringResource(R.string.about_pdfbox_details), R.string.about_read_licence) {
+                Entry(Res.string.about_pdfbox, stringResource(Res.string.about_pdfbox_details), Res.string.about_read_licence) {
                     open = LicenceText.APACHE
                 }
             }
             item {
-                Entry(R.string.about_webview2_lib, stringResource(R.string.about_webview2_lib_details), R.string.about_read_licence) {
+                Entry(Res.string.about_webview2_lib, stringResource(Res.string.about_webview2_lib_details), Res.string.about_read_licence) {
                     open = LicenceText.WEBVIEW2
                 }
             }
             item {
-                Entry(R.string.about_jna, stringResource(R.string.about_jna_details), R.string.about_read_licence) {
+                Entry(Res.string.about_jna, stringResource(Res.string.about_jna_details), Res.string.about_read_licence) {
                     open = LicenceText.APACHE
                 }
             }
             item {
-                Entry(R.string.about_mihon_schema, stringResource(R.string.about_mihon_schema_details), R.string.about_read_licence) {
+                Entry(Res.string.about_mihon_schema, stringResource(Res.string.about_mihon_schema_details), Res.string.about_read_licence) {
                     open = LicenceText.APACHE
                 }
             }
-            item { Heading(R.string.about_downloads) }
+            item { Heading(Res.string.about_downloads) }
             item {
                 Text(
-                    text = stringResource(R.string.about_downloads_details),
+                    text = stringResource(Res.string.about_downloads_details),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
@@ -202,32 +265,32 @@ fun AboutScreen(version: String, onBack: () -> Unit) {
             }
             item {
                 ListItem(
-                    headlineContent = { Text(stringResource(R.string.about_fonts)) },
+                    headlineContent = { Text(stringResource(Res.string.about_fonts)) },
                     supportingContent = {
-                        Text(stringResource(R.string.about_fonts_details, FontCatalog.fonts.joinToString(", ") { it.name }))
+                        Text(stringResource(Res.string.about_fonts_details, FontCatalog.fonts.joinToString(", ") { it.name }))
                     },
                 )
             }
             item {
                 ListItem(
-                    headlineContent = { Text(stringResource(R.string.about_sounds)) },
-                    supportingContent = { Text(stringResource(R.string.about_sounds_details)) },
+                    headlineContent = { Text(stringResource(Res.string.about_sounds)) },
+                    supportingContent = { Text(stringResource(Res.string.about_sounds_details)) },
                 )
             }
             item {
-                Entry(R.string.about_aozora, stringResource(R.string.about_aozora_details)) {
+                Entry(Res.string.about_aozora, stringResource(Res.string.about_aozora_details)) {
                     openUrl(context, AOZORA_LICENCE_URL)
                 }
             }
             item {
-                Entry(R.string.about_aozora_difficulty, stringResource(R.string.about_aozora_difficulty_details)) {
+                Entry(Res.string.about_aozora_difficulty, stringResource(Res.string.about_aozora_difficulty_details)) {
                     openUrl(context, CC_BY_SA_LICENCE_URL)
                 }
             }
             item {
                 ListItem(
-                    headlineContent = { Text(stringResource(R.string.about_sample_book)) },
-                    supportingContent = { Text(stringResource(R.string.about_sample_book_details)) },
+                    headlineContent = { Text(stringResource(Res.string.about_sample_book)) },
+                    supportingContent = { Text(stringResource(Res.string.about_sample_book_details)) },
                 )
             }
         }
@@ -235,7 +298,7 @@ fun AboutScreen(version: String, onBack: () -> Unit) {
 }
 
 @Composable
-private fun Heading(@StringRes title: Int) {
+private fun Heading(title: StringResource) {
     Text(
         text = stringResource(title),
         style = MaterialTheme.typography.titleSmall,
@@ -246,9 +309,9 @@ private fun Heading(@StringRes title: Int) {
 
 @Composable
 private fun Entry(
-    @StringRes title: Int,
+    title: StringResource,
     details: String,
-    @StringRes onClickLabel: Int = R.string.about_open_link,
+    onClickLabel: StringResource = Res.string.about_open_link,
     onClick: () -> Unit,
 ) {
     ListItem(
@@ -263,7 +326,7 @@ private fun Entry(
 private fun LicenceTextScreen(text: LicenceText, onBack: () -> Unit) {
     BackHandler(onBack = onBack)
     val context = LocalContext.current
-    val missing = stringResource(R.string.about_licence_missing, text.url)
+    val missing = stringResource(Res.string.about_licence_missing, text.url)
     val paragraphs by produceState<List<String>?>(null, text) {
         value = withContext(Dispatchers.IO) {
             runCatching { context.assets.open(text.asset).use { it.readBytes().toString(Charsets.UTF_8) } }
@@ -298,7 +361,7 @@ private fun openUrl(context: Context, url: String) {
     try {
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     } catch (_: ActivityNotFoundException) {
-        Toast.makeText(context, context.getString(R.string.about_no_browser, url), Toast.LENGTH_LONG).show()
+        (context.applicationContext as app.honmani.reader.HonmaniApplication).container.showMessage(textOf(Res.string.about_no_browser, url))
     }
 }
 

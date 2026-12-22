@@ -31,20 +31,21 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.honmani.reader.AppContainer
-import app.honmani.reader.R
 import app.honmani.reader.data.library.BookEntity
 import app.honmani.reader.data.review.ReviewScope
 import app.honmani.reader.data.review.ReviewWord
 import app.honmani.reader.diagnostics.ReaderDiagnostics
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.action_share_diagnostics
 import app.honmani.reader.ui.HomeNavigationBar
 import app.honmani.reader.ui.HomeNavigationRail
 import app.honmani.reader.ui.HomeTab
 import app.honmani.reader.ui.library.AddBookStart
 import app.honmani.reader.ui.library.LibraryScreen
 import app.honmani.reader.ui.library.LibraryViewModel
+import app.honmani.reader.ui.library.readNext
 import app.honmani.reader.ui.progress.ProgressTab
 import app.honmani.reader.ui.review.ReadNext
 import app.honmani.reader.ui.review.ReviewScopeChoice
@@ -52,6 +53,7 @@ import app.honmani.reader.ui.settings.SettingsScreen
 import app.honmani.reader.ui.theme.LocalMotionEnabled
 import app.honmani.reader.ui.theme.motionTween
 import app.honmani.reader.ui.words.WordsScreen
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The Library, Words, Progress and Settings tabs, shown over ttu's book list while no book is open.
@@ -77,7 +79,7 @@ internal fun HomeTabs(
     var focusSearch by focusSearchState
     var addBookOnStart by addBookOnStartState
     val context = LocalContext.current
-    val shareTitle = stringResource(R.string.action_share_diagnostics)
+    val shareTitle = stringResource(Res.string.action_share_diagnostics)
     val reviewDue = dueToday.size
     val libraryState by library.uiState.collectAsStateWithLifecycle()
     // Opaque, and on top: the tabs take all touches while ttu's list stays loaded below.
@@ -171,7 +173,7 @@ internal fun HomeTabs(
                         dueIds = dueToday.mapTo(HashSet()) { it.id },
                         onStartReview = { overlays.reviewShown = true },
                         onShowStats = { tab = HomeTab.PROGRESS },
-                        readNext = ReadNext.of(libraryState),
+                        readNext = libraryState.readNext(),
                         onReadNext = { next ->
                             when (next) {
                                 is ReadNext.Continue -> library.open(next.bookId)

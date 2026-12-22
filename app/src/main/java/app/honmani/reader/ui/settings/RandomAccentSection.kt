@@ -12,12 +12,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.honmani.reader.HonmaniApplication
-import app.honmani.reader.R
 import app.honmani.reader.data.settings.AccentRandom
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.settings_accent_random_daily
+import app.honmani.reader.sharedui.resources.settings_accent_random_launch
+import app.honmani.reader.sharedui.resources.settings_accent_random_off
+import org.jetbrains.compose.resources.stringResource
 
 /** Settings → Appearance: Off / Every day / Every launch for a random accent colour. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -37,9 +40,9 @@ fun RandomAccentSection() {
                         Text(
                             stringResource(
                                 when (choice) {
-                                    AccentRandom.OFF -> R.string.settings_accent_random_off
-                                    AccentRandom.DAILY -> R.string.settings_accent_random_daily
-                                    AccentRandom.LAUNCH -> R.string.settings_accent_random_launch
+                                    AccentRandom.OFF -> Res.string.settings_accent_random_off
+                                    AccentRandom.DAILY -> Res.string.settings_accent_random_daily
+                                    AccentRandom.LAUNCH -> Res.string.settings_accent_random_launch
                                 },
                             ),
                         )

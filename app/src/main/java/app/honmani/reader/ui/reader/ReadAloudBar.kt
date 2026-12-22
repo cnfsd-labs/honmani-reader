@@ -33,9 +33,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -56,16 +56,32 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import app.honmani.reader.R
 import app.honmani.reader.data.settings.ReadAloudSettings
 import app.honmani.reader.readaloud.AudiobookStore
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.audiobook_delay_decrease
+import app.honmani.reader.sharedui.resources.audiobook_delay_increase
+import app.honmani.reader.sharedui.resources.audiobook_delay_reset
+import app.honmani.reader.sharedui.resources.audiobook_delay_title
+import app.honmani.reader.sharedui.resources.audiobook_delay_value
+import app.honmani.reader.sharedui.resources.audiobook_delay_zero
+import app.honmani.reader.sharedui.resources.ic_my_location
+import app.honmani.reader.sharedui.resources.ic_pause
+import app.honmani.reader.sharedui.resources.ic_skip_next
+import app.honmani.reader.sharedui.resources.ic_skip_previous
+import app.honmani.reader.sharedui.resources.read_aloud_close
+import app.honmani.reader.sharedui.resources.read_aloud_follow
+import app.honmani.reader.sharedui.resources.read_aloud_next
+import app.honmani.reader.sharedui.resources.read_aloud_pause
+import app.honmani.reader.sharedui.resources.read_aloud_play
+import app.honmani.reader.sharedui.resources.read_aloud_previous
+import app.honmani.reader.sharedui.resources.read_aloud_speed
+import app.honmani.reader.sharedui.resources.read_aloud_speed_label
 import app.honmani.reader.ui.theme.Haptic
 import app.honmani.reader.ui.theme.LocalMotionEnabled
 import app.honmani.reader.ui.theme.motionEffects
@@ -75,6 +91,8 @@ import java.text.DecimalFormat
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToLong
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The control bar over the bottom of the reader while the book is followed aloud: close, the
@@ -103,9 +121,9 @@ fun ReadAloudBar(
     message: String? = null,
     messageAction: String? = null,
     onMessageAction: () -> Unit = {},
-    previousDescription: String = stringResource(R.string.read_aloud_previous),
-    nextDescription: String = stringResource(R.string.read_aloud_next),
-    closeDescription: String = stringResource(R.string.read_aloud_close),
+    previousDescription: String = stringResource(Res.string.read_aloud_previous),
+    nextDescription: String = stringResource(Res.string.read_aloud_next),
+    closeDescription: String = stringResource(Res.string.read_aloud_close),
 ) {
     var speedOpen by remember { mutableStateOf(false) }
     // Back closes the speed card first, before it ends reading (the caller's handler, registered earlier).
@@ -151,8 +169,8 @@ fun ReadAloudBar(
                             .fillMaxWidth()
                             .padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
                     ) {
-                        val draftLabel = stringResource(R.string.read_aloud_speed_label, RATE_FORMAT.format(draftRate))
-                        val sliderDesc = stringResource(R.string.read_aloud_speed, draftLabel)
+                        val draftLabel = stringResource(Res.string.read_aloud_speed_label, RATE_FORMAT.format(draftRate))
+                        val sliderDesc = stringResource(Res.string.read_aloud_speed, draftLabel)
                         Text(
                             text = draftLabel,
                             style = MaterialTheme.typography.titleSmall,
@@ -185,16 +203,16 @@ fun ReadAloudBar(
                             contentPadding = PaddingValues(horizontal = 8.dp),
                             modifier = Modifier.heightIn(min = 48.dp),
                         ) {
-                            Text(stringResource(R.string.read_aloud_speed_label, RATE_FORMAT.format(1f)))
+                            Text(stringResource(Res.string.read_aloud_speed_label, RATE_FORMAT.format(1f)))
                         }
                     }
                     if (onOffsetChange != null) {
                         HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
                         val formattedOffset = formatOffsetSeconds(draftOffsetMs)
-                        val delayDesc = stringResource(R.string.audiobook_delay_value, formattedOffset)
-                        val decreaseDesc = stringResource(R.string.audiobook_delay_decrease)
-                        val increaseDesc = stringResource(R.string.audiobook_delay_increase)
-                        val resetDesc = stringResource(R.string.audiobook_delay_reset)
+                        val delayDesc = stringResource(Res.string.audiobook_delay_value, formattedOffset)
+                        val decreaseDesc = stringResource(Res.string.audiobook_delay_decrease)
+                        val increaseDesc = stringResource(Res.string.audiobook_delay_increase)
+                        val resetDesc = stringResource(Res.string.audiobook_delay_reset)
                         val applyOffset = { nextMs: Long ->
                             val snapped = AudiobookStore.snapOffsetMs(nextMs)
                             offsetSlider.value = offsetSeconds(snapped)
@@ -212,7 +230,7 @@ fun ReadAloudBar(
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Text(
-                                    text = stringResource(R.string.audiobook_delay_title),
+                                    text = stringResource(Res.string.audiobook_delay_title),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -232,7 +250,7 @@ fun ReadAloudBar(
                                         .heightIn(min = 48.dp)
                                         .semantics { contentDescription = resetDesc },
                                 ) {
-                                    Text(stringResource(R.string.audiobook_delay_zero))
+                                    Text(stringResource(Res.string.audiobook_delay_zero))
                                 }
                             }
                             Row(
@@ -322,7 +340,7 @@ fun ReadAloudBar(
                     }
                     Cell {
                         IconButton(onClick = onPrevious, enabled = controlsEnabled) {
-                            Icon(painterResource(R.drawable.ic_skip_previous), contentDescription = previousDescription)
+                            Icon(painterResource(Res.drawable.ic_skip_previous), contentDescription = previousDescription)
                         }
                     }
                     Cell {
@@ -333,14 +351,14 @@ fun ReadAloudBar(
                         ) {
                             if (playing) {
                                 Icon(
-                                    painterResource(R.drawable.ic_pause),
-                                    contentDescription = stringResource(R.string.read_aloud_pause),
+                                    painterResource(Res.drawable.ic_pause),
+                                    contentDescription = stringResource(Res.string.read_aloud_pause),
                                     modifier = Modifier.size(28.dp),
                                 )
                             } else {
                                 Icon(
                                     Icons.Filled.PlayArrow,
-                                    contentDescription = stringResource(R.string.read_aloud_play),
+                                    contentDescription = stringResource(Res.string.read_aloud_play),
                                     modifier = Modifier.size(28.dp),
                                 )
                             }
@@ -348,17 +366,17 @@ fun ReadAloudBar(
                     }
                     Cell {
                         IconButton(onClick = onNext, enabled = controlsEnabled) {
-                            Icon(painterResource(R.drawable.ic_skip_next), contentDescription = nextDescription)
+                            Icon(painterResource(Res.drawable.ic_skip_next), contentDescription = nextDescription)
                         }
                     }
                     Cell {
-                        val shown = stringResource(R.string.read_aloud_speed_label, RATE_FORMAT.format(draftRate))
+                        val shown = stringResource(Res.string.read_aloud_speed_label, RATE_FORMAT.format(draftRate))
                         val hasOffset = onOffsetChange != null && draftOffsetMs != 0L
                         val offsetLabel = if (hasOffset) formatOffsetSeconds(draftOffsetMs) else null
                         val described = if (offsetLabel != null) {
-                            stringResource(R.string.read_aloud_speed, shown) + ", " + stringResource(R.string.audiobook_delay_value, offsetLabel)
+                            stringResource(Res.string.read_aloud_speed, shown) + ", " + stringResource(Res.string.audiobook_delay_value, offsetLabel)
                         } else {
-                            stringResource(R.string.read_aloud_speed, shown)
+                            stringResource(Res.string.read_aloud_speed, shown)
                         }
                         val density = LocalDensity.current
                         // A speed label that grows with the font would not fit its cell on a narrow screen.
@@ -408,9 +426,9 @@ private fun RowScope.Cell(content: @Composable () -> Unit) {
 /** Shown over the bar while the reader has taken control of the page: brings the view back to what is read. */
 @Composable
 fun FollowButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val label = stringResource(R.string.read_aloud_follow)
+    val label = stringResource(Res.string.read_aloud_follow)
     FilledTonalButton(onClick = onClick, modifier = modifier.semantics { contentDescription = label }) {
-        Icon(painterResource(R.drawable.ic_my_location), contentDescription = null, modifier = Modifier.size(18.dp))
+        Icon(painterResource(Res.drawable.ic_my_location), contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
         Text(label)
     }

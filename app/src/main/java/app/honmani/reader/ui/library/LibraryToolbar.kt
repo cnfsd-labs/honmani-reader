@@ -1,12 +1,5 @@
 package app.honmani.reader.ui.library
 
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -35,6 +28,8 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -70,17 +65,51 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.honmani.reader.R
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.action_add_book
+import app.honmani.reader.sharedui.resources.action_clear_selection
+import app.honmani.reader.sharedui.resources.action_close_hidden
+import app.honmani.reader.sharedui.resources.action_close_search
+import app.honmani.reader.sharedui.resources.action_hide_book
+import app.honmani.reader.sharedui.resources.action_mark_finished
+import app.honmani.reader.sharedui.resources.action_remove
+import app.honmani.reader.sharedui.resources.action_search
+import app.honmani.reader.sharedui.resources.action_sort
+import app.honmani.reader.sharedui.resources.action_unhide_book
+import app.honmani.reader.sharedui.resources.book_folder_add
+import app.honmani.reader.sharedui.resources.ic_folder
+import app.honmani.reader.sharedui.resources.ic_hidden
+import app.honmani.reader.sharedui.resources.ic_sort
+import app.honmani.reader.sharedui.resources.ic_visible
+import app.honmani.reader.sharedui.resources.library_folders
+import app.honmani.reader.sharedui.resources.library_hidden_books
+import app.honmani.reader.sharedui.resources.library_hidden_shelf
+import app.honmani.reader.sharedui.resources.library_search_hint
+import app.honmani.reader.sharedui.resources.library_select_all
+import app.honmani.reader.sharedui.resources.library_selected
+import app.honmani.reader.sharedui.resources.library_selection_details
+import app.honmani.reader.sharedui.resources.sort_best_fit
+import app.honmani.reader.sharedui.resources.sort_best_fit_detail
+import app.honmani.reader.sharedui.resources.sort_easiest
+import app.honmani.reader.sharedui.resources.sort_hardest
+import app.honmani.reader.sharedui.resources.sort_recent
+import app.honmani.reader.sharedui.resources.sort_title
 import app.honmani.reader.ui.theme.ja
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /** A folder id no folder has: the folder picker then checks none of its choices. */
 internal const val MIXED_FOLDERS = -1L
@@ -113,12 +142,12 @@ internal fun SelectionBar(
             .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape)
             .padding(horizontal = 4.dp),
     ) {
-        ActionTooltip(stringResource(R.string.action_clear_selection)) {
+        ActionTooltip(stringResource(Res.string.action_clear_selection)) {
             IconButton(onClick = onClear) {
-                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.action_clear_selection))
+                Icon(Icons.Filled.Close, contentDescription = stringResource(Res.string.action_clear_selection))
             }
         }
-        val label = pluralStringResource(R.plurals.library_selected, count, count)
+        val label = pluralStringResource(Res.plurals.library_selected, count, count)
         var compact by remember(label) { mutableStateOf(false) }
         Text(
             text = if (compact) count.toString() else label,
@@ -133,7 +162,7 @@ internal fun SelectionBar(
                 .clip(CircleShape)
                 .clickable(
                     enabled = !allSelected,
-                    onClickLabel = stringResource(R.string.library_select_all),
+                    onClickLabel = stringResource(Res.string.library_select_all),
                     role = Role.Button,
                     onClick = onSelectAll,
                 )
@@ -143,35 +172,35 @@ internal fun SelectionBar(
                     liveRegion = LiveRegionMode.Polite
                 },
         )
-        ActionTooltip(stringResource(R.string.library_selection_details)) {
+        ActionTooltip(stringResource(Res.string.library_selection_details)) {
             IconButton(onClick = { onDetails?.invoke() }, enabled = onDetails != null) {
-                Icon(Icons.Filled.Info, contentDescription = stringResource(R.string.library_selection_details))
+                Icon(Icons.Filled.Info, contentDescription = stringResource(Res.string.library_selection_details))
             }
         }
-        ActionTooltip(stringResource(R.string.book_folder_add)) {
+        ActionTooltip(stringResource(Res.string.book_folder_add)) {
             IconButton(onClick = onFolder) {
-                Icon(painterResource(R.drawable.ic_folder), contentDescription = stringResource(R.string.book_folder_add))
+                Icon(painterResource(Res.drawable.ic_folder), contentDescription = stringResource(Res.string.book_folder_add))
             }
         }
-        val hideLabel = stringResource(if (hiddenShelf) R.string.action_unhide_book else R.string.action_hide_book)
+        val hideLabel = stringResource(if (hiddenShelf) Res.string.action_unhide_book else Res.string.action_hide_book)
         ActionTooltip(hideLabel) {
             IconButton(onClick = onSetHidden) {
                 Icon(
-                    painterResource(if (hiddenShelf) R.drawable.ic_visible else R.drawable.ic_hidden),
+                    painterResource(if (hiddenShelf) Res.drawable.ic_visible else Res.drawable.ic_hidden),
                     contentDescription = hideLabel,
                 )
             }
         }
-        ActionTooltip(stringResource(R.string.action_mark_finished)) {
+        ActionTooltip(stringResource(Res.string.action_mark_finished)) {
             IconButton(onClick = onMarkFinished) {
-                Icon(Icons.Filled.CheckCircle, contentDescription = stringResource(R.string.action_mark_finished))
+                Icon(Icons.Filled.CheckCircle, contentDescription = stringResource(Res.string.action_mark_finished))
             }
         }
-        ActionTooltip(stringResource(R.string.action_remove)) {
+        ActionTooltip(stringResource(Res.string.action_remove)) {
             IconButton(onClick = onRemove) {
                 Icon(
                     Icons.Filled.Delete,
-                    contentDescription = stringResource(R.string.action_remove),
+                    contentDescription = stringResource(Res.string.action_remove),
                     tint = MaterialTheme.colorScheme.error,
                 )
             }
@@ -208,11 +237,11 @@ internal fun LibraryToolbar(
                 onValueChange = onSearch,
                 textStyle = LocalTextStyle.current.ja(),
                 singleLine = true,
-                placeholder = { Text(stringResource(R.string.library_search_hint)) },
+                placeholder = { Text(stringResource(Res.string.library_search_hint)) },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 trailingIcon = {
                     IconButton(onClick = onEndSearch) {
-                        Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.action_close_search))
+                        Icon(Icons.Filled.Close, contentDescription = stringResource(Res.string.action_close_search))
                     }
                 },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
@@ -250,10 +279,10 @@ internal fun LibraryToolbar(
                             colors = floatingChipColors(),
                             selected = true,
                             onClick = { onShowHidden(false) },
-                            label = { Text(stringResource(R.string.library_hidden_shelf, uiState.hiddenCount)) },
+                            label = { Text(stringResource(Res.string.library_hidden_shelf, uiState.hiddenCount)) },
                             leadingIcon = {
                                 Icon(
-                                    painter = painterResource(R.drawable.ic_hidden),
+                                    painter = painterResource(Res.drawable.ic_hidden),
                                     contentDescription = null,
                                     modifier = Modifier.size(FilterChipDefaults.IconSize),
                                 )
@@ -261,7 +290,7 @@ internal fun LibraryToolbar(
                             trailingIcon = {
                                 Icon(
                                     Icons.Filled.Close,
-                                    contentDescription = stringResource(R.string.action_close_hidden),
+                                    contentDescription = stringResource(Res.string.action_close_hidden),
                                     modifier = Modifier.size(FilterChipDefaults.IconSize),
                                 )
                             },
@@ -275,7 +304,7 @@ internal fun LibraryToolbar(
                     if (uiState.folders.isNotEmpty() && !uiState.showHidden) {
                         // Tinted while a folder is chosen, open row or not.
                         val active = uiState.folderId != null
-                        ActionTooltip(stringResource(R.string.library_folders)) {
+                        ActionTooltip(stringResource(Res.string.library_folders)) {
                             FilledTonalIconButton(
                                 onClick = onToggleFolders,
                                 colors = if (active) {
@@ -287,19 +316,19 @@ internal fun LibraryToolbar(
                                     IconButtonDefaults.filledTonalIconButtonColors()
                                 },
                             ) {
-                                Icon(painterResource(R.drawable.ic_folder), contentDescription = stringResource(R.string.library_folders))
+                                Icon(painterResource(Res.drawable.ic_folder), contentDescription = stringResource(Res.string.library_folders))
                             }
                         }
                     }
                     SortButton(uiState.sort, uiState.skill, onSort)
-                    ActionTooltip(stringResource(R.string.action_search)) {
+                    ActionTooltip(stringResource(Res.string.action_search)) {
                         FilledTonalIconButton(onClick = onStartSearch) {
-                            Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.action_search))
+                            Icon(Icons.Filled.Search, contentDescription = stringResource(Res.string.action_search))
                         }
                     }
-                    ActionTooltip(stringResource(R.string.action_add_book)) {
+                    ActionTooltip(stringResource(Res.string.action_add_book)) {
                         FilledTonalIconButton(onClick = onAdd) {
-                            Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.action_add_book))
+                            Icon(Icons.Filled.Add, contentDescription = stringResource(Res.string.action_add_book))
                         }
                     }
                 }
@@ -316,7 +345,7 @@ private fun SortButton(sort: LibrarySort, skill: Int?, onSort: (LibrarySort) -> 
         // Tinted while another order than the default is chosen, as the folder button is: an order is never invisible.
         val changed = sort != LibrarySort.RECENT
         val orderName = stringResource(sortLabel(sort))
-        ActionTooltip(stringResource(R.string.action_sort)) {
+        ActionTooltip(stringResource(Res.string.action_sort)) {
             FilledTonalIconButton(
                 onClick = { open = true },
                 colors = if (changed) {
@@ -331,7 +360,7 @@ private fun SortButton(sort: LibrarySort, skill: Int?, onSort: (LibrarySort) -> 
                     .size(48.dp)
                     .semantics { if (changed) stateDescription = orderName },
             ) {
-                Icon(painter = painterResource(R.drawable.ic_sort), contentDescription = stringResource(R.string.action_sort))
+                Icon(painter = painterResource(Res.drawable.ic_sort), contentDescription = stringResource(Res.string.action_sort))
             }
         }
         DropdownMenu(
@@ -341,7 +370,7 @@ private fun SortButton(sort: LibrarySort, skill: Int?, onSort: (LibrarySort) -> 
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
             Text(
-                text = stringResource(R.string.action_sort),
+                text = stringResource(Res.string.action_sort),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 8.dp),
@@ -358,7 +387,7 @@ private fun SortButton(sort: LibrarySort, skill: Int?, onSort: (LibrarySort) -> 
                             )
                             if (entry == LibrarySort.BEST_FIT && skill != null) {
                                 Text(
-                                    text = stringResource(R.string.sort_best_fit_detail, skill),
+                                    text = stringResource(Res.string.sort_best_fit_detail, skill),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -389,12 +418,12 @@ private fun SortButton(sort: LibrarySort, skill: Int?, onSort: (LibrarySort) -> 
 }
 
 /** The name of an order, in the sort menu and as the sort button's state. */
-internal fun sortLabel(sort: LibrarySort): Int = when (sort) {
-    LibrarySort.RECENT -> R.string.sort_recent
-    LibrarySort.BEST_FIT -> R.string.sort_best_fit
-    LibrarySort.EASIEST -> R.string.sort_easiest
-    LibrarySort.HARDEST -> R.string.sort_hardest
-    LibrarySort.TITLE -> R.string.sort_title
+internal fun sortLabel(sort: LibrarySort): StringResource = when (sort) {
+    LibrarySort.RECENT -> Res.string.sort_recent
+    LibrarySort.BEST_FIT -> Res.string.sort_best_fit
+    LibrarySort.EASIEST -> Res.string.sort_easiest
+    LibrarySort.HARDEST -> Res.string.sort_hardest
+    LibrarySort.TITLE -> Res.string.sort_title
 }
 
 /**
@@ -471,12 +500,12 @@ internal fun HiddenBooksLink(count: Int, onShow: () -> Unit) {
     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         TextButton(onClick = onShow) {
             Icon(
-                painter = painterResource(R.drawable.ic_hidden),
+                painter = painterResource(Res.drawable.ic_hidden),
                 contentDescription = null,
                 modifier = Modifier.size(18.dp),
             )
             Text(
-                text = pluralStringResource(R.plurals.library_hidden_books, count, count),
+                text = pluralStringResource(Res.plurals.library_hidden_books, count, count),
                 modifier = Modifier.padding(start = 8.dp),
             )
         }

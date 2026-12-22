@@ -20,23 +20,33 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import app.honmani.reader.R
 import app.honmani.reader.data.settings.CustomCss
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.action_cancel
+import app.honmani.reader.sharedui.resources.reader_settings_custom_css
+import app.honmani.reader.sharedui.resources.reader_settings_custom_css_clear
+import app.honmani.reader.sharedui.resources.reader_settings_custom_css_count
+import app.honmani.reader.sharedui.resources.reader_settings_custom_css_help
+import app.honmani.reader.sharedui.resources.reader_settings_custom_css_off
+import app.honmani.reader.sharedui.resources.reader_settings_custom_css_on
+import app.honmani.reader.sharedui.resources.reader_settings_custom_css_save
+import app.honmani.reader.sharedui.resources.reader_settings_custom_css_too_long
+import app.honmani.reader.sharedui.resources.reader_settings_custom_css_unbalanced
+import org.jetbrains.compose.resources.stringResource
 
 /** A row for the reader's own CSS; a tap opens a multi-line field with Save, Clear and Cancel. */
 @Composable
 fun CustomCssRow(css: String, onChange: (String) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     ListItem(
-        headlineContent = { Text(stringResource(R.string.reader_settings_custom_css)) },
+        headlineContent = { Text(stringResource(Res.string.reader_settings_custom_css)) },
         supportingContent = {
             Text(
                 if (css.isBlank()) {
-                    stringResource(R.string.reader_settings_custom_css_off)
+                    stringResource(Res.string.reader_settings_custom_css_off)
                 } else {
-                    stringResource(R.string.reader_settings_custom_css_on, CustomCss.bytes(css))
+                    stringResource(Res.string.reader_settings_custom_css_on, CustomCss.bytes(css))
                 },
             )
         },
@@ -53,10 +63,10 @@ private fun CustomCssDialog(css: String, onDismiss: () -> Unit, onSave: (String)
     val problem = remember(draft) { CustomCss.problem(draft) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.reader_settings_custom_css)) },
+        title = { Text(stringResource(Res.string.reader_settings_custom_css)) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                Text(stringResource(R.string.reader_settings_custom_css_help), style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(Res.string.reader_settings_custom_css_help), style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(
                     value = draft,
                     onValueChange = { draft = it },
@@ -67,9 +77,9 @@ private fun CustomCssDialog(css: String, onDismiss: () -> Unit, onSave: (String)
                     supportingText = {
                         Text(
                             when (problem) {
-                                CustomCss.Problem.TOO_LONG -> stringResource(R.string.reader_settings_custom_css_too_long, CustomCss.MAX_BYTES / 1024)
-                                CustomCss.Problem.UNBALANCED -> stringResource(R.string.reader_settings_custom_css_unbalanced)
-                                null -> stringResource(R.string.reader_settings_custom_css_count, CustomCss.bytes(draft), CustomCss.MAX_BYTES)
+                                CustomCss.Problem.TOO_LONG -> stringResource(Res.string.reader_settings_custom_css_too_long, CustomCss.MAX_BYTES / 1024)
+                                CustomCss.Problem.UNBALANCED -> stringResource(Res.string.reader_settings_custom_css_unbalanced)
+                                null -> stringResource(Res.string.reader_settings_custom_css_count, CustomCss.bytes(draft), CustomCss.MAX_BYTES)
                             },
                         )
                     },
@@ -78,14 +88,14 @@ private fun CustomCssDialog(css: String, onDismiss: () -> Unit, onSave: (String)
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(draft.trim()) }, enabled = problem == null) { Text(stringResource(R.string.reader_settings_custom_css_save)) }
+            TextButton(onClick = { onSave(draft.trim()) }, enabled = problem == null) { Text(stringResource(Res.string.reader_settings_custom_css_save)) }
         },
         dismissButton = {
             Row {
                 TextButton(onClick = { onSave("") }, enabled = css.isNotEmpty() || draft.isNotEmpty()) {
-                    Text(stringResource(R.string.reader_settings_custom_css_clear))
+                    Text(stringResource(Res.string.reader_settings_custom_css_clear))
                 }
-                TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
+                TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) }
             }
         },
     )

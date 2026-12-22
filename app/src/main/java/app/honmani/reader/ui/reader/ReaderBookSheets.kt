@@ -8,20 +8,27 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.honmani.reader.AppContainer
-import app.honmani.reader.R
 import app.honmani.reader.audio.UiSound
 import app.honmani.reader.data.library.BookText
 import app.honmani.reader.data.library.HighlightEntity
 import app.honmani.reader.data.library.PronunciationEntity
 import app.honmani.reader.data.words.SessionWords
 import app.honmani.reader.readaloud.PronunciationRules
+import app.honmani.reader.sharedui.platform.textOf
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.action_undo
+import app.honmani.reader.sharedui.resources.bookmark_rename_title
+import app.honmani.reader.sharedui.resources.highlight_removed
+import app.honmani.reader.sharedui.resources.highlight_saved
+import app.honmani.reader.sharedui.resources.highlight_share
+import app.honmani.reader.sharedui.resources.jump_back_action
+import app.honmani.reader.sharedui.resources.jump_back_message
 import app.honmani.reader.ui.words.SessionSheet
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The sheets of the open book that the reader menu leads to: a bookmark being named, bookmarks,
@@ -41,13 +48,12 @@ internal fun ReaderBookSheets(
     backToMenu: (() -> Unit) -> (() -> Unit)?,
     openMenu: () -> Unit,
 ) {
-    val resources = LocalResources.current
-    val jumpMessage = { percent: Int -> resources.getString(R.string.jump_back_message, percent) }
-    val backLabel = stringResource(R.string.jump_back_action)
+    val jumpMessage = { percent: Int -> textOf(Res.string.jump_back_message, percent) }
+    val backLabel = stringResource(Res.string.jump_back_action)
     // "Add bookmark" saves at once; its snackbar's Rename names the bookmark here.
     if (!atLibrary) overlays.bookmarkDraft?.let { draft ->
         BookmarkNameDialog(
-            title = stringResource(R.string.bookmark_rename_title),
+            title = stringResource(Res.string.bookmark_rename_title),
             initial = draft.name,
             onSave = { name ->
                 overlays.bookmarkDraft = null
@@ -81,7 +87,7 @@ internal fun ReaderBookSheets(
     }
     if (overlays.highlightsShown && !atLibrary) {
         val context = LocalContext.current
-        val shareTitle = stringResource(R.string.highlight_share)
+        val shareTitle = stringResource(Res.string.highlight_share)
         HighlightsSheet(
             highlights = current.highlights,
             here = overlays.listPlace,
@@ -151,7 +157,7 @@ internal fun ReaderBookSheets(
                 overlays.searchShown = false
                 jumper.jump(
                     searchedBook, hit.characters.toLong(), text.total.toLong(), hit.hint, hit.match, text,
-                    resources.getString(R.string.jump_back_message, hit.percent), backLabel,
+                    textOf(Res.string.jump_back_message, hit.percent), backLabel,
                 )
             },
             onClose = { overlays.searchShown = false; if (overlays.openedFromMenu) openMenu() },
@@ -176,9 +182,9 @@ internal fun rememberHighlightControls(
     selectionLookup: Boolean,
     dismiss: () -> Unit,
 ): (TapLookup) -> HighlightControls? {
-    val savedMessage = stringResource(R.string.highlight_saved)
-    val removedMessage = stringResource(R.string.highlight_removed)
-    val undoLabel = stringResource(R.string.action_undo)
+    val savedMessage = stringResource(Res.string.highlight_saved)
+    val removedMessage = stringResource(Res.string.highlight_removed)
+    val undoLabel = stringResource(Res.string.action_undo)
     fun highlightControls(tap: TapLookup): HighlightControls? {
         val existing = tap.highlightId?.let { id -> current.highlights.firstOrNull { it.id == id } }
         if (existing != null) {

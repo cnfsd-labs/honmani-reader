@@ -2,7 +2,6 @@ package app.honmani.reader.ui.reader
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -10,11 +9,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -41,16 +40,27 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.honmani.reader.R
-import app.honmani.reader.ui.theme.ja
-import app.honmani.reader.ui.PullDownSheet
 import app.honmani.reader.data.library.BOOKMARK_NAME_MAX
 import app.honmani.reader.data.library.BookmarkEntity
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.action_cancel
+import app.honmani.reader.sharedui.resources.action_save
+import app.honmani.reader.sharedui.resources.action_undo
+import app.honmani.reader.sharedui.resources.book_search_position
+import app.honmani.reader.sharedui.resources.bookmark_delete
+import app.honmani.reader.sharedui.resources.bookmark_deleted
+import app.honmani.reader.sharedui.resources.bookmark_go_there
+import app.honmani.reader.sharedui.resources.bookmark_list_empty
+import app.honmani.reader.sharedui.resources.bookmark_name_label
+import app.honmani.reader.sharedui.resources.bookmark_rename
+import app.honmani.reader.sharedui.resources.bookmark_rename_title
+import app.honmani.reader.ui.PullDownSheet
+import app.honmani.reader.ui.theme.ja
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The reader's named bookmarks in this book, in reading order: a tap jumps there, the pencil
@@ -73,18 +83,18 @@ fun BookmarksSheet(
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = BookPlace.lastPassed(bookmarks.map { it.characters }, here) ?: 0)
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    val goThere = stringResource(R.string.bookmark_go_there)
+    val goThere = stringResource(Res.string.bookmark_go_there)
     // By id, so a rename in progress survives the app being stopped in the background.
     var renamingId by rememberSaveable { mutableStateOf<Long?>(null) }
     val renaming = renamingId?.let { id -> bookmarks.find { it.id == id } }
-    val deleted = stringResource(R.string.bookmark_deleted)
-    val undo = stringResource(R.string.action_undo)
+    val deleted = stringResource(Res.string.bookmark_deleted)
+    val undo = stringResource(Res.string.action_undo)
     PullDownSheet(onDismiss = onDismiss, properties = menuReturnSheetProperties(onBack)) {
         MenuReturnBack(onBack)
         Box(modifier = Modifier.navigationBarsPadding()) {
             if (bookmarks.isEmpty()) {
                 Text(
-                    stringResource(R.string.bookmark_list_empty),
+                    stringResource(Res.string.bookmark_list_empty),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 64.dp),
@@ -94,11 +104,11 @@ fun BookmarksSheet(
                     items(bookmarks, key = { it.id }) { bookmark ->
                         ListItem(
                             headlineContent = { Text(bookmark.name, style = LocalTextStyle.current.ja(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                            supportingContent = { Text(stringResource(R.string.book_search_position, bookmark.percent)) },
+                            supportingContent = { Text(stringResource(Res.string.book_search_position, bookmark.percent)) },
                             trailingContent = {
                                 Row {
                                     IconButton(onClick = { renamingId = bookmark.id }) {
-                                        Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.bookmark_rename))
+                                        Icon(Icons.Filled.Edit, contentDescription = stringResource(Res.string.bookmark_rename))
                                     }
                                     IconButton(onClick = {
                                         onDelete(bookmark)
@@ -110,7 +120,7 @@ fun BookmarksSheet(
                                     }) {
                                         Icon(
                                             Icons.Filled.Delete,
-                                            contentDescription = stringResource(R.string.bookmark_delete),
+                                            contentDescription = stringResource(Res.string.bookmark_delete),
                                             tint = MaterialTheme.colorScheme.error,
                                         )
                                     }
@@ -127,7 +137,7 @@ fun BookmarksSheet(
     }
     renaming?.let { bookmark ->
         BookmarkNameDialog(
-            title = stringResource(R.string.bookmark_rename_title),
+            title = stringResource(Res.string.bookmark_rename_title),
             initial = bookmark.name,
             onSave = {
                 onRename(bookmark, it)
@@ -149,16 +159,16 @@ fun BookmarkNameDialog(title: String, initial: String, onSave: (String) -> Unit,
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it.take(BOOKMARK_NAME_MAX) },
-                label = { Text(stringResource(R.string.bookmark_name_label)) },
+                label = { Text(stringResource(Res.string.bookmark_name_label)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { if (name.isNotBlank()) onSave(name.trim()) }),
             )
         },
         confirmButton = {
-            TextButton(onClick = { onSave(name.trim()) }, enabled = name.isNotBlank()) { Text(stringResource(R.string.action_save)) }
+            TextButton(onClick = { onSave(name.trim()) }, enabled = name.isNotBlank()) { Text(stringResource(Res.string.action_save)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
     )
 }
 

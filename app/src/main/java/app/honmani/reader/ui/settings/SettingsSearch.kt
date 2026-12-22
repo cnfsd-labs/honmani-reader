@@ -1,6 +1,7 @@
 package app.honmani.reader.ui.settings
 
 import java.util.Locale
+import org.jetbrains.compose.resources.StringResource
 
 /**
  * Finds settings by what the person types. Every word typed has to match something about the setting,
@@ -19,7 +20,7 @@ object SettingsSearch {
      */
     fun search(
         query: String,
-        text: (Int) -> String,
+        text: (StringResource) -> String,
         entries: List<SettingsEntry> = SettingsEntry.entries,
     ): List<SettingsEntry> {
         val tokens = words(query)
@@ -31,7 +32,7 @@ object SettingsSearch {
     }
 
     /** Lower is better; null when a word of the query matches nothing. */
-    private fun score(tokens: List<String>, entry: SettingsEntry, text: (Int) -> String): Int? {
+    private fun score(tokens: List<String>, entry: SettingsEntry, text: (StringResource) -> String): Int? {
         val title = words(text(entry.title))
         val keywords = entry.keywords?.let { words(text(it)) }.orEmpty()
         val trail = entry.page.trail().flatMap { words(text(it.title)) }

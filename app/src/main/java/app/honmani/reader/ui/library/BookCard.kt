@@ -2,15 +2,11 @@ package app.honmani.reader.ui.library
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.border
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -42,12 +38,22 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import app.honmani.reader.R
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.library_book_not_selected
+import app.honmani.reader.sharedui.resources.library_book_selected
+import app.honmani.reader.sharedui.resources.library_filter_finished
+import app.honmani.reader.sharedui.resources.library_opening
+import app.honmani.reader.sharedui.resources.library_progress
+import app.honmani.reader.sharedui.resources.library_select_toggle
+import app.honmani.reader.sharedui.resources.library_selection_details
 import app.honmani.reader.ui.DifficultyBadge
 import app.honmani.reader.ui.theme.LocalEInk
 import app.honmani.reader.ui.theme.MotionSpinner
@@ -56,6 +62,7 @@ import app.honmani.reader.ui.theme.motionEffects
 import app.honmani.reader.ui.theme.motionSpatial
 import app.honmani.reader.ui.theme.pressScale
 import kotlin.math.roundToInt
+import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -74,24 +81,24 @@ internal fun BookCard(
     highlighted: Boolean = false,
 ) {
     val interactions = remember { MutableInteractionSource() }
-    val selectedState = stringResource(R.string.library_book_selected)
-    val notSelectedState = stringResource(R.string.library_book_not_selected)
-    val openingState = stringResource(R.string.library_opening)
+    val selectedState = stringResource(Res.string.library_book_selected)
+    val notSelectedState = stringResource(Res.string.library_book_not_selected)
+    val openingState = stringResource(Res.string.library_opening)
     val inProgressPercent = if (book.progress > 0f && book.status != ReadingStatus.FINISHED) {
         (book.progress * 100).roundToInt().coerceIn(1, 99)
     } else {
         null
     }
-    val progressState = inProgressPercent?.let { stringResource(R.string.library_progress, it) }
+    val progressState = inProgressPercent?.let { stringResource(Res.string.library_progress, it) }
     Column(
         modifier = modifier
             .combinedClickable(
                 interactionSource = interactions,
                 indication = LocalIndication.current,
                 role = Role.Button,
-                onClickLabel = if (selecting) stringResource(R.string.library_select_toggle) else null,
+                onClickLabel = if (selecting) stringResource(Res.string.library_select_toggle) else null,
                 onClick = onOpen,
-                onLongClickLabel = stringResource(if (selecting) R.string.library_select_toggle else R.string.library_selection_details),
+                onLongClickLabel = stringResource(if (selecting) Res.string.library_select_toggle else Res.string.library_selection_details),
                 onLongClick = onLongPress,
             )
             .semantics {
@@ -217,7 +224,7 @@ internal fun BookCard(
                 // A finished book carries a check on its cover, like the filter.
                 Icon(
                     imageVector = Icons.Filled.CheckCircle,
-                    contentDescription = stringResource(R.string.library_filter_finished),
+                    contentDescription = stringResource(Res.string.library_filter_finished),
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier
                         .align(Alignment.TopEnd)

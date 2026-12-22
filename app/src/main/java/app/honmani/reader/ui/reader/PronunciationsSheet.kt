@@ -40,16 +40,28 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.honmani.reader.R
-import app.honmani.reader.ui.PullDownSheet
 import app.honmani.reader.data.library.PRONUNCIATION_READING_MAX
 import app.honmani.reader.data.library.PRONUNCIATION_TEXT_MAX
 import app.honmani.reader.data.library.PronunciationEntity
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.action_add
+import app.honmani.reader.sharedui.resources.action_cancel
+import app.honmani.reader.sharedui.resources.action_save
+import app.honmani.reader.sharedui.resources.action_undo
+import app.honmani.reader.sharedui.resources.pronunciation_add
+import app.honmani.reader.sharedui.resources.pronunciation_delete
+import app.honmani.reader.sharedui.resources.pronunciation_explain
+import app.honmani.reader.sharedui.resources.pronunciation_reading_label
+import app.honmani.reader.sharedui.resources.pronunciation_removed
+import app.honmani.reader.sharedui.resources.pronunciation_suggestions
+import app.honmani.reader.sharedui.resources.pronunciation_text_label
+import app.honmani.reader.sharedui.resources.pronunciation_title
+import app.honmani.reader.ui.PullDownSheet
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Read aloud pronunciations of this book: "read this text as that" pairs applied before the voice
@@ -71,8 +83,8 @@ fun PronunciationsSheet(
 ) {
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    val removed = stringResource(R.string.pronunciation_removed)
-    val undo = stringResource(R.string.action_undo)
+    val removed = stringResource(Res.string.pronunciation_removed)
+    val undo = stringResource(Res.string.action_undo)
     // Kept saveable by id (null = new rule) so an edit in progress survives backgrounding.
     var editingOpen by rememberSaveable { mutableStateOf(false) }
     var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -83,14 +95,14 @@ fun PronunciationsSheet(
             LazyColumn(contentPadding = PaddingValues(bottom = 48.dp), overscrollEffect = null) {
                 item {
                     ListItem(
-                        headlineContent = { Text(stringResource(R.string.pronunciation_title), style = MaterialTheme.typography.titleMedium) },
-                        supportingContent = { Text(stringResource(R.string.pronunciation_explain)) },
+                        headlineContent = { Text(stringResource(Res.string.pronunciation_title), style = MaterialTheme.typography.titleMedium) },
+                        supportingContent = { Text(stringResource(Res.string.pronunciation_explain)) },
                         trailingContent = {
                             IconButton(onClick = {
                                 editingId = null
                                 editingOpen = true
                             }) {
-                                Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.pronunciation_add))
+                                Icon(Icons.Filled.Add, contentDescription = stringResource(Res.string.pronunciation_add))
                             }
                         },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
@@ -108,7 +120,7 @@ fun PronunciationsSheet(
                                     if (result == SnackbarResult.ActionPerformed) onUndoDelete(item)
                                 }
                             }) {
-                                Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.pronunciation_delete))
+                                Icon(Icons.Filled.Delete, contentDescription = stringResource(Res.string.pronunciation_delete))
                             }
                         },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
@@ -122,7 +134,7 @@ fun PronunciationsSheet(
                     item {
                         HorizontalDivider()
                         Text(
-                            stringResource(R.string.pronunciation_suggestions),
+                            stringResource(Res.string.pronunciation_suggestions),
                             style = MaterialTheme.typography.labelLarge,
                             modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp),
                         )
@@ -131,7 +143,7 @@ fun PronunciationsSheet(
                         ListItem(
                             headlineContent = { Text("$text → $reading", maxLines = 2, overflow = TextOverflow.Ellipsis) },
                             trailingContent = {
-                                TextButton(onClick = { onSave(text, reading, null) }) { Text(stringResource(R.string.action_add)) }
+                                TextButton(onClick = { onSave(text, reading, null) }) { Text(stringResource(Res.string.action_add)) }
                             },
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                         )
@@ -169,20 +181,20 @@ private fun PronunciationDialog(initialText: String, initialReading: String, onS
     val submit = { if (canSave) onSave(text.trim(), reading.trim()) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.pronunciation_title)) },
+        title = { Text(stringResource(Res.string.pronunciation_title)) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 OutlinedTextField(
                     value = text,
                     onValueChange = { text = it.take(PRONUNCIATION_TEXT_MAX) },
-                    label = { Text(stringResource(R.string.pronunciation_text_label)) },
+                    label = { Text(stringResource(Res.string.pronunciation_text_label)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                 )
                 OutlinedTextField(
                     value = reading,
                     onValueChange = { reading = it.take(PRONUNCIATION_READING_MAX) },
-                    label = { Text(stringResource(R.string.pronunciation_reading_label)) },
+                    label = { Text(stringResource(Res.string.pronunciation_reading_label)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { submit() }),
@@ -192,9 +204,9 @@ private fun PronunciationDialog(initialText: String, initialReading: String, onS
         },
         confirmButton = {
             TextButton(onClick = submit, enabled = canSave) {
-                Text(stringResource(R.string.action_save))
+                Text(stringResource(Res.string.action_save))
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
     )
 }

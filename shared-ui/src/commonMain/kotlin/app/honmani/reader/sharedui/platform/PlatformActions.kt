@@ -1,6 +1,8 @@
 package app.honmani.reader.sharedui.platform
 
+import androidx.compose.runtime.MutableState
 import app.honmani.reader.data.library.DocumentTree
+import app.honmani.reader.ui.anki.AnkiProblemNotice
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -8,6 +10,9 @@ import java.io.OutputStream
 
 /** A file selected by the user via a native file dialog or drag-and-drop. */
 data class PickedPlatformFile(
+    /** Its address: a document URI on Android, a path on the desktop. */
+    val handle: String,
+    /** Blank if unknown. */
     val name: String,
     val localFile: File?,
     val openStream: () -> InputStream?,
@@ -31,6 +36,12 @@ interface PlatformActions {
         extensions: List<String> = listOf("epub", "txt", "pdf", "cbz"),
     ): PickedPlatformFile?
 
+    /** As [pickBookFile], for several files; empty if cancelled. */
+    suspend fun pickFiles(extensions: List<String>): List<PickedPlatformFile> = listOfNotNull(pickBookFile(extensions))
+
+    /** Asks where to save a file called [suggestedName]; null if cancelled. Desktop only: Android has [rememberSavePicker]. */
+    suspend fun pickSaveLocation(suggestedName: String): String? = null
+
     suspend fun pickFolder(title: String): PickedPlatformFolder?
 
     fun openDocumentTree(handle: String): DocumentTree?
@@ -38,6 +49,9 @@ interface PlatformActions {
     fun openExternalUrl(url: String)
 
     fun copyToClipboard(text: String)
+
+    /** The system itself tells that something was copied (Android 13 and later). */
+    val confirmsCopies: Boolean get() = false
 
     /**
      * Hands [file] over: a save dialog on desktop, the share menu on Android. False if nothing was
@@ -57,8 +71,17 @@ interface PlatformActions {
 
     fun keepScreenOn(on: Boolean)
 
-    /** A short message over whatever is on screen. */
-    fun showMessage(text: String)
+    /** The problem with the reader's own Anki note type that a dialog is telling about; null: none. */
+    val ankiProblem: MutableState<AnkiProblemNotice?>
+
+    /** Opens the page to install or start Anki from. */
+    fun openAnkiHelp() = Unit
+
+    /** Looks [text] up on its own, over what is on screen; with [preview] it is only a peek and leaves no trace in Words. */
+    fun openInDictionary(text: String, preview: Boolean = false)
+
+    /** The window is only being set up again (Android: a recreated activity), not left. */
+    val isRecreating: Boolean get() = false
 
     /** The home-screen widget shows what changed; nothing without one. */
     fun refreshWidget() = Unit

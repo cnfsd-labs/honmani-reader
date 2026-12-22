@@ -38,16 +38,24 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.honmani.reader.R
-import app.honmani.reader.ui.theme.ja
-import app.honmani.reader.ui.PullDownSheet
 import app.honmani.reader.data.library.HighlightEntity
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.action_undo
+import app.honmani.reader.sharedui.resources.book_search_position
+import app.honmani.reader.sharedui.resources.bookmark_go_there
+import app.honmani.reader.sharedui.resources.highlight_delete
+import app.honmani.reader.sharedui.resources.highlight_list_empty
+import app.honmani.reader.sharedui.resources.highlight_removed
+import app.honmani.reader.sharedui.resources.highlight_share
+import app.honmani.reader.sharedui.resources.highlight_share_all
+import app.honmani.reader.ui.PullDownSheet
+import app.honmani.reader.ui.theme.ja
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The reader's highlights in this book, in reading order: a tap jumps there, the bin removes one
@@ -74,15 +82,15 @@ fun HighlightsSheet(
     )
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    val goThere = stringResource(R.string.bookmark_go_there)
-    val removed = stringResource(R.string.highlight_removed)
-    val undo = stringResource(R.string.action_undo)
+    val goThere = stringResource(Res.string.bookmark_go_there)
+    val removed = stringResource(Res.string.highlight_removed)
+    val undo = stringResource(Res.string.action_undo)
     PullDownSheet(onDismiss = onDismiss, properties = menuReturnSheetProperties(onBack)) {
         MenuReturnBack(onBack)
         Box(modifier = Modifier.navigationBarsPadding()) {
             if (highlights.isEmpty()) {
                 Text(
-                    stringResource(R.string.highlight_list_empty),
+                    stringResource(Res.string.highlight_list_empty),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 64.dp),
@@ -94,7 +102,7 @@ fun HighlightsSheet(
                             TextButton(onClick = { onShare(highlights) }) {
                                 Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
-                                Text(stringResource(R.string.highlight_share_all))
+                                Text(stringResource(Res.string.highlight_share_all))
                             }
                         }
                     }
@@ -111,11 +119,11 @@ fun HighlightsSheet(
                                 )
                             },
                             headlineContent = { Text(highlight.text, style = LocalTextStyle.current.ja(), maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                            supportingContent = { Text(stringResource(R.string.book_search_position, highlight.percent)) },
+                            supportingContent = { Text(stringResource(Res.string.book_search_position, highlight.percent)) },
                             trailingContent = {
                                 Row {
                                     IconButton(onClick = { onShare(listOf(highlight)) }) {
-                                        Icon(Icons.Filled.Share, contentDescription = stringResource(R.string.highlight_share))
+                                        Icon(Icons.Filled.Share, contentDescription = stringResource(Res.string.highlight_share))
                                     }
                                     IconButton(onClick = {
                                         onDelete(highlight)
@@ -127,7 +135,7 @@ fun HighlightsSheet(
                                     }) {
                                         Icon(
                                             Icons.Filled.Delete,
-                                            contentDescription = stringResource(R.string.highlight_delete),
+                                            contentDescription = stringResource(Res.string.highlight_delete),
                                             tint = MaterialTheme.colorScheme.error,
                                         )
                                     }

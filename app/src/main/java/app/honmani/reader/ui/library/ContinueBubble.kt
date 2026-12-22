@@ -30,16 +30,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import app.honmani.reader.R
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.action_dismiss
+import app.honmani.reader.sharedui.resources.ic_listen
+import app.honmani.reader.sharedui.resources.library_continue_listening
+import app.honmani.reader.sharedui.resources.library_continue_reading
+import app.honmani.reader.sharedui.resources.library_progress
 import app.honmani.reader.ui.theme.motionSpatial
 import kotlin.math.roundToInt
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * One tap back into the book read last, while it is being read: a bubble at the right, under
@@ -53,7 +58,7 @@ internal fun ContinueBubble(book: LibraryBook, listening: Boolean, onOpen: () ->
     val dismissAt = width * DISMISS_FRACTION
     val drag = rememberDraggableState { delta -> offset = (offset + delta).coerceAtLeast(0f) }
     val settle = motionSpatial<Float>()
-    val dismissLabel = stringResource(R.string.action_dismiss)
+    val dismissLabel = stringResource(Res.string.action_dismiss)
     Row(
         horizontalArrangement = Arrangement.End,
         modifier = Modifier
@@ -104,16 +109,16 @@ internal fun ContinueBubble(book: LibraryBook, listening: Boolean, onOpen: () ->
                 Box(modifier = Modifier.width(24.dp)) { Cover(book, corner = 4.dp) }
                 Column(modifier = Modifier.weight(1f, fill = false)) {
                     Text(
-                        text = stringResource(if (listening) R.string.library_continue_listening else R.string.library_continue_reading),
+                        text = stringResource(if (listening) Res.string.library_continue_listening else Res.string.library_continue_reading),
                         style = MaterialTheme.typography.labelSmall,
                     )
                     BookTitle(book.title, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
                 }
                 Text(
-                    text = stringResource(R.string.library_progress, (book.progress * 100).roundToInt()),
+                    text = stringResource(Res.string.library_progress, (book.progress * 100).roundToInt()),
                     style = MaterialTheme.typography.labelMedium,
                 )
-                if (listening) Icon(painterResource(R.drawable.ic_listen), contentDescription = null)
+                if (listening) Icon(painterResource(Res.drawable.ic_listen), contentDescription = null)
                 else Icon(Icons.Filled.PlayArrow, contentDescription = null)
             }
         }

@@ -1,0 +1,1078 @@
+package app.honmani.reader.ui.words
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRowDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import app.honmani.reader.data.library.BookEntity
+import app.honmani.reader.data.words.WordEntity
+import app.honmani.reader.data.words.WordLookupEntity
+import app.honmani.reader.data.words.WordStatus
+import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
+import app.honmani.reader.sharedui.platform.LocalPlatformActions
+import app.honmani.reader.sharedui.platform.Messages
+import app.honmani.reader.sharedui.platform.PlatformBackHandler
+import app.honmani.reader.sharedui.platform.pluralOf
+import app.honmani.reader.sharedui.platform.rememberMessages
+import app.honmani.reader.sharedui.platform.rememberSavePicker
+import app.honmani.reader.sharedui.platform.textOf
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.action_add
+import app.honmani.reader.sharedui.resources.action_add_all_to_anki
+import app.honmani.reader.sharedui.resources.action_cancel
+import app.honmani.reader.sharedui.resources.action_check_against_anki
+import app.honmani.reader.sharedui.resources.action_delete
+import app.honmani.reader.sharedui.resources.action_undo
+import app.honmani.reader.sharedui.resources.anki_add_all_text
+import app.honmani.reader.sharedui.resources.anki_add_all_title
+import app.honmani.reader.sharedui.resources.anki_added_many
+import app.honmani.reader.sharedui.resources.anki_adding_progress
+import app.honmani.reader.sharedui.resources.anki_export_failed
+import app.honmani.reader.sharedui.resources.anki_export_file_name
+import app.honmani.reader.sharedui.resources.anki_exported
+import app.honmani.reader.sharedui.resources.anki_exported_package
+import app.honmani.reader.sharedui.resources.anki_known_choose
+import app.honmani.reader.sharedui.resources.anki_known_offer
+import app.honmani.reader.sharedui.resources.anki_left_out
+import app.honmani.reader.sharedui.resources.anki_only_grammar_left
+import app.honmani.reader.sharedui.resources.anki_package_file_name
+import app.honmani.reader.sharedui.resources.anki_package_progress
+import app.honmani.reader.sharedui.resources.csv_words_exported
+import app.honmani.reader.sharedui.resources.csv_words_file_name
+import app.honmani.reader.sharedui.resources.known_title
+import app.honmani.reader.sharedui.resources.nav_words
+import app.honmani.reader.sharedui.resources.review_title
+import app.honmani.reader.sharedui.resources.search_history_cleared
+import app.honmani.reader.sharedui.resources.stats_open_library
+import app.honmani.reader.sharedui.resources.word_deleted
+import app.honmani.reader.sharedui.resources.word_ignored
+import app.honmani.reader.sharedui.resources.word_moved_to_learned
+import app.honmani.reader.sharedui.resources.words_all_books
+import app.honmani.reader.sharedui.resources.words_all_books_description
+import app.honmani.reader.sharedui.resources.words_book_empty
+import app.honmani.reader.sharedui.resources.words_card_hide
+import app.honmani.reader.sharedui.resources.words_delete_many_text
+import app.honmani.reader.sharedui.resources.words_delete_many_title
+import app.honmani.reader.sharedui.resources.words_deleted_many
+import app.honmani.reader.sharedui.resources.words_empty_known
+import app.honmani.reader.sharedui.resources.words_empty_learning
+import app.honmani.reader.sharedui.resources.words_filter_known
+import app.honmani.reader.sharedui.resources.words_filter_learning
+import app.honmani.reader.sharedui.resources.words_ignored_many
+import app.honmani.reader.sharedui.resources.words_moved_to_learned_many
+import app.honmani.reader.sharedui.resources.words_moved_to_learning_many
+import app.honmani.reader.sharedui.resources.words_pick_book
+import app.honmani.reader.sharedui.resources.words_search_close
+import app.honmani.reader.sharedui.resources.words_search_empty
+import app.honmani.reader.sharedui.resources.words_search_hint
+import app.honmani.reader.sharedui.resources.words_search_open
+import app.honmani.reader.sharedui.resources.words_tab_dictionary
+import app.honmani.reader.sharedui.resources.words_tab_review_due
+import app.honmani.reader.ui.ProgressBar
+import app.honmani.reader.ui.anki.KnownFromAnkiDialogs
+import app.honmani.reader.ui.anki.label
+import app.honmani.reader.ui.anki.rememberAnkiAccess
+import app.honmani.reader.ui.anki.rememberAnkiEnabled
+import app.honmani.reader.ui.anki.rememberAnkiInstalled
+import app.honmani.reader.ui.anki.rememberKnownFromAnki
+import app.honmani.reader.ui.anki.showAnkiCheck
+import app.honmani.reader.ui.anki.showAnkiResult
+import app.honmani.reader.ui.anki.showVoiceProblem
+import app.honmani.reader.ui.dismissOnTap
+import app.honmani.reader.ui.keepTaps
+import app.honmani.reader.ui.known.KnownWordsCard
+import app.honmani.reader.ui.known.KnownWordsSheet
+import app.honmani.reader.ui.nextPageInCycle
+import app.honmani.reader.ui.reader.LookupPanel
+import app.honmani.reader.ui.reader.PanelUndo
+import app.honmani.reader.ui.reader.ReaderViewModel
+import app.honmani.reader.ui.review.ReadNext
+import app.honmani.reader.ui.review.ReviewScopeChoice
+import app.honmani.reader.ui.search.SearchViewModel
+import app.honmani.reader.ui.theme.CollectHaptics
+import app.honmani.reader.ui.theme.CollectSounds
+import app.honmani.reader.ui.theme.LocalMotionEnabled
+import app.honmani.reader.ui.theme.MotionSpinner
+import app.honmani.reader.ui.theme.ja
+import app.honmani.reader.ui.theme.motionScrollToPage
+import app.honmani.reader.ui.theme.motionSpatial
+import app.honmani.reader.ui.theme.motionSpring
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+
+/** "Add all" asks first when it would make more cards than this. */
+private const val ADD_ALL_WITHOUT_ASKING = 10
+
+/** The words looked up while reading, most looked up (recently) first. */
+@Composable
+fun WordsScreen(
+    bottomBar: @Composable () -> Unit,
+    /** Counts taps on the Words tab while it is open: each one goes to the next page, the first after the last. */
+    pageCycle: Int = 0,
+    /** The launcher's "Search" shortcut asks for the search field; [onSearchFocused] once it has it. */
+    focusSearch: Boolean = false,
+    onSearchFocused: () -> Unit = {},
+    /** The review's entrance under the search field: cards due, new words the session would start. */
+    reviewDue: Int = 0,
+    reviewNew: Int = 0,
+    /** Ids of the words due today, marked with a dot in the list. */
+    dueIds: Set<Long> = emptySet(),
+    onStartReview: () -> Unit = {},
+    /** The Review page's Stats button. */
+    onShowStats: () -> Unit = {},
+    /** What the Review page offers when there is nothing to review; null: nothing. */
+    readNext: ReadNext? = null,
+    onReadNext: (ReadNext) -> Unit = {},
+    reviewChoice: ReviewScopeChoice = ReviewScopeChoice(),
+    /** Opens Settings → Dictionaries, from the Dictionary page while none is installed. */
+    onOpenDictionaries: () -> Unit = {},
+    /** Ids of the books in the library: a word's sentence from one of them offers "Open in book". */
+    libraryBookIds: Set<Long> = emptySet(),
+    onOpenBook: (bookId: Long, position: Long?) -> Unit = { _, _ -> },
+    /** Goes to the Library tab, from an empty word list. */
+    onOpenLibrary: () -> Unit = {},
+    viewModel: WordsViewModel = viewModel(factory = WordsViewModel.factory(LocalHonmaniContainer.current)),
+    search: SearchViewModel = viewModel(factory = SearchViewModel.factory(LocalHonmaniContainer.current)),
+    // Its own lookup panel, apart from the reader's: a search saves no word by itself.
+    searchPanel: ReaderViewModel = viewModel(key = "search", factory = ReaderViewModel.searchFactory(LocalHonmaniContainer.current)),
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    // Each change gets a snackbar with an undo; the next waits until it is gone. One still showing when
+    // the tab was left comes back with it.
+    var change by remember { mutableStateOf(viewModel.shownChange) }
+    LaunchedEffect(viewModel) {
+        snapshotFlow { change }.first { current -> current == null }
+        viewModel.changes.collect {
+            change = it
+            viewModel.shownChange = it
+            snapshotFlow { change }.first { current -> current == null }
+        }
+    }
+    val current = change
+    val message = current?.let {
+        when (it) {
+            is WordChange.Learned -> stringResource(Res.string.word_moved_to_learned, it.expression)
+            is WordChange.Deleted -> stringResource(Res.string.word_deleted, it.expression)
+            is WordChange.Ignored -> stringResource(Res.string.word_ignored, it.expression)
+            is WordChange.LearnedMany -> pluralStringResource(Res.plurals.words_moved_to_learned_many, it.ids.size, it.ids.size)
+            is WordChange.LearningMany -> pluralStringResource(Res.plurals.words_moved_to_learning_many, it.ids.size, it.ids.size)
+            is WordChange.IgnoredMany -> pluralStringResource(Res.plurals.words_ignored_many, it.ids.size, it.ids.size)
+            is WordChange.DeletedMany -> pluralStringResource(Res.plurals.words_deleted_many, it.deleted.size, it.deleted.size)
+        }
+    }
+    val undoLabel = stringResource(Res.string.action_undo)
+    val messages = rememberMessages()
+    val anki = rememberAnkiAccess()
+    val ankiEnabled = rememberAnkiEnabled()
+    val exportFile = rememberSavePicker("text/plain", viewModel::exportToFile)
+    val exportPackage = rememberSavePicker("application/octet-stream", viewModel::exportPackage)
+    val exportCsv = rememberSavePicker("text/csv", viewModel::exportCsv)
+    LaunchedEffect(viewModel) {
+        viewModel.ankiOutcomes.collect { outcome ->
+            when (outcome) {
+                is AnkiOutcome.One -> showAnkiResult(messages, outcome.expression, outcome.result)
+                is AnkiOutcome.Many -> showAnkiMany(messages, outcome)
+                is AnkiOutcome.Exported -> messages.show(exportedMessage(outcome))
+                is AnkiOutcome.CsvExported -> messages.show(pluralOf(Res.plurals.csv_words_exported, outcome.count, outcome.count))
+                is AnkiOutcome.Checked -> showAnkiCheck(messages, outcome.result)
+                AnkiOutcome.ExportFailed ->
+                    messages.show(textOf(Res.string.anki_export_failed))
+            }
+        }
+    }
+    val knownFromAnki = rememberKnownFromAnki("words")
+    KnownFromAnkiDialogs(knownFromAnki)
+    val ankiSettings = LocalHonmaniContainer.current.ankiSettings
+    val offered by ankiSettings.knownFromAnkiOffered.collectAsStateWithLifecycle()
+    // Only for readers who have AnkiDroid at all.
+    val offerKnown = rememberAnkiInstalled() && !offered && !LocalPlatformActions.current.isDesktop
+    var confirmAddAll by rememberSaveable { mutableStateOf(false) }
+    if (confirmAddAll) {
+        AlertDialog(
+            onDismissRequest = { confirmAddAll = false },
+            title = { Text(pluralStringResource(Res.plurals.anki_add_all_title, uiState.notInAnki, uiState.notInAnki)) },
+            text = { Text(stringResource(Res.string.anki_add_all_text)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmAddAll = false
+                    anki.whenReady(viewModel::addAllToAnki)
+                }) { Text(stringResource(Res.string.action_add)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmAddAll = false }) { Text(stringResource(Res.string.action_cancel)) }
+            },
+        )
+    }
+    LaunchedEffect(current) {
+        if (current != null && message != null) {
+            val result = snackbarHostState.showSnackbar(message, undoLabel, duration = SnackbarDuration.Short)
+            if (result == SnackbarResult.ActionPerformed) viewModel.undo(current)
+            viewModel.shownChange = null
+            change = null
+        }
+    }
+
+    var showSession by rememberSaveable { mutableStateOf(false) }
+    if (showSession) SessionSheet(uiState.session, onDismiss = { showSession = false })
+    var showIgnored by rememberSaveable { mutableStateOf(false) }
+    if (showIgnored) {
+        val ignored by viewModel.ignoredWords.collectAsStateWithLifecycle()
+        IgnoredSheet(ignored, onUnignore = viewModel::unignore, onDismiss = { showIgnored = false })
+    }
+
+    // The dictionary search: results while typing, the last searches when the field is empty.
+    val searchQuery by search.query.collectAsStateWithLifecycle()
+    val searchResults by search.results.collectAsStateWithLifecycle()
+    val history by search.history.collectAsStateWithLifecycle()
+    val panel by searchPanel.panel.collectAsStateWithLifecycle()
+    val focus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    val pager = rememberPagerState(initialPage = WordsPage.REVIEW.ordinal) { WordsPage.entries.size }
+    val scope = rememberCoroutineScope()
+    // The field takes focus once the Dictionary page is there: a tap on its tab or the launcher's shortcut.
+    var focusWanted by remember { mutableStateOf(false) }
+    LaunchedEffect(focusSearch) {
+        if (focusSearch) {
+            pager.scrollToPage(WordsPage.DICTIONARY.ordinal)
+            focusWanted = true
+            onSearchFocused()
+        }
+    }
+    LaunchedEffect(focusWanted) {
+        if (focusWanted) {
+            snapshotFlow { pager.currentPage == WordsPage.DICTIONARY.ordinal && !pager.isScrollInProgress }.first { it }
+            focus.requestFocus()
+            keyboard?.show()
+            focusWanted = false
+        }
+    }
+    // Leaving the Dictionary page closes the keyboard.
+    LaunchedEffect(pager) {
+        snapshotFlow { pager.currentPage }.collect {
+            if (it != WordsPage.DICTIONARY.ordinal) {
+                focusManager.clearFocus()
+                keyboard?.hide()
+            }
+        }
+    }
+    // A tap on the Words tab while it is open: on to the next page.
+    val motion = LocalMotionEnabled.current
+    val firstPageCycle = remember { pageCycle }
+    LaunchedEffect(pageCycle) {
+        if (pageCycle != firstPageCycle) pager.motionScrollToPage(nextPageInCycle(pager.currentPage, WordsPage.entries.size), motion)
+    }
+    LaunchedEffect(searchPanel) {
+        searchPanel.ankiResults.collect { (expression, result) -> showAnkiResult(messages, expression, result) }
+    }
+    CollectHaptics(searchPanel.haptics)
+    CollectSounds(searchPanel.sounds)
+    CollectSounds(viewModel.sounds)
+    LaunchedEffect(searchPanel) {
+        searchPanel.voiceProblems.collect { showVoiceProblem(messages, it) }
+    }
+    // The search panel's changes get their own host, above the panel (the Scaffold's is under it).
+    val panelSnackbar = remember { SnackbarHostState() }
+    PanelUndo(searchPanel, panelSnackbar)
+    // Back from Words or Dictionary goes to Review, the page the tab opens on, as Progress's sections go to the first.
+    PlatformBackHandler(enabled = panel == null && pager.currentPage != WordsPage.REVIEW.ordinal) {
+        scope.launch { pager.motionScrollToPage(WordsPage.REVIEW.ordinal, motion) }
+    }
+    val searchWords = remember(searchQuery, uiState.learning, uiState.known) {
+        searchWords(uiState.learning.orEmpty() + uiState.known.orEmpty(), searchQuery).take(MAX_WORDS_IN_SEARCH)
+    }
+    fun open(show: () -> Unit) {
+        search.remember()
+        keyboard?.hide()
+        focusManager.clearFocus()
+        show()
+    }
+    var showHelp by rememberSaveable { mutableStateOf(false) }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+    Scaffold(
+        // No title (the bottom bar names the tab): Review, Words and Dictionary, as tabs to tap or
+        // swipe between like Progress's sections.
+        topBar = {
+            Surface(color = TabRowDefaults.primaryContainerColor) {
+                PrimaryTabRow(
+                    selectedTabIndex = pager.currentPage,
+                    modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars),
+                ) {
+                    WordsPage.entries.forEachIndexed { index, page ->
+                        Tab(
+                            selected = index == pager.currentPage,
+                            onClick = {
+                                if (page == WordsPage.DICTIONARY) focusWanted = true
+                                scope.launch { pager.motionScrollToPage(index, motion) }
+                            },
+                            text = {
+                                Text(
+                                    if (page == WordsPage.REVIEW && reviewDue > 0) {
+                                        stringResource(Res.string.words_tab_review_due, reviewDue)
+                                    } else {
+                                        stringResource(page.label)
+                                    },
+                                    maxLines = 1,
+                                    autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = LocalTextStyle.current.fontSize),
+                                )
+                            },
+                        )
+                    }
+                }
+            }
+        },
+        bottomBar = bottomBar,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+    ) { padding ->
+        HorizontalPager(
+            state = pager,
+            flingBehavior = PagerDefaults.flingBehavior(pager, snapAnimationSpec = motionSpatial()),
+            modifier = Modifier.padding(padding).fillMaxSize(),
+        ) { index ->
+            when (WordsPage.entries[index]) {
+                WordsPage.WORDS -> WordsContent(
+                    uiState = uiState,
+                    now = remember(uiState.learning, uiState.known) { System.currentTimeMillis() },
+                    padding = padding,
+                    onFilter = viewModel::setFilter,
+                    onQuery = viewModel::setQuery,
+                    onBook = viewModel::setBook,
+                    books = remember(reviewChoice.books, uiState.lookedUpBooks) {
+                        reviewChoice.books.filter { it.id in uiState.lookedUpBooks }
+                    },
+                    onToggleExpanded = viewModel::toggleExpanded,
+                    onToggleReadWord = viewModel::toggleReadWord,
+                    onSetStarred = viewModel::setStarred,
+                    onMarkLearned = viewModel::markLearned,
+                    onMarkLearning = viewModel::markLearning,
+                    onDelete = viewModel::delete,
+                    onIgnore = viewModel::ignore,
+                    onSort = viewModel::setSort,
+                    onToggleSelected = viewModel::toggleSelected,
+                    onSelectAll = viewModel::selectAll,
+                    onClearSelection = viewModel::clearSelection,
+                    onMarkLearnedMany = viewModel::markLearnedMany,
+                    onMarkLearningMany = viewModel::markLearningMany,
+                    onIgnoreMany = viewModel::ignoreMany,
+                    onDeleteMany = viewModel::deleteMany,
+                    onShowIgnored = { showIgnored = true },
+                    onAddToAnki = { word, lookup -> anki.whenReady { viewModel.addToAnki(word, lookup) } },
+                    onAddAllToAnki = {
+                        if (uiState.notInAnki > ADD_ALL_WITHOUT_ASKING) confirmAddAll = true else anki.whenReady(viewModel::addAllToAnki)
+                    },
+                    onExport = { exportFile(textOf(Res.string.anki_export_file_name)) },
+                    onExportPackage = { exportPackage(textOf(Res.string.anki_package_file_name)) },
+                    onExportCsv = { exportCsv(textOf(Res.string.csv_words_file_name)) },
+                    onShowSession = { showSession = true },
+                    onShowHelp = { showHelp = true },
+                    onCheckAnki = { anki.whenReady(viewModel::checkAgainstAnki) },
+                    offerKnown = offerKnown && ankiEnabled,
+                    ankiEnabled = ankiEnabled,
+                    onOfferKnown = knownFromAnki::start,
+                    onDismissOffer = { ankiSettings.setKnownFromAnkiOffered(true) },
+                    dueIds = dueIds,
+                    libraryBookIds = libraryBookIds,
+                    onOpenBook = onOpenBook,
+                    onOpenDictionaries = onOpenDictionaries,
+                    onOpenLibrary = onOpenLibrary,
+                )
+                WordsPage.REVIEW -> ReviewPage(
+                    due = reviewDue,
+                    newWords = reviewNew,
+                    starredLearning = uiState.learning.orEmpty().count { it.starred },
+                    onStart = onStartReview,
+                    choice = reviewChoice,
+                    // Unknown until both lists are loaded: no flash of the empty page.
+                    hasWords = uiState.learning?.isEmpty() != true || uiState.known?.isEmpty() != true,
+                    onShowStats = onShowStats,
+                    readNext = readNext,
+                    onReadNext = onReadNext,
+                )
+                WordsPage.DICTIONARY -> DictionaryPage(
+                    padding = padding,
+                    query = searchQuery,
+                    results = searchResults,
+                    words = searchWords,
+                    history = history,
+                    focusRequester = focus,
+                    onQuery = search::setQuery,
+                    onSearch = {
+                        search.remember()
+                        keyboard?.hide()
+                    },
+                    onOpenGroup = { open { searchPanel.showSearched(it) } },
+                    onOpenWord = { open { searchPanel.showSearched(it.expression, it.reading) } },
+                    onHistory = search::setQuery,
+                    onForget = search::forget,
+                    onForgetAll = {
+                        search.forgetAll()
+                        scope.launch {
+                            val result = snackbarHostState.showSnackbar(
+                                textOf(Res.string.search_history_cleared), undoLabel, duration = SnackbarDuration.Long,
+                            )
+                            if (result == SnackbarResult.ActionPerformed) search.undoForgetAll()
+                        }
+                    },
+                    onRetry = search::retry,
+                    onOpenDictionaries = onOpenDictionaries,
+                )
+            }
+        }
+    }
+    if (showHelp) HowItWorksScreen(onBack = { showHelp = false })
+    val state = panel
+    if (state != null) {
+        PlatformBackHandler { if (!searchPanel.back()) searchPanel.dismiss() }
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = SCRIM_ALPHA))
+                // A tap beside the panel closes it, as one beside a dialog does.
+                .dismissOnTap(searchPanel::dismiss),
+        ) {
+            LookupPanel(
+                state = state,
+                availableHeight = maxHeight,
+                onClose = searchPanel::dismiss,
+                onOpenDictionaries = {
+                    searchPanel.dismiss()
+                    onOpenDictionaries()
+                },
+                onAddToAnki = { group -> anki.whenReady { searchPanel.addToAnki(group) } },
+                showAnki = ankiEnabled,
+                onSetStarred = searchPanel::setStarred,
+                onSetIgnored = searchPanel::setIgnored,
+                onMarkLearned = searchPanel::markLearned,
+                onSetFurigana = searchPanel::setFurigana,
+                onListen = searchPanel::listen,
+                onLookupWord = searchPanel::lookupWord,
+                onShowKanji = searchPanel::showKanji,
+                onBack = { searchPanel.back() },
+                onLearn = searchPanel::learn,
+                onRemove = searchPanel::removeWord,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .keepTaps(),
+            )
+        }
+    }
+    SnackbarHost(panelSnackbar, modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+    }
+}
+
+/** The pages of Words, in tab order. */
+private enum class WordsPage(val label: StringResource) {
+    REVIEW(Res.string.review_title),
+    WORDS(Res.string.nav_words),
+    DICTIONARY(Res.string.words_tab_dictionary),
+}
+
+/** Saved words a search lists under the dictionaries' at most. */
+private const val MAX_WORDS_IN_SEARCH = 50
+
+private const val SCRIM_ALPHA = 0.32f
+
+@Composable
+private fun WordsContent(
+    uiState: WordsUiState,
+    now: Long,
+    padding: PaddingValues,
+    onFilter: (WordFilter) -> Unit,
+    onToggleExpanded: (id: Long) -> Unit,
+    onToggleReadWord: (expression: String) -> Unit,
+    onSetStarred: (id: Long, starred: Boolean) -> Unit,
+    onMarkLearned: (WordEntity) -> Unit,
+    onMarkLearning: (id: Long) -> Unit,
+    onDelete: (id: Long) -> Unit,
+    onIgnore: (WordEntity) -> Unit = {},
+    onSort: (WordFilter, WordSort) -> Unit = { _, _ -> },
+    onToggleSelected: (id: Long) -> Unit = {},
+    onSelectAll: (ids: Collection<Long>) -> Unit = {},
+    onClearSelection: () -> Unit = {},
+    onMarkLearnedMany: (ids: Collection<Long>) -> Unit = {},
+    onMarkLearningMany: (ids: Collection<Long>) -> Unit = {},
+    onIgnoreMany: (ids: Collection<Long>) -> Unit = {},
+    onDeleteMany: (ids: Collection<Long>) -> Unit = {},
+    onAddToAnki: (WordEntity, WordLookupEntity?) -> Unit,
+    onAddAllToAnki: () -> Unit,
+    onExport: () -> Unit,
+    onExportPackage: () -> Unit,
+    onShowIgnored: () -> Unit = {},
+    onQuery: (String) -> Unit = {},
+    /** The library books with a lookup, offered by the book filter. */
+    books: List<BookEntity> = emptyList(),
+    onBook: (WordsBook?) -> Unit = {},
+    onExportCsv: () -> Unit = {},
+    onShowSession: () -> Unit = {},
+    onShowHelp: () -> Unit = {},
+    onCheckAnki: () -> Unit = {},
+    offerKnown: Boolean = false,
+    ankiEnabled: Boolean = true,
+    onOfferKnown: () -> Unit = {},
+    onDismissOffer: () -> Unit = {},
+    dueIds: Set<Long> = emptySet(),
+    libraryBookIds: Set<Long> = emptySet(),
+    onOpenBook: (bookId: Long, position: Long?) -> Unit = { _, _ -> },
+    onOpenDictionaries: (() -> Unit)? = null,
+    onOpenLibrary: () -> Unit = {},
+) {
+    // Above the keyboard when the filter field is typed in.
+    Column(modifier = Modifier.fillMaxSize().consumeWindowInsets(padding).imePadding()) {
+        var searchOpen by rememberSaveable { mutableStateOf(uiState.query.isNotEmpty()) }
+        var requestFilterFocus by remember { mutableStateOf(false) }
+        val closeSearch = {
+            searchOpen = false
+            requestFilterFocus = false
+            onQuery("")
+        }
+        PlatformBackHandler(enabled = searchOpen, onBack = closeSearch)
+        var pickBook by rememberSaveable { mutableStateOf(false) }
+        val filter = uiState.filter
+        val sort = uiState.sortOf(filter)
+        // The list as shown: searched, narrowed to a book and in the chosen order.
+        val shownWords = remember(filter, uiState.learning, uiState.known, uiState.query, uiState.bookWords, sort) {
+            (if (filter == WordFilter.LEARNING) uiState.learning else uiState.known)
+                ?.let { sortWords(filterByBook(filterWords(it, uiState.query), uiState.bookWords), sort) }
+        }
+        val listStates = WordFilter.entries.map { rememberLazyListState() }
+        val activeListState = if (uiState.query.isNotEmpty() || uiState.book != null) {
+            remember(filter, uiState.query, uiState.book?.id) { LazyListState() }
+        } else {
+            listStates[filter.ordinal]
+        }
+        val scope = rememberCoroutineScope()
+        // Words picked for a bulk action; only those on screen count.
+        val selectedWords = remember(shownWords, uiState.selected) { shownWords.orEmpty().filter { it.id in uiState.selected } }
+        val selecting = selectedWords.isNotEmpty()
+        // Declared after the search's, so Back ends the picking first.
+        PlatformBackHandler(enabled = selecting, onBack = onClearSelection)
+        var confirmDelete by rememberSaveable { mutableStateOf(false) }
+        if (confirmDelete && selecting) {
+            val ids = selectedWords.map { it.id }
+            AlertDialog(
+                onDismissRequest = { confirmDelete = false },
+                title = { Text(pluralStringResource(Res.plurals.words_delete_many_title, ids.size, ids.size)) },
+                text = { Text(stringResource(Res.string.words_delete_many_text)) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        confirmDelete = false
+                        onDeleteMany(ids)
+                    }) { Text(stringResource(Res.string.action_delete), color = MaterialTheme.colorScheme.error) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmDelete = false }) { Text(stringResource(Res.string.action_cancel)) }
+                },
+            )
+        }
+        // One quiet row: Learning and Known as chips, a magnifier for the filter, the menu.
+        if (selecting) {
+            WordsSelectionBar(
+                count = selectedWords.size,
+                filter = filter,
+                canMoveBack = selectedWords.any { it.status == WordStatus.LEARNED },
+                onClear = onClearSelection,
+                onSelectAll = { onSelectAll(shownWords.orEmpty().map { it.id }) },
+                onMarkLearned = { onMarkLearnedMany(selectedWords.map { it.id }) },
+                // Words known from review or reading alone have no mark to take back.
+                onMarkLearning = { onMarkLearningMany(selectedWords.filter { it.status == WordStatus.LEARNED }.map { it.id }) },
+                onIgnore = { onIgnoreMany(selectedWords.map { it.id }) },
+                onDelete = { if (selectedWords.size > 1) confirmDelete = true else onDeleteMany(selectedWords.map { it.id }) },
+            )
+        } else Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp),
+        ) {
+            if (searchOpen) {
+                val focus = remember { FocusRequester() }
+                val keyboard = LocalSoftwareKeyboardController.current
+                val focusManager = LocalFocusManager.current
+                LaunchedEffect(requestFilterFocus) {
+                    if (requestFilterFocus) {
+                        requestFilterFocus = false
+                        focus.requestFocus()
+                    }
+                }
+                OutlinedTextField(
+                    value = uiState.query,
+                    onValueChange = onQuery,
+                    singleLine = true,
+                    placeholder = { Text(stringResource(Res.string.words_search_hint), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    trailingIcon = {
+                        IconButton(onClick = closeSearch) {
+                            Icon(Icons.Filled.Close, contentDescription = stringResource(Res.string.words_search_close))
+                        }
+                    },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = {
+                        keyboard?.hide()
+                        focusManager.clearFocus()
+                    }),
+                    modifier = Modifier.weight(1f).padding(vertical = 4.dp).focusRequester(focus),
+                )
+            } else {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                ) {
+                    WordFilter.entries.forEach { filter ->
+                        val selected = uiState.filter == filter
+                        FilterChip(
+                            selected = selected,
+                            onClick = { onFilter(filter) },
+                            label = {
+                                Text(
+                                    stringResource(
+                                        filterLabel(filter),
+                                        if (filter == WordFilter.LEARNING) uiState.learning?.size ?: 0 else uiState.knownCount,
+                                    ),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            },
+                            leadingIcon = if (selected) {
+                                { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                            } else {
+                                null
+                            },
+                            colors = selectedChipColors(),
+                        )
+                    }
+                }
+                IconButton(onClick = {
+                    searchOpen = true
+                    requestFilterFocus = true
+                }) {
+                    Icon(Icons.Filled.Search, contentDescription = stringResource(Res.string.words_search_open))
+                }
+            }
+            val shown = if (uiState.filter == WordFilter.LEARNING) uiState.learning else uiState.known
+            var sortOpen by remember { mutableStateOf(false) }
+            WordSortMenu(filter = filter, current = sort, expanded = sortOpen, onDismiss = { sortOpen = false }, onSelect = {
+                onSort(filter, it)
+                // The new order starts at the top.
+                scope.launch { activeListState.scrollToItem(0) }
+            })
+            WordsMenu(
+                onSort = { sortOpen = true },
+                onShowHelp = onShowHelp,
+                onShowSession = onShowSession,
+                onShowIgnored = onShowIgnored,
+                onPickBook = if (books.isNotEmpty()) ({ pickBook = true }) else null,
+                onExport = onExport,
+                onExportPackage = onExportPackage,
+                onExportCsv = onExportCsv,
+                ankiEnabled = ankiEnabled,
+                onOpenDictionaries = onOpenDictionaries,
+                exportEnabled = !shown.isNullOrEmpty() && uiState.ankiProgress == null,
+            )
+        }
+        // The book the lists are narrowed to: a tap picks another, the cross shows all books.
+        val book = uiState.book
+        if (book != null) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(start = 16.dp, end = 4.dp),
+            ) {
+                InputChip(
+                    selected = true,
+                    onClick = { pickBook = true },
+                    label = { Text(book.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                IconButton(onClick = { onBook(null) }) {
+                    Icon(
+                        Icons.Filled.Close,
+                        contentDescription = stringResource(Res.string.words_all_books_description),
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+        }
+        if (pickBook) {
+            BookPickerDialog(
+                books = books,
+                title = stringResource(Res.string.words_pick_book),
+                allLabel = stringResource(Res.string.words_all_books),
+                onPick = { picked ->
+                    pickBook = false
+                    onBook(picked?.let { WordsBook(it.id, it.title) })
+                },
+                onDismiss = { pickBook = false },
+            )
+        }
+        val progress = uiState.ankiProgress
+        if (progress != null) {
+            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Text(
+                    text = stringResource(
+                        if (uiState.savingPackage) Res.string.anki_package_progress else Res.string.anki_adding_progress,
+                        progress.first + 1,
+                        progress.second,
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                ProgressBar(
+                    progress = { progress.first.toFloat() / progress.second.coerceAtLeast(1) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp),
+                )
+            }
+        }
+        WordList(
+            filter = filter,
+            listState = activeListState,
+            words = shownWords,
+            selecting = selecting,
+            selected = uiState.selected,
+            onToggleSelected = onToggleSelected,
+            // Known from reading alone: never looked up, so in no book.
+            knownByReading = if (filter == WordFilter.KNOWN && uiState.book == null) filterReadWords(uiState.knownByReading, uiState.query) else emptyList(),
+            uiState = uiState,
+            now = now,
+            dueIds = dueIds,
+            onToggleExpanded = onToggleExpanded,
+            onToggleReadWord = onToggleReadWord,
+            onSetStarred = onSetStarred,
+            onMarkLearned = onMarkLearned,
+            onMarkLearning = onMarkLearning,
+            onDelete = onDelete,
+            onIgnore = onIgnore,
+            onAddToAnki = onAddToAnki,
+            onAddAllToAnki = onAddAllToAnki,
+            onCheckAnki = onCheckAnki,
+            offerKnown = offerKnown,
+            ankiEnabled = ankiEnabled,
+            onOfferKnown = onOfferKnown,
+            onDismissOffer = onDismissOffer,
+            libraryBookIds = libraryBookIds,
+            onOpenBook = onOpenBook,
+            onOpenDictionaries = onOpenDictionaries,
+            onOpenLibrary = onOpenLibrary,
+        )
+    }
+}
+
+/**
+ * Filter chips whose selected one is filled with the theme's primary colour: the default pale
+ * container is hard to tell from an unselected chip, in light themes especially.
+ */
+@Composable
+internal fun selectedChipColors() = FilterChipDefaults.filterChipColors(
+    selectedContainerColor = MaterialTheme.colorScheme.primary,
+    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+    selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
+)
+
+/** One of the two lists: [words] saved, then (known list) [knownByReading]. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun WordList(
+    filter: WordFilter,
+    listState: LazyListState,
+    words: List<WordEntity>?,
+    selecting: Boolean,
+    selected: Set<Long>,
+    onToggleSelected: (id: Long) -> Unit,
+    knownByReading: List<Pair<String, Int>>,
+    uiState: WordsUiState,
+    now: Long,
+    dueIds: Set<Long>,
+    onToggleExpanded: (id: Long) -> Unit,
+    onToggleReadWord: (expression: String) -> Unit,
+    onSetStarred: (id: Long, starred: Boolean) -> Unit,
+    onMarkLearned: (WordEntity) -> Unit,
+    onMarkLearning: (id: Long) -> Unit,
+    onDelete: (id: Long) -> Unit,
+    onIgnore: (WordEntity) -> Unit = {},
+    onAddToAnki: (WordEntity, WordLookupEntity?) -> Unit,
+    onAddAllToAnki: () -> Unit,
+    onCheckAnki: () -> Unit = {},
+    offerKnown: Boolean = false,
+    ankiEnabled: Boolean = true,
+    onOfferKnown: () -> Unit = {},
+    onDismissOffer: () -> Unit = {},
+    libraryBookIds: Set<Long> = emptySet(),
+    onOpenBook: (bookId: Long, position: Long?) -> Unit = { _, _ -> },
+    onOpenDictionaries: (() -> Unit)? = null,
+    onOpenLibrary: () -> Unit = {},
+) {
+    // The empty Known list offers the way to fill it without reading: tell Honmani what is known already.
+    var showKnown by rememberSaveable { mutableStateOf(false) }
+    if (showKnown) KnownWordsSheet(onDismiss = { showKnown = false }, onOpenDictionaries = onOpenDictionaries)
+    when {
+        words == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            MotionSpinner()
+        }
+        words.isEmpty() && knownByReading.isEmpty() && uiState.query.isNotBlank() -> Text(
+            text = stringResource(Res.string.words_search_empty, uiState.query.trim()),
+            style = MaterialTheme.typography.bodyMedium.ja(),
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(32.dp),
+        )
+        else -> LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 8.dp), modifier = Modifier.fillMaxSize()) {
+            val isEmpty = words.isEmpty() && knownByReading.isEmpty()
+            if (!isEmpty && filter == WordFilter.LEARNING && ankiEnabled) {
+                item(key = "ankiActions") {
+                    // Wraps below the first button on a narrow screen or with large text.
+                    FlowRow(
+                        verticalArrangement = Arrangement.Center,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    ) {
+                        if (uiState.ankiProgress == null && uiState.notInAnki > 0) {
+                            // No icon: with it the two buttons don't fit on one row of a phone.
+                            FilledTonalButton(onClick = onAddAllToAnki) {
+                                Text(stringResource(Res.string.action_add_all_to_anki, uiState.notInAnki))
+                            }
+                        }
+                        TextButton(
+                            onClick = onCheckAnki,
+                            enabled = !uiState.checkingAnki && uiState.ankiProgress == null,
+                        ) { Text(stringResource(Res.string.action_check_against_anki)) }
+                    }
+                }
+            }
+            if (filter == WordFilter.LEARNING && uiState.query.isBlank() && uiState.book == null && offerKnown) {
+                item(key = "offerKnown") {
+                    // Fades out when closed; still in E-ink mode. Settings > Anki and Words ⋮ keep the action.
+                    Row(
+                        modifier = (
+                            if (LocalMotionEnabled.current) {
+                                Modifier.animateItem(fadeInSpec = motionSpring(), placementSpec = motionSpring(), fadeOutSpec = motionSpring())
+                            } else {
+                                Modifier
+                            }
+                            )
+                            .padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(stringResource(Res.string.anki_known_offer), style = MaterialTheme.typography.bodyMedium)
+                            TextButton(onClick = onOfferKnown) { Text(stringResource(Res.string.anki_known_choose)) }
+                        }
+                        IconButton(onClick = onDismissOffer) {
+                            Icon(Icons.Filled.Close, contentDescription = stringResource(Res.string.words_card_hide))
+                        }
+                    }
+                }
+            }
+            if (filter == WordFilter.LEARNING && uiState.query.isBlank() && uiState.book == null) {
+                item(key = "knownCard") { KnownWordsCard(onOpenDictionaries) }
+            }
+            if (isEmpty) {
+                // A way forward, as on the empty Statistics page: words come from reading.
+                item(key = "empty") {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(32.dp),
+                    ) {
+                        Text(
+                            text = if (uiState.book != null) {
+                                stringResource(Res.string.words_book_empty, uiState.book.title)
+                            } else {
+                                stringResource(emptyText(filter))
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            textAlign = TextAlign.Center,
+                        )
+                        val offerKnownSheet = filter == WordFilter.KNOWN && uiState.book == null
+                        if (offerKnownSheet) {
+                            Button(onClick = { showKnown = true }) { Text(stringResource(Res.string.known_title)) }
+                            TextButton(onClick = onOpenLibrary) { Text(stringResource(Res.string.stats_open_library)) }
+                        } else {
+                            Button(onClick = onOpenLibrary) { Text(stringResource(Res.string.stats_open_library)) }
+                        }
+                    }
+                }
+            }
+            items(words, key = { it.id }) { word ->
+                val expanded = word.id == uiState.expanded
+                // Removals and reorders glide; still in E-ink mode.
+                Column(if (LocalMotionEnabled.current) Modifier.animateItem() else Modifier) {
+                    val allLookups = if (expanded) uiState.lookups.filter { it.wordId == word.id } else emptyList()
+                    val place = OpenInBook.placeOf(allLookups, libraryBookIds)
+                    val lookups = distinctSentences(allLookups)
+                    WordRow(
+                        word = word,
+                        now = now,
+                        savedDate = uiState.sortOf(filter).let { it == WordSort.NEWEST || it == WordSort.OLDEST },
+                        steps = if (filter == WordFilter.LEARNING) uiState.steps[word.id] else null,
+                        memory = if (filter == WordFilter.LEARNING) uiState.memory[word.id] else null,
+                        frequency = uiState.frequencies[word.id],
+                        due = word.id in dueIds,
+                        expanded = expanded,
+                        lookups = lookups,
+                        onOpenBook = place?.let { { onOpenBook(it.bookId, it.position) } },
+                        onToggleExpanded = { if (selecting) onToggleSelected(word.id) else onToggleExpanded(word.id) },
+                        selecting = selecting,
+                        selected = word.id in selected,
+                        onLongPress = { onToggleSelected(word.id) },
+                        onSetStarred = { onSetStarred(word.id, it) },
+                        onMarkLearned = { onMarkLearned(word) },
+                        onMarkLearning = { onMarkLearning(word.id) },
+                        onDelete = { onDelete(word.id) },
+                        onIgnore = { onIgnore(word) },
+                        onAddToAnki = { lookup -> onAddToAnki(word, lookup) },
+                        ankiEnabled = ankiEnabled,
+                        adding = word.id in uiState.addingToAnki,
+                    )
+                    HorizontalDivider()
+                }
+            }
+            items(knownByReading, key = { "read:" + it.first }) { (expression, reads) ->
+                ReadWordRow(
+                    expression = expression,
+                    reads = reads,
+                    details = uiState.readWord?.takeIf { it.expression == expression },
+                    onToggle = { onToggleReadWord(expression) },
+                )
+                HorizontalDivider()
+            }
+        }
+    }
+}
+
+private fun filterLabel(filter: WordFilter) = when (filter) {
+    WordFilter.LEARNING -> Res.string.words_filter_learning
+    WordFilter.KNOWN -> Res.string.words_filter_known
+}
+
+private fun emptyText(filter: WordFilter) = when (filter) {
+    WordFilter.LEARNING -> Res.string.words_empty_learning
+    WordFilter.KNOWN -> Res.string.words_empty_known
+}
+
+
+/** What an export saved, with why cards have no audio, if so. */
+private fun exportedMessage(outcome: AnkiOutcome.Exported): String {
+    val saved = pluralOf(
+        if (outcome.packaged) Res.plurals.anki_exported_package else Res.plurals.anki_exported,
+        outcome.count,
+        outcome.count,
+    )
+    return saved + outcome.audioProblem?.let { " – " + textOf(it.label()) }.orEmpty()
+}
+
+/** Shows the result of "Add all to Anki", including any skipped grammar words or problems. */
+private fun showAnkiMany(messages: Messages, outcome: AnkiOutcome.Many) {
+    val stopped = outcome.stopped
+    if (stopped != null && outcome.added == 0) {
+        showAnkiResult(messages, "", stopped)
+    } else if (outcome.added == 0 && outcome.leftOut > 0) {
+        val text = pluralOf(Res.plurals.anki_only_grammar_left, outcome.leftOut, outcome.leftOut)
+        messages.show(text)
+    } else {
+        val added = pluralOf(
+            Res.plurals.anki_added_many,
+            outcome.added,
+            outcome.added,
+        )
+        val leftOut = if (outcome.leftOut > 0) {
+            " – " + pluralOf(Res.plurals.anki_left_out, outcome.leftOut, outcome.leftOut)
+        } else {
+            ""
+        }
+        val audio = outcome.audioProblem?.let { " – " + textOf(it.label()) }.orEmpty()
+        messages.show(added + leftOut + audio)
+        if (stopped != null) showAnkiResult(messages, "", stopped)
+    }
+}
+
+/** Tells the result of a bulk Anki action or export that finished after the Words screen was left (from any thread). */
+internal fun showAwayOutcome(messages: Messages, outcome: AnkiOutcome) {
+    when (outcome) {
+        is AnkiOutcome.Exported -> messages.show(exportedMessage(outcome))
+        AnkiOutcome.ExportFailed -> messages.show(textOf(Res.string.anki_export_failed))
+        is AnkiOutcome.Many -> showAnkiMany(messages, outcome)
+        else -> Unit
+    }
+}

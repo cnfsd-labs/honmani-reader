@@ -8,25 +8,12 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.semantics.Role
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.SliderState
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
-import java.text.NumberFormat
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
@@ -39,27 +26,75 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.honmani.reader.R
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.audiobook_menu_paired_short
+import app.honmani.reader.sharedui.resources.book_time_left
+import app.honmani.reader.sharedui.resources.ic_audiobook
+import app.honmani.reader.sharedui.resources.ic_bookmark
+import app.honmani.reader.sharedui.resources.ic_bookmark_add
+import app.honmani.reader.sharedui.resources.ic_bookmark_remove
+import app.honmani.reader.sharedui.resources.ic_highlight
+import app.honmani.reader.sharedui.resources.ic_listen
+import app.honmani.reader.sharedui.resources.ic_pronunciations
+import app.honmani.reader.sharedui.resources.ic_tune
+import app.honmani.reader.sharedui.resources.ic_visible
+import app.honmani.reader.sharedui.resources.reader_menu_add_bookmark
+import app.honmani.reader.sharedui.resources.reader_menu_audiobook
+import app.honmani.reader.sharedui.resources.reader_menu_bookmarks
+import app.honmani.reader.sharedui.resources.reader_menu_close_book
+import app.honmani.reader.sharedui.resources.reader_menu_contents
+import app.honmani.reader.sharedui.resources.reader_menu_highlights
+import app.honmani.reader.sharedui.resources.reader_menu_progress
+import app.honmani.reader.sharedui.resources.reader_menu_progress_details
+import app.honmani.reader.sharedui.resources.reader_menu_pronunciations
+import app.honmani.reader.sharedui.resources.reader_menu_pronunciations_count
+import app.honmani.reader.sharedui.resources.reader_menu_read_aloud
+import app.honmani.reader.sharedui.resources.reader_menu_remove_bookmark
+import app.honmani.reader.sharedui.resources.reader_menu_search
+import app.honmani.reader.sharedui.resources.reader_menu_settings
+import app.honmani.reader.sharedui.resources.reader_menu_slider
+import app.honmani.reader.sharedui.resources.reader_menu_slider_label
+import app.honmani.reader.sharedui.resources.reader_menu_sync_failed
+import app.honmani.reader.sharedui.resources.session_open
+import app.honmani.reader.sharedui.resources.session_stats_characters
+import app.honmani.reader.sharedui.resources.session_stats_lookups
+import app.honmani.reader.sharedui.resources.session_stats_seconds
+import app.honmani.reader.sharedui.resources.session_stats_speed
+import app.honmani.reader.sharedui.resources.session_stats_title
+import app.honmani.reader.sharedui.resources.sync_now
 import app.honmani.reader.ui.InfoAction
+import app.honmani.reader.ui.PullDownSheet
+import app.honmani.reader.ui.stats.duration
 import app.honmani.reader.ui.theme.Haptic
 import app.honmani.reader.ui.theme.LocalEInk
 import app.honmani.reader.ui.theme.ja
 import app.honmani.reader.ui.theme.rememberHaptics
-import app.honmani.reader.ui.PullDownSheet
-import app.honmani.reader.ui.stats.duration
+import java.text.NumberFormat
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The reader's bottom menu, opened by a tap on the footer of the page or a long swipe up anywhere on it (`reader-menu.js`): the
@@ -109,12 +144,12 @@ fun ReaderMenuSheet(
             syncFailure?.let {
                 Row(modifier = Modifier.padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        stringResource(R.string.reader_menu_sync_failed, it),
+                        stringResource(Res.string.reader_menu_sync_failed, it),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.weight(1f).padding(vertical = 4.dp),
                     )
-                    TextButton(onClick = onSyncNow) { Text(stringResource(R.string.sync_now)) }
+                    TextButton(onClick = onSyncNow) { Text(stringResource(Res.string.sync_now)) }
                 }
             }
             PlaceSlider(place, textAt, onJump)
@@ -130,8 +165,8 @@ fun ReaderMenuSheet(
             }
             if (bookmarkHere != null) {
                 ListItem(
-                    leadingContent = { Icon(painterResource(R.drawable.ic_bookmark_remove), contentDescription = null) },
-                    headlineContent = { Text(stringResource(R.string.reader_menu_remove_bookmark)) },
+                    leadingContent = { Icon(painterResource(Res.drawable.ic_bookmark_remove), contentDescription = null) },
+                    headlineContent = { Text(stringResource(Res.string.reader_menu_remove_bookmark)) },
                     supportingContent = {
                         Text(bookmarkHere, style = LocalTextStyle.current.ja(), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     },
@@ -140,48 +175,48 @@ fun ReaderMenuSheet(
                 )
             } else {
                 ListItem(
-                    leadingContent = { Icon(painterResource(R.drawable.ic_bookmark_add), contentDescription = null) },
-                    headlineContent = { Text(stringResource(R.string.reader_menu_add_bookmark)) },
+                    leadingContent = { Icon(painterResource(Res.drawable.ic_bookmark_add), contentDescription = null) },
+                    headlineContent = { Text(stringResource(Res.string.reader_menu_add_bookmark)) },
                     colors = bookmarkColors,
                     modifier = Modifier.clickable(enabled = place != null, role = Role.Button, onClick = onAddBookmark),
                 )
             }
             ListItem(
-                leadingContent = { Icon(painterResource(R.drawable.ic_bookmark), contentDescription = null) },
-                headlineContent = { Text(stringResource(R.string.reader_menu_bookmarks)) },
+                leadingContent = { Icon(painterResource(Res.drawable.ic_bookmark), contentDescription = null) },
+                headlineContent = { Text(stringResource(Res.string.reader_menu_bookmarks)) },
                 colors = colors,
                 modifier = Modifier.clickable(role = Role.Button, onClick = onBookmarks),
             )
             ListItem(
-                leadingContent = { Icon(painterResource(R.drawable.ic_highlight), contentDescription = null) },
-                headlineContent = { Text(stringResource(R.string.reader_menu_highlights)) },
+                leadingContent = { Icon(painterResource(Res.drawable.ic_highlight), contentDescription = null) },
+                headlineContent = { Text(stringResource(Res.string.reader_menu_highlights)) },
                 colors = colors,
                 modifier = Modifier.clickable(role = Role.Button, onClick = onHighlights),
             )
             HorizontalDivider()
             ListItem(
                 leadingContent = { Icon(Icons.Filled.Menu, contentDescription = null) },
-                headlineContent = { Text(stringResource(R.string.reader_menu_contents)) },
+                headlineContent = { Text(stringResource(Res.string.reader_menu_contents)) },
                 colors = colors,
                 modifier = Modifier.clickable(role = Role.Button, onClick = onContents),
             )
             ListItem(
                 leadingContent = { Icon(Icons.Filled.Search, contentDescription = null) },
-                headlineContent = { Text(stringResource(R.string.reader_menu_search)) },
+                headlineContent = { Text(stringResource(Res.string.reader_menu_search)) },
                 colors = colors,
                 modifier = Modifier.clickable(role = Role.Button, onClick = onSearch),
             )
             ListItem(
-                leadingContent = { Icon(painterResource(R.drawable.ic_listen), contentDescription = null) },
-                headlineContent = { Text(stringResource(R.string.reader_menu_read_aloud)) },
+                leadingContent = { Icon(painterResource(Res.drawable.ic_listen), contentDescription = null) },
+                headlineContent = { Text(stringResource(Res.string.reader_menu_read_aloud)) },
                 colors = colors,
                 modifier = Modifier.clickable(role = Role.Button, onClick = onReadAloud),
             )
             ListItem(
-                leadingContent = { Icon(painterResource(R.drawable.ic_pronunciations), contentDescription = null) },
-                headlineContent = { Text(stringResource(R.string.reader_menu_pronunciations)) },
+                leadingContent = { Icon(painterResource(Res.drawable.ic_pronunciations), contentDescription = null) },
+                headlineContent = { Text(stringResource(Res.string.reader_menu_pronunciations)) },
                 supportingContent = if (pronunciationCount > 0) {
-                    { Text(pluralStringResource(R.plurals.reader_menu_pronunciations_count, pronunciationCount, pronunciationCount)) }
+                    { Text(pluralStringResource(Res.plurals.reader_menu_pronunciations_count, pronunciationCount, pronunciationCount)) }
                 } else {
                     null
                 },
@@ -189,10 +224,10 @@ fun ReaderMenuSheet(
                 modifier = Modifier.clickable(role = Role.Button, onClick = onPronunciations),
             )
             ListItem(
-                leadingContent = { Icon(painterResource(R.drawable.ic_audiobook), contentDescription = null) },
-                headlineContent = { Text(stringResource(R.string.reader_menu_audiobook)) },
+                leadingContent = { Icon(painterResource(Res.drawable.ic_audiobook), contentDescription = null) },
+                headlineContent = { Text(stringResource(Res.string.reader_menu_audiobook)) },
                 supportingContent = if (audiobookPaired) {
-                    { Text(stringResource(R.string.audiobook_menu_paired_short)) }
+                    { Text(stringResource(Res.string.audiobook_menu_paired_short)) }
                 } else {
                     null
                 },
@@ -200,25 +235,25 @@ fun ReaderMenuSheet(
                 modifier = Modifier.clickable(role = Role.Button, onClick = onAudiobook),
             )
             ListItem(
-                leadingContent = { Icon(painterResource(R.drawable.ic_tune), contentDescription = null) },
-                headlineContent = { Text(stringResource(R.string.reader_menu_settings)) },
+                leadingContent = { Icon(painterResource(Res.drawable.ic_tune), contentDescription = null) },
+                headlineContent = { Text(stringResource(Res.string.reader_menu_settings)) },
                 colors = colors,
                 modifier = Modifier.clickable(role = Role.Button, onClick = onSettings),
             )
             ListItem(
                 leadingContent = { Icon(Icons.AutoMirrored.Filled.List, contentDescription = null) },
-                headlineContent = { Text(stringResource(R.string.session_open)) },
+                headlineContent = { Text(stringResource(Res.string.session_open)) },
                 colors = colors,
                 modifier = Modifier.clickable(role = Role.Button, onClick = onSessionWords),
             )
             ListItem(
-                leadingContent = { Icon(painterResource(R.drawable.ic_visible), contentDescription = null) },
-                headlineContent = { Text(stringResource(R.string.reader_menu_progress)) },
+                leadingContent = { Icon(painterResource(Res.drawable.ic_visible), contentDescription = null) },
+                headlineContent = { Text(stringResource(Res.string.reader_menu_progress)) },
                 trailingContent = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         InfoAction(
-                            title = stringResource(R.string.reader_menu_progress),
-                            text = stringResource(R.string.reader_menu_progress_details),
+                            title = stringResource(Res.string.reader_menu_progress),
+                            text = stringResource(Res.string.reader_menu_progress_details),
                         )
                         Switch(checked = showProgress, onCheckedChange = null)
                     }
@@ -229,7 +264,7 @@ fun ReaderMenuSheet(
             HorizontalDivider()
             ListItem(
                 leadingContent = { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null) },
-                headlineContent = { Text(stringResource(R.string.reader_menu_close_book)) },
+                headlineContent = { Text(stringResource(Res.string.reader_menu_close_book)) },
                 colors = colors,
                 modifier = Modifier.clickable(role = Role.Button, onClick = onCloseBook),
             )
@@ -257,13 +292,13 @@ private fun SessionStatsCard(stats: MenuSessionStats, onClick: (() -> Unit)?) {
     val eInk = LocalEInk.current
     val numbers = remember { NumberFormat.getIntegerInstance() }
     val timeText = if (stats.seconds in 1 until 60) {
-        stringResource(R.string.session_stats_seconds, stats.seconds.toInt())
+        stringResource(Res.string.session_stats_seconds, stats.seconds.toInt())
     } else {
         duration(stats.seconds)
     }
-    val charsText = stringResource(R.string.session_stats_characters, numbers.format(stats.characters))
-    val speedText = stats.charactersPerHour?.let { stringResource(R.string.session_stats_speed, numbers.format(it)) }
-    val lookupsText = pluralStringResource(R.plurals.session_stats_lookups, stats.lookups, numbers.format(stats.lookups))
+    val charsText = stringResource(Res.string.session_stats_characters, numbers.format(stats.characters))
+    val speedText = stats.charactersPerHour?.let { stringResource(Res.string.session_stats_speed, numbers.format(it)) }
+    val lookupsText = pluralStringResource(Res.plurals.session_stats_lookups, stats.lookups, numbers.format(stats.lookups))
     val items = buildList {
         add(timeText)
         add(charsText)
@@ -284,7 +319,7 @@ private fun SessionStatsCard(stats: MenuSessionStats, onClick: (() -> Unit)?) {
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
         ) {
             Text(
-                text = stringResource(R.string.session_stats_title),
+                text = stringResource(Res.string.session_stats_title),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -309,7 +344,7 @@ private fun SessionStatsCard(stats: MenuSessionStats, onClick: (() -> Unit)?) {
 private fun timeLeft(place: MenuPlace, left: Long): String {
     val speed = place.charactersPerHour?.takeIf { it > 0 } ?: return ""
     if (left <= 0) return ""
-    return " · " + stringResource(R.string.book_time_left, duration((left * 3_600 / speed).coerceAtLeast(60)))
+    return " · " + stringResource(Res.string.book_time_left, duration((left * 3_600 / speed).coerceAtLeast(60)))
 }
 
 /**
@@ -329,11 +364,11 @@ private fun PlaceSlider(place: MenuPlace?, textAt: ((Long) -> String?)?, onJump:
     val fraction = slider.value
     val characters = BookPlace.charactersAt(fraction, total)
     val numbers = remember { NumberFormat.getIntegerInstance() }
-    val label = stringResource(R.string.reader_menu_slider)
+    val label = stringResource(Res.string.reader_menu_slider)
     val preview = remember(textAt, characters, place == null) { if (place == null) null else textAt?.invoke(characters) }
     val haptics = rememberHaptics()
     val placeLabel = if (place == null) label else stringResource(
-        R.string.reader_menu_slider_label,
+        Res.string.reader_menu_slider_label,
         BookPlace.percent(characters, total.toLong()),
         numbers.format(characters),
         numbers.format(total),

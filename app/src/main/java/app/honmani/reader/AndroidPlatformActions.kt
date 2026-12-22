@@ -20,24 +20,26 @@ import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.provider.OpenableColumns
 import android.view.WindowManager
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.mutableStateOf
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import app.honmani.reader.anki.AnkiDroid
 import app.honmani.reader.data.backup.ContentFolderTarget
+import app.honmani.reader.data.library.DEVICE_STORAGE_URI
 import app.honmani.reader.data.library.DocumentTree
 import app.honmani.reader.data.library.ResolverDocumentTree
-import app.honmani.reader.data.library.DEVICE_STORAGE_URI
 import app.honmani.reader.data.library.WatchedFolder
 import app.honmani.reader.sharedui.platform.PickedPlatformFile
 import app.honmani.reader.sharedui.platform.PickedPlatformFolder
 import app.honmani.reader.sharedui.platform.PlatformActions
+import app.honmani.reader.sharedui.platform.pickedFile
+import app.honmani.reader.ui.anki.AnkiProblemNotice
+import app.honmani.reader.ui.lookup.LookupActivity
 import app.honmani.reader.widget.HonmaniWidget
 import java.io.File
 import java.io.IOException
@@ -78,14 +80,7 @@ class AndroidPlatformActions(
                 cont.resume(null)
                 return@registerForActivityResult
             }
-            val displayName = resolveDisplayName(uri)
-            cont.resume(
-                PickedPlatformFile(
-                    name = displayName,
-                    localFile = null,
-                    openStream = { appContext.contentResolver.openInputStream(uri) },
-                ),
-            )
+            cont.resume(pickedFile(appContext, uri))
         }
 
     private val openDocumentTreeLauncher: ActivityResultLauncher<Uri?> =
@@ -189,6 +184,8 @@ class AndroidPlatformActions(
         runCatching { appContext.startActivity(intent) }
     }
 
+    override val confirmsCopies: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+
     override fun copyToClipboard(text: String) {
         val clipboard = appContext.getSystemService(ClipboardManager::class.java) ?: return
         clipboard.setPrimaryClip(ClipData.newPlainText("Honmani", text))
@@ -268,8 +265,18 @@ class AndroidPlatformActions(
         }
     }
 
-    override fun showMessage(text: String) {
-        runOnMain { Toast.makeText(appContext, text, Toast.LENGTH_LONG).show() }
+    override val ankiProblem = mutableStateOf<AnkiProblemNotice?>(null)
+
+    override val isRecreating: Boolean get() = activity.isChangingConfigurations
+
+    override fun openInDictionary(text: String, preview: Boolean) {
+        activity.startActivity(
+            Intent(activity, LookupActivity::class.java)
+                .setAction(Intent.ACTION_SEND)
+                .setType("text/plain")
+                .putExtra(Intent.EXTRA_TEXT, text)
+                .putExtra(LookupActivity.EXTRA_PREVIEW, preview),
+        )
     }
 
     override fun refreshWidget() = HonmaniWidget.refresh(appContext)
@@ -312,18 +319,6 @@ class AndroidPlatformActions(
                 // Provider refused persistable grant; current session grant still works.
             }
         }
-    }
-
-    private fun resolveDisplayName(uri: Uri): String {
-        val queried = try {
-            appContext.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
-                ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
-        } catch (_: Exception) {
-            null
-        }
-        return queried?.takeIf { it.isNotBlank() }
-            ?: uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
-            ?: "file"
     }
 
     private fun runOnMain(block: () -> Unit) {

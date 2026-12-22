@@ -1,6 +1,5 @@
 package app.honmani.reader.ui.settings
 
-import app.honmani.reader.diagnostics.logWarning
 import android.content.ContentResolver
 import android.net.Uri
 import androidx.lifecycle.ViewModel
@@ -12,20 +11,21 @@ import app.honmani.reader.AppContainer
 import app.honmani.reader.HonmaniApplication
 import app.honmani.reader.data.backup.AutoBackup
 import app.honmani.reader.data.backup.BackupCodec
+import app.honmani.reader.data.backup.BackupContents
 import app.honmani.reader.data.backup.BackupFile
 import app.honmani.reader.data.backup.BackupFormatException
-import app.honmani.reader.data.backup.BackupContents
 import app.honmani.reader.data.backup.FolderBackupState
 import app.honmani.reader.data.backup.FoundBackup
 import app.honmani.reader.data.backup.ReaderSettingsCheck
 import app.honmani.reader.data.backup.RestoreSummary
 import app.honmani.reader.data.backup.contents
 import app.honmani.reader.data.backup.withoutCatalogs
-import app.honmani.reader.data.fonts.FontCatalog
 import app.honmani.reader.data.dictionary.FailureReason
+import app.honmani.reader.data.fonts.FontCatalog
 import app.honmani.reader.data.fonts.FontState
 import app.honmani.reader.data.settings.ReaderFont
 import app.honmani.reader.data.settings.ReaderSettings
+import app.honmani.reader.diagnostics.logWarning
 import app.honmani.reader.ui.reader.TtuLibraryException
 import java.io.File
 import java.io.IOException

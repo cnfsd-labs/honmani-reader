@@ -14,13 +14,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.honmani.reader.HonmaniApplication
-import app.honmani.reader.R
 import app.honmani.reader.data.settings.DaySettings
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.settings_day_start_details
+import app.honmani.reader.sharedui.resources.settings_day_start_midnight
 import java.util.Calendar
+import org.jetbrains.compose.resources.stringResource
 
 /** Settings → Goal and time: the hour after midnight when a reading and review day starts (midnight by default). */
 @OptIn(ExperimentalLayoutApi::class)
@@ -29,7 +31,7 @@ fun DayStartSection() {
     val context = LocalContext.current
     val settings = remember { (context.applicationContext as HonmaniApplication).container.daySettings }
     val startHour by settings.startHour.collectAsStateWithLifecycle()
-    SettingsTextRow(SettingsEntry.DAY_START, info = R.string.settings_day_start_details)
+    SettingsTextRow(SettingsEntry.DAY_START, info = Res.string.settings_day_start_details)
     Column(modifier = Modifier.padding(horizontal = 16.dp)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (hour in DaySettings.CHOICES) {
@@ -38,7 +40,7 @@ fun DayStartSection() {
                     onClick = { settings.setStartHour(hour) },
                     label = {
                         Text(
-                            if (hour == 0) stringResource(R.string.settings_day_start_midnight) else hourText(context, hour),
+                            if (hour == 0) stringResource(Res.string.settings_day_start_midnight) else hourText(context, hour),
                         )
                     },
                 )

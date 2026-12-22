@@ -13,19 +13,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.honmani.reader.AppContainer
-import app.honmani.reader.R
 import app.honmani.reader.anki.GoogleCloudVoice
 import app.honmani.reader.data.library.BookFormat
 import app.honmani.reader.readaloud.generate.SpeechPlan
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.audiobook_generated_deleted
+import app.honmani.reader.sharedui.resources.audiobook_removed
+import app.honmani.reader.sharedui.resources.audiobook_started
+import app.honmani.reader.sharedui.resources.audiobook_subtitles_unreadable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.stringResource
 
 /** The open book's audiobook as its dialogs and the reader menu see it; made anew on each composition. */
 internal class AudiobookSetup(
@@ -58,7 +62,7 @@ internal fun rememberAudiobookSetup(
     var pickedAudio by rememberSaveable { mutableStateOf<Uri?>(null) }
     var pairingVersion by remember { mutableIntStateOf(0) }
     val audiobookPaired = remember(current.hash, pairingVersion) { current.hash?.let { container.audiobookStore.pairing(it) } != null }
-    val subtitlesUnreadable = stringResource(R.string.audiobook_subtitles_unreadable)
+    val subtitlesUnreadable = stringResource(Res.string.audiobook_subtitles_unreadable)
     // The audiobook made with a Google voice: the confirmation, and what the manage step shows of it.
     // Re-keyed on pairingVersion (e.g. after deleting a generated audiobook) and pronunciations so
     // the plan and started flag are fresh when the dialog reopens.
@@ -157,9 +161,9 @@ internal fun ReaderAudiobookDialogs(
     atLibrary: Boolean,
     backToMenu: (() -> Unit) -> (() -> Unit)?,
 ) {
-    val audiobookRemoved = stringResource(R.string.audiobook_removed)
-    val audiobookStarted = stringResource(R.string.audiobook_started)
-    val generatedDeleted = stringResource(R.string.audiobook_generated_deleted)
+    val audiobookRemoved = stringResource(Res.string.audiobook_removed)
+    val audiobookStarted = stringResource(Res.string.audiobook_started)
+    val generatedDeleted = stringResource(Res.string.audiobook_generated_deleted)
     val generatedModel = setup.generatedModel
     val generated = setup.generated
     val makeState = setup.makeState

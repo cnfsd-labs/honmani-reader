@@ -7,13 +7,15 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.graphics.Rect
 import android.net.Uri
 import android.os.Looper
 import android.os.SystemClock
-import android.util.Log
+import android.view.ActionMode
 import android.view.KeyEvent
-import app.honmani.reader.ui.theme.Haptic
-import app.honmani.reader.ui.theme.ViewHaptics
+import android.view.Menu
+import android.view.MenuItem
+import android.view.View
 import android.webkit.ConsoleMessage
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.ValueCallback
@@ -21,16 +23,12 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
-import android.graphics.Rect
-import android.view.ActionMode
-import android.view.Menu
-import android.view.MenuItem
-import android.view.View
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -42,23 +40,26 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.net.toUri
-import app.honmani.reader.MainActivity
+import androidx.webkit.JavaScriptReplyProxy
+import androidx.webkit.WebViewAssetLoader
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import app.honmani.reader.HonmaniApplication
+import app.honmani.reader.MainActivity
 import app.honmani.reader.data.ai.AiSentenceContext
 import app.honmani.reader.data.words.Sentences
 import app.honmani.reader.data.words.WordMark
 import app.honmani.reader.data.words.WordMarksMode
 import app.honmani.reader.diagnostics.ReaderDiagnostics
-import androidx.webkit.JavaScriptReplyProxy
-import androidx.webkit.WebViewAssetLoader
-import androidx.webkit.WebViewCompat
-import androidx.webkit.WebViewFeature
+import app.honmani.reader.platform.HonmaniLog
+import app.honmani.reader.sharedui.platform.Messages
+import app.honmani.reader.ui.theme.Haptic
+import app.honmani.reader.ui.theme.ViewHaptics
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.cancellation.CancellationException
@@ -380,7 +381,7 @@ fun ReaderWebView(
                                     } catch (e: CancellationException) {
                                         throw e
                                     } catch (e: Exception) {
-                                        Log.w("Honmani.reader", "Highlights for the page failed", e)
+                                        HonmaniLog.w("Honmani.reader", "Highlights for the page failed", e)
                                         null
                                     } ?: return@launch
                                     if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
@@ -401,7 +402,7 @@ fun ReaderWebView(
                                     } catch (e: CancellationException) {
                                         throw e
                                     } catch (e: Exception) {
-                                        Log.w("Honmani.reader", "Marks for the page failed", e)
+                                        HonmaniLog.w("Honmani.reader", "Marks for the page failed", e)
                                         null
                                     }
                                     if (stale()) return@launch
@@ -464,16 +465,6 @@ fun ReaderWebView(
 
 /** `#RRGGBB`, as CSS takes it. */
 private fun Color.toHex(): String = "#%06X".format(toArgb() and 0xFFFFFF)
-
-/** Marks [length] characters from the tap of lookup [lookupId], which makes each mark distinct. */
-/** A mark of [length] characters from the tap ([fromRubyBase]: from the start of the tapped ruby base; [learning]: mark as Learning right away). */
-data class Highlight(
-    val lookupId: Long,
-    val length: Int,
-    val tapNumber: Int = 0,
-    val fromRubyBase: Boolean = false,
-    val learning: Boolean = false,
-)
 
 /**
  * A WebView whose text selection toolbar (Translate, Copy, Select all) can be emptied, which

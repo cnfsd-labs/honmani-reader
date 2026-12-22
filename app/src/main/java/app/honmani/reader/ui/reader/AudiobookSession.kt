@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import app.honmani.reader.AppContainer
-import app.honmani.reader.R
 import app.honmani.reader.data.library.BookFormat
 import app.honmani.reader.data.sync.EpubPositions
 import app.honmani.reader.readaloud.AudiobookController
@@ -13,6 +12,11 @@ import app.honmani.reader.readaloud.AudiobookProblem
 import app.honmani.reader.readaloud.AudiobookStore
 import app.honmani.reader.readaloud.CueSpan
 import app.honmani.reader.readaloud.MediaAudiobookPlayer
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.audiobook_problem_audio_gone
+import app.honmani.reader.sharedui.resources.audiobook_problem_book
+import app.honmani.reader.sharedui.resources.audiobook_problem_no_cues
+import app.honmani.reader.sharedui.resources.audiobook_problem_unsupported
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -20,6 +24,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.StringResource
 
 /**
  * The reader's side of the audiobook: owns the [controller] (with the phone's [MediaAudiobookPlayer]),
@@ -159,9 +164,9 @@ class AudiobookSession(
 }
 
 /** What went wrong, as the bar says it. */
-fun AudiobookProblem.label(): Int = when (this) {
-    AudiobookProblem.AUDIO_GONE -> R.string.audiobook_problem_audio_gone
-    AudiobookProblem.UNSUPPORTED -> R.string.audiobook_problem_unsupported
-    AudiobookProblem.NO_CUES -> R.string.audiobook_problem_no_cues
-    AudiobookProblem.BOOK_UNSUPPORTED -> R.string.audiobook_problem_book
+fun AudiobookProblem.label(): StringResource = when (this) {
+    AudiobookProblem.AUDIO_GONE -> Res.string.audiobook_problem_audio_gone
+    AudiobookProblem.UNSUPPORTED -> Res.string.audiobook_problem_unsupported
+    AudiobookProblem.NO_CUES -> Res.string.audiobook_problem_no_cues
+    AudiobookProblem.BOOK_UNSUPPORTED -> Res.string.audiobook_problem_book
 }

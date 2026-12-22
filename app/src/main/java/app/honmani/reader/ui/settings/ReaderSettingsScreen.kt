@@ -7,9 +7,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -37,8 +37,8 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,7 +47,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -60,11 +59,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import app.honmani.reader.R
-import app.honmani.reader.ui.theme.Haptic
-import app.honmani.reader.ui.theme.MotionSpinner
-import app.honmani.reader.ui.theme.ja
-import app.honmani.reader.ui.theme.rememberHaptics
 import app.honmani.reader.data.fonts.CatalogFont
 import app.honmani.reader.data.fonts.FontCatalog
 import app.honmani.reader.data.fonts.FontState
@@ -74,10 +68,89 @@ import app.honmani.reader.data.settings.ReaderFont
 import app.honmani.reader.data.settings.ReaderSettings
 import app.honmani.reader.data.settings.ReaderTheme
 import app.honmani.reader.data.words.WordMarksMode
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.action_delete
+import app.honmani.reader.sharedui.resources.action_download
+import app.honmani.reader.sharedui.resources.reader_settings_all
+import app.honmani.reader.sharedui.resources.reader_settings_all_details
+import app.honmani.reader.sharedui.resources.reader_settings_applied
+import app.honmani.reader.sharedui.resources.reader_settings_book_gothic
+import app.honmani.reader.sharedui.resources.reader_settings_book_gothic_details
+import app.honmani.reader.sharedui.resources.reader_settings_direction
+import app.honmani.reader.sharedui.resources.reader_settings_edge_forward
+import app.honmani.reader.sharedui.resources.reader_settings_edge_forward_details
+import app.honmani.reader.sharedui.resources.reader_settings_edge_taps
+import app.honmani.reader.sharedui.resources.reader_settings_edge_taps_details
+import app.honmani.reader.sharedui.resources.reader_settings_edge_taps_hint
+import app.honmani.reader.sharedui.resources.reader_settings_edge_zone
+import app.honmani.reader.sharedui.resources.reader_settings_edge_zone_medium
+import app.honmani.reader.sharedui.resources.reader_settings_edge_zone_narrow
+import app.honmani.reader.sharedui.resources.reader_settings_edge_zone_wide
+import app.honmani.reader.sharedui.resources.reader_settings_eink
+import app.honmani.reader.sharedui.resources.reader_settings_eink_details
+import app.honmani.reader.sharedui.resources.reader_settings_font
+import app.honmani.reader.sharedui.resources.reader_settings_font_gothic
+import app.honmani.reader.sharedui.resources.reader_settings_font_handwritten
+import app.honmani.reader.sharedui.resources.reader_settings_font_licence
+import app.honmani.reader.sharedui.resources.reader_settings_font_mincho
+import app.honmani.reader.sharedui.resources.reader_settings_font_phone
+import app.honmani.reader.sharedui.resources.reader_settings_font_rounded
+import app.honmani.reader.sharedui.resources.reader_settings_font_sans
+import app.honmani.reader.sharedui.resources.reader_settings_font_serif
+import app.honmani.reader.sharedui.resources.reader_settings_font_size
+import app.honmani.reader.sharedui.resources.reader_settings_furigana
+import app.honmani.reader.sharedui.resources.reader_settings_hide_known_furigana
+import app.honmani.reader.sharedui.resources.reader_settings_hide_known_furigana_details
+import app.honmani.reader.sharedui.resources.reader_settings_horizontal
+import app.honmani.reader.sharedui.resources.reader_settings_immersive
+import app.honmani.reader.sharedui.resources.reader_settings_immersive_details
+import app.honmani.reader.sharedui.resources.reader_settings_keep_screen_on
+import app.honmani.reader.sharedui.resources.reader_settings_line_spacing
+import app.honmani.reader.sharedui.resources.reader_settings_mark_due
+import app.honmani.reader.sharedui.resources.reader_settings_mark_due_details
+import app.honmani.reader.sharedui.resources.reader_settings_page_turns
+import app.honmani.reader.sharedui.resources.reader_settings_pages
+import app.honmani.reader.sharedui.resources.reader_settings_preview
+import app.honmani.reader.sharedui.resources.reader_settings_progress
+import app.honmani.reader.sharedui.resources.reader_settings_progress_bar
+import app.honmani.reader.sharedui.resources.reader_settings_progress_bar_details
+import app.honmani.reader.sharedui.resources.reader_settings_progress_details
+import app.honmani.reader.sharedui.resources.reader_settings_scrolling
+import app.honmani.reader.sharedui.resources.reader_settings_selection_lookup
+import app.honmani.reader.sharedui.resources.reader_settings_selection_lookup_details
+import app.honmani.reader.sharedui.resources.reader_settings_text_size
+import app.honmani.reader.sharedui.resources.reader_settings_theme
+import app.honmani.reader.sharedui.resources.reader_settings_theme_auto
+import app.honmani.reader.sharedui.resources.reader_settings_theme_black
+import app.honmani.reader.sharedui.resources.reader_settings_theme_gray
+import app.honmani.reader.sharedui.resources.reader_settings_theme_light
+import app.honmani.reader.sharedui.resources.reader_settings_theme_sepia
+import app.honmani.reader.sharedui.resources.reader_settings_tint_one_unknown
+import app.honmani.reader.sharedui.resources.reader_settings_tint_one_unknown_details
+import app.honmani.reader.sharedui.resources.reader_settings_title
+import app.honmani.reader.sharedui.resources.reader_settings_unavailable
+import app.honmani.reader.sharedui.resources.reader_settings_vertical
+import app.honmani.reader.sharedui.resources.reader_settings_vertical_page_snap
+import app.honmani.reader.sharedui.resources.reader_settings_vertical_page_snap_details
+import app.honmani.reader.sharedui.resources.reader_settings_volume_keys
+import app.honmani.reader.sharedui.resources.reader_settings_volume_keys_details
+import app.honmani.reader.sharedui.resources.reader_settings_word_marks
+import app.honmani.reader.sharedui.resources.reader_settings_word_marks_learning
+import app.honmani.reader.sharedui.resources.reader_settings_word_marks_learning_details
+import app.honmani.reader.sharedui.resources.reader_settings_word_marks_new
+import app.honmani.reader.sharedui.resources.reader_settings_word_marks_new_details
+import app.honmani.reader.sharedui.resources.reader_settings_word_marks_off
+import app.honmani.reader.sharedui.resources.reader_settings_word_marks_off_details
 import app.honmani.reader.ui.HonmaniTopAppBar
 import app.honmani.reader.ui.onboarding.messageRes
+import app.honmani.reader.ui.theme.Haptic
+import app.honmani.reader.ui.theme.MotionSpinner
+import app.honmani.reader.ui.theme.ja
+import app.honmani.reader.ui.theme.rememberHaptics
 import java.io.File
 import kotlin.math.roundToInt
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 
 /** ttu's settings page, for everything this screen leaves out. */
 private const val TTU_SETTINGS_PATH = "/settings"
@@ -97,7 +170,7 @@ fun ReaderSettingsScreen(
     val fontStates by viewModel.fontStates.collectAsStateWithLifecycle()
     val edgeTapsHint by viewModel.edgeTapsHint.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
-    val edgeTapsHintText = stringResource(R.string.reader_settings_edge_taps_hint)
+    val edgeTapsHintText = stringResource(Res.string.reader_settings_edge_taps_hint)
     LaunchedEffect(edgeTapsHint) {
         if (!edgeTapsHint) return@LaunchedEffect
         // Cleared only afterwards: clearing it first changes this effect's key and cancels the snackbar.
@@ -113,14 +186,14 @@ fun ReaderSettingsScreen(
     }
     BackHandler(onBack = close)
     Scaffold(
-        topBar = { HonmaniTopAppBar(title = stringResource(R.string.reader_settings_title), onBack = close) },
+        topBar = { HonmaniTopAppBar(title = stringResource(Res.string.reader_settings_title), onBack = close) },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
             when (val current = state) {
                 ReaderSettingsState.Loading -> MotionSpinner(modifier = Modifier.align(Alignment.Center))
                 ReaderSettingsState.Unavailable -> Text(
-                    stringResource(R.string.reader_settings_unavailable),
+                    stringResource(Res.string.reader_settings_unavailable),
                     modifier = Modifier.align(Alignment.Center).padding(24.dp),
                     textAlign = TextAlign.Center,
                 )
@@ -159,21 +232,21 @@ private fun ReaderSettingsContent(
     ) {
         Preview(settings, fonts)
 
-        Section(stringResource(R.string.reader_settings_theme)) {
+        Section(stringResource(Res.string.reader_settings_theme)) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (theme in ReaderTheme.entries) {
                     ThemeSwatch(theme, selected = settings.theme == theme) { onChange(settings.copy(theme = theme)) }
                 }
             }
         }
-        Section(stringResource(R.string.reader_settings_font)) {
+        Section(stringResource(Res.string.reader_settings_font)) {
             FontList(settings.font, fonts) { onChange(settings.copy(font = it)) }
-            SwitchRow(R.string.reader_settings_book_gothic, R.string.reader_settings_book_gothic_details, settings.bookGothic) {
+            SwitchRow(Res.string.reader_settings_book_gothic, Res.string.reader_settings_book_gothic_details, settings.bookGothic) {
                 onChange(settings.copy(bookGothic = it))
             }
         }
         val haptics = rememberHaptics()
-        val textSizeTitle = stringResource(R.string.reader_settings_text_size, settings.fontSize)
+        val textSizeTitle = stringResource(Res.string.reader_settings_text_size, settings.fontSize)
         Section(textSizeTitle) {
             Slider(
                 modifier = Modifier.semantics { contentDescription = textSizeTitle },
@@ -188,7 +261,7 @@ private fun ReaderSettingsContent(
             )
         }
         val lineSpacingTitle = stringResource(
-            R.string.reader_settings_line_spacing,
+            Res.string.reader_settings_line_spacing,
             String.format(LocalConfiguration.current.locales[0], "%.1f", settings.lineHeight),
         )
         Section(lineSpacingTitle) {
@@ -204,35 +277,35 @@ private fun ReaderSettingsContent(
                 steps = ((ReaderSettings.MAX_LINE_HEIGHT - ReaderSettings.MIN_LINE_HEIGHT) * 10).roundToInt() - 1,
             )
         }
-        Section(stringResource(R.string.reader_settings_direction)) {
+        Section(stringResource(Res.string.reader_settings_direction)) {
             Choice(
-                options = listOf(true to R.string.reader_settings_vertical, false to R.string.reader_settings_horizontal),
+                options = listOf(true to Res.string.reader_settings_vertical, false to Res.string.reader_settings_horizontal),
                 selected = settings.vertical,
                 onSelect = { onChange(settings.copy(vertical = it)) },
             )
         }
-        Section(stringResource(R.string.reader_settings_page_turns)) {
+        Section(stringResource(Res.string.reader_settings_page_turns)) {
             Choice(
-                options = listOf(true to R.string.reader_settings_pages, false to R.string.reader_settings_scrolling),
+                options = listOf(true to Res.string.reader_settings_pages, false to Res.string.reader_settings_scrolling),
                 selected = settings.paginated,
                 onSelect = { onChange(settings.copy(paginated = it)) },
             )
         }
         if (!settings.vertical && !settings.paginated) {
             SwitchRow(
-                R.string.reader_settings_vertical_page_snap,
-                R.string.reader_settings_vertical_page_snap_details,
+                Res.string.reader_settings_vertical_page_snap,
+                Res.string.reader_settings_vertical_page_snap_details,
                 settings.verticalPageSnap,
             ) {
                 onChange(settings.copy(verticalPageSnap = it))
             }
         }
-        Section(stringResource(R.string.reader_settings_word_marks)) {
+        Section(stringResource(Res.string.reader_settings_word_marks)) {
             Choice(
                 options = listOf(
-                    WordMarksMode.OFF to R.string.reader_settings_word_marks_off,
-                    WordMarksMode.LEARNING to R.string.reader_settings_word_marks_learning,
-                    WordMarksMode.NEW to R.string.reader_settings_word_marks_new,
+                    WordMarksMode.OFF to Res.string.reader_settings_word_marks_off,
+                    WordMarksMode.LEARNING to Res.string.reader_settings_word_marks_learning,
+                    WordMarksMode.NEW to Res.string.reader_settings_word_marks_new,
                 ),
                 selected = settings.wordMarks,
                 onSelect = { onChange(settings.copy(wordMarks = it)) },
@@ -240,9 +313,9 @@ private fun ReaderSettingsContent(
             Text(
                 stringResource(
                     when (settings.wordMarks) {
-                        WordMarksMode.OFF -> R.string.reader_settings_word_marks_off_details
-                        WordMarksMode.LEARNING -> R.string.reader_settings_word_marks_learning_details
-                        WordMarksMode.NEW -> R.string.reader_settings_word_marks_new_details
+                        WordMarksMode.OFF -> Res.string.reader_settings_word_marks_off_details
+                        WordMarksMode.LEARNING -> Res.string.reader_settings_word_marks_learning_details
+                        WordMarksMode.NEW -> Res.string.reader_settings_word_marks_new_details
                     },
                 ),
                 style = MaterialTheme.typography.bodySmall,
@@ -251,68 +324,68 @@ private fun ReaderSettingsContent(
             )
         }
         HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-        SwitchRow(R.string.reader_settings_furigana, null, settings.furigana) { onChange(settings.copy(furigana = it)) }
+        SwitchRow(Res.string.reader_settings_furigana, null, settings.furigana) { onChange(settings.copy(furigana = it)) }
         SwitchRow(
-            R.string.reader_settings_hide_known_furigana,
-            R.string.reader_settings_hide_known_furigana_details,
+            Res.string.reader_settings_hide_known_furigana,
+            Res.string.reader_settings_hide_known_furigana_details,
             settings.hideKnownFurigana,
             enabled = settings.furigana,
         ) {
             onChange(settings.copy(hideKnownFurigana = it))
         }
-        SwitchRow(R.string.reader_settings_tint_one_unknown, R.string.reader_settings_tint_one_unknown_details, settings.tintOneUnknown) {
+        SwitchRow(Res.string.reader_settings_tint_one_unknown, Res.string.reader_settings_tint_one_unknown_details, settings.tintOneUnknown) {
             onChange(settings.copy(tintOneUnknown = it))
         }
-        SwitchRow(R.string.reader_settings_mark_due, R.string.reader_settings_mark_due_details, settings.markDue) {
+        SwitchRow(Res.string.reader_settings_mark_due, Res.string.reader_settings_mark_due_details, settings.markDue) {
             onChange(settings.copy(markDue = it))
         }
-        SwitchRow(R.string.reader_settings_progress, R.string.reader_settings_progress_details, settings.showProgress) {
+        SwitchRow(Res.string.reader_settings_progress, Res.string.reader_settings_progress_details, settings.showProgress) {
             onChange(settings.copy(showProgress = it))
         }
-        SwitchRow(R.string.reader_settings_progress_bar, R.string.reader_settings_progress_bar_details, settings.progressBar) {
+        SwitchRow(Res.string.reader_settings_progress_bar, Res.string.reader_settings_progress_bar_details, settings.progressBar) {
             onChange(settings.copy(progressBar = it))
         }
-        SwitchRow(R.string.reader_settings_keep_screen_on, null, settings.keepScreenOn) { onChange(settings.copy(keepScreenOn = it)) }
-        SwitchRow(R.string.reader_settings_volume_keys, R.string.reader_settings_volume_keys_details, settings.volumeKeys) {
+        SwitchRow(Res.string.reader_settings_keep_screen_on, null, settings.keepScreenOn) { onChange(settings.copy(keepScreenOn = it)) }
+        SwitchRow(Res.string.reader_settings_volume_keys, Res.string.reader_settings_volume_keys_details, settings.volumeKeys) {
             onChange(settings.copy(volumeKeys = it))
         }
-        SwitchRow(R.string.reader_settings_immersive, R.string.reader_settings_immersive_details, settings.immersive) {
+        SwitchRow(Res.string.reader_settings_immersive, Res.string.reader_settings_immersive_details, settings.immersive) {
             onChange(settings.copy(immersive = it))
         }
-        SwitchRow(R.string.reader_settings_eink, R.string.reader_settings_eink_details, settings.eInk) {
+        SwitchRow(Res.string.reader_settings_eink, Res.string.reader_settings_eink_details, settings.eInk) {
             onChange(settings.copy(eInk = it))
         }
         CustomCssRow(settings.customCss) { onChange(settings.copy(customCss = it)) }
-        SwitchRow(R.string.reader_settings_edge_taps, R.string.reader_settings_edge_taps_details, settings.edgeTaps) {
+        SwitchRow(Res.string.reader_settings_edge_taps, Res.string.reader_settings_edge_taps_details, settings.edgeTaps) {
             onChange(settings.copy(edgeTaps = it))
         }
         if (settings.edgeTaps) {
-            Section(stringResource(R.string.reader_settings_edge_zone)) {
+            Section(stringResource(Res.string.reader_settings_edge_zone)) {
                 Choice(
                     options = listOf(
-                        EdgeZone.NARROW to R.string.reader_settings_edge_zone_narrow,
-                        EdgeZone.MEDIUM to R.string.reader_settings_edge_zone_medium,
-                        EdgeZone.WIDE to R.string.reader_settings_edge_zone_wide,
+                        EdgeZone.NARROW to Res.string.reader_settings_edge_zone_narrow,
+                        EdgeZone.MEDIUM to Res.string.reader_settings_edge_zone_medium,
+                        EdgeZone.WIDE to Res.string.reader_settings_edge_zone_wide,
                     ),
                     selected = settings.edgeZone,
                     onSelect = { onChange(settings.copy(edgeZone = it)) },
                 )
             }
-            SwitchRow(R.string.reader_settings_edge_forward, R.string.reader_settings_edge_forward_details, settings.edgeForward) {
+            SwitchRow(Res.string.reader_settings_edge_forward, Res.string.reader_settings_edge_forward_details, settings.edgeForward) {
                 onChange(settings.copy(edgeForward = it))
             }
         }
-        SwitchRow(R.string.reader_settings_selection_lookup, R.string.reader_settings_selection_lookup_details, settings.selectionLookup) {
+        SwitchRow(Res.string.reader_settings_selection_lookup, Res.string.reader_settings_selection_lookup_details, settings.selectionLookup) {
             onChange(settings.copy(selectionLookup = it))
         }
         HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
         ListItem(
-            headlineContent = { Text(stringResource(R.string.reader_settings_all)) },
-            supportingContent = { Text(stringResource(R.string.reader_settings_all_details)) },
+            headlineContent = { Text(stringResource(Res.string.reader_settings_all)) },
+            supportingContent = { Text(stringResource(Res.string.reader_settings_all_details)) },
             modifier = Modifier.clickable(onClick = onOpenAll),
         )
         Text(
-            stringResource(R.string.reader_settings_applied),
+            stringResource(Res.string.reader_settings_applied),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -332,7 +405,7 @@ private fun Preview(settings: ReaderSettings, fonts: ReaderFonts) {
     // ttu sizes text in CSS pixels, which are dp in the WebView.
     val fontSize = with(density) { settings.fontSize.dp.toSp() }
     Text(
-        text = stringResource(R.string.reader_settings_preview),
+        text = stringResource(Res.string.reader_settings_preview),
         style = LocalTextStyle.current.ja(),
         color = text,
         fontSize = fontSize,
@@ -382,15 +455,15 @@ private fun fileFamily(file: File): FontFamily {
 private fun FontList(selected: String, fonts: ReaderFonts, onSelect: (String) -> Unit) {
     Column {
         FontRow(
-            name = stringResource(R.string.reader_settings_font_serif),
-            details = stringResource(R.string.reader_settings_font_phone),
+            name = stringResource(Res.string.reader_settings_font_serif),
+            details = stringResource(Res.string.reader_settings_font_phone),
             family = FontFamily.Serif,
             selected = selected == ReaderFont.SERIF.storage,
             onSelect = { onSelect(ReaderFont.SERIF.storage) },
         )
         FontRow(
-            name = stringResource(R.string.reader_settings_font_sans),
-            details = stringResource(R.string.reader_settings_font_phone),
+            name = stringResource(Res.string.reader_settings_font_sans),
+            details = stringResource(Res.string.reader_settings_font_phone),
             family = FontFamily.SansSerif,
             selected = selected == ReaderFont.SANS.storage,
             onSelect = { onSelect(ReaderFont.SANS.storage) },
@@ -403,7 +476,7 @@ private fun FontList(selected: String, fonts: ReaderFonts, onSelect: (String) ->
                 details = when (state) {
                     is FontState.Failed -> stringResource(state.reason.messageRes())
                     else -> stringResource(fontStyleLabel(font.style)) + " · " +
-                        stringResource(R.string.reader_settings_font_size, font.sizeBytes / 1_000_000.0)
+                        stringResource(Res.string.reader_settings_font_size, "%.1f".format(font.sizeBytes / 1_000_000.0))
                 },
                 family = if (installed) fileFamily(fonts.file(font)) else FontFamily.Default,
                 selected = installed && selected == font.family,
@@ -414,7 +487,7 @@ private fun FontList(selected: String, fonts: ReaderFonts, onSelect: (String) ->
                             fileFamilies.remove(fonts.file(font).path)
                             fonts.onDelete(font)
                         }) {
-                            Text(stringResource(R.string.action_delete))
+                            Text(stringResource(Res.string.action_delete))
                         }
                         is FontState.Downloading -> {
                             val progress = state.progress
@@ -428,14 +501,14 @@ private fun FontList(selected: String, fonts: ReaderFonts, onSelect: (String) ->
                             }
                         }
                         else -> TextButton(onClick = { fonts.onDownload(font) }) {
-                            Text(stringResource(R.string.action_download))
+                            Text(stringResource(Res.string.action_download))
                         }
                     }
                 },
             )
         }
         Text(
-            stringResource(R.string.reader_settings_font_licence),
+            stringResource(Res.string.reader_settings_font_licence),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 4.dp),
@@ -476,10 +549,10 @@ private fun FontRow(
 }
 
 private fun fontStyleLabel(style: FontStyle) = when (style) {
-    FontStyle.MINCHO -> R.string.reader_settings_font_mincho
-    FontStyle.GOTHIC -> R.string.reader_settings_font_gothic
-    FontStyle.ROUNDED -> R.string.reader_settings_font_rounded
-    FontStyle.HANDWRITTEN -> R.string.reader_settings_font_handwritten
+    FontStyle.MINCHO -> Res.string.reader_settings_font_mincho
+    FontStyle.GOTHIC -> Res.string.reader_settings_font_gothic
+    FontStyle.ROUNDED -> Res.string.reader_settings_font_rounded
+    FontStyle.HANDWRITTEN -> Res.string.reader_settings_font_handwritten
 }
 
 /** ttu's theme colours (background, text); following the system shows the app's own. */
@@ -520,11 +593,11 @@ private fun ThemeSwatch(theme: ReaderTheme, selected: Boolean, onClick: () -> Un
 }
 
 private fun themeName(theme: ReaderTheme) = when (theme) {
-    ReaderTheme.AUTO -> R.string.reader_settings_theme_auto
-    ReaderTheme.LIGHT -> R.string.reader_settings_theme_light
-    ReaderTheme.SEPIA -> R.string.reader_settings_theme_sepia
-    ReaderTheme.GRAY -> R.string.reader_settings_theme_gray
-    ReaderTheme.BLACK -> R.string.reader_settings_theme_black
+    ReaderTheme.AUTO -> Res.string.reader_settings_theme_auto
+    ReaderTheme.LIGHT -> Res.string.reader_settings_theme_light
+    ReaderTheme.SEPIA -> Res.string.reader_settings_theme_sepia
+    ReaderTheme.GRAY -> Res.string.reader_settings_theme_gray
+    ReaderTheme.BLACK -> Res.string.reader_settings_theme_black
 }
 
 @Composable
@@ -537,7 +610,7 @@ private fun Section(title: String, content: @Composable () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun <T> Choice(options: List<Pair<T, Int>>, selected: T?, onSelect: (T) -> Unit) {
+private fun <T> Choice(options: List<Pair<T, StringResource>>, selected: T?, onSelect: (T) -> Unit) {
     SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
         options.forEachIndexed { index, (value, label) ->
             SegmentedButton(
@@ -551,6 +624,6 @@ private fun <T> Choice(options: List<Pair<T, Int>>, selected: T?, onSelect: (T) 
 }
 
 @Composable
-private fun SwitchRow(@androidx.annotation.StringRes title: Int, details: Int?, checked: Boolean, enabled: Boolean = true, onCheckedChange: (Boolean) -> Unit) {
+private fun SwitchRow(title: StringResource, details: StringResource?, checked: Boolean, enabled: Boolean = true, onCheckedChange: (Boolean) -> Unit) {
     SettingsSwitchRow(title, checked, onCheckedChange, summary = details, enabled = enabled)
 }

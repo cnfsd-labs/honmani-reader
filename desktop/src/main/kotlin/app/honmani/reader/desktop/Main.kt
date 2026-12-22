@@ -196,7 +196,8 @@ fun main() {
                     )
                 },
                 droppedFiles = droppedFiles,
-                messages = actions.messages,
+                messages = container.messages,
+                dictionaryRequest = actions.dictionaryRequest,
             )
         }
     }

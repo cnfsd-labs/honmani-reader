@@ -9,18 +9,17 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ListItem
@@ -36,8 +35,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -46,8 +45,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -56,17 +53,52 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.honmani.reader.HonmaniApplication
-import app.honmani.reader.R
-import app.honmani.reader.ui.InfoAction
 import app.honmani.reader.anki.CardAudio
 import app.honmani.reader.anki.CloudVoiceInfo
 import app.honmani.reader.anki.GoogleCloudVoice
 import app.honmani.reader.anki.SentenceSpeed
 import app.honmani.reader.readaloud.generate.GeneratedAudiobook
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.action_cancel
+import app.honmani.reader.sharedui.resources.action_save
+import app.honmani.reader.sharedui.resources.audiobook_make_price
+import app.honmani.reader.sharedui.resources.audiobook_make_price_unknown
+import app.honmani.reader.sharedui.resources.card_audio_google
+import app.honmani.reader.sharedui.resources.card_audio_google_details
+import app.honmani.reader.sharedui.resources.card_audio_off
+import app.honmani.reader.sharedui.resources.card_audio_off_details
+import app.honmani.reader.sharedui.resources.card_audio_phone
+import app.honmani.reader.sharedui.resources.card_audio_phone_details
+import app.honmani.reader.sharedui.resources.catalog_password_kept
+import app.honmani.reader.sharedui.resources.google_key
+import app.honmani.reader.sharedui.resources.google_key_check_again
+import app.honmani.reader.sharedui.resources.google_key_checking
+import app.honmani.reader.sharedui.resources.google_key_help
+import app.honmani.reader.sharedui.resources.google_key_help_title
+import app.honmani.reader.sharedui.resources.google_key_ok
+import app.honmani.reader.sharedui.resources.google_key_remove
+import app.honmani.reader.sharedui.resources.google_key_remove_text
+import app.honmani.reader.sharedui.resources.google_key_remove_title
+import app.honmani.reader.sharedui.resources.google_key_saved
+import app.honmani.reader.sharedui.resources.google_key_summary
+import app.honmani.reader.sharedui.resources.google_voice
+import app.honmani.reader.sharedui.resources.google_voice_price_note
+import app.honmani.reader.sharedui.resources.sentence_speed
+import app.honmani.reader.sharedui.resources.sentence_speed_details
+import app.honmani.reader.sharedui.resources.sentence_speed_normal
+import app.honmani.reader.sharedui.resources.sentence_speed_slow
+import app.honmani.reader.sharedui.resources.sentence_speed_slower
+import app.honmani.reader.sharedui.resources.settings_card_audio
+import app.honmani.reader.sharedui.resources.settings_voice
+import app.honmani.reader.sharedui.resources.settings_voice_details
+import app.honmani.reader.sharedui.resources.voice_sample_text
 import app.honmani.reader.ui.HonmaniTopAppBar
+import app.honmani.reader.ui.InfoAction
 import app.honmani.reader.ui.VoiceSampleButton
 import app.honmani.reader.ui.rememberVoiceSamplePlayer
-
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /** Settings' Voice row: where spoken audio comes from; a tap opens [VoiceSettingsScreen]. */
 @Composable
@@ -75,7 +107,7 @@ fun VoiceSettingsRow(onClick: () -> Unit) {
     val settings = remember { (context.applicationContext as HonmaniApplication).container.ankiSettings }
     val audio by settings.audio.collectAsStateWithLifecycle()
     ListItem(
-        headlineContent = { Text(stringResource(R.string.settings_voice)) },
+        headlineContent = { Text(stringResource(Res.string.settings_voice)) },
         supportingContent = { Text(stringResource(audio.label())) },
         modifier = Modifier.clickable(role = Role.Button, onClick = onClick),
     )
@@ -89,7 +121,7 @@ fun VoiceSettingsRow(onClick: () -> Unit) {
 @Composable
 fun VoiceSettingsScreen(onBack: () -> Unit) {
     BackHandler(onBack = onBack)
-    Scaffold(topBar = { HonmaniTopAppBar(title = stringResource(R.string.settings_voice), onBack = onBack) }) { padding ->
+    Scaffold(topBar = { HonmaniTopAppBar(title = stringResource(Res.string.settings_voice), onBack = onBack) }) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -125,7 +157,7 @@ private fun VoiceSettingsContent() {
         if (audio == CardAudio.GOOGLE && hasKey && keyCheck.state == null) keyCheck.check()
     }
 
-    val sampleText = stringResource(R.string.voice_sample_text)
+    val sampleText = stringResource(Res.string.voice_sample_text)
     fun listen() {
         val cardVoice = settings.voice { container.deviceVoice } ?: return
         // The sample is a sentence, so it plays at the sentence speed.
@@ -134,13 +166,13 @@ private fun VoiceSettingsContent() {
     val listenEnabled = !sample.playing && (audio != CardAudio.GOOGLE || hasKey)
     Column {
         Text(
-            text = stringResource(R.string.settings_voice_details),
+            text = stringResource(Res.string.settings_voice_details),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
         )
         Text(
-            text = stringResource(R.string.settings_card_audio),
+            text = stringResource(Res.string.settings_card_audio),
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
         )
@@ -175,8 +207,8 @@ private fun VoiceSettingsContent() {
                     value = keyInput,
                     onValueChange = { keyInput = it },
                     singleLine = true,
-                    label = { Text(stringResource(R.string.google_key)) },
-                    placeholder = { if (hasKey) Text(stringResource(R.string.catalog_password_kept)) },
+                    label = { Text(stringResource(Res.string.google_key)) },
+                    placeholder = { if (hasKey) Text(stringResource(Res.string.catalog_password_kept)) },
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Password,
@@ -188,14 +220,14 @@ private fun VoiceSettingsContent() {
                         TextButton(
                             enabled = keyInput.isNotBlank(),
                             onClick = saveKey,
-                        ) { Text(stringResource(R.string.action_save)) }
+                        ) { Text(stringResource(Res.string.action_save)) }
                     },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 val status = when (val current = check) {
-                    null -> if (hasKey) stringResource(R.string.google_key_saved) else null
-                    KeyCheck.Checking -> stringResource(R.string.google_key_checking)
-                    is KeyCheck.Works -> pluralStringResource(R.plurals.google_key_ok, current.voices.size, current.voices.size)
+                    null -> if (hasKey) stringResource(Res.string.google_key_saved) else null
+                    KeyCheck.Checking -> stringResource(Res.string.google_key_checking)
+                    is KeyCheck.Works -> pluralStringResource(Res.plurals.google_key_ok, current.voices.size, current.voices.size)
                     is KeyCheck.Failed -> stringResource(current.message)
                 }
                 status?.let {
@@ -214,29 +246,29 @@ private fun VoiceSettingsContent() {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if ((check as? KeyCheck.Failed)?.canRetry == true) {
                             OutlinedButton(onClick = keyCheck::check) {
-                                Text(stringResource(R.string.google_key_check_again))
+                                Text(stringResource(Res.string.google_key_check_again))
                             }
                         }
                         if (hasKey) {
                             TextButton(onClick = { confirmRemove = true }) {
-                                Text(stringResource(R.string.google_key_remove))
+                                Text(stringResource(Res.string.google_key_remove))
                             }
                         }
                     }
                     if (confirmRemove) {
                         AlertDialog(
                             onDismissRequest = { confirmRemove = false },
-                            title = { Text(stringResource(R.string.google_key_remove_title)) },
-                            text = { Text(stringResource(R.string.google_key_remove_text)) },
+                            title = { Text(stringResource(Res.string.google_key_remove_title)) },
+                            text = { Text(stringResource(Res.string.google_key_remove_text)) },
                             confirmButton = {
                                 TextButton(onClick = {
                                     confirmRemove = false
                                     keyCheck.remove()
-                                }) { Text(stringResource(R.string.google_key_remove)) }
+                                }) { Text(stringResource(Res.string.google_key_remove)) }
                             },
                             dismissButton = {
                                 TextButton(onClick = { confirmRemove = false }) {
-                                    Text(stringResource(R.string.action_cancel))
+                                    Text(stringResource(Res.string.action_cancel))
                                 }
                             },
                         )
@@ -252,18 +284,18 @@ private fun VoiceSettingsContent() {
                 VoiceSampleButton(sample, listenEnabled, ::listen, horizontalPadding = 0.dp)
                 val allowances = GeneratedAudiobook.FREE_MONTHLY_MILLIONS.joinToString(", ") { (model, millions) -> "$model ${millions}M" }
                 Text(
-                    text = stringResource(R.string.google_voice_price_note, allowances),
+                    text = stringResource(Res.string.google_voice_price_note, allowances),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = stringResource(R.string.google_key_summary),
+                        text = stringResource(Res.string.google_key_summary),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f),
                     )
-                    InfoAction(stringResource(R.string.google_key_help_title), stringResource(R.string.google_key_help))
+                    InfoAction(stringResource(Res.string.google_key_help_title), stringResource(Res.string.google_key_help))
                 }
             }
         }
@@ -277,9 +309,9 @@ private fun VoiceSettingsContent() {
 @Composable
 private fun SentenceSpeedPicker(selected: SentenceSpeed, onSelect: (SentenceSpeed) -> Unit) {
     Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
-        Text(stringResource(R.string.sentence_speed), style = MaterialTheme.typography.bodyLarge)
+        Text(stringResource(Res.string.sentence_speed), style = MaterialTheme.typography.bodyLarge)
         Text(
-            text = stringResource(R.string.sentence_speed_details),
+            text = stringResource(Res.string.sentence_speed_details),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -296,10 +328,10 @@ private fun SentenceSpeedPicker(selected: SentenceSpeed, onSelect: (SentenceSpee
     }
 }
 
-private fun SentenceSpeed.label(): Int = when (this) {
-    SentenceSpeed.NORMAL -> R.string.sentence_speed_normal
-    SentenceSpeed.SLOWER -> R.string.sentence_speed_slower
-    SentenceSpeed.SLOW -> R.string.sentence_speed_slow
+private fun SentenceSpeed.label(): StringResource = when (this) {
+    SentenceSpeed.NORMAL -> Res.string.sentence_speed_normal
+    SentenceSpeed.SLOWER -> Res.string.sentence_speed_slower
+    SentenceSpeed.SLOW -> Res.string.sentence_speed_slow
 }
 
 /** Picks a Google voice; listed as "Aoede · Chirp3-HD · female · $30 per 1M characters". */
@@ -309,7 +341,7 @@ private fun VoicePicker(voices: List<CloudVoiceInfo>, selected: String?, onSelec
     val current = voices.firstOrNull { it.name == selected } ?: voices.first()
     Box {
         OutlinedButton(onClick = { open = true }) {
-            Text(stringResource(R.string.google_voice) + ": " + voiceLabel(current))
+            Text(stringResource(Res.string.google_voice) + ": " + voiceLabel(current))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             for (voice in voices) {
@@ -328,19 +360,19 @@ private fun VoicePicker(voices: List<CloudVoiceInfo>, selected: String?, onSelec
 @Composable
 private fun voiceLabel(voice: CloudVoiceInfo): String {
     val price = GeneratedAudiobook.pricePerMillion(voice.name)
-        ?.let { stringResource(R.string.audiobook_make_price, if (it == Math.floor(it)) it.toLong().toString() else it.toString()) }
-        ?: stringResource(R.string.audiobook_make_price_unknown)
+        ?.let { stringResource(Res.string.audiobook_make_price, if (it == Math.floor(it)) it.toLong().toString() else it.toString()) }
+        ?: stringResource(Res.string.audiobook_make_price_unknown)
     return listOfNotNull(voice.shortName, voice.model, voice.gender?.lowercase(), price).joinToString(" · ")
 }
 
-private fun CardAudio.label(): Int = when (this) {
-    CardAudio.OFF -> R.string.card_audio_off
-    CardAudio.PHONE -> R.string.card_audio_phone
-    CardAudio.GOOGLE -> R.string.card_audio_google
+private fun CardAudio.label(): StringResource = when (this) {
+    CardAudio.OFF -> Res.string.card_audio_off
+    CardAudio.PHONE -> Res.string.card_audio_phone
+    CardAudio.GOOGLE -> Res.string.card_audio_google
 }
 
-private fun CardAudio.details(): Int = when (this) {
-    CardAudio.OFF -> R.string.card_audio_off_details
-    CardAudio.PHONE -> R.string.card_audio_phone_details
-    CardAudio.GOOGLE -> R.string.card_audio_google_details
+private fun CardAudio.details(): StringResource = when (this) {
+    CardAudio.OFF -> Res.string.card_audio_off_details
+    CardAudio.PHONE -> Res.string.card_audio_phone_details
+    CardAudio.GOOGLE -> Res.string.card_audio_google_details
 }

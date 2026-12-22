@@ -133,9 +133,11 @@ import app.honmani.reader.known.KnownWords
 import app.honmani.reader.known.RankedWord
 import app.honmani.reader.lookup.DictionaryLookup
 import app.honmani.reader.lookup.LookupGroups
+import app.honmani.reader.lookup.RadicalIndex
 import app.honmani.reader.platform.HonmaniLog
 import app.honmani.reader.platform.KeyValueStore
 import app.honmani.reader.platform.inWriteTransaction
+import app.honmani.reader.ui.library.PickedFile
 import app.honmani.reader.ui.reader.TtuLibrary
 import app.honmani.reader.ui.reader.TtuLibraryException
 import java.io.File
@@ -188,6 +190,9 @@ abstract class HonmaniContainer {
      */
     abstract val deviceStore: KeyValueStore
 
+    /** A small settings file of its own, for what neither belongs in a backup nor to the device settings. */
+    abstract fun smallStore(name: String): KeyValueStore
+
     /** One for the app: catalogue passwords and the Google key share its key. */
     protected abstract val credentialCipher: CredentialCipher
 
@@ -201,10 +206,28 @@ abstract class HonmaniContainer {
     abstract fun openDocumentTree(handle: String): DocumentTree?
 
     /** Writes to the document [handle] of a folder from [openDocumentTree]. */
-    protected abstract fun openOutput(handle: String): OutputStream?
+    abstract fun openOutput(handle: String): OutputStream?
 
     /** This device's name in backups and sync files. */
     abstract val deviceName: String
+
+    /** A short message over whatever is on screen; also from the background. */
+    abstract fun showMessage(text: String)
+
+    /** Deletes the file [handle] an export could not finish. */
+    abstract fun deleteOutput(handle: String)
+
+    /** Opens the picked file [handle] with its name; null if it can't be read. */
+    abstract fun openPicked(handle: String): PickedFile?
+
+    /** False while the device is set to silent: nothing plays by itself then. */
+    open fun mayPlayByItself(): Boolean = true
+
+    /** The kanji by their parts, for the search by radicals; reads a file, so not on the main thread. */
+    abstract fun radicalIndex(): RadicalIndex
+
+    /** Timings of a lookup, for the log. */
+    open fun logLookup(text: String) = HonmaniLog.d("Honmani.lookup", text)
 
     protected open val loginGate: LoginGate by lazy { LoginGate() }
 

@@ -1,6 +1,10 @@
 package app.honmani.reader.ui.library
 
-import app.honmani.reader.R
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.library_empty_reading
+import app.honmani.reader.sharedui.resources.library_folder_empty
+import app.honmani.reader.sharedui.resources.library_search_empty
+import app.honmani.reader.sharedui.resources.library_search_empty_narrowed
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -11,7 +15,7 @@ class LibraryFilterTest {
 
     @Test
     fun anEmptySearchSaysWhenItLooksAtOnlySomeBooks() {
-        assertEquals(R.string.library_search_empty, emptyShelfText(LibraryUiState(query = "猫")))
+        assertEquals(Res.string.library_search_empty, emptyShelfText(LibraryUiState(query = "猫")))
         assertFalse(LibraryUiState(query = "猫").searchNarrowed)
         for (state in listOf(
             LibraryUiState(query = "猫", filter = ReadingStatus.READING),
@@ -19,12 +23,12 @@ class LibraryFilterTest {
             LibraryUiState(query = "猫", showHidden = true),
         )) {
             assertTrue(state.searchNarrowed)
-            assertEquals(R.string.library_search_empty_narrowed, emptyShelfText(state))
+            assertEquals(Res.string.library_search_empty_narrowed, emptyShelfText(state))
         }
         // Without a search the shelf says why it is empty, as before.
         assertFalse(LibraryUiState(filter = ReadingStatus.READING).searchNarrowed)
-        assertEquals(R.string.library_empty_reading, emptyShelfText(LibraryUiState(filter = ReadingStatus.READING)))
-        assertEquals(R.string.library_folder_empty, emptyShelfText(LibraryUiState(folderId = 3)))
+        assertEquals(Res.string.library_empty_reading, emptyShelfText(LibraryUiState(filter = ReadingStatus.READING)))
+        assertEquals(Res.string.library_folder_empty, emptyShelfText(LibraryUiState(folderId = 3)))
     }
 
     @Test

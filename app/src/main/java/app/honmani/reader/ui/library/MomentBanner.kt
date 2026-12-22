@@ -36,15 +36,16 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import app.honmani.reader.R
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.action_dismiss
 import app.honmani.reader.ui.theme.LocalMotionEnabled
 import app.honmani.reader.ui.theme.motionBounce
 import app.honmani.reader.ui.theme.motionTween
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * A milestone or level-up, as a card sliding in at the top of the screen. It takes no focus and
@@ -61,7 +62,7 @@ fun MomentBanner(
     modifier: Modifier = Modifier,
 ) {
     val motionOn = LocalMotionEnabled.current
-    val dismissLabel = stringResource(R.string.action_dismiss)
+    val dismissLabel = stringResource(Res.string.action_dismiss)
     // The text stays while the banner slides out; a fresh id resets swipe state whenever a banner appears.
     var lastText by remember { mutableStateOf(text.orEmpty()) }
     var wasVisible by remember { mutableStateOf(false) }

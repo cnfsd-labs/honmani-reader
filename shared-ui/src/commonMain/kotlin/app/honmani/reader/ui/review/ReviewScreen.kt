@@ -1,0 +1,1248 @@
+package app.honmani.reader.ui.review
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import app.honmani.reader.audio.UiSound
+import app.honmani.reader.data.review.ReviewSentence
+import app.honmani.reader.data.words.WordRepository
+import app.honmani.reader.lookup.FuriganaOverride
+import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
+import app.honmani.reader.sharedui.platform.LocalPlatformActions
+import app.honmani.reader.sharedui.platform.PlatformBackHandler
+import app.honmani.reader.sharedui.platform.rememberMessages
+import app.honmani.reader.sharedui.platform.textOf
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.action_cancel
+import app.honmani.reader.sharedui.resources.action_lookup_word
+import app.honmani.reader.sharedui.resources.action_more_options
+import app.honmani.reader.sharedui.resources.action_save
+import app.honmani.reader.sharedui.resources.action_undo
+import app.honmani.reader.sharedui.resources.furigana_correct
+import app.honmani.reader.sharedui.resources.ic_listen
+import app.honmani.reader.sharedui.resources.ic_stop
+import app.honmani.reader.sharedui.resources.review_add_note
+import app.honmani.reader.sharedui.resources.review_bury
+import app.honmani.reader.sharedui.resources.review_card_back
+import app.honmani.reader.sharedui.resources.review_card_back_note
+import app.honmani.reader.sharedui.resources.review_card_front
+import app.honmani.reader.sharedui.resources.review_close
+import app.honmani.reader.sharedui.resources.review_continue_reading
+import app.honmani.reader.sharedui.resources.review_done_again
+import app.honmani.reader.sharedui.resources.review_done_close
+import app.honmani.reader.sharedui.resources.review_done_counts
+import app.honmani.reader.sharedui.resources.review_done_empty
+import app.honmani.reader.sharedui.resources.review_done_held_back
+import app.honmani.reader.sharedui.resources.review_done_known_words
+import app.honmani.reader.sharedui.resources.review_done_known_words_more
+import app.honmani.reader.sharedui.resources.review_done_limit_reached
+import app.honmani.reader.sharedui.resources.review_done_now_known
+import app.honmani.reader.sharedui.resources.review_done_remembered
+import app.honmani.reader.sharedui.resources.review_done_time
+import app.honmani.reader.sharedui.resources.review_done_title
+import app.honmani.reader.sharedui.resources.review_done_tomorrow
+import app.honmani.reader.sharedui.resources.review_edit_label
+import app.honmani.reader.sharedui.resources.review_edit_meaning
+import app.honmani.reader.sharedui.resources.review_edit_note
+import app.honmani.reader.sharedui.resources.review_edit_title
+import app.honmani.reader.sharedui.resources.review_forgot
+import app.honmani.reader.sharedui.resources.review_from_book
+import app.honmani.reader.sharedui.resources.review_got_it
+import app.honmani.reader.sharedui.resources.review_left
+import app.honmani.reader.sharedui.resources.review_mark_known
+import app.honmani.reader.sharedui.resources.review_more
+import app.honmani.reader.sharedui.resources.review_new_label
+import app.honmani.reader.sharedui.resources.review_no_meaning
+import app.honmani.reader.sharedui.resources.review_not_a_word
+import app.honmani.reader.sharedui.resources.review_note_label
+import app.honmani.reader.sharedui.resources.review_note_title
+import app.honmani.reader.sharedui.resources.review_now
+import app.honmani.reader.sharedui.resources.review_open_in_book
+import app.honmani.reader.sharedui.resources.review_remove
+import app.honmani.reader.sharedui.resources.review_show_answer
+import app.honmani.reader.sharedui.resources.review_speak_sentence
+import app.honmani.reader.sharedui.resources.review_speak_word
+import app.honmani.reader.sharedui.resources.review_speaker_sentence
+import app.honmani.reader.sharedui.resources.review_speaker_stop
+import app.honmani.reader.sharedui.resources.review_speaker_word
+import app.honmani.reader.sharedui.resources.review_stop_audio
+import app.honmani.reader.sharedui.resources.review_suspend
+import app.honmani.reader.sharedui.resources.review_swipe_hint
+import app.honmani.reader.sharedui.resources.review_title
+import app.honmani.reader.ui.ProgressBar
+import app.honmani.reader.ui.SwipeableSnackbarHost
+import app.honmani.reader.ui.anki.rememberAnkiAccess
+import app.honmani.reader.ui.anki.rememberAnkiEnabled
+import app.honmani.reader.ui.anki.showAnkiResult
+import app.honmani.reader.ui.anki.showVoiceProblem
+import app.honmani.reader.ui.dismissOnTap
+import app.honmani.reader.ui.keepTaps
+import app.honmani.reader.ui.reader.FuriganaDialog
+import app.honmani.reader.ui.reader.LookupPanel
+import app.honmani.reader.ui.reader.ReaderViewModel
+import app.honmani.reader.ui.stats.duration as statsDuration
+import app.honmani.reader.ui.theme.CollectHaptics
+import app.honmani.reader.ui.theme.Haptic
+import app.honmani.reader.ui.theme.HapticThreshold
+import app.honmani.reader.ui.theme.LocalEInk
+import app.honmani.reader.ui.theme.LocalMotionEnabled
+import app.honmani.reader.ui.theme.MotionSpinner
+import app.honmani.reader.ui.theme.ja
+import app.honmani.reader.ui.theme.motionBounce
+import app.honmani.reader.ui.theme.motionSpring
+import app.honmani.reader.ui.theme.motionTween
+import app.honmani.reader.ui.theme.rememberHaptics
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+
+/**
+ * The review: one card at a time. Tap to show the answer, then Forgot or Got it (or swipe left
+ * or right). Every answer is saved at once, so Back keeps what was done.
+ */
+@Composable
+fun ReviewScreen(
+    onClose: () -> Unit,
+    /** Opens the book (by its library id) a card's sentence came from, at the sentence's place (ttu's character count) if known. */
+    onOpenBook: (bookId: Long, position: Long?) -> Unit,
+    /** Opens Settings → Dictionaries from the lookup panel when no dictionaries are installed. */
+    onOpenDictionaries: () -> Unit = {},
+    /** The book read last, offered when the session is done; null: only Close. */
+    continueBook: ReadNext.Continue? = null,
+    viewModel: ReviewViewModel = viewModel(factory = ReviewViewModel.factory(LocalHonmaniContainer.current)),
+    // Its own lookup panel: a look-up on a card saves no word and counts as no lapse.
+    panelModel: ReaderViewModel = viewModel(key = "review", factory = ReaderViewModel.reviewFactory(LocalHonmaniContainer.current)),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val actions = LocalPlatformActions.current
+    val messages = rememberMessages()
+    val snackbar = remember { SnackbarHostState() }
+    val anki = rememberAnkiAccess()
+    val ankiEnabled = rememberAnkiEnabled()
+    LaunchedEffect(viewModel) { viewModel.startIfNeeded() }
+    // A card answered with motion on leaves as a ghost while the next one is already shown; the answer
+    // itself is recorded at once, so a tap during the animation works.
+    val motionOn = LocalMotionEnabled.current
+    var leaving by remember { mutableStateOf<Leaving?>(null) }
+    val undo: (Long?) -> Unit = { action ->
+        leaving = null
+        viewModel.undo(action)
+    }
+    // The action the snackbar on screen names; a newer action (or an undo) closes it.
+    var noticeAction by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(viewModel) {
+        viewModel.notices.collect { notice ->
+            noticeAction = notice.action
+            val result = snackbar.showSnackbar(
+                message = textOf(notice.message, notice.word),
+                actionLabel = if (notice.undoable) textOf(Res.string.action_undo) else null,
+                duration = SnackbarDuration.Short,
+            )
+            noticeAction = null
+            if (result == SnackbarResult.ActionPerformed) undo(notice.action)
+        }
+    }
+    LaunchedEffect(state.lastAction, noticeAction) {
+        if (noticeAction != null && noticeAction != state.lastAction) snackbar.currentSnackbarData?.dismiss()
+    }
+    // Predefined haptic effects follow the system's touch-feedback setting; the sounds are off by default.
+    val haptics = rememberHaptics()
+    val uiSounds = LocalHonmaniContainer.current.uiSounds
+    LaunchedEffect(viewModel) {
+        viewModel.cues.collect { cue ->
+            // Swiped answers already ticked when crossing the commit threshold; avoid a double buzz on release.
+            if (!cue.swiped || cue.finished) {
+                haptics.perform(if (cue.gotIt || cue.finished) Haptic.Confirm else Haptic.Reject)
+            }
+            uiSounds.play(
+                when {
+                    cue.finished -> UiSound.SESSION_DONE
+                    cue.gotIt -> UiSound.GOT_IT
+                    else -> UiSound.FORGOT
+                },
+            )
+            // The session is done: the home-screen widget's due count goes down.
+            if (cue.finished) actions.refreshWidget()
+        }
+    }
+    LaunchedEffect(viewModel) {
+        viewModel.voiceProblems.collect { showVoiceProblem(messages, it) }
+    }
+    // Sound ends with the screen: leaving the app or the review, never over the next thing.
+    // A rotation recreates the activity but not the screen's state: the sound plays on.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, viewModel) {
+                val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP && !actions.isRecreating) viewModel.stopAudio("background")
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            if (!actions.isRecreating) viewModel.endSession()
+        }
+    }
+    LaunchedEffect(panelModel) {
+        panelModel.ankiResults.collect { (expression, result) -> showAnkiResult(messages, expression, result) }
+    }
+    CollectHaptics(panelModel.haptics)
+    LaunchedEffect(panelModel) {
+        panelModel.voiceProblems.collect { showVoiceProblem(messages, it) }
+    }
+    PlatformBackHandler(onBack = onClose)
+
+    val answer: (Boolean, Float) -> Unit = { gotIt, from ->
+        val shown = state.card
+        if (motionOn && shown != null && (state.revealed || state.swipeBeforeReveal)) {
+            leaving = Leaving(shown, state.revealed, state.showSentence, cardKey(state), gotIt, from)
+        }
+        if (from != 0f) viewModel.swiped()
+        if (gotIt) viewModel.gotIt(swiped = from != 0f) else viewModel.forgot(swiped = from != 0f)
+    }
+
+    Surface(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            topBar = {
+                ReviewTopBar(
+                    state = state,
+                    viewModel = viewModel,
+                    onUndo = { undo(null) },
+                    onClose = onClose,
+                    onLookUp = { card -> panelModel.showSearched(card.expression, card.reading) },
+                    onOpenBook = onOpenBook,
+                )
+            },
+            // The answer buttons sit in the bottom bar so a snackbar shows above them, never over them.
+            // Kept while the last card's leaving ghost is still flying off so the card height doesn't jump.
+            bottomBar = {
+                if (state.card != null || leaving != null) {
+                    val bottomBarResize = motionTween<androidx.compose.ui.unit.IntSize>(REVEAL_MS)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .windowInsetsPadding(WindowInsets.navigationBars)
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                            .graphicsLayer { alpha = if (state.card == null) 0f else 1f }
+                            .then(if (motionOn) Modifier.animateContentSize(bottomBarResize) else Modifier),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        val card = state.card ?: leaving?.card
+                        if (state.speakers && card != null) {
+                            Speakers(
+                                withSentence = state.showSentence && card.sentence != null,
+                                speaking = state.speaking,
+                                onWord = viewModel::speakWord,
+                                onSentence = viewModel::speakSentence,
+                            )
+                        }
+                        AnswerButtons(
+                            revealed = state.revealed || state.card == null,
+                            swipeHint = state.swipeHint && state.card != null,
+                            onReveal = viewModel::reveal,
+                            onForgot = { answer(false, 0f) },
+                            onGotIt = { answer(true, 0f) },
+                        )
+                    }
+                }
+            },
+            snackbarHost = { SwipeableSnackbarHost(snackbar) },
+        ) { padding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                val card = state.card
+                // Shared container so the last card's exit animation plays cleanly over Finished and clears leaving.
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    if (card != null) {
+                        val shownKey = cardKey(state)
+                        // A fresh state per card; the one after an answered card comes in with a small scale and fade.
+                        key(shownKey) {
+                            val entering = remember { leaving != null }
+                            if (leaving?.key != shownKey) {
+                                CardFace(
+                                    card = card,
+                                    revealed = state.revealed,
+                                    showSentence = state.showSentence,
+                                    swipeBeforeReveal = state.swipeBeforeReveal,
+                                    entering = entering,
+                                    onReveal = viewModel::reveal,
+                                    onAnswer = answer,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
+                        }
+                    } else if (!state.loading) {
+                        // Wait for the last card's exit animation to clear before starting the Finished pop.
+                        if (leaving == null) {
+                            Finished(state, onClose, continueBook, { onOpenBook(it, null) }, viewModel::reviewMore, modifier = Modifier.fillMaxSize())
+                        }
+                    } else {
+                        LoadingSpinner(Modifier.fillMaxSize())
+                    }
+                    leaving?.let { gone ->
+                        key(gone) {
+                            CardFace(
+                                card = gone.card,
+                                revealed = gone.revealed,
+                                showSentence = gone.showSentence,
+                                leave = gone,
+                                onLeft = { if (leaving === gone) leaving = null },
+                                onReveal = {},
+                                onAnswer = { _, _ -> },
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    val panel by panelModel.panel.collectAsStateWithLifecycle()
+    val shown = panel
+    if (shown != null) {
+        PlatformBackHandler { if (!panelModel.back()) panelModel.dismiss() }
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = SCRIM_ALPHA))
+                .dismissOnTap(panelModel::dismiss),
+        ) {
+            LookupPanel(
+                state = shown,
+                availableHeight = maxHeight,
+                onClose = panelModel::dismiss,
+                onOpenDictionaries = {
+                    panelModel.dismiss()
+                    onOpenDictionaries()
+                },
+                onAddToAnki = { group -> anki.whenReady { panelModel.addToAnki(group) } },
+                showAnki = ankiEnabled,
+                onSetStarred = panelModel::setStarred,
+                onListen = panelModel::listen,
+                onLookupWord = panelModel::lookupWord,
+                onShowKanji = panelModel::showKanji,
+                onBack = { panelModel.back() },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .keepTaps(),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ReviewTopBar(
+    state: ReviewUiState,
+    viewModel: ReviewViewModel,
+    onUndo: () -> Unit,
+    onClose: () -> Unit,
+    onLookUp: (ReviewCardUi) -> Unit,
+    onOpenBook: (Long, Long?) -> Unit,
+) {
+    var menuOpen by remember { mutableStateOf(false) }
+    var editing by rememberSaveable { mutableStateOf(false) }
+    var editingNote by rememberSaveable { mutableStateOf(false) }
+    var editingFurigana by rememberSaveable { mutableStateOf(false) }
+    val card = state.card
+    Surface(color = MaterialTheme.colorScheme.surface) {
+      Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.statusBars)
+                .padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onClose) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.review_close))
+            }
+            Text(
+                text = if (card != null) stringResource(Res.string.review_left, state.remaining) else stringResource(Res.string.review_title),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f),
+            )
+            // Only once there is something to take back.
+            if (state.canUndo) {
+                TextButton(onClick = onUndo) {
+                    Text(stringResource(Res.string.action_undo))
+                }
+            }
+            if (card != null) {
+                Box {
+                    IconButton(onClick = { menuOpen = true }) {
+                        Icon(Icons.Filled.MoreVert, contentDescription = stringResource(Res.string.action_more_options))
+                    }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        val close = { menuOpen = false }
+                        MenuItem(Res.string.review_bury, close, viewModel::bury)
+                        MenuItem(Res.string.review_mark_known, close, viewModel::markKnown)
+                        MenuItem(Res.string.review_suspend, close, viewModel::suspend)
+                        MenuItem(Res.string.review_now, close, viewModel::reviewNow)
+                        MenuItem(Res.string.review_edit_meaning, close) { editing = true }
+                        MenuItem(if (card.note.isEmpty()) Res.string.review_add_note else Res.string.review_edit_note, close) {
+                            editingNote = true
+                        }
+                        if (FuriganaOverride.canCorrect(card.expression)) {
+                            MenuItem(Res.string.furigana_correct, close) { editingFurigana = true }
+                        }
+                        MenuItem(Res.string.action_lookup_word, close) { onLookUp(card) }
+                        val sentence = card.sentence
+                        val bookId = sentence?.bookId
+                        if (bookId != null) MenuItem(Res.string.review_open_in_book, close) { onOpenBook(bookId, sentence.position) }
+                        MenuItem(Res.string.review_not_a_word, close, viewModel::ignore)
+                        MenuItem(Res.string.review_remove, close, viewModel::remove)
+                    }
+                }
+            }
+        }
+        // How far the session is: it fills as cards are answered (a Forgot adds its card again at the end),
+        // and stays full on the finished screen so the bar doesn't jump away.
+        if (card != null || state.done > 0) {
+            ProgressBar(
+                progress = { state.progress },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+            )
+        }
+      }
+    }
+    if (editing && card != null) {
+        var text by rememberSaveable(card.wordId) { mutableStateOf(card.gloss) }
+        val save = {
+            editing = false
+            viewModel.editMeaning(text.trim())
+        }
+        AlertDialog(
+            onDismissRequest = { editing = false },
+            properties = DialogProperties(dismissOnClickOutside = text == card.gloss),
+            title = { Text(stringResource(Res.string.review_edit_title, card.expression), style = LocalTextStyle.current.ja()) },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    OutlinedTextField(
+                        value = text,
+                        onValueChange = { text = it },
+                        textStyle = LocalTextStyle.current.ja(),
+                        label = { Text(stringResource(Res.string.review_edit_label)) },
+                        maxLines = 6,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { save() }),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = save) { Text(stringResource(Res.string.action_save)) }
+            },
+            dismissButton = { TextButton(onClick = { editing = false }) { Text(stringResource(Res.string.action_cancel)) } },
+        )
+    }
+    if (editingFurigana && card != null) {
+        FuriganaDialog(
+            expression = card.expression,
+            reading = card.reading,
+            furigana = card.furigana,
+            onSave = {
+                editingFurigana = false
+                viewModel.editFurigana(it)
+            },
+            onDismiss = { editingFurigana = false },
+        )
+    }
+    if (editingNote && card != null) {
+        var text by rememberSaveable(card.wordId) { mutableStateOf(card.note) }
+        AlertDialog(
+            onDismissRequest = { editingNote = false },
+            properties = DialogProperties(dismissOnClickOutside = text == card.note),
+            title = { Text(stringResource(Res.string.review_note_title, card.expression), style = LocalTextStyle.current.ja()) },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    OutlinedTextField(
+                        value = text,
+                        onValueChange = { text = it.take(WordRepository.MAX_NOTE_LENGTH) },
+                        textStyle = LocalTextStyle.current.ja(),
+                        label = { Text(stringResource(Res.string.review_note_label)) },
+                        supportingText = { Text("${text.length}/${WordRepository.MAX_NOTE_LENGTH}") },
+                        minLines = 3,
+                        maxLines = 8,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    editingNote = false
+                    viewModel.editNote(text)
+                }) { Text(stringResource(Res.string.action_save)) }
+            },
+            dismissButton = { TextButton(onClick = { editingNote = false }) { Text(stringResource(Res.string.action_cancel)) } },
+        )
+    }
+}
+
+@Composable
+private fun MenuItem(@androidx.annotation.StringRes label: StringResource, close: () -> Unit, action: () -> Unit) {
+    DropdownMenuItem(
+        text = { Text(stringResource(label)) },
+        onClick = {
+            close()
+            action()
+        },
+    )
+}
+
+/** The card: the front, and below it the back once shown. Swiping it (after the answer is shown) grades it. */
+@Composable
+private fun CardFace(
+    card: ReviewCardUi,
+    revealed: Boolean,
+    showSentence: Boolean,
+    onReveal: () -> Unit,
+    /** Graded: got it (right) or forgot (left), and how far the card had been dragged. */
+    onAnswer: (gotIt: Boolean, from: Float) -> Unit,
+    modifier: Modifier = Modifier,
+    /** Allow swiping Forgot / Got it from the front before revealing. */
+    swipeBeforeReveal: Boolean = false,
+    /** Comes in with a small scale and fade (the card after an answered one). */
+    entering: Boolean = false,
+    /** Not a live card but the one that was just answered, leaving in the direction of its answer. */
+    leave: Leaving? = null,
+    onLeft: () -> Unit = {},
+) {
+    val sentence = card.sentence.takeIf { showSentence }
+    val offset = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val haptics = rememberHaptics()
+    val swipeThreshold = remember(card.wordId) { HapticThreshold() }
+    val canSwipeNow by rememberUpdatedState(revealed || swipeBeforeReveal)
+    val answerNow by rememberUpdatedState(onAnswer)
+    val settle = motionSpring<Float>(Spring.DampingRatioLowBouncy, Spring.StiffnessMedium)
+    val settleNow by rememberUpdatedState(settle)
+    val motionOn = LocalMotionEnabled.current
+    val enter = remember { Animatable(if (entering && motionOn) 0f else 1f) }
+    val leaveSpec = motionTween<Float>(LEAVE_MS, LEAVE_EASING)
+    val leaveProgress = remember { Animatable(0f) }
+    val enterSpec = motionTween<Float>(ENTER_MS)
+    LaunchedEffect(Unit) { enter.animateTo(1f, enterSpec) }
+    val frontText = sentence?.text ?: card.expression
+    val description = if (revealed) {
+        val meaning = card.gloss.ifBlank { stringResource(Res.string.review_no_meaning) }
+        if (card.note.isEmpty()) {
+            stringResource(Res.string.review_card_back, frontText, card.shownReading, meaning)
+        } else {
+            stringResource(Res.string.review_card_back_note, frontText, card.shownReading, meaning, card.note)
+        }
+    } else {
+        stringResource(Res.string.review_card_front, frontText)
+    }
+    val forgotLabel = stringResource(Res.string.review_forgot)
+    val gotItLabel = stringResource(Res.string.review_got_it)
+    val showLabel = stringResource(Res.string.review_show_answer)
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val distance = constraints.maxWidth * SWIPE_FRACTION
+        if (leave != null) {
+            LaunchedEffect(leave) {
+                leaveProgress.animateTo(1f, leaveSpec)
+                onLeft()
+            }
+        }
+        val leaveTarget = (if (leave?.gotIt == true) 1f else -1f) * constraints.maxWidth
+        val x = if (leave != null) leave.from + (leaveTarget - leave.from) * leaveProgress.value else offset.value
+        val progress = (x / distance).coerceIn(-1f, 1f)
+        val tint = when {
+            progress < 0 -> MaterialTheme.colorScheme.errorContainer
+            else -> MaterialTheme.colorScheme.primaryContainer
+        }
+        val eInk = LocalEInk.current
+        val containerColor = lerp(MaterialTheme.colorScheme.surfaceContainerHigh, tint, abs(progress) * 0.8f)
+        val cardShape = RoundedCornerShape(28.dp)
+        val eInkBorder = if (eInk) {
+            BorderStroke(
+                width = if (abs(progress) >= 1f) 2.5.dp else 1.dp,
+                color = if (abs(progress) >= 1f) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+            )
+        } else {
+            null
+        }
+        val cardTransform = Modifier
+            .fillMaxSize()
+            .graphicsLayer {
+                translationX = x
+                rotationZ = progress * 4f
+                val appear = enter.value
+                scaleX = ENTER_SCALE + (1f - ENTER_SCALE) * appear
+                scaleY = scaleX
+                val leaveAlpha = 1f - ((leaveProgress.value - 0.5f) * 2f).coerceIn(0f, 1f)
+                alpha = appear * leaveAlpha
+            }
+        val cardBody: @Composable () -> Unit = {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(
+                        if (leave == null) {
+                            Modifier
+                                .then(if (!revealed) Modifier.clickable(onClickLabel = showLabel, onClick = onReveal) else Modifier)
+                                .verticalScroll(rememberScrollState())
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+              // The answer appears under the front with a fade and a small rise; the height eases with it.
+              Column(
+                modifier = if (leave == null) Modifier.animateContentSize(motionTween(REVEAL_MS)) else Modifier,
+                horizontalAlignment = Alignment.CenterHorizontally,
+              ) {
+                if (card.isNew) {
+                    Text(
+                        stringResource(Res.string.review_new_label),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                }
+                if (sentence != null) {
+                    Text(
+                        marked(sentence),
+                        style = MaterialTheme.typography.headlineSmall.ja(),
+                        textAlign = if (sentence.text.length > LONG_SENTENCE_CHARS) TextAlign.Start else TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                } else {
+                    Text(card.expression, style = MaterialTheme.typography.displaySmall.ja(), textAlign = TextAlign.Center)
+                }
+                AnimatedVisibility(
+                    visible = revealed,
+                    enter = if (motionOn) {
+                        fadeIn(motionTween(REVEAL_MS)) + slideInVertically(motionTween(REVEAL_MS)) { it / 12 }
+                    } else {
+                        EnterTransition.None
+                    },
+                    exit = ExitTransition.None,
+                ) {
+                  Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Spacer(Modifier.height(16.dp))
+                    HorizontalDivider()
+                    Spacer(Modifier.height(16.dp))
+                    val reading = card.shownReading.takeIf { it.isNotEmpty() && it != card.expression }
+                    val heading = when {
+                        sentence != null && reading != null -> "${card.expression} · $reading"
+                        sentence != null -> card.expression
+                        else -> reading
+                    }
+                    if (heading != null) {
+                        Text(
+                            heading,
+                            style = MaterialTheme.typography.titleLarge.ja(),
+                            textAlign = TextAlign.Center,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    Text(
+                        card.gloss.ifBlank { stringResource(Res.string.review_no_meaning) },
+                        style = MaterialTheme.typography.bodyLarge.ja(),
+                        textAlign = TextAlign.Center,
+                    )
+                    if (card.note.isNotEmpty()) {
+                        Spacer(Modifier.height(16.dp))
+                        Text(
+                            stringResource(Res.string.review_note_label),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Text(
+                            card.note,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                    val title = card.sentence?.bookTitle
+                    if (!title.isNullOrBlank()) {
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            stringResource(Res.string.review_from_book, title),
+                            style = MaterialTheme.typography.labelMedium.ja(),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                  }
+                }
+              }
+            }
+        }
+        if (leave != null) {
+            // Non-interactive ghost: plain Box without Surface/Card or verticalScroll so taps pass straight to the next card.
+            Box(
+                modifier = cardTransform
+                    .clip(cardShape)
+                    .background(containerColor, cardShape)
+                    .then(if (eInkBorder != null) Modifier.border(eInkBorder, cardShape) else Modifier)
+                    .clearAndSetSemantics {},
+            ) {
+                cardBody()
+            }
+        } else {
+            Card(
+                shape = cardShape,
+                border = eInkBorder,
+                modifier = cardTransform
+                    .pointerInput(distance) {
+                        detectHorizontalDragGestures(
+                            onDragEnd = {
+                                swipeThreshold.reset()
+                                val moved = offset.value
+                                scope.launch {
+                                    when {
+                                        canSwipeNow && moved <= -distance -> answerNow(false, moved)
+                                        canSwipeNow && moved >= distance -> answerNow(true, moved)
+                                        else -> offset.animateTo(0f, settleNow)
+                                    }
+                                }
+                            },
+                            onDragCancel = {
+                                swipeThreshold.reset()
+                                scope.launch { offset.animateTo(0f, settleNow) }
+                            },
+                            onHorizontalDrag = { change, amount ->
+                                change.consume()
+                                if (canSwipeNow) {
+                                    val next = (offset.value + amount).coerceIn(-distance * 1.4f, distance * 1.4f)
+                                    swipeThreshold.update(abs(next) >= distance)?.let(haptics::perform)
+                                    scope.launch { offset.snapTo(next) }
+                                }
+                            },
+                        )
+                    }
+                    .clearAndSetSemantics {
+                        contentDescription = description
+                        if (!revealed) {
+                            role = Role.Button
+                            onClick(label = showLabel) { onReveal(); true }
+                        }
+                        if (revealed || swipeBeforeReveal) {
+                            customActions = listOf(
+                                CustomAccessibilityAction(forgotLabel) { answerNow(false, 0f); true },
+                                CustomAccessibilityAction(gotItLabel) { answerNow(true, 0f); true },
+                            )
+                        }
+                    },
+                colors = CardDefaults.cardColors(containerColor = containerColor),
+            ) {
+                cardBody()
+            }
+        }
+    }
+}
+
+/** The sentence with the looked-up word set apart. */
+@Composable
+private fun marked(sentence: ReviewSentence): AnnotatedString {
+    val highlight = SpanStyle(
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.primary,
+        textDecoration = if (LocalEInk.current) TextDecoration.Underline else TextDecoration.None,
+    )
+    return buildAnnotatedString {
+        append(sentence.text.substring(0, sentence.start))
+        withStyle(highlight) { append(sentence.text.substring(sentence.start, sentence.end)) }
+        append(sentence.text.substring(sentence.end))
+    }
+}
+
+/**
+ * The word's and the sentence's speaker buttons, above the answer buttons on the front and the back. Short labels
+ * (TalkBack reads the longer description); at a large font the second button wraps to its own line.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Speakers(
+    withSentence: Boolean,
+    speaking: ReviewSpeaking,
+    onWord: () -> Unit,
+    onSentence: () -> Unit,
+) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 8.dp),
+    ) {
+        SpeakerButton(
+            label = Res.string.review_speaker_word,
+            description = Res.string.review_speak_word,
+            playing = speaking == ReviewSpeaking.WORD,
+            onClick = onWord,
+        )
+        if (withSentence) {
+            SpeakerButton(
+                label = Res.string.review_speaker_sentence,
+                description = Res.string.review_speak_sentence,
+                playing = speaking == ReviewSpeaking.SENTENCE,
+                onClick = onSentence,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SpeakerButton(
+    @androidx.annotation.StringRes label: StringResource,
+    @androidx.annotation.StringRes description: StringResource,
+    playing: Boolean,
+    onClick: () -> Unit,
+) {
+    val spoken = stringResource(if (playing) Res.string.review_stop_audio else description)
+    TextButton(
+        onClick = onClick,
+        colors = if (playing) {
+            ButtonDefaults.textButtonColors(
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            )
+        } else {
+            ButtonDefaults.textButtonColors()
+        },
+        modifier = Modifier.semantics { contentDescription = spoken },
+    ) {
+        Icon(
+            painterResource(if (playing) Res.drawable.ic_stop else Res.drawable.ic_listen),
+            contentDescription = null,
+            modifier = Modifier.size(20.dp),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            stringResource(if (playing) Res.string.review_speaker_stop else label),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun AnswerButtons(revealed: Boolean, swipeHint: Boolean, onReveal: () -> Unit, onForgot: () -> Unit, onGotIt: () -> Unit) {
+    // Brief guard after reveal so an accidental double tap on "Show answer" never grades the card.
+    // Guarded in onClick rather than enabled so outgoing buttons never flash disabled during Crossfade.
+    var gradeReady by remember { mutableStateOf(revealed) }
+    LaunchedEffect(revealed) {
+        if (revealed) {
+            gradeReady = false
+            delay(GRADE_GUARD_MS)
+            gradeReady = true
+        }
+    }
+    val eInk = LocalEInk.current
+    Crossfade(
+        targetState = revealed,
+        animationSpec = motionTween(REVEAL_MS),
+        label = "answer buttons",
+    ) { isRevealed ->
+        if (!isRevealed) {
+            Button(
+                onClick = { if (!revealed) onReveal() },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = BUTTON_HEIGHT),
+            ) { Text(stringResource(Res.string.review_show_answer)) }
+        } else {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = { if (revealed && gradeReady) onForgot() },
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = if (eInk) 1f else 0.7f)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = BUTTON_HEIGHT),
+                    ) { Text(stringResource(Res.string.review_forgot), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center) }
+                    Button(
+                        onClick = { if (revealed && gradeReady) onGotIt() },
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = BUTTON_HEIGHT),
+                    ) { Text(stringResource(Res.string.review_got_it), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center) }
+                }
+                if (swipeHint) Text(
+                    stringResource(Res.string.review_swipe_hint),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun Finished(
+    state: ReviewUiState,
+    onClose: () -> Unit,
+    continueBook: ReadNext.Continue?,
+    onOpenBook: (Long) -> Unit,
+    /** Starts a short extra session of the cards the daily limit kept back. */
+    onReviewMore: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val answered = state.forgotten + state.remembered
+    val motionOn = LocalMotionEnabled.current
+    // Plays once when the session ends; the saved flag keeps a rotation from playing it again.
+    var played by rememberSaveable { mutableStateOf(false) }
+    val rewarding = motionOn && !played && answered > 0
+    val pop = remember { Animatable(if (rewarding) 0f else 1f) }
+    val burst = remember { Animatable(if (rewarding) 0f else 1f) }
+    // The pop overshoots on purpose: the session's reward.
+    val popSpec = motionBounce<Float>(Spring.DampingRatioMediumBouncy)
+    val burstSpec = motionTween<Float>(BURST_MS, LinearOutSlowInEasing)
+    LaunchedEffect(Unit) {
+        if (rewarding) {
+            played = true
+            launch { pop.animateTo(1f, popSpec) }
+            burst.animateTo(1f, burstSpec)
+        }
+    }
+    val accents = listOf(
+        MaterialTheme.colorScheme.primary,
+        MaterialTheme.colorScheme.tertiary,
+        MaterialTheme.colorScheme.secondary,
+    )
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .heightIn(min = maxHeight),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+        // Burst dots draw unclipped behind the check circle so the layout doesn't waste 128 dp of dead height.
+        Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier
+                .padding(bottom = 16.dp)
+                .size(CHECK_SIZE)
+                .drawBehind {
+                    if (motionOn && burst.value < 1f) {
+                        val t = burst.value
+                        val centre = Offset(size.width / 2f, size.height / 2f)
+                        val from = size.minDimension / 4f
+                        val reach = BURST_AREA.toPx() / 2f
+                        for (i in 0 until BURST_DOTS) {
+                            val angle = i * (2f * PI.toFloat() / BURST_DOTS) + (i % 3) * 0.07f
+                            val far = from + (reach - from) * (0.65f + 0.35f * ((i * 7) % 5) / 4f)
+                            val r = from + (far - from) * t
+                            drawCircle(
+                                color = accents[i % accents.size],
+                                radius = (if (i % 2 == 0) 4.dp else 3.dp).toPx() * (1f - 0.5f * t),
+                                center = Offset(centre.x + cos(angle) * r, centre.y + sin(angle) * r),
+                                alpha = (1f - t * t).coerceIn(0f, 1f),
+                            )
+                        }
+                    }
+                }
+                .graphicsLayer {
+                    scaleX = pop.value
+                    scaleY = pop.value
+                },
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    Icons.Filled.Check,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(CHECK_SIZE / 2),
+                )
+            }
+        }
+        Text(
+            stringResource(Res.string.review_done_title),
+            style = MaterialTheme.typography.headlineSmall,
+            modifier = Modifier.semantics { heading() },
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            if (answered > 0) {
+                // The positive first; a part that is zero is left out.
+                val remembered = pluralStringResource(Res.plurals.review_done_remembered, state.remembered, state.remembered)
+                val again = pluralStringResource(Res.plurals.review_done_again, state.forgotten, state.forgotten)
+                when {
+                    state.forgotten == 0 -> remembered
+                    state.remembered == 0 -> again
+                    else -> stringResource(Res.string.review_done_counts, remembered, again)
+                }
+            } else if (state.heldBack > 0) {
+                stringResource(Res.string.review_done_limit_reached)
+            } else {
+                stringResource(Res.string.review_done_empty)
+            },
+            style = MaterialTheme.typography.bodyLarge,
+            textAlign = TextAlign.Center,
+            // The card TalkBack was on is gone: the end of the session is read out.
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        if (answered > 0) {
+            Spacer(Modifier.height(20.dp))
+            SessionFigures(state)
+        }
+        if (state.newlyKnown.isNotEmpty()) {
+            Spacer(Modifier.height(16.dp))
+            val shown = state.newlyKnown.take(KNOWN_WORDS_SHOWN).joinToString(" · ")
+            val more = state.newlyKnown.size - KNOWN_WORDS_SHOWN
+            Text(
+                if (more > 0) stringResource(Res.string.review_done_known_words_more, shown, more) else stringResource(Res.string.review_done_known_words, shown),
+                style = MaterialTheme.typography.bodyMedium.ja(),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        }
+        if (state.heldBack > 0) {
+            Spacer(Modifier.height(20.dp))
+            HeldBack(state.heldBack, onReviewMore)
+        }
+        Spacer(Modifier.height(24.dp))
+        if (continueBook != null) {
+            Button(onClick = { onOpenBook(continueBook.bookId) }) {
+                Text(
+                    stringResource(Res.string.review_continue_reading, continueBook.title),
+                    style = LocalTextStyle.current.ja(),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(onClick = onClose) { Text(stringResource(Res.string.review_done_close)) }
+        } else {
+            Button(onClick = onClose) { Text(stringResource(Res.string.review_done_close)) }
+        }
+        }
+    }
+}
+
+/** The session in figures: its time, the words it moved to Known and the reviews due tomorrow. Wraps at a large font. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SessionFigures(state: ReviewUiState) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Figure(statsDuration(state.millis / 1000), stringResource(Res.string.review_done_time))
+        val known = state.newlyKnown.size
+        if (known > 0) Figure(known.toString(), pluralStringResource(Res.plurals.review_done_now_known, known))
+        state.tomorrow?.let { Figure(it.toString(), stringResource(Res.string.review_done_tomorrow)) }
+    }
+}
+
+@Composable
+private fun Figure(value: String, label: String) {
+    // One stop for TalkBack: "3, now Known".
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .widthIn(min = FIGURE_WIDTH)
+            .semantics(mergeDescendants = true) {},
+    ) {
+        Text(value, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.Center)
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+    }
+}
+
+/** What the daily limit kept back today, gently, with a short extra session for whoever wants it. */
+@Composable
+private fun HeldBack(count: Int, onReviewMore: () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(16.dp)) {
+            Text(
+                pluralStringResource(Res.plurals.review_done_held_back, count, count),
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(8.dp))
+            val more = minOf(count, ReviewViewModel.MORE_CARDS)
+            OutlinedButton(onClick = onReviewMore, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(pluralStringResource(Res.plurals.review_more, more, more), textAlign = TextAlign.Center)
+            }
+        }
+    }
+}
+
+/** A card that was just answered, kept on screen while it leaves. [key] is the card's [cardKey]. */
+private class Leaving(
+    val card: ReviewCardUi,
+    val revealed: Boolean,
+    val showSentence: Boolean,
+    val key: Pair<Long, Int>,
+    val gotIt: Boolean,
+    /** Where the card was when answered (a swipe's drag), 0 for a button. */
+    val from: Float,
+)
+
+/** Identifies the card shown: the same word can come back after a lapse, but not at the same count. */
+private fun cardKey(state: ReviewUiState): Pair<Long, Int> =
+    (state.card?.wordId ?: 0L) to (state.forgotten + state.remembered)
+
+private const val LEAVE_MS = 200
+private val LEAVE_EASING = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
+private const val ENTER_MS = 180
+private const val REVEAL_MS = 180
+private const val GRADE_GUARD_MS = 280L
+private const val LONG_SENTENCE_CHARS = 20
+private const val ENTER_SCALE = 0.96f
+private const val BURST_MS = 900
+private const val BURST_DOTS = 24
+private const val KNOWN_WORDS_SHOWN = 12
+private val FIGURE_WIDTH = 88.dp
+private val CHECK_SIZE = 72.dp
+private val BURST_AREA = 200.dp
+private val BUTTON_HEIGHT = 56.dp
+private const val SWIPE_FRACTION = 0.3f
+private const val SCRIM_ALPHA = 0.32f
+
+/** A centred spinner that shows only once loading takes a moment, so a fast load doesn't flash it. */
+@Composable
+private fun LoadingSpinner(modifier: Modifier = Modifier) {
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(SPINNER_DELAY_MS)
+        shown = true
+    }
+    Box(modifier, contentAlignment = Alignment.Center) {
+        if (shown) MotionSpinner()
+    }
+}
+
+private const val SPINNER_DELAY_MS = 300L

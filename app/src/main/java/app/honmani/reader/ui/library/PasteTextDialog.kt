@@ -20,11 +20,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.honmani.reader.R
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.action_cancel
+import app.honmani.reader.sharedui.resources.paste_text_add
+import app.honmani.reader.sharedui.resources.paste_text_summary
+import app.honmani.reader.sharedui.resources.paste_text_title
+import app.honmani.reader.sharedui.resources.paste_text_title_label
+import org.jetbrains.compose.resources.stringResource
 
 /** Asks for the title of the copied [text] before it is added as a book; the title is optional. */
 @Composable
@@ -38,18 +43,18 @@ fun PasteTextDialog(
     val preview = remember(text) { text.trim().take(PREVIEW_CHARS).map { if (it.isWhitespace()) ' ' else it }.joinToString("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.paste_text_title)) },
+        title = { Text(stringResource(Res.string.paste_text_title)) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 Text(
-                    stringResource(R.string.paste_text_summary, "%,d".format(text.length), preview),
+                    stringResource(Res.string.paste_text_summary, "%,d".format(text.length), preview),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Spacer(Modifier.height(12.dp))
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text(stringResource(R.string.paste_text_title_label)) },
+                    label = { Text(stringResource(Res.string.paste_text_title_label)) },
                     placeholder = { Text(suggestedTitle, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
@@ -59,10 +64,10 @@ fun PasteTextDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onAdd(title.trim()) }) { Text(stringResource(R.string.paste_text_add)) }
+            TextButton(onClick = { onAdd(title.trim()) }) { Text(stringResource(Res.string.paste_text_add)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) }
         },
     )
 }

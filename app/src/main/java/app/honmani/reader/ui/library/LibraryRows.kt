@@ -3,26 +3,15 @@ package app.honmani.reader.ui.library
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalDensity
-import app.honmani.reader.ui.theme.LocalEInk
-import app.honmani.reader.ui.theme.motionBounce
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -34,23 +23,44 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.honmani.reader.R
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.action_add_book
+import app.honmani.reader.sharedui.resources.action_cancel
+import app.honmani.reader.sharedui.resources.library_empty_aozora
+import app.honmani.reader.sharedui.resources.library_empty_message
+import app.honmani.reader.sharedui.resources.library_empty_sample
+import app.honmani.reader.sharedui.resources.library_empty_title
+import app.honmani.reader.sharedui.resources.library_exporting
+import app.honmani.reader.sharedui.resources.library_exporting_start
+import app.honmani.reader.sharedui.resources.library_folder_importing
+import app.honmani.reader.sharedui.resources.library_folder_searching
 import app.honmani.reader.ui.ProgressBar
+import app.honmani.reader.ui.theme.LocalEInk
+import app.honmani.reader.ui.theme.motionBounce
+import org.jetbrains.compose.resources.stringResource
 
 /** Progress of a folder import or the library export, with a way to stop it. */
 @Composable
 internal fun BatchRow(batch: BatchProgress, onCancel: () -> Unit) {
     val total = batch.total
     val text = when {
-        total == null -> stringResource(if (batch.exporting) R.string.library_exporting_start else R.string.library_folder_searching)
-        batch.exporting -> stringResource(R.string.library_exporting, batch.done + 1, total, batch.current)
-        else -> stringResource(R.string.library_folder_importing, batch.done + 1, total, batch.current)
+        total == null -> stringResource(if (batch.exporting) Res.string.library_exporting_start else Res.string.library_folder_searching)
+        batch.exporting -> stringResource(Res.string.library_exporting, batch.done + 1, total, batch.current)
+        else -> stringResource(Res.string.library_folder_importing, batch.done + 1, total, batch.current)
     }
     Column(modifier = Modifier.fillMaxWidth()) {
         if (total != null && total > 0) {
@@ -69,7 +79,7 @@ internal fun BatchRow(batch: BatchProgress, onCancel: () -> Unit) {
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).padding(vertical = 8.dp),
             )
-            TextButton(onClick = onCancel) { Text(stringResource(R.string.action_cancel)) }
+            TextButton(onClick = onCancel) { Text(stringResource(Res.string.action_cancel)) }
         }
     }
 }
@@ -93,7 +103,7 @@ internal fun AddingRow(text: String, progress: Float? = null, detail: String? = 
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).padding(top = 8.dp, bottom = if (detail == null) 8.dp else 0.dp),
             )
-            onCancel?.let { TextButton(onClick = it) { Text(stringResource(R.string.action_cancel)) } }
+            onCancel?.let { TextButton(onClick = it) { Text(stringResource(Res.string.action_cancel)) } }
         }
         detail?.let {
             Text(
@@ -120,25 +130,25 @@ internal fun EmptyLibrary(onAdd: () -> Unit, onFreeBooks: () -> Unit, onSample: 
         // where the buttons need the room.
         if (LocalDensity.current.fontScale <= 1.3f) EmptyShelfCover()
         Text(
-            text = stringResource(R.string.library_empty_title),
+            text = stringResource(Res.string.library_empty_title),
             style = MaterialTheme.typography.titleLarge,
             textAlign = TextAlign.Center,
         )
         Text(
-            text = stringResource(R.string.library_empty_message),
+            text = stringResource(Res.string.library_empty_message),
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 8.dp, bottom = 24.dp),
         )
         Button(onClick = onAdd) {
             Icon(Icons.Filled.Add, contentDescription = null)
-            Text(stringResource(R.string.action_add_book), modifier = Modifier.padding(start = 8.dp))
+            Text(stringResource(Res.string.action_add_book), modifier = Modifier.padding(start = 8.dp))
         }
         OutlinedButton(onClick = onSample, modifier = Modifier.padding(top = 8.dp)) {
-            Text(stringResource(R.string.library_empty_sample))
+            Text(stringResource(Res.string.library_empty_sample))
         }
         TextButton(onClick = onFreeBooks) {
-            Text(stringResource(R.string.library_empty_aozora))
+            Text(stringResource(Res.string.library_empty_aozora))
         }
     }
 }

@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
 import androidx.test.core.app.ApplicationProvider
+import app.honmani.reader.data.library.openPickedFile
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -24,7 +25,7 @@ class PickedFileTest {
     fun aFileIsOpenedWithItsDisplayName() {
         Robolectric.buildContentProvider(BooksProvider::class.java).create("books")
 
-        val picked = LibraryViewModel.openPickedFile(resolver, Uri.parse("content://books/42"))!!
+        val picked = openPickedFile(resolver, Uri.parse("content://books/42"))!!
 
         assertEquals("猫.epub", picked.name)
         assertEquals("book", picked.input.use { String(it.readBytes()) })
@@ -35,7 +36,7 @@ class PickedFileTest {
         // Providers throw what they like; this closed the app.
         Robolectric.buildContentProvider(BrokenProvider::class.java).create("broken")
 
-        assertNull(LibraryViewModel.openPickedFile(resolver, Uri.parse("content://broken/42")))
+        assertNull(openPickedFile(resolver, Uri.parse("content://broken/42")))
     }
 
     class BooksProvider : ContentProvider() {

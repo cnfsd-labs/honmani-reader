@@ -3,19 +3,23 @@ package app.honmani.reader.desktop
 import app.honmani.reader.anki.AnkiApi
 import app.honmani.reader.anki.AnkiConnect
 import app.honmani.reader.data.HonmaniDatabase
-import app.honmani.reader.data.createDesktop
 import app.honmani.reader.data.backup.FileFolderTarget
 import app.honmani.reader.data.backup.FolderFile
 import app.honmani.reader.data.backup.FolderTarget
+import app.honmani.reader.data.createDesktop
 import app.honmani.reader.data.dictionary.DictionaryImportScheduler
 import app.honmani.reader.data.library.DocumentTree
 import app.honmani.reader.data.library.FileDocumentTree
 import app.honmani.reader.data.manga.MangaOcrScheduler
 import app.honmani.reader.data.ocr.PdfOcrScheduler
+import app.honmani.reader.lookup.RadicalIndex
+import app.honmani.reader.lookup.loadFromResources
 import app.honmani.reader.platform.FileKeyValueStore
+import app.honmani.reader.platform.HonmaniLog
 import app.honmani.reader.platform.KeyValueStore
 import app.honmani.reader.sharedui.platform.HonmaniContainer
 import app.honmani.reader.sharedui.platform.installSkiaImageDecoding
+import app.honmani.reader.ui.library.PickedFile
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -23,6 +27,9 @@ import java.io.OutputStream
 import java.net.InetAddress
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -74,7 +81,33 @@ class DesktopContainer(
         return if (dir.isDirectory) FileDocumentTree(dir) else null
     }
 
-    override fun openOutput(handle: String): OutputStream = folderTarget.open(handle)
+    override fun openOutput(handle: String): OutputStream = File(handle).outputStream()
+
+    override fun deleteOutput(handle: String) {
+        File(handle).delete()
+    }
+
+    override fun openPicked(handle: String): PickedFile? = File(handle).let { file ->
+        try {
+            PickedFile(file.name, file.inputStream())
+        } catch (e: IOException) {
+            HonmaniLog.w("Honmani.library", "Could not open the picked file", e)
+            null
+        }
+    }
+
+    override fun smallStore(name: String): KeyValueStore = FileKeyValueStore(File(dataDir, "$name.json"))
+
+    private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
+
+    /** What [showMessage] says, for the window to show. */
+    val messages: SharedFlow<String> = _messages.asSharedFlow()
+
+    override fun showMessage(text: String) {
+        _messages.tryEmit(text)
+    }
+
+    override fun radicalIndex(): RadicalIndex = RadicalIndex.loadFromResources()
 
     override val deviceName: String by lazy {
         runCatching { InetAddress.getLocalHost().hostName }.getOrNull()

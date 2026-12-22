@@ -1,7 +1,7 @@
 package app.honmani.reader.ui.settings
 
-import android.content.Context
-import androidx.test.core.app.ApplicationProvider
+import app.honmani.reader.sharedui.platform.textOf
+import org.jetbrains.compose.resources.StringResource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -12,9 +12,7 @@ import org.robolectric.RobolectricTestRunner
 /** The settings index and the search over it, with the app's real strings. */
 @RunWith(RobolectricTestRunner::class)
 class SettingsIndexTest {
-    private val context: Context get() = ApplicationProvider.getApplicationContext()
-
-    private fun text(id: Int): String = context.getString(id)
+    private fun text(id: StringResource): String = textOf(id)
 
     private fun find(query: String): List<SettingsEntry> = SettingsSearch.search(query, ::text)
 

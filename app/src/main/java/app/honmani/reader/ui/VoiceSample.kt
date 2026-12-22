@@ -24,20 +24,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import app.honmani.reader.R
 import app.honmani.reader.anki.CardVoice
 import app.honmani.reader.anki.VoiceException
 import app.honmani.reader.anki.VoiceProblem
+import app.honmani.reader.sharedui.platform.textOf
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.action_listen
+import app.honmani.reader.sharedui.resources.ic_listen
+import app.honmani.reader.sharedui.resources.voice_sample_failed
 import app.honmani.reader.ui.anki.label
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Plays a sample sentence with a [CardVoice] (Voice settings and the audiobook creator share it).
@@ -46,7 +50,7 @@ import kotlinx.coroutines.launch
  */
 class VoiceSamplePlayer(
     private val cacheDir: File,
-    private val readMessage: (Int, Int) -> String,
+    private val readMessage: (StringResource, StringResource) -> String,
     private val scope: kotlinx.coroutines.CoroutineScope,
 ) {
     var playing by mutableStateOf(false)
@@ -88,7 +92,7 @@ class VoiceSamplePlayer(
     }
 
     private fun fail(problem: VoiceProblem) {
-        error = readMessage(R.string.voice_sample_failed, problem.label())
+        error = readMessage(Res.string.voice_sample_failed, problem.label())
         playing = false
     }
 
@@ -115,12 +119,11 @@ class VoiceSamplePlayer(
 @Composable
 fun rememberVoiceSamplePlayer(): VoiceSamplePlayer {
     val context = LocalContext.current
-    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val player = remember {
         VoiceSamplePlayer(
             cacheDir = context.cacheDir,
-            readMessage = { template, problem -> resources.getString(template, resources.getString(problem)) },
+            readMessage = { template, problem -> textOf(template, textOf(problem)) },
             scope = scope,
         )
     }
@@ -138,9 +141,9 @@ fun VoiceSampleButton(sample: VoiceSamplePlayer, enabled: Boolean, onClick: () -
                 onClick = onClick,
                 modifier = Modifier.heightIn(min = 48.dp),
             ) {
-                Icon(painter = painterResource(R.drawable.ic_listen), contentDescription = null, modifier = Modifier.size(20.dp))
+                Icon(painter = painterResource(Res.drawable.ic_listen), contentDescription = null, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.action_listen))
+                Text(stringResource(Res.string.action_listen))
             }
             if (sample.playing) CircularProgressIndicator(modifier = Modifier.size(24.dp))
         }

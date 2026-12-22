@@ -2,34 +2,41 @@ package app.honmani.reader.ui.library
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.graphicsLayer
-import app.honmani.reader.ui.theme.motionBounce
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import app.honmani.reader.R
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.action_close
+import app.honmani.reader.sharedui.resources.finish_card_lookups
+import app.honmani.reader.sharedui.resources.finish_card_next
+import app.honmani.reader.sharedui.resources.finish_card_open
+import app.honmani.reader.sharedui.resources.finish_card_time
+import app.honmani.reader.sharedui.resources.finish_card_title
+import app.honmani.reader.sharedui.resources.finish_card_words
 import app.honmani.reader.ui.stats.duration
 import app.honmani.reader.ui.stats.number
+import app.honmani.reader.ui.theme.motionBounce
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The end card of a book that just became finished, by reaching its end in the reader or by
@@ -83,19 +90,19 @@ fun FinishCardDialog(card: FinishCard, facts: FinishFacts, onOpenNext: () -> Uni
                     },
             )
         },
-        title = { Text(stringResource(R.string.finish_card_title)) },
+        title = { Text(stringResource(Res.string.finish_card_title)) },
         text = {
             Column(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
                 modifier = Modifier.verticalScroll(rememberScrollState()),
             ) {
                 Text(card.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text(stringResource(R.string.finish_card_time, duration(facts.seconds)))
-                Text(pluralStringResource(R.plurals.finish_card_lookups, facts.lookups, number(facts.lookups.toLong())))
-                Text(pluralStringResource(R.plurals.finish_card_words, facts.words, number(facts.words.toLong())))
+                Text(stringResource(Res.string.finish_card_time, duration(facts.seconds)))
+                Text(pluralStringResource(Res.plurals.finish_card_lookups, facts.lookups, number(facts.lookups.toLong())))
+                Text(pluralStringResource(Res.plurals.finish_card_words, facts.words, number(facts.words.toLong())))
                 card.next?.let { next ->
                     Text(
-                        stringResource(R.string.finish_card_next, next.title),
+                        stringResource(Res.string.finish_card_next, next.title),
                         modifier = Modifier.padding(top = 12.dp),
                     )
                 }
@@ -103,13 +110,13 @@ fun FinishCardDialog(card: FinishCard, facts: FinishFacts, onOpenNext: () -> Uni
         },
         confirmButton = {
             if (card.next != null) {
-                TextButton(onClick = onOpenNext) { Text(stringResource(R.string.finish_card_open)) }
+                TextButton(onClick = onOpenNext) { Text(stringResource(Res.string.finish_card_open)) }
             } else {
-                TextButton(onClick = onClose) { Text(stringResource(R.string.action_close)) }
+                TextButton(onClick = onClose) { Text(stringResource(Res.string.action_close)) }
             }
         },
         dismissButton = if (card.next != null) {
-            { TextButton(onClick = onClose) { Text(stringResource(R.string.action_close)) } }
+            { TextButton(onClick = onClose) { Text(stringResource(Res.string.action_close)) } }
         } else {
             null
         },

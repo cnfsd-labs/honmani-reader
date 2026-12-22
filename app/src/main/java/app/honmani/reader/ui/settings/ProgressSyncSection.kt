@@ -29,7 +29,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -37,10 +36,42 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.honmani.reader.HonmaniApplication
-import app.honmani.reader.R
 import app.honmani.reader.data.sync.KoSyncException
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.action_cancel
+import app.honmani.reader.sharedui.resources.catalog_error_hotspot
+import app.honmani.reader.sharedui.resources.catalog_insecure_warning
+import app.honmani.reader.sharedui.resources.catalog_password
+import app.honmani.reader.sharedui.resources.error_password_storage
+import app.honmani.reader.sharedui.resources.sync_close
+import app.honmani.reader.sharedui.resources.sync_error_network
+import app.honmani.reader.sharedui.resources.sync_error_server
+import app.honmani.reader.sharedui.resources.sync_error_unauthorized
+import app.honmani.reader.sharedui.resources.sync_error_use_https
+import app.honmani.reader.sharedui.resources.sync_message
+import app.honmani.reader.sharedui.resources.sync_needs_password
+import app.honmani.reader.sharedui.resources.sync_now
+import app.honmani.reader.sharedui.resources.sync_off
+import app.honmani.reader.sharedui.resources.sync_running
+import app.honmani.reader.sharedui.resources.sync_server
+import app.honmani.reader.sharedui.resources.sync_server_hint
+import app.honmani.reader.sharedui.resources.sync_servers_info
+import app.honmani.reader.sharedui.resources.sync_servers_title
+import app.honmani.reader.sharedui.resources.sync_sign_in
+import app.honmani.reader.sharedui.resources.sync_sign_out
+import app.honmani.reader.sharedui.resources.sync_signed_in
+import app.honmani.reader.sharedui.resources.sync_signed_in_details
+import app.honmani.reader.sharedui.resources.sync_status_failed
+import app.honmani.reader.sharedui.resources.sync_status_never
+import app.honmani.reader.sharedui.resources.sync_status_ok
+import app.honmani.reader.sharedui.resources.sync_summary
+import app.honmani.reader.sharedui.resources.sync_title
+import app.honmani.reader.sharedui.resources.sync_use_koreader_server
+import app.honmani.reader.sharedui.resources.sync_username
 import app.honmani.reader.ui.InfoAction
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Settings → reading progress sync: a KOReader sync server account (KOReader's own server, a
@@ -60,13 +91,13 @@ fun ProgressSyncSection() {
     var syncing by remember { mutableStateOf(false) }
 
     ListItem(
-        headlineContent = { Text(stringResource(R.string.sync_title)) },
+        headlineContent = { Text(stringResource(Res.string.sync_title)) },
         supportingContent = {
             Column {
                 Text(
-                    account?.let { stringResource(R.string.sync_signed_in, it.username, it.server) }
-                        ?: locked?.let { (server, username) -> stringResource(R.string.sync_needs_password, username, server) }
-                        ?: stringResource(R.string.sync_off),
+                    account?.let { stringResource(Res.string.sync_signed_in, it.username, it.server) }
+                        ?: locked?.let { (server, username) -> stringResource(Res.string.sync_needs_password, username, server) }
+                        ?: stringResource(Res.string.sync_off),
                     color = if (locked != null) MaterialTheme.colorScheme.error else androidx.compose.ui.graphics.Color.Unspecified,
                 )
                 if (account != null) {
@@ -74,7 +105,7 @@ fun ProgressSyncSection() {
                     val ok = status.lastSuccessAt
                     if (failure != null) {
                         Text(
-                            stringResource(R.string.sync_status_failed, syncAgo(failure.at), syncFailureReason(failure)),
+                            stringResource(Res.string.sync_status_failed, syncAgo(failure.at), syncFailureReason(failure)),
                             color = MaterialTheme.colorScheme.error,
                         )
                         TextButton(enabled = !syncing, onClick = {
@@ -86,15 +117,15 @@ fun ProgressSyncSection() {
                                     syncing = false
                                 }
                             }
-                        }) { Text(stringResource(if (syncing) R.string.sync_running else R.string.sync_now)) }
+                        }) { Text(stringResource(if (syncing) Res.string.sync_running else Res.string.sync_now)) }
                     }
                     if (ok != null) {
-                        Text(stringResource(R.string.sync_status_ok, syncAgo(ok)))
+                        Text(stringResource(Res.string.sync_status_ok, syncAgo(ok)))
                     } else if (failure == null) {
-                        Text(stringResource(R.string.sync_status_never))
+                        Text(stringResource(Res.string.sync_status_never))
                     }
                 }
-                Text(stringResource(R.string.sync_summary))
+                Text(stringResource(Res.string.sync_summary))
             }
         },
         modifier = Modifier.clickable { editing = true },
@@ -104,15 +135,15 @@ fun ProgressSyncSection() {
     if (signedIn != null) {
         AlertDialog(
             onDismissRequest = { editing = false },
-            title = { Text(stringResource(R.string.sync_title)) },
-            text = { Text(stringResource(R.string.sync_signed_in_details, signedIn.username, signedIn.server)) },
-            confirmButton = { TextButton(onClick = { editing = false }) { Text(stringResource(R.string.sync_close)) } },
+            title = { Text(stringResource(Res.string.sync_title)) },
+            text = { Text(stringResource(Res.string.sync_signed_in_details, signedIn.username, signedIn.server)) },
+            confirmButton = { TextButton(onClick = { editing = false }) { Text(stringResource(Res.string.sync_close)) } },
             dismissButton = {
                 TextButton(onClick = {
                     settings.signOut()
                     container.koSyncStatus.clear()
                     editing = false
-                }) { Text(stringResource(R.string.sync_sign_out)) }
+                }) { Text(stringResource(Res.string.sync_sign_out)) }
             },
         )
     } else {
@@ -130,7 +161,7 @@ private fun SignInDialog(onDismiss: () -> Unit, initialServer: String = "", init
     // Not saveable: that would write it, readable, into the saved state.
     var password by remember { mutableStateOf("") }
     var checking by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<Int?>(null) }
+    var error by remember { mutableStateOf<StringResource?>(null) }
 
     fun submit() {
         if (server.isBlank() || username.isBlank() || password.isEmpty() || checking) return
@@ -142,12 +173,12 @@ private fun SignInDialog(onDismiss: () -> Unit, initialServer: String = "", init
                 onDismiss()
             } catch (e: KoSyncException) {
                 error = when (e.reason) {
-                    KoSyncException.Reason.UNAUTHORIZED -> R.string.sync_error_unauthorized
-                    KoSyncException.Reason.NETWORK -> R.string.sync_error_network
-                    KoSyncException.Reason.SERVER -> R.string.sync_error_server
-                    KoSyncException.Reason.HOTSPOT -> R.string.catalog_error_hotspot
-                    KoSyncException.Reason.PASSWORD_STORAGE -> R.string.error_password_storage
-                    KoSyncException.Reason.USE_HTTPS -> R.string.sync_error_use_https
+                    KoSyncException.Reason.UNAUTHORIZED -> Res.string.sync_error_unauthorized
+                    KoSyncException.Reason.NETWORK -> Res.string.sync_error_network
+                    KoSyncException.Reason.SERVER -> Res.string.sync_error_server
+                    KoSyncException.Reason.HOTSPOT -> Res.string.catalog_error_hotspot
+                    KoSyncException.Reason.PASSWORD_STORAGE -> Res.string.error_password_storage
+                    KoSyncException.Reason.USE_HTTPS -> Res.string.sync_error_use_https
                 }
             } finally {
                 checking = false
@@ -157,7 +188,7 @@ private fun SignInDialog(onDismiss: () -> Unit, initialServer: String = "", init
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.sync_title)) },
+        title = { Text(stringResource(Res.string.sync_title)) },
         text = {
             Column(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -165,22 +196,22 @@ private fun SignInDialog(onDismiss: () -> Unit, initialServer: String = "", init
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        stringResource(R.string.sync_message),
+                        stringResource(Res.string.sync_message),
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.weight(1f),
                     )
-                    InfoAction(title = stringResource(R.string.sync_servers_title), text = stringResource(R.string.sync_servers_info))
+                    InfoAction(title = stringResource(Res.string.sync_servers_title), text = stringResource(Res.string.sync_servers_info))
                 }
                 SuggestionChip(
                     onClick = { server = KOREADER_SYNC_SERVER },
-                    label = { Text(stringResource(R.string.sync_use_koreader_server)) },
+                    label = { Text(stringResource(Res.string.sync_use_koreader_server)) },
                     enabled = !checking,
                 )
                 OutlinedTextField(
                     value = server,
                     onValueChange = { server = it },
-                    label = { Text(stringResource(R.string.sync_server)) },
-                    placeholder = { Text(stringResource(R.string.sync_server_hint)) },
+                    label = { Text(stringResource(Res.string.sync_server)) },
+                    placeholder = { Text(stringResource(Res.string.sync_server_hint)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Uri,
@@ -193,7 +224,7 @@ private fun SignInDialog(onDismiss: () -> Unit, initialServer: String = "", init
                 OutlinedTextField(
                     value = username,
                     onValueChange = { username = it },
-                    label = { Text(stringResource(R.string.sync_username)) },
+                    label = { Text(stringResource(Res.string.sync_username)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.None,
@@ -205,7 +236,7 @@ private fun SignInDialog(onDismiss: () -> Unit, initialServer: String = "", init
                 OutlinedTextField(
                     value = password,
                     onValueChange = { password = it },
-                    label = { Text(stringResource(R.string.catalog_password)) },
+                    label = { Text(stringResource(Res.string.catalog_password)) },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(
@@ -218,7 +249,7 @@ private fun SignInDialog(onDismiss: () -> Unit, initialServer: String = "", init
                 )
                 if (server.trim().startsWith("http://", ignoreCase = true) && (username.isNotBlank() || password.isNotEmpty())) {
                     Text(
-                        stringResource(R.string.catalog_insecure_warning),
+                        stringResource(Res.string.catalog_insecure_warning),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )
@@ -238,12 +269,12 @@ private fun SignInDialog(onDismiss: () -> Unit, initialServer: String = "", init
                     onClick = { submit() },
                     enabled = server.isNotBlank() && username.isNotBlank() && password.isNotEmpty(),
                 ) {
-                    Text(stringResource(R.string.sync_sign_in))
+                    Text(stringResource(Res.string.sync_sign_in))
                 }
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) }
         },
     )
 }

@@ -1,6 +1,5 @@
 package app.honmani.reader.ui.settings
 
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -14,12 +13,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Checkbox
-import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Switch
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -33,22 +31,95 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.honmani.reader.HonmaniApplication
-import app.honmani.reader.R
-import app.honmani.reader.ui.library.exportResultText
-import app.honmani.reader.ui.InfoAction
 import app.honmani.reader.data.backup.BackupCodec
 import app.honmani.reader.data.backup.FolderBackupState
 import app.honmani.reader.data.backup.RestoreSummary
 import app.honmani.reader.data.backup.SyncFolderState
+import app.honmani.reader.sharedui.platform.rememberMessages
+import app.honmani.reader.sharedui.platform.textOf
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.action_cancel
+import app.honmani.reader.sharedui.resources.action_close
+import app.honmani.reader.sharedui.resources.action_retry
+import app.honmani.reader.sharedui.resources.auto_backup_offer
+import app.honmani.reader.sharedui.resources.auto_backup_offer_device
+import app.honmani.reader.sharedui.resources.auto_backup_offer_title
+import app.honmani.reader.sharedui.resources.auto_backup_restore
+import app.honmani.reader.sharedui.resources.auto_backup_start_fresh
+import app.honmani.reader.sharedui.resources.backup_confirm_books
+import app.honmani.reader.sharedui.resources.backup_confirm_catalog
+import app.honmani.reader.sharedui.resources.backup_confirm_catalogs
+import app.honmani.reader.sharedui.resources.backup_confirm_days
+import app.honmani.reader.sharedui.resources.backup_confirm_intro
+import app.honmani.reader.sharedui.resources.backup_confirm_reader_settings
+import app.honmani.reader.sharedui.resources.backup_confirm_restore
+import app.honmani.reader.sharedui.resources.backup_confirm_title
+import app.honmani.reader.sharedui.resources.backup_confirm_with_catalogs
+import app.honmani.reader.sharedui.resources.backup_confirm_words
+import app.honmani.reader.sharedui.resources.backup_details
+import app.honmani.reader.sharedui.resources.backup_failed
+import app.honmani.reader.sharedui.resources.backup_failed_no_space
+import app.honmani.reader.sharedui.resources.backup_failed_title
+import app.honmani.reader.sharedui.resources.backup_folder_details
+import app.honmani.reader.sharedui.resources.backup_folder_last
+import app.honmani.reader.sharedui.resources.backup_folder_now
+import app.honmani.reader.sharedui.resources.backup_folder_now_working
+import app.honmani.reader.sharedui.resources.backup_folder_summary
+import app.honmani.reader.sharedui.resources.backup_folder_switch_off
+import app.honmani.reader.sharedui.resources.backup_folder_title
+import app.honmani.reader.sharedui.resources.backup_folder_unavailable
+import app.honmani.reader.sharedui.resources.backup_folder_waiting
+import app.honmani.reader.sharedui.resources.backup_found_message
+import app.honmani.reader.sharedui.resources.backup_found_message_device
+import app.honmani.reader.sharedui.resources.backup_found_title
+import app.honmani.reader.sharedui.resources.backup_message
+import app.honmani.reader.sharedui.resources.backup_not_a_backup
+import app.honmani.reader.sharedui.resources.backup_restore
+import app.honmani.reader.sharedui.resources.backup_restored
+import app.honmani.reader.sharedui.resources.backup_restored_books
+import app.honmani.reader.sharedui.resources.backup_restored_catalogs
+import app.honmani.reader.sharedui.resources.backup_restored_not_included
+import app.honmani.reader.sharedui.resources.backup_restored_title
+import app.honmani.reader.sharedui.resources.backup_restored_waiting
+import app.honmani.reader.sharedui.resources.backup_restored_words
+import app.honmani.reader.sharedui.resources.backup_save
+import app.honmani.reader.sharedui.resources.backup_saved
+import app.honmani.reader.sharedui.resources.backup_saved_title
+import app.honmani.reader.sharedui.resources.backup_title
+import app.honmani.reader.sharedui.resources.backup_too_large
+import app.honmani.reader.sharedui.resources.backup_too_large_folder
+import app.honmani.reader.sharedui.resources.backup_working
+import app.honmani.reader.sharedui.resources.library_export
+import app.honmani.reader.sharedui.resources.library_export_backup_details
+import app.honmani.reader.sharedui.resources.library_exporting
+import app.honmani.reader.sharedui.resources.library_exporting_start
+import app.honmani.reader.sharedui.resources.settings_watched_failed
+import app.honmani.reader.sharedui.resources.sync_folder_details
+import app.honmani.reader.sharedui.resources.sync_folder_folder
+import app.honmani.reader.sharedui.resources.sync_folder_held
+import app.honmani.reader.sharedui.resources.sync_folder_held_merge
+import app.honmani.reader.sharedui.resources.sync_folder_held_skip
+import app.honmani.reader.sharedui.resources.sync_folder_last
+import app.honmani.reader.sharedui.resources.sync_folder_newer
+import app.honmani.reader.sharedui.resources.sync_folder_summary
+import app.honmani.reader.sharedui.resources.sync_folder_synced
+import app.honmani.reader.sharedui.resources.sync_folder_title
+import app.honmani.reader.sharedui.resources.sync_folder_unavailable
+import app.honmani.reader.sharedui.resources.sync_folder_unreadable
+import app.honmani.reader.sharedui.resources.sync_folder_unreadable_unknown
+import app.honmani.reader.sharedui.resources.sync_folder_waiting
+import app.honmani.reader.ui.InfoAction
+import app.honmani.reader.ui.library.exportResultText
 import java.text.DateFormat
 import java.util.Date
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Settings → Back up and restore: settings, progress, statistics and saved words in one file the
@@ -68,13 +139,13 @@ fun BackupSection(viewModel: BackupViewModel = viewModel(factory = BackupViewMod
     }
 
     ListItem(
-        headlineContent = { Text(stringResource(R.string.backup_title)) },
+        headlineContent = { Text(stringResource(Res.string.backup_title)) },
         supportingContent = {
             Column {
-                Text(stringResource(R.string.backup_details))
+                Text(stringResource(Res.string.backup_details))
                 if (tooLarge) {
-                    Text(stringResource(R.string.backup_too_large))
-                    if (folderState is FolderBackupState.On) Text(stringResource(R.string.backup_too_large_folder))
+                    Text(stringResource(Res.string.backup_too_large))
+                    if (folderState is FolderBackupState.On) Text(stringResource(Res.string.backup_too_large_folder))
                 }
             }
         },
@@ -83,26 +154,26 @@ fun BackupSection(viewModel: BackupViewModel = viewModel(factory = BackupViewMod
     if (choosing) {
         AlertDialog(
             onDismissRequest = { choosing = false },
-            title = { Text(stringResource(R.string.backup_title)) },
+            title = { Text(stringResource(Res.string.backup_title)) },
             text = {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                    Text(stringResource(R.string.backup_message))
+                    Text(stringResource(Res.string.backup_message))
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
                     choosing = false
                     save.launch(viewModel.fileName())
-                }) { Text(stringResource(R.string.backup_save)) }
+                }) { Text(stringResource(Res.string.backup_save)) }
             },
             dismissButton = {
                 Row {
-                    TextButton(onClick = { choosing = false }) { Text(stringResource(R.string.action_cancel)) }
+                    TextButton(onClick = { choosing = false }) { Text(stringResource(Res.string.action_cancel)) }
                     TextButton(onClick = {
                         choosing = false
                         // Some file managers don't know zip's type, or call it something else.
                         open.launch(arrayOf(BackupCodec.MIME_TYPE, "application/x-zip-compressed", "application/octet-stream"))
-                    }) { Text(stringResource(R.string.backup_restore)) }
+                    }) { Text(stringResource(Res.string.backup_restore)) }
                 }
             },
         )
@@ -128,6 +199,7 @@ fun BackupSection(viewModel: BackupViewModel = viewModel(factory = BackupViewMod
 @Composable
 private fun FolderBackupRow() {
     val context = LocalContext.current
+    val messages = rememberMessages()
     val container = remember { (context.applicationContext as HonmaniApplication).container }
     val folderBackup = container.folderBackup
     val state by folderBackup.state.collectAsStateWithLifecycle()
@@ -139,34 +211,34 @@ private fun FolderBackupRow() {
             if (folderBackup.choose(uri.toString())) {
                 container.saveAutoBackup(force = true)
             } else {
-                Toast.makeText(context, R.string.settings_watched_failed, Toast.LENGTH_LONG).show()
+                container.showMessage(textOf(Res.string.settings_watched_failed))
             }
         }
     }
     val on = state != FolderBackupState.Off
     ListItem(
-        headlineContent = { Text(stringResource(R.string.backup_folder_title)) },
+        headlineContent = { Text(stringResource(Res.string.backup_folder_title)) },
         supportingContent = {
             Column {
-                Text(stringResource(R.string.backup_folder_summary))
+                Text(stringResource(Res.string.backup_folder_summary))
                 when (val current = state) {
                     FolderBackupState.Off -> null
-                    FolderBackupState.Unavailable -> stringResource(R.string.backup_folder_unavailable)
+                    FolderBackupState.Unavailable -> stringResource(Res.string.backup_folder_unavailable)
                     is FolderBackupState.On -> current.lastAt?.let {
                         stringResource(
-                            R.string.backup_folder_last,
+                            Res.string.backup_folder_last,
                             DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it)),
                         )
-                    } ?: stringResource(R.string.backup_folder_waiting)
+                    } ?: stringResource(Res.string.backup_folder_waiting)
                 }?.let { Text(it) }
                 if (state == FolderBackupState.Unavailable) {
-                    TextButton(onClick = folderBackup::disable) { Text(stringResource(R.string.backup_folder_switch_off)) }
+                    TextButton(onClick = folderBackup::disable) { Text(stringResource(Res.string.backup_folder_switch_off)) }
                 }
             }
         },
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                InfoAction(stringResource(R.string.backup_folder_title), stringResource(R.string.backup_folder_details))
+                InfoAction(stringResource(Res.string.backup_folder_title), stringResource(Res.string.backup_folder_details))
                 Switch(checked = on, onCheckedChange = null)
             }
         },
@@ -190,7 +262,7 @@ private fun FolderBackupRow() {
                             }
                         }
                     },
-                ) { Text(stringResource(if (backingUp) R.string.backup_folder_now_working else R.string.backup_folder_now)) }
+                ) { Text(stringResource(if (backingUp) Res.string.backup_folder_now_working else Res.string.backup_folder_now)) }
             },
         )
     }
@@ -213,58 +285,58 @@ private fun SyncFolderRow() {
             if (syncFolder.choose(uri.toString())) {
                 container.syncWithFolder()
             } else {
-                Toast.makeText(context, R.string.settings_watched_failed, Toast.LENGTH_LONG).show()
+                container.showMessage(textOf(Res.string.settings_watched_failed))
             }
         }
     }
     val on = state != SyncFolderState.Off
     ListItem(
-        headlineContent = { Text(stringResource(R.string.sync_folder_title)) },
+        headlineContent = { Text(stringResource(Res.string.sync_folder_title)) },
         supportingContent = {
             Column {
-                Text(stringResource(R.string.sync_folder_summary))
+                Text(stringResource(Res.string.sync_folder_summary))
                 when (val current = state) {
                     SyncFolderState.Off -> Unit
                     is SyncFolderState.On -> {
-                        current.name?.let { Text(stringResource(R.string.sync_folder_folder, it)) }
+                        current.name?.let { Text(stringResource(Res.string.sync_folder_folder, it)) }
                         val format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
                         val syncedAt = current.syncedAt
                         Text(
                             if (current.syncedWith.isNotEmpty() && syncedAt != null) {
-                                stringResource(R.string.sync_folder_synced, current.syncedWith.joinToString(", "), format.format(Date(syncedAt)))
+                                stringResource(Res.string.sync_folder_synced, current.syncedWith.joinToString(", "), format.format(Date(syncedAt)))
                             } else {
-                                current.lastAt?.let { stringResource(R.string.sync_folder_last, format.format(Date(it))) }
-                                    ?: stringResource(R.string.sync_folder_waiting)
+                                current.lastAt?.let { stringResource(Res.string.sync_folder_last, format.format(Date(it))) }
+                                    ?: stringResource(Res.string.sync_folder_waiting)
                             },
                         )
-                        current.newerDevice?.let { Text(stringResource(R.string.sync_folder_newer, it)) }
+                        current.newerDevice?.let { Text(stringResource(Res.string.sync_folder_newer, it)) }
                         current.unreadable?.let {
                             Text(
-                                if (it.isEmpty()) stringResource(R.string.sync_folder_unreadable_unknown)
-                                else stringResource(R.string.sync_folder_unreadable, it),
+                                if (it.isEmpty()) stringResource(Res.string.sync_folder_unreadable_unknown)
+                                else stringResource(Res.string.sync_folder_unreadable, it),
                             )
                         }
                         current.held?.let { held ->
-                            Text(stringResource(R.string.sync_folder_held, held.device, DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(held.latest))))
+                            Text(stringResource(Res.string.sync_folder_held, held.device, DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(held.latest))))
                             Row {
-                                TextButton(onClick = { scope.launch { syncFolder.mergeHeld() } }) { Text(stringResource(R.string.sync_folder_held_merge)) }
-                                TextButton(onClick = { scope.launch { syncFolder.skipHeld() } }) { Text(stringResource(R.string.sync_folder_held_skip)) }
+                                TextButton(onClick = { scope.launch { syncFolder.mergeHeld() } }) { Text(stringResource(Res.string.sync_folder_held_merge)) }
+                                TextButton(onClick = { scope.launch { syncFolder.skipHeld() } }) { Text(stringResource(Res.string.sync_folder_held_skip)) }
                             }
                         }
                     }
                     is SyncFolderState.Unavailable -> {
-                        current.name?.let { Text(stringResource(R.string.sync_folder_folder, it)) }
-                        Text(stringResource(R.string.sync_folder_unavailable))
+                        current.name?.let { Text(stringResource(Res.string.sync_folder_folder, it)) }
+                        Text(stringResource(Res.string.sync_folder_unavailable))
                     }
                 }
                 if (state is SyncFolderState.Unavailable) {
-                    TextButton(onClick = syncFolder::disable) { Text(stringResource(R.string.backup_folder_switch_off)) }
+                    TextButton(onClick = syncFolder::disable) { Text(stringResource(Res.string.backup_folder_switch_off)) }
                 }
             }
         },
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                InfoAction(stringResource(R.string.sync_folder_title), stringResource(R.string.sync_folder_details))
+                InfoAction(stringResource(Res.string.sync_folder_title), stringResource(Res.string.sync_folder_details))
                 Switch(checked = on, onCheckedChange = null)
             }
         },
@@ -290,7 +362,7 @@ fun BackupStateDialog(
             text = {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     CircularProgressIndicator(modifier = Modifier.size(24.dp))
-                    Text(stringResource(R.string.backup_working))
+                    Text(stringResource(Res.string.backup_working))
                 }
             },
             confirmButton = {},
@@ -302,9 +374,9 @@ fun BackupStateDialog(
                 Text(
                     stringResource(
                         when (current) {
-                            BackupState.Saved -> R.string.backup_saved_title
-                            is BackupState.Restored -> R.string.backup_restored_title
-                            else -> R.string.backup_failed_title
+                            BackupState.Saved -> Res.string.backup_saved_title
+                            is BackupState.Restored -> Res.string.backup_restored_title
+                            else -> Res.string.backup_failed_title
                         },
                     ),
                 )
@@ -312,25 +384,25 @@ fun BackupStateDialog(
             text = {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     when (current) {
-                        BackupState.Saved -> Text(stringResource(R.string.backup_saved))
+                        BackupState.Saved -> Text(stringResource(Res.string.backup_saved))
                         is BackupState.Restored -> RestoredText(current.summary)
-                        BackupState.NotABackup -> Text(stringResource(R.string.backup_not_a_backup))
+                        BackupState.NotABackup -> Text(stringResource(Res.string.backup_not_a_backup))
                         is BackupState.Failed -> Text(
-                            stringResource(if (current.noSpace) R.string.backup_failed_no_space else R.string.backup_failed),
+                            stringResource(if (current.noSpace) Res.string.backup_failed_no_space else Res.string.backup_failed),
                         )
-                        else -> Text(stringResource(R.string.backup_failed))
+                        else -> Text(stringResource(Res.string.backup_failed))
                     }
                 }
             },
             confirmButton = {
                 if (current is BackupState.Failed) {
-                    TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
+                    TextButton(onClick = onRetry) { Text(stringResource(Res.string.action_retry)) }
                 } else {
-                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) }
+                    TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_close)) }
                 }
             },
             dismissButton = if (current is BackupState.Failed) {
-                { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) } }
+                { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_close)) } }
             } else {
                 null
             },
@@ -354,21 +426,21 @@ fun AutoBackupOffer(viewModel: BackupViewModel = viewModel(factory = BackupViewM
         val date = remember(found) { DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(found.madeAt)) }
         AlertDialog(
             onDismissRequest = {},
-            title = { Text(stringResource(R.string.auto_backup_offer_title)) },
+            title = { Text(stringResource(Res.string.auto_backup_offer_title)) },
             text = {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     val device = found.deviceName
-                    Text(if (device.isNullOrBlank()) stringResource(R.string.auto_backup_offer, date) else stringResource(R.string.auto_backup_offer_device, date, device))
+                    Text(if (device.isNullOrBlank()) stringResource(Res.string.auto_backup_offer, date) else stringResource(Res.string.auto_backup_offer_device, date, device))
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
                     restoring = true
                     viewModel.restoreAutoBackup()
-                }) { Text(stringResource(R.string.auto_backup_restore)) }
+                }) { Text(stringResource(Res.string.auto_backup_restore)) }
             },
             dismissButton = {
-                TextButton(onClick = autoBackup::answered) { Text(stringResource(R.string.auto_backup_start_fresh)) }
+                TextButton(onClick = autoBackup::answered) { Text(stringResource(Res.string.auto_backup_start_fresh)) }
             },
         )
     }
@@ -387,7 +459,7 @@ private fun RestoreConfirmDialog(state: BackupState.Confirm, onConfirm: (BackupS
     var withCatalogs by rememberSaveable { mutableStateOf(true) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(if (state.found != null) R.string.backup_found_title else R.string.backup_confirm_title)) },
+        title = { Text(stringResource(if (state.found != null) Res.string.backup_found_title else Res.string.backup_confirm_title)) },
         text = {
             Column(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -397,19 +469,19 @@ private fun RestoreConfirmDialog(state: BackupState.Confirm, onConfirm: (BackupS
                     val date = remember(found) { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(found.exportedAt)) }
                     val device = found.deviceName
                     Text(
-                        if (device.isNullOrBlank()) stringResource(R.string.backup_found_message, date, found.name)
-                        else stringResource(R.string.backup_found_message_device, date, found.name, device),
+                        if (device.isNullOrBlank()) stringResource(Res.string.backup_found_message, date, found.name)
+                        else stringResource(Res.string.backup_found_message_device, date, found.name, device),
                     )
                 }
-                Text(stringResource(R.string.backup_confirm_intro))
-                Text(pluralStringResource(R.plurals.backup_confirm_books, contents.books, contents.books))
-                Text(pluralStringResource(R.plurals.backup_confirm_words, contents.words, contents.words))
-                Text(pluralStringResource(R.plurals.backup_confirm_days, contents.readingDays, contents.readingDays))
-                if (contents.hasReaderSettings) Text(stringResource(R.string.backup_confirm_reader_settings))
+                Text(stringResource(Res.string.backup_confirm_intro))
+                Text(pluralStringResource(Res.plurals.backup_confirm_books, contents.books, contents.books))
+                Text(pluralStringResource(Res.plurals.backup_confirm_words, contents.words, contents.words))
+                Text(pluralStringResource(Res.plurals.backup_confirm_days, contents.readingDays, contents.readingDays))
+                if (contents.hasReaderSettings) Text(stringResource(Res.string.backup_confirm_reader_settings))
                 if (contents.catalogs.isNotEmpty()) {
-                    Text(stringResource(R.string.backup_confirm_catalogs))
+                    Text(stringResource(Res.string.backup_confirm_catalogs))
                     for (catalog in contents.catalogs) {
-                        Text(stringResource(R.string.backup_confirm_catalog, catalog.title, catalog.host))
+                        Text(stringResource(Res.string.backup_confirm_catalog, catalog.title, catalog.host))
                     }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -420,7 +492,7 @@ private fun RestoreConfirmDialog(state: BackupState.Confirm, onConfirm: (BackupS
                     ) {
                         Checkbox(checked = withCatalogs, onCheckedChange = null)
                         Text(
-                            stringResource(R.string.backup_confirm_with_catalogs, contents.catalogs.size),
+                            stringResource(Res.string.backup_confirm_with_catalogs, contents.catalogs.size),
                             modifier = Modifier.padding(start = 8.dp),
                         )
                     }
@@ -429,30 +501,30 @@ private fun RestoreConfirmDialog(state: BackupState.Confirm, onConfirm: (BackupS
         },
         confirmButton = {
             TextButton(onClick = { onConfirm(state, withCatalogs || contents.catalogs.isEmpty()) }) {
-                Text(stringResource(R.string.backup_confirm_restore))
+                Text(stringResource(Res.string.backup_confirm_restore))
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
     )
 }
 
 @Composable
 private fun RestoredText(summary: RestoreSummary) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.backup_restored))
+        Text(stringResource(Res.string.backup_restored))
         if (summary.booksInLibrary > 0) {
-            Text(pluralStringResource(R.plurals.backup_restored_books, summary.booksInLibrary, summary.booksInLibrary))
+            Text(pluralStringResource(Res.plurals.backup_restored_books, summary.booksInLibrary, summary.booksInLibrary))
         }
         if (summary.wordsAdded > 0) {
-            Text(pluralStringResource(R.plurals.backup_restored_words, summary.wordsAdded, summary.wordsAdded))
+            Text(pluralStringResource(Res.plurals.backup_restored_words, summary.wordsAdded, summary.wordsAdded))
         }
         if (summary.booksWaiting > 0) {
-            Text(pluralStringResource(R.plurals.backup_restored_waiting, summary.booksWaiting, summary.booksWaiting))
+            Text(pluralStringResource(Res.plurals.backup_restored_waiting, summary.booksWaiting, summary.booksWaiting))
         }
         if (summary.catalogsAdded > 0) {
-            Text(pluralStringResource(R.plurals.backup_restored_catalogs, summary.catalogsAdded, summary.catalogsAdded))
+            Text(pluralStringResource(Res.plurals.backup_restored_catalogs, summary.catalogsAdded, summary.catalogsAdded))
         }
-        Text(stringResource(R.string.backup_restored_not_included))
+        Text(stringResource(Res.string.backup_restored_not_included))
     }
 }
 
@@ -471,19 +543,19 @@ private fun ExportLibraryRow() {
     }
     val running = progress
     ListItem(
-        headlineContent = { Text(stringResource(R.string.library_export)) },
+        headlineContent = { Text(stringResource(Res.string.library_export)) },
         supportingContent = {
             Column {
-                Text(stringResource(R.string.library_export_backup_details))
+                Text(stringResource(Res.string.library_export_backup_details))
                 val total = running?.total
                 when {
-                    running != null && total == null -> Text(stringResource(R.string.library_exporting_start))
+                    running != null && total == null -> Text(stringResource(Res.string.library_exporting_start))
                     running != null && total != null ->
-                        Text(stringResource(R.string.library_exporting, running.done + 1, total, running.current))
+                        Text(stringResource(Res.string.library_exporting, running.done + 1, total, running.current))
                     else -> result?.let { Text(exportResultText(it)) }
                 }
                 if (running != null) {
-                    TextButton(onClick = exporter::cancel) { Text(stringResource(R.string.action_cancel)) }
+                    TextButton(onClick = exporter::cancel) { Text(stringResource(Res.string.action_cancel)) }
                 }
             }
         },

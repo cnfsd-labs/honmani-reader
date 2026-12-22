@@ -15,6 +15,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -22,16 +24,14 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -46,16 +46,33 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.honmani.reader.R
 import app.honmani.reader.data.library.FOLDER_NAME_MAX
 import app.honmani.reader.data.library.FolderResult
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.action_cancel
+import app.honmani.reader.sharedui.resources.action_delete
+import app.honmani.reader.sharedui.resources.book_folder_new
+import app.honmani.reader.sharedui.resources.book_folder_none
+import app.honmani.reader.sharedui.resources.book_folder_title
+import app.honmani.reader.sharedui.resources.folder_delete
+import app.honmani.reader.sharedui.resources.folder_delete_message
+import app.honmani.reader.sharedui.resources.folder_delete_title
+import app.honmani.reader.sharedui.resources.folder_error_blank
+import app.honmani.reader.sharedui.resources.folder_error_duplicate
+import app.honmani.reader.sharedui.resources.folder_name_label
+import app.honmani.reader.sharedui.resources.folder_new_title
+import app.honmani.reader.sharedui.resources.folder_rename
+import app.honmani.reader.sharedui.resources.ic_folder
+import app.honmani.reader.sharedui.resources.library_folder_all
+import app.honmani.reader.sharedui.resources.library_folder_chip
+import app.honmani.reader.sharedui.resources.library_show_all
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The folders as a row of chips above the toolbar (scrolling when there are many): All, then each
@@ -82,7 +99,7 @@ internal fun FolderBar(
                     colors = FilterChipDefaults.filterChipColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
                     selected = chosen == null,
                     onClick = { onChoose(null) },
-                    label = { Text(stringResource(R.string.library_folder_all, allCount), maxLines = 1) },
+                    label = { Text(stringResource(Res.string.library_folder_all, allCount), maxLines = 1) },
                 )
             }
             items(folders, key = { it.id }) { folder ->
@@ -93,14 +110,14 @@ internal fun FolderBar(
                     onClick = { onChoose(if (chosen == folder.id) null else folder.id) },
                     label = {
                         Text(
-                            text = stringResource(R.string.library_folder_chip, folder.name, folder.count),
+                            text = stringResource(Res.string.library_folder_chip, folder.name, folder.count),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.widthIn(max = 200.dp),
                         )
                     },
                     leadingIcon = {
-                        Icon(painterResource(R.drawable.ic_folder), contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize))
+                        Icon(painterResource(Res.drawable.ic_folder), contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize))
                     },
                 )
             }
@@ -114,7 +131,7 @@ internal fun FolderBar(
                     ),
                     border = null,
                     onClick = onNew,
-                    label = { Text(stringResource(R.string.folder_new_title), maxLines = 1) },
+                    label = { Text(stringResource(Res.string.folder_new_title), maxLines = 1) },
                     leadingIcon = {
                         Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(AssistChipDefaults.IconSize))
                     },
@@ -125,10 +142,10 @@ internal fun FolderBar(
         val current = folders.firstOrNull { it.id == chosen }
         if (current != null) {
             IconButton(onClick = { onRename(current) }) {
-                Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.folder_rename))
+                Icon(Icons.Filled.Edit, contentDescription = stringResource(Res.string.folder_rename))
             }
             IconButton(onClick = { onDelete(current) }) {
-                Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.folder_delete))
+                Icon(Icons.Filled.Delete, contentDescription = stringResource(Res.string.folder_delete))
             }
         }
     }
@@ -153,12 +170,12 @@ internal fun ActiveFolderChip(name: String, onClear: () -> Unit, onRename: () ->
                 Text(text = name, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 240.dp))
             },
             leadingIcon = {
-                Icon(painterResource(R.drawable.ic_folder), contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize))
+                Icon(painterResource(Res.drawable.ic_folder), contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize))
             },
             trailingIcon = {
                 Icon(
                     Icons.Filled.Close,
-                    contentDescription = stringResource(R.string.library_show_all),
+                    contentDescription = stringResource(Res.string.library_show_all),
                     modifier = Modifier.size(FilterChipDefaults.IconSize),
                 )
             },
@@ -166,10 +183,10 @@ internal fun ActiveFolderChip(name: String, onClear: () -> Unit, onRename: () ->
         )
         Spacer(Modifier.weight(1f))
         IconButton(onClick = onRename) {
-            Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.folder_rename))
+            Icon(Icons.Filled.Edit, contentDescription = stringResource(Res.string.folder_rename))
         }
         IconButton(onClick = onDelete) {
-            Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.folder_delete))
+            Icon(Icons.Filled.Delete, contentDescription = stringResource(Res.string.folder_delete))
         }
     }
 }
@@ -203,7 +220,7 @@ internal fun FolderNameDialog(
                     name = it.take(FOLDER_NAME_MAX)
                     problem = null
                 },
-                label = { Text(stringResource(R.string.folder_name_label)) },
+                label = { Text(stringResource(Res.string.folder_name_label)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { save() }),
@@ -212,7 +229,7 @@ internal fun FolderNameDialog(
                     {
                         Text(
                             stringResource(
-                                if (result == FolderResult.Blank) R.string.folder_error_blank else R.string.folder_error_duplicate,
+                                if (result == FolderResult.Blank) Res.string.folder_error_blank else Res.string.folder_error_duplicate,
                             ),
                         )
                     }
@@ -222,7 +239,7 @@ internal fun FolderNameDialog(
         confirmButton = {
             Button(onClick = save) { Text(confirm) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
     )
 }
 
@@ -231,17 +248,17 @@ internal fun FolderNameDialog(
 internal fun DeleteFolderDialog(folder: LibraryFolder, onDelete: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.folder_delete_title, folder.name), maxLines = 3, overflow = TextOverflow.Ellipsis) },
-        text = { Text(stringResource(R.string.folder_delete_message)) },
+        title = { Text(stringResource(Res.string.folder_delete_title, folder.name), maxLines = 3, overflow = TextOverflow.Ellipsis) },
+        text = { Text(stringResource(Res.string.folder_delete_message)) },
         confirmButton = {
             TextButton(
                 onClick = {
                     onDelete()
                     onDismiss()
                 },
-            ) { Text(stringResource(R.string.action_delete)) }
+            ) { Text(stringResource(Res.string.action_delete)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
     )
 }
 
@@ -256,10 +273,10 @@ internal fun FolderPickerDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.book_folder_title)) },
+        title = { Text(stringResource(Res.string.book_folder_title)) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                FolderChoice(stringResource(R.string.book_folder_none), chosen == null) { onPick(null) }
+                FolderChoice(stringResource(Res.string.book_folder_none), chosen == null) { onPick(null) }
                 for (folder in folders) {
                     FolderChoice(folder.name, chosen == folder.id) { onPick(folder.id) }
                 }
@@ -268,12 +285,12 @@ internal fun FolderPickerDialog(
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 56.dp),
                 ) {
                     Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
-                    Text(stringResource(R.string.book_folder_new), modifier = Modifier.padding(start = ButtonDefaults.IconSpacing))
+                    Text(stringResource(Res.string.book_folder_new), modifier = Modifier.padding(start = ButtonDefaults.IconSpacing))
                 }
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
     )
 }
 

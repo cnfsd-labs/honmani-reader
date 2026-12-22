@@ -1,23 +1,16 @@
 package app.honmani.reader.ui.library
 
-import androidx.compose.animation.core.animate
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -40,73 +33,110 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.honmani.reader.HonmaniApplication
-import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
-import app.honmani.reader.R
-import app.honmani.reader.data.library.FolderResult
-import app.honmani.reader.data.difficulty.BookDifficulty
 import app.honmani.reader.data.difficulty.GradingState
+import app.honmani.reader.data.library.FolderResult
+import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.action_hide_book
+import app.honmani.reader.sharedui.resources.action_hide_details
+import app.honmani.reader.sharedui.resources.action_mark_finished
+import app.honmani.reader.sharedui.resources.action_remove
+import app.honmani.reader.sharedui.resources.action_reset_progress
+import app.honmani.reader.sharedui.resources.action_save_copy
+import app.honmani.reader.sharedui.resources.action_show_details
+import app.honmani.reader.sharedui.resources.action_unhide_book
+import app.honmani.reader.sharedui.resources.audiobook_export
+import app.honmani.reader.sharedui.resources.book_characters_unit
+import app.honmani.reader.sharedui.resources.book_difficulty
+import app.honmani.reader.sharedui.resources.book_difficulty_detail
+import app.honmani.reader.sharedui.resources.book_difficulty_grading
+import app.honmani.reader.sharedui.resources.book_difficulty_no_dictionaries
+import app.honmani.reader.sharedui.resources.book_finished_on
+import app.honmani.reader.sharedui.resources.book_first_read
+import app.honmani.reader.sharedui.resources.book_fit_challenge
+import app.honmani.reader.sharedui.resources.book_fit_easy
+import app.honmani.reader.sharedui.resources.book_fit_fits
+import app.honmani.reader.sharedui.resources.book_fit_hard
+import app.honmani.reader.sharedui.resources.book_folder_add
+import app.honmani.reader.sharedui.resources.book_hidden
+import app.honmani.reader.sharedui.resources.book_known_words
+import app.honmani.reader.sharedui.resources.book_new_words
+import app.honmani.reader.sharedui.resources.book_new_words_choose
+import app.honmani.reader.sharedui.resources.book_new_words_unknown
+import app.honmani.reader.sharedui.resources.book_nothing_counted
+import app.honmani.reader.sharedui.resources.book_of_characters
+import app.honmani.reader.sharedui.resources.book_on_days
+import app.honmani.reader.sharedui.resources.book_open_again
+import app.honmani.reader.sharedui.resources.book_per_hour
+import app.honmani.reader.sharedui.resources.book_read_so_far
+import app.honmani.reader.sharedui.resources.book_select_multiple
+import app.honmani.reader.sharedui.resources.book_start_reading
+import app.honmani.reader.sharedui.resources.book_time_left
+import app.honmani.reader.sharedui.resources.book_time_whole
+import app.honmani.reader.sharedui.resources.folder_create
+import app.honmani.reader.sharedui.resources.folder_new_title
+import app.honmani.reader.sharedui.resources.ic_audiobook
+import app.honmani.reader.sharedui.resources.ic_download
+import app.honmani.reader.sharedui.resources.ic_folder
+import app.honmani.reader.sharedui.resources.ic_hidden
+import app.honmani.reader.sharedui.resources.ic_visible
+import app.honmani.reader.sharedui.resources.library_continue_reading
+import app.honmani.reader.sharedui.resources.library_progress
+import app.honmani.reader.sharedui.resources.lookup_open_dictionaries
+import app.honmani.reader.sharedui.resources.no_value_description
+import app.honmani.reader.sharedui.resources.stats_book_time
+import app.honmani.reader.sharedui.resources.stats_lookups
+import app.honmani.reader.sharedui.resources.stats_speed
 import app.honmani.reader.ui.ProgressBar
 import app.honmani.reader.ui.PullDownSheet
 import app.honmani.reader.ui.difficultyBand
 import app.honmani.reader.ui.mediumDateFormat
 import app.honmani.reader.ui.progress.ProgressViewModel
-import app.honmani.reader.ui.theme.LocalEInk
-import app.honmani.reader.ui.theme.ja
 import app.honmani.reader.ui.stats.BookStatistics
 import app.honmani.reader.ui.stats.NO_VALUE
 import app.honmani.reader.ui.stats.StatisticsViewModel
 import app.honmani.reader.ui.stats.duration
 import app.honmani.reader.ui.stats.number
 import app.honmani.reader.ui.stats.tileDescription
+import app.honmani.reader.ui.theme.LocalEInk
+import app.honmani.reader.ui.theme.ja
 import kotlin.math.roundToInt
-import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Everything about one book, from a long press on its cover: the cover and progress, a button
@@ -173,9 +203,9 @@ fun BookSheet(
                     Text(
                         text = stringResource(
                             when (book.status) {
-                                ReadingStatus.NOT_STARTED -> R.string.book_start_reading
-                                ReadingStatus.READING -> R.string.library_continue_reading
-                                ReadingStatus.FINISHED -> R.string.book_open_again
+                                ReadingStatus.NOT_STARTED -> Res.string.book_start_reading
+                                ReadingStatus.READING -> Res.string.library_continue_reading
+                                ReadingStatus.FINISHED -> Res.string.book_open_again
                             },
                         ),
                         style = MaterialTheme.typography.titleMedium,
@@ -217,7 +247,7 @@ fun BookSheet(
                     ) {
                         Icon(Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.book_select_multiple))
+                        Text(stringResource(Res.string.book_select_multiple))
                     }
                 }
             }
@@ -240,9 +270,9 @@ fun BookSheet(
     }
     if (namingFolder) {
         FolderNameDialog(
-            title = stringResource(R.string.folder_new_title),
+            title = stringResource(Res.string.folder_new_title),
             initial = "",
-            confirm = stringResource(R.string.folder_create),
+            confirm = stringResource(Res.string.folder_create),
             onSave = { name, done -> onCreateFolder(name, done) },
             onDismiss = { namingFolder = false },
         )
@@ -260,7 +290,7 @@ private fun timeToRead(stats: BookStatistics, book: LibraryBook): String? {
     if (!reading && book.status != ReadingStatus.NOT_STARTED) return null
     val share = if (reading) (1f - book.progress).coerceIn(0f, 1f) else 1f
     return stringResource(
-        if (reading) R.string.book_time_left else R.string.book_time_whole,
+        if (reading) Res.string.book_time_left else Res.string.book_time_whole,
         // At least a minute: "About under a minute left" reads badly.
         duration((characters * share * 3_600 / speed).toLong().coerceAtLeast(60)),
     )
@@ -336,7 +366,7 @@ private fun HeaderRow(book: LibraryBook, timeToRead: String?) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     ProgressBar(progress = { progress }, modifier = Modifier.weight(1f))
                     Text(
-                        text = stringResource(R.string.library_progress, (progress * 100).roundToInt()),
+                        text = stringResource(Res.string.library_progress, (progress * 100).roundToInt()),
                         style = MaterialTheme.typography.labelLarge,
                         modifier = Modifier.padding(start = 8.dp),
                     )
@@ -352,13 +382,13 @@ private fun HeaderRow(book: LibraryBook, timeToRead: String?) {
             if (book.hidden) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Icon(
-                        painter = painterResource(R.drawable.ic_hidden),
+                        painter = painterResource(Res.drawable.ic_hidden),
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(16.dp),
                     )
                     Text(
-                        text = stringResource(R.string.book_hidden),
+                        text = stringResource(Res.string.book_hidden),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -401,8 +431,8 @@ private fun DifficultyCard(
     val difficulty = stats.difficulty
     if (difficulty == null) {
         val hint = when (stats.grading) {
-            GradingState.GRADING -> R.string.book_difficulty_grading
-            GradingState.NO_DICTIONARIES -> R.string.book_difficulty_no_dictionaries
+            GradingState.GRADING -> Res.string.book_difficulty_grading
+            GradingState.NO_DICTIONARIES -> Res.string.book_difficulty_no_dictionaries
             GradingState.IDLE -> return
         }
         Text(
@@ -413,7 +443,7 @@ private fun DifficultyCard(
         )
         if (stats.grading == GradingState.NO_DICTIONARIES) {
             TextButton(onClick = onOpenDictionaries, modifier = Modifier.padding(start = 12.dp)) {
-                Text(stringResource(R.string.lookup_open_dictionaries))
+                Text(stringResource(Res.string.lookup_open_dictionaries))
             }
         }
         return
@@ -436,7 +466,7 @@ private fun DifficultyCard(
                     modifier = Modifier.weight(1f),
                 ) {
                     Text(
-                        text = stringResource(R.string.book_difficulty, difficulty.score),
+                        text = stringResource(Res.string.book_difficulty, difficulty.score),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.primary,
                     )
@@ -444,7 +474,7 @@ private fun DifficultyCard(
                 }
                 Icon(
                     imageVector = if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
-                    contentDescription = stringResource(if (expanded) R.string.action_hide_details else R.string.action_show_details),
+                    contentDescription = stringResource(if (expanded) Res.string.action_hide_details else Res.string.action_show_details),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 8.dp),
                 )
@@ -459,7 +489,7 @@ private fun DifficultyCard(
                 // Rounded down: 99.6% isn't all of them.
                 val percent = (coverage.known * 100).toInt()
                 Text(
-                    text = stringResource(R.string.book_known_words, percent),
+                    text = stringResource(Res.string.book_known_words, percent),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -469,7 +499,7 @@ private fun DifficultyCard(
             if (expanded) {
                 Text(
                     text = stringResource(
-                        R.string.book_difficulty_detail,
+                        Res.string.book_difficulty_detail,
                         (difficulty.rareShare * 100).roundToInt(),
                         (difficulty.kanjiShare * 100).roundToInt(),
                         difficulty.sentenceLength.roundToInt(),
@@ -516,10 +546,10 @@ private fun FitLabel(fit: BookFit) {
         Text(
             text = stringResource(
                 when (fit) {
-                    BookFit.EASY -> R.string.book_fit_easy
-                    BookFit.FITS -> R.string.book_fit_fits
-                    BookFit.CHALLENGE -> R.string.book_fit_challenge
-                    BookFit.HARD -> R.string.book_fit_hard
+                    BookFit.EASY -> Res.string.book_fit_easy
+                    BookFit.FITS -> Res.string.book_fit_fits
+                    BookFit.CHALLENGE -> Res.string.book_fit_challenge
+                    BookFit.HARD -> Res.string.book_fit_hard
                 },
             ),
             style = MaterialTheme.typography.labelLarge,
@@ -539,7 +569,7 @@ private fun Statistics(stats: BookStatistics) {
     ) {
         if (reading.seconds == 0L && stats.lookups == 0) {
             Text(
-                text = stringResource(R.string.book_nothing_counted),
+                text = stringResource(Res.string.book_nothing_counted),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -547,29 +577,29 @@ private fun Statistics(stats: BookStatistics) {
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.height(IntrinsicSize.Min)) {
             Fact(
-                label = stringResource(R.string.stats_book_time),
+                label = stringResource(Res.string.stats_book_time),
                 value = duration(reading.seconds),
-                detail = pluralStringResource(R.plurals.book_on_days, reading.daysRead, reading.daysRead),
+                detail = pluralStringResource(Res.plurals.book_on_days, reading.daysRead, reading.daysRead),
                 modifier = Modifier.weight(1f).fillMaxHeight(),
             )
             Fact(
-                label = stringResource(R.string.book_read_so_far),
+                label = stringResource(Res.string.book_read_so_far),
                 value = number(stats.position),
                 // Characters read: the book's length when known, else the unit alone.
-                detail = stats.bookCharacters?.let { stringResource(R.string.book_of_characters, number(it)) }
-                    ?: pluralStringResource(R.plurals.book_characters_unit, stats.position.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()),
+                detail = stats.bookCharacters?.let { stringResource(Res.string.book_of_characters, number(it)) }
+                    ?: pluralStringResource(Res.plurals.book_characters_unit, stats.position.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()),
                 modifier = Modifier.weight(1f).fillMaxHeight(),
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.height(IntrinsicSize.Min)) {
             Fact(
-                label = stringResource(R.string.stats_speed),
+                label = stringResource(Res.string.stats_speed),
                 value = reading.charactersPerHour?.let { number(it) } ?: NO_VALUE,
-                detail = reading.charactersPerHour?.let { stringResource(R.string.book_per_hour) },
+                detail = reading.charactersPerHour?.let { stringResource(Res.string.book_per_hour) },
                 modifier = Modifier.weight(1f).fillMaxHeight(),
             )
             Fact(
-                label = stringResource(R.string.stats_lookups),
+                label = stringResource(Res.string.stats_lookups),
                 value = number(stats.lookups.toLong()),
                 modifier = Modifier.weight(1f).fillMaxHeight(),
             )
@@ -577,10 +607,10 @@ private fun Statistics(stats: BookStatistics) {
         val dateFormat = remember { mediumDateFormat() }
         val dayClock = remember { (context.applicationContext as HonmaniApplication).container.dayClock }
         val dates = listOfNotNull(
-            reading.firstDay?.let { stringResource(R.string.book_first_read, it.format(dateFormat)) },
+            reading.firstDay?.let { stringResource(Res.string.book_first_read, it.format(dateFormat)) },
             stats.finishedAt?.let {
                 val day = dayClock.date(it)
-                stringResource(R.string.book_finished_on, day.format(dateFormat))
+                stringResource(Res.string.book_finished_on, day.format(dateFormat))
             },
         )
         if (dates.isNotEmpty()) {
@@ -595,7 +625,7 @@ private fun Statistics(stats: BookStatistics) {
 
 @Composable
 private fun Fact(label: String, value: String, modifier: Modifier = Modifier, detail: String? = null) {
-    val description = tileDescription(label, value, detail, stringResource(R.string.no_value_description))
+    val description = tileDescription(label, value, detail, stringResource(Res.string.no_value_description))
     Surface(
         modifier = modifier.clearAndSetSemantics { contentDescription = description },
         shape = RoundedCornerShape(16.dp),
@@ -640,13 +670,13 @@ private fun NewWordsRow(count: Int?, onClick: () -> Unit) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = if (count != null) {
-                        pluralStringResource(R.plurals.book_new_words, count, number(count.toLong()))
+                        pluralStringResource(Res.plurals.book_new_words, count, number(count.toLong()))
                     } else {
-                        stringResource(R.string.book_new_words_unknown)
+                        stringResource(Res.string.book_new_words_unknown)
                     },
                     style = MaterialTheme.typography.titleSmall,
                 )
-                Text(stringResource(R.string.book_new_words_choose), style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(Res.string.book_new_words_choose), style = MaterialTheme.typography.bodySmall)
             }
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
         }
@@ -664,22 +694,22 @@ private fun FolderAndCopy(folder: String?, onFolder: () -> Unit, onSaveCopy: () 
             .padding(horizontal = 24.dp),
     ) {
         if (stacked) {
-            PillButton(R.drawable.ic_folder, folder ?: stringResource(R.string.book_folder_add), onFolder, Modifier.fillMaxWidth())
-            PillButton(R.drawable.ic_download, stringResource(R.string.action_save_copy), onSaveCopy, Modifier.fillMaxWidth())
+            PillButton(Res.drawable.ic_folder, folder ?: stringResource(Res.string.book_folder_add), onFolder, Modifier.fillMaxWidth())
+            PillButton(Res.drawable.ic_download, stringResource(Res.string.action_save_copy), onSaveCopy, Modifier.fillMaxWidth())
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                PillButton(R.drawable.ic_folder, folder ?: stringResource(R.string.book_folder_add), onFolder, Modifier.weight(1f))
-                PillButton(R.drawable.ic_download, stringResource(R.string.action_save_copy), onSaveCopy, Modifier.weight(1f))
+                PillButton(Res.drawable.ic_folder, folder ?: stringResource(Res.string.book_folder_add), onFolder, Modifier.weight(1f))
+                PillButton(Res.drawable.ic_download, stringResource(Res.string.action_save_copy), onSaveCopy, Modifier.weight(1f))
             }
         }
         if (onExportAudiobook != null) {
-            PillButton(R.drawable.ic_audiobook, stringResource(R.string.audiobook_export), onExportAudiobook, Modifier.fillMaxWidth())
+            PillButton(Res.drawable.ic_audiobook, stringResource(Res.string.audiobook_export), onExportAudiobook, Modifier.fillMaxWidth())
         }
     }
 }
 
 @Composable
-private fun PillButton(icon: Int, label: String, onClick: () -> Unit, modifier: Modifier) {
+private fun PillButton(icon: DrawableResource, label: String, onClick: () -> Unit, modifier: Modifier) {
     FilledTonalButton(onClick = onClick, modifier = modifier, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
         Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(18.dp))
         Text(
@@ -702,15 +732,15 @@ private fun Actions(
 ) {
     val tiles = buildList<@Composable (Modifier) -> Unit> {
         if (book.status != ReadingStatus.FINISHED) {
-            add { ActionTile(rememberVectorPainter(Icons.Filled.CheckCircle), stringResource(R.string.action_mark_finished), onMarkFinished, it) }
+            add { ActionTile(rememberVectorPainter(Icons.Filled.CheckCircle), stringResource(Res.string.action_mark_finished), onMarkFinished, it) }
         }
         if (book.status != ReadingStatus.NOT_STARTED) {
-            add { ActionTile(rememberVectorPainter(Icons.Filled.Refresh), stringResource(R.string.action_reset_progress), onResetProgress, it) }
+            add { ActionTile(rememberVectorPainter(Icons.Filled.Refresh), stringResource(Res.string.action_reset_progress), onResetProgress, it) }
         }
         add {
             ActionTile(
-                icon = painterResource(if (book.hidden) R.drawable.ic_visible else R.drawable.ic_hidden),
-                label = stringResource(if (book.hidden) R.string.action_unhide_book else R.string.action_hide_book),
+                icon = painterResource(if (book.hidden) Res.drawable.ic_visible else Res.drawable.ic_hidden),
+                label = stringResource(if (book.hidden) Res.string.action_unhide_book else Res.string.action_hide_book),
                 onClick = { onSetHidden(!book.hidden) },
                 modifier = it,
             )
@@ -718,7 +748,7 @@ private fun Actions(
         add {
             ActionTile(
                 icon = rememberVectorPainter(Icons.Filled.Delete),
-                label = stringResource(R.string.action_remove),
+                label = stringResource(Res.string.action_remove),
                 onClick = onRemove,
                 modifier = it,
                 color = MaterialTheme.colorScheme.error,

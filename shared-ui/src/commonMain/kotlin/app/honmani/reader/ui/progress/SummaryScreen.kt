@@ -100,6 +100,7 @@ fun SummaryDialog(
     val period by viewModel.period.collectAsStateWithLifecycle()
     val summary by viewModel.summary.collectAsStateWithLifecycle()
     val actions = LocalPlatformActions.current
+    val container = LocalHonmaniContainer.current
     val scope = rememberCoroutineScope()
     val layer = rememberGraphicsLayer()
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -123,7 +124,7 @@ fun SummaryDialog(
                                     } catch (e: CancellationException) {
                                         throw e
                                     } catch (_: Exception) {
-                                        actions.showMessage(getString(Res.string.summary_share_failed))
+                                        container.showMessage(getString(Res.string.summary_share_failed))
                                     }
                                 }
                             },

@@ -1,7 +1,5 @@
 package app.honmani.reader.ui.settings
 
-import app.honmani.reader.diagnostics.logWarning
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -14,9 +12,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -28,17 +26,15 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -46,26 +42,54 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.honmani.reader.HonmaniApplication
-import app.honmani.reader.R
-import app.honmani.reader.ui.InfoAction
 import app.honmani.reader.anki.AnkiCard
 import app.honmani.reader.anki.AnkiNoteTypeInfo
 import app.honmani.reader.anki.CardStyle
 import app.honmani.reader.data.words.Sentences
+import app.honmani.reader.diagnostics.logWarning
+import app.honmani.reader.sharedui.platform.rememberMessages
+import app.honmani.reader.sharedui.platform.textOf
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.action_cancel
+import app.honmani.reader.sharedui.resources.action_mark_known_from_anki
+import app.honmani.reader.sharedui.resources.anki_deck
+import app.honmani.reader.sharedui.resources.anki_deck_details
+import app.honmani.reader.sharedui.resources.anki_deck_honmani
+import app.honmani.reader.sharedui.resources.anki_known_summary
+import app.honmani.reader.sharedui.resources.anki_list_failed
+import app.honmani.reader.sharedui.resources.card_style
+import app.honmani.reader.sharedui.resources.card_style_custom
+import app.honmani.reader.sharedui.resources.card_style_details
+import app.honmani.reader.sharedui.resources.card_style_honmani
+import app.honmani.reader.sharedui.resources.card_style_sentence
+import app.honmani.reader.sharedui.resources.card_style_summary
+import app.honmani.reader.sharedui.resources.custom_note_type
+import app.honmani.reader.sharedui.resources.custom_note_type_current
+import app.honmani.reader.sharedui.resources.custom_note_type_none_chosen
+import app.honmani.reader.sharedui.resources.sentence_ends
+import app.honmani.reader.sharedui.resources.sentence_ends_default
+import app.honmani.reader.sharedui.resources.sentence_ends_details
+import app.honmani.reader.sharedui.resources.sentence_ends_save
+import app.honmani.reader.sharedui.resources.settings_anki
+import app.honmani.reader.sharedui.resources.settings_anki_details
+import app.honmani.reader.sharedui.resources.settings_anki_summary
 import app.honmani.reader.ui.HonmaniTopAppBar
+import app.honmani.reader.ui.InfoAction
 import app.honmani.reader.ui.anki.KnownFromAnkiDialogs
 import app.honmani.reader.ui.anki.label
-import app.honmani.reader.ui.anki.rememberKnownFromAnki
 import app.honmani.reader.ui.anki.rememberAnkiAccess
 import app.honmani.reader.ui.anki.rememberAnkiEnabled
+import app.honmani.reader.ui.anki.rememberKnownFromAnki
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.stringResource
 
 /** Settings' Anki row: the switch and the deck; a tap opens [AnkiSettingsScreen]. */
 @Composable
 fun AnkiSettingsRow(onClick: () -> Unit) {
     val context = LocalContext.current
+    val messages = rememberMessages()
     val settings = remember { (context.applicationContext as HonmaniApplication).container.ankiSettings }
     val deck by settings.deck.collectAsStateWithLifecycle()
     val enabled = rememberAnkiEnabled()
@@ -73,8 +97,8 @@ fun AnkiSettingsRow(onClick: () -> Unit) {
         SettingsSwitchRow(SettingsEntry.ANKI_CARDS, checked = enabled, onCheckedChange = settings::setEnabled)
         if (enabled) {
             ListItem(
-                headlineContent = { Text(stringResource(R.string.settings_anki)) },
-                supportingContent = { Text(stringResource(R.string.settings_anki_summary, deck)) },
+                headlineContent = { Text(stringResource(Res.string.settings_anki)) },
+                supportingContent = { Text(stringResource(Res.string.settings_anki_summary, deck)) },
                 modifier = Modifier.clickable(role = Role.Button, onClick = onClick),
             )
         }
@@ -87,7 +111,7 @@ fun AnkiSettingsRow(onClick: () -> Unit) {
 @Composable
 fun AnkiSettingsScreen(onBack: () -> Unit) {
     BackHandler(onBack = onBack)
-    Scaffold(topBar = { HonmaniTopAppBar(title = stringResource(R.string.settings_anki), onBack = onBack) }) { padding ->
+    Scaffold(topBar = { HonmaniTopAppBar(title = stringResource(Res.string.settings_anki), onBack = onBack) }) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -103,7 +127,6 @@ fun AnkiSettingsScreen(onBack: () -> Unit) {
 @Composable
 private fun AnkiSettingsContent() {
     val context = LocalContext.current
-    val resources = LocalResources.current
     val container = remember { (context.applicationContext as HonmaniApplication).container }
     val settings = container.ankiSettings
     val deck by settings.deck.collectAsStateWithLifecycle()
@@ -117,7 +140,7 @@ private fun AnkiSettingsContent() {
     val scope = rememberCoroutineScope()
 
     fun showListFailed() {
-        Toast.makeText(context, resources.getString(R.string.anki_list_failed), Toast.LENGTH_LONG).show()
+        container.showMessage(textOf(Res.string.anki_list_failed))
     }
 
     fun openCustomNoteType() {
@@ -143,7 +166,7 @@ private fun AnkiSettingsContent() {
 
     Column {
         Text(
-            text = stringResource(R.string.settings_anki_details),
+            text = stringResource(Res.string.settings_anki_details),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
@@ -177,11 +200,11 @@ private fun AnkiSettingsContent() {
         )
         if (cardStyle == CardStyle.CUSTOM) {
             ListItem(
-                headlineContent = { Text(stringResource(R.string.custom_note_type)) },
+                headlineContent = { Text(stringResource(Res.string.custom_note_type)) },
                 supportingContent = {
                     Text(
-                        customName?.let { stringResource(R.string.custom_note_type_current, it) }
-                            ?: stringResource(R.string.custom_note_type_none_chosen),
+                        customName?.let { stringResource(Res.string.custom_note_type_current, it) }
+                            ?: stringResource(Res.string.custom_note_type_none_chosen),
                     )
                 },
                 modifier = Modifier.clickable(role = Role.Button, onClick = ::openCustomNoteType),
@@ -192,8 +215,8 @@ private fun AnkiSettingsContent() {
         }
         SentenceEndsRow(sentenceEnds, onChange = settings::setSentenceEnds)
         ListItem(
-            headlineContent = { Text(stringResource(R.string.action_mark_known_from_anki)) },
-            supportingContent = { Text(stringResource(R.string.anki_known_summary)) },
+            headlineContent = { Text(stringResource(Res.string.action_mark_known_from_anki)) },
+            supportingContent = { Text(stringResource(Res.string.anki_known_summary)) },
             modifier = Modifier.clickable(role = Role.Button, onClick = knownFromAnki::start),
         )
         KnownFromAnkiDialogs(knownFromAnki)
@@ -217,12 +240,12 @@ private fun DeckPicker(
 ) {
     var decks by remember { mutableStateOf<List<String>?>(null) }
     ListItem(
-        headlineContent = { Text(stringResource(R.string.anki_deck)) },
+        headlineContent = { Text(stringResource(Res.string.anki_deck)) },
         // The deck sits under the text: a long name ("Japanese::Core2k::Vocab") beside it squeezes
         // the text at large font sizes.
         supportingContent = {
             Column {
-                Text(stringResource(R.string.anki_deck_details))
+                Text(stringResource(Res.string.anki_deck_details))
                 Box(modifier = Modifier.padding(top = 8.dp)) {
                     OutlinedButton(onClick = { onOpen { names -> decks = names } }) {
                         Text(deck, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -232,7 +255,7 @@ private fun DeckPicker(
                         for (name in listOf(AnkiCard.DECK) + others) {
                             DropdownMenuItem(
                                 text = {
-                                    Text(if (name == AnkiCard.DECK) stringResource(R.string.anki_deck_honmani, name) else name)
+                                    Text(if (name == AnkiCard.DECK) stringResource(Res.string.anki_deck_honmani, name) else name)
                                 },
                                 onClick = {
                                     onSelect(name)
@@ -252,11 +275,11 @@ private fun DeckPicker(
 private fun CardStylePicker(selected: CardStyle, onSelect: (CardStyle) -> Unit) {
     Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.card_style), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-            InfoAction(stringResource(R.string.card_style), stringResource(R.string.card_style_details))
+            Text(stringResource(Res.string.card_style), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            InfoAction(stringResource(Res.string.card_style), stringResource(Res.string.card_style_details))
         }
         Text(
-            text = stringResource(R.string.card_style_summary),
+            text = stringResource(Res.string.card_style_summary),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -268,9 +291,9 @@ private fun CardStylePicker(selected: CardStyle, onSelect: (CardStyle) -> Unit) 
                     shape = SegmentedButtonDefaults.itemShape(index, CardStyle.entries.size),
                     label = {
                         val label = when (style) {
-                            CardStyle.HONMANI -> R.string.card_style_honmani
-                            CardStyle.SENTENCE -> R.string.card_style_sentence
-                            CardStyle.CUSTOM -> R.string.card_style_custom
+                            CardStyle.HONMANI -> Res.string.card_style_honmani
+                            CardStyle.SENTENCE -> Res.string.card_style_sentence
+                            CardStyle.CUSTOM -> Res.string.card_style_custom
                         }
                         Text(stringResource(label), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                     },
@@ -285,7 +308,7 @@ private fun CardStylePicker(selected: CardStyle, onSelect: (CardStyle) -> Unit) 
 private fun SentenceEndsRow(ends: String, onChange: (String) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     ListItem(
-        headlineContent = { Text(stringResource(R.string.sentence_ends)) },
+        headlineContent = { Text(stringResource(Res.string.sentence_ends)) },
         supportingContent = { Text(ends) },
         modifier = Modifier.clickable(role = Role.Button) { open = true },
     )
@@ -297,10 +320,10 @@ private fun SentenceEndsRow(ends: String, onChange: (String) -> Unit) {
         }
         AlertDialog(
             onDismissRequest = { open = false },
-            title = { Text(stringResource(R.string.sentence_ends)) },
+            title = { Text(stringResource(Res.string.sentence_ends)) },
             text = {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                    Text(stringResource(R.string.sentence_ends_details), style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(Res.string.sentence_ends_details), style = MaterialTheme.typography.bodySmall)
                     OutlinedTextField(
                         value = draft,
                         onValueChange = { draft = it },
@@ -312,14 +335,14 @@ private fun SentenceEndsRow(ends: String, onChange: (String) -> Unit) {
                 }
             },
             confirmButton = {
-                TextButton(onClick = save) { Text(stringResource(R.string.sentence_ends_save)) }
+                TextButton(onClick = save) { Text(stringResource(Res.string.sentence_ends_save)) }
             },
             dismissButton = {
                 Row {
                     TextButton(onClick = { onChange(Sentences.DEFAULT_ENDS); open = false }) {
-                        Text(stringResource(R.string.sentence_ends_default))
+                        Text(stringResource(Res.string.sentence_ends_default))
                     }
-                    TextButton(onClick = { open = false }) { Text(stringResource(android.R.string.cancel)) }
+                    TextButton(onClick = { open = false }) { Text(stringResource(Res.string.action_cancel)) }
                 }
             },
         )

@@ -38,6 +38,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,7 +57,6 @@ import app.honmani.reader.data.settings.AppearanceSettings
 import app.honmani.reader.data.settings.ReviewSettings
 import app.honmani.reader.data.stats.ReadingGoal
 import app.honmani.reader.sharedui.ai.AiSettingsSection
-import app.honmani.reader.sharedui.dictionaries.SharedDictionariesScreen
 import app.honmani.reader.sharedui.ocr.OcrModelsCard
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.platform.LocalPlatformActions
@@ -76,6 +76,7 @@ import app.honmani.reader.sharedui.resources.settings_manga_folders_empty
 import app.honmani.reader.sharedui.resources.settings_manga_folders_title
 import app.honmani.reader.sharedui.resources.settings_mihon_auto_sync_details
 import app.honmani.reader.sharedui.resources.settings_mihon_auto_sync_title
+import app.honmani.reader.ui.dictionaries.DictionariesScreen
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -90,8 +91,19 @@ import org.jetbrains.compose.resources.stringResource
 fun SharedSettingsScreen(
     modifier: Modifier = Modifier,
     onOpenReaderSettings: (() -> Unit)? = null,
+    /** Another screen asks for the dictionaries or the Anki settings; a change to false once they are left. */
+    dictionariesShown: Boolean = false,
+    onDictionariesShown: (Boolean) -> Unit = {},
+    ankiShown: Boolean = false,
+    onAnkiShown: (Boolean) -> Unit = {},
 ) {
     var currentPage by rememberSaveable { mutableStateOf(SharedSettingsPage.HUB) }
+    LaunchedEffect(dictionariesShown, ankiShown) {
+        if (dictionariesShown) currentPage = SharedSettingsPage.DICTIONARIES
+        if (ankiShown) currentPage = SharedSettingsPage.FLASHCARDS
+        onDictionariesShown(false)
+        onAnkiShown(false)
+    }
     var searchQuery by rememberSaveable { mutableStateOf("") }
 
     when (currentPage) {
@@ -103,10 +115,7 @@ fun SharedSettingsScreen(
             return
         }
         SharedSettingsPage.DICTIONARIES -> {
-            SharedDictionariesScreen(
-                onBack = { currentPage = SharedSettingsPage.HUB },
-                modifier = modifier,
-            )
+            DictionariesScreen(onBack = { currentPage = SharedSettingsPage.HUB })
             return
         }
         SharedSettingsPage.ABOUT -> {

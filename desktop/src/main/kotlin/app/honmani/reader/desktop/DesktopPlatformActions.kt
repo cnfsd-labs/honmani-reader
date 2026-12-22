@@ -1,11 +1,14 @@
 package app.honmani.reader.desktop
 
+import androidx.compose.runtime.mutableStateOf
 import app.honmani.reader.data.library.DocumentTree
 import app.honmani.reader.data.library.FileDocumentTree
 import app.honmani.reader.platform.HonmaniLog
+import app.honmani.reader.sharedui.app.DictionaryRequest
 import app.honmani.reader.sharedui.platform.PickedPlatformFile
 import app.honmani.reader.sharedui.platform.PickedPlatformFolder
 import app.honmani.reader.sharedui.platform.PlatformActions
+import app.honmani.reader.ui.anki.AnkiProblemNotice
 import java.awt.Desktop
 import java.awt.FileDialog
 import java.awt.Frame
@@ -23,9 +26,6 @@ import java.util.Locale
 import javax.swing.JFileChooser
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -43,8 +43,12 @@ class DesktopPlatformActions(
     override val supportsMobileDataSetting: Boolean = false
     override val supportsWidget: Boolean = false
 
-    override suspend fun pickBookFile(extensions: List<String>): PickedPlatformFile? {
-        if (GraphicsEnvironment.isHeadless()) return null
+    override suspend fun pickBookFile(extensions: List<String>): PickedPlatformFile? = pick(extensions, several = false).firstOrNull()
+
+    override suspend fun pickFiles(extensions: List<String>): List<PickedPlatformFile> = pick(extensions, several = true)
+
+    private suspend fun pick(extensions: List<String>, several: Boolean): List<PickedPlatformFile> {
+        if (GraphicsEnvironment.isHeadless()) return emptyList()
         val normalizedExts = extensions.map { it.trim().trimStart('.').lowercase(Locale.ROOT) }
             .filter { it.isNotEmpty() }
             .toSet()
@@ -60,18 +64,18 @@ class DesktopPlatformActions(
                     dialog.file = normalizedExts.joinToString(";") { "*.$it" }
                 }
             }
+            dialog.isMultipleMode = several
             dialog.isVisible = true
-            val dir = dialog.directory
-            val file = dialog.file
-            if (dir != null && file != null) File(dir, file) else null
-        } ?: return null
-
-        if (!selected.isFile) return null
-        return PickedPlatformFile(
-            name = selected.name,
-            localFile = selected,
-            openStream = { runCatching { selected.inputStream() }.getOrNull() },
-        )
+            dialog.files.toList()
+        }
+        return selected.filter { it.isFile }.map { file ->
+            PickedPlatformFile(
+                handle = file.absolutePath,
+                name = file.name,
+                localFile = file,
+                openStream = { runCatching { file.inputStream() }.getOrNull() },
+            )
+        }
     }
 
     override suspend fun pickFolder(title: String): PickedPlatformFolder? {
@@ -134,15 +138,19 @@ class DesktopPlatformActions(
         }
     }
 
-    override suspend fun saveFile(suggestedName: String, mimeType: String, write: suspend (OutputStream) -> Unit): Boolean {
-        if (GraphicsEnvironment.isHeadless()) return false
-        val destination = withContext(Dispatchers.Main) {
+    override suspend fun pickSaveLocation(suggestedName: String): String? {
+        if (GraphicsEnvironment.isHeadless()) return null
+        return withContext(Dispatchers.Main) {
             val dialog = FileDialog(parentFrameProvider(), "Save File", FileDialog.SAVE).apply { file = suggestedName }
             dialog.isVisible = true
             val dir = dialog.directory
             val name = dialog.file
-            if (dir == null || name == null) null else File(dir, name)
-        } ?: return false
+            if (dir == null || name == null) null else File(dir, name).absolutePath
+        }
+    }
+
+    override suspend fun saveFile(suggestedName: String, mimeType: String, write: suspend (OutputStream) -> Unit): Boolean {
+        val destination = File(pickSaveLocation(suggestedName) ?: return false)
         withContext(Dispatchers.IO) {
             // Written beside it first: a failed export must not leave half a file or lose the old one.
             val partial = File(destination.path + ".part")
@@ -164,13 +172,13 @@ class DesktopPlatformActions(
         // Desktop screens follow OS power preferences.
     }
 
-    private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    override val ankiProblem = mutableStateOf<AnkiProblemNotice?>(null)
 
-    /** What [showMessage] says, for the window to show. */
-    val messages: SharedFlow<String> = _messages.asSharedFlow()
+    /** A word to look up over what is on screen; the window shows it and clears this when done. */
+    val dictionaryRequest = mutableStateOf<DictionaryRequest?>(null)
 
-    override fun showMessage(text: String) {
-        _messages.tryEmit(text)
+    override fun openInDictionary(text: String, preview: Boolean) {
+        dictionaryRequest.value = DictionaryRequest(text, preview)
     }
 
     override fun requestNotificationPermission(onResult: (Boolean) -> Unit) {

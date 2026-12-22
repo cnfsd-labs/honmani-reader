@@ -90,7 +90,7 @@
     <string name="examples_download_message">The Japanese sentences with English translations come from Tatoeba and are downloaded once from GitHub. You can delete them again here.</string>
     <string name="examples_downloading">Downloading… %1$d%</string>
     <string name="examples_delete_title">Delete the example sentences?</string>
-    <string name="examples_delete_message">The downloaded file (%1$s) is removed from this phone. You can download it again.</string>
+    <string name="examples_delete_message">The downloaded file (%1$s) is removed from this device. You can download it again.</string>
     <string name="examples_keep">Keep file</string>
     <string name="lookup_examples">Examples (%1$d)</string>
     <plurals name="lookup_book_count">
@@ -168,7 +168,7 @@
     <string name="sample_books_hint">Easiest first. A tap adds the book to your library and opens it.</string>
 
     <string name="library_empty_title">No books yet</string>
-    <string name="library_empty_message">Add an EPUB or a text file from your phone, or start with the sample book. Then open it and tap any word to look it up.</string>
+    <string name="library_empty_message">Add an EPUB or a text file from your device, or start with the sample book. Then open it and tap any word to look it up.</string>
     <string name="action_add_book">Add book</string>
     <string name="library_opening">Opening…</string>
     <string name="library_adding">Adding %1$s…</string>
@@ -176,7 +176,7 @@
     <string name="library_already_added">“%1$s” is already in your library.</string>
     <string name="library_unsupported">%1$s is not a book Honmani can open. Add an EPUB or a TXT file.</string>
     <string name="library_unreadable">%1$s could not be read as a book.</string>
-    <string name="library_no_space">%1$s could not be added: there is not enough free space on this phone. Free some space and try again.</string>
+    <string name="library_no_space">%1$s could not be added: there is not enough free space on this device. Free some space and try again.</string>
     <string name="library_copy_protected">%1$s is copy protected (DRM), so only the app of the shop it came from can open it.</string>
     <string name="library_too_large">%1$s is too large for a book (the limit is %2$d MB).</string>
     <string name="library_reader_failed">The reader could not open “%1$s”.</string>
@@ -196,20 +196,20 @@
     <string name="library_reset_failed">The progress of “%1$s” could not be reset.</string>
     <string name="action_remove">Remove</string>
     <string name="remove_book_title">Remove “%1$s”?</string>
-    <string name="remove_book_message">The book and your reading position are deleted from Honmani. The file you added it from stays on your phone. Your reading time, words and statistics stay.</string>
+    <string name="remove_book_message">The book and your reading position are deleted from Honmani. The file you added it from stays on your device. Your reading time, words and statistics stay.</string>
     <string name="remove_book_statistics">Also delete this book’s reading statistics</string>
     <plurals name="remove_books_title">
         <item quantity="one">Remove %1$d book?</item>
         <item quantity="other">Remove %1$d books?</item>
     </plurals>
-    <string name="remove_books_message">The books and your reading positions are deleted from Honmani. The files you added them from stay on your phone. Your reading time, words and statistics stay.</string>
+    <string name="remove_books_message">The books and your reading positions are deleted from Honmani. The files you added them from stay on your device. Your reading time, words and statistics stay.</string>
     <string name="remove_books_statistics">Also delete these books’ reading statistics</string>
     <plurals name="books_removed">
         <item quantity="one">Removed %1$d book</item>
         <item quantity="other">Removed %1$d books</item>
     </plurals>
 
-    <string name="add_book_files">Files on this phone</string>
+    <string name="add_book_files">Files on this device</string>
     <string name="add_book_files_details">EPUB, text files (Aozora Bunko) or PDF</string>
     <string name="add_book_paste">Paste text</string>
     <string name="add_book_paste_details">Make a book of the text you copied</string>
@@ -290,7 +290,7 @@
     <string name="catalog_download_failed_network">Download failed. Tap to try again.</string>
     <string name="catalog_download_failed_server">The server could not send the book. Tap to try again.</string>
     <string name="catalog_download_failed_unreadable">The file could not be read as a book.</string>
-    <string name="catalog_download_failed_no_space">There is not enough free space on this phone. Free some space and tap to try again.</string>
+    <string name="catalog_download_failed_no_space">There is not enough free space on this device. Free some space and tap to try again.</string>
     <string name="catalog_download_failed_copy_protected">The book is copy protected (DRM).</string>
     <string name="catalog_download_failed_too_large">The file is too large for a book.</string>
     <string name="catalog_download_failed_reader">The reader could not open this book.</string>
@@ -298,7 +298,7 @@
     <string name="action_search">Search</string>
     <string name="action_done">Done</string>
     <string name="action_close">Close</string>
-    <string name="add_book_folder">A folder on this phone</string>
+    <string name="add_book_folder">A folder on this device</string>
     <string name="add_book_folder_details">Adds every EPUB and text file in it and its subfolders, once</string>
     <string name="library_export">Export library</string>
     <string name="library_export_details">Saves a copy of every book in a folder you choose</string>
@@ -583,7 +583,7 @@
     <string name="anki_export_file_name">Honmani words.txt</string>
     <string name="network_activity_title">Network activity</string>
     <string name="network_activity_summary">What Honmani has contacted since it started</string>
-    <string name="network_activity_details">The latest requests Honmani made: downloads (dictionaries, fonts, example sentences and free books), book servers, progress sync, WaniKani and Google voices. Only the server name is listed, never addresses, logins or keys. The list stays on this phone and is cleared when the app stops.</string>
+    <string name="network_activity_details">The latest requests Honmani made: downloads (dictionaries, fonts, example sentences and free books), book servers, progress sync, WaniKani and Google voices. Only the server name is listed, never addresses, logins or keys. The list stays on this device and is cleared when the app stops.</string>
     <string name="network_activity_empty">Nothing yet. Honmani only uses the network for what you ask for or set up: downloads, book servers (when the app starts, too, if one downloads new books automatically), progress sync, WaniKani and Google voices.</string>
     <string name="network_activity_clear">Clear</string>
     <string name="network_result_answered">Answered</string>
@@ -653,11 +653,11 @@
     <string name="audiobook_change">Change files</string>
     <string name="audiobook_remove">Remove</string>
     <string name="audiobook_remove_title">Remove the audiobook?</string>
-    <string name="audiobook_remove_text">Honmani forgets the audio and subtitles chosen for this book and the place reached in them. Your audio file itself stays on the phone.</string>
+    <string name="audiobook_remove_text">Honmani forgets the audio and subtitles chosen for this book and the place reached in them. Your audio file itself stays on the device.</string>
     <string name="audiobook_removed">Audiobook removed from this book</string>
     <string name="audiobook_export">Export audiobook</string>
     <string name="audiobook_export_saved">Saved %1$s's audiobook to the folder</string>
-    <string name="audiobook_export_saved_no_subtitles">Saved the audio of %1$s, but its subtitle file is no longer on this phone.</string>
+    <string name="audiobook_export_saved_no_subtitles">Saved the audio of %1$s, but its subtitle file is no longer on this device.</string>
     <string name="audiobook_export_nothing">There is no finished audiobook to export for this book.</string>
     <string name="audiobook_export_missing">The audio file could not be read. It may have been moved or deleted; choose it again with Change files.</string>
     <string name="audiobook_export_folder">That folder could not be used. Try another one.</string>
@@ -671,7 +671,7 @@
     <string name="audiobook_ended">End of the audiobook</string>
     <string name="audiobook_problem">Audiobook: %1$s</string>
     <string name="audiobook_problem_audio_gone">the audio file is gone, or Honmani may no longer read it</string>
-    <string name="audiobook_problem_unsupported">this phone can't play the audio file</string>
+    <string name="audiobook_problem_unsupported">this device can't play the audio file</string>
     <string name="audiobook_problem_no_cues">there are no subtitles in the subtitle file</string>
     <string name="audiobook_problem_book">this book can't follow an audiobook</string>
     <string name="audiobook_doubtful">Only %1$d of %2$d subtitles were found in this book. Are the files for this book?</string>
@@ -769,14 +769,14 @@
         <item quantity="other">Export new reading (%1$d rows)</item>
     </plurals>
     <string name="refold_all">Export everything again</string>
-    <string name="refold_failed">The Refold file could not be prepared. Check that there is free space on this phone, then try again.</string>
+    <string name="refold_failed">The Refold file could not be prepared. Check that there is free space on this device, then try again.</string>
     <string name="refold_nothing">No new reading to export.</string>
     <string name="export_package">Anki package</string>
     <string name="export_package_detail">Cards with audio, for Anki on a computer (.apkg)</string>
     <string name="export_text">Text file</string>
     <string name="export_text_detail">Words, readings and meanings for Anki. Import the Anki package once first so Anki knows the Honmani note type, or match the columns in Anki's import screen</string>
     <string name="anki_deck">Deck</string>
-    <string name="anki_deck_details">New cards go to this AnkiDroid deck.</string>
+    <string name="anki_deck_details">New cards go to this Anki deck.</string>
     <string name="anki_deck_honmani">%1$s (Honmani's own)</string>
     <string name="card_style">Card type</string>
     <string name="card_style_summary">What goes on the front and back of new cards.</string>
@@ -789,7 +789,7 @@
     <string name="custom_note_type_intro">Choose your note type, then say what goes into each of its fields. Honmani never adds fields to it or changes its cards: fields you leave empty stay empty.</string>
     <string name="custom_note_type_pick">Note type</string>
     <string name="custom_note_type_none_chosen">Choose a note type</string>
-    <string name="custom_note_type_none_found">AnkiDroid has no note types to choose from. Open AnkiDroid once, then try again.</string>
+    <string name="custom_note_type_none_found">Anki has no note types to choose from. Open Anki once, then try again.</string>
     <string name="custom_note_type_looks_like">Looks like %1$s</string>
     <string name="custom_note_type_fields">What goes into each field</string>
     <string name="custom_field_row">%1$s: %2$s</string>
@@ -809,7 +809,7 @@
     <string name="custom_source_frequency">Frequency</string>
     <string name="custom_source_picture">Picture</string>
     <string name="anki_custom_not_chosen">No note type of your own is chosen. Pick one in Settings → Flashcards → Anki → Card type → My own.</string>
-    <string name="anki_custom_missing">The note type \"%1$s\" is not in AnkiDroid any more. Pick it again in Settings → Flashcards → Anki → Card type → My own.</string>
+    <string name="anki_custom_missing">The note type \"%1$s\" is not in Anki any more. Pick it again in Settings → Flashcards → Anki → Card type → My own.</string>
     <string name="anki_custom_no_word">No field of \"%1$s\" is set to take the word. Check it in Settings → Flashcards → Anki → Card type → My own.</string>
     <string name="anki_custom_problem_title">Your note type can't take cards</string>
     <string name="anki_open_card_settings">Open card settings</string>
@@ -822,27 +822,27 @@
     <string name="anki_no_permission">Honmani needs permission to add cards to AnkiDroid.</string>
     <string name="anki_no_permission_settings">Honmani needs permission to add cards to AnkiDroid. Allow it under Permissions in Honmani's app settings.</string>
     <string name="anki_permission_granted_tap_again">Allowed. Tap again to continue.</string>
-    <string name="anki_list_failed">AnkiDroid didn't answer. Open it once, then try again.</string>
-    <string name="anki_refused">AnkiDroid didn't take the card. Open AnkiDroid once (so it has a collection), then try again.</string>
+    <string name="anki_list_failed">Anki didn't answer. Open it once, then try again.</string>
+    <string name="anki_refused">Anki didn't take the card. Open Anki once (so it has a collection), then try again.</string>
     <string name="action_check_against_anki">Check against Anki</string>
-    <string name="anki_check_nothing">The Anki marks match AnkiDroid.</string>
+    <string name="anki_check_nothing">The Anki marks match Anki.</string>
     <plurals name="anki_check_cleared">
-        <item quantity="one">%1$d word is no longer in AnkiDroid</item>
-        <item quantity="other">%1$d words are no longer in AnkiDroid</item>
+        <item quantity="one">%1$d word is no longer in Anki</item>
+        <item quantity="other">%1$d words are no longer in Anki</item>
     </plurals>
     <plurals name="anki_check_marked">
-        <item quantity="one">%1$d word found in AnkiDroid</item>
-        <item quantity="other">%1$d words found in AnkiDroid</item>
+        <item quantity="one">%1$d word found in Anki</item>
+        <item quantity="other">%1$d words found in Anki</item>
     </plurals>
-    <string name="anki_check_failed">Could not read AnkiDroid. Open AnkiDroid once, then try again.</string>
+    <string name="anki_check_failed">Could not read Anki. Open Anki once, then try again.</string>
     <string name="action_mark_known_from_anki">Mark words from an Anki deck as known</string>
-    <string name="anki_known_summary">Words learned in AnkiDroid show as known here.</string>
+    <string name="anki_known_summary">Words learned in Anki show as known here.</string>
     <string name="anki_known_offer">Already learn with Anki? Words from one of your decks can be marked as known.</string>
     <string name="anki_known_choose">Choose a deck</string>
     <string name="words_card_hide">Hide this suggestion</string>
     <string name="anki_known_pick_deck">Which deck?</string>
-    <string name="anki_known_no_decks">AnkiDroid has no decks to read. Open AnkiDroid once, then try again.</string>
-    <string name="anki_known_failed">Could not read the deck. Open AnkiDroid once, then try again.</string>
+    <string name="anki_known_no_decks">Anki has no decks to read. Open Anki once, then try again.</string>
+    <string name="anki_known_failed">Could not read the deck. Open Anki once, then try again.</string>
     <plurals name="anki_known_none">
         <item quantity="one">%2$s has %1$d note, but no word on it is new to Known.</item>
         <item quantity="other">%2$s has %1$d notes, but no word on them is new to Known.</item>
@@ -866,7 +866,7 @@
     <string name="known_paste_hint">One word per line</string>
     <string name="known_check">Check</string>
     <string name="known_anki_deck">Anki deck</string>
-    <string name="known_anki_deck_details">Every word of one of your AnkiDroid decks.</string>
+    <string name="known_anki_deck_details">Every word of one of your Anki decks.</string>
     <string name="known_wanikani">WaniKani</string>
     <string name="known_wanikani_details">Your vocabulary at Guru (stage 5) and above.</string>
     <string name="known_wanikani_intro">Marks the WaniKani vocabulary you have at Guru (stage 5) and above as known. In WaniKani, open Settings → API Tokens and create a token without any permissions; paste it here.</string>
@@ -956,10 +956,10 @@
     <string name="known_card_text">Tell Honmani what you already know</string>
     <string name="known_card_details">Mark the most common words, a word list or an Anki deck as known, so new words stand out.</string>
     <string name="known_card_open">Choose</string>
-    <string name="anki_failed">The card could not be added. Open AnkiDroid once, then try again.</string>
-    <string name="anki_failed_no_space">The card could not be added: there is not enough free space on this phone.</string>
+    <string name="anki_failed">The card could not be added. Open Anki once, then try again.</string>
+    <string name="anki_failed_no_space">The card could not be added: there is not enough free space on this device.</string>
     <string name="anki_added_without_audio">%1$s added to Anki, without audio: %2$s</string>
-    <string name="voice_problem_no_engine">this phone has no text-to-speech voice</string>
+    <string name="voice_problem_no_engine">this device has no text-to-speech voice</string>
     <string name="voice_problem_no_japanese">the phone's voice has no Japanese. Install Japanese voice data in Android's text-to-speech settings</string>
     <string name="voice_problem_failed">the voice couldn't make the audio</string>
     <string name="voice_problem_no_key">no Google Cloud API key is set in Settings</string>
@@ -970,7 +970,7 @@
     <string name="voice_problem_service_disabled">the Cloud Text-to-Speech API is not switched on for the project of your key. Enable it in the Cloud console</string>
 
     <string name="settings_anki_cards">Anki cards</string>
-    <string name="settings_anki_cards_details">Add words to AnkiDroid, or export them for Anki on a computer.</string>
+    <string name="settings_anki_cards_details">Add words to Anki, or export them as a file.</string>
     <string name="settings_anki">Anki</string>
     <string name="settings_anki_summary">Deck “%1$s”</string>
     <string name="settings_anki_details">Cards get the book's sentence, reading, meaning and audio.</string>
@@ -978,18 +978,18 @@
     <string name="settings_voice_details">The voice for listen buttons, flashcards, Anki cards and audiobooks.</string>
     <string name="settings_card_audio">Spoken audio</string>
     <string name="card_audio_off">No audio</string>
-    <string name="card_audio_off_details">Cards without sound; the listen button still uses the phone voice</string>
-    <string name="card_audio_phone">Phone voice</string>
+    <string name="card_audio_off_details">Cards without sound; the listen button still uses the device voice</string>
+    <string name="card_audio_phone">Device voice</string>
     <string name="card_audio_phone_details">Free and offline; sounds synthetic</string>
     <string name="card_audio_google">Google Cloud voice</string>
     <string name="card_audio_google_details">Natural voices; your own API key, a free monthly allowance, then paid.</string>
     <string name="google_key">Google Cloud API key</string>
     <string name="google_key_saved">Saved key (hidden). Enter a new one to replace it.</string>
-    <string name="google_key_unreadable">The saved key can no longer be read on this phone. Please enter it again.</string>
+    <string name="google_key_unreadable">The saved key can no longer be read on this device. Please enter it again.</string>
     <string name="google_voice_price_note">Google bills the account of your key for every character sent. The first characters each month are free (%1$s). Prices as of November 2026; Google may change them.</string>
-    <string name="google_key_summary">Stored encrypted on this phone and sent only to Google.</string>
+    <string name="google_key_summary">Stored encrypted on this device and sent only to Google.</string>
     <string name="google_key_help_title">How to get a key</string>
-    <string name="google_key_help">How to get a key: open console.cloud.google.com, create a project, enable “Cloud Text-to-Speech API”, then Credentials → Create credentials → API key. Restrict the key to the Cloud Text-to-Speech API. The key is stored encrypted on this phone and only sent to Google.</string>
+    <string name="google_key_help">How to get a key: open console.cloud.google.com, create a project, enable “Cloud Text-to-Speech API”, then Credentials → Create credentials → API key. Restrict the key to the Cloud Text-to-Speech API. The key is stored encrypted on this device and only sent to Google.</string>
     <string name="google_key_check_again">Check again</string>
     <string name="google_key_remove">Remove key</string>
     <string name="google_key_remove_title">Remove the Google Cloud key?</string>
@@ -1001,7 +1001,7 @@
     </plurals>
     <string name="google_voice">Voice</string>
     <string name="action_listen">Listen</string>
-    <string name="reader_settings_font_phone">On this phone</string>
+    <string name="reader_settings_font_phone">On this device</string>
     <string name="reader_settings_font_mincho">Mincho</string>
     <string name="reader_settings_font_gothic">Gothic</string>
     <string name="reader_settings_font_rounded">Rounded</string>
@@ -1096,7 +1096,7 @@
     <string name="audiobook_make_price_unknown">price unknown</string>
     <string name="audiobook_make_price_field">Price per 1M characters (USD)</string>
     <string name="audiobook_make_price_help">Honmani does not know this voice's price. Look it up on Google's Cloud Text-to-Speech pricing page and type it here, or choose another voice.</string>
-    <string name="audiobook_make_estimate">About %1$s of audio, %2$s on this phone. Estimated cost: %3$s.</string>
+    <string name="audiobook_make_estimate">About %1$s of audio, %2$s on this device. Estimated cost: %3$s.</string>
     <string name="audiobook_make_costs">This costs money. Google bills your key's account for every character sent.</string>
     <string name="audiobook_make_free_tier">Google gives some free characters each month; Honmani can't see how much you have used. Check prices and usage in the Google Cloud console.</string>
     <string name="audiobook_make_listen_note">Listen plays one short sentence with the voice above. It is sent to Google with your key and costs a tiny fraction of a cent.</string>
@@ -1112,7 +1112,7 @@
     <string name="audiobook_generated_progress">Making: %1$d / %2$d sentences, %3$s so far (cap %4$s).</string>
     <string name="audiobook_generated_waiting">Waiting for a connection: %1$d / %2$d sentences, %3$s so far.</string>
     <string name="audiobook_generated_cancelled">Stopped by you: %1$d / %2$d sentences, %3$s so far. The audio made so far is kept.</string>
-    <string name="audiobook_generated_size">%1$s of audio on this phone.</string>
+    <string name="audiobook_generated_size">%1$s of audio on this device.</string>
     <string name="audiobook_generated_cancel">Cancel</string>
     <string name="audiobook_generated_continue">Continue</string>
     <string name="audiobook_generated_raise">Raise cap and continue</string>
@@ -1411,7 +1411,7 @@
     <string name="review_settings_speakers_details">Buttons that say the word and read the sentence aloud.</string>
     <string name="review_settings_auto_play">Play audio by itself</string>
     <string name="review_settings_auto_play_summary">Play a card's audio by itself. Needs speakers on cards.</string>
-    <string name="review_settings_auto_play_details">Needs speakers on cards. The word is always said with the phone's voice. A sentence plays from the book's paired audiobook if there is one, otherwise with the phone's voice; a card without a sentence plays its word. Stays quiet when the phone is on silent or vibrate. Playing when a card shows gives away the reading.</string>
+    <string name="review_settings_auto_play_details">Needs speakers on cards. The word is always said with the device's voice. A sentence plays from the book's paired audiobook if there is one, otherwise with the device's voice; a card without a sentence plays its word. Stays quiet when the device is on silent or vibrate. Playing when a card shows gives away the reading.</string>
     <string name="review_settings_auto_play_off">Off</string>
     <string name="review_settings_auto_play_reveal">When the answer shows (suggested)</string>
     <string name="review_settings_auto_play_show">When the card shows</string>
@@ -1789,7 +1789,7 @@
     <string name="onboarding_ready">Dictionaries ready</string>
     <string name="download_failed_offline">There is no internet connection. Connect to Wi-Fi or mobile data and try again.</string>
     <string name="download_failed_server">The download server did not answer properly. Try again in a while.</string>
-    <string name="download_failed_no_space">There is not enough free space on this phone. Free some space and try again.</string>
+    <string name="download_failed_no_space">There is not enough free space on this device. Free some space and try again.</string>
     <string name="download_failed_other">The download failed. Try again.</string>
     <string name="onboarding_failed_skip">You can skip this: dictionaries can be added later in Settings → Dictionaries.</string>
     <string name="library_dictionaries_failed">The dictionaries were not downloaded. %1$s</string>
@@ -1797,7 +1797,7 @@
     <string name="onboarding_book_title">Open a book</string>
     <string name="onboarding_book_message">Try 手袋を買いに (Niimi Nankichi), a short children's story, or add your own: an EPUB or text file, or the books on your Calibre-Web or other OPDS server.</string>
     <string name="onboarding_sample">Read the sample book</string>
-    <string name="onboarding_add_book">Add a book from this phone</string>
+    <string name="onboarding_add_book">Add a book from this device</string>
     <string name="onboarding_add_server">Add a book server</string>
     <string name="onboarding_skip">Skip for now</string>
     <string name="onboarding_skip_dictionaries">Skip</string>
@@ -1879,9 +1879,9 @@
     <string name="reader_settings_applied">Changes apply when you go back.</string>
     <string name="sync_title">Reading progress sync</string>
     <string name="sync_off">Off</string>
-    <string name="sync_summary">Your place in EPUBs, shared with KOReader and other phones through a KOReader sync server or Calibre-Web Automated. Words and statistics: Settings → Backup → Sync folder.</string>
+    <string name="sync_summary">Your place in EPUBs, shared with KOReader and other devices through a KOReader sync server or Calibre-Web Automated. Words and statistics: Settings → Backup → Sync folder.</string>
     <string name="sync_signed_in">%1$s on %2$s</string>
-    <string name="sync_needs_password">%1$s on %2$s: this phone can no longer read the saved password. Tap to enter it again; positions not yet sent are kept.</string>
+    <string name="sync_needs_password">%1$s on %2$s: this device can no longer read the saved password. Tap to enter it again; positions not yet sent are kept.</string>
     <string name="sync_signed_in_details">Signed in as %1$s on %2$s. Your reading position in EPUBs is saved there and taken from there when you open a book. Books match when every device has the same file.</string>
     <string name="sync_message">Use a KOReader sync server and sign in with your account there.</string>
     <string name="sync_use_koreader_server">Use KOReader's server</string>
@@ -1911,17 +1911,17 @@
     <string name="sync_continued">Continued at %1$d% from %2$s</string>
     <string name="sync_back_to">Back to %1$d%</string>
     <string name="sync_question_title">Where to continue?</string>
-    <string name="sync_question_message">%1$s was last at %2$d%, an earlier place than this phone (%3$d%).</string>
+    <string name="sync_question_message">%1$s was last at %2$d%, an earlier place than this device (%3$d%).</string>
     <string name="sync_question_stay">Stay at %1$d%</string>
     <string name="sync_question_go">Go to %1$d%</string>
     <string name="backup_title">Back up and restore</string>
     <string name="backup_details">Settings, progress, statistics, words and reviews in one file</string>
-    <string name="backup_message">A backup keeps your settings, book titles, reading progress, bookmarks, highlights, statistics, skill, saved words, review cards, milestones and book server addresses with user names (no passwords) in one file, saved where you choose (nothing is sent anywhere). Books are not in it: after a restore, add them again (from your book server, or the same files) and their progress comes back with them.\n\nRestoring adds to what is on this phone; it never deletes anything. Review cards in the file replace the same word's card here.</string>
+    <string name="backup_message">A backup keeps your settings, book titles, reading progress, bookmarks, highlights, statistics, skill, saved words, review cards, milestones and book server addresses with user names (no passwords) in one file, saved where you choose (nothing is sent anywhere). Books are not in it: after a restore, add them again (from your book server, or the same files) and their progress comes back with them.\n\nRestoring adds to what is on this device; it never deletes anything. Review cards in the file replace the same word's card here.</string>
     <string name="backup_save">Back up…</string>
     <string name="backup_restore">Restore…</string>
     <string name="backup_working">One moment…</string>
     <string name="backup_saved_title">Backup saved</string>
-    <string name="backup_saved">Keep the file somewhere safe, away from this phone (your computer or cloud storage, say). To restore it, open Settings → Backup → Restore.</string>
+    <string name="backup_saved">Keep the file somewhere safe, away from this device (your computer or cloud storage, say). To restore it, open Settings → Backup → Restore.</string>
     <string name="backup_restored_title">Backup restored</string>
     <string name="backup_restored">Your settings, statistics, milestones, saved words and review cards are back.</string>
     <plurals name="backup_restored_books">
@@ -1960,19 +1960,19 @@
     <string name="backup_confirm_with_catalogs">Also restore book servers (%1$d)</string>
     <string name="backup_confirm_restore">Restore</string>
     <string name="backup_restored_not_included">Not in a backup: dictionaries and fonts (download them again), the reading progress sync login and the Google Cloud key.</string>
-    <string name="auto_backup_offer_title">Restore from your previous phone?</string>
+    <string name="auto_backup_offer_title">Restore from your previous device?</string>
     <string name="auto_backup_offer">Android brought back Honmani's backup from %1$s: your saved words, reading progress, statistics and settings. Books and dictionaries are added again separately; a book's progress returns when you add it.</string>
     <string name="auto_backup_offer_device">Android brought back Honmani's backup from %2$s, %1$s: your saved words, reading progress, statistics and settings. Books and dictionaries are added again separately; a book's progress returns when you add it.</string>
     <string name="auto_backup_restore">Restore</string>
     <string name="auto_backup_start_fresh">Start fresh</string>
     <string name="backup_folder_title">Back up to a folder</string>
-    <string name="backup_folder_summary">For a new phone or a reinstall: keeps a copy of the automatic backup in a folder you choose (SD card, cloud app).</string>
-    <string name="backup_folder_details">Also copies the automatic backup into a folder you choose, such as one on an SD card or in a cloud app. One file, replaced each time. A backup already in the folder from another phone or an earlier install is kept under a dated name and offered for restoring.</string>
+    <string name="backup_folder_summary">For a new device or a reinstall: keeps a copy of the automatic backup in a folder you choose (SD card, cloud app).</string>
+    <string name="backup_folder_details">Also copies the automatic backup into a folder you choose, such as one on an SD card or in a cloud app. One file, replaced each time. A backup already in the folder from another device or an earlier install is kept under a dated name and offered for restoring.</string>
     <string name="backup_folder_now">Back up now</string>
     <string name="backup_folder_now_working">Backing up…</string>
     <string name="backup_found_title">Restore the backup in this folder?</string>
-    <string name="backup_found_message">This folder already had a backup, from %1$s. It is kept as %2$s, so this phone's backup does not replace it. You can also restore it later from that file.</string>
-    <string name="backup_found_message_device">This folder already had a backup from %3$s, %1$s. It is kept as %2$s, so this phone's backup does not replace it. You can also restore it later from that file.</string>
+    <string name="backup_found_message">This folder already had a backup, from %1$s. It is kept as %2$s, so this device's backup does not replace it. You can also restore it later from that file.</string>
+    <string name="backup_found_message_device">This folder already had a backup from %3$s, %1$s. It is kept as %2$s, so this device's backup does not replace it. You can also restore it later from that file.</string>
     <string name="backup_folder_waiting">Folder chosen. The next automatic backup is copied there.</string>
     <string name="backup_too_large">Your backup is bigger than the 10 MB Android's cloud backup allows, so Google's copy stays at the last smaller one.</string>
     <string name="backup_too_large_folder">The copy in your folder is up to date.</string>
@@ -1980,29 +1980,29 @@
     <string name="backup_folder_unavailable">Folder not available, choose it again</string>
     <string name="backup_folder_switch_off">Switch off</string>
     <string name="sync_folder_title">Sync folder</string>
-    <string name="sync_folder_summary">For reading on more than one phone: keeps progress, words, reading time, bookmarks and highlights in step through a shared folder (not the books; files not encrypted).</string>
-    <string name="sync_folder_details">Keeps your phones in step through a folder you choose: progress, words, reviews, reading time, bookmarks and highlights. Each phone writes one file there and reads the others' when the app opens, so it works with a Syncthing, Nextcloud or Drive folder. The files are readable (not encrypted). Honmani itself makes no network calls.</string>
+    <string name="sync_folder_summary">For reading on more than one device: keeps progress, words, reading time, bookmarks and highlights in step through a shared folder (not the books; files not encrypted).</string>
+    <string name="sync_folder_details">Keeps your devices in step through a folder you choose: progress, words, reviews, reading time, bookmarks and highlights. Each device writes one file there and reads the others' when the app opens, so it works with a Syncthing, Nextcloud or Drive folder. The files are readable (not encrypted). Honmani itself makes no network calls.</string>
     <string name="sync_folder_folder">Folder: %1$s</string>
     <string name="sync_folder_waiting">Waiting for the first write.</string>
     <string name="sync_folder_last">Last written %1$s</string>
     <string name="sync_folder_synced">Synced with %1$s · %2$s</string>
     <string name="sync_folder_newer">%1$s has a newer Honmani: update it here</string>
     <string name="sync_folder_unreadable">Couldn't read %1$s's sync file. It is tried again next time.</string>
-    <string name="sync_folder_unreadable_unknown">Couldn't read another phone's sync file. It is tried again next time.</string>
+    <string name="sync_folder_unreadable_unknown">Couldn't read another device's sync file. It is tried again next time.</string>
     <string name="sync_folder_unavailable">Folder unavailable: choose it again</string>
     <string name="sync_folder_held">%1$s has dates in the future, up to %2$s. Its clock may be wrong. Merge anyway (the dates are set back to today) or skip this file?</string>
     <string name="sync_folder_held_merge">Merge</string>
     <string name="sync_folder_held_skip">Skip</string>
     <string name="backup_failed_title">Not restored</string>
     <string name="backup_not_a_backup">This file is not a Honmani backup, or it comes from a newer version of Honmani. Update Honmani and try again.</string>
-    <string name="backup_failed_no_space">There is not enough free space on this phone. Free some space, or pick another place, then try again.</string>
+    <string name="backup_failed_no_space">There is not enough free space on this device. Free some space, or pick another place, then try again.</string>
     <string name="backup_failed">The file could not be read or written. Try again, or pick another place for it.</string>
     <string name="sync_error_unauthorized">The server did not accept the user name or password.</string>
     <string name="sync_error_network">No sync server answered at this address. Check the address and your connection.</string>
     <string name="sync_error_use_https">This server only answers at its encrypted address. Enter the address with https:// instead of http://.</string>
     <string name="sync_error_server">The server had a problem. Try again in a moment.</string>
-    <string name="error_key_storage">This phone could not store the key securely. Restart the phone and try again.</string>
-    <string name="error_password_storage">This phone could not store the password securely. Restart the phone and try again.</string>
+    <string name="error_key_storage">This device could not store the key securely. Restart the device and try again.</string>
+    <string name="error_password_storage">This device could not store the password securely. Restart the device and try again.</string>
 
     <!-- Track 1: On-device PDF OCR -> EPUB -->
     <string name="ocr_pdf_confirm_title">Convert scanned PDF to EPUB?</string>
@@ -2044,11 +2044,11 @@
     <string name="library_tab_books">Books</string>
     <string name="library_tab_manga">Manga</string>
     <string name="settings_ocr_manga_title">OCR &amp; Manga</string>
-    <string name="settings_manga_folders_title">Manga watched folders</string>
+    <string name="settings_manga_folders_title">Manga folders</string>
     <string name="settings_manga_folders_details">Read Mihon downloads or local manga folders in place without copying files.</string>
     <string name="settings_manga_folders_add">Add folder</string>
     <string name="settings_manga_folders_empty">No manga folders added yet.</string>
-    <string name="settings_mihon_auto_sync_title">Auto-apply Mihon backup progress</string>
+    <string name="settings_mihon_auto_sync_title">Mihon progress auto-sync</string>
     <string name="settings_mihon_auto_sync_details">Automatically apply strictly ahead-only chapter progress from newer .tachibk backups.</string>
 
     <!-- Track 4: Optional AI Explain -->
@@ -2086,8 +2086,8 @@
     <string name="ai_settings_test_ok">Connection successful</string>
 
     <!-- Continuous scroll vertical page-snap -->
-    <string name="reader_settings_vertical_page_snap">Snap scroll by screen</string>
-    <string name="reader_settings_vertical_page_snap_details">In horizontal continuous scroll, snap cleanly by viewport height.</string>
+    <string name="reader_settings_vertical_page_snap">Vertical page snap</string>
+    <string name="reader_settings_vertical_page_snap_details">Snap horizontal scrolling cleanly one screen at a time.</string>
 
     <!-- Shared About credits -->
     <string name="about_onnx_runtime">ONNX Runtime</string>
@@ -2126,4 +2126,22 @@
     <string name="search_words_manga_ocr_models">manga ocr bubbles comic detector models cache</string>
     <string name="search_words_manga_folders">manga mihon tachiyomi cbz folder library</string>
     <string name="search_words_mihon_auto_sync">mihon tachiyomi tachibk manga progress</string>
+    <string name="library_shelf_books">Books</string>
+    <string name="library_shelf_manga">Manga</string>
+    <string name="library_manga_imported">Added “%1$s” to Manga</string>
+    <string name="settings_ocr_status_installed">Installed on this device</string>
+    <string name="settings_manga_ocr_cache_title">Manga OCR cache</string>
+    <string name="settings_manga_ocr_cache_size">%1$s MB cached on this device</string>
+    <string name="settings_ai_explain_status_on">Enabled with your API key</string>
+    <string name="about_cc_by_4_0">Creative Commons Attribution 4.0</string>
+    <string name="about_mit">MIT Licence</string>
+    <string name="about_onnxruntime">ONNX Runtime</string>
+    <string name="about_onnxruntime_details">On-device neural network inference · MIT</string>
+    <string name="about_ndlocr">NDLOCR-Lite</string>
+    <string name="about_ndlocr_details">Japanese OCR models of the National Diet Library, Japan; their character list is part of the app · CC BY 4.0</string>
+    <string name="about_webview2_lib">Microsoft WebView2</string>
+    <string name="about_webview2_lib_details">Desktop embedded reader web view · BSD-3-Clause</string>
+    <string name="about_mihon_schema">Mihon backup schema</string>
+    <string name="about_mihon_schema_details">Compatible .tachibk progress reader · Apache 2.0</string>
+    <string name="reader_jump_back">Back to where you were</string>
 </resources>

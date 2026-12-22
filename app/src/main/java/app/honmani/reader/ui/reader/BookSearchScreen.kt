@@ -47,8 +47,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -58,13 +56,23 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import app.honmani.reader.R
 import app.honmani.reader.data.library.BookText
 import app.honmani.reader.data.library.SearchHit
 import app.honmani.reader.data.library.SearchResults
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.action_back
+import app.honmani.reader.sharedui.resources.action_clear
+import app.honmani.reader.sharedui.resources.book_search_count
+import app.honmani.reader.sharedui.resources.book_search_hint
+import app.honmani.reader.sharedui.resources.book_search_more
+import app.honmani.reader.sharedui.resources.book_search_none
+import app.honmani.reader.sharedui.resources.book_search_position
+import app.honmani.reader.sharedui.resources.book_search_unavailable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /** The text to search, as it loads: [Loading], then the book's [BookText] or [Unavailable]. */
 private sealed interface Loaded {
@@ -123,19 +131,19 @@ fun BookSearchScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = onClose) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.action_back))
                 }
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = { Text(stringResource(R.string.book_search_hint)) },
+                    placeholder = { Text(stringResource(Res.string.book_search_hint)) },
                     trailingIcon = {
                         if (query.isNotEmpty()) {
                             IconButton(onClick = {
                                 query = ""
                                 focus.requestFocus()
                             }) {
-                                Icon(Icons.Filled.Clear, contentDescription = stringResource(R.string.action_clear))
+                                Icon(Icons.Filled.Clear, contentDescription = stringResource(Res.string.action_clear))
                             }
                         }
                     },
@@ -153,7 +161,7 @@ fun BookSearchScreen(
                 when (val state = loaded) {
                     Loaded.Loading -> CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
                     Loaded.Unavailable -> Text(
-                        stringResource(R.string.book_search_unavailable),
+                        stringResource(Res.string.book_search_unavailable),
                         modifier = Modifier.align(Alignment.Center).padding(24.dp),
                         textAlign = TextAlign.Center,
                     )
@@ -170,7 +178,7 @@ private fun ResultList(results: SearchResults?, asked: Boolean, onOpen: (SearchH
     if (results.hits.isEmpty()) {
         if (asked) {
             Text(
-                stringResource(R.string.book_search_none),
+                stringResource(Res.string.book_search_none),
                 modifier = Modifier.fillMaxWidth().padding(24.dp),
                 textAlign = TextAlign.Center,
             )
@@ -182,9 +190,9 @@ private fun ResultList(results: SearchResults?, asked: Boolean, onOpen: (SearchH
             val count = results.hits.size
             Text(
                 if (results.more) {
-                    stringResource(R.string.book_search_more, count)
+                    stringResource(Res.string.book_search_more, count)
                 } else {
-                    pluralStringResource(R.plurals.book_search_count, count, count)
+                    pluralStringResource(Res.plurals.book_search_count, count, count)
                 },
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -218,7 +226,7 @@ private fun HitRow(hit: SearchHit, onClick: () -> Unit) {
             modifier = Modifier.weight(1f),
         )
         Text(
-            stringResource(R.string.book_search_position, hit.percent),
+            stringResource(Res.string.book_search_position, hit.percent),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

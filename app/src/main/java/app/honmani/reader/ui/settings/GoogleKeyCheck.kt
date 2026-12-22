@@ -3,14 +3,17 @@ package app.honmani.reader.ui.settings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import app.honmani.reader.R
 import app.honmani.reader.anki.AnkiSettings
 import app.honmani.reader.anki.CloudVoiceInfo
 import app.honmani.reader.anki.GoogleCloudVoice
 import app.honmani.reader.anki.VoiceException
 import app.honmani.reader.anki.VoiceProblem
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.error_key_storage
+import app.honmani.reader.sharedui.resources.google_key_unreadable
 import app.honmani.reader.ui.anki.label
 import kotlinx.coroutines.CoroutineScope
+import org.jetbrains.compose.resources.StringResource
 
 /** What the Google key check says. */
 sealed interface KeyCheck {
@@ -19,7 +22,7 @@ sealed interface KeyCheck {
     data class Works(val voices: List<CloudVoiceInfo>) : KeyCheck
 
     /** [canRetry]: the failure was not the key's fault (offline, quota, server), so checking again may help. */
-    data class Failed(val message: Int, val canRetry: Boolean = false) : KeyCheck
+    data class Failed(val message: StringResource, val canRetry: Boolean = false) : KeyCheck
 }
 
 /**
@@ -40,7 +43,7 @@ class GoogleKeyCheck(
     fun check() {
         val key = settings.googleKey() ?: run {
             // It was saved but can no longer be read on this phone: it has to be entered again.
-            if (settings.hasGoogleKey.value) state = KeyCheck.Failed(R.string.google_key_unreadable)
+            if (settings.hasGoogleKey.value) state = KeyCheck.Failed(Res.string.google_key_unreadable)
             return
         }
         state = KeyCheck.Checking
@@ -59,7 +62,7 @@ class GoogleKeyCheck(
     /** Saves [input] and checks it; false if the phone could not encrypt it. */
     fun save(input: String): Boolean {
         if (!settings.setGoogleKey(input)) {
-            state = KeyCheck.Failed(R.string.error_key_storage)
+            state = KeyCheck.Failed(Res.string.error_key_storage)
             return false
         }
         check()

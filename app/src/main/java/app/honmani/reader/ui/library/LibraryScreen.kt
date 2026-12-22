@@ -1,8 +1,6 @@
 package app.honmani.reader.ui.library
 
-import androidx.compose.runtime.saveable.Saver
 import android.net.Uri
-import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -38,8 +36,8 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -58,6 +56,8 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -66,43 +66,73 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
-import org.jetbrains.compose.resources.stringResource as sharedString
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.honmani.reader.HonmaniApplication
-import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
-import app.honmani.reader.R
-import app.honmani.reader.readaloud.AudiobookExportResult
 import app.honmani.reader.audio.UiSound
-import app.honmani.reader.data.library.DEVICE_STORAGE_URI
+import app.honmani.reader.data.dictionary.DictionaryCatalog
 import app.honmani.reader.data.library.BookFormat
+import app.honmani.reader.data.library.DEVICE_STORAGE_URI
+import app.honmani.reader.data.library.FolderResult
 import app.honmani.reader.data.ocr.PdfOcrJobState
 import app.honmani.reader.data.opds.AutoImportStatus
-import app.honmani.reader.data.dictionary.DictionaryCatalog
+import app.honmani.reader.data.stats.LevelTitles
+import app.honmani.reader.readaloud.AudiobookExportResult
 import app.honmani.reader.sharedui.manga.MangaShelfScreen
 import app.honmani.reader.sharedui.ocr.PdfOcrConfirmSheet
 import app.honmani.reader.sharedui.ocr.PdfOcrProgressCard
+import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.action_cancel
+import app.honmani.reader.sharedui.resources.action_remove
+import app.honmani.reader.sharedui.resources.action_reset
+import app.honmani.reader.sharedui.resources.action_save
+import app.honmani.reader.sharedui.resources.action_undo
+import app.honmani.reader.sharedui.resources.action_view_progress
+import app.honmani.reader.sharedui.resources.book_removed
+import app.honmani.reader.sharedui.resources.books_removed
+import app.honmani.reader.sharedui.resources.folder_create
+import app.honmani.reader.sharedui.resources.folder_new_title
+import app.honmani.reader.sharedui.resources.folder_rename
+import app.honmani.reader.sharedui.resources.level_reached
+import app.honmani.reader.sharedui.resources.level_reached_title
+import app.honmani.reader.sharedui.resources.library_adding
+import app.honmani.reader.sharedui.resources.library_auto_imported
+import app.honmani.reader.sharedui.resources.library_auto_importing
+import app.honmani.reader.sharedui.resources.library_dictionaries_failed
+import app.honmani.reader.sharedui.resources.library_shelf_books
+import app.honmani.reader.sharedui.resources.library_shelf_manga
+import app.honmani.reader.sharedui.resources.library_show_added
+import app.honmani.reader.sharedui.resources.library_show_all
+import app.honmani.reader.sharedui.resources.milestone_reached
+import app.honmani.reader.sharedui.resources.milestones_reached
+import app.honmani.reader.sharedui.resources.onboarding_retry
+import app.honmani.reader.sharedui.resources.remove_book_message
+import app.honmani.reader.sharedui.resources.remove_book_statistics
+import app.honmani.reader.sharedui.resources.remove_book_title
+import app.honmani.reader.sharedui.resources.remove_books_message
+import app.honmani.reader.sharedui.resources.remove_books_statistics
+import app.honmani.reader.sharedui.resources.remove_books_title
+import app.honmani.reader.sharedui.resources.reset_progress_message
+import app.honmani.reader.sharedui.resources.reset_progress_title
+import app.honmani.reader.sharedui.resources.shared_text_title
+import app.honmani.reader.sharedui.resources.words_search_clear
+import app.honmani.reader.ui.SwipeableSnackbarHost
 import app.honmani.reader.ui.aozora.AozoraScreen
 import app.honmani.reader.ui.dictionaries.DictionariesViewModel
 import app.honmani.reader.ui.onboarding.StarterPackState
 import app.honmani.reader.ui.onboarding.messageRes
 import app.honmani.reader.ui.opds.CatalogBrowser
-import app.honmani.reader.data.library.FolderResult
 import app.honmani.reader.ui.opds.CatalogDialog
 import app.honmani.reader.ui.opds.OpdsViewModel
 import app.honmani.reader.ui.progress.ProgressViewModel
 import app.honmani.reader.ui.progress.milestoneTitle
-import app.honmani.reader.ui.SwipeableSnackbarHost
 import app.honmani.reader.ui.rememberWithNotifications
-import app.honmani.reader.ui.theme.HonmaniTheme
 import app.honmani.reader.ui.theme.Haptic
 import app.honmani.reader.ui.theme.LocalEInk
 import app.honmani.reader.ui.theme.LocalMotionEnabled
@@ -112,11 +142,10 @@ import app.honmani.reader.ui.theme.motionSpatial
 import app.honmani.reader.ui.theme.rememberHaptics
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeoutOrNull
-import app.honmani.reader.data.stats.LevelTitles
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.material3.FilledTonalButton
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /** File managers report EPUBs and Aozora text files under many types; the importer checks. */
 private val BOOK_MIME_TYPES = arrayOf("*/*")
@@ -135,7 +164,7 @@ fun LibraryScreen(
     viewModel: LibraryViewModel = viewModel(factory = LibraryViewModel.Factory),
     opds: OpdsViewModel = viewModel(factory = OpdsViewModel.Factory),
     progress: ProgressViewModel = viewModel(factory = ProgressViewModel.factory(LocalHonmaniContainer.current)),
-    dictionaries: DictionariesViewModel = viewModel(factory = DictionariesViewModel.Factory),
+    dictionaries: DictionariesViewModel = viewModel(factory = DictionariesViewModel.factory(LocalHonmaniContainer.current)),
     /** Adds a book right away, from the first-start screen; null: nothing to do. */
     addBookOnStart: AddBookStart? = null,
     onAddBookStarted: () -> Unit = {},
@@ -220,9 +249,9 @@ fun LibraryScreen(
     }
     val currentNotice = notice
     val noticeText = currentNotice?.second?.let { noticeText(it) }
-    val retryLabel = stringResource(R.string.onboarding_retry)
-    val undoLabel = stringResource(R.string.action_undo)
-    val showLabel = stringResource(R.string.library_show_added)
+    val retryLabel = stringResource(Res.string.onboarding_retry)
+    val undoLabel = stringResource(Res.string.action_undo)
+    val showLabel = stringResource(Res.string.library_show_added)
     // The book a "Show" took the reader to: it gets a highlight for a moment.
     var highlightedBook by remember { mutableStateOf<Long?>(null) }
     LaunchedEffect(currentNotice?.first) {
@@ -284,7 +313,7 @@ fun LibraryScreen(
     val dictionariesState by dictionaries.uiState.collectAsStateWithLifecycle()
     val starterFailure = StarterPackState.failedDownload(dictionariesState)
     val starterFailureText = starterFailure?.takeIf { !freeBooks && browsing == null }
-        ?.let { stringResource(R.string.library_dictionaries_failed, stringResource(it.reason.messageRes())) }
+        ?.let { stringResource(Res.string.library_dictionaries_failed, stringResource(it.reason.messageRes())) }
     val withNotifications = rememberWithNotifications()
     LaunchedEffect(starterFailure?.id, starterFailureText != null) {
         val failure = starterFailure
@@ -306,12 +335,12 @@ fun LibraryScreen(
     val milestones by progress.pending.collectAsStateWithLifecycle()
     val milestoneText = milestones.takeIf { !freeBooks && browsing == null && it.isNotEmpty() }?.let {
         if (it.size == 1) {
-            stringResource(R.string.milestone_reached, milestoneTitle(it.single()))
+            stringResource(Res.string.milestone_reached, milestoneTitle(it.single()))
         } else {
-            pluralStringResource(R.plurals.milestones_reached, it.size, it.size)
+            pluralStringResource(Res.plurals.milestones_reached, it.size, it.size)
         }
     }
-    val viewProgress = stringResource(R.string.action_view_progress)
+    val viewProgress = stringResource(Res.string.action_view_progress)
     val haptics = rememberHaptics()
     val appContext = LocalContext.current.applicationContext
     val uiSounds = remember { (appContext as HonmaniApplication).container.uiSounds }
@@ -329,9 +358,9 @@ fun LibraryScreen(
     val levelMoment by progress.levelMoment.collectAsStateWithLifecycle()
     val levelText = levelMoment?.takeIf { !freeBooks && browsing == null && milestoneText == null }?.let {
         if (it.newTitle) {
-            stringResource(R.string.level_reached_title, it.level, sharedString(LevelTitles.titleFor(it.level)))
+            stringResource(Res.string.level_reached_title, it.level, stringResource(LevelTitles.titleFor(it.level)))
         } else {
-            stringResource(R.string.level_reached, it.level)
+            stringResource(Res.string.level_reached, it.level)
         }
     }
     // The banner shown now (null: none) and what became of it: a tap opens Progress, a swipe or the
@@ -523,7 +552,7 @@ fun LibraryScreen(
     pastedText?.let { text ->
         PasteTextDialog(
             text = text,
-            suggestedTitle = SharedText.title(null, text, stringResource(R.string.shared_text_title, java.time.LocalDate.now().toString())),
+            suggestedTitle = SharedText.title(null, text, stringResource(Res.string.shared_text_title, java.time.LocalDate.now().toString())),
             onAdd = { title ->
                 pastedText = null
                 viewModel.addText(text, title.ifBlank { null })
@@ -645,7 +674,7 @@ private fun LibraryContent(
 ) {
     var pendingRemove by remember { mutableStateOf<LibraryBook?>(null) }
     val scope = rememberCoroutineScope()
-    val removedMessage = pendingRemove?.let { stringResource(R.string.book_removed, it.title) }
+    val removedMessage = pendingRemove?.let { stringResource(Res.string.book_removed, it.title) }
     var pendingReset by remember { mutableStateOf<LibraryBook?>(null) }
     var detailsFor by rememberSaveable { mutableStateOf<Long?>(null) }
     var renamingFolder by remember { mutableStateOf<LibraryFolder?>(null) }
@@ -860,14 +889,14 @@ private fun LibraryContent(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 )
             }
-            uiState.adding?.let { AddingRow(stringResource(R.string.library_adding, it)) }
+            uiState.adding?.let { AddingRow(stringResource(Res.string.library_adding, it)) }
             uiState.batch?.let { BatchRow(it, onCancelBatch) }
             autoImport?.let {
                 AddingRow(
-                    text = stringResource(R.string.library_auto_importing, it.catalogTitle, it.bookTitle),
+                    text = stringResource(Res.string.library_auto_importing, it.catalogTitle, it.bookTitle),
                     progress = it.progress,
                     detail = if (it.added > 0) {
-                        pluralStringResource(R.plurals.library_auto_imported, it.added, it.added)
+                        pluralStringResource(Res.plurals.library_auto_imported, it.added, it.added)
                     } else {
                         null
                     },
@@ -899,7 +928,7 @@ private fun LibraryContent(
                     )
                     if (uiState.query.isNotBlank()) {
                         FilledTonalButton(onClick = { onSearch("") }) {
-                            Text(stringResource(R.string.words_search_clear))
+                            Text(stringResource(Res.string.words_search_clear))
                         }
                     }
                     if (statusFilter != null || (uiState.folderId != null && uiState.query.isBlank()) || uiState.searchNarrowed) {
@@ -910,7 +939,7 @@ private fun LibraryContent(
                                 onSelectFolder(null)
                             },
                         ) {
-                            Text(stringResource(R.string.library_show_all))
+                            Text(stringResource(Res.string.library_show_all))
                         }
                     }
                     // E.g. every book hidden: the way to them must not disappear with the covers.
@@ -997,9 +1026,9 @@ private fun LibraryContent(
 
     if (creatingFolder) {
         FolderNameDialog(
-            title = stringResource(R.string.folder_new_title),
+            title = stringResource(Res.string.folder_new_title),
             initial = "",
-            confirm = stringResource(R.string.folder_create),
+            confirm = stringResource(Res.string.folder_create),
             onSave = { name, done -> onCreateFolder(name, null, done) },
             onDismiss = { creatingFolder = false },
         )
@@ -1007,9 +1036,9 @@ private fun LibraryContent(
 
     renamingFolder?.let { folder ->
         FolderNameDialog(
-            title = stringResource(R.string.folder_rename),
+            title = stringResource(Res.string.folder_rename),
             initial = folder.name,
-            confirm = stringResource(R.string.action_save),
+            confirm = stringResource(Res.string.action_save),
             onSave = { name, done -> onRenameFolder(folder.id, name, done) },
             onDismiss = { renamingFolder = null },
         )
@@ -1022,10 +1051,10 @@ private fun LibraryContent(
     pendingReset?.let { book ->
         AlertDialog(
             onDismissRequest = { pendingReset = null },
-            title = { Text(stringResource(R.string.reset_progress_title, book.title), maxLines = 3, overflow = TextOverflow.Ellipsis) },
+            title = { Text(stringResource(Res.string.reset_progress_title, book.title), maxLines = 3, overflow = TextOverflow.Ellipsis) },
             text = {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                    Text(stringResource(R.string.reset_progress_message))
+                    Text(stringResource(Res.string.reset_progress_message))
                 }
             },
             confirmButton = {
@@ -1034,11 +1063,11 @@ private fun LibraryContent(
                         onResetProgress(book.id)
                         pendingReset = null
                     },
-                ) { Text(stringResource(R.string.action_reset)) }
+                ) { Text(stringResource(Res.string.action_reset)) }
             },
             dismissButton = {
                 TextButton(onClick = { pendingReset = null }) {
-                    Text(stringResource(R.string.action_cancel))
+                    Text(stringResource(Res.string.action_cancel))
                 }
             },
         )
@@ -1048,10 +1077,10 @@ private fun LibraryContent(
         var deleteStatistics by remember(book.id) { mutableStateOf(false) }
         AlertDialog(
             onDismissRequest = { pendingRemove = null },
-            title = { Text(stringResource(R.string.remove_book_title, book.title), maxLines = 3, overflow = TextOverflow.Ellipsis) },
+            title = { Text(stringResource(Res.string.remove_book_title, book.title), maxLines = 3, overflow = TextOverflow.Ellipsis) },
             text = {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                    Text(stringResource(R.string.remove_book_message))
+                    Text(stringResource(Res.string.remove_book_message))
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
@@ -1062,7 +1091,7 @@ private fun LibraryContent(
                     ) {
                         Checkbox(checked = deleteStatistics, onCheckedChange = null)
                         Text(
-                            stringResource(R.string.remove_book_statistics),
+                            stringResource(Res.string.remove_book_statistics),
                             modifier = Modifier.padding(start = 8.dp),
                         )
                     }
@@ -1078,11 +1107,11 @@ private fun LibraryContent(
                         detailsFor = null
                         selected = emptySet()
                     },
-                ) { Text(stringResource(R.string.action_remove)) }
+                ) { Text(stringResource(Res.string.action_remove)) }
             },
             dismissButton = {
                 TextButton(onClick = { pendingRemove = null }) {
-                    Text(stringResource(R.string.action_cancel))
+                    Text(stringResource(Res.string.action_cancel))
                 }
             },
         )
@@ -1091,13 +1120,13 @@ private fun LibraryContent(
     pendingRemoveMany?.let { ids ->
         var deleteStatistics by remember(ids) { mutableStateOf(false) }
         val count = ids.size
-        val removedBooks = pluralStringResource(R.plurals.books_removed, count, count)
+        val removedBooks = pluralStringResource(Res.plurals.books_removed, count, count)
         AlertDialog(
             onDismissRequest = { pendingRemoveMany = null },
-            title = { Text(pluralStringResource(R.plurals.remove_books_title, count, count)) },
+            title = { Text(pluralStringResource(Res.plurals.remove_books_title, count, count)) },
             text = {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                    Text(stringResource(R.string.remove_books_message))
+                    Text(stringResource(Res.string.remove_books_message))
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
@@ -1108,7 +1137,7 @@ private fun LibraryContent(
                     ) {
                         Checkbox(checked = deleteStatistics, onCheckedChange = null)
                         Text(
-                            stringResource(R.string.remove_books_statistics),
+                            stringResource(Res.string.remove_books_statistics),
                             modifier = Modifier.padding(start = 8.dp),
                         )
                     }
@@ -1123,11 +1152,11 @@ private fun LibraryContent(
                         // As for one book: the files are deleted, so no undo, a confirmation only.
                         scope.launch { snackbarHostState.showSnackbar(removedBooks) }
                     },
-                ) { Text(stringResource(R.string.action_remove)) }
+                ) { Text(stringResource(Res.string.action_remove)) }
             },
             dismissButton = {
                 TextButton(onClick = { pendingRemoveMany = null }) {
-                    Text(stringResource(R.string.action_cancel))
+                    Text(stringResource(Res.string.action_cancel))
                 }
             },
         )
@@ -1154,9 +1183,9 @@ private fun LibraryContent(
 
     if (namingFolderForSelection) {
         FolderNameDialog(
-            title = stringResource(R.string.folder_new_title),
+            title = stringResource(Res.string.folder_new_title),
             initial = "",
-            confirm = stringResource(R.string.folder_create),
+            confirm = stringResource(Res.string.folder_create),
             onSave = { name, done ->
                 val ids = selected
                 onCreateFolderFor(name, ids) { result ->
@@ -1185,32 +1214,6 @@ private val COVER_MIN_WIDTH = 96.dp
 /** How long a book that "Show" brought into view stays marked. */
 private const val HIGHLIGHT_MS = 2_500L
 
-@Preview
-@Composable
-private fun LibraryPreview() {
-    HonmaniTheme {
-        LibraryContent(
-            uiState = LibraryUiState(
-                books = listOf(
-                    LibraryBook(1, "吾輩は猫である", "夏目漱石", null, 0.42f),
-                    LibraryBook(2, "銀河鉄道の夜", "宮沢賢治", null, 0f),
-                ),
-                totalBooks = 2,
-                counts = mapOf(ReadingStatus.READING to 1, ReadingStatus.NOT_STARTED to 1),
-                adding = "kokoro.epub",
-            ),
-            snackbarHostState = remember { SnackbarHostState() },
-            onAdd = {},
-            onOpen = {},
-            onRemove = { _, _ -> },
-            onResetProgress = {},
-            onMarkFinished = {},
-            onFilter = {},
-            onSearch = {},
-            bottomBar = {},
-        )
-    }
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -1220,8 +1223,8 @@ private fun LibraryShelfToggle(
     modifier: Modifier = Modifier,
 ) {
     val options = listOf(
-        LibraryShelfMode.BOOKS to stringResource(R.string.library_shelf_books),
-        LibraryShelfMode.MANGA to stringResource(R.string.library_shelf_manga),
+        LibraryShelfMode.BOOKS to stringResource(Res.string.library_shelf_books),
+        LibraryShelfMode.MANGA to stringResource(Res.string.library_shelf_manga),
     )
     SingleChoiceSegmentedButtonRow(modifier = modifier) {
         options.forEachIndexed { index, (mode, label) ->
@@ -1235,21 +1238,3 @@ private fun LibraryShelfToggle(
     }
 }
 
-@Preview
-@Composable
-private fun EmptyLibraryPreview() {
-    HonmaniTheme {
-        LibraryContent(
-            uiState = LibraryUiState(books = emptyList()),
-            snackbarHostState = remember { SnackbarHostState() },
-            onAdd = {},
-            onOpen = {},
-            onRemove = { _, _ -> },
-            onResetProgress = {},
-            onMarkFinished = {},
-            onFilter = {},
-            onSearch = {},
-            bottomBar = {},
-        )
-    }
-}

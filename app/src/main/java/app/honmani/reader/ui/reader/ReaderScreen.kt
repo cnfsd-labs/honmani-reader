@@ -1,19 +1,10 @@
 package app.honmani.reader.ui.reader
 
-import app.honmani.reader.widget.HonmaniWidget
-import app.honmani.reader.data.stats.ReadingStats
-import app.honmani.reader.data.stats.StatsPeriod
-import app.honmani.reader.data.words.ReadingSession
-import app.honmani.reader.diagnostics.logWarning
 import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.os.SystemClock
 import android.view.WindowManager
-import app.honmani.reader.readaloud.AudiobookPhase
-import androidx.compose.runtime.SideEffect
-import app.honmani.reader.readaloud.ReadAloudPhase
-import app.honmani.reader.readaloud.SpokenSentence
-import android.content.ContextWrapper
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -21,13 +12,12 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.AlertDialog
@@ -41,37 +31,25 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
-import app.honmani.reader.audio.UiSound
-import app.honmani.reader.data.ai.AiSentenceContext
-import app.honmani.reader.data.library.BookText
-import app.honmani.reader.data.library.BookmarkEntity
-import app.honmani.reader.readaloud.PronunciationRules
-import app.honmani.reader.sharedui.ai.AiExplainSection
-import app.honmani.reader.sharedui.manga.MangaSeriesScreen
-import app.honmani.reader.sharedui.manga.MangaViewerScreen
-import app.honmani.reader.sharedui.platform.LayoutMode
-import app.honmani.reader.sharedui.platform.LocalLayoutMode
-import app.honmani.reader.sharedui.reader.SharedLookupPanelForManga
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -82,11 +60,53 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.honmani.reader.HonmaniApplication
-import app.honmani.reader.R
-import app.honmani.reader.readaloud.BackgroundPlayback
+import app.honmani.reader.audio.UiSound
+import app.honmani.reader.data.ai.AiSentenceContext
+import app.honmani.reader.data.library.BookText
+import app.honmani.reader.data.library.BookmarkEntity
 import app.honmani.reader.data.settings.ReaderSettings
-import app.honmani.reader.ui.review.ReadNext
-import app.honmani.reader.ui.review.ReviewScreen
+import app.honmani.reader.data.stats.ReadingStats
+import app.honmani.reader.data.stats.StatsPeriod
+import app.honmani.reader.data.words.ReadingSession
+import app.honmani.reader.diagnostics.logWarning
+import app.honmani.reader.readaloud.AudiobookPhase
+import app.honmani.reader.readaloud.BackgroundPlayback
+import app.honmani.reader.readaloud.PronunciationRules
+import app.honmani.reader.readaloud.ReadAloudPhase
+import app.honmani.reader.readaloud.SpokenSentence
+import app.honmani.reader.sharedui.ai.AiExplainSection
+import app.honmani.reader.sharedui.manga.MangaSeriesScreen
+import app.honmani.reader.sharedui.manga.MangaViewerScreen
+import app.honmani.reader.sharedui.platform.LayoutMode
+import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
+import app.honmani.reader.sharedui.platform.LocalLayoutMode
+import app.honmani.reader.sharedui.platform.LocalPlatformActions
+import app.honmani.reader.sharedui.platform.pluralOf
+import app.honmani.reader.sharedui.platform.rememberMessages
+import app.honmani.reader.sharedui.platform.textOf
+import app.honmani.reader.sharedui.reader.SharedLookupPanelForManga
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.action_undo
+import app.honmani.reader.sharedui.resources.audiobook_available
+import app.honmani.reader.sharedui.resources.audiobook_available_play
+import app.honmani.reader.sharedui.resources.bookmark_added
+import app.honmani.reader.sharedui.resources.bookmark_default_name
+import app.honmani.reader.sharedui.resources.bookmark_deleted
+import app.honmani.reader.sharedui.resources.bookmark_rename
+import app.honmani.reader.sharedui.resources.jump_back_action
+import app.honmani.reader.sharedui.resources.jump_back_message
+import app.honmani.reader.sharedui.resources.reader_menu_hint
+import app.honmani.reader.sharedui.resources.reader_webview_unsupported
+import app.honmani.reader.sharedui.resources.session_left_book
+import app.honmani.reader.sharedui.resources.session_left_book_action
+import app.honmani.reader.sharedui.resources.sync_back_to
+import app.honmani.reader.sharedui.resources.sync_continued
+import app.honmani.reader.sharedui.resources.sync_done
+import app.honmani.reader.sharedui.resources.sync_question_go
+import app.honmani.reader.sharedui.resources.sync_question_message
+import app.honmani.reader.sharedui.resources.sync_question_stay
+import app.honmani.reader.sharedui.resources.sync_question_title
+import app.honmani.reader.sharedui.resources.sync_still_failed
 import app.honmani.reader.ui.HomeTab
 import app.honmani.reader.ui.SwipeableSnackbarHost
 import app.honmani.reader.ui.anki.rememberAnkiAccess
@@ -95,21 +115,25 @@ import app.honmani.reader.ui.anki.showAnkiResult
 import app.honmani.reader.ui.anki.showVoiceProblem
 import app.honmani.reader.ui.library.AddBookStart
 import app.honmani.reader.ui.library.LibraryViewModel
+import app.honmani.reader.ui.library.readNext
 import app.honmani.reader.ui.onboarding.OnboardingScreen
+import app.honmani.reader.ui.review.ReadNext
+import app.honmani.reader.ui.review.ReviewScreen
 import app.honmani.reader.ui.settings.AutoBackupOffer
 import app.honmani.reader.ui.settings.ReaderSettingsScreen
 import app.honmani.reader.ui.settings.syncFailureReason
 import app.honmani.reader.ui.theme.CollectHaptics
 import app.honmani.reader.ui.theme.CollectSounds
-import app.honmani.reader.ui.words.openInDictionary
+import app.honmani.reader.widget.HonmaniWidget
 import kotlin.coroutines.cancellation.CancellationException
-import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The app's home: the library, words, dictionaries and settings tabs, and ッツ Ebook Reader with
@@ -119,7 +143,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 @Composable
 fun ReaderScreen(
-    viewModel: ReaderViewModel = viewModel(factory = ReaderViewModel.Factory),
+    viewModel: ReaderViewModel = viewModel(factory = ReaderViewModel.factory(LocalHonmaniContainer.current)),
 ) {
     val supported = remember { isReaderWebViewSupported() }
 
@@ -132,7 +156,7 @@ fun ReaderScreen(
                     .padding(24.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(stringResource(R.string.reader_webview_unsupported))
+                Text(stringResource(Res.string.reader_webview_unsupported))
             }
         } else {
             ReaderWithTabs(viewModel)
@@ -156,7 +180,8 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
     val tabState = rememberSaveable { mutableStateOf(HomeTab.LIBRARY) }
     var tab by tabState
     val context = LocalContext.current
-    val resources = LocalResources.current
+    val actions = LocalPlatformActions.current
+    val messages = rememberMessages()
     val anki = rememberAnkiAccess()
     val ankiEnabled = rememberAnkiEnabled()
     val container = remember { (context.applicationContext as HonmaniApplication).container }
@@ -257,8 +282,8 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
                 val spot = text.around(characters.toInt())
                 jumper.jump(
                     ttuId, characters, text.total.toLong(), spot?.hint.orEmpty(), spot?.match.orEmpty(), text,
-                    resources.getString(R.string.jump_back_message, BookPlace.percent(characters, text.total.toLong())),
-                    resources.getString(R.string.jump_back_action),
+                    textOf(Res.string.jump_back_message, BookPlace.percent(characters, text.total.toLong())),
+                    textOf(Res.string.jump_back_action),
                 )
             }
         }
@@ -276,8 +301,8 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
                 val text = container.searchableBook(ttuId)
                 jumper.offerBack(
                     ttuId, before.characters, before.total, text?.aroundPageStart(before.characters.toInt()),
-                    resources.getString(R.string.sync_continued, before.pulled.percent, before.pulled.device),
-                    resources.getString(R.string.sync_back_to, before.percent),
+                    textOf(Res.string.sync_continued, before.pulled.percent, before.pulled.device),
+                    textOf(Res.string.sync_back_to, before.percent),
                 )
             }
         }
@@ -304,9 +329,9 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
         val thisVisit = words.lookupCount(openedAt).first()
         if (!ReadingSession.offersReview(start, inSession, thisVisit, offeredSession)) return@LaunchedEffect
         offeredSession = start
-        val message = resources.getQuantityString(R.plurals.session_left_book, session.words.size, session.words.size)
+        val message = pluralOf(Res.plurals.session_left_book, session.words.size, session.words.size)
         val result = sessionSnackbar.showSnackbar(
-            message, resources.getString(R.string.session_left_book_action), withDismissAction = true, duration = SnackbarDuration.Long,
+            message, textOf(Res.string.session_left_book_action), withDismissAction = true, duration = SnackbarDuration.Long,
         )
         if (result == SnackbarResult.ActionPerformed) {
             overlays.openedFromMenu = false
@@ -325,8 +350,8 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
                     val spot = text?.aroundPageStart(span.start)
                     jumper.jump(
                         id, span.start.toLong(), total.toLong(), spot?.hint.orEmpty(), spot?.match.orEmpty(), text,
-                        resources.getString(R.string.jump_back_message, BookPlace.percent(span.start.toLong(), total.toLong())),
-                        resources.getString(R.string.jump_back_action),
+                        textOf(Res.string.jump_back_message, BookPlace.percent(span.start.toLong(), total.toLong())),
+                        textOf(Res.string.jump_back_action),
                     )
                 }
             }
@@ -336,9 +361,9 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
     // Once per opening of a book: it counts as reading; with an audiobook the reader is told, or
     // (after "Continue listening" in the library) it plays. Never plays on its own otherwise.
     var announcedBook by rememberSaveable { mutableStateOf<String?>(null) }
-    val audiobookAvailable = stringResource(R.string.audiobook_available)
-    val audiobookAvailablePlay = stringResource(R.string.audiobook_available_play)
-    val menuHint = stringResource(R.string.reader_menu_hint)
+    val audiobookAvailable = stringResource(Res.string.audiobook_available)
+    val audiobookAvailablePlay = stringResource(Res.string.audiobook_available_play)
+    val menuHint = stringResource(Res.string.reader_menu_hint)
     LaunchedEffect(current.hash, atLibrary) {
         val hash = current.hash
         if (hash == null) {
@@ -483,12 +508,12 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
         flow { emitAll(container.reviewRepository.observeNewAvailable(container.reviewSettings.newPerDay)) }
     }.collectAsStateWithLifecycle(0)
     LaunchedEffect(viewModel) {
-        viewModel.ankiResults.collect { (expression, result) -> showAnkiResult(context, expression, result) }
+        viewModel.ankiResults.collect { (expression, result) -> showAnkiResult(messages, expression, result) }
     }
     CollectHaptics(viewModel.haptics)
     CollectSounds(viewModel.sounds)
     LaunchedEffect(viewModel) {
-        viewModel.voiceProblems.collect { showVoiceProblem(context, it) }
+        viewModel.voiceProblems.collect { showVoiceProblem(messages, it) }
     }
     PanelUndo(viewModel, jumpSnackbar)
 
@@ -553,7 +578,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
                 onLookup = viewModel::onTap,
                 onDismiss = viewModel::dismiss,
                 highlight = viewModel.highlight,
-                diagnostics = viewModel.diagnostics,
+                diagnostics = container.readerDiagnostics,
                 ttuLibrary = viewModel.ttuLibrary,
                 booksDir = viewModel.booksDir,
                 onBookChanged = {
@@ -686,7 +711,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
                         onMarkLearned = viewModel::markLearned,
                         onReview = viewModel::reviewWord,
                         onSetFurigana = viewModel::setFurigana,
-                        onEditLookup = { openInDictionary(context, it) },
+                        onEditLookup = { actions.openInDictionary(it) },
                         onListen = { group ->
                             panelSpeaking = true
                             viewModel.listen(group)
@@ -785,7 +810,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
         } else if (atLibrary) {
             homeState.SaveableStateProvider("home") {
                 HomeTabs(
-                    tabState, focusSearchState, addBookOnStartState, overlays, library, container, viewModel.diagnostics,
+                    tabState, focusSearchState, addBookOnStartState, overlays, library, container, container.readerDiagnostics,
                     dueToday, reviewNew, reviewScope, reviewBooks,
                     onOpenMangaSeries = { mangaSeriesId = it },
                     onOpenMangaChapter = { s, c ->
@@ -836,16 +861,16 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
         syncQuestion?.let { question ->
             AlertDialog(
                 onDismissRequest = { library.answerSync(false) },
-                title = { Text(stringResource(R.string.sync_question_title)) },
-                text = { Text(stringResource(R.string.sync_question_message, question.device, question.theirs, question.ours)) },
+                title = { Text(stringResource(Res.string.sync_question_title)) },
+                text = { Text(stringResource(Res.string.sync_question_message, question.device, question.theirs, question.ours)) },
                 confirmButton = {
                     TextButton(onClick = { library.answerSync(false) }) {
-                        Text(stringResource(R.string.sync_question_stay, question.ours))
+                        Text(stringResource(Res.string.sync_question_stay, question.ours))
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { library.answerSync(true) }) {
-                        Text(stringResource(R.string.sync_question_go, question.theirs))
+                        Text(stringResource(Res.string.sync_question_go, question.theirs))
                     }
                 },
             )
@@ -864,13 +889,13 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
         val textAt = remember(bookText) { bookText?.let { text -> { characters: Long -> BookPlace.preview(text.around(characters.toInt())) } } }
         // Back from a sub-screen that came from the menu: close it and show the menu again; null otherwise.
         val backToMenu = { close: () -> Unit -> if (overlays.openedFromMenu) ({ close(); viewModel.openMenu() }) else null }
-        val jumpMessage = { percent: Int -> resources.getString(R.string.jump_back_message, percent) }
-        val backLabel = stringResource(R.string.jump_back_action)
-        val defaultName = { percent: Int -> resources.getString(R.string.bookmark_default_name, percent) }
-        val bookmarkDeleted = stringResource(R.string.bookmark_deleted)
-        val bookmarkAdded = stringResource(R.string.bookmark_added)
-        val renameLabel = stringResource(R.string.bookmark_rename)
-        val undoLabel = stringResource(R.string.action_undo)
+        val jumpMessage = { percent: Int -> textOf(Res.string.jump_back_message, percent) }
+        val backLabel = stringResource(Res.string.jump_back_action)
+        val defaultName = { percent: Int -> textOf(Res.string.bookmark_default_name, percent) }
+        val bookmarkDeleted = stringResource(Res.string.bookmark_deleted)
+        val bookmarkAdded = stringResource(Res.string.bookmark_added)
+        val renameLabel = stringResource(Res.string.bookmark_rename)
+        val undoLabel = stringResource(Res.string.action_undo)
         if (menuOpen && !atLibrary) {
             val syncState by container.koSyncStatus.state.collectAsStateWithLifecycle()
             val syncFailure = syncState.failureFor(current.ttuId)
@@ -922,7 +947,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
                         val sync = container.progressSync
                         if (sync.syncNow()) {
                             val failed = container.koSyncStatus.state.value.failure != null
-                            jumpSnackbar.showSnackbar(resources.getString(if (failed) R.string.sync_still_failed else R.string.sync_done))
+                            jumpSnackbar.showSnackbar(textOf(if (failed) Res.string.sync_still_failed else Res.string.sync_done))
                             return@launch
                         }
                         if (ttuId == null) return@launch
@@ -941,7 +966,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
                         val destination = moved
                         if (destination == null || pulled == null) {
                             val failed = ttuFailed || container.koSyncStatus.state.value.failure != null
-                            jumpSnackbar.showSnackbar(resources.getString(if (failed) R.string.sync_still_failed else R.string.sync_done))
+                            jumpSnackbar.showSnackbar(textOf(if (failed) Res.string.sync_still_failed else Res.string.sync_done))
                             return@launch
                         }
                         val (characters, progress) = destination
@@ -950,14 +975,14 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
                         try {
                             ttu.openHit(ttuId, characters, progress, spot?.hint.orEmpty(), spot?.match.orEmpty())
                         } catch (_: TtuLibraryException) {
-                            jumpSnackbar.showSnackbar(resources.getString(R.string.sync_still_failed))
+                            jumpSnackbar.showSnackbar(textOf(Res.string.sync_still_failed))
                             return@launch
                         }
-                        val message = resources.getString(R.string.sync_continued, pulled.percent, pulled.device)
+                        val message = textOf(Res.string.sync_continued, pulled.percent, pulled.device)
                         sync.takePlaceBefore(ttuId)?.let { before ->
                             jumper.offerBack(
                                 ttuId, before.characters, before.total, text?.aroundPageStart(before.characters.toInt()),
-                                message, resources.getString(R.string.sync_back_to, before.percent),
+                                message, textOf(Res.string.sync_back_to, before.percent),
                             )
                         } ?: jumpSnackbar.showSnackbar(message)
                     }
@@ -1082,7 +1107,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
         if (overlays.reviewShown) {
             val libraryState by library.uiState.collectAsStateWithLifecycle()
             ReviewScreen(
-                continueBook = ReadNext.of(libraryState) as? ReadNext.Continue,
+                continueBook = libraryState.readNext() as? ReadNext.Continue,
                 onClose = { overlays.reviewShown = false },
                 onOpenDictionaries = {
                     overlays.reviewShown = false

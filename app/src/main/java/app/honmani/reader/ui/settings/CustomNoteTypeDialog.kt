@@ -21,18 +21,44 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.honmani.reader.R
 import app.honmani.reader.anki.AnkiNoteTypeInfo
 import app.honmani.reader.anki.AnkiSettings
 import app.honmani.reader.anki.CardSource
 import app.honmani.reader.anki.CardStyle
 import app.honmani.reader.anki.FieldMapping
 import app.honmani.reader.anki.MappingPresets
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.action_cancel
+import app.honmani.reader.sharedui.resources.action_save
+import app.honmani.reader.sharedui.resources.custom_field_row
+import app.honmani.reader.sharedui.resources.custom_note_type
+import app.honmani.reader.sharedui.resources.custom_note_type_fields
+import app.honmani.reader.sharedui.resources.custom_note_type_intro
+import app.honmani.reader.sharedui.resources.custom_note_type_looks_like
+import app.honmani.reader.sharedui.resources.custom_note_type_needs_word
+import app.honmani.reader.sharedui.resources.custom_note_type_none_chosen
+import app.honmani.reader.sharedui.resources.custom_note_type_none_found
+import app.honmani.reader.sharedui.resources.custom_note_type_pick
+import app.honmani.reader.sharedui.resources.custom_source_book
+import app.honmani.reader.sharedui.resources.custom_source_empty
+import app.honmani.reader.sharedui.resources.custom_source_frequency
+import app.honmani.reader.sharedui.resources.custom_source_furigana
+import app.honmani.reader.sharedui.resources.custom_source_furigana_plain
+import app.honmani.reader.sharedui.resources.custom_source_meaning
+import app.honmani.reader.sharedui.resources.custom_source_picture
+import app.honmani.reader.sharedui.resources.custom_source_pitch
+import app.honmani.reader.sharedui.resources.custom_source_reading
+import app.honmani.reader.sharedui.resources.custom_source_sentence_audio
+import app.honmani.reader.sharedui.resources.custom_source_sentence_marked
+import app.honmani.reader.sharedui.resources.custom_source_sentence_plain
+import app.honmani.reader.sharedui.resources.custom_source_word
+import app.honmani.reader.sharedui.resources.custom_source_word_audio
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Settings, Anki, Card type, "My own": the reader picks one of AnkiDroid's note types
@@ -64,26 +90,26 @@ fun CustomNoteTypeDialog(noteTypes: List<AnkiNoteTypeInfo>, settings: AnkiSettin
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.custom_note_type)) },
+        title = { Text(stringResource(Res.string.custom_note_type)) },
         text = {
             Column {
                 Column(modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                    Text(stringResource(R.string.custom_note_type_intro), style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(Res.string.custom_note_type_intro), style = MaterialTheme.typography.bodySmall)
                     if (noteTypes.isEmpty()) {
                         Text(
-                            text = stringResource(R.string.custom_note_type_none_found),
+                            text = stringResource(Res.string.custom_note_type_none_found),
                             color = MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.bodyMedium,
                             modifier = Modifier.padding(top = 12.dp),
                         )
                     } else {
                         Choice(
-                            label = stringResource(R.string.custom_note_type_pick),
-                            current = selected?.name ?: stringResource(R.string.custom_note_type_none_chosen),
+                            label = stringResource(Res.string.custom_note_type_pick),
+                            current = selected?.name ?: stringResource(Res.string.custom_note_type_none_chosen),
                             description = stringResource(
-                                R.string.custom_field_row,
-                                stringResource(R.string.custom_note_type_pick),
-                                selected?.name ?: stringResource(R.string.custom_note_type_none_chosen),
+                                Res.string.custom_field_row,
+                                stringResource(Res.string.custom_note_type_pick),
+                                selected?.name ?: stringResource(Res.string.custom_note_type_none_chosen),
                             ),
                             options = noteTypes.map { it.name },
                             onSelect = { index -> selectedId = noteTypes[index].id },
@@ -92,25 +118,25 @@ fun CustomNoteTypeDialog(noteTypes: List<AnkiNoteTypeInfo>, settings: AnkiSettin
                     if (selected != null) {
                         guess?.preset?.let {
                             Text(
-                                text = stringResource(R.string.custom_note_type_looks_like, it.label),
+                                text = stringResource(Res.string.custom_note_type_looks_like, it.label),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.padding(top = 8.dp),
                             )
                         }
                         Text(
-                            text = stringResource(R.string.custom_note_type_fields),
+                            text = stringResource(Res.string.custom_note_type_fields),
                             style = MaterialTheme.typography.titleSmall,
                             modifier = Modifier.padding(top = 12.dp),
                         )
-                        val emptyLabel = stringResource(R.string.custom_source_empty)
+                        val emptyLabel = stringResource(Res.string.custom_source_empty)
                         val sources = CardSource.entries
                         for (field in selected.fields) {
                             val current = edits[field]?.let { stringResource(it.label()) } ?: emptyLabel
                             Choice(
                                 label = field,
                                 current = current,
-                                description = stringResource(R.string.custom_field_row, field, current),
+                                description = stringResource(Res.string.custom_field_row, field, current),
                                 options = listOf(emptyLabel) + sources.map { stringResource(it.label()) },
                                 onSelect = { index ->
                                     if (index == 0) edits.remove(field) else edits[field] = sources[index - 1]
@@ -121,7 +147,7 @@ fun CustomNoteTypeDialog(noteTypes: List<AnkiNoteTypeInfo>, settings: AnkiSettin
                 }
                 if (selected != null && !hasWord) {
                     Text(
-                        text = stringResource(R.string.custom_note_type_needs_word),
+                        text = stringResource(Res.string.custom_note_type_needs_word),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.padding(top = 12.dp),
@@ -138,10 +164,10 @@ fun CustomNoteTypeDialog(noteTypes: List<AnkiNoteTypeInfo>, settings: AnkiSettin
                     }
                     onDismiss()
                 },
-            ) { Text(stringResource(R.string.action_save)) }
+            ) { Text(stringResource(Res.string.action_save)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) }
         },
     )
 }
@@ -172,18 +198,18 @@ private fun Choice(label: String, current: String, description: String, options:
     }
 }
 
-private fun CardSource.label(): Int = when (this) {
-    CardSource.WORD -> R.string.custom_source_word
-    CardSource.READING -> R.string.custom_source_reading
-    CardSource.FURIGANA -> R.string.custom_source_furigana
-    CardSource.FURIGANA_PLAIN -> R.string.custom_source_furigana_plain
-    CardSource.MEANING -> R.string.custom_source_meaning
-    CardSource.SENTENCE_MARKED -> R.string.custom_source_sentence_marked
-    CardSource.SENTENCE_PLAIN -> R.string.custom_source_sentence_plain
-    CardSource.BOOK -> R.string.custom_source_book
-    CardSource.WORD_AUDIO -> R.string.custom_source_word_audio
-    CardSource.SENTENCE_AUDIO -> R.string.custom_source_sentence_audio
-    CardSource.PITCH -> R.string.custom_source_pitch
-    CardSource.FREQUENCY -> R.string.custom_source_frequency
-    CardSource.PICTURE -> R.string.custom_source_picture
+private fun CardSource.label(): StringResource = when (this) {
+    CardSource.WORD -> Res.string.custom_source_word
+    CardSource.READING -> Res.string.custom_source_reading
+    CardSource.FURIGANA -> Res.string.custom_source_furigana
+    CardSource.FURIGANA_PLAIN -> Res.string.custom_source_furigana_plain
+    CardSource.MEANING -> Res.string.custom_source_meaning
+    CardSource.SENTENCE_MARKED -> Res.string.custom_source_sentence_marked
+    CardSource.SENTENCE_PLAIN -> Res.string.custom_source_sentence_plain
+    CardSource.BOOK -> Res.string.custom_source_book
+    CardSource.WORD_AUDIO -> Res.string.custom_source_word_audio
+    CardSource.SENTENCE_AUDIO -> Res.string.custom_source_sentence_audio
+    CardSource.PITCH -> Res.string.custom_source_pitch
+    CardSource.FREQUENCY -> Res.string.custom_source_frequency
+    CardSource.PICTURE -> Res.string.custom_source_picture
 }

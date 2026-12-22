@@ -172,16 +172,17 @@ fun StatisticsContent(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val period by viewModel.period.collectAsStateWithLifecycle()
     val actions = LocalPlatformActions.current
+    val container = LocalHonmaniContainer.current
     val csvFileName = stringResource(Res.string.csv_stats_file_name)
     LaunchedEffect(viewModel) {
         viewModel.exported.collect { worked ->
-            actions.showMessage(getString(if (worked) Res.string.csv_stats_exported else Res.string.csv_stats_failed))
+            container.showMessage(getString(if (worked) Res.string.csv_stats_exported else Res.string.csv_stats_failed))
         }
     }
     var refoldDialog by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(viewModel) {
         viewModel.refold.collect { event ->
-            actions.showMessage(
+            container.showMessage(
                 getString(
                     when (event) {
                         StatisticsViewModel.RefoldEvent.NoReading -> Res.string.refold_nothing

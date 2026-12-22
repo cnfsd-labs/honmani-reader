@@ -1,7 +1,6 @@
 package app.honmani.reader.sharedui.app
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -18,7 +17,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -26,21 +24,24 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -52,6 +53,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import app.honmani.reader.data.ai.AiSentenceContext
 import app.honmani.reader.data.library.BookEntity
 import app.honmani.reader.data.library.BookFormat
@@ -61,6 +65,7 @@ import app.honmani.reader.data.library.SearchHit
 import app.honmani.reader.data.manga.MangaArchive
 import app.honmani.reader.data.ocr.computeSha256
 import app.honmani.reader.data.ocr.openPdfPageSource
+import app.honmani.reader.data.review.ReviewWord
 import app.honmani.reader.data.sync.EpubPositions
 import app.honmani.reader.data.words.LookupOrigin
 import app.honmani.reader.platform.HonmaniLog
@@ -77,34 +82,38 @@ import app.honmani.reader.sharedui.platform.MangaLookupRequest
 import app.honmani.reader.sharedui.platform.PlatformActions
 import app.honmani.reader.sharedui.platform.PlatformBackHandler
 import app.honmani.reader.sharedui.platform.ReaderSlot
-import app.honmani.reader.ui.progress.ProgressTab
 import app.honmani.reader.sharedui.reader.LookupRequest
 import app.honmani.reader.sharedui.reader.SharedLookupPanel
 import app.honmani.reader.sharedui.reader.SharedLookupPanelForManga
 import app.honmani.reader.sharedui.reader.SharedReaderSettingsSheet
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_back
-import app.honmani.reader.sharedui.resources.ic_book_file
-import app.honmani.reader.sharedui.resources.ic_reading
 import app.honmani.reader.sharedui.resources.ic_tune
-import app.honmani.reader.sharedui.resources.nav_library
-import app.honmani.reader.sharedui.resources.nav_progress
-import app.honmani.reader.sharedui.resources.nav_settings
-import app.honmani.reader.sharedui.resources.nav_words
-import app.honmani.reader.sharedui.review.SharedReviewScreen
+import app.honmani.reader.sharedui.resources.reader_jump_back
 import app.honmani.reader.sharedui.settings.SharedSettingsScreen
-import app.honmani.reader.ui.theme.HonmaniTheme
-import app.honmani.reader.ui.theme.MotionSpinner
-import app.honmani.reader.ui.theme.ja
-import app.honmani.reader.sharedui.words.SharedWordsScreen
+import app.honmani.reader.ui.HomeNavigationBar
+import app.honmani.reader.ui.HomeNavigationRail
+import app.honmani.reader.ui.HomeTab
+import app.honmani.reader.ui.anki.AnkiProblemDialog
+import app.honmani.reader.ui.library.ReadingStatus
+import app.honmani.reader.ui.lookup.LookupScreen
+import app.honmani.reader.ui.progress.ProgressTab
 import app.honmani.reader.ui.reader.BridgeMessage
 import app.honmani.reader.ui.reader.CLEAR_HIGHLIGHT_MESSAGE
+import app.honmani.reader.ui.reader.LocalExampleSentences
 import app.honmani.reader.ui.reader.MARKS_RESET_MESSAGE
 import app.honmani.reader.ui.reader.TapLookup
 import app.honmani.reader.ui.reader.highlightMessage
 import app.honmani.reader.ui.reader.highlightsMessage
 import app.honmani.reader.ui.reader.marksReply
 import app.honmani.reader.ui.reader.parseAiSentenceContext
+import app.honmani.reader.ui.review.ReadNext
+import app.honmani.reader.ui.review.ReviewScopeChoice
+import app.honmani.reader.ui.review.ReviewScreen
+import app.honmani.reader.ui.theme.HonmaniTheme
+import app.honmani.reader.ui.theme.MotionSpinner
+import app.honmani.reader.ui.theme.ja
+import app.honmani.reader.ui.words.WordsScreen
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicInteger
@@ -127,12 +136,8 @@ import org.jetbrains.compose.resources.stringResource
 /** ttu's book list. */
 private const val TTU_LIBRARY_PATH = "/manage"
 
-private enum class AppTab {
-    LIBRARY,
-    WORDS,
-    PROGRESS,
-    SETTINGS,
-}
+/** Where the reader was in book [ttuId] before a jump. */
+private class JumpedFrom(val ttuId: Long, val characters: Long, val text: BookText)
 
 /** A page asking for something of book [ttuId]; each request is a new one, also for the same book. */
 private class PageRequest(val ttuId: Long)
@@ -167,6 +172,8 @@ fun SharedHonmaniApp(
     ) -> Unit,
     droppedFiles: Flow<List<File>> = emptyFlow(),
     messages: Flow<String> = emptyFlow(),
+    /** A word to look up over what is on screen; cleared when the lookup closes. */
+    dictionaryRequest: MutableState<DictionaryRequest?> = mutableStateOf(null),
 ) {
     val accent by container.appearanceSettings.accent.collectAsState()
     val customHue by container.appearanceSettings.customHue.collectAsState()
@@ -190,6 +197,7 @@ fun SharedHonmaniApp(
                 LocalHonmaniContainer provides container,
                 LocalPlatformActions provides actions,
                 LocalLayoutMode provides layoutMode,
+                LocalExampleSentences provides container.exampleSentences,
             ) {
                 SharedHonmaniShell(
                     container = container,
@@ -199,6 +207,7 @@ fun SharedHonmaniApp(
                     mangaViewerSlot = mangaViewerSlot,
                     droppedFiles = droppedFiles,
                     messages = messages,
+                    dictionaryRequest = dictionaryRequest,
                 )
             }
         }
@@ -221,16 +230,26 @@ private fun SharedHonmaniShell(
     ) -> Unit,
     droppedFiles: Flow<List<File>>,
     messages: Flow<String>,
+    dictionaryRequest: MutableState<DictionaryRequest?>,
 ) {
     val layoutMode = LocalLayoutMode.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
-    var selectedTab by rememberSaveable { mutableStateOf(AppTab.LIBRARY) }
+    var selectedTab by rememberSaveable { mutableStateOf(HomeTab.LIBRARY) }
     var openEpub by remember { mutableStateOf<BookEntity?>(null) }
     var readerSettingsOpen by rememberSaveable { mutableStateOf(false) }
     var inBookSearchOpen by rememberSaveable { mutableStateOf(false) }
     var reviewOpen by rememberSaveable { mutableStateOf(false) }
+    var dictionariesShown by rememberSaveable { mutableStateOf(false) }
+    var ankiSettingsShown by rememberSaveable { mutableStateOf(false) }
+    // The words due and the books, for the Words tab and its badge.
+    var wordsTaps by remember { mutableIntStateOf(0) }
+    var progressTaps by remember { mutableIntStateOf(0) }
+    val books by remember(container) { container.bookDao.observeAll() }.collectAsState(null)
+    val readNext = remember(books) { readNext(books) }
+    val dueToday by remember(container) { container.reviewRepository.observeDueToday(container.reviewSettings.reviewsPerDay) }
+        .collectAsState(emptyList())
     var mangaRoute by remember { mutableStateOf<MangaRoute?>(null) }
     // The tap [activeLookup] came from, for marking the word on the page.
     var lookupTap by remember { mutableStateOf<TapLookup?>(null) }
@@ -242,6 +261,7 @@ private fun SharedHonmaniShell(
     val marksGeneration = remember { AtomicInteger() }
     val markColor = "#%06X".format(MaterialTheme.colorScheme.primary.toArgb() and 0xFFFFFF)
     var highlightsRequest by remember { mutableStateOf<PageRequest?>(null) }
+    var jumpedFrom by remember { mutableStateOf<JumpedFrom?>(null) }
     var openJob by remember { mutableStateOf<Job?>(null) }
     var evalJs by remember { mutableStateOf<(suspend (String) -> String?)?>(null) }
     var awaitReaderShown by remember { mutableStateOf<(suspend () -> Unit)?>(null) }
@@ -318,7 +338,7 @@ private fun SharedHonmaniShell(
         reviewOpen = false
         readerSettingsOpen = false
         libraryShelf = shelf
-        selectedTab = AppTab.LIBRARY
+        selectedTab = HomeTab.LIBRARY
     }
 
     /** Without waiting for the message to go away again. */
@@ -433,11 +453,43 @@ private fun SharedHonmaniShell(
         }
     }
 
+    /** Opens the book at [characters] and keeps where the reader was, for the way back above the page. */
+    suspend fun jumpTo(ttuId: Long, characters: Long, text: BookText, before: String, match: String) {
+        val total = text.total.toLong()
+        val from = try {
+            container.ttuLibrary.bookmark(ttuId).first
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        } ?: 0L
+        container.progressSync.onJump(ttuId, characters)
+        container.ttuLibrary.openHit(ttuId, characters, if (total > 0) characters.toDouble() / total else 0.0, before, match)
+        jumpedFrom = JumpedFrom(ttuId, from, text)
+    }
+
+    fun jumpBack(place: JumpedFrom) {
+        jumpedFrom = null
+        scope.launch {
+            val spot = place.text.aroundPageStart(place.characters.toInt())
+            val total = place.text.total
+            runCatching {
+                container.progressSync.onJump(place.ttuId, place.characters)
+                container.ttuLibrary.openHit(
+                    place.ttuId, place.characters, if (total > 0) place.characters.toDouble() / total else 0.0,
+                    spot?.hint.orEmpty(), spot?.match.orEmpty(),
+                )
+            }
+        }
+    }
+
     val bookOpener = remember(container) { BookOpener(container.bookDao, container.ttuLibrary) }
 
-    fun openBook(book: BookEntity) {
+    /** [at]: a place in it, in characters, instead of where it was left. */
+    fun openBook(book: BookEntity, at: Long? = null) {
         openJob?.cancel()
         openEpub = book
+        jumpedFrom = null
         activeLookup = null
         inBookSearchOpen = false
         readerSettingsOpen = false
@@ -445,7 +497,15 @@ private fun SharedHonmaniShell(
             try {
                 openEpub = bookOpener.prepare(book)
                 awaitReaderShown?.invoke()
-                openEpub?.ttuId?.let { container.ttuLibrary.open(it) }
+                openEpub?.ttuId?.let { ttuId ->
+                    val text = at?.let { container.searchableBook(ttuId) }
+                    if (at == null || text == null) {
+                        container.ttuLibrary.open(ttuId)
+                    } else {
+                        val spot = text.around(at.toInt().coerceIn(0, text.total))
+                        jumpTo(ttuId, at.coerceIn(0, text.total.toLong()), text, spot?.hint.orEmpty(), spot?.match.orEmpty())
+                    }
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -457,8 +517,13 @@ private fun SharedHonmaniShell(
         }
     }
 
-    fun openBookById(id: Long) {
-        scope.launch { container.bookDao.find(id)?.let(::openBook) }
+    fun openBookById(id: Long, position: Long? = null) {
+        scope.launch { container.bookDao.find(id)?.let { openBook(it, position) } }
+    }
+
+    fun showDictionaries() {
+        selectedTab = HomeTab.SETTINGS
+        dictionariesShown = true
     }
 
     fun handleBridgeMessage(message: BridgeMessage) {
@@ -581,6 +646,9 @@ private fun SharedHonmaniShell(
                         }
                     },
                     actions = {
+                        jumpedFrom?.let { place ->
+                            TextButton(onClick = { jumpBack(place) }) { Text(stringResource(Res.string.reader_jump_back)) }
+                        }
                         IconButton(
                             onClick = {
                                 activeLookup = null
@@ -663,21 +731,13 @@ private fun SharedHonmaniShell(
                         InBookSearchOverlay(
                             book = openEpub!!,
                             onClose = { inBookSearchOpen = false },
-                            onSelectHit = { hit, total ->
+                            onSelectHit = { hit ->
                                 val ttuId = openEpub?.ttuId
                                 inBookSearchOpen = false
                                 if (ttuId != null) {
                                     scope.launch {
-                                        val progress = if (total > 0) hit.characters.toDouble() / total.toDouble() else 0.0
-                                        runCatching {
-                                            container.ttuLibrary.openHit(
-                                                ttuId = ttuId,
-                                                characters = hit.characters.toLong(),
-                                                progress = progress,
-                                                before = hit.hint,
-                                                match = hit.match,
-                                            )
-                                        }
+                                        val text = container.searchableBook(ttuId) ?: return@launch
+                                        runCatching { jumpTo(ttuId, hit.characters.toLong(), text, hit.hint, hit.match) }
                                     }
                                 }
                             },
@@ -685,7 +745,18 @@ private fun SharedHonmaniShell(
                     }
 
                     reviewOpen -> {
-                        SharedReviewScreen(onClose = { reviewOpen = false })
+                        ReviewScreen(
+                            onClose = { reviewOpen = false },
+                            onOpenDictionaries = {
+                                reviewOpen = false
+                                showDictionaries()
+                            },
+                            onOpenBook = { id, position ->
+                                reviewOpen = false
+                                openBookById(id, position)
+                            },
+                            continueBook = readNext as? ReadNext.Continue,
+                        )
                     }
 
                     mangaRoute is MangaRoute.Viewer -> {
@@ -709,10 +780,19 @@ private fun SharedHonmaniShell(
                     }
 
                     else -> {
+                        val counts = mapOf(HomeTab.WORDS to dueToday.size)
+                        fun selectTab(tab: HomeTab) {
+                            // The open tab again: on to its next page, as on the phone.
+                            if (tab == selectedTab && tab == HomeTab.WORDS) wordsTaps++
+                            if (tab == selectedTab && tab == HomeTab.PROGRESS) progressTaps++
+                            selectedTab = tab
+                            dictionariesShown = false
+                            ankiSettingsShown = false
+                        }
                         val tabContent: @Composable (Modifier) -> Unit = { contentModifier ->
                             Box(modifier = contentModifier) {
                                 when (selectedTab) {
-                                    AppTab.LIBRARY -> SharedLibraryScreen(
+                                    HomeTab.LIBRARY -> SharedLibraryScreen(
                                         onOpenBook = ::openBook,
                                         shelf = libraryShelf,
                                         onShelfChange = { libraryShelf = it },
@@ -727,13 +807,29 @@ private fun SharedHonmaniShell(
                                             )
                                         },
                                     )
-                                    AppTab.WORDS -> SharedWordsScreen(onStartReview = { reviewOpen = true })
-                                    AppTab.PROGRESS -> ProgressTab(
-                                        bottomBar = {},
-                                        onOpenBook = { id -> openBookById(id) },
-                                        onOpenLibrary = { selectedTab = AppTab.LIBRARY },
+                                    HomeTab.WORDS -> WordsTab(
+                                        container = container,
+                                        dueToday = dueToday,
+                                        books = books.orEmpty(),
+                                        readNext = readNext,
+                                        pageCycle = wordsTaps,
+                                        onOpenDictionaries = ::showDictionaries,
+                                        onOpenLibrary = { selectedTab = HomeTab.LIBRARY },
+                                        onStartReview = { reviewOpen = true },
+                                        onShowStats = { selectedTab = HomeTab.PROGRESS },
+                                        onOpenBook = ::openBookById,
                                     )
-                                    AppTab.SETTINGS -> SharedSettingsScreen(
+                                    HomeTab.PROGRESS -> ProgressTab(
+                                        bottomBar = {},
+                                        pageCycle = progressTaps,
+                                        onOpenBook = { id -> openBookById(id) },
+                                        onOpenLibrary = { selectedTab = HomeTab.LIBRARY },
+                                    )
+                                    HomeTab.SETTINGS -> SharedSettingsScreen(
+                                        dictionariesShown = dictionariesShown,
+                                        onDictionariesShown = { dictionariesShown = it },
+                                        ankiShown = ankiSettingsShown,
+                                        onAnkiShown = { ankiSettingsShown = it },
                                         onOpenReaderSettings = { readerSettingsOpen = true },
                                     )
                                 }
@@ -742,16 +838,7 @@ private fun SharedHonmaniShell(
 
                         if (layoutMode == LayoutMode.Expanded) {
                             Row(modifier = Modifier.fillMaxSize()) {
-                                NavigationRail {
-                                    AppTab.entries.forEach { tab ->
-                                        NavigationRailItem(
-                                            selected = selectedTab == tab,
-                                            onClick = { selectedTab = tab },
-                                            icon = { TabIcon(tab) },
-                                            label = { Text(tabLabel(tab)) },
-                                        )
-                                    }
-                                }
+                                HomeNavigationRail(selected = selectedTab, onSelect = ::selectTab, counts = counts)
                                 Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
                                     tabContent(Modifier.fillMaxSize())
                                 }
@@ -759,16 +846,7 @@ private fun SharedHonmaniShell(
                         } else {
                             Scaffold(
                                 bottomBar = {
-                                    NavigationBar {
-                                        AppTab.entries.forEach { tab ->
-                                            NavigationBarItem(
-                                                selected = selectedTab == tab,
-                                                onClick = { selectedTab = tab },
-                                                icon = { TabIcon(tab) },
-                                                label = { Text(tabLabel(tab)) },
-                                            )
-                                        }
-                                    }
+                                    HomeNavigationBar(selected = selectedTab, onSelect = ::selectTab, counts = counts)
                                 },
                             ) { padding ->
                                 tabContent(Modifier.fillMaxSize().padding(padding))
@@ -779,6 +857,34 @@ private fun SharedHonmaniShell(
             }
         }
 
+        // A word looked up on its own, over the screen it came from.
+        dictionaryRequest.value?.let { request ->
+            // A new lookup for each word, with its own panel.
+            key(request) {
+                val owner = remember { OwnViewModels() }
+                DisposableEffect(owner) { onDispose { owner.viewModelStore.clear() } }
+                CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
+                    LookupScreen(
+                        initialText = request.text,
+                        onDone = { dictionaryRequest.value = null },
+                        onOpenDictionaries = {
+                            dictionaryRequest.value = null
+                            reviewOpen = false
+                            showDictionaries()
+                        },
+                        preview = request.preview,
+                    )
+                }
+            }
+        }
+
+        AnkiProblemDialog(onOpenCardSettings = {
+            dictionaryRequest.value = null
+            reviewOpen = false
+            selectedTab = HomeTab.SETTINGS
+            ankiSettingsShown = true
+        })
+
         SnackbarHost(
             hostState = snackbarHostState,
             modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp),
@@ -786,22 +892,53 @@ private fun SharedHonmaniShell(
     }
 }
 
-@Composable
-private fun TabIcon(tab: AppTab) {
-    when (tab) {
-        AppTab.LIBRARY -> Icon(painterResource(Res.drawable.ic_book_file), contentDescription = null)
-        AppTab.WORDS -> Icon(Icons.AutoMirrored.Filled.List, contentDescription = null)
-        AppTab.PROGRESS -> Icon(painterResource(Res.drawable.ic_reading), contentDescription = null)
-        AppTab.SETTINGS -> Icon(Icons.Default.Settings, contentDescription = null)
+/** View models that live as long as one overlay, not as long as the window. */
+private class OwnViewModels : ViewModelStoreOwner {
+    override val viewModelStore = ViewModelStore()
+}
+
+/** What a finished review offers next; null while the books are still loading. */
+private fun readNext(books: List<BookEntity>?): ReadNext? {
+    if (books == null) return null
+    val last = books.filter { !it.hidden && it.lastOpenedAt != null }.maxByOrNull { it.lastOpenedAt!! }
+    return when {
+        last != null && ReadingStatus.of(last.progress, last.finishedAt) == ReadingStatus.READING -> ReadNext.Continue(last.id, last.title)
+        books.isEmpty() -> ReadNext.Sample
+        else -> ReadNext.Library
     }
 }
 
 @Composable
-private fun tabLabel(tab: AppTab): String = when (tab) {
-    AppTab.LIBRARY -> stringResource(Res.string.nav_library)
-    AppTab.WORDS -> stringResource(Res.string.nav_words)
-    AppTab.PROGRESS -> stringResource(Res.string.nav_progress)
-    AppTab.SETTINGS -> stringResource(Res.string.nav_settings)
+private fun WordsTab(
+    container: HonmaniContainer,
+    dueToday: List<ReviewWord>,
+    books: List<BookEntity>,
+    readNext: ReadNext?,
+    pageCycle: Int,
+    onOpenDictionaries: () -> Unit,
+    onOpenLibrary: () -> Unit,
+    onStartReview: () -> Unit,
+    onShowStats: () -> Unit,
+    onOpenBook: (bookId: Long, position: Long?) -> Unit,
+) {
+    val scope by container.reviewScope.collectAsState()
+    val newWords by remember(container) { container.reviewRepository.observeNewAvailable(container.reviewSettings.newPerDay) }.collectAsState(0)
+    WordsScreen(
+        bottomBar = {},
+        onOpenLibrary = onOpenLibrary,
+        onOpenDictionaries = onOpenDictionaries,
+        pageCycle = pageCycle,
+        reviewDue = dueToday.size,
+        reviewNew = newWords,
+        dueIds = remember(dueToday) { dueToday.mapTo(HashSet()) { it.id } },
+        onStartReview = onStartReview,
+        onShowStats = onShowStats,
+        readNext = readNext,
+        onReadNext = { next -> if (next is ReadNext.Continue) onOpenBook(next.bookId, null) else onOpenLibrary() },
+        reviewChoice = ReviewScopeChoice(scope, books.filter { !it.hidden }) { container.reviewScope.value = it },
+        libraryBookIds = remember(books) { books.mapTo(HashSet()) { it.id } },
+        onOpenBook = onOpenBook,
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -809,7 +946,7 @@ private fun tabLabel(tab: AppTab): String = when (tab) {
 private fun InBookSearchOverlay(
     book: BookEntity,
     onClose: () -> Unit,
-    onSelectHit: (SearchHit, Int) -> Unit,
+    onSelectHit: (SearchHit) -> Unit,
 ) {
     val container = LocalHonmaniContainer.current
     PlatformBackHandler(enabled = true, onBack = onClose)
@@ -912,7 +1049,7 @@ private fun InBookSearchOverlay(
                                 },
                                 supportingContent = { Text("${hit.percent}%") },
                                 modifier = Modifier.clickable {
-                                    onSelectHit(hit, bookText?.total ?: 0)
+                                    onSelectHit(hit)
                                 },
                             )
                             HorizontalDivider()

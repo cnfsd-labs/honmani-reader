@@ -1,9 +1,6 @@
 package app.honmani.reader.ui.library
 
-import android.content.ContentResolver
 import android.net.Uri
-import android.provider.OpenableColumns
-import android.widget.Toast
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -13,7 +10,6 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.honmani.reader.HonmaniApplication
-import app.honmani.reader.R
 import app.honmani.reader.data.BoundedInputStream
 import app.honmani.reader.data.backup.WaitingBook
 import app.honmani.reader.data.difficulty.StoredDifficulty
@@ -52,13 +48,17 @@ import app.honmani.reader.lookup.Romaji
 import app.honmani.reader.lookup.TextReading
 import app.honmani.reader.readaloud.AudiobookExportResult
 import app.honmani.reader.readaloud.AudiobookExporter
+import app.honmani.reader.sharedui.platform.textOf
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.shared_text_title
+import app.honmani.reader.sharedui.resources.sync_continued
 import app.honmani.reader.ui.reader.TtuBook
 import app.honmani.reader.ui.reader.TtuLibrary
 import app.honmani.reader.ui.reader.TtuLibraryException
+import app.honmani.reader.ui.review.ReadNext
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
-import java.io.InputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
@@ -248,11 +248,19 @@ private data class Ordering(
     val dismissedContinue: String?,
 )
 
+/** What a finished review offers next, from the library's state; null while it is still loading. */
+fun LibraryUiState.readNext(): ReadNext? {
+    val last = lastBook
+    return when {
+        last != null -> ReadNext.Continue(last.id, last.title)
+        books == null -> null
+        totalBooks == 0 -> ReadNext.Sample
+        else -> ReadNext.Library
+    }
+}
+
 /** Which books the library shows: one folder and one reading status (or all), or the hidden ones. */
 private data class Shelf(val status: ReadingStatus? = null, val hidden: Boolean = false, val folderId: Long? = null)
-
-/** A file the user picked: its display name and contents. */
-class PickedFile(val name: String, val input: InputStream)
 
 class LibraryViewModel(
     private val dao: BookDao,
@@ -1284,7 +1292,7 @@ class LibraryViewModel(
                     dao = container.bookDao,
                     importer = container.bookImporter,
                     ttu = container.ttuLibrary,
-                    openFile = { uri -> openPickedFile(application.contentResolver, uri) },
+                    openFile = { uri -> app.honmani.reader.data.library.openPickedFile(application.contentResolver, uri) },
                     takePassedWhileReading = container.readingPasses::take,
                     openSample = { sample ->
                         runCatching { PickedFile(sample.fileName, application.assets.open(sample.asset)) }.getOrNull()
@@ -1306,7 +1314,7 @@ class LibraryViewModel(
                     listeningChanges = container.sessionModes.changes,
                     armAutoplay = { hash -> container.sessionModes.armAutoplay(hash, android.os.SystemClock.elapsedRealtime()) },
                     textTitle = {
-                        application.getString(R.string.shared_text_title, java.time.LocalDate.now().toString())
+                        textOf(Res.string.shared_text_title, java.time.LocalDate.now().toString())
                     },
                     openTree = { uri ->
                         try {
@@ -1393,8 +1401,8 @@ class LibraryViewModel(
                         }
                         // With a place before it, the reader says so itself, with the way back (ReaderScreen).
                         if (pulled != null && container.progressSync.placeBefore(ttuId) == null) {
-                            val text = application.getString(R.string.sync_continued, pulled.percent, pulled.device)
-                            Toast.makeText(application, text, Toast.LENGTH_LONG).show()
+                            val text = textOf(Res.string.sync_continued, pulled.percent, pulled.device)
+                            container.showMessage(text)
                         }
                     },
                     // Lookups off the main thread: a romaji search reads every title in the library.
@@ -1415,28 +1423,6 @@ class LibraryViewModel(
                     },
                 )
             }
-        }
-
-        /** Opens a file the user picked; null if its app won't give it (its errors must not close Honmani). */
-        internal fun openPickedFile(resolver: ContentResolver, uri: Uri): PickedFile? = try {
-            val rawName = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
-                ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
-                ?: uri.lastPathSegment
-                ?: "book"
-            val mime = runCatching { resolver.getType(uri) }.getOrNull()
-            val name = when {
-                '.' in rawName -> rawName
-                mime.equals("application/pdf", ignoreCase = true) -> "$rawName.pdf"
-                mime.equals("application/vnd.comicbook+zip", ignoreCase = true) ||
-                    mime.equals("application/x-cbz", ignoreCase = true) -> "$rawName.cbz"
-                else -> rawName
-            }
-            resolver.openInputStream(uri)?.let { PickedFile(name, it) }
-        } catch (e: Exception) {
-            logWarning("Honmani.library", "Could not open the picked file", e)
-            // SecurityException, FileNotFoundException, or whatever the other app's provider throws
-            // (IllegalArgumentException for an address it doesn't know, say).
-            null
         }
     }
 }

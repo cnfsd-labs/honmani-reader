@@ -6,6 +6,8 @@ import android.net.Uri
 import android.os.Build
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
+import android.widget.Toast
+import androidx.core.content.ContextCompat
 import app.honmani.reader.anki.AnkiApi
 import app.honmani.reader.anki.AnkiDroid
 import app.honmani.reader.anki.DuckingFocus
@@ -22,6 +24,7 @@ import app.honmani.reader.data.difficulty.DifficultyWorker
 import app.honmani.reader.data.library.BookFormat
 import app.honmani.reader.data.library.DocumentTree
 import app.honmani.reader.data.library.ResolverDocumentTree
+import app.honmani.reader.data.library.openPickedFile
 import app.honmani.reader.data.manga.MangaOcrScheduler
 import app.honmani.reader.data.manga.WorkManagerMangaOcrScheduler
 import app.honmani.reader.data.net.LoginGate
@@ -33,6 +36,9 @@ import app.honmani.reader.data.settings.WidgetSettings
 import app.honmani.reader.data.sync.EpubPositions
 import app.honmani.reader.data.sync.ProgressSync
 import app.honmani.reader.diagnostics.ReaderDiagnostics
+import app.honmani.reader.diagnostics.logWarning
+import app.honmani.reader.lookup.RadicalIndex
+import app.honmani.reader.lookup.load
 import app.honmani.reader.platform.AndroidKeyValueStore
 import app.honmani.reader.platform.KeyValueStore
 import app.honmani.reader.readaloud.AudioInfo
@@ -51,6 +57,7 @@ import app.honmani.reader.readaloud.generate.GoogleSentenceVoice
 import app.honmani.reader.readaloud.generate.WorkManagerAudiobookScheduler
 import app.honmani.reader.sharedui.platform.HonmaniContainer
 import app.honmani.reader.ui.library.OpenedBooks
+import app.honmani.reader.ui.library.PickedFile
 import app.honmani.reader.ui.search.SearchRequests
 import java.io.File
 import java.io.OutputStream
@@ -69,6 +76,8 @@ class AppContainer(context: Context) : HonmaniContainer() {
     override val settingsStore: KeyValueStore by lazy { store(SETTINGS) }
     override val deviceStore: KeyValueStore by lazy { store(DEVICE_SETTINGS) }
 
+    override fun smallStore(name: String): KeyValueStore = store(name)
+
     private fun store(name: String) = AndroidKeyValueStore(appContext.getSharedPreferences(name, Context.MODE_PRIVATE))
 
     override val credentialCipher = KeystoreCredentialCipher()
@@ -86,6 +95,35 @@ class AppContainer(context: Context) : HonmaniContainer() {
     }
 
     override fun openOutput(handle: String): OutputStream? = appContext.contentResolver.openOutputStream(Uri.parse(handle), "wt")
+
+    override fun deleteOutput(handle: String) {
+        try {
+            DocumentsContract.deleteDocument(appContext.contentResolver, Uri.parse(handle))
+        } catch (e: Exception) {
+            logWarning("Honmani.files", "Deleting the unfinished file failed", e)
+        }
+    }
+
+    override fun openPicked(handle: String): PickedFile? = openPickedFile(appContext.contentResolver, Uri.parse(handle))
+
+    override fun showMessage(text: String) {
+        ContextCompat.getMainExecutor(appContext).execute {
+            Toast.makeText(appContext, text, if (text.length > SHORT_MESSAGE) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    override fun mayPlayByItself(): Boolean {
+        val manager = appContext.getSystemService(AudioManager::class.java)
+        return manager == null || manager.ringerMode == AudioManager.RINGER_MODE_NORMAL
+    }
+
+    override fun radicalIndex(): RadicalIndex = RadicalIndex.load(appContext)
+
+    override fun logLookup(text: String) {
+        super.logLookup(text)
+        // Timings for "Share diagnostics", beside the page's tap timing.
+        readerDiagnostics.log("lookup: $text")
+    }
 
     val readerDiagnostics = ReaderDiagnostics()
 
@@ -240,5 +278,8 @@ class AppContainer(context: Context) : HonmaniContainer() {
         /** Shared preferences files; the backup rules in `res/xml` name them as `<name>.xml`. */
         const val SETTINGS = "settings"
         const val DEVICE_SETTINGS = "device"
+
+        /** A message up to this long shows for the shorter of Android's two times. */
+        private const val SHORT_MESSAGE = 60
     }
 }
