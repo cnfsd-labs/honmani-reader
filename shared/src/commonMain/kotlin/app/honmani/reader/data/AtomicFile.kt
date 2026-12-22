@@ -85,4 +85,3 @@ inline fun <T> readStored(file: File, default: T, parse: (File) -> T): T {
 internal fun warnUnreadable(file: File, e: Exception) = warn("Could not read ${file.name}: ${e.javaClass.simpleName}")
 
 private fun warn(message: String) = HonmaniLog.w(TAG, message)
-

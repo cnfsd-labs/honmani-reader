@@ -1,12 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- The launcher name of release builds (manifest placeholder, so lint sees no use). -->
-    <string name="app_name">Honmani?!</string>
 
     <string name="action_back">Back</string>
     <string name="action_delete">Delete</string>
     <string name="action_share_diagnostics">Share diagnostics</string>
-
 
     <string name="nav_library">Library</string>
     <string name="nav_words">Words</string>
@@ -248,7 +246,6 @@
     <string name="aozora_error_book_large">This book is too large to download.</string>
     <string name="aozora_error_book">The book could not be downloaded because the server answered something unexpected. Try again later.</string>
     <string name="shared_text_title">Shared text %1$s</string>
-    <string name="share_as_book_label">Add as a book</string>
     <string name="library_text_empty">There is no text to add. Copy some text first.</string>
     <string name="library_text_too_large">That text is too long for one book (the limit is %1$d MB).</string>
     <string name="add_book_catalog_details">Your Calibre-Web or another OPDS book server</string>
@@ -759,7 +756,6 @@
     <string name="csv_stats_failed">The statistics could not be saved. Check that there is free space, or pick another place.</string>
     <string name="csv_stats_exported">Reading statistics saved to a CSV file.</string>
     <string name="refold_export">Export for Refold (CSV)</string>
-    <string name="refold_share">Export for Refold</string>
     <string name="refold_detail">Reading time per day and book, as Interactive Reading (w/ Audio when audio played). Import it in Refold under Import/Export. Each export holds only new time. Honmani sends the file nowhere.</string>
     <string name="refold_again_warning">\"Export everything again\" sends all your reading, also what Refold already has, and Refold adds it to that. Use it only for a new Refold account.</string>
     <string name="refold_never">Nothing exported yet.</string>
@@ -1044,44 +1040,12 @@
     <string name="delete_dictionary_title">Delete “%1$s”?</string>
     <string name="delete_dictionary_message">Its entries are removed from lookups. You can import it again later.</string>
 
-    <string name="notification_channel_audiobook">Making audiobooks</string>
-    <string name="notification_channel_playback">Read aloud and audiobooks</string>
-    <string name="playback_playing">Playing</string>
-    <string name="playback_paused">Paused</string>
-    <string name="playback_stop">Stop</string>
     <string name="settings_keep_playing">Keep playing with the screen off</string>
     <string name="settings_keep_playing_details">Read aloud and audiobooks go on when the screen turns off or you switch apps, with controls in a notification and on the lock screen. Off, they pause.</string>
     <string name="settings_widget_hourly">Refresh the widget every hour</string>
     <string name="settings_widget_hourly_details">The home-screen widget also updates once an hour, not only when you use Honmani. Only while a widget is placed.</string>
-    <string name="widget_label">Honmani</string>
-    <string name="widget_description">Continue your book, see the cards due and today's reading goal.</string>
-    <string name="widget_continue_reading">Continue reading</string>
-    <string name="widget_no_book">Open a book in Honmani to continue it from here.</string>
-    <string name="widget_percent_read">%1$d% read</string>
-    <string name="widget_no_cards_due">Nothing to review</string>
-    <plurals name="widget_cards_due">
-        <item quantity="one">%1$d card to review</item>
-        <item quantity="other">%1$d cards to review</item>
-    </plurals>
-    <string name="widget_goal_progress">Today: %1$d of %2$d min</string>
-    <string name="widget_goal_met">Goal reached: %1$d min today</string>
-    <string name="widget_goal_off">Set a goal in Progress</string>
-    <string name="widget_config_title">Refresh every hour?</string>
-    <string name="widget_config_text">The widget updates whenever you use Honmani. It can also update once an hour, so the cards due and today's goal stay current while you don't. You can change this in Settings → Goal and time.</string>
-    <string name="widget_config_hourly">Every hour</string>
-    <string name="widget_config_on_use">Only when I use Honmani</string>
-    <string name="audiobook_notification_title">Audiobook</string>
-    <string name="audiobook_making">Making audiobook: %1$s</string>
-    <string name="audiobook_preparing">Preparing…</string>
-    <string name="audiobook_progress">%1$d / %2$d sentences, %3$s so far</string>
-    <string name="audiobook_ready">The audiobook is ready.</string>
-    <string name="audiobook_no_key">There is no Google API key. Add one in Settings, then continue.</string>
-    <string name="audiobook_open_honmani">Paused. Open Honmani to continue.</string>
-    <string name="audiobook_cap_reached">Spending cap reached: %1$s of %2$s. Raise it to continue.</string>
     <string name="audiobook_stopped_for">Stopped: %1$s</string>
     <string name="audiobook_problem_other">the audio could not be made. Delete it and start again if this repeats</string>
-    <string name="audiobook_paused_busy">Google is busy right now. Honmani will try again later.</string>
-    <string name="audiobook_paused_network">No connection to Google. Honmani will try again later.</string>
     <string name="audiobook_make">Make one with a Google voice (costs money)</string>
     <string name="audiobook_make_epub_only">EPUB only</string>
     <string name="audiobook_make_no_key">To make an audiobook with a Google voice, first enter your own Google Cloud API key in Settings → Flashcards → Voice.</string>
@@ -1127,7 +1091,6 @@
     <string name="audiobook_make_hours">%1$d h %2$d min</string>
     <string name="audiobook_make_minutes">%1$d min</string>
 
-    <string name="notification_channel_imports">Dictionary imports</string>
     <string name="import_preparing">Preparing dictionary import…</string>
     <string name="import_queued">Waiting to import a dictionary…</string>
     <string name="import_running">Importing %1$s…</string>
@@ -1239,7 +1202,6 @@
     <string name="lookup_read_aloud_from_here">Read aloud from here</string>
     <string name="lookup_match_shorter">Match one character less</string>
     <string name="lookup_match_longer">Match one character more</string>
-    <string name="lookup_activity_label">Honmani</string>
     <string name="lookup_search_hint">Japanese word or sentence</string>
     <string name="lookup_from_here">look up from here</string>
     <string name="action_clear">Clear</string>
@@ -1268,10 +1230,6 @@
     <string name="lookup_learn">+ Learn</string>
     <string name="lookup_in_words">In Words</string>
     <string name="lookup_in_words_options">Show options for this saved word</string>
-    <string name="shortcut_search">Search</string>
-    <string name="shortcut_search_long">Search dictionaries</string>
-    <string name="shortcut_review">Review</string>
-    <string name="shortcut_review_long">Review words</string>
     <!-- Review: flashcards from the words to learn -->
     <string name="review_title">Review</string>
     <plurals name="review_card_new">
@@ -1444,7 +1402,6 @@
     <string name="summary_title">Reading summary</string>
     <string name="summary_close">Close</string>
     <string name="summary_share">Share</string>
-    <string name="summary_share_title">Share the reading summary</string>
     <string name="summary_share_failed">The picture could not be made.</string>
     <string name="summary_month">Month</string>
     <string name="summary_year">Year</string>
@@ -2041,15 +1998,9 @@
     <string name="review_shortcuts_hint">Shortcuts: Space/Enter reveal · 1 Forgot · 2 Got it · R audio · Esc close</string>
 
     <!-- Track 3: Manga & Mihon / .tachibk -->
-    <string name="library_tab_books">Books</string>
-    <string name="library_tab_manga">Manga</string>
-    <string name="settings_ocr_manga_title">OCR &amp; Manga</string>
     <string name="settings_manga_folders_title">Manga folders</string>
-    <string name="settings_manga_folders_details">Read Mihon downloads or local manga folders in place without copying files.</string>
     <string name="settings_manga_folders_add">Add folder</string>
-    <string name="settings_manga_folders_empty">No manga folders added yet.</string>
     <string name="settings_mihon_auto_sync_title">Mihon progress auto-sync</string>
-    <string name="settings_mihon_auto_sync_details">Automatically apply strictly ahead-only chapter progress from newer .tachibk backups.</string>
 
     <!-- Track 4: Optional AI Explain -->
     <string name="ai_explain_button">Explain sentence</string>
@@ -2090,10 +2041,6 @@
     <string name="reader_settings_vertical_page_snap_details">Snap horizontal scrolling cleanly one screen at a time.</string>
 
     <!-- Shared About credits -->
-    <string name="about_onnx_runtime">ONNX Runtime</string>
-    <string name="about_onnx_runtime_details">On-device neural network inference for PDF and Manga OCR · MIT licence · © Microsoft</string>
-    <string name="about_ndlocr_lite">NDLOCR-Lite</string>
-    <string name="about_ndlocr_lite_details">Japanese layout analysis and text recognition models; their character list is part of the app · CC BY 4.0 · National Diet Library of Japan</string>
     <string name="about_comic_text_detector">comic-text-detector</string>
     <string name="about_comic_text_detector_details">Manga speech bubble detection model · GPL-3.0 licence</string>
     <string name="about_manga_ocr">Manga-OCR</string>
@@ -2101,17 +2048,11 @@
     <string name="about_pdfbox">Apache PDFBox</string>
     <string name="about_pdfbox_details">PDF page rendering on desktop, with the Liberation Sans font (SIL OFL 1.1) · Apache License 2.0 · Apache Software Foundation</string>
     <string name="about_webview2">Microsoft WebView2</string>
-    <string name="about_webview2_details">Embedded reader web view on Windows Desktop · BSD 3-Clause licence · © Microsoft</string>
     <string name="about_desktop_runtime">Java runtime, Compose Multiplatform, Skia and SQLite</string>
     <string name="about_desktop_runtime_details">What the Windows app runs on · OpenJDK (GPL-2.0 with Classpath Exception), Compose and Skiko (Apache License 2.0), Skia (BSD 3-Clause, © Google), SQLite (public domain)</string>
     <string name="about_jna">Java Native Access (JNA)</string>
     <string name="about_jna_details">Native desktop window and WebView2 interop · Apache License 2.0</string>
-    <string name="about_mihon_backup">Mihon backup schema</string>
-    <string name="about_mihon_backup_details">Protobuf schema compatibility for .tachibk progress import · Apache License 2.0</string>
 
-    <string name="library_remove">Remove</string>
-    <string name="library_remove_message">The book and your reading position are deleted from Honmani. The file you added it from stays where it is. Your reading time, words and statistics stay.</string>
-    <string name="library_empty_message_files">Add an EPUB, a text file or a scanned PDF with the plus button. Then open it and tap any word to look it up.</string>
     <string name="settings_ocr_page_title">OCR models</string>
     <string name="settings_ocr_models_title">PDF OCR models</string>
     <string name="settings_ocr_models_summary">Read the text in scanned Japanese PDFs and turn them into books. Works offline after one download.</string>

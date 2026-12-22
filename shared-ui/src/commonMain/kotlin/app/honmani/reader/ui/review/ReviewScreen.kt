@@ -15,6 +15,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -82,10 +83,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -170,6 +177,7 @@ import app.honmani.reader.sharedui.resources.review_note_title
 import app.honmani.reader.sharedui.resources.review_now
 import app.honmani.reader.sharedui.resources.review_open_in_book
 import app.honmani.reader.sharedui.resources.review_remove
+import app.honmani.reader.sharedui.resources.review_shortcuts_hint
 import app.honmani.reader.sharedui.resources.review_show_answer
 import app.honmani.reader.sharedui.resources.review_speak_sentence
 import app.honmani.reader.sharedui.resources.review_speak_word
@@ -317,7 +325,23 @@ fun ReviewScreen(
         if (gotIt) viewModel.gotIt(swiped = from != 0f) else viewModel.forgot(swiped = from != 0f)
     }
 
-    Surface(modifier = Modifier.fillMaxSize()) {
+    val panel by panelModel.panel.collectAsStateWithLifecycle()
+    // The keys of a computer. A button that had the focus is gone with its card, so the focus comes back for each one.
+    val keyFocus = remember { FocusRequester() }
+    if (actions.isDesktop) LaunchedEffect(cardKey(state), state.revealed, panel == null) { if (panel == null) keyFocus.requestFocus() }
+    val onKey: (KeyEvent) -> Boolean = { event ->
+        val key = if (event.type == KeyEventType.KeyDown && panel == null && state.card != null) reviewKey(event, state.revealed) else null
+        when (key) {
+            ReviewKey.SHOW -> viewModel.reveal()
+            ReviewKey.FORGOT -> answer(false, 0f)
+            ReviewKey.GOT_IT -> answer(true, 0f)
+            ReviewKey.SPEAK -> viewModel.speakWord()
+            null -> Unit
+        }
+        key != null
+    }
+
+    Surface(modifier = Modifier.fillMaxSize().focusRequester(keyFocus).focusable(enabled = actions.isDesktop).onPreviewKeyEvent(onKey)) {
         Scaffold(
             topBar = {
                 ReviewTopBar(
@@ -359,6 +383,14 @@ fun ReviewScreen(
                             onForgot = { answer(false, 0f) },
                             onGotIt = { answer(true, 0f) },
                         )
+                        if (actions.isDesktop) {
+                            Text(
+                                stringResource(Res.string.review_shortcuts_hint),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 8.dp),
+                            )
+                        }
                     }
                 }
             },
@@ -419,7 +451,6 @@ fun ReviewScreen(
         }
     }
 
-    val panel by panelModel.panel.collectAsStateWithLifecycle()
     val shown = panel
     if (shown != null) {
         PlatformBackHandler { if (!panelModel.back()) panelModel.dismiss() }

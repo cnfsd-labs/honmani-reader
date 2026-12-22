@@ -140,11 +140,11 @@ internal fun statusIcon(status: ReadingStatus): Painter = when (status) {
 }
 
 /** Whether a search looks at fewer books than the whole library: a status filter, a folder or the hidden shelf. */
-internal val LibraryUiState.searchNarrowed: Boolean
+val LibraryUiState.searchNarrowed: Boolean
     get() = query.isNotBlank() && (filter != null || folderId != null || showHidden)
 
 /** What an empty shelf says: a search that found nothing (and whether it looked at only some books), or why the shelf is empty. */
-internal fun emptyShelfText(state: LibraryUiState): StringResource {
+fun emptyShelfText(state: LibraryUiState): StringResource {
     val status = state.filter
     return when {
         state.searchNarrowed -> Res.string.library_search_empty_narrowed

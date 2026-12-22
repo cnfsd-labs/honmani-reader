@@ -121,4 +121,3 @@ fun VoiceProblem.label(): StringResource = when (this) {
     VoiceProblem.BILLING_DISABLED -> Res.string.voice_problem_billing_disabled
     VoiceProblem.SERVICE_DISABLED -> Res.string.voice_problem_service_disabled
 }
-

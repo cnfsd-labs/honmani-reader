@@ -74,9 +74,6 @@ interface PlatformActions {
     /** The problem with the reader's own Anki note type that a dialog is telling about; null: none. */
     val ankiProblem: MutableState<AnkiProblemNotice?>
 
-    /** Opens the page to install or start Anki from. */
-    fun openAnkiHelp() = Unit
-
     /** Looks [text] up on its own, over what is on screen; with [preview] it is only a peek and leaves no trace in Words. */
     fun openInDictionary(text: String, preview: Boolean = false)
 

@@ -738,4 +738,3 @@ private fun Message(text: String, bottomPadding: Dp = 16.dp) {
         modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = bottomPadding),
     )
 }
-
