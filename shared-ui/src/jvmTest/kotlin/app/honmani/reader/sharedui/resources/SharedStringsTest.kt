@@ -19,4 +19,11 @@ class SharedStringsTest {
         val strings = File("src/commonMain/composeResources/values/strings.xml").readLines()
         assertEquals(emptyList<String>(), strings.filter { "%%" in it })
     }
+
+    /** Android's escapes for quotes would be shown with their backslash. */
+    @Test
+    fun noEscapedQuotes() {
+        val strings = File("src/commonMain/composeResources/values/strings.xml").readLines()
+        assertEquals(emptyList<String>(), strings.filter { "\\\"" in it || "\\'" in it })
+    }
 }

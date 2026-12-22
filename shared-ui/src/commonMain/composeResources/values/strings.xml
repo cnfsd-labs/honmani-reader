@@ -763,7 +763,7 @@
     <string name="csv_stats_exported">Reading statistics saved to a CSV file.</string>
     <string name="refold_export">Export for Refold (CSV)</string>
     <string name="refold_detail">Reading time per day and book, as Interactive Reading (w/ Audio when audio played). Import it in Refold under Import/Export. Each export holds only new time. Honmani sends the file nowhere.</string>
-    <string name="refold_again_warning">\"Export everything again\" sends all your reading, also what Refold already has, and Refold adds it to that. Use it only for a new Refold account.</string>
+    <string name="refold_again_warning">"Export everything again" sends all your reading, also what Refold already has, and Refold adds it to that. Use it only for a new Refold account.</string>
     <string name="refold_never">Nothing exported yet.</string>
     <string name="refold_last">Last export: %1$s.</string>
     <plurals name="refold_new">
@@ -811,8 +811,8 @@
     <string name="custom_source_frequency">Frequency</string>
     <string name="custom_source_picture">Picture</string>
     <string name="anki_custom_not_chosen">No note type of your own is chosen. Pick one in Settings → Flashcards → Anki → Card type → My own.</string>
-    <string name="anki_custom_missing">The note type \"%1$s\" is not in Anki any more. Pick it again in Settings → Flashcards → Anki → Card type → My own.</string>
-    <string name="anki_custom_no_word">No field of \"%1$s\" is set to take the word. Check it in Settings → Flashcards → Anki → Card type → My own.</string>
+    <string name="anki_custom_missing">The note type "%1$s" is not in Anki any more. Pick it again in Settings → Flashcards → Anki → Card type → My own.</string>
+    <string name="anki_custom_no_word">No field of "%1$s" is set to take the word. Check it in Settings → Flashcards → Anki → Card type → My own.</string>
     <string name="anki_custom_problem_title">Your note type can't take cards</string>
     <string name="anki_open_card_settings">Open card settings</string>
     <string name="sentence_ends">Sentence ends</string>
@@ -894,7 +894,7 @@
     <string name="known_quiz_result">You seem to know about %1$s words</string>
     <string name="known_quiz_slider">Words you know</string>
     <string name="known_quiz_slider_value">%1$s words</string>
-    <string name="known_quiz_result_text">Move the slider if that looks wrong. Nothing is marked yet: you see the numbers first. Words you answered \"I don't know it\" are never marked.</string>
+    <string name="known_quiz_result_text">Move the slider if that looks wrong. Nothing is marked yet: you see the numbers first. Words you answered "I don't know it" are never marked.</string>
     <string name="known_quiz_review">Based on your answers: the %1$s most common words by %2$s, leaving out the ones you don't know, plus the ones you know beyond that.</string>
     <string name="known_quiz_continue">Continue</string>
     <string name="known_batches">Earlier steps</string>
@@ -1230,7 +1230,7 @@
     <string name="search_history_cleared">Recent searches cleared</string>
     <string name="search_history_remove">Remove %1$s from recent searches</string>
     <string name="search_failed">The search failed.</string>
-    <string name="search_nothing_found">Nothing in the dictionaries for \"%1$s\".</string>
+    <string name="search_nothing_found">Nothing in the dictionaries for "%1$s".</string>
     <string name="search_in_your_words">In your words</string>
     <string name="search_english_pending">Getting English search ready: a minute after a dictionary is installed. Searching in Japanese and romaji works already.</string>
     <string name="lookup_learn">+ Learn</string>
@@ -1391,7 +1391,7 @@
     <string name="review_settings_swipe_before_reveal_details">Swipe left for Forgot or right for Got it on the front of a card without revealing it first.</string>
     <string name="review_settings_days">%1$d days</string>
     <string name="words_search_clear">Clear search</string>
-    <string name="words_search_empty">No saved words match \"%1$s\".</string>
+    <string name="words_search_empty">No saved words match "%1$s".</string>
     <string name="words_pick_book_open">Words from one book…</string>
     <string name="words_pick_book">Words from which book?</string>
     <string name="words_all_books">All books</string>
