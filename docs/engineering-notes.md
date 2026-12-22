@@ -99,6 +99,8 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
   (`readerVisible` in `SharedHonmaniApp`) for every other screen; messages must appear after leaving the book.
   Hidden, its `SwingPanel` must have size 0: Compose holds it in an opaque panel that otherwise covers the whole window in grey.
   A book opens only after its page has the window's size (`onRegisterAwaitShown`): ttu loses the place if the size changes while it loads.
+- **Desktop keyboard focus** is shared by two windows: closing the lookup gives it back to the page (`NativeWin32Bridge.focus`), or its keys are dead
+  until a click. Dropped files reach only Compose's own drop target (`FileDropTarget`), never one set on the AWT window.
 - **Desktop Escape:** `PlatformBackHandler` registers in `BackHandlers`, last one first, like Android's back. Escape on the page arrives
   as `BridgeMessage.Escape`, elsewhere as a key of the window; both call `BackHandlers.back()`.
 - **Smoke test:** `WindowsSmokeTest` drives the packaged app from outside: data folder through `LOCALAPPDATA`, the page through WebView2's

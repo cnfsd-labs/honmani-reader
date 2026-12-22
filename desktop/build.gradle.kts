@@ -47,6 +47,8 @@ compose.desktop {
 
             windows {
                 menu = true
+                // Without a name the start menu puts Honmani into a folder called "Unknown".
+                menuGroup = "Honmani"
                 shortcut = true
                 upgradeUuid = "7e4c9a12-3b68-4f52-9d01-8b2a5c3f6e40"
                 iconFile.set(project.file("src/main/resources/honmani.ico"))

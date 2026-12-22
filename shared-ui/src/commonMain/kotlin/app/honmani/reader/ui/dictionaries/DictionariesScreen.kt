@@ -62,6 +62,7 @@ import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.platform.PlatformBackHandler
 import app.honmani.reader.sharedui.platform.rememberFilePicker
 import app.honmani.reader.sharedui.platform.textOf
+import app.honmani.reader.sharedui.platform.LocalPlatformActions
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_cancel
 import app.honmani.reader.sharedui.resources.action_check_updates
@@ -113,6 +114,7 @@ import app.honmani.reader.sharedui.resources.import_failed_incomplete_release
 import app.honmani.reader.sharedui.resources.import_failed_invalid
 import app.honmani.reader.sharedui.resources.import_failed_no_terms
 import app.honmani.reader.sharedui.resources.import_keep_open
+import app.honmani.reader.sharedui.resources.import_keep_open_desktop
 import app.honmani.reader.sharedui.resources.import_preparing
 import app.honmani.reader.sharedui.resources.import_queued
 import app.honmani.reader.sharedui.resources.import_running
@@ -232,7 +234,7 @@ private fun DictionariesContent(
                     // import's foreground service; the import then waits until the app is back.
                     item(key = "import-hint") {
                         Text(
-                            stringResource(Res.string.import_keep_open),
+                            stringResource(if (LocalPlatformActions.current.isDesktop) Res.string.import_keep_open_desktop else Res.string.import_keep_open),
                             modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,

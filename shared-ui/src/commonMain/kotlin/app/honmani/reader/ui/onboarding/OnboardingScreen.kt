@@ -87,6 +87,7 @@ import app.honmani.reader.data.dictionary.FailureReason
 import app.honmani.reader.data.dictionary.ImportStatus
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.platform.PlatformBackHandler
+import app.honmani.reader.sharedui.platform.LocalPlatformActions
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.download_failed_no_space
 import app.honmani.reader.sharedui.resources.download_failed_offline
@@ -104,6 +105,7 @@ import app.honmani.reader.sharedui.resources.onboarding_dictionaries_title
 import app.honmani.reader.sharedui.resources.onboarding_download
 import app.honmani.reader.sharedui.resources.onboarding_downloading
 import app.honmani.reader.sharedui.resources.onboarding_downloading_hint
+import app.honmani.reader.sharedui.resources.onboarding_downloading_hint_desktop
 import app.honmani.reader.sharedui.resources.onboarding_english
 import app.honmani.reader.sharedui.resources.onboarding_failed_skip
 import app.honmani.reader.sharedui.resources.onboarding_get_dictionaries
@@ -568,7 +570,7 @@ private fun PackStatus(pack: StarterPackState, onRetry: () -> Unit) {
                 modifier = live,
             )
             Text(
-                stringResource(Res.string.onboarding_downloading_hint),
+                stringResource(if (LocalPlatformActions.current.isDesktop) Res.string.onboarding_downloading_hint_desktop else Res.string.onboarding_downloading_hint),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

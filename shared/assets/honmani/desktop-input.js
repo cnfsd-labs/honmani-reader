@@ -6,7 +6,7 @@
  * - Escape: posts `{ type: "reader.escape" }` when no dialog/modal is open and nothing handled it.
  * - Ctrl+F / Meta+F: prevents the browser's find bar and posts `{ type: "reader.search" }`.
  * - Paginated mode: Space turns forward (`ArrowDown`), Shift+Space backward (`ArrowUp`), and the
- *   mouse wheel turns one page per cooldown window (~180 ms). PageDown, PageUp and the arrow keys
+ *   mouse wheel turns one page per cooldown window (~180 ms), kept from ttu. PageDown, PageUp and the arrow keys
  *   are left to ttu, which turns the page for them itself: handling them here too turned two
  *   pages, also for Android's volume buttons, which arrive as PageDown and PageUp.
  * - Continuous mode: wheel and arrows stay natural (`vertical-snap.js` handles horizontal snap
@@ -21,6 +21,8 @@
   const BOOK_ROOT_SELECTOR = '.book-content';
   const EDITABLE_SELECTOR = 'input, textarea, select, [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"]';
   const MODAL_SELECTOR = '[role="dialog"], dialog[open]';
+  /** ttu's picture gallery, which leafs through its pictures with the wheel by itself. */
+  const GALLERY_SELECTOR = '.z-\\[60\\]';
   const WHEEL_THRESHOLD = 4;
   const WHEEL_COOLDOWN_MS = 180;
 
@@ -83,6 +85,9 @@
     'wheel',
     (event) => {
       if (!isBookPage() || !isPaginated()) return;
+      if (event.target instanceof Element && event.target.closest(GALLERY_SELECTOR)) return;
+      // ttu turns a page on every wheel event of its own, whatever its size or modifier keys: a second page for each notch.
+      event.stopPropagation();
       if (event.ctrlKey || event.metaKey || event.altKey) return;
       if (isEditable(event.target) || document.querySelector(MODAL_SELECTOR)) return;
       if (Math.abs(event.deltaY) < WHEEL_THRESHOLD && Math.abs(event.deltaX) < WHEEL_THRESHOLD) return;

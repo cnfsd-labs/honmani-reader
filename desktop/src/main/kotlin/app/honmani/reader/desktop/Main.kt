@@ -1,5 +1,8 @@
 package app.honmani.reader.desktop
 
+import androidx.compose.foundation.draganddrop.dragAndDropTarget
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -8,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.Painter
@@ -17,7 +21,6 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
-import app.honmani.reader.platform.HonmaniLog
 import app.honmani.reader.sharedui.app.SharedHonmaniApp
 import app.honmani.reader.sharedui.manga.MangaSeriesScreen
 import app.honmani.reader.sharedui.manga.MangaViewerScreen
@@ -25,17 +28,11 @@ import app.honmani.reader.sharedui.platform.BackHandlers
 import app.honmani.reader.sharedui.platform.decodeImageBitmap
 import java.awt.Dimension
 import java.awt.Frame
-import java.awt.datatransfer.DataFlavor
-import java.awt.dnd.DnDConstants
-import java.awt.dnd.DropTarget
-import java.awt.dnd.DropTargetAdapter
-import java.awt.dnd.DropTargetDropEvent
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.util.Locale
 import java.util.concurrent.atomic.AtomicReference
 import javax.imageio.ImageIO
 import javax.swing.UIManager
@@ -46,8 +43,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /** Longest wait for the last writes when the window is closed. */
 private const val EXIT_TIMEOUT_MS = 5_000L
-
-private val SUPPORTED_DROP_EXTENSIONS = setOf("epub", "txt", "pdf", "cbz")
 
 @OptIn(kotlinx.coroutines.FlowPreview::class)
 fun main() {
@@ -119,81 +114,52 @@ fun main() {
                     DesktopWindowState.MIN_WIDTH,
                     DesktopWindowState.MIN_HEIGHT,
                 )
-                val previousDropTarget = window.dropTarget
-                window.dropTarget = DropTarget(
-                    window,
-                    DnDConstants.ACTION_COPY,
-                    object : DropTargetAdapter() {
-                        override fun drop(event: DropTargetDropEvent) {
-                            try {
-                                if (!event.isDataFlavorSupported(DataFlavor.javaFileListFlavor)) {
-                                    event.rejectDrop()
-                                    return
-                                }
-                                event.acceptDrop(DnDConstants.ACTION_COPY)
-                                @Suppress("UNCHECKED_CAST")
-                                val rawList = event.transferable.getTransferData(DataFlavor.javaFileListFlavor) as? List<*>
-                                val accepted = rawList.orEmpty()
-                                    .filterIsInstance<File>()
-                                    .filter { file ->
-                                        file.isFile &&
-                                            file.extension.lowercase(Locale.ROOT) in SUPPORTED_DROP_EXTENSIONS
-                                    }
-                                if (accepted.isNotEmpty()) {
-                                    droppedFiles.tryEmit(accepted)
-                                }
-                                event.dropComplete(true)
-                            } catch (t: Throwable) {
-                                HonmaniLog.w("Honmani.dnd", "Failed processing dropped files", t)
-                                runCatching { event.dropComplete(false) }
-                            }
-                        }
-                    },
-                    true,
-                )
                 onDispose {
-                    window.dropTarget = previousDropTarget
                     windowRef.compareAndSet(window, null)
                 }
             }
 
-            SharedHonmaniApp(
-                container = container,
-                actions = actions,
-                readerSlot = { visible, modifier, onBridgeMessage, onRegisterEval, onRegisterAwaitShown, pageMessages ->
-                    DesktopReaderWebView(
-                        visible = visible,
-                        modifier = modifier,
-                        container = container,
-                        actions = actions,
-                        userDataDir = container.webView2Dir,
-                        onBridgeMessage = onBridgeMessage,
-                        onRegisterEval = onRegisterEval,
-                        onRegisterAwaitShown = onRegisterAwaitShown,
-                        pageMessages = pageMessages,
-                    )
-                },
-                mangaSeriesSlot = { seriesId, onBack, onOpenChapter ->
-                    MangaSeriesScreen(
-                        seriesId = seriesId,
-                        onBack = onBack,
-                        onOpenChapter = onOpenChapter,
-                    )
-                },
-                mangaViewerSlot = { seriesId, chapterKey, onBack, lookupSlot, onOpenChapter, atPage ->
-                    MangaViewerScreen(
-                        seriesId = seriesId,
-                        chapterKey = chapterKey,
-                        onBack = onBack,
-                        lookupSlot = lookupSlot,
-                        onOpenChapter = onOpenChapter,
-                        atPage = atPage,
-                    )
-                },
-                droppedFiles = droppedFiles,
-                messages = container.messages,
-                dictionaryRequest = actions.dictionaryRequest,
-            )
+            // Compose's own surface covers the window and takes every drop: a drop target of the window never hears of one.
+            val dropTarget = remember { FileDropTarget { droppedFiles.tryEmit(it) } }
+            Box(Modifier.fillMaxSize().dragAndDropTarget(shouldStartDragAndDrop = FileDropTarget::accepts, target = dropTarget)) {
+                SharedHonmaniApp(
+                    container = container,
+                    actions = actions,
+                    readerSlot = { visible, modifier, onBridgeMessage, onRegisterEval, onRegisterAwaitShown, pageMessages ->
+                        DesktopReaderWebView(
+                            visible = visible,
+                            modifier = modifier,
+                            container = container,
+                            actions = actions,
+                            userDataDir = container.webView2Dir,
+                            onBridgeMessage = onBridgeMessage,
+                            onRegisterEval = onRegisterEval,
+                            onRegisterAwaitShown = onRegisterAwaitShown,
+                            pageMessages = pageMessages,
+                        )
+                    },
+                    mangaSeriesSlot = { seriesId, onBack, onOpenChapter ->
+                        MangaSeriesScreen(
+                            seriesId = seriesId,
+                            onBack = onBack,
+                            onOpenChapter = onOpenChapter,
+                        )
+                    },
+                    mangaViewerSlot = { seriesId, chapterKey, onBack, lookupSlot, onOpenChapter, atPage ->
+                        MangaViewerScreen(
+                            seriesId = seriesId,
+                            chapterKey = chapterKey,
+                            onBack = onBack,
+                            lookupSlot = lookupSlot,
+                            onOpenChapter = onOpenChapter,
+                            atPage = atPage,
+                        )
+                    },
+                    droppedFiles = droppedFiles,
+                    messages = container.messages,
+                    dictionaryRequest = actions.dictionaryRequest,
+                )
+            }
         }
     }
 }

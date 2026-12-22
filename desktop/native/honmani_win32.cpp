@@ -1675,6 +1675,23 @@ Java_app_honmani_reader_desktop_NativeWin32Bridge_webviewSetVisible(
 }
 
 JNIEXPORT void JNICALL
+Java_app_honmani_reader_desktop_NativeWin32Bridge_webviewFocus(
+    JNIEnv*,
+    jclass,
+    jlong handle) {
+    try {
+        auto inst = FindWebView(handle);
+        if (!inst) return;
+        WebViewStaDispatcher::Instance().Post([inst]() {
+            if (!inst->destroyed && inst->controller && inst->visible) {
+                inst->controller->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
+            }
+        });
+    } catch (...) {
+    }
+}
+
+JNIEXPORT void JNICALL
 Java_app_honmani_reader_desktop_NativeWin32Bridge_webviewDestroy(
     JNIEnv*,
     jclass,

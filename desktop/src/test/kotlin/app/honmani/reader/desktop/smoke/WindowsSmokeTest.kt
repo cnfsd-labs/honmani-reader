@@ -5,15 +5,20 @@ import app.honmani.reader.data.library.BookImporter
 import app.honmani.reader.data.words.WordEntity
 import app.honmani.reader.desktop.DesktopContainer
 import app.honmani.reader.desktop.DesktopWindowState
+import app.honmani.reader.desktop.FileList
 import app.honmani.reader.desktop.SavedWindowBounds
 import java.awt.Rectangle
 import java.awt.Robot
 import java.awt.Toolkit
+import java.awt.dnd.DnDConstants
+import java.awt.dnd.DragSource
 import java.awt.event.InputEvent
 import java.awt.event.KeyEvent
 import java.io.File
 import java.util.concurrent.TimeUnit
 import javax.imageio.ImageIO
+import javax.swing.JWindow
+import javax.swing.SwingUtilities
 import kotlin.system.exitProcess
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -82,6 +87,20 @@ private class WindowsSmokeTest(private val exe: File, private val out: File) {
             press(KeyEvent.VK_ESCAPE)
             waitFor("the mark gone", 10) { (!page.isMarked()).takeIf { it } }
             check(page.path().startsWith("/b")) { "Escape closed the book, not only the lookup" }
+        }
+        step("turn pages by key and wheel after a lookup, without a click first") {
+            Thread.sleep(1_500)
+            val first = page.position()
+            press(KeyEvent.VK_PAGE_DOWN)
+            val second = waitFor("the next page", 5) { page.position().takeIf { it != first } }
+            press(KeyEvent.VK_PAGE_UP)
+            waitFor("the page before", 5) { page.position().takeIf { it == first } }
+            robot.mouseMove(PAGE_X, PAGE_Y)
+            for ((notch, there) in listOf(1 to second, -1 to first)) {
+                robot.mouseWheel(notch)
+                Thread.sleep(1_500)
+                check(page.position() == there) { "One notch of the wheel led to ${page.position()}, not to $there" }
+            }
         }
         step("highlight text selected with the mouse") {
             val from = waitFor("the start of a sentence", 10) { page.rectOf("名前") }
@@ -167,7 +186,42 @@ private class WindowsSmokeTest(private val exe: File, private val out: File) {
             println("position $position")
             screenshot("reopened")
         }
+        step("drop a file on the library") {
+            press(KeyEvent.VK_ESCAPE)
+            Thread.sleep(2_000)
+            dropOnWindow(File(out, "dropped.txt").apply { writeText("吾輩は猫である。名前はまだ無い。") })
+            Thread.sleep(5_000)
+            screenshot("dropped")
+        }
         close(page)
+        withData { container ->
+            val titles = container.bookDao.observeAll().first().map { it.title }
+            check(titles.size == 2) { "The dropped file was not added: $titles" }
+        }
+    }
+
+    /** Drags [file] from a small window of its own, as the Explorer would. */
+    private fun dropOnWindow(file: File) {
+        val y = Toolkit.getDefaultToolkit().screenSize.height - 90
+        val source = JWindow().apply {
+            isAlwaysOnTop = true
+            setBounds(DROP_X, y, 60, 40)
+            DragSource.getDefaultDragSource().createDefaultDragGestureRecognizer(contentPane, DnDConstants.ACTION_COPY) { gesture ->
+                gesture.startDrag(null, FileList(listOf(file)))
+            }
+        }
+        SwingUtilities.invokeAndWait { source.isVisible = true }
+        try {
+            Thread.sleep(500)
+            robot.mouseMove(DROP_X + 30, y + 20)
+            robot.mousePress(InputEvent.BUTTON1_DOWN_MASK)
+            for (i in 1..20) robot.mouseMove(DROP_X + 30, y + 20 - (y + 20 - PAGE_Y) * i / 20)
+            Thread.sleep(500)
+            robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK)
+            Thread.sleep(500)
+        } finally {
+            SwingUtilities.invokeAndWait { source.dispose() }
+        }
     }
 
     // --- the app
@@ -324,6 +378,11 @@ private class WindowsSmokeTest(private val exe: File, private val out: File) {
         /** On the first book's cover in a window of 1000 x 700 at the screen's corner. */
         const val BOOK_X = 140
         const val BOOK_Y = 180
+
+        /** In the middle of the window: on the book's page, or below the covers of the library. */
+        const val PAGE_X = 450
+        const val PAGE_Y = 420
+        const val DROP_X = 450
 
         /** The first highlight colour in the lookup panel. */
         const val COLOUR_X = 729

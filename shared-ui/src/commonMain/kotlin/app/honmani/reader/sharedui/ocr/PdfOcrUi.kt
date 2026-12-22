@@ -22,8 +22,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -68,7 +66,6 @@ import app.honmani.reader.sharedui.resources.ocr_pdf_stage_recognizing_eta
 import app.honmani.reader.sharedui.resources.ocr_pdf_start
 import app.honmani.reader.ui.theme.MotionLinearProgress
 import java.util.Locale
-import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -316,22 +313,19 @@ fun PdfOcrProgressCard(
 fun OcrModelsCard(
     ocrModelStore: OcrModelStore,
     mangaOcrModelStore: MangaOcrModelStore,
+    ocrDownload: ModelDownload,
+    mangaOcrDownload: ModelDownload,
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
     val ndlInstalled by ocrModelStore.isInstalled.collectAsState()
     val mangaInstalled by mangaOcrModelStore.isInstalled.collectAsState()
 
-    var ndlDownloading by remember { mutableStateOf(false) }
-    var ndlFraction by remember { mutableFloatStateOf(0f) }
-    var ndlError by remember { mutableStateOf<String?>(null) }
+    val ndlDownload by ocrDownload.state.collectAsState()
+    val mangaDownload by mangaOcrDownload.state.collectAsState()
 
-    var mangaDownloading by remember { mutableStateOf(false) }
-    var mangaFraction by remember { mutableFloatStateOf(0f) }
-    var mangaError by remember { mutableStateOf<String?>(null) }
-
-    val ndlBytes = remember(ndlInstalled, ndlDownloading) { ocrModelStore.installedBytes() }
-    val mangaBytes = remember(mangaInstalled, mangaDownloading) { mangaOcrModelStore.installedBytes() }
+    val ndlBytes = remember(ndlInstalled, ndlDownload.running) { ocrModelStore.installedBytes() }
+    val mangaBytes = remember(mangaInstalled, mangaDownload.running) { mangaOcrModelStore.installedBytes() }
 
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -354,31 +348,13 @@ fun OcrModelsCard(
                 installed = ndlInstalled,
                 installedBytes = ndlBytes,
                 catalogSizeMb = bytesToMbInt(OcrModelCatalog.totalSizeBytes),
-                downloading = ndlDownloading,
-                fraction = ndlFraction,
-                error = ndlError,
-                onDownload = {
-                    if (ndlDownloading) return@OcrBundleRow
-                    ndlError = null
-                    ndlDownloading = true
-                    ndlFraction = 0f
-                    scope.launch {
-                        try {
-                            ocrModelStore.downloadAll { p ->
-                                ndlFraction = p.fraction
-                            }
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            ndlError = e.message ?: "Download failed"
-                        } finally {
-                            ndlDownloading = false
-                        }
-                    }
-                },
+                downloading = ndlDownload.running,
+                fraction = ndlDownload.fraction,
+                error = ndlDownload.error,
+                onDownload = ocrDownload::start,
                 onDelete = {
-                    if (ndlDownloading) return@OcrBundleRow
-                    ndlError = null
+                    if (ndlDownload.running) return@OcrBundleRow
+                    ocrDownload.clearError()
                     scope.launch {
                         withContext(Dispatchers.IO) { ocrModelStore.deleteAll() }
                     }
@@ -393,35 +369,13 @@ fun OcrModelsCard(
                 installed = mangaInstalled,
                 installedBytes = mangaBytes,
                 catalogSizeMb = bytesToMbInt(MangaOcrModelCatalog.TOTAL_SIZE_BYTES),
-                downloading = mangaDownloading,
-                fraction = mangaFraction,
-                error = mangaError,
-                onDownload = {
-                    if (mangaDownloading) return@OcrBundleRow
-                    mangaError = null
-                    mangaDownloading = true
-                    mangaFraction = 0f
-                    scope.launch {
-                        try {
-                            mangaOcrModelStore.downloadAll { p ->
-                                mangaFraction = if (p.totalBytes > 0L) {
-                                    (p.totalBytesDone.toFloat() / p.totalBytes.toFloat()).coerceIn(0f, 1f)
-                                } else {
-                                    0f
-                                }
-                            }
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            mangaError = e.message ?: "Download failed"
-                        } finally {
-                            mangaDownloading = false
-                        }
-                    }
-                },
+                downloading = mangaDownload.running,
+                fraction = mangaDownload.fraction,
+                error = mangaDownload.error,
+                onDownload = mangaOcrDownload::start,
                 onDelete = {
-                    if (mangaDownloading) return@OcrBundleRow
-                    mangaError = null
+                    if (mangaDownload.running) return@OcrBundleRow
+                    mangaOcrDownload.clearError()
                     scope.launch {
                         withContext(Dispatchers.IO) { mangaOcrModelStore.deleteAll() }
                     }

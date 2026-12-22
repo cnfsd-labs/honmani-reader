@@ -932,6 +932,61 @@ test.describe('rotation keeps the reading position', () => {
   }
 });
 
+test('one notch of the wheel turns one page, with the desktop shortcuts loaded', async ({ page }) => {
+  await setUp(page, { ...userFont, writingMode: 'vertical-rl', viewMode: 'paginated' });
+  await page.addInitScript({ path: path.join(ASSETS, 'desktop-input.js') });
+  const paragraphs = Array.from({ length: 60 }, (_, i) => `第${i + 1}段落。吾輩は猫である。名前はまだ無い。どこで生れたかとんと見当がつかぬ。`);
+  await importAndOpen(page, { ...nekoEpub, name: 'long.epub', buffer: buildEpub({ title: '長い本', paragraphs }) }, '長い本');
+  const shown = async () => Number.parseInt((await page.getByText(/^\s*\d+ \/ \d+/).first().textContent()) ?? '', 10);
+  await page.waitForTimeout(500);
+  const start = await shown();
+  await page.keyboard.press('PageDown');
+  await page.waitForTimeout(400);
+  const next = await shown();
+  expect(next).toBeGreaterThan(start);
+  await page.keyboard.press('PageUp');
+  await page.waitForTimeout(400);
+
+  await page.mouse.move(400, 300);
+  for (const [notch, there] of [[120, next], [-120, start]]) {
+    await page.mouse.wheel(0, notch);
+    await page.waitForTimeout(500);
+    expect(await shown()).toBe(there);
+  }
+});
+
+test('a looked-up word stays on screen beside the lookup panel, and closing it goes back', async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 600 });
+  await setUp(page, { ...userFont, writingMode: 'vertical-rl', viewMode: 'paginated' });
+  const paragraphs = Array.from({ length: 60 }, (_, i) => `第${i + 1}段落。吾輩は猫である。名前はまだ無い。どこで生れたかとんと見当がつかぬ。`);
+  await importAndOpen(page, { ...nekoEpub, name: 'long.epub', buffer: buildEpub({ title: '長い本', paragraphs }) }, '長い本');
+  await page.keyboard.press('ArrowDown');
+  await page.waitForTimeout(800);
+  /** The paragraphs' numbers (第n) on screen, first to last. */
+  const onScreen = () => page.evaluate(() => Array.from(document.querySelectorAll('.book-content p')).filter((p) => {
+    const range = document.createRange();
+    range.setStart(p.firstChild, 0);
+    range.setEnd(p.firstChild, 1);
+    const r = range.getBoundingClientRect();
+    return r.width > 0 && r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight;
+  }).map((p) => Number.parseInt(p.textContent.slice(1), 10)));
+  const before = await onScreen();
+  const word = before.at(-1);
+  expect(before.length).toBeGreaterThan(3);
+
+  await tapChar(page, `第${word}段`);
+  await expect.poll(() => page.evaluate(() => window.__messages.filter((m) => m.type === 'lookup').length)).toBe(1);
+  await page.setViewportSize({ width: 600, height: 600 });
+  await page.waitForTimeout(1_200);
+  expect(await onScreen()).toContain(word);
+  expect(await onScreen()).not.toContain(before[0]);
+
+  await page.evaluate(() => window.honmani.onmessage({ data: '{"type":"clear"}' }));
+  await page.setViewportSize({ width: 1000, height: 600 });
+  await page.waitForTimeout(1_200);
+  expect(await onScreen()).toEqual(before);
+});
+
 // keep-position.js, viewport-log.js and book-end.js look at the text once the scroll settles. They
 // must not walk from the start of the book (or, in page mode, of the chapter), and must still
 // find the same character as the walk from the start (the reference below is the earlier

@@ -1101,6 +1101,7 @@
     <string name="import_queued">Waiting to import a dictionary…</string>
     <string name="import_running">Importing %1$s…</string>
     <string name="import_keep_open">Keep Honmani open until this is done: some phones pause apps in the background, and the import then waits until you come back.</string>
+    <string name="import_keep_open_desktop">Keep Honmani open until this is done.</string>
     <string name="import_failed_invalid">Not a Yomitan dictionary: %1$s</string>
     <string name="import_failed_already_installed">“%1$s” is already installed.</string>
     <string name="import_failed_incomplete_release">The publisher's latest release of %1$s is incomplete. Try again later.</string>
@@ -1750,6 +1751,7 @@
     <string name="onboarding_download">Download</string>
     <string name="onboarding_downloading">Getting dictionary %1$d of %2$d</string>
     <string name="onboarding_downloading_hint">You can start reading meanwhile: tapping a word looks it up once this is done. Keep Honmani open until then, as some phones pause apps in the background.</string>
+    <string name="onboarding_downloading_hint_desktop">You can start reading meanwhile: clicking a word looks it up once this is done. Keep Honmani open until then.</string>
     <string name="onboarding_ready">Dictionaries ready</string>
     <string name="download_failed_offline">There is no internet connection. Connect to Wi-Fi or mobile data and try again.</string>
     <string name="download_failed_server">The download server did not answer properly. Try again in a while.</string>

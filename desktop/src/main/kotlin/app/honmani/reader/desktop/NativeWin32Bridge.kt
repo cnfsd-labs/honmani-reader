@@ -79,6 +79,9 @@ internal object NativeWin32Bridge {
     external fun webviewSetVisible(handle: Long, visible: Boolean)
 
     @JvmStatic
+    external fun webviewFocus(handle: Long)
+
+    @JvmStatic
     external fun webviewDestroy(handle: Long)
 
     @JvmStatic
@@ -200,6 +203,12 @@ internal object NativeWin32Bridge {
     fun setVisible(handle: Long, visible: Boolean) {
         if (!isAvailable || handle <= 0L) return
         webviewSetVisible(handle, visible)
+    }
+
+    /** Gives the page the keyboard, if it is on screen. */
+    fun focus(handle: Long) {
+        if (!isAvailable || handle <= 0L) return
+        webviewFocus(handle)
     }
 
     fun destroyWebView(handle: Long) {

@@ -643,6 +643,8 @@ private fun OcrModelsSettingsScreen(onBack: () -> Unit) {
             OcrModelsCard(
                 ocrModelStore = container.ocrModelStore,
                 mangaOcrModelStore = container.mangaOcrModelStore,
+                ocrDownload = container.ocrModelDownload,
+                mangaOcrDownload = container.mangaOcrModelDownload,
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),

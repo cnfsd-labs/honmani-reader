@@ -540,6 +540,7 @@
     } else if (message.type === 'clear') {
       lastHoverHit = null;
       clearHighlight();
+      document.dispatchEvent(new CustomEvent('honmani:lookup.end'));
     }
   }
 
@@ -549,6 +550,10 @@
     // Replies arrive on the same object; set the handler before the first message.
     if (app.onmessage !== onAppMessage) app.onmessage = onAppMessage;
     app.postMessage(JSON.stringify(message));
+    // For keep-position.js: the word stays on screen when the lookup panel makes the page narrower.
+    if (message.type === 'lookup') {
+      document.dispatchEvent(new CustomEvent('honmani:lookup', { detail: window.honmaniTapPoint(message.tap) }));
+    }
   }
 
   /**

@@ -139,6 +139,7 @@ import app.honmani.reader.platform.HonmaniLog
 import app.honmani.reader.platform.KeyValueStore
 import app.honmani.reader.platform.inWriteTransaction
 import app.honmani.reader.readaloud.LibraryAudiobooks
+import app.honmani.reader.sharedui.ocr.ModelDownload
 import app.honmani.reader.ui.library.PickedFile
 import app.honmani.reader.ui.reader.TtuLibrary
 import app.honmani.reader.ui.reader.TtuLibraryException
@@ -1058,12 +1059,20 @@ abstract class HonmaniContainer {
     val ocrModelStore: OcrModelStore by lazy {
         OcrModelStore(baseDir = noBackupDir, downloader = dictionaryDownloader)
     }
+    val ocrModelDownload: ModelDownload by lazy {
+        ModelDownload(applicationScope) { onFraction -> ocrModelStore.downloadAll { onFraction(it.fraction) } }
+    }
 
     val pdfOcrPipeline: PdfOcrPipeline by lazy { PdfOcrPipeline(ocrModelStore) }
 
     // Track 3: Manga reader, dedicated Manga OCR, Mihon folders, .tachibk sync
     val mangaOcrModelStore: MangaOcrModelStore by lazy {
         MangaOcrModelStore(noBackupDir = noBackupDir, downloader = dictionaryDownloader)
+    }
+    val mangaOcrModelDownload: ModelDownload by lazy {
+        ModelDownload(applicationScope) { onFraction ->
+            mangaOcrModelStore.downloadAll { if (it.totalBytes > 0L) onFraction(it.totalBytesDone.toFloat() / it.totalBytes) }
+        }
     }
 
     val mangaOcrCache: MangaOcrCache by lazy { MangaOcrCache(noBackupDir) }

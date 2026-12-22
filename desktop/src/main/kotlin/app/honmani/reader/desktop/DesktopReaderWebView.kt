@@ -29,6 +29,7 @@ import app.honmani.reader.platform.HonmaniLog
 import app.honmani.reader.sharedui.platform.HonmaniContainer
 import app.honmani.reader.sharedui.platform.PlatformActions
 import app.honmani.reader.ui.reader.BridgeMessage
+import app.honmani.reader.ui.reader.CLEAR_HIGHLIGHT_MESSAGE
 import app.honmani.reader.ui.reader.Navigation
 import app.honmani.reader.ui.reader.READER_ORIGIN
 import app.honmani.reader.ui.reader.ReaderBack
@@ -140,7 +141,11 @@ fun DesktopReaderWebView(
     }
 
     LaunchedEffect(pageMessages) {
-        pageMessages.collect { NativeWin32Bridge.postMessage(handleRef.get(), it) }
+        pageMessages.collect {
+            NativeWin32Bridge.postMessage(handleRef.get(), it)
+            // The lookup closed: its panel had the keyboard, and the page turns by keys again.
+            if (it == CLEAR_HIGHLIGHT_MESSAGE && currentVisible) NativeWin32Bridge.focus(handleRef.get())
+        }
     }
 
     if (!nativeAvailable || webViewError != null) {

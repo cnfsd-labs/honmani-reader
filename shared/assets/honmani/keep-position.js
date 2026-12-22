@@ -13,6 +13,10 @@
  * the page is, not the place the reader was at before: a resize brings the passage back instead,
  * and these page turns count as our own scrolling, so they never look like the reader's. When the
  * following ends, the start of the last passage becomes the place to keep.
+ *
+ * While a word is looked up, that word is the place to keep: the desktop's lookup panel makes the
+ * page narrower, and the word would move to the next page. Closing the lookup goes back to where
+ * the page was, unless the reader has moved on meanwhile.
  */
 (() => {
   'use strict';
@@ -33,6 +37,9 @@
 
   /** The first character on screen when the user last moved on: { node, offset }. */
   let anchor = null;
+  /** The word being looked up (the anchor meanwhile), and the anchor to go back to after it. */
+  let lookedUp = null;
+  let beforeLookup = null;
   let resizing = false;
   let restoring = false;
   let rememberTimer = 0;
@@ -242,6 +249,22 @@
       const current = firstCharOnScreen();
       if (current) anchor = current;
     }
+  });
+  document.addEventListener('honmani:lookup', (event) => {
+    const follow = window.honmaniFollow;
+    if (!event.detail || (follow && follow.following())) return;
+    // Another word in the same panel: the way back stays the same.
+    if (!lookedUp || anchor !== lookedUp) beforeLookup = anchor && charOnScreen(anchor) ? anchor : firstCharOnScreen();
+    lookedUp = event.detail;
+    anchor = lookedUp;
+  });
+  document.addEventListener('honmani:lookup.end', () => {
+    if (lookedUp && anchor === lookedUp && beforeLookup && beforeLookup.node.isConnected) {
+      anchor = beforeLookup;
+      if (resizing) scheduleQuickRestore();
+    }
+    lookedUp = null;
+    beforeLookup = null;
   });
   document.addEventListener(PAGE_CHANGE, () => {
     // ttu dispatches page.change right after its synchronous resize scroll: bring the anchor back
