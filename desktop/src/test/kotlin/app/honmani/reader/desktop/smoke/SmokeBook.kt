@@ -1,9 +1,12 @@
 package app.honmani.reader.desktop.smoke
 
+import java.awt.Color
+import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import javax.imageio.ImageIO
 
 /** A small book of many pages and a dictionary with its one noun, both made here. */
 internal object SmokeBook {
@@ -20,14 +23,27 @@ internal object SmokeBook {
             <dc:title>ためしの本</dc:title><dc:language>ja</dc:language>
             <meta property="dcterms:modified">2026-01-01T00:00:00Z</meta></metadata>
             <manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
-            <item id="ch1" href="ch1.xhtml" media-type="application/xhtml+xml"/></manifest>
+            <item id="ch1" href="ch1.xhtml" media-type="application/xhtml+xml"/>
+            <item id="picture" href="picture.png" media-type="image/png"/></manifest>
             <spine page-progression-direction="rtl"><itemref idref="ch1"/></spine></package>""",
         "nav.xhtml" to "$XHTML xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title>目次</title></head>" +
             "<body><nav epub:type=\"toc\"><ol><li><a href=\"ch1.xhtml\">一</a></li></ol></nav></body></html>",
         "ch1.xhtml" to "$XHTML xml:lang=\"ja\"><head><title>一</title></head><body>" +
+            "<p>ここに犬がいる。</p><p><img src=\"picture.png\" alt=\"\"/></p>" +
             (1..200).joinToString("\n") { "<p>ここに猫がいる。名前はまだ無い。どこで生れたかとんと見当がつかぬ。これは第${it}段である。</p>" } +
             "</body></html>",
+        "picture.png" to picture(),
     )
+
+    private fun picture(): ByteArray {
+        val image = BufferedImage(120, 120, BufferedImage.TYPE_INT_RGB)
+        image.createGraphics().apply {
+            color = Color(0x2E, 0x7D, 0x32)
+            fillRect(0, 0, 120, 120)
+            dispose()
+        }
+        return ByteArrayOutputStream().also { ImageIO.write(image, "png", it) }.toByteArray()
+    }
 
     /** In Yomitan's format 3. */
     fun dictionary(): ByteArray = zip(
@@ -35,11 +51,11 @@ internal object SmokeBook {
         "term_bank_1.json" to """[["猫","ねこ","n","",0,["cat"],1,""]]""",
     )
 
-    private fun zip(vararg files: Pair<String, String>): ByteArray {
+    private fun zip(vararg files: Pair<String, Any>): ByteArray {
         val out = ByteArrayOutputStream()
         ZipOutputStream(out).use { zip ->
-            for ((name, text) in files) {
-                val bytes = text.toByteArray()
+            for ((name, content) in files) {
+                val bytes = content as? ByteArray ?: content.toString().toByteArray()
                 val entry = ZipEntry(name)
                 if (name == "mimetype") {
                     entry.method = ZipEntry.STORED

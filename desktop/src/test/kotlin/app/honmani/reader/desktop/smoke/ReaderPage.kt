@@ -97,6 +97,38 @@ internal class ReaderPage private constructor(url: String) : WebSocket.Listener 
         }
     }
 
+    /** Selects the text between two points as with the mouse. */
+    fun drag(from: Pair<Double, Double>, to: Pair<Double, Double>) {
+        fun mouse(type: String, x: Double, y: Double, held: Boolean) = call(
+            "Input.dispatchMouseEvent",
+            buildJsonObject {
+                put("type", type)
+                put("x", x)
+                put("y", y)
+                put("button", if (held) "left" else "none")
+                put("buttons", if (held && type != "mouseReleased") 1 else 0)
+                if (type != "mouseMoved") put("clickCount", 1)
+            },
+        )
+        mouse("mouseMoved", from.first, from.second, held = false)
+        mouse("mousePressed", from.first, from.second, held = true)
+        for (i in 1..8) {
+            mouse("mouseMoved", from.first + (to.first - from.first) * i / 8, from.second + (to.second - from.second) * i / 8, held = true)
+            Thread.sleep(40)
+        }
+        mouse("mouseReleased", to.first, to.second, held = true)
+    }
+
+    /** The middle of the book's picture, in page pixels; null while it is not on screen. */
+    fun picture(): Pair<Double, Double>? {
+        val point = evaluate(
+            "(() => { const i = document.querySelector('.book-content img, .book-content image'); if (!i) return null;" +
+                " const r = i.getBoundingClientRect(); const x = r.x + r.width / 2, y = r.y + r.height / 2;" +
+                " return r.width && x > 0 && y > 0 && x < innerWidth && y < innerHeight ? [x, y] : null; })()",
+        ) as? kotlinx.serialization.json.JsonArray ?: return null
+        return point[0].jsonPrimitive.double to point[1].jsonPrimitive.double
+    }
+
     fun close() {
         socket.abort()
     }

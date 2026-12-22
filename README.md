@@ -18,11 +18,10 @@ conjugated: 食べさせられなかった leads straight to 食べる.
   vertical snap), `.mokuro` overlay support, optional on-demand live Manga OCR (comic-text-detector +
   quantized Manga-OCR ONNX) and region re-OCR, Mihon in-place watched folders (no duplicate copies), single `.cbz` files,
   ahead-only `.tachibk` progress sync, and Anki panel screenshot cards
-- Windows desktop app: books (in WebView2, offline, same Content-Security-Policy), manga, PDF OCR, dictionaries,
-  lookup by click or Shift + hover as in Yomitan, words, review, progress, AI explanations, Anki through AnkiConnect
-  (`127.0.0.1:8765`), words and sentences spoken by the Windows voice, and the sync folder. Not on Windows yet: read aloud,
-  audiobooks, bookmarks, making highlights, book servers, the Aozora catalogue, KOReader sync, radical search,
-  known-word import and restoring a backup file
+- Windows desktop app: books (in WebView2, offline, same Content-Security-Policy) with lookup by click or Shift + hover as in
+  Yomitan, highlights and enlarged pictures; the same library, book servers, Aozora catalogue, words, review, dictionaries,
+  progress, settings, backup and sync screens as on Android; manga, PDF OCR and AI explanations; Anki through AnkiConnect
+  (`127.0.0.1:8765`), words and sentences spoken by the Windows voice. Not on Windows yet: read aloud, audiobooks, bookmarks
 - Optional AI sentence explanation (BYOK via Google Gemini API): off by default, sends only the selected
   sentence, the word, up to 3 sentences on either side and your own question (or a single cropped manga bubble JPEG for Vision
   re-read) on explicit tap with your own encrypted API key
@@ -162,10 +161,10 @@ complete bundled reader, and no Play-restricted permissions.
   books, which are named by content hash (review cards, logs and read days ride on their word, matched
   by spelling and reading); a restore merges and keeps what books not in the library had until the same
   file is added again.
-- **Sync folder.** Settings → Backup → Sync folder: each phone writes its own
+- **Sync folder.** Settings → Backup → Sync folder: each device writes its own
   `honmani-sync-<id>.zip` (backup format plus edit times and deletion markers, no passwords) to a folder
-  you pick when the app goes to the background, and merges the other phones' files on its next start
-  (`SyncFolder`, `SyncMerge`). On Windows: Settings → Books & Sync.
+  you pick when the app goes to the background, and merges the other devices' files on its next start
+  (`SyncFolder`, `SyncMerge`).
 
 ## Licence
 

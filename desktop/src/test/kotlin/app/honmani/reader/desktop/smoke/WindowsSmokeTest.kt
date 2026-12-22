@@ -83,6 +83,24 @@ private class WindowsSmokeTest(private val exe: File, private val out: File) {
             waitFor("the mark gone", 10) { (!page.isMarked()).takeIf { it } }
             check(page.path().startsWith("/b")) { "Escape closed the book, not only the lookup" }
         }
+        step("select text with the mouse") {
+            val from = waitFor("the start of a sentence", 10) { page.rectOf("名前") }
+            page.drag(from, waitFor("its end", 10) { page.rectOf("無い") })
+            waitFor("the text marked in the page", 20) { page.isMarked().takeIf { it } }
+            Thread.sleep(700)
+            screenshot("selection")
+            press(KeyEvent.VK_ESCAPE)
+            waitFor("the mark gone", 10) { (!page.isMarked()).takeIf { it } }
+        }
+        step("enlarge a picture") {
+            page.click(waitFor("the picture", 10) { page.picture() })
+            Thread.sleep(1_500)
+            screenshot("picture")
+            press(KeyEvent.VK_ESCAPE)
+            Thread.sleep(700)
+            screenshot("picture-closed")
+            check(page.path().startsWith("/b")) { "Escape closed the book, not only the picture" }
+        }
         step("turn pages") {
             val before = page.position()
             repeat(3) {
@@ -106,6 +124,22 @@ private class WindowsSmokeTest(private val exe: File, private val out: File) {
 
     private fun secondStart() {
         val page = start("2")
+        step("show the reader's settings") {
+            click(RAIL_X, SETTINGS_Y)
+            Thread.sleep(1_000)
+            screenshot("settings")
+            click(BOOK_X, READING_Y)
+            Thread.sleep(1_000)
+            click(BOOK_X, READER_SETTINGS_Y)
+            Thread.sleep(3_000)
+            screenshot("reader-settings")
+            repeat(3) {
+                press(KeyEvent.VK_ESCAPE)
+                Thread.sleep(500)
+            }
+            click(RAIL_X, LIBRARY_Y)
+            Thread.sleep(1_000)
+        }
         openBook(page)
         step("continue where the book was closed") {
             val position = waitFor("a later page than the first", 30) { page.position().takeIf { it > 0 } }
@@ -266,8 +300,14 @@ private class WindowsSmokeTest(private val exe: File, private val out: File) {
         /** The window's X. */
         const val CLOSE_X = 968
 
-        /** The middle of the first book's cover in a window of 1000 x 700 at the screen's corner. */
-        const val BOOK_X = 180
-        const val BOOK_Y = 260
+        /** On the first book's cover in a window of 1000 x 700 at the screen's corner. */
+        const val BOOK_X = 140
+        const val BOOK_Y = 180
+
+        const val RAIL_X = 40
+        const val LIBRARY_Y = 265
+        const val SETTINGS_Y = 445
+        const val READING_Y = 135
+        const val READER_SETTINGS_Y = 125
     }
 }
