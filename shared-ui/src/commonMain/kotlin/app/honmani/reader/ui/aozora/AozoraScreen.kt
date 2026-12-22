@@ -108,6 +108,7 @@ import app.honmani.reader.ui.HonmaniTopAppBar
 import app.honmani.reader.ui.ProgressBar
 import app.honmani.reader.ui.PullDownSheet
 import app.honmani.reader.ui.difficultyBand
+import app.honmani.reader.ui.text.rememberTypedText
 import app.honmani.reader.ui.theme.MotionSpinner
 import app.honmani.reader.ui.theme.ja
 import org.jetbrains.compose.resources.StringResource
@@ -238,9 +239,10 @@ private fun Browser(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
+        val typed = rememberTypedText(state.query)
         OutlinedTextField(
-            value = state.query,
-            onValueChange = onQuery,
+            value = typed.field,
+            onValueChange = { value -> typed.type(value)?.let(onQuery) },
             singleLine = true,
             label = { Text(stringResource(Res.string.aozora_search)) },
             trailingIcon = {

@@ -105,6 +105,7 @@ import app.honmani.reader.sharedui.resources.sort_easiest
 import app.honmani.reader.sharedui.resources.sort_hardest
 import app.honmani.reader.sharedui.resources.sort_recent
 import app.honmani.reader.sharedui.resources.sort_title
+import app.honmani.reader.ui.text.rememberTypedText
 import app.honmani.reader.ui.theme.ja
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
@@ -232,9 +233,10 @@ internal fun LibraryToolbar(
             val keyboard = LocalSoftwareKeyboardController.current
             val focusManager = LocalFocusManager.current
             LaunchedEffect(Unit) { focus.requestFocus() }
+            val typed = rememberTypedText(uiState.query)
             OutlinedTextField(
-                value = uiState.query,
-                onValueChange = onSearch,
+                value = typed.field,
+                onValueChange = { value -> typed.type(value)?.let(onSearch) },
                 textStyle = LocalTextStyle.current.ja(),
                 singleLine = true,
                 placeholder = { Text(stringResource(Res.string.library_search_hint)) },

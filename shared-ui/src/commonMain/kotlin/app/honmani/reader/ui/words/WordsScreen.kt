@@ -168,6 +168,7 @@ import app.honmani.reader.ui.reader.ReaderViewModel
 import app.honmani.reader.ui.review.ReadNext
 import app.honmani.reader.ui.review.ReviewScopeChoice
 import app.honmani.reader.ui.search.SearchViewModel
+import app.honmani.reader.ui.text.rememberTypedText
 import app.honmani.reader.ui.theme.CollectHaptics
 import app.honmani.reader.ui.theme.CollectSounds
 import app.honmani.reader.ui.theme.LocalMotionEnabled
@@ -677,9 +678,10 @@ private fun WordsContent(
                         focus.requestFocus()
                     }
                 }
+                val typed = rememberTypedText(uiState.query)
                 OutlinedTextField(
-                    value = uiState.query,
-                    onValueChange = onQuery,
+                    value = typed.field,
+                    onValueChange = { value -> typed.type(value)?.let(onQuery) },
                     singleLine = true,
                     placeholder = { Text(stringResource(Res.string.words_search_hint), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     trailingIcon = {

@@ -29,10 +29,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -69,6 +67,7 @@ import app.honmani.reader.sharedui.resources.search_in_your_words
 import app.honmani.reader.sharedui.resources.search_nothing_found
 import app.honmani.reader.sharedui.resources.words_search_clear
 import app.honmani.reader.ui.onboarding.noDictionariesText
+import app.honmani.reader.ui.text.rememberTypedText
 import app.honmani.reader.ui.theme.ja
 import org.jetbrains.compose.resources.stringResource
 
@@ -84,26 +83,10 @@ fun SearchField(
     onSearch: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // The field keeps its own selection (a plain String has none); [query] may arrive a few keys
-    // late, so a value that echoes what was typed is no change from outside (history, clear).
-    var field by remember { mutableStateOf(TextFieldValue(query, TextRange(query.length))) }
-    val sent = remember { ArrayDeque<String>() }
-    LaunchedEffect(query) {
-        val echo = sent.indexOf(query)
-        if (echo >= 0) {
-            repeat(echo + 1) { sent.removeFirst() }
-        } else if (query != field.text) {
-            sent.clear()
-            field = TextFieldValue(query, TextRange(query.length))
-        }
-    }
+    val typed = rememberTypedText(query)
+    val field = typed.field
     fun change(value: TextFieldValue) {
-        val textChanged = value.text != field.text
-        field = value
-        if (textChanged) {
-            sent.addLast(value.text)
-            onQuery(value.text)
-        }
+        typed.type(value)?.let(onQuery)
     }
     var picking by rememberSaveable { mutableStateOf(false) }
     // A thin pill: the page puts it at the bottom, within the thumb's reach.
