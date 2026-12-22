@@ -45,7 +45,7 @@
     <string name="sort_title">Title</string>
     <string name="settings_previous_sentence">Show previous sentence</string>
     <string name="settings_daily_goal">Daily reading goal</string>
-    <string name="settings_daily_goal_details">Today\'s reading time against a goal, and your streak, in Progress.</string>
+    <string name="settings_daily_goal_details">Today's reading time against a goal, and your streak, in Progress.</string>
     <string name="settings_daily_goal_minutes">%1$d min</string>
     <string name="settings_daily_goal_other">Other…</string>
     <string name="settings_daily_goal_custom_title">Daily goal in minutes</string>
@@ -120,10 +120,10 @@
     <string name="settings_sounds">Sounds</string>
     <string name="settings_sounds_details">Soft sounds for bookmarks, saved words, reviews, and milestones, at media volume.</string>
     <string name="settings_cover_difficulty">Difficulty on covers</string>
-    <string name="settings_cover_difficulty_details">Each book\'s difficulty (1–100) in a corner of its cover</string>
+    <string name="settings_cover_difficulty_details">Each book's difficulty (1–100) in a corner of its cover</string>
     <string name="settings_reader">Reader settings</string>
     <string name="settings_reader_details">Font, size, colours, vertical or horizontal text, page turning</string>
-    <string name="settings_diagnostics_details">Prepares the reader\'s log and the last crash for you to share, for reporting a problem</string>
+    <string name="settings_diagnostics_details">Prepares the reader's log and the last crash for you to share, for reporting a problem</string>
     <string name="settings_version">Version %1$s</string>
     <string name="settings_about_details">Version %1$s · licences and source code</string>
     <string name="about_title">About Honmani</string>
@@ -164,7 +164,7 @@
     <string name="about_sample_book">Sample books</string>
     <string name="about_sample_book_details">Texts from Aozora Bunko (aozora.gr.jp), typed and proofread by its volunteers, who are named at the end of each book · public domain (Niimi Nankichi, Miyazawa Kenji, Akutagawa Ryūnosuke, Natsume Sōseki) · covers made for Honmani in Shippori Mincho (SIL Open Font License)</string>
     <string name="settings_sample_books">Sample books</string>
-    <string name="settings_sample_books_details">Nine classics included with the app, from children\'s stories to novels</string>
+    <string name="settings_sample_books_details">Nine classics included with the app, from children's stories to novels</string>
     <string name="sample_books_hint">Easiest first. A tap adds the book to your library and opens it.</string>
 
     <string name="library_empty_title">No books yet</string>
@@ -186,8 +186,8 @@
     <string name="reset_progress_message">The book opens at the beginning again. Your saved words stay.</string>
     <string name="library_book_added">Added “%1$s”</string>
     <plurals name="library_books_added">
-        <item quantity="one">Added %d book</item>
-        <item quantity="other">Added %d books</item>
+        <item quantity="one">Added %1$d book</item>
+        <item quantity="other">Added %1$d books</item>
     </plurals>
     <string name="library_show_added">Show</string>
     <string name="library_copy_saved">A copy of “%1$s” is saved.</string>
@@ -199,14 +199,14 @@
     <string name="remove_book_message">The book and your reading position are deleted from Honmani. The file you added it from stays on your phone. Your reading time, words and statistics stay.</string>
     <string name="remove_book_statistics">Also delete this book’s reading statistics</string>
     <plurals name="remove_books_title">
-        <item quantity="one">Remove %d book?</item>
-        <item quantity="other">Remove %d books?</item>
+        <item quantity="one">Remove %1$d book?</item>
+        <item quantity="other">Remove %1$d books?</item>
     </plurals>
     <string name="remove_books_message">The books and your reading positions are deleted from Honmani. The files you added them from stay on your phone. Your reading time, words and statistics stay.</string>
     <string name="remove_books_statistics">Also delete these books’ reading statistics</string>
     <plurals name="books_removed">
-        <item quantity="one">Removed %d book</item>
-        <item quantity="other">Removed %d books</item>
+        <item quantity="one">Removed %1$d book</item>
+        <item quantity="other">Removed %1$d books</item>
     </plurals>
 
     <string name="add_book_files">Files on this phone</string>
@@ -261,7 +261,7 @@
     <string name="catalog_password">Password</string>
     <string name="catalog_password_optional">Password (optional)</string>
     <string name="catalog_password_kept">Unchanged</string>
-    <string name="catalog_insecure_warning">Not encrypted (http): anyone on the same Wi-Fi can read your password when it is sent, also when Honmani connects by itself (automatic import, progress sync). On another Wi-Fi this address can be someone else\'s device. Honmani sends the password only when the server asks for it, and never on a hotspot with a login page, but a device that asks on purpose gets it. Away from home, use https or a VPN.</string>
+    <string name="catalog_insecure_warning">Not encrypted (http): anyone on the same Wi-Fi can read your password when it is sent, also when Honmani connects by itself (automatic import, progress sync). On another Wi-Fi this address can be someone else's device. Honmani sends the password only when the server asks for it, and never on a hotspot with a login page, but a device that asks on purpose gets it. Away from home, use https or a VPN.</string>
     <string name="catalog_delete">Remove this server</string>
     <string name="catalog_delete_title">Remove this book server?</string>
     <string name="catalog_delete_message">Books you downloaded from it stay in your library.</string>
@@ -282,9 +282,9 @@
     <string name="catalog_error_not_a_catalogue">No book catalogue at this address. For Calibre-Web, enter the address you open in the browser.</string>
     <string name="catalog_error_server">The server had a problem. Try again in a moment.</string>
     <string name="catalog_error_network">The server could not be reached. Check the address and your connection.</string>
-    <string name="catalog_error_http_only">This server doesn\'t use https. Type the address with http:// in front, for example http://192.168.1.5:8083.</string>
+    <string name="catalog_error_http_only">This server doesn't use https. Type the address with http:// in front, for example http://192.168.1.5:8083.</string>
     <string name="catalog_password_needed">Password needed: tap to type it</string>
-    <string name="catalog_error_certificate">The server\'s certificate is not trusted. If it uses your own certificate authority, install it in Android\'s security settings.</string>
+    <string name="catalog_error_certificate">The server's certificate is not trusted. If it uses your own certificate authority, install it in Android's security settings.</string>
     <string name="catalog_error_hotspot">This Wi-Fi is a hotspot with a login page, and this address is not encrypted (http), so Honmani does not send your password here. Use https, a VPN or another network.</string>
     <string name="catalog_error_too_large">The server sent more than Honmani can handle.</string>
     <string name="catalog_download_failed_network">Download failed. Tap to try again.</string>
@@ -302,25 +302,25 @@
     <string name="add_book_folder_details">Adds every EPUB and text file in it and its subfolders, once</string>
     <string name="library_export">Export library</string>
     <string name="library_export_details">Saves a copy of every book in a folder you choose</string>
-    <string name="library_export_backup_details">For keeping your books outside Honmani: copies every book file into a folder you choose. Backups don\'t include books.</string>
+    <string name="library_export_backup_details">For keeping your books outside Honmani: copies every book file into a folder you choose. Backups don't include books.</string>
     <string name="library_folder_searching">Looking for books…</string>
     <string name="library_folder_importing">Importing %1$d of %2$d: %3$s</string>
     <string name="library_exporting_start">Getting ready to export…</string>
     <string name="library_exporting">Exporting %1$d of %2$d: %3$s</string>
     <plurals name="library_folder_imported">
-        <item quantity="one">Imported %d book</item>
-        <item quantity="other">Imported %d books</item>
+        <item quantity="one">Imported %1$d book</item>
+        <item quantity="other">Imported %1$d books</item>
     </plurals>
     <plurals name="library_exported">
-        <item quantity="one">Exported %d book</item>
-        <item quantity="other">Exported %d books</item>
+        <item quantity="one">Exported %1$d book</item>
+        <item quantity="other">Exported %1$d books</item>
     </plurals>
     <plurals name="library_watched_added">
-        <item quantity="one">%d new book from the watched folder</item>
-        <item quantity="other">%d new books from the watched folder</item>
+        <item quantity="one">%1$d new book from the watched folder</item>
+        <item quantity="other">%1$d new books from the watched folder</item>
     </plurals>
-    <string name="library_folder_duplicates">%d already in the library</string>
-    <string name="library_folder_failed">%d failed</string>
+    <string name="library_folder_duplicates">%1$d already in the library</string>
+    <string name="library_folder_failed">%1$d failed</string>
     <string name="library_folder_nothing_new">Nothing was added.</string>
     <string name="library_batch_stopped">Stopped.</string>
     <string name="library_folder_incomplete">The folder is large or deep: some books may not have been looked at. Run the import again to continue.</string>
@@ -329,8 +329,8 @@
     <string name="library_folder_unusable">That folder could not be used. Try another one.</string>
     <string name="library_auto_importing">Importing from %1$s: %2$s</string>
     <plurals name="library_auto_imported">
-        <item quantity="one">%d new book added so far</item>
-        <item quantity="other">%d new books added so far</item>
+        <item quantity="one">%1$d new book added so far</item>
+        <item quantity="other">%1$d new books added so far</item>
     </plurals>
     <string name="catalog_auto_import">Download Japanese books automatically</string>
     <string name="catalog_auto_import_details">New books here are added when the app starts; removed ones stay away.</string>
@@ -428,7 +428,7 @@
     <string name="library_filter_finished">Finished</string>
     <string name="library_folder_all">All · %1$d</string>
     <string name="library_folder_chip">%1$s · %2$d</string>
-    <string name="library_folder_empty">No books in this folder yet. Open a book\'s details and choose Folder.</string>
+    <string name="library_folder_empty">No books in this folder yet. Open a book's details and choose Folder.</string>
     <string name="library_folders">Folders</string>
     <string name="folder_rename">Rename folder</string>
     <string name="folder_delete">Delete folder</string>
@@ -446,8 +446,8 @@
     <string name="library_hidden_shelf">Hidden · %1$d</string>
     <string name="action_close_hidden">Back to the library</string>
     <plurals name="library_hidden_books">
-        <item quantity="one">%d hidden book · Show</item>
-        <item quantity="other">%d hidden books · Show</item>
+        <item quantity="one">%1$d hidden book · Show</item>
+        <item quantity="other">%1$d hidden books · Show</item>
     </plurals>
     <string name="library_continue_reading">Continue reading</string>
     <string name="library_continue_listening">Continue listening</string>
@@ -455,8 +455,8 @@
     <string name="audiobook_available_play">Play</string>
     <string name="action_hide_book">Hide</string>
     <plurals name="library_selected">
-        <item quantity="one">%d selected</item>
-        <item quantity="other">%d selected</item>
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
     </plurals>
     <string name="action_clear_selection">Clear selection</string>
     <string name="library_select_all">Select all shown books</string>
@@ -619,8 +619,8 @@
     <string name="reader_menu_read_aloud">Read aloud</string>
     <string name="reader_menu_pronunciations">Pronunciations</string>
     <plurals name="reader_menu_pronunciations_count">
-        <item quantity="one">%d replacement for Read aloud</item>
-        <item quantity="other">%d replacements for Read aloud</item>
+        <item quantity="one">%1$d replacement for Read aloud</item>
+        <item quantity="other">%1$d replacements for Read aloud</item>
     </plurals>
     <string name="pronunciation_title">Pronunciations</string>
     <string name="pronunciation_explain">Read aloud speaks the kana instead of the text, in this book only.</string>
@@ -639,7 +639,7 @@
     <string name="read_aloud_speed_label">%1$s×</string>
     <string name="read_aloud_follow">Follow</string>
     <string name="read_aloud_ended">End of the book</string>
-    <string name="read_aloud_problem">Can\'t read aloud: %1$s</string>
+    <string name="read_aloud_problem">Can't read aloud: %1$s</string>
     <string name="read_aloud_voice_settings">Voice settings</string>
     <string name="reader_menu_audiobook">Audiobook</string>
     <string name="audiobook_menu_paired">Play, change or remove</string>
@@ -656,14 +656,14 @@
     <string name="audiobook_remove_text">Honmani forgets the audio and subtitles chosen for this book and the place reached in them. Your audio file itself stays on the phone.</string>
     <string name="audiobook_removed">Audiobook removed from this book</string>
     <string name="audiobook_export">Export audiobook</string>
-    <string name="audiobook_export_saved">Saved %1$s\'s audiobook to the folder</string>
+    <string name="audiobook_export_saved">Saved %1$s's audiobook to the folder</string>
     <string name="audiobook_export_saved_no_subtitles">Saved the audio of %1$s, but its subtitle file is no longer on this phone.</string>
     <string name="audiobook_export_nothing">There is no finished audiobook to export for this book.</string>
     <string name="audiobook_export_missing">The audio file could not be read. It may have been moved or deleted; choose it again with Change files.</string>
     <string name="audiobook_export_folder">That folder could not be used. Try another one.</string>
     <string name="audiobook_export_space">The audiobook could not be saved: there is not enough free space there.</string>
     <string name="audiobook_export_failed">The audiobook could not be saved. Try another folder.</string>
-    <string name="audiobook_subtitles_unreadable">Couldn\'t read the subtitle file.</string>
+    <string name="audiobook_subtitles_unreadable">Couldn't read the subtitle file.</string>
     <string name="audiobook_previous">Previous subtitle</string>
     <string name="audiobook_next">Next subtitle</string>
     <string name="audiobook_close">Stop the audiobook</string>
@@ -671,9 +671,9 @@
     <string name="audiobook_ended">End of the audiobook</string>
     <string name="audiobook_problem">Audiobook: %1$s</string>
     <string name="audiobook_problem_audio_gone">the audio file is gone, or Honmani may no longer read it</string>
-    <string name="audiobook_problem_unsupported">this phone can\'t play the audio file</string>
+    <string name="audiobook_problem_unsupported">this phone can't play the audio file</string>
     <string name="audiobook_problem_no_cues">there are no subtitles in the subtitle file</string>
-    <string name="audiobook_problem_book">this book can\'t follow an audiobook</string>
+    <string name="audiobook_problem_book">this book can't follow an audiobook</string>
     <string name="audiobook_doubtful">Only %1$d of %2$d subtitles were found in this book. Are the files for this book?</string>
     <string name="audiobook_delay_title">Sync delay</string>
     <string name="audiobook_delay_value">Sync delay %1$s</string>
@@ -683,7 +683,7 @@
     <string name="audiobook_delay_zero">0s</string>
     <string name="book_search_hint">Search in this book</string>
     <string name="book_search_none">No passages match.</string>
-    <string name="book_search_unavailable">This book can\'t be searched.</string>
+    <string name="book_search_unavailable">This book can't be searched.</string>
     <string name="book_search_more">Showing the first %1$d matches. Type more to narrow it down.</string>
     <string name="book_search_position">%1$d%</string>
     <plurals name="book_search_count">
@@ -729,8 +729,8 @@
     <string name="session_title">Words from this session</string>
     <string name="session_summary">%1$s since %2$s</string>
     <plurals name="session_words">
-        <item quantity="one">%d word</item>
-        <item quantity="other">%d words</item>
+        <item quantity="one">%1$d word</item>
+        <item quantity="other">%1$d words</item>
     </plurals>
     <string name="session_empty">No words looked up yet. Tap a word while reading and it shows up here. A new session starts after a pause of half an hour.</string>
     <string name="session_open">Words from this session</string>
@@ -743,8 +743,8 @@
         <item quantity="other">%1$s lookups</item>
     </plurals>
     <plurals name="session_left_book">
-        <item quantity="one">%d word this session</item>
-        <item quantity="other">%d words this session</item>
+        <item quantity="one">%1$d word this session</item>
+        <item quantity="other">%1$d words this session</item>
     </plurals>
     <string name="session_left_book_action">Review</string>
     <string name="words_export">Export</string>
@@ -753,8 +753,8 @@
     <string name="csv_words_file_name">Honmani words.csv</string>
     <string name="csv_stats_file_name">Honmani reading.csv</string>
     <plurals name="csv_words_exported">
-        <item quantity="one">%d word saved to a CSV file.</item>
-        <item quantity="other">%d words saved to a CSV file.</item>
+        <item quantity="one">%1$d word saved to a CSV file.</item>
+        <item quantity="other">%1$d words saved to a CSV file.</item>
     </plurals>
     <string name="csv_stats_failed">The statistics could not be saved. Check that there is free space, or pick another place.</string>
     <string name="csv_stats_exported">Reading statistics saved to a CSV file.</string>
@@ -765,8 +765,8 @@
     <string name="refold_never">Nothing exported yet.</string>
     <string name="refold_last">Last export: %1$s.</string>
     <plurals name="refold_new">
-        <item quantity="one">Export new reading (%d row)</item>
-        <item quantity="other">Export new reading (%d rows)</item>
+        <item quantity="one">Export new reading (%1$d row)</item>
+        <item quantity="other">Export new reading (%1$d rows)</item>
     </plurals>
     <string name="refold_all">Export everything again</string>
     <string name="refold_failed">The Refold file could not be prepared. Check that there is free space on this phone, then try again.</string>
@@ -774,13 +774,13 @@
     <string name="export_package">Anki package</string>
     <string name="export_package_detail">Cards with audio, for Anki on a computer (.apkg)</string>
     <string name="export_text">Text file</string>
-    <string name="export_text_detail">Words, readings and meanings for Anki. Import the Anki package once first so Anki knows the Honmani note type, or match the columns in Anki\'s import screen</string>
+    <string name="export_text_detail">Words, readings and meanings for Anki. Import the Anki package once first so Anki knows the Honmani note type, or match the columns in Anki's import screen</string>
     <string name="anki_deck">Deck</string>
     <string name="anki_deck_details">New cards go to this AnkiDroid deck.</string>
-    <string name="anki_deck_honmani">%1$s (Honmani\'s own)</string>
+    <string name="anki_deck_honmani">%1$s (Honmani's own)</string>
     <string name="card_style">Card type</string>
     <string name="card_style_summary">What goes on the front and back of new cards.</string>
-    <string name="card_style_details">Honmani: the word, then the sentence with the word marked, with furigana, pitch and meanings on the back. Sentence: the whole sentence on the front; the word, its reading and meaning on the back. My own: cards go into a note type you made in Anki (Lapis, JPMN and others); Honmani only fills its fields and never changes the note type. The Anki package and the text file always use Honmani\'s own note type.</string>
+    <string name="card_style_details">Honmani: the word, then the sentence with the word marked, with furigana, pitch and meanings on the back. Sentence: the whole sentence on the front; the word, its reading and meaning on the back. My own: cards go into a note type you made in Anki (Lapis, JPMN and others); Honmani only fills its fields and never changes the note type. The Anki package and the text file always use Honmani's own note type.</string>
     <string name="card_style_honmani">Honmani</string>
     <string name="card_style_sentence">Sentence</string>
     <string name="card_style_custom">My own</string>
@@ -793,7 +793,7 @@
     <string name="custom_note_type_looks_like">Looks like %1$s</string>
     <string name="custom_note_type_fields">What goes into each field</string>
     <string name="custom_field_row">%1$s: %2$s</string>
-    <string name="custom_note_type_needs_word">Choose a field for the word, or the cards can\'t be saved.</string>
+    <string name="custom_note_type_needs_word">Choose a field for the word, or the cards can't be saved.</string>
     <string name="custom_source_empty">Leave empty</string>
     <string name="custom_source_word">Word</string>
     <string name="custom_source_reading">Reading (kana)</string>
@@ -811,7 +811,7 @@
     <string name="anki_custom_not_chosen">No note type of your own is chosen. Pick one in Settings → Flashcards → Anki → Card type → My own.</string>
     <string name="anki_custom_missing">The note type \"%1$s\" is not in AnkiDroid any more. Pick it again in Settings → Flashcards → Anki → Card type → My own.</string>
     <string name="anki_custom_no_word">No field of \"%1$s\" is set to take the word. Check it in Settings → Flashcards → Anki → Card type → My own.</string>
-    <string name="anki_custom_problem_title">Your note type can\'t take cards</string>
+    <string name="anki_custom_problem_title">Your note type can't take cards</string>
     <string name="anki_open_card_settings">Open card settings</string>
     <string name="sentence_ends">Sentence ends</string>
     <string name="sentence_ends_details">Characters that end a sentence; a line break always does.</string>
@@ -820,10 +820,10 @@
     <string name="anki_already">%1$s is already in Anki</string>
     <string name="anki_not_installed">Adding cards needs AnkiDroid. Install it from Google Play, open it once, then try again.</string>
     <string name="anki_no_permission">Honmani needs permission to add cards to AnkiDroid.</string>
-    <string name="anki_no_permission_settings">Honmani needs permission to add cards to AnkiDroid. Allow it under Permissions in Honmani\'s app settings.</string>
+    <string name="anki_no_permission_settings">Honmani needs permission to add cards to AnkiDroid. Allow it under Permissions in Honmani's app settings.</string>
     <string name="anki_permission_granted_tap_again">Allowed. Tap again to continue.</string>
-    <string name="anki_list_failed">AnkiDroid didn\'t answer. Open it once, then try again.</string>
-    <string name="anki_refused">AnkiDroid didn\'t take the card. Open AnkiDroid once (so it has a collection), then try again.</string>
+    <string name="anki_list_failed">AnkiDroid didn't answer. Open it once, then try again.</string>
+    <string name="anki_refused">AnkiDroid didn't take the card. Open AnkiDroid once (so it has a collection), then try again.</string>
     <string name="action_check_against_anki">Check against Anki</string>
     <string name="anki_check_nothing">The Anki marks match AnkiDroid.</string>
     <plurals name="anki_check_cleared">
@@ -887,13 +887,13 @@
     <string name="known_quiz_details">Answer about 45 words to estimate how many you know.</string>
     <string name="known_quiz_title">Word %1$d of %2$d</string>
     <string name="known_quiz_know">I know it</string>
-    <string name="known_quiz_dont">I don\'t know it</string>
+    <string name="known_quiz_dont">I don't know it</string>
     <string name="known_quiz_back">Undo last answer</string>
     <string name="known_quiz_result">You seem to know about %1$s words</string>
     <string name="known_quiz_slider">Words you know</string>
     <string name="known_quiz_slider_value">%1$s words</string>
-    <string name="known_quiz_result_text">Move the slider if that looks wrong. Nothing is marked yet: you see the numbers first. Words you answered \"I don\'t know it\" are never marked.</string>
-    <string name="known_quiz_review">Based on your answers: the %1$s most common words by %2$s, leaving out the ones you don\'t know, plus the ones you know beyond that.</string>
+    <string name="known_quiz_result_text">Move the slider if that looks wrong. Nothing is marked yet: you see the numbers first. Words you answered \"I don't know it\" are never marked.</string>
+    <string name="known_quiz_review">Based on your answers: the %1$s most common words by %2$s, leaving out the ones you don't know, plus the ones you know beyond that.</string>
     <string name="known_quiz_continue">Continue</string>
     <string name="known_batches">Earlier steps</string>
     <string name="known_undo">Undo</string>
@@ -901,10 +901,10 @@
     <string name="known_working">Looking up the words</string>
     <string name="known_pasted_name">pasted text</string>
     <string name="known_file_name">word list</string>
-    <string name="known_no_frequency">The most common words need a frequency dictionary. Honmani can download Jiten\'s word frequency list now.</string>
+    <string name="known_no_frequency">The most common words need a frequency dictionary. Honmani can download Jiten's word frequency list now.</string>
     <string name="known_frequency_download">Download (%1$d MB)</string>
     <string name="known_open_dictionaries">Open dictionaries</string>
-    <string name="known_frequency_off">The most common words need a frequency dictionary. Jiten\'s list is installed but turned off: turn it on in Settings → Dictionaries.</string>
+    <string name="known_frequency_off">The most common words need a frequency dictionary. Jiten's list is installed but turned off: turn it on in Settings → Dictionaries.</string>
     <string name="known_no_words">The most common words need a word dictionary to tell what each ranked word is. Honmani can download %1$s (English definitions) now.</string>
     <string name="known_words_off">The most common words need a word dictionary. Turn one on in Settings → Dictionaries.</string>
     <string name="known_dictionary_downloading">Downloading the dictionary. Try again once it is installed; Settings → Dictionaries shows its progress.</string>
@@ -960,10 +960,10 @@
     <string name="anki_failed_no_space">The card could not be added: there is not enough free space on this phone.</string>
     <string name="anki_added_without_audio">%1$s added to Anki, without audio: %2$s</string>
     <string name="voice_problem_no_engine">this phone has no text-to-speech voice</string>
-    <string name="voice_problem_no_japanese">the phone\'s voice has no Japanese. Install Japanese voice data in Android\'s text-to-speech settings</string>
-    <string name="voice_problem_failed">the voice couldn\'t make the audio</string>
+    <string name="voice_problem_no_japanese">the phone's voice has no Japanese. Install Japanese voice data in Android's text-to-speech settings</string>
+    <string name="voice_problem_failed">the voice couldn't make the audio</string>
     <string name="voice_problem_no_key">no Google Cloud API key is set in Settings</string>
-    <string name="voice_problem_key_rejected">Google didn\'t accept the API key. Check that it is right and that the Cloud Text-to-Speech API is enabled for it</string>
+    <string name="voice_problem_key_rejected">Google didn't accept the API key. Check that it is right and that the Cloud Text-to-Speech API is enabled for it</string>
     <string name="voice_problem_quota">the Google Cloud quota is used up for now</string>
     <string name="voice_problem_network">no connection to Google</string>
     <string name="voice_problem_billing_disabled">billing is not switched on for the Google Cloud project of your key. Link a billing account to it in the Cloud console</string>
@@ -973,7 +973,7 @@
     <string name="settings_anki_cards_details">Add words to AnkiDroid, or export them for Anki on a computer.</string>
     <string name="settings_anki">Anki</string>
     <string name="settings_anki_summary">Deck “%1$s”</string>
-    <string name="settings_anki_details">Cards get the book\'s sentence, reading, meaning and audio.</string>
+    <string name="settings_anki_details">Cards get the book's sentence, reading, meaning and audio.</string>
     <string name="settings_voice">Voice</string>
     <string name="settings_voice_details">The voice for listen buttons, flashcards, Anki cards and audiobooks.</string>
     <string name="settings_card_audio">Spoken audio</string>
@@ -1038,6 +1038,7 @@
     <string name="action_import_dictionary">Import file</string>
     <string name="action_dismiss">Dismiss</string>
     <string name="action_cancel">Cancel</string>
+    <string name="action_ok">OK</string>
     <string name="dictionary_deleting">Deleting…</string>
     <string name="dictionary_deleted">Deleted “%1$s”</string>
     <string name="delete_dictionary_title">Delete “%1$s”?</string>
@@ -1053,7 +1054,7 @@
     <string name="settings_widget_hourly">Refresh the widget every hour</string>
     <string name="settings_widget_hourly_details">The home-screen widget also updates once an hour, not only when you use Honmani. Only while a widget is placed.</string>
     <string name="widget_label">Honmani</string>
-    <string name="widget_description">Continue your book, see the cards due and today\'s reading goal.</string>
+    <string name="widget_description">Continue your book, see the cards due and today's reading goal.</string>
     <string name="widget_continue_reading">Continue reading</string>
     <string name="widget_no_book">Open a book in Honmani to continue it from here.</string>
     <string name="widget_percent_read">%1$d% read</string>
@@ -1066,7 +1067,7 @@
     <string name="widget_goal_met">Goal reached: %1$d min today</string>
     <string name="widget_goal_off">Set a goal in Progress</string>
     <string name="widget_config_title">Refresh every hour?</string>
-    <string name="widget_config_text">The widget updates whenever you use Honmani. It can also update once an hour, so the cards due and today\'s goal stay current while you don\'t. You can change this in Settings → Goal and time.</string>
+    <string name="widget_config_text">The widget updates whenever you use Honmani. It can also update once an hour, so the cards due and today's goal stay current while you don't. You can change this in Settings → Goal and time.</string>
     <string name="widget_config_hourly">Every hour</string>
     <string name="widget_config_on_use">Only when I use Honmani</string>
     <string name="audiobook_notification_title">Audiobook</string>
@@ -1094,13 +1095,13 @@
     <string name="audiobook_make_price">$%1$s per 1M characters</string>
     <string name="audiobook_make_price_unknown">price unknown</string>
     <string name="audiobook_make_price_field">Price per 1M characters (USD)</string>
-    <string name="audiobook_make_price_help">Honmani does not know this voice\'s price. Look it up on Google\'s Cloud Text-to-Speech pricing page and type it here, or choose another voice.</string>
+    <string name="audiobook_make_price_help">Honmani does not know this voice's price. Look it up on Google's Cloud Text-to-Speech pricing page and type it here, or choose another voice.</string>
     <string name="audiobook_make_estimate">About %1$s of audio, %2$s on this phone. Estimated cost: %3$s.</string>
-    <string name="audiobook_make_costs">This costs money. Google bills your key\'s account for every character sent.</string>
-    <string name="audiobook_make_free_tier">Google gives some free characters each month; Honmani can\'t see how much you have used. Check prices and usage in the Google Cloud console.</string>
+    <string name="audiobook_make_costs">This costs money. Google bills your key's account for every character sent.</string>
+    <string name="audiobook_make_free_tier">Google gives some free characters each month; Honmani can't see how much you have used. Check prices and usage in the Google Cloud console.</string>
     <string name="audiobook_make_listen_note">Listen plays one short sentence with the voice above. It is sent to Google with your key and costs a tiny fraction of a cent.</string>
     <string name="audiobook_make_listen_busy">Pause read aloud or the audiobook to listen to a sample.</string>
-    <string name="audiobook_make_sent">Your book\'s text is sent to Google.</string>
+    <string name="audiobook_make_sent">Your book's text is sent to Google.</string>
     <string name="audiobook_make_cap">Spending cap (USD)</string>
     <string name="audiobook_make_cap_help">Honmani stops before sending anything that would pass this amount.</string>
     <string name="audiobook_make_over_cap">The estimate is above the cap. Raise the cap or choose a cheaper voice.</string>
@@ -1133,7 +1134,7 @@
     <string name="import_keep_open">Keep Honmani open until this is done: some phones pause apps in the background, and the import then waits until you come back.</string>
     <string name="import_failed_invalid">Not a Yomitan dictionary: %1$s</string>
     <string name="import_failed_already_installed">“%1$s” is already installed.</string>
-    <string name="import_failed_incomplete_release">The publisher\'s latest release of %1$s is incomplete. Try again later.</string>
+    <string name="import_failed_incomplete_release">The publisher's latest release of %1$s is incomplete. Try again later.</string>
     <string name="import_failed_no_terms">“%1$s” has no terms, kanji, frequencies or pitch accents.</string>
     <string name="import_failed">The dictionary could not be imported.</string>
     <string name="download_running">Downloading %1$s…</string>
@@ -1192,7 +1193,7 @@
     <string name="inflection_potential_or_passive">passive or potential (is …-ed / can …)</string>
     <string name="inflection_causative">causative (make / let …)</string>
     <string name="inflection_causative_short">causative, colloquial (make / let …)</string>
-    <string name="inflection_volitional">volitional (let\'s … / I\'ll …)</string>
+    <string name="inflection_volitional">volitional (let's … / I'll …)</string>
     <string name="inflection_imperative">imperative (do …!)</string>
     <string name="inflection_conditional_ba">conditional ば (if …)</string>
     <string name="inflection_conditional_tara">conditional たら (if / when …)</string>
@@ -1219,7 +1220,7 @@
     <string name="inflection_adverb">adverb (…-ly)</string>
     <string name="inflection_noun">noun (…-ness)</string>
     <string name="inflection_suru_verb">する verb (to do …)</string>
-    <string name="inflection_negative_volitional">まい (won\'t … / probably not …)</string>
+    <string name="inflection_negative_volitional">まい (won't … / probably not …)</string>
     <string name="inflection_te_wa">ては / ちゃ (if … / …-ing)</string>
     <string name="inflection_classical">classical form</string>
     <string name="inflection_rough">rough speech</string>
@@ -1228,7 +1229,7 @@
     <string name="lookup_close">Close</string>
     <string name="picture_viewer_picture">Picture from the book. Pinch or double tap to zoom.</string>
     <string name="picture_viewer_close">Close picture</string>
-    <string name="lookup_dont_count">Don\'t save this lookup</string>
+    <string name="lookup_dont_count">Don't save this lookup</string>
     <string name="lookup_not_counted">Lookup of %1$s not saved</string>
     <string name="lookup_copy_word">Copy word</string>
     <string name="lookup_copy_sentence">Copy sentence</string>
@@ -1287,7 +1288,7 @@
     <string name="how_saved_title">Saved words</string>
     <string name="how_saved_body">Every word you look up while reading is saved with the sentence, the book and the date. Words you look up often, and recently, come first; a word you stop looking up slowly moves down but is never deleted by age. You can star, ignore or delete a word, and tap a word in the list to see where you met it.</string>
     <string name="how_steps_title">Learning steps</string>
-    <string name="how_steps_body">Each time you read a saved word in a book without looking it up, it moves up a step. After 9 reads without a lookup the word is known and moves to Known. A lookup takes it back two steps. Pages you flick past or skip don\'t count. The bar in an open word shows how far along it is.</string>
+    <string name="how_steps_body">Each time you read a saved word in a book without looking it up, it moves up a step. After 9 reads without a lookup the word is known and moves to Known. A lookup takes it back two steps. Pages you flick past or skip don't count. The bar in an open word shows how far along it is.</string>
     <string name="how_marks_title">Marks in the book</string>
     <string name="how_marks_body">In the reader settings, Mark words tints the words you are still learning, and optionally the ones that are new to you, right in the text. A word you know loses its mark.</string>
     <string name="how_review_title">Review and Known</string>
@@ -1353,7 +1354,7 @@
         <item quantity="other">%1$d to practise again</item>
     </plurals>
     <string name="review_done_empty">Nothing more is due right now. Words in Learning show up here as new words, except those you sent to Anki.</string>
-    <string name="review_done_limit_reached">You have done today\'s reviews.</string>
+    <string name="review_done_limit_reached">You have done today's reviews.</string>
     <!-- Session figures: a value above each label. -->
     <string name="review_done_time">time</string>
     <plurals name="review_done_now_known">
@@ -1376,7 +1377,7 @@
     <string name="review_go_to_library">Go to Library</string>
     <string name="review_bury">Bury until tomorrow</string>
     <string name="review_mark_known">Mark as learned</string>
-    <string name="review_suspend">Don\'t review</string>
+    <string name="review_suspend">Don't review</string>
     <string name="review_now">Review now</string>
     <string name="review_edit_meaning">Edit meaning</string>
     <string name="review_add_note">Add note</string>
@@ -1395,7 +1396,7 @@
     <string name="review_edit_title">Meaning of %1$s</string>
     <string name="review_edit_label">Meaning</string>
     <string name="review_buried">%1$s hidden until tomorrow</string>
-    <string name="review_suspended">%1$s won\'t be reviewed</string>
+    <string name="review_suspended">%1$s won't be reviewed</string>
     <string name="review_known">%1$s marked as learned</string>
     <string name="review_asked_again">%1$s comes back at the end</string>
     <string name="review_settings_new_per_day">New words a day</string>
@@ -1409,8 +1410,8 @@
     <string name="review_settings_speakers">Speakers on cards</string>
     <string name="review_settings_speakers_details">Buttons that say the word and read the sentence aloud.</string>
     <string name="review_settings_auto_play">Play audio by itself</string>
-    <string name="review_settings_auto_play_summary">Play a card\'s audio by itself. Needs speakers on cards.</string>
-    <string name="review_settings_auto_play_details">Needs speakers on cards. The word is always said with the phone\'s voice. A sentence plays from the book\'s paired audiobook if there is one, otherwise with the phone\'s voice; a card without a sentence plays its word. Stays quiet when the phone is on silent or vibrate. Playing when a card shows gives away the reading.</string>
+    <string name="review_settings_auto_play_summary">Play a card's audio by itself. Needs speakers on cards.</string>
+    <string name="review_settings_auto_play_details">Needs speakers on cards. The word is always said with the phone's voice. A sentence plays from the book's paired audiobook if there is one, otherwise with the phone's voice; a card without a sentence plays its word. Stays quiet when the phone is on silent or vibrate. Playing when a card shows gives away the reading.</string>
     <string name="review_settings_auto_play_off">Off</string>
     <string name="review_settings_auto_play_reveal">When the answer shows (suggested)</string>
     <string name="review_settings_auto_play_show">When the card shows</string>
@@ -1431,7 +1432,7 @@
     <string name="words_all_books">All books</string>
     <string name="words_all_books_description">Show all books</string>
     <string name="words_book_empty">No words in this list were looked up in %1$s.</string>
-    <string name="listen_failed">Can\'t say it: %1$s.</string>
+    <string name="listen_failed">Can't say it: %1$s.</string>
     <string name="lookup_nothing_found">No entry for “%1$s”.</string>
     <string name="lookup_no_dictionaries">No dictionary is installed yet. Get one in Settings → Dictionaries – it takes a minute.</string>
     <string name="lookup_dictionaries_downloading">Dictionaries are still downloading. Try again in a moment, or open Dictionaries to see how far they are.</string>
@@ -1490,7 +1491,7 @@
     </plurals>
     <string name="skill_trend_description">From %1$d to %2$d, lowest %3$d, highest %4$d</string>
     <string name="skill_fitting">Books that fit you</string>
-    <string name="skill_how">Skill is on the same scale as book difficulty and has two parts. Fluency comes from how fast you read books of known difficulty: a book of difficulty 50 read at 8,000 characters an hour counts as 50, twice as fast as 60; recent weeks count more, and reading a book again doesn\'t count (you remember it). Speed depends on your screen and settings, so compare it only with itself. Vocabulary comes from the words on the pages you have read in those books (pages flicked past or skipped don\'t count): words you looked up and haven\'t marked as learned count as unknown, all others as known. It is an estimate, a little high when you skip lookups.</string>
+    <string name="skill_how">Skill is on the same scale as book difficulty and has two parts. Fluency comes from how fast you read books of known difficulty: a book of difficulty 50 read at 8,000 characters an hour counts as 50, twice as fast as 60; recent weeks count more, and reading a book again doesn't count (you remember it). Speed depends on your screen and settings, so compare it only with itself. Vocabulary comes from the words on the pages you have read in those books (pages flicked past or skipped don't count): words you looked up and haven't marked as learned count as unknown, all others as known. It is an estimate, a little high when you skip lookups.</string>
     <string name="progress_empty">Nothing read yet. Your level and milestones grow as you read.</string>
     <string name="progress_level">Level %1$d</string>
     <string name="level_title_1">New Reader</string>
@@ -1603,8 +1604,8 @@
     <string name="finish_card_open">Open</string>
     <string name="marked_finished">Marked “%1$s” as finished</string>
     <plurals name="marked_finished_books">
-        <item quantity="one">Marked %d book as finished</item>
-        <item quantity="other">Marked %d books as finished</item>
+        <item quantity="one">Marked %1$d book as finished</item>
+        <item quantity="other">Marked %1$d books as finished</item>
     </plurals>
     <plurals name="passed_while_reading">
         <item quantity="one">%1$d due word passed while reading</item>
@@ -1677,7 +1678,7 @@
     <string name="stats_speed_value">%1$s characters/hour</string>
     <string name="stats_books_finished">Books finished</string>
     <string name="stats_lookups">Lookups</string>
-    <string name="stats_how">Time counts while a book is on screen; after 5 minutes without a page turn or tap it stops. Time with an audiobook or Read aloud playing is also counted as time with audio. Characters count for pages on screen for at least 5 seconds; pages flicked past and jumps through the table of contents don\'t.</string>
+    <string name="stats_how">Time counts while a book is on screen; after 5 minutes without a page turn or tap it stops. Time with an audiobook or Read aloud playing is also counted as time with audio. Characters count for pages on screen for at least 5 seconds; pages flicked past and jumps through the table of contents don't.</string>
     <string name="stats_no_time">0 min</string>
     <string name="stats_under_a_minute">under a minute</string>
     <string name="stats_minutes">%1$d min</string>
@@ -1689,7 +1690,7 @@
     <string name="book_select_multiple">Select multiple books</string>
     <string name="book_hidden">Hidden from the library</string>
     <string name="book_difficulty">Difficulty %1$d</string>
-    <string name="book_difficulty_detail">Counting a word\'s first few uses: %1$d% of its words are beyond the 10,000 most common, kanji in %2$d% of the words. %3$d characters per sentence; %4$s different words in %5$s.</string>
+    <string name="book_difficulty_detail">Counting a word's first few uses: %1$d% of its words are beyond the 10,000 most common, kanji in %2$d% of the words. %3$d characters per sentence; %4$s different words in %5$s.</string>
     <string name="book_difficulty_grading">Working out how hard this book is…</string>
     <string name="book_difficulty_no_dictionaries">The difficulty needs a dictionary and a frequency list, such as Jiten.</string>
     <string name="book_time_whole">About %1$s to read</string>
@@ -1711,7 +1712,7 @@
         <item quantity="one">%1$d word to review, with its sentence from the book</item>
         <item quantity="other">%1$d words to review, with their sentences from the book</item>
     </plurals>
-    <string name="unknown_words_title">Words you don\'t know yet</string>
+    <string name="unknown_words_title">Words you don't know yet</string>
     <plurals name="unknown_words_all">
         <item quantity="one">The one word of this book that is new to you. Tap it to select it.</item>
         <item quantity="other">All %1$s words of this book that are new to you, the most used first. Tap a word to select it.</item>
@@ -1794,7 +1795,7 @@
     <string name="library_dictionaries_failed">The dictionaries were not downloaded. %1$s</string>
     <string name="onboarding_retry">Try again</string>
     <string name="onboarding_book_title">Open a book</string>
-    <string name="onboarding_book_message">Try 手袋を買いに (Niimi Nankichi), a short children\'s story, or add your own: an EPUB or text file, or the books on your Calibre-Web or other OPDS server.</string>
+    <string name="onboarding_book_message">Try 手袋を買いに (Niimi Nankichi), a short children's story, or add your own: an EPUB or text file, or the books on your Calibre-Web or other OPDS server.</string>
     <string name="onboarding_sample">Read the sample book</string>
     <string name="onboarding_add_book">Add a book from this phone</string>
     <string name="onboarding_add_server">Add a book server</string>
@@ -1805,7 +1806,7 @@
     <string name="onboarding_get_dictionaries">Get dictionaries</string>
     <!-- Reader settings (Honmani's own screen) -->
     <string name="reader_settings_title">Reader settings</string>
-    <string name="reader_settings_unavailable">The reader isn\'t ready yet. Try again in a moment.</string>
+    <string name="reader_settings_unavailable">The reader isn't ready yet. Try again in a moment.</string>
     <string name="reader_settings_preview">吾輩は猫である。名前はまだ無い。どこで生れたかとんと見当がつかぬ。</string>
     <string name="reader_settings_theme">Colours</string>
     <string name="reader_settings_theme_auto">Like the app</string>
@@ -1863,8 +1864,8 @@
     <string name="reader_settings_edge_zone_wide">Wide</string>
     <string name="reader_settings_edge_forward">Both edges turn forward</string>
     <string name="reader_settings_edge_forward_details">For one hand: both edges go to the next page.</string>
-    <string name="reader_settings_book_gothic">Keep the book\'s gothic text</string>
-    <string name="reader_settings_book_gothic_details">Keep the book\'s gothic (sans-serif) text. Off: all in the font above.</string>
+    <string name="reader_settings_book_gothic">Keep the book's gothic text</string>
+    <string name="reader_settings_book_gothic_details">Keep the book's gothic (sans-serif) text. Off: all in the font above.</string>
     <string name="reader_settings_hide_known_furigana">Hide furigana over words you know</string>
     <string name="reader_settings_hide_known_furigana_details">Hides furigana on words you know.</string>
     <string name="reader_settings_tint_one_unknown">Tint sentences with one new word</string>
@@ -1883,9 +1884,9 @@
     <string name="sync_needs_password">%1$s on %2$s: this phone can no longer read the saved password. Tap to enter it again; positions not yet sent are kept.</string>
     <string name="sync_signed_in_details">Signed in as %1$s on %2$s. Your reading position in EPUBs is saved there and taken from there when you open a book. Books match when every device has the same file.</string>
     <string name="sync_message">Use a KOReader sync server and sign in with your account there.</string>
-    <string name="sync_use_koreader_server">Use KOReader\'s server</string>
+    <string name="sync_use_koreader_server">Use KOReader's server</string>
     <string name="sync_servers_title">Sync servers</string>
-    <string name="sync_servers_info">KOReader\'s own server (sync.koreader.rocks) or your own KOReader sync server: sign in with your KOReader account.\n\nCalibre-Web Automated: its address with your web login.\n\nKomga: its address with an API key as user name.</string>
+    <string name="sync_servers_info">KOReader's own server (sync.koreader.rocks) or your own KOReader sync server: sign in with your KOReader account.\n\nCalibre-Web Automated: its address with your web login.\n\nKomga: its address with an API key as user name.</string>
     <string name="sync_server">Server</string>
     <string name="sync_server_hint">https://sync.koreader.rocks</string>
     <string name="sync_username">User name</string>
@@ -1915,7 +1916,7 @@
     <string name="sync_question_go">Go to %1$d%</string>
     <string name="backup_title">Back up and restore</string>
     <string name="backup_details">Settings, progress, statistics, words and reviews in one file</string>
-    <string name="backup_message">A backup keeps your settings, book titles, reading progress, bookmarks, highlights, statistics, skill, saved words, review cards, milestones and book server addresses with user names (no passwords) in one file, saved where you choose (nothing is sent anywhere). Books are not in it: after a restore, add them again (from your book server, or the same files) and their progress comes back with them.\n\nRestoring adds to what is on this phone; it never deletes anything. Review cards in the file replace the same word\'s card here.</string>
+    <string name="backup_message">A backup keeps your settings, book titles, reading progress, bookmarks, highlights, statistics, skill, saved words, review cards, milestones and book server addresses with user names (no passwords) in one file, saved where you choose (nothing is sent anywhere). Books are not in it: after a restore, add them again (from your book server, or the same files) and their progress comes back with them.\n\nRestoring adds to what is on this phone; it never deletes anything. Review cards in the file replace the same word's card here.</string>
     <string name="backup_save">Back up…</string>
     <string name="backup_restore">Restore…</string>
     <string name="backup_working">One moment…</string>
@@ -1924,44 +1925,44 @@
     <string name="backup_restored_title">Backup restored</string>
     <string name="backup_restored">Your settings, statistics, milestones, saved words and review cards are back.</string>
     <plurals name="backup_restored_books">
-        <item quantity="one">Progress restored for %d book in the library.</item>
-        <item quantity="other">Progress restored for %d books in the library.</item>
+        <item quantity="one">Progress restored for %1$d book in the library.</item>
+        <item quantity="other">Progress restored for %1$d books in the library.</item>
     </plurals>
     <plurals name="backup_restored_words">
-        <item quantity="one">%d saved word added.</item>
-        <item quantity="other">%d saved words added.</item>
+        <item quantity="one">%1$d saved word added.</item>
+        <item quantity="other">%1$d saved words added.</item>
     </plurals>
     <plurals name="backup_restored_waiting">
-        <item quantity="one">%d book is not in the library: add it again (the same file) and its progress comes back.</item>
-        <item quantity="other">%d books are not in the library: add them again (the same files) and their progress comes back.</item>
+        <item quantity="one">%1$d book is not in the library: add it again (the same file) and its progress comes back.</item>
+        <item quantity="other">%1$d books are not in the library: add them again (the same files) and their progress comes back.</item>
     </plurals>
     <plurals name="backup_restored_catalogs">
-        <item quantity="one">%d book server added: enter its password again if it has one.</item>
-        <item quantity="other">%d book servers added: enter their passwords again if they have one.</item>
+        <item quantity="one">%1$d book server added: enter its password again if it has one.</item>
+        <item quantity="other">%1$d book servers added: enter their passwords again if they have one.</item>
     </plurals>
     <string name="backup_confirm_title">Restore this backup?</string>
     <string name="backup_confirm_intro">The file contains:</string>
     <plurals name="backup_confirm_books">
-        <item quantity="one">%d book (progress only, not the book file)</item>
-        <item quantity="other">%d books (progress only, not the book files)</item>
+        <item quantity="one">%1$d book (progress only, not the book file)</item>
+        <item quantity="other">%1$d books (progress only, not the book files)</item>
     </plurals>
     <plurals name="backup_confirm_words">
-        <item quantity="one">%d saved word</item>
-        <item quantity="other">%d saved words</item>
+        <item quantity="one">%1$d saved word</item>
+        <item quantity="other">%1$d saved words</item>
     </plurals>
     <plurals name="backup_confirm_days">
-        <item quantity="one">Reading statistics for %d day</item>
-        <item quantity="other">Reading statistics for %d days</item>
+        <item quantity="one">Reading statistics for %1$d day</item>
+        <item quantity="other">Reading statistics for %1$d days</item>
     </plurals>
     <string name="backup_confirm_reader_settings">Reader settings (text size, font, theme and so on)</string>
     <string name="backup_confirm_catalogs">Book servers:</string>
     <string name="backup_confirm_catalog">%1$s (%2$s)</string>
-    <string name="backup_confirm_with_catalogs">Also restore book servers (%d)</string>
+    <string name="backup_confirm_with_catalogs">Also restore book servers (%1$d)</string>
     <string name="backup_confirm_restore">Restore</string>
     <string name="backup_restored_not_included">Not in a backup: dictionaries and fonts (download them again), the reading progress sync login and the Google Cloud key.</string>
     <string name="auto_backup_offer_title">Restore from your previous phone?</string>
-    <string name="auto_backup_offer">Android brought back Honmani\'s backup from %1$s: your saved words, reading progress, statistics and settings. Books and dictionaries are added again separately; a book\'s progress returns when you add it.</string>
-    <string name="auto_backup_offer_device">Android brought back Honmani\'s backup from %2$s, %1$s: your saved words, reading progress, statistics and settings. Books and dictionaries are added again separately; a book\'s progress returns when you add it.</string>
+    <string name="auto_backup_offer">Android brought back Honmani's backup from %1$s: your saved words, reading progress, statistics and settings. Books and dictionaries are added again separately; a book's progress returns when you add it.</string>
+    <string name="auto_backup_offer_device">Android brought back Honmani's backup from %2$s, %1$s: your saved words, reading progress, statistics and settings. Books and dictionaries are added again separately; a book's progress returns when you add it.</string>
     <string name="auto_backup_restore">Restore</string>
     <string name="auto_backup_start_fresh">Start fresh</string>
     <string name="backup_folder_title">Back up to a folder</string>
@@ -1970,24 +1971,24 @@
     <string name="backup_folder_now">Back up now</string>
     <string name="backup_folder_now_working">Backing up…</string>
     <string name="backup_found_title">Restore the backup in this folder?</string>
-    <string name="backup_found_message">This folder already had a backup, from %1$s. It is kept as %2$s, so this phone\'s backup does not replace it. You can also restore it later from that file.</string>
-    <string name="backup_found_message_device">This folder already had a backup from %3$s, %1$s. It is kept as %2$s, so this phone\'s backup does not replace it. You can also restore it later from that file.</string>
+    <string name="backup_found_message">This folder already had a backup, from %1$s. It is kept as %2$s, so this phone's backup does not replace it. You can also restore it later from that file.</string>
+    <string name="backup_found_message_device">This folder already had a backup from %3$s, %1$s. It is kept as %2$s, so this phone's backup does not replace it. You can also restore it later from that file.</string>
     <string name="backup_folder_waiting">Folder chosen. The next automatic backup is copied there.</string>
-    <string name="backup_too_large">Your backup is bigger than the 10 MB Android\'s cloud backup allows, so Google\'s copy stays at the last smaller one.</string>
+    <string name="backup_too_large">Your backup is bigger than the 10 MB Android's cloud backup allows, so Google's copy stays at the last smaller one.</string>
     <string name="backup_too_large_folder">The copy in your folder is up to date.</string>
     <string name="backup_folder_last">Last folder backup: %1$s</string>
     <string name="backup_folder_unavailable">Folder not available, choose it again</string>
     <string name="backup_folder_switch_off">Switch off</string>
     <string name="sync_folder_title">Sync folder</string>
     <string name="sync_folder_summary">For reading on more than one phone: keeps progress, words, reading time, bookmarks and highlights in step through a shared folder (not the books; files not encrypted).</string>
-    <string name="sync_folder_details">Keeps your phones in step through a folder you choose: progress, words, reviews, reading time, bookmarks and highlights. Each phone writes one file there and reads the others\' when the app opens, so it works with a Syncthing, Nextcloud or Drive folder. The files are readable (not encrypted). Honmani itself makes no network calls.</string>
+    <string name="sync_folder_details">Keeps your phones in step through a folder you choose: progress, words, reviews, reading time, bookmarks and highlights. Each phone writes one file there and reads the others' when the app opens, so it works with a Syncthing, Nextcloud or Drive folder. The files are readable (not encrypted). Honmani itself makes no network calls.</string>
     <string name="sync_folder_folder">Folder: %1$s</string>
     <string name="sync_folder_waiting">Waiting for the first write.</string>
     <string name="sync_folder_last">Last written %1$s</string>
     <string name="sync_folder_synced">Synced with %1$s · %2$s</string>
     <string name="sync_folder_newer">%1$s has a newer Honmani: update it here</string>
-    <string name="sync_folder_unreadable">Couldn\'t read %1$s\'s sync file. It is tried again next time.</string>
-    <string name="sync_folder_unreadable_unknown">Couldn\'t read another phone\'s sync file. It is tried again next time.</string>
+    <string name="sync_folder_unreadable">Couldn't read %1$s's sync file. It is tried again next time.</string>
+    <string name="sync_folder_unreadable_unknown">Couldn't read another phone's sync file. It is tried again next time.</string>
     <string name="sync_folder_unavailable">Folder unavailable: choose it again</string>
     <string name="sync_folder_held">%1$s has dates in the future, up to %2$s. Its clock may be wrong. Merge anyway (the dates are set back to today) or skip this file?</string>
     <string name="sync_folder_held_merge">Merge</string>
@@ -2111,4 +2112,18 @@
     <string name="library_remove">Remove</string>
     <string name="library_remove_message">The book and your reading position are deleted from Honmani. The file you added it from stays where it is. Your reading time, words and statistics stay.</string>
     <string name="library_empty_message_files">Add an EPUB, a text file or a scanned PDF with the plus button. Then open it and tap any word to look it up.</string>
+    <string name="settings_ocr_page_title">OCR models</string>
+    <string name="settings_ocr_models_title">PDF OCR models</string>
+    <string name="settings_ocr_models_summary">Read the text in scanned Japanese PDFs and turn them into books. Works offline after one download.</string>
+    <string name="settings_manga_ocr_models_title">Manga OCR models</string>
+    <string name="settings_manga_ocr_models_summary">Read the text in speech bubbles so you can tap words. Works offline after one download.</string>
+    <string name="settings_manga_folders_summary">Watch Mihon or local manga folders in place without copying chapters</string>
+    <string name="settings_mihon_auto_sync_summary">Apply newer Mihon .tachibk progress automatically on folder scan</string>
+    <string name="settings_ai_explain_title">AI sentence explanations</string>
+    <string name="settings_ai_explain_summary">Optional Gemini API explanations in the lookup panel (off by default)</string>
+    <string name="search_words_ai_explain">gemini ai grammar explain sentence vision byok</string>
+    <string name="search_words_ocr_models">pdf ocr ndl ndlocr scan models epub</string>
+    <string name="search_words_manga_ocr_models">manga ocr bubbles comic detector models cache</string>
+    <string name="search_words_manga_folders">manga mihon tachiyomi cbz folder library</string>
+    <string name="search_words_mihon_auto_sync">mihon tachiyomi tachibk manga progress</string>
 </resources>

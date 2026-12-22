@@ -52,7 +52,7 @@ import app.honmani.reader.sharedui.platform.PlatformBackHandler
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_back
 import app.honmani.reader.sharedui.resources.dictionaries_title
-import app.honmani.reader.sharedui.theme.MotionLinearProgress
+import app.honmani.reader.ui.theme.MotionLinearProgress
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch

@@ -92,8 +92,8 @@ import app.honmani.reader.sharedui.resources.ai_settings_title
 import app.honmani.reader.sharedui.resources.ic_hidden
 import app.honmani.reader.sharedui.resources.ic_visible
 import app.honmani.reader.sharedui.resources.ocr_pdf_cancel
-import app.honmani.reader.sharedui.theme.MotionSpinner
-import app.honmani.reader.sharedui.theme.ja
+import app.honmani.reader.ui.theme.MotionSpinner
+import app.honmani.reader.ui.theme.ja
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch

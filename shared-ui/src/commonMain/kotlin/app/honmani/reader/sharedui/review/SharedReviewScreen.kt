@@ -56,6 +56,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.data.review.CardWithWord
+import app.honmani.reader.audio.UiSound
 import app.honmani.reader.data.review.Grade
 import app.honmani.reader.data.review.ReviewSession
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
@@ -67,8 +68,8 @@ import app.honmani.reader.sharedui.resources.ic_listen
 import app.honmani.reader.sharedui.resources.review_done_empty
 import app.honmani.reader.sharedui.resources.review_done_title
 import app.honmani.reader.sharedui.resources.review_shortcuts_hint
-import app.honmani.reader.sharedui.theme.MotionSpinner
-import app.honmani.reader.sharedui.theme.ja
+import app.honmani.reader.ui.theme.MotionSpinner
+import app.honmani.reader.ui.theme.ja
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
@@ -154,7 +155,7 @@ fun SharedReviewScreen(
         if (currentCard == null) return
         change {
             session.answer(grade)
-            actions.playUiSound(if (session.current == null) "session_done" else if (grade == Grade.AGAIN) "forgot" else "got_it")
+            container.uiSounds.play(if (session.current == null) UiSound.SESSION_DONE else if (grade == Grade.AGAIN) UiSound.FORGOT else UiSound.GOT_IT)
         }
     }
 

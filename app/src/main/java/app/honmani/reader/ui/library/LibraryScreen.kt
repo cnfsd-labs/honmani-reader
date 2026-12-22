@@ -68,6 +68,7 @@ import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource as sharedString
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -77,6 +78,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.honmani.reader.HonmaniApplication
+import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.R
 import app.honmani.reader.readaloud.AudiobookExportResult
 import app.honmani.reader.audio.UiSound
@@ -132,7 +134,7 @@ fun LibraryScreen(
     modifier: Modifier = Modifier,
     viewModel: LibraryViewModel = viewModel(factory = LibraryViewModel.Factory),
     opds: OpdsViewModel = viewModel(factory = OpdsViewModel.Factory),
-    progress: ProgressViewModel = viewModel(factory = ProgressViewModel.Factory),
+    progress: ProgressViewModel = viewModel(factory = ProgressViewModel.factory(LocalHonmaniContainer.current)),
     dictionaries: DictionariesViewModel = viewModel(factory = DictionariesViewModel.Factory),
     /** Adds a book right away, from the first-start screen; null: nothing to do. */
     addBookOnStart: AddBookStart? = null,
@@ -327,7 +329,7 @@ fun LibraryScreen(
     val levelMoment by progress.levelMoment.collectAsStateWithLifecycle()
     val levelText = levelMoment?.takeIf { !freeBooks && browsing == null && milestoneText == null }?.let {
         if (it.newTitle) {
-            stringResource(R.string.level_reached_title, it.level, stringResource(LevelTitles.titleFor(it.level)))
+            stringResource(R.string.level_reached_title, it.level, sharedString(LevelTitles.titleFor(it.level)))
         } else {
             stringResource(R.string.level_reached, it.level)
         }

@@ -127,7 +127,7 @@ private fun VoiceSettingsContent() {
 
     val sampleText = stringResource(R.string.voice_sample_text)
     fun listen() {
-        val cardVoice = settings.voice { container.phoneVoice } ?: return
+        val cardVoice = settings.voice { container.deviceVoice } ?: return
         // The sample is a sentence, so it plays at the sentence speed.
         sample.play(cardVoice, sampleText, sentenceSpeed.rate)
     }

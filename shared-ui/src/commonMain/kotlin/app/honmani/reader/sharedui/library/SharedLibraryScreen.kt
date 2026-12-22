@@ -97,7 +97,7 @@ import app.honmani.reader.sharedui.resources.library_tab_books
 import app.honmani.reader.sharedui.resources.library_tab_manga
 import app.honmani.reader.sharedui.resources.nav_library
 import app.honmani.reader.sharedui.resources.remove_book_title
-import app.honmani.reader.sharedui.theme.ja
+import app.honmani.reader.ui.theme.ja
 import app.honmani.reader.ui.reader.TtuLibraryException
 import java.io.File
 import kotlin.math.roundToInt

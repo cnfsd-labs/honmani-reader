@@ -237,7 +237,7 @@ fun WordsScreen(
     val ankiSettings = remember { (context.applicationContext as HonmaniApplication).container.ankiSettings }
     val offered by ankiSettings.knownFromAnkiOffered.collectAsStateWithLifecycle()
     // Only for readers who have AnkiDroid at all.
-    val offerKnown = !offered && remember { (context.applicationContext as HonmaniApplication).container.ankiDroid.packageName() != null }
+    val offerKnown = !offered && remember { (context.applicationContext as HonmaniApplication).container.ankiApi.packageName() != null }
     var confirmAddAll by rememberSaveable { mutableStateOf(false) }
     if (confirmAddAll) {
         AlertDialog(

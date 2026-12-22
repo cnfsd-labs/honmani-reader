@@ -77,7 +77,7 @@ import app.honmani.reader.data.manga.MangaSeriesSummary
 import app.honmani.reader.platform.HonmaniLog
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.platform.LocalPlatformActions
-import app.honmani.reader.sharedui.platform.LocalSharedEInk
+import app.honmani.reader.ui.theme.LocalEInk
 import app.honmani.reader.sharedui.platform.PlatformBackHandler
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -103,7 +103,7 @@ fun MangaSeriesScreen(
 
     val container = LocalHonmaniContainer.current
     val actions = LocalPlatformActions.current
-    val eInk = LocalSharedEInk.current
+    val eInk = LocalEInk.current
     val scope = rememberCoroutineScope()
 
     val store = container.mangaLibraryStore

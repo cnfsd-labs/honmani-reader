@@ -14,11 +14,18 @@ import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
 import java.io.File
 import java.io.FilenameFilter
+import java.io.IOException
+import java.io.OutputStream
 import java.net.URI
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.Locale
 import javax.swing.JFileChooser
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -28,7 +35,6 @@ import kotlinx.coroutines.withContext
  */
 class DesktopPlatformActions(
     private val parentFrameProvider: () -> Frame?,
-    private val uiSounds: DesktopUiSounds,
     private val scope: CoroutineScope,
 ) : PlatformActions {
     override val isDesktop: Boolean = true
@@ -119,23 +125,35 @@ class DesktopPlatformActions(
     }
 
     override suspend fun shareOrSaveFile(file: File, mimeType: String, suggestedName: String): Boolean {
-        if (!file.isFile || GraphicsEnvironment.isHeadless()) return false
+        if (!file.isFile) return false
+        return try {
+            saveFile(suggestedName.ifBlank { file.name }, mimeType) { out -> file.inputStream().use { it.copyTo(out) } }
+        } catch (e: IOException) {
+            HonmaniLog.w(TAG, "Failed saving exported file", e)
+            false
+        }
+    }
+
+    override suspend fun saveFile(suggestedName: String, mimeType: String, write: suspend (OutputStream) -> Unit): Boolean {
+        if (GraphicsEnvironment.isHeadless()) return false
         val destination = withContext(Dispatchers.Main) {
-            val dialog = FileDialog(parentFrameProvider(), "Save File", FileDialog.SAVE).apply {
-                this.file = suggestedName.ifBlank { file.name }
-            }
+            val dialog = FileDialog(parentFrameProvider(), "Save File", FileDialog.SAVE).apply { file = suggestedName }
             dialog.isVisible = true
             val dir = dialog.directory
             val name = dialog.file
             if (dir == null || name == null) null else File(dir, name)
         } ?: return false
-        return withContext(Dispatchers.IO) {
-            runCatching {
-                file.copyTo(destination, overwrite = true)
-            }.onFailure { t ->
-                HonmaniLog.w(TAG, "Failed saving exported file", t)
-            }.isSuccess
+        withContext(Dispatchers.IO) {
+            // Written beside it first: a failed export must not leave half a file or lose the old one.
+            val partial = File(destination.path + ".part")
+            try {
+                partial.outputStream().use { write(it) }
+                Files.move(partial.toPath(), destination.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            } finally {
+                partial.delete()
+            }
         }
+        return true
     }
 
     override fun isMihonInstalled(): Boolean = false
@@ -146,12 +164,13 @@ class DesktopPlatformActions(
         // Desktop screens follow OS power preferences.
     }
 
-    override fun hapticTick(confirm: Boolean) {
-        // No haptic actuator on desktop.
-    }
+    private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
 
-    override fun playUiSound(kind: String) {
-        uiSounds.play(kind)
+    /** What [showMessage] says, for the window to show. */
+    val messages: SharedFlow<String> = _messages.asSharedFlow()
+
+    override fun showMessage(text: String) {
+        _messages.tryEmit(text)
     }
 
     override fun requestNotificationPermission(onResult: (Boolean) -> Unit) {

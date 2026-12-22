@@ -50,7 +50,7 @@ import app.honmani.reader.sharedui.resources.reader_settings_unavailable
 import app.honmani.reader.sharedui.resources.reader_settings_vertical_page_snap
 import app.honmani.reader.sharedui.resources.reader_settings_vertical_page_snap_details
 import app.honmani.reader.sharedui.resources.settings_reader
-import app.honmani.reader.sharedui.theme.MotionSpinner
+import app.honmani.reader.ui.theme.MotionSpinner
 import app.honmani.reader.ui.reader.TtuLibraryException
 import java.util.Locale
 import kotlin.math.roundToInt

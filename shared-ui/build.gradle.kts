@@ -38,7 +38,7 @@ kotlin {
             implementation(libs.jb.compose.foundation)
             implementation(libs.jb.compose.ui)
             implementation(libs.jb.compose.material3)
-            implementation(libs.jb.compose.components.resources)
+            api(libs.jb.compose.components.resources)
             implementation(libs.jb.compose.material.icons.core)
             implementation(libs.jb.lifecycle.runtime.compose)
             implementation(libs.jb.lifecycle.viewmodel.compose)

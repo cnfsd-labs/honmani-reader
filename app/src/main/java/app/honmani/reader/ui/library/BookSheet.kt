@@ -87,6 +87,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.honmani.reader.HonmaniApplication
+import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.R
 import app.honmani.reader.data.library.FolderResult
 import app.honmani.reader.data.difficulty.BookDifficulty
@@ -135,8 +136,8 @@ fun BookSheet(
     onOpenDictionaries: () -> Unit = {},
     /** Closes the sheet and enters multi-select mode with this book selected. */
     onSelect: (() -> Unit)? = null,
-    viewModel: StatisticsViewModel = viewModel(factory = StatisticsViewModel.Factory),
-    progress: ProgressViewModel = viewModel(factory = ProgressViewModel.Factory),
+    viewModel: StatisticsViewModel = viewModel(factory = StatisticsViewModel.factory(LocalHonmaniContainer.current)),
+    progress: ProgressViewModel = viewModel(factory = ProgressViewModel.factory(LocalHonmaniContainer.current)),
 ) {
     val flow = remember(book.id) { viewModel.book(book.id) }
     val stats by flow.collectAsStateWithLifecycle(null)

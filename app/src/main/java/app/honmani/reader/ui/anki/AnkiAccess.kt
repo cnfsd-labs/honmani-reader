@@ -24,6 +24,7 @@ import app.honmani.reader.AppContainer
 import app.honmani.reader.HonmaniApplication
 import app.honmani.reader.R
 import app.honmani.reader.anki.AnkiCheck
+import app.honmani.reader.anki.AnkiApi
 import app.honmani.reader.anki.AnkiDroid
 import app.honmani.reader.anki.AnkiResult
 import app.honmani.reader.anki.AnkiSettings
@@ -33,7 +34,7 @@ import app.honmani.reader.data.dictionary.FailureReason
 /** Runs an action that needs AnkiDroid once it is installed and Honmani may add cards. */
 class AnkiAccess internal constructor(
     private val context: Context,
-    private val anki: AnkiDroid,
+    private val anki: AnkiApi,
     private val requestPermission: (onGranted: () -> Unit) -> Unit,
 ) {
     /**
@@ -56,7 +57,7 @@ class AnkiAccess internal constructor(
 fun rememberAnkiAccess(): AnkiAccess {
     val context = LocalContext.current
     val resources = LocalResources.current
-    val anki = remember { (context.applicationContext as HonmaniApplication).container.ankiDroid }
+    val anki = remember { (context.applicationContext as HonmaniApplication).container.ankiApi }
     val pending = remember { arrayOfNulls<() -> Unit>(1) }
     // Saved, like the launcher's result, across a recreation while the dialog is open.
     var rationaleBefore by rememberSaveable { mutableStateOf(false) }
@@ -113,9 +114,9 @@ fun rememberAnkiEnabled(): Boolean {
     val context = LocalContext.current
     val container = remember { (context.applicationContext as HonmaniApplication).container }
     val choice by container.ankiSettings.enabledChoice.collectAsStateWithLifecycle()
-    var installed by remember { mutableStateOf(container.ankiDroid.packageName() != null) }
+    var installed by remember { mutableStateOf(container.ankiApi.packageName() != null) }
     LifecycleResumeEffect(Unit) {
-        installed = container.ankiDroid.packageName() != null
+        installed = container.ankiApi.packageName() != null
         onPauseOrDispose {}
     }
     return AnkiSettings.isEnabled(choice, installed)

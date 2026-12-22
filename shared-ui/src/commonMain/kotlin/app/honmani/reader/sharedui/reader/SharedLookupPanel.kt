@@ -70,6 +70,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.anki.AnkiResult
 import app.honmani.reader.anki.CardContent
+import app.honmani.reader.audio.UiSound
 import app.honmani.reader.data.ai.AiSentenceContext
 import app.honmani.reader.data.manga.MangaOcrSource
 import app.honmani.reader.data.review.PanelReviewUndo
@@ -101,8 +102,8 @@ import app.honmani.reader.sharedui.resources.ic_add_card
 import app.honmani.reader.sharedui.resources.ic_in_anki
 import app.honmani.reader.sharedui.resources.ic_listen
 import app.honmani.reader.sharedui.resources.ic_star_border
-import app.honmani.reader.sharedui.theme.MotionSpinner
-import app.honmani.reader.sharedui.theme.ja
+import app.honmani.reader.ui.theme.MotionSpinner
+import app.honmani.reader.ui.theme.ja
 import java.io.File
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
@@ -545,7 +546,7 @@ fun SharedLookupPanel(
                                         container.panelReview.grade(group.expression, group.reading, gotIt, primaryUndo)
                                     }
                                     if (undo != null) {
-                                        actions.playUiSound(if (gotIt) "got_it" else "forgot")
+                                        container.uiSounds.play(if (gotIt) UiSound.GOT_IT else UiSound.FORGOT)
                                         gradedKeys = gradedKeys + (wordKey to undo)
                                         if (undo.markedLearned) {
                                             learnedKeys = learnedKeys + wordKey

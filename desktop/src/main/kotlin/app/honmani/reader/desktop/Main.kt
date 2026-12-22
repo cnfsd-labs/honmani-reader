@@ -63,7 +63,6 @@ fun main() {
     val windowRef = AtomicReference<Frame?>(null)
     val actions = DesktopPlatformActions(
         parentFrameProvider = { windowRef.get() },
-        uiSounds = container.uiSounds,
         scope = container.applicationScope,
     )
     val windowStateStore = DesktopWindowState(container.deviceStore)
@@ -197,6 +196,7 @@ fun main() {
                     )
                 },
                 droppedFiles = droppedFiles,
+                messages = actions.messages,
             )
         }
     }

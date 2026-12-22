@@ -44,7 +44,7 @@ class MainActivity : ComponentActivity(), AnkiProblemHost {
         lastNightMode = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
         super.onCreate(savedInstanceState)
         val container = (application as HonmaniApplication).container
-        platformActions = AndroidPlatformActions(this, container.uiSounds)
+        platformActions = AndroidPlatformActions(this)
         val appearance = container.appearanceSettings
         // A new start of the app (not a rotation) may pick a new random accent, before the first frame.
         if (savedInstanceState == null) appearance.refreshRandomAccent(container.dayClock.today().toEpochDay(), newLaunch = true)
@@ -83,7 +83,7 @@ class MainActivity : ComponentActivity(), AnkiProblemHost {
             HonmaniTheme(accent = accent, customHue = customHue, eInk = eInk, animations = animations) {
                 CompositionLocalProvider(
                     LocalExampleSentences provides container.exampleSentences,
-                    LocalHonmaniContainer provides container.sharedContainer,
+                    LocalHonmaniContainer provides container,
                     LocalPlatformActions provides platformActions,
                 ) {
                     HonmaniApp()

@@ -1,4 +1,4 @@
-package app.honmani.reader.sharedui.theme
+package app.honmani.reader.ui.theme
 
 import androidx.compose.ui.graphics.Color
 import app.honmani.reader.data.settings.Accent

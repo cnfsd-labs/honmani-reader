@@ -77,7 +77,7 @@ import app.honmani.reader.sharedui.platform.MangaLookupRequest
 import app.honmani.reader.sharedui.platform.PlatformActions
 import app.honmani.reader.sharedui.platform.PlatformBackHandler
 import app.honmani.reader.sharedui.platform.ReaderSlot
-import app.honmani.reader.sharedui.progress.SharedProgressScreen
+import app.honmani.reader.ui.progress.ProgressTab
 import app.honmani.reader.sharedui.reader.LookupRequest
 import app.honmani.reader.sharedui.reader.SharedLookupPanel
 import app.honmani.reader.sharedui.reader.SharedLookupPanelForManga
@@ -93,9 +93,9 @@ import app.honmani.reader.sharedui.resources.nav_settings
 import app.honmani.reader.sharedui.resources.nav_words
 import app.honmani.reader.sharedui.review.SharedReviewScreen
 import app.honmani.reader.sharedui.settings.SharedSettingsScreen
-import app.honmani.reader.sharedui.theme.HonmaniTheme
-import app.honmani.reader.sharedui.theme.MotionSpinner
-import app.honmani.reader.sharedui.theme.ja
+import app.honmani.reader.ui.theme.HonmaniTheme
+import app.honmani.reader.ui.theme.MotionSpinner
+import app.honmani.reader.ui.theme.ja
 import app.honmani.reader.sharedui.words.SharedWordsScreen
 import app.honmani.reader.ui.reader.BridgeMessage
 import app.honmani.reader.ui.reader.CLEAR_HIGHLIGHT_MESSAGE
@@ -166,6 +166,7 @@ fun SharedHonmaniApp(
         onOpenChapter: (seriesId: String, chapterKey: String) -> Unit,
     ) -> Unit,
     droppedFiles: Flow<List<File>> = emptyFlow(),
+    messages: Flow<String> = emptyFlow(),
 ) {
     val accent by container.appearanceSettings.accent.collectAsState()
     val customHue by container.appearanceSettings.customHue.collectAsState()
@@ -197,6 +198,7 @@ fun SharedHonmaniApp(
                     mangaSeriesSlot = mangaSeriesSlot,
                     mangaViewerSlot = mangaViewerSlot,
                     droppedFiles = droppedFiles,
+                    messages = messages,
                 )
             }
         }
@@ -218,6 +220,7 @@ private fun SharedHonmaniShell(
         onOpenChapter: (seriesId: String, chapterKey: String) -> Unit,
     ) -> Unit,
     droppedFiles: Flow<List<File>>,
+    messages: Flow<String>,
 ) {
     val layoutMode = LocalLayoutMode.current
     val scope = rememberCoroutineScope()
@@ -322,6 +325,8 @@ private fun SharedHonmaniShell(
     fun notify(message: String) {
         scope.launch { snackbarHostState.showSnackbar(message) }
     }
+
+    LaunchedEffect(messages) { messages.collect(::notify) }
 
     // Handle drag-and-drop files (desktop or platform drop targets).
     LaunchedEffect(droppedFiles) {
@@ -450,6 +455,10 @@ private fun SharedHonmaniShell(
                 notify("Could not open “${book.title}”.")
             }
         }
+    }
+
+    fun openBookById(id: Long) {
+        scope.launch { container.bookDao.find(id)?.let(::openBook) }
     }
 
     fun handleBridgeMessage(message: BridgeMessage) {
@@ -719,7 +728,11 @@ private fun SharedHonmaniShell(
                                         },
                                     )
                                     AppTab.WORDS -> SharedWordsScreen(onStartReview = { reviewOpen = true })
-                                    AppTab.PROGRESS -> SharedProgressScreen()
+                                    AppTab.PROGRESS -> ProgressTab(
+                                        bottomBar = {},
+                                        onOpenBook = { id -> openBookById(id) },
+                                        onOpenLibrary = { selectedTab = AppTab.LIBRARY },
+                                    )
                                     AppTab.SETTINGS -> SharedSettingsScreen(
                                         onOpenReaderSettings = { readerSettingsOpen = true },
                                     )

@@ -56,7 +56,3 @@ val LocalPlatformActions = staticCompositionLocalOf<PlatformActions> {
 }
 
 val LocalLayoutMode = staticCompositionLocalOf { LayoutMode.Compact }
-
-val LocalSharedMotionEnabled = staticCompositionLocalOf { true }
-
-val LocalSharedEInk = staticCompositionLocalOf { false }

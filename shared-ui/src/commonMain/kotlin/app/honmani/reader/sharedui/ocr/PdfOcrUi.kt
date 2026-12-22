@@ -66,7 +66,7 @@ import app.honmani.reader.sharedui.resources.ocr_pdf_stage_queued
 import app.honmani.reader.sharedui.resources.ocr_pdf_stage_recognizing
 import app.honmani.reader.sharedui.resources.ocr_pdf_stage_recognizing_eta
 import app.honmani.reader.sharedui.resources.ocr_pdf_start
-import app.honmani.reader.sharedui.theme.MotionLinearProgress
+import app.honmani.reader.ui.theme.MotionLinearProgress
 import java.util.Locale
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToInt

@@ -89,8 +89,8 @@ import app.honmani.reader.sharedui.platform.LayoutMode
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.platform.LocalLayoutMode
 import app.honmani.reader.sharedui.platform.LocalPlatformActions
-import app.honmani.reader.sharedui.platform.LocalSharedEInk
-import app.honmani.reader.sharedui.platform.LocalSharedMotionEnabled
+import app.honmani.reader.ui.theme.LocalEInk
+import app.honmani.reader.ui.theme.LocalMotionEnabled
 import app.honmani.reader.sharedui.platform.decodeImageBitmap
 import java.io.File
 import kotlinx.coroutines.CancellationException
@@ -120,8 +120,8 @@ fun MangaShelfScreen(
     val container = LocalHonmaniContainer.current
     val actions = LocalPlatformActions.current
     val layoutMode = LocalLayoutMode.current
-    val motionEnabled = LocalSharedMotionEnabled.current
-    val eInk = LocalSharedEInk.current
+    val motionEnabled = LocalMotionEnabled.current
+    val eInk = LocalEInk.current
     val scope = rememberCoroutineScope()
 
     val store = container.mangaLibraryStore

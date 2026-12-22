@@ -56,7 +56,7 @@ import app.honmani.reader.sharedui.resources.action_undo
 import app.honmani.reader.sharedui.resources.ic_listen
 import app.honmani.reader.sharedui.resources.nav_words
 import app.honmani.reader.sharedui.resources.word_deleted
-import app.honmani.reader.sharedui.theme.ja
+import app.honmani.reader.ui.theme.ja
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext

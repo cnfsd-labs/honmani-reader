@@ -125,7 +125,7 @@ private fun AnkiSettingsContent() {
             scope.launch {
                 val types = withContext(Dispatchers.IO) {
                     try {
-                        container.ankiDroid.noteTypes()
+                        container.ankiApi.noteTypes()
                     } catch (e: kotlin.coroutines.cancellation.CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -155,7 +155,7 @@ private fun AnkiSettingsContent() {
                     scope.launch {
                         val names = withContext(Dispatchers.IO) {
                             try {
-                                container.ankiDroid.deckNames()
+                                container.ankiApi.deckNames()
                             } catch (e: kotlin.coroutines.cancellation.CancellationException) {
                                 throw e
                             } catch (e: Exception) {

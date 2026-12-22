@@ -57,8 +57,8 @@ import app.honmani.reader.data.manga.MangaOcrSource
 import app.honmani.reader.sharedui.platform.LayoutMode
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.platform.LocalLayoutMode
-import app.honmani.reader.sharedui.platform.LocalSharedEInk
-import app.honmani.reader.sharedui.platform.LocalSharedMotionEnabled
+import app.honmani.reader.ui.theme.LocalEInk
+import app.honmani.reader.ui.theme.LocalMotionEnabled
 import app.honmani.reader.sharedui.platform.MangaLookupRequest
 import app.honmani.reader.sharedui.reader.LookupPaneSizing
 import kotlin.math.roundToInt
@@ -80,8 +80,8 @@ internal fun MangaBubbleSheet(
 ) {
     val container = LocalHonmaniContainer.current
     val layoutMode = LocalLayoutMode.current
-    val motionEnabled = LocalSharedMotionEnabled.current
-    val eInk = LocalSharedEInk.current
+    val motionEnabled = LocalMotionEnabled.current
+    val eInk = LocalEInk.current
     val scope = rememberCoroutineScope()
 
     val ndlInstalled by container.ocrModelStore.isInstalled.collectAsState()

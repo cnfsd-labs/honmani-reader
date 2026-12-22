@@ -9,15 +9,15 @@ import app.honmani.reader.R
 import app.honmani.reader.anki.WordAudio
 import kotlinx.coroutines.flow.StateFlow
 
-/** The short interface sounds (Settings → Appearance → Sounds). */
-enum class UiSound(val resource: Int) {
-    GOT_IT(R.raw.ui_got_it),
-    FORGOT(R.raw.ui_forgot),
-    SESSION_DONE(R.raw.ui_session_done),
-    MILESTONE(R.raw.ui_milestone),
-    MARK(R.raw.ui_mark),
-    CONFIRM(R.raw.ui_confirm),
-}
+private val UiSound.resource: Int
+    get() = when (this) {
+        UiSound.GOT_IT -> R.raw.ui_got_it
+        UiSound.FORGOT -> R.raw.ui_forgot
+        UiSound.SESSION_DONE -> R.raw.ui_session_done
+        UiSound.MILESTONE -> R.raw.ui_milestone
+        UiSound.MARK -> R.raw.ui_mark
+        UiSound.CONFIRM -> R.raw.ui_confirm
+    }
 
 /** The pure rule of when a sound may play. */
 object UiSoundRule {
@@ -34,7 +34,7 @@ class UiSounds(
     context: Context,
     private val enabled: StateFlow<Boolean>,
     private val wordAudio: WordAudio,
-) {
+) : UiSoundPlayer {
     private val appContext = context.applicationContext
     private val audio = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private var pool: SoundPool? = null
@@ -44,12 +44,10 @@ class UiSounds(
     /** Asked for before its clip had loaded (the first sound after a start): plays once it has. */
     private var waiting: Int? = null
 
-    /** Read aloud or the audiobook is running in the reader; set by the reader screen. */
     @Volatile
-    var readerSpeaking: Boolean = false
+    override var readerSpeaking: Boolean = false
 
-    /** Main thread only. */
-    fun play(sound: UiSound) {
+    override fun play(sound: UiSound) {
         val on = enabled.value
         if (!on) {
             release()

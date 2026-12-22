@@ -2,7 +2,9 @@ package app.honmani.reader.sharedui.platform
 
 import app.honmani.reader.data.library.DocumentTree
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
+import java.io.OutputStream
 
 /** A file selected by the user via a native file dialog or drag-and-drop. */
 data class PickedPlatformFile(
@@ -43,15 +45,23 @@ interface PlatformActions {
      */
     suspend fun shareOrSaveFile(file: File, mimeType: String, suggestedName: String): Boolean
 
+    /**
+     * Asks where to save a file called [suggestedName] and lets [write] fill it. False if the reader
+     * cancelled; throws what [write] throws or an [IOException].
+     */
+    suspend fun saveFile(suggestedName: String, mimeType: String, write: suspend (OutputStream) -> Unit): Boolean
+
     fun isMihonInstalled(): Boolean
 
     fun openMihonApp(): Boolean
 
     fun keepScreenOn(on: Boolean)
 
-    fun hapticTick(confirm: Boolean = true)
+    /** A short message over whatever is on screen. */
+    fun showMessage(text: String)
 
-    fun playUiSound(kind: String)
+    /** The home-screen widget shows what changed; nothing without one. */
+    fun refreshWidget() = Unit
 
     fun requestNotificationPermission(onResult: (Boolean) -> Unit)
 }

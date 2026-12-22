@@ -51,8 +51,6 @@ class StatisticsViewModelTest {
         days: List<ReadingDayEntity> = emptyList(),
         books: List<BookEntity> = emptyList(),
         recorded: List<FinishedBookEntity> = emptyList(),
-        writeDocument: suspend (String, String) -> Unit = { _, _ -> },
-        writeRefoldFile: suspend (String, String) -> String = { name, _ -> name },
         markRefoldExported: suspend (List<RefoldExport.Mark>) -> Unit = {},
     ) = StatisticsViewModel(
         days = flowOf(days),
@@ -65,8 +63,6 @@ class StatisticsViewModelTest {
         today = { today },
         zone = { zone },
         now = { clock },
-        writeDocument = writeDocument,
-        writeRefoldFile = writeRefoldFile,
         markRefoldExported = markRefoldExported,
     )
 
@@ -178,31 +174,29 @@ class StatisticsViewModelTest {
 
     @Test
     fun theCsvHasOneRowPerDayWithAllBooksAdded() = runTest {
-        var written = "" to ""
+        var written = ""
         val viewModel = viewModel(
             days = listOf(
                 ReadingDayEntity(bookId = 1, day = "2026-10-18", seconds = 600, characters = 1000),
                 ReadingDayEntity(bookId = 2, day = "2026-10-18", seconds = 600, characters = 2000),
                 ReadingDayEntity(bookId = 1, day = "2026-10-19", seconds = 60, characters = 10),
             ),
-            writeDocument = { uri, text -> written = uri to text },
         )
 
-        viewModel.exportCsv("content://x/y")
+        viewModel.exportCsv { written = it; true }
 
         assertEquals(true, viewModel.exported.first())
-        assertEquals("content://x/y", written.first)
         assertEquals(
             "date,seconds,characters,characters_per_hour\r\n2026-10-18,1200,3000,9000\r\n2026-10-19,60,10,600\r\n",
-            written.second,
+            written,
         )
     }
 
     @Test
     fun aFailedCsvExportIsReported() = runTest {
-        val viewModel = viewModel(writeDocument = { _, _ -> throw java.io.IOException("full") })
+        val viewModel = viewModel()
 
-        viewModel.exportCsv("content://x/y")
+        viewModel.exportCsv { throw java.io.IOException("full") }
 
         assertEquals(false, viewModel.exported.first())
     }
@@ -213,15 +207,15 @@ class StatisticsViewModelTest {
         val written = mutableListOf<String>()
         val model = viewModel(
             days = listOf(ReadingDayEntity(1, today.toString(), seconds = 600, refoldSeconds = 240)),
-            writeRefoldFile = { name, text -> written += text; name },
             markRefoldExported = { marked += it },
         )
         assertEquals(1, model.refoldInfo().newRows)
 
-        model.exportRefold(again = false)
-        val event = model.refold.first()
+        var name = ""
+        model.exportRefold(again = false) { file, csv -> name = file; written += csv; true }
+        testScheduler.runCurrent()
 
-        assertEquals(StatisticsViewModel.RefoldEvent.Ready("honmani-refold-$today.csv", "honmani-refold-$today.csv"), event)
+        assertEquals("honmani-refold-$today.csv", name)
         assertEquals(true, written.single().contains(",$today,360000,"))
         assertEquals(listOf(RefoldExport.Mark(1, today.toString(), 600)), marked)
     }
@@ -232,13 +226,12 @@ class StatisticsViewModelTest {
         val written = mutableListOf<String>()
         val model = viewModel(
             days = listOf(ReadingDayEntity(1, today.toString(), seconds = 600, listenSeconds = 200, refoldSeconds = 240)),
-            writeRefoldFile = { name, text -> written += text; name },
             markRefoldExported = { marked += it },
         )
         assertEquals(2, model.refoldInfo().newRows)
 
-        model.exportRefold(again = false)
-        model.refold.first()
+        model.exportRefold(again = false) { _, csv -> written += csv; true }
+        testScheduler.runCurrent()
 
         // 400 s without audio, 240 of them sent before: 160 s as 20101; all 200 s of audio as 10101.
         assertEquals(true, written.single().contains("20101,ja,$today,160000,"))
@@ -251,14 +244,28 @@ class StatisticsViewModelTest {
         val marked = mutableListOf<RefoldExport.Mark>()
         val model = viewModel(
             days = listOf(ReadingDayEntity(1, today.toString(), seconds = 600, refoldSeconds = 600)),
-            writeRefoldFile = { _, _ -> error("no file") },
             markRefoldExported = { marked += it },
         )
         assertEquals(0, model.refoldInfo().newRows)
 
-        model.exportRefold(again = false)
+        model.exportRefold(again = false) { _, _ -> error("no file") }
 
         assertEquals(StatisticsViewModel.RefoldEvent.NoReading, model.refold.first())
         assertEquals(emptyList<RefoldExport.Mark>(), marked)
+    }
+
+    @Test
+    fun aCancelledRefoldExportLeavesTheReadingForTheNextOne() = runTest {
+        val marked = mutableListOf<RefoldExport.Mark>()
+        val model = viewModel(
+            days = listOf(ReadingDayEntity(1, today.toString(), seconds = 600)),
+            markRefoldExported = { marked += it },
+        )
+
+        model.exportRefold(again = false) { _, _ -> false }
+        testScheduler.runCurrent()
+
+        assertEquals(emptyList<RefoldExport.Mark>(), marked)
+        assertEquals(1, model.refoldInfo().newRows)
     }
 }

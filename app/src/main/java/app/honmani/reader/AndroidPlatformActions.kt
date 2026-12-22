@@ -9,9 +9,11 @@
 package app.honmani.reader
 
 import android.Manifest
+import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -20,14 +22,14 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.OpenableColumns
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import app.honmani.reader.anki.AnkiDroid
-import app.honmani.reader.audio.UiSound
-import app.honmani.reader.audio.UiSounds
 import app.honmani.reader.data.backup.ContentFolderTarget
 import app.honmani.reader.data.library.DocumentTree
 import app.honmani.reader.data.library.ResolverDocumentTree
@@ -36,13 +38,16 @@ import app.honmani.reader.data.library.WatchedFolder
 import app.honmani.reader.sharedui.platform.PickedPlatformFile
 import app.honmani.reader.sharedui.platform.PickedPlatformFolder
 import app.honmani.reader.sharedui.platform.PlatformActions
-import app.honmani.reader.ui.theme.Haptic
-import app.honmani.reader.ui.theme.Haptics
+import app.honmani.reader.widget.HonmaniWidget
 import java.io.File
+import java.io.IOException
+import java.io.OutputStream
 import java.util.Locale
 import kotlin.coroutines.resume
 import kotlinx.coroutines.CancellableContinuation
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 
 /**
  * Android implementation of `:shared-ui`'s [PlatformActions], bound to [ComponentActivity]
@@ -50,7 +55,6 @@ import kotlinx.coroutines.suspendCancellableCoroutine
  */
 class AndroidPlatformActions(
     private val activity: ComponentActivity,
-    private val uiSounds: UiSounds,
 ) : PlatformActions {
     private val appContext = activity.applicationContext
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -102,6 +106,29 @@ class AndroidPlatformActions(
                         ?: WatchedFolder.nameOf(handle),
                 ),
             )
+        }
+
+    private var pendingSaveContinuation: CancellableContinuation<Uri?>? = null
+
+    private class NewDocument(val name: String, val mimeType: String)
+
+    /** Like `ActivityResultContracts.CreateDocument`, for any file type. */
+    private class CreateAnyDocument : ActivityResultContract<NewDocument, Uri?>() {
+        override fun createIntent(context: Context, input: NewDocument): Intent =
+            Intent(Intent.ACTION_CREATE_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE)
+                .setType(input.mimeType)
+                .putExtra(Intent.EXTRA_TITLE, input.name)
+
+        override fun parseResult(resultCode: Int, intent: Intent?): Uri? =
+            intent.takeIf { resultCode == Activity.RESULT_OK }?.data
+    }
+
+    private val createDocumentLauncher: ActivityResultLauncher<NewDocument> =
+        activity.registerForActivityResult(CreateAnyDocument()) { uri ->
+            val cont = pendingSaveContinuation
+            pendingSaveContinuation = null
+            if (cont?.isActive == true) cont.resume(uri)
         }
 
     private val requestPermissionLauncher: ActivityResultLauncher<String> =
@@ -186,11 +213,37 @@ class AndroidPlatformActions(
             val send = Intent(Intent.ACTION_SEND)
                 .setType(mimeType)
                 .putExtra(Intent.EXTRA_STREAM, uri)
+                .putExtra(Intent.EXTRA_TITLE, suggestedName)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            // ClipData lets the share sheet show a picture as its preview.
+            send.clipData = ClipData.newRawUri(null, uri)
             val chooser = Intent.createChooser(send, suggestedName)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             appContext.startActivity(chooser)
         }.isSuccess
+    }
+
+    override suspend fun saveFile(suggestedName: String, mimeType: String, write: suspend (OutputStream) -> Unit): Boolean {
+        val uri = suspendCancellableCoroutine<Uri?> { cont ->
+            pendingSaveContinuation?.cancel()
+            pendingSaveContinuation = cont
+            cont.invokeOnCancellation {
+                if (pendingSaveContinuation === cont) pendingSaveContinuation = null
+            }
+            runOnMain {
+                try {
+                    createDocumentLauncher.launch(NewDocument(suggestedName, mimeType))
+                } catch (_: ActivityNotFoundException) {
+                    if (pendingSaveContinuation === cont) pendingSaveContinuation = null
+                    if (cont.isActive) cont.resume(null)
+                }
+            }
+        } ?: return false
+        withContext(Dispatchers.IO) {
+            val out = appContext.contentResolver.openOutputStream(uri, "wt") ?: throw IOException("Cannot write $uri")
+            out.use { write(it) }
+        }
+        return true
     }
 
     override fun isMihonInstalled(): Boolean = findInstalledMihonPackage() != null
@@ -215,20 +268,11 @@ class AndroidPlatformActions(
         }
     }
 
-    override fun hapticTick(confirm: Boolean) {
-        runOnMain {
-            val view = activity.window?.decorView ?: return@runOnMain
-            Haptics.forView(view).perform(if (confirm) Haptic.Confirm else Haptic.Tick)
-        }
+    override fun showMessage(text: String) {
+        runOnMain { Toast.makeText(appContext, text, Toast.LENGTH_LONG).show() }
     }
 
-    override fun playUiSound(kind: String) {
-        val sound = UiSound.entries.firstOrNull { it.name.equals(kind, ignoreCase = true) }
-            ?: UiSound.CONFIRM
-        runOnMain {
-            uiSounds.play(sound)
-        }
-    }
+    override fun refreshWidget() = HonmaniWidget.refresh(appContext)
 
     override fun requestNotificationPermission(onResult: (Boolean) -> Unit) {
         val granted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||

@@ -1,6 +1,7 @@
 package app.honmani.reader.sharedui.platform
 
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import app.honmani.reader.data.ocr.PlatformImages
 import app.honmani.reader.data.ocr.RgbImage
@@ -9,6 +10,7 @@ import org.jetbrains.skia.Canvas
 import org.jetbrains.skia.Color
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorType
+import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageInfo
 
@@ -16,6 +18,11 @@ actual fun decodeImageBitmap(bytes: ByteArray): ImageBitmap? {
     if (bytes.isEmpty()) return null
     return runCatching { Image.makeFromEncoded(bytes).toComposeImageBitmap() }.getOrNull()
 }
+
+actual fun ImageBitmap.toPng(): ByteArray =
+    Image.makeFromBitmap(asSkiaBitmap()).use { image ->
+        checkNotNull(image.encodeToData(EncodedImageFormat.PNG)) { "PNG encoding failed" }.use { it.bytes }
+    }
 
 /** Lets the shared module (manga OCR, covers) read WebP too; see [PlatformImages.fallbackDecoder]. */
 fun installSkiaImageDecoding() {

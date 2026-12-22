@@ -3,6 +3,7 @@ package app.honmani.reader.desktop
 import app.honmani.reader.anki.CardVoice
 import app.honmani.reader.anki.VoiceException
 import app.honmani.reader.anki.VoiceProblem
+import app.honmani.reader.anki.WordAudioPlayer
 import app.honmani.reader.platform.HonmaniLog
 import java.io.File
 import java.security.MessageDigest
@@ -27,31 +28,38 @@ class WindowsWordAudio(
     private val cacheDir: File,
     private val sentenceVoice: () -> CardVoice = voice,
     private val sentenceRate: () -> Double = { 1.0 },
-) : AutoCloseable {
+) : WordAudioPlayer, AutoCloseable {
     private val recordMutex = Mutex()
     private val playerLock = Any()
     private var audioHandle: Long = 0L
 
     private val _playingFlow = MutableStateFlow(false)
-    val playingFlow: StateFlow<Boolean> = _playingFlow.asStateFlow()
+    override val playingFlow: StateFlow<Boolean> = _playingFlow.asStateFlow()
 
-    val playing: Boolean
-        get() = _playingFlow.value
+    @Volatile
+    override var plays = 0
+        private set
 
-    suspend fun playWord(expression: String, reading: String): VoiceProblem? {
-        val text = reading.ifBlank { expression }.trim()
-        if (text.isEmpty()) return null
-        return playInternal(text = text, chosenVoice = voice(), keep = true, rate = 1.0)
+    /** Counts [stop] calls: a recording still being made when it is stopped is not played once ready. */
+    @Volatile
+    private var stops = 0
+
+    override suspend fun play(text: String, phoneOnly: Boolean): VoiceProblem? {
+        if (text.isBlank()) return null
+        return playInternal(text.trim(), if (phoneOnly) sentenceVoice() else voice(), keep = true, rate = 1.0)
     }
 
-    suspend fun playSentence(sentence: String): VoiceProblem? {
-        val text = sentence.trim()
-        if (text.isEmpty()) return null
+    override suspend fun playSentence(text: String): VoiceProblem? {
+        if (text.isBlank()) return null
         stop()
-        return playInternal(text = text, chosenVoice = sentenceVoice(), keep = false, rate = sentenceRate())
+        return playInternal(text.trim(), sentenceVoice(), keep = false, rate = sentenceRate())
     }
 
-    fun stop() {
+    override suspend fun playFile(file: File, label: String): VoiceProblem? =
+        if (NativeWin32Bridge.isAvailable) playMediaFile(file) else null
+
+    override fun stop() {
+        stops++
         NativeWin32Bridge.stopSpeaking()
         val handle = synchronized(playerLock) { audioHandle }
         if (handle > 0L) {
@@ -79,6 +87,7 @@ class WindowsWordAudio(
         rate: Double,
     ): VoiceProblem? {
         if (!NativeWin32Bridge.isAvailable) return null
+        val stopsBefore = stops
         val file = try {
             recordMutex.withLock { recordToCache(chosenVoice, text, keep, rate) }
         } catch (e: CancellationException) {
@@ -89,7 +98,8 @@ class WindowsWordAudio(
             HonmaniLog.w(TAG, "Desktop word audio synthesis failed", e)
             return VoiceProblem.FAILED
         }
-        return playMediaFile(file)
+        // Stopped while it was being made (the panel closed): it stays for next time but does not play.
+        return if (stops == stopsBefore) playMediaFile(file) else null
     }
 
     private suspend fun recordToCache(
@@ -133,6 +143,7 @@ class WindowsWordAudio(
             _playingFlow.value = false
             return VoiceProblem.FAILED
         }
+        plays++
         _playingFlow.value = true
         return null
     }

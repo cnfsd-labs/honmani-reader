@@ -1,6 +1,7 @@
 package app.honmani.reader.desktop
 
-import java.util.Locale
+import app.honmani.reader.audio.UiSound
+import app.honmani.reader.audio.UiSoundPlayer
 import javax.sound.sampled.AudioFormat
 import javax.sound.sampled.AudioSystem
 import kotlin.math.PI
@@ -20,24 +21,23 @@ class DesktopUiSounds(
     private val wordAudio: WindowsWordAudio,
     private val scope: CoroutineScope,
     private val allowAudio: Boolean = NativeWin32Loader.isWindows,
-) {
+) : UiSoundPlayer {
     @Volatile
-    var readerSpeaking: Boolean = false
+    override var readerSpeaking: Boolean = false
 
-    fun play(kind: String) {
+    override fun play(sound: UiSound) {
         if (!allowAudio || !enabled.value || readerSpeaking || wordAudio.playing) return
-        val tone = toneFor(kind) ?: return
+        val tone = toneFor(sound)
         scope.launch(Dispatchers.IO) {
             playToneQuietly(tone.first, tone.second)
         }
     }
 
-    private fun toneFor(kind: String): Pair<Double, Int>? = when (kind.lowercase(Locale.ROOT)) {
-        "got_it", "confirm" -> 660.0 to 55
-        "forgot" -> 330.0 to 70
-        "session_done", "milestone" -> 880.0 to 90
-        "mark" -> 520.0 to 40
-        else -> null
+    private fun toneFor(sound: UiSound): Pair<Double, Int> = when (sound) {
+        UiSound.GOT_IT, UiSound.CONFIRM -> 660.0 to 55
+        UiSound.FORGOT -> 330.0 to 70
+        UiSound.SESSION_DONE, UiSound.MILESTONE -> 880.0 to 90
+        UiSound.MARK -> 520.0 to 40
     }
 
     private fun playToneQuietly(frequencyHz: Double, durationMs: Int) {

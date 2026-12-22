@@ -89,7 +89,7 @@ import app.honmani.reader.sharedui.resources.about_webview2
 import app.honmani.reader.sharedui.resources.about_webview2_details
 import app.honmani.reader.sharedui.resources.action_back
 import app.honmani.reader.sharedui.resources.settings_version
-import app.honmani.reader.sharedui.theme.MotionSpinner
+import app.honmani.reader.ui.theme.MotionSpinner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource

@@ -60,8 +60,8 @@ import androidx.compose.ui.unit.toSize
 import app.honmani.reader.data.manga.MangaBox
 import app.honmani.reader.data.manga.MangaBubble
 import app.honmani.reader.data.manga.MangaPageOcr
-import app.honmani.reader.sharedui.platform.LocalSharedEInk
-import app.honmani.reader.sharedui.platform.LocalSharedMotionEnabled
+import app.honmani.reader.ui.theme.LocalEInk
+import app.honmani.reader.ui.theme.LocalMotionEnabled
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
@@ -196,8 +196,8 @@ internal fun MangaGestureCanvas(
     onTurnPage: (PageTurnDirection) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val motionEnabled = LocalSharedMotionEnabled.current
-    val eInk = LocalSharedEInk.current
+    val motionEnabled = LocalMotionEnabled.current
+    val eInk = LocalEInk.current
     val scope = rememberCoroutineScope()
 
     var containerSize by remember { mutableStateOf(Size.Zero) }

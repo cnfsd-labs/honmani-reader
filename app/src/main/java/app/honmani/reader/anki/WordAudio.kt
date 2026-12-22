@@ -37,53 +37,40 @@ class WordAudio(
     /** How fast sentences are read, times normal; words are always read at normal speed. */
     private val sentenceRate: () -> Double = { 1.0 },
     private val focus: PlaybackFocus = PlaybackFocus.None,
-) {
+) : WordAudioPlayer {
     private val mutex = Mutex()
     private var player: MediaPlayer? = null
 
     /** What the file "sentence.*" holds: voice, rate and text; null if unknown. */
     private var sentenceMade: String? = null
 
-    /** A recording is playing right now (UI sounds keep quiet meanwhile). */
-    val playing: Boolean get() = player != null
+    override val playing: Boolean get() = player != null
 
     private val _playingFlow = MutableStateFlow(false)
 
-    /** Reactive playing state so UI controls can show a Stop button while speech plays. */
-    val playingFlow: StateFlow<Boolean> = _playingFlow.asStateFlow()
+    override val playingFlow: StateFlow<Boolean> = _playingFlow.asStateFlow()
 
-    /** How many sounds have started; whoever started one can tell whether another has replaced it since. */
     @Volatile
-    var plays = 0
+    override var plays = 0
         private set
 
-    /**
-     * Plays [text]; returns why it couldn't, or null once it plays. [phoneOnly] says it with the phone's own
-     * voice whatever voice the user chose (what plays by itself never costs money or leaves the phone).
-     */
-    suspend fun play(text: String, phoneOnly: Boolean = false): VoiceProblem? =
+    override suspend fun play(text: String, phoneOnly: Boolean): VoiceProblem? =
         play(text, if (phoneOnly) sentenceVoice() else voice(), keep = true, rate = 1.0)
 
-    /** Reads the sentence [text] aloud with the phone's voice; returns why it couldn't, or null once it plays. */
-    suspend fun playSentence(text: String): VoiceProblem? {
+    override suspend fun playSentence(text: String): VoiceProblem? {
         // The player may still hold the last sentence's file.
         withContext(main) { stop() }
         return play(text, sentenceVoice(), keep = false, rate = sentenceRate())
     }
 
-    /**
-     * Plays a recording that belongs to someone else (it is never deleted), replacing what plays now;
-     * [label] says in the log what it is. Returns why it couldn't, or null once it plays.
-     */
-    suspend fun playFile(file: File, label: String = "clip"): VoiceProblem? =
+    override suspend fun playFile(file: File, label: String): VoiceProblem? =
         withContext(main) { start(file, "sentence", label, 1.0, owned = false) }
 
     /** Counts [stop] calls: a recording still being made when it is stopped is not played once ready. */
     @Volatile
     private var stops = 0
 
-    /** Stops what is playing, if anything (or about to play), and gives audio focus back. Call it on the main thread. */
-    fun stop() {
+    override fun stop() {
         stops++
         release()
     }

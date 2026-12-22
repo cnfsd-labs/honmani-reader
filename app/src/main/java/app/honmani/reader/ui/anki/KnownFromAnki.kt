@@ -82,7 +82,7 @@ class KnownFromAnki internal constructor(
             reading = scope.launch {
                 val names = withContext(Dispatchers.IO) {
                     try {
-                        Result.success(container.ankiDroid.deckNames())
+                        Result.success(container.ankiApi.deckNames())
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {

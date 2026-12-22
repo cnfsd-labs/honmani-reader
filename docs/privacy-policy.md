@@ -84,7 +84,7 @@ only as "Honmani (Android)" on Android or "Honmani (Windows)" / "Honmani (Deskto
 not your phone model or operating system version (progress sync sends the model name itself, see below).
 
 - **Dictionaries and reader fonts** you choose to download, and a check for dictionary
-  updates when the Android app starts (for dictionaries you imported yourself that offer updates, the check goes to the
+  updates when the app starts (for dictionaries you imported yourself that offer updates, the check goes to the
   update address the dictionary names, which can be any https address): GitHub (github.com, raw.githubusercontent.com; downloads are redirected to other
   githubusercontent.com hosts), Hugging Face (huggingface.co, redirected to hf.co) and Jiten (api.jiten.moe), always over an encrypted connection (https).
   These sites see an ordinary download request (your IP address and the app's name); Honmani
