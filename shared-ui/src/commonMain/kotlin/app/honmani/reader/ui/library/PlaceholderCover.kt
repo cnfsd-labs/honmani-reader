@@ -165,7 +165,7 @@ private val SLIP_RULE = Color(0xFF8A7F68)
 private val INK = Color(0xFF26221C)
 
 /** Text decisions for [PlaceholderCover]; pure, so they can be tested. */
-internal object CoverTitle {
+object CoverTitle {
     /** Traditional binding colours (藍, 紺, 臙脂, 鳶, 海松, 千歳緑, 江戸紫, 鉄), all dark enough for the slip. */
     private val BINDINGS = longArrayOf(
         0xFF165E83, 0xFF223A70, 0xFF9E3D3F, 0xFF8C4A3A,

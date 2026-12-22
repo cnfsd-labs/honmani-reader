@@ -44,7 +44,7 @@ internal fun BookTitle(title: String, style: TextStyle, maxLines: Int, modifier:
 }
 
 /** Finds the volume number at the end of a title; pure, so it can be tested. */
-internal object VolumeTitle {
+object VolumeTitle {
     data class Split(val number: String, val rest: String)
 
     /**

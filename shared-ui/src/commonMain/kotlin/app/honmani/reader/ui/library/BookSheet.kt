@@ -513,7 +513,7 @@ private fun DifficultyCard(
 }
 
 /** How a book of some difficulty fits a reader of some skill. */
-internal enum class BookFit {
+enum class BookFit {
     EASY,
     FITS,
     CHALLENGE,
