@@ -405,14 +405,16 @@ class MangaPageOcrService(
         val (det, rec) = ensureEnginesLocked()
         val boxes = det.detect(image, rightToLeft = rightToLeft)
         // The lock belongs to this thread, so it waits here while others read the bubbles.
-        val texts = runBlocking {
+        val readings = runBlocking {
             boxes.mapParallel(threads.bubblesAtOnce) { box ->
-                rec.recognize(image.cropAround(box.toNormalizedBox(image.width, image.height), MARGIN))
+                val area = image.areaAround(box.toNormalizedBox(image.width, image.height), MARGIN)
+                val reading = rec.read(image.crop(area.x, area.y, area.width, area.height))
+                reading.text to reading.characters.map { it.within(area.toNormalized(image.width, image.height)) }
             }
         }
         val bubbles = ArrayList<MangaBubble>(boxes.size)
         for ((idx, box) in boxes.withIndex()) {
-            val text = texts[idx]
+            val (text, characters) = readings[idx]
             if (text.isBlank()) continue
             bubbles.add(
                 MangaBubble(
@@ -423,6 +425,7 @@ class MangaPageOcrService(
                     vertical = box.height >= box.width,
                     confidence = box.confidence,
                     engine = MangaOcrSource.LOCAL_MANGA_OCR,
+                    characters = MangaBubble.packCharacters(characters),
                 ),
             )
         }
@@ -472,12 +475,19 @@ class MangaPageOcrService(
 }
 
 /** The part of the page in [box], with [margin] of its shorter side added all around. */
-internal fun RgbImage.cropAround(box: MangaBox, margin: Float): RgbImage {
+internal fun RgbImage.cropAround(box: MangaBox, margin: Float): RgbImage =
+    areaAround(box, margin).let { crop(it.x, it.y, it.width, it.height) }
+
+private fun RgbImage.areaAround(box: MangaBox, margin: Float): MangaPixelBox {
     val pixels = box.toPixelBox(width, height)
     val extra = ceil(minOf(pixels.width, pixels.height) * margin).toInt()
     val left = (pixels.x - extra).coerceAtLeast(0)
     val top = (pixels.y - extra).coerceAtLeast(0)
     val right = (pixels.x + pixels.width + extra).coerceAtMost(width)
     val bottom = (pixels.y + pixels.height + extra).coerceAtMost(height)
-    return crop(left, top, right - left, bottom - top)
+    return MangaPixelBox(left, top, right - left, bottom - top)
 }
+
+/** This box, given in shares of [area], in shares of what [area] is given in. */
+private fun MangaBox.within(area: MangaBox): MangaBox =
+    MangaBox(area.x + x * area.width, area.y + y * area.height, width * area.width, height * area.height)

@@ -514,8 +514,8 @@ adb shell bmgr enable false
 
 - All five reading modes, kept per series; edge taps, swipe, slider and chapter arrows go the right way in right-to-left; the bars stay clear
   of the clock, camera and gesture bar.
-- Tap a bubble -> lookup; a tap on another word of its sentence looks that up. "Re-read bubble", then tap another bubble at once: the
-  panel stays on the second.
+- Tap a word in a bubble, also in its middle -> that word, marked on the page; a tap on another word of its sentence in the panel moves both.
+- "Re-read bubble", then tap another bubble at once: the panel stays on the second.
 - Long-press drag or the pencil -> the box is read; no OCR models -> a hint, `.mokuro` chapters work anyway.
 - Add to Anki -> card with the panel's picture; without AnkiDroid's permission it is asked for first.
 - "OCR chapter": notification with progress and Cancel, goes on in the background, resumes.

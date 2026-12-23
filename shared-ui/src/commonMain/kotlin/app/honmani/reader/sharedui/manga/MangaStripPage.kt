@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.toSize
 import app.honmani.reader.data.manga.MangaBox
 import app.honmani.reader.data.manga.MangaBubble
 import app.honmani.reader.data.manga.MangaPageOcr
+import app.honmani.reader.data.manga.bubbleAt
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -75,7 +76,9 @@ internal fun ContinuousVerticalPageItem(
     shiftHeld: Boolean = false,
     eInk: Boolean,
     motionEnabled: Boolean,
-    onBubbleTap: (pageIndex: Int, bubble: MangaBubble) -> Unit,
+    /** The characters of the word looked up in the selected bubble. */
+    selectedCharacters: IntRange? = null,
+    onBubbleTap: (pageIndex: Int, bubble: MangaBubble, character: Int?) -> Unit,
     onRegionSelected: (pageIndex: Int, box: MangaBox) -> Unit,
     onToggleHud: () -> Unit,
 ) {
@@ -83,9 +86,10 @@ internal fun ContinuousVerticalPageItem(
     var dragStart by remember { mutableStateOf<Offset?>(null) }
     var dragEnd by remember { mutableStateOf<Offset?>(null) }
     var lastHoverPoint by remember { mutableStateOf<Offset?>(null) }
-    var lastShiftHoverBubbleId by remember { mutableStateOf<String?>(null) }
+    var lastShiftHover by remember { mutableStateOf<Pair<String, Int?>?>(null) }
     val latestOcr by rememberUpdatedState(ocr)
     val latestSelectedBubbleId by rememberUpdatedState(selectedBubbleId)
+    val latestSelectedCharacters by rememberUpdatedState(selectedCharacters)
     val latestOnBubbleTap by rememberUpdatedState(onBubbleTap)
     val latestDrawBoxMode by rememberUpdatedState(drawBoxMode)
 
@@ -93,12 +97,11 @@ internal fun ContinuousVerticalPageItem(
         if (boxSize.width <= 0f || boxSize.height <= 0f) return
         val nx = point.x / boxSize.width
         val ny = point.y / boxSize.height
-        val hit = latestOcr?.bubbles
-            ?.filter { b -> nx in b.box.x..b.box.right && ny in b.box.y..b.box.bottom }
-            ?.minByOrNull { it.box.width * it.box.height }
-        if (hit != null && hit.id != lastShiftHoverBubbleId && hit.id != latestSelectedBubbleId) {
-            lastShiftHoverBubbleId = hit.id
-            latestOnBubbleTap(pageIndex, hit)
+        val hit = latestOcr?.bubbleAt(nx, ny) ?: return
+        val character = hit.characterAt(nx, ny)
+        if (isNewHover(hit, character, lastShiftHover, latestSelectedBubbleId, latestSelectedCharacters)) {
+            lastShiftHover = hit.id to character
+            latestOnBubbleTap(pageIndex, hit, character)
         }
     }
 
@@ -106,7 +109,7 @@ internal fun ContinuousVerticalPageItem(
         if (shiftHeld && !latestDrawBoxMode) {
             lastHoverPoint?.let(::triggerShiftHover)
         } else if (!shiftHeld) {
-            lastShiftHoverBubbleId = null
+            lastShiftHover = null
         }
     }
 
@@ -163,7 +166,7 @@ internal fun ContinuousVerticalPageItem(
                         when (event.type) {
                             PointerEventType.Exit -> {
                                 lastHoverPoint = null
-                                lastShiftHoverBubbleId = null
+                                lastShiftHover = null
                             }
                             PointerEventType.Move -> {
                                 if (event.changes.none { it.pressed }) {
@@ -179,7 +182,7 @@ internal fun ContinuousVerticalPageItem(
                                     ) {
                                         triggerShiftHover(pos)
                                     } else if (!mods.isShiftPressed) {
-                                        lastShiftHoverBubbleId = null
+                                        lastShiftHover = null
                                     }
                                 }
                             }
@@ -197,11 +200,9 @@ internal fun ContinuousVerticalPageItem(
                         }
                         val nx = tap.x / boxSize.width
                         val ny = tap.y / boxSize.height
-                        val hit = ocr?.bubbles
-                            ?.filter { b -> nx in b.box.x..b.box.right && ny in b.box.y..b.box.bottom }
-                            ?.minByOrNull { it.box.width * it.box.height }
+                        val hit = ocr?.bubbleAt(nx, ny)
                         if (hit != null) {
-                            onBubbleTap(pageIndex, hit)
+                            latestOnBubbleTap(pageIndex, hit, hit.characterAt(nx, ny))
                         } else {
                             onToggleHud()
                         }
@@ -282,6 +283,15 @@ internal fun ContinuousVerticalPageItem(
                         cornerRadius = corner,
                         style = Stroke(width = if (isSelected) 2.5.dp.toPx() else strokePx),
                     )
+                    if (isSelected && selectedCharacters != null) {
+                        for (word in bubble.boxesOf(selectedCharacters)) {
+                            val rect = Rect(
+                                Offset(word.x * size.width, word.y * size.height),
+                                Size(word.width * size.width, word.height * size.height),
+                            )
+                            drawWordMark(rect, selectedStrokeColor)
+                        }
+                    }
                 }
                 val s = dragStart
                 val e = dragEnd

@@ -193,8 +193,8 @@ fun SharedLookupPanel(
     modifier: Modifier = Modifier,
     embedded: Boolean = false,
     resolveAiContext: (suspend () -> AiSentenceContext)? = null,
-    /** The word found in the sentence itself, for marking it there: its number of characters. */
-    onWordFound: (length: Int) -> Unit = {},
+    /** The word found in the sentence itself, for marking it there: its start and its number of characters. */
+    onWordFound: (start: Int, length: Int) -> Unit = { _, _ -> },
     /** Runs the action once Anki can take cards: Android asks for AnkiDroid's permission first. */
     whenAnkiReady: (action: () -> Unit) -> Unit = { it() },
     /** The highlight colours for the text looked up, and what was done with them last; null: no highlighting. */
@@ -266,7 +266,7 @@ fun SharedLookupPanel(
         loading = false
         if (stack.size == 1) {
             sentenceWord = grouped.firstOrNull()?.expression
-            grouped.firstOrNull()?.let { onWordFound(it.source.length) }
+            grouped.firstOrNull()?.let { onWordFound(sentenceOffset, it.source.length) }
         }
 
         val pairs = grouped.map { it.expression to it.reading }
@@ -722,9 +722,7 @@ fun SharedLookupPanelForManga(
     highlights: HighlightEditor? = null,
     highlightTap: TapLookup? = null,
 ) {
-    val offset = remember(request.sentence, request.text) {
-        firstLookupOffset(request.sentence, request.sentence.indexOf(request.text).coerceAtLeast(0))
-    }
+    val offset = remember(request.sentence, request.wordStart) { firstLookupOffset(request.sentence, request.wordStart) }
     val lookupRequest = remember(request) {
         LookupRequest(
             text = request.sentence.substring(offset).ifEmpty { request.text },
@@ -744,6 +742,7 @@ fun SharedLookupPanelForManga(
         onClose = onClose,
         modifier = modifier,
         embedded = embedded,
+        onWordFound = request.onWordFound,
         whenAnkiReady = whenAnkiReady,
     )
 }

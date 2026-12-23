@@ -42,6 +42,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventType
@@ -190,7 +191,9 @@ internal fun MangaGestureCanvas(
     shiftHeld: Boolean = false,
     isVerticalPaging: Boolean = false,
     invertHorizontalTurn: Boolean = true,
-    onBubbleTap: (pageIndex: Int, bubble: MangaBubble) -> Unit = { _, _ -> },
+    /** The characters of the word looked up in the selected bubble. */
+    selectedCharacters: IntRange? = null,
+    onBubbleTap: (pageIndex: Int, bubble: MangaBubble, character: Int?) -> Unit = { _, _, _ -> },
     onRegionSelected: (pageIndex: Int, box: MangaBox) -> Unit = { _, _ -> },
     onTapZone: (normalizedX: Float) -> Unit = {},
     onTurnPage: (PageTurnDirection) -> Unit = {},
@@ -204,7 +207,7 @@ internal fun MangaGestureCanvas(
     var dragStart by remember { mutableStateOf<Offset?>(null) }
     var dragEnd by remember { mutableStateOf<Offset?>(null) }
     var lastHoverPoint by remember { mutableStateOf<Offset?>(null) }
-    var lastShiftHoverBubbleId by remember { mutableStateOf<String?>(null) }
+    var lastShiftHover by remember { mutableStateOf<Pair<String, Int?>?>(null) }
 
     var zoomAnimJob by remember { mutableStateOf<Job?>(null) }
 
@@ -212,6 +215,7 @@ internal fun MangaGestureCanvas(
     val latestLeftPage by rememberUpdatedState(leftPage)
     val latestDrawBoxMode by rememberUpdatedState(drawBoxMode)
     val latestSelectedBubbleId by rememberUpdatedState(selectedBubbleId)
+    val latestSelectedCharacters by rememberUpdatedState(selectedCharacters)
     val latestMotionEnabled by rememberUpdatedState(motionEnabled)
     val latestOnBubbleTap by rememberUpdatedState(onBubbleTap)
     val latestOnRegionSelected by rememberUpdatedState(onRegionSelected)
@@ -300,10 +304,10 @@ internal fun MangaGestureCanvas(
         }
     }
 
-    fun findHitBubble(viewportPoint: Offset): Pair<PageLayoutRect, MangaBubble>? {
+    fun findHitBubble(viewportPoint: Offset): BubbleHit? {
         val currentScale = controller.scale
         val currentPan = controller.panOffset
-        var bestMatch: Pair<PageLayoutRect, MangaBubble>? = null
+        var bestMatch: BubbleHit? = null
         var bestArea = Float.MAX_VALUE
         for (layout in latestLayouts) {
             val baseRect = layout.baseRect
@@ -318,12 +322,11 @@ internal fun MangaGestureCanvas(
             )
             if (norm.x !in 0f..1f || norm.y !in 0f..1f) continue
             for (bubble in bubbles) {
-                val b = bubble.box
-                if (norm.x in b.x..b.right && norm.y in b.y..b.bottom) {
-                    val area = b.width * b.height
+                if (bubble.contains(norm.x, norm.y)) {
+                    val area = bubble.box.width * bubble.box.height
                     if (area < bestArea) {
                         bestArea = area
-                        bestMatch = layout to bubble
+                        bestMatch = BubbleHit(layout, bubble, bubble.characterAt(norm.x, norm.y))
                     }
                 }
             }
@@ -333,9 +336,9 @@ internal fun MangaGestureCanvas(
 
     fun triggerShiftHover(point: Offset) {
         val hit = findHitBubble(point)
-        if (hit != null && hit.second.id != lastShiftHoverBubbleId && hit.second.id != latestSelectedBubbleId) {
-            lastShiftHoverBubbleId = hit.second.id
-            latestOnBubbleTap(hit.first.page.pageIndex, hit.second)
+        if (hit != null && isNewHover(hit.bubble, hit.character, lastShiftHover, latestSelectedBubbleId, latestSelectedCharacters)) {
+            lastShiftHover = hit.bubble.id to hit.character
+            latestOnBubbleTap(hit.layout.page.pageIndex, hit.bubble, hit.character)
         }
     }
 
@@ -343,7 +346,7 @@ internal fun MangaGestureCanvas(
         if (shiftHeld && !latestDrawBoxMode) {
             lastHoverPoint?.let(::triggerShiftHover)
         } else if (!shiftHeld) {
-            lastShiftHoverBubbleId = null
+            lastShiftHover = null
         }
     }
 
@@ -460,7 +463,7 @@ internal fun MangaGestureCanvas(
                             }
                             PointerEventType.Exit -> {
                                 lastHoverPoint = null
-                                lastShiftHoverBubbleId = null
+                                lastShiftHover = null
                             }
                             PointerEventType.Move -> {
                                 if (event.changes.none { it.pressed }) {
@@ -476,7 +479,7 @@ internal fun MangaGestureCanvas(
                                     ) {
                                         triggerShiftHover(pos)
                                     } else if (!mods.isShiftPressed) {
-                                        lastShiftHoverBubbleId = null
+                                        lastShiftHover = null
                                     }
                                 }
                             }
@@ -580,7 +583,7 @@ internal fun MangaGestureCanvas(
                     onTap = { tap ->
                         val hit = findHitBubble(tap)
                         if (hit != null) {
-                            latestOnBubbleTap(hit.first.page.pageIndex, hit.second)
+                            latestOnBubbleTap(hit.layout.page.pageIndex, hit.bubble, hit.character)
                         } else if (containerSize.width > 0f) {
                             latestOnTapZone((tap.x / containerSize.width).coerceIn(0f, 1f))
                         }
@@ -597,7 +600,7 @@ internal fun MangaGestureCanvas(
                                 currentPan = controller.panOffset,
                                 containerSize = containerSize,
                                 imageSize = Size(primaryBmp.width.toFloat(), primaryBmp.height.toFloat()),
-                                tappedBubble = hit?.second?.box,
+                                tappedBubble = hit?.bubble?.box,
                             )
                         } else {
                             // Double-spread zoom centered around the tapped viewport location.
@@ -737,6 +740,18 @@ internal fun MangaGestureCanvas(
                             cornerRadius = corner,
                             style = Stroke(width = if (isSelected) selectedStrokePx else strokePx),
                         )
+                        if (isSelected && selectedCharacters != null) {
+                            for (word in bubble.boxesOf(selectedCharacters)) {
+                                val wordRect = MangaGestureMath.boxToViewportRectInRect(
+                                    box = word,
+                                    baseRect = baseRect,
+                                    scale = controller.scale,
+                                    panOffset = controller.panOffset,
+                                    containerSize = containerSize,
+                                )
+                                drawWordMark(wordRect, selectedStrokeColor)
+                            }
+                        }
                     }
                 }
 
@@ -766,4 +781,24 @@ internal fun MangaGestureCanvas(
             }
         }
     }
+}
+
+private data class BubbleHit(val layout: PageLayoutRect, val bubble: MangaBubble, val character: Int?)
+
+/** Whether Shift hover has come to another word: not the one just asked for or the one shown. */
+internal fun isNewHover(
+    bubble: MangaBubble,
+    character: Int?,
+    last: Pair<String, Int?>?,
+    selectedBubbleId: String?,
+    selectedCharacters: IntRange?,
+): Boolean {
+    if (last == bubble.id to character) return false
+    if (bubble.id != selectedBubbleId) return true
+    return character != null && (selectedCharacters == null || character !in selectedCharacters)
+}
+
+/** Marks the word looked up; see-through on every screen, as it covers the word itself. */
+internal fun DrawScope.drawWordMark(rect: Rect, color: Color) {
+    drawRect(color = color.copy(alpha = 0.3f), topLeft = rect.topLeft, size = rect.size)
 }

@@ -120,7 +120,69 @@ data class MangaBubble(
     val vertical: Boolean = true,
     val confidence: Float = 1f,
     val engine: MangaOcrSource = MangaOcrSource.LOCAL_MANGA_OCR,
-)
+    /**
+     * Where each character of [text] is on the page: left, top, right and bottom in 1/[CHARACTER_SCALE] of its
+     * width and height, four numbers for each. Empty if not known (an AI's text, pages read by an earlier version).
+     */
+    val characters: List<Int> = emptyList(),
+) {
+    private val hasCharacters: Boolean get() = text.isNotEmpty() && characters.size == 4 * text.length
+
+    /** Whether the point is on the bubble's text; its characters can reach a little out of [box]. */
+    fun contains(x: Float, y: Float): Boolean {
+        if (x in box.x..box.right && y in box.y..box.bottom) return true
+        return hasCharacters && text.indices.any { distance(it, x * CHARACTER_SCALE, y * CHARACTER_SCALE) == 0f }
+    }
+
+    /** The character of [text] nearest to the point of the page, or null if their places are not known. */
+    fun characterAt(x: Float, y: Float): Int? =
+        if (!hasCharacters) null else text.indices.minByOrNull { distance(it, x * CHARACTER_SCALE, y * CHARACTER_SCALE) }
+
+    /** The boxes around the characters in [range]: one for each column (or row) they are in. */
+    fun boxesOf(range: IntRange): List<MangaBox> {
+        if (!hasCharacters) return emptyList()
+        val runs = ArrayList<IntArray>()
+        for (i in range) {
+            if (i !in text.indices) continue
+            val next = IntArray(4) { characters[4 * i + it] }
+            val last = runs.lastOrNull()
+            val sameLine = last != null &&
+                if (vertical) next[0] < last[2] && next[2] > last[0] else next[1] < last[3] && next[3] > last[1]
+            if (last != null && sameLine) {
+                for (side in 0..1) last[side] = minOf(last[side], next[side])
+                for (side in 2..3) last[side] = maxOf(last[side], next[side])
+            } else {
+                runs += next
+            }
+        }
+        return runs.map { (left, top, right, bottom) ->
+            MangaBox(
+                left / CHARACTER_SCALE, top / CHARACTER_SCALE,
+                (right - left) / CHARACTER_SCALE, (bottom - top) / CHARACTER_SCALE,
+            )
+        }
+    }
+
+    private fun distance(index: Int, x: Float, y: Float): Float {
+        val at = 4 * index
+        val dx = maxOf(characters[at] - x, x - characters[at + 2], 0f)
+        val dy = maxOf(characters[at + 1] - y, y - characters[at + 3], 0f)
+        return dx * dx + dy * dy
+    }
+
+    companion object {
+        const val CHARACTER_SCALE = 10_000f
+
+        /** [boxes], one for each character, as [characters]. */
+        fun packCharacters(boxes: List<MangaBox>): List<Int> = boxes.flatMap { box ->
+            listOf(box.x, box.y, box.right, box.bottom).map { (it.coerceIn(0f, 1f) * CHARACTER_SCALE).roundToInt() }
+        }
+    }
+}
+
+/** The bubble at a point of the page (0 to 1): the smallest if several overlap there. */
+fun MangaPageOcr.bubbleAt(x: Float, y: Float): MangaBubble? =
+    bubbles.filter { it.contains(x, y) }.minByOrNull { it.box.width * it.box.height }
 
 /** All OCR bubbles for a single manga page. */
 @Serializable

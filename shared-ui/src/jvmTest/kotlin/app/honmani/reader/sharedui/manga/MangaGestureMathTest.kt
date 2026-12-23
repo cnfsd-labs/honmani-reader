@@ -11,7 +11,10 @@ package app.honmani.reader.sharedui.manga
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import app.honmani.reader.data.manga.MangaBox
+import app.honmani.reader.data.manga.MangaBubble
+import app.honmani.reader.data.manga.MangaOcrSource
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -287,5 +290,27 @@ class MangaGestureMathTest {
             ),
             pairedFromStart,
         )
+    }
+
+    private val bubble = MangaBubble(
+        id = "a",
+        box = MangaBox(0f, 0f, 1f, 1f),
+        text = "大学",
+        characters = MangaBubble.packCharacters(listOf(MangaBox(0f, 0f, 1f, 0.5f), MangaBox(0f, 0.5f, 1f, 0.5f))),
+    )
+
+    @Test
+    fun hoverLooksUpEachWordOnce() {
+        assertTrue(isNewHover(bubble, 0, last = null, selectedBubbleId = null, selectedCharacters = null))
+        assertFalse(isNewHover(bubble, 0, last = "a" to 0, selectedBubbleId = null, selectedCharacters = null))
+        assertFalse(isNewHover(bubble, 1, last = "a" to 0, selectedBubbleId = "a", selectedCharacters = 0..1))
+        assertTrue(isNewHover(bubble, 2, last = "a" to 0, selectedBubbleId = "a", selectedCharacters = 0..1))
+        assertFalse(isNewHover(bubble, null, last = null, selectedBubbleId = "a", selectedCharacters = null))
+    }
+
+    @Test
+    fun aBubbleReadDifferentlyLosesThePlacesOfItsCharacters() {
+        assertEquals(bubble.characters, bubble.withNewText("大学", MangaOcrSource.LOCAL_NDL_OCR).characters)
+        assertTrue(bubble.withNewText("大字の", MangaOcrSource.LOCAL_NDL_OCR).characters.isEmpty())
     }
 }

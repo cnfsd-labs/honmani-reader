@@ -666,7 +666,7 @@ private fun SharedHonmaniShell(
                             request = lookup,
                             onClose = { activeLookup = null },
                             resolveAiContext = { resolveEpubAiContext(lookup) },
-                            onWordFound = ::markWord,
+                            onWordFound = { _, length -> markWord(length) },
                             highlights = highlights,
                             highlightTap = lookupTap,
                         )
@@ -689,7 +689,7 @@ private fun SharedHonmaniShell(
                                 request = lookup,
                                 onClose = { activeLookup = null },
                                 resolveAiContext = { resolveEpubAiContext(lookup) },
-                                onWordFound = ::markWord,
+                                onWordFound = { _, length -> markWord(length) },
                                 highlights = highlights,
                                 highlightTap = lookupTap,
                             )

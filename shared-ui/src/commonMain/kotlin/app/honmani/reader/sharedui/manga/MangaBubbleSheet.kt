@@ -109,6 +109,7 @@ internal fun MangaBubbleSheet(
                         request.copy(
                             text = rereadText,
                             sentence = rereadText,
+                            wordStart = 0,
                         ),
                         targetEngine,
                     )

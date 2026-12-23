@@ -40,12 +40,20 @@ class MangaOcrRecognizerTest {
                 return mapOf(
                     "ids" to OnnxTensorValue.LongTensor(longArrayOf(id("い"), id("猫"), 6817L + 1 + 1, id("が")), longArrayOf(4L)),
                     "order" to OnnxTensorValue.LongTensor(longArrayOf(1L, 3L, 0L, 2L), longArrayOf(4L)),
+                    "boxes" to OnnxTensorValue.FloatTensor(
+                        FloatArray(16) { i -> (i / 4 + if (i % 4 >= 2) 1 else 0) * 64f },
+                        longArrayOf(4L, 4L),
+                    ),
                 )
             }
             override fun close() = Unit
         }
         // The last one is the model's single character for "!?".
-        assertEquals("猫がい！？", MangaOcrRecognizer(session, vocab).recognize(RgbImage(32, 32, IntArray(1024) { 0xFFFFFF })))
+        val reading = MangaOcrRecognizer(session, vocab).read(RgbImage(32, 32, IntArray(1024) { 0xFFFFFF }))
+        assertEquals("猫がい！？", reading.text)
+        // The model saw the picture 256 pixels wide; both characters of "!?" are in one place.
+        assertEquals(listOf(0.25f, 0.75f, 0f, 0.5f, 0.5f), reading.characters.map { it.x })
+        assertEquals(0.25f, reading.characters.first().height, 0.001f)
     }
 
     @Test
@@ -64,7 +72,11 @@ class MangaOcrRecognizerTest {
 
     @Test
     fun japaneseTextGetsWideMarksAndNoSpaces() {
-        assertEquals("もう！！（怒）…", MangaOcrRecognizer.postProcess("もう !!(怒)…"))
-        assertEquals("OK! Go?", MangaOcrRecognizer.postProcess("OK! Go? "))
+        fun read(text: String) = MangaOcrRecognizer.postProcess(text, text.indices.map { MangaBox(it / 100f, 0f, 0.01f, 1f) })
+        val japanese = read("もう !!(怒)…")
+        assertEquals("もう！！（怒）…", japanese.text)
+        assertEquals(listOf(0, 1, 3, 4, 5, 6, 7, 8), japanese.characters.map { Math.round(it.x * 100) })
+        assertEquals("OK! Go?", read("OK! Go? ").text)
+        assertEquals(7, read("OK! Go? ").characters.size)
     }
 }

@@ -18,6 +18,8 @@ enum class LayoutMode {
 data class MangaLookupRequest(
     val text: String,
     val sentence: String,
+    /** Where the word to look up first begins in [sentence]. */
+    val wordStart: Int = 0,
     val beforeSentences: List<String> = emptyList(),
     val afterSentences: List<String> = emptyList(),
     val bubbleBox: MangaBox,
@@ -28,6 +30,8 @@ data class MangaLookupRequest(
     val chapterKey: String,
     val pageIndex: Int,
     val onRereadBubble: suspend (MangaOcrSource) -> String? = { null },
+    /** The word the panel shows, for marking it on the page: its start in [sentence] and its length. */
+    val onWordFound: (start: Int, length: Int) -> Unit = { _, _ -> },
 )
 
 /**

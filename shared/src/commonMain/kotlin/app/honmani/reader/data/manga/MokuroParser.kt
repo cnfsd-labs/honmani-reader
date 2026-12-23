@@ -56,7 +56,9 @@ object MokuroParser {
                 val y2 = block.box[3].toFloat()
                 val box = MangaBox.fromPixelRect(x1, y1, x2, y2, width, height)
                 if (box.isEmpty) return@mapIndexedNotNull null
-                val lines = block.lines.map { it.trim() }.filter { it.isNotEmpty() }
+                val written = block.lines.withIndex().map { (i, line) -> line.trim() to block.lineCorners.getOrNull(i) }
+                    .filter { (line, _) -> line.isNotEmpty() }
+                val lines = written.map { it.first }
                 val text = lines.joinToString("")
                 if (text.isBlank()) return@mapIndexedNotNull null
                 val vertical = block.vertical ?: ((y2 - y1) >= (x2 - x1))
@@ -68,6 +70,7 @@ object MokuroParser {
                     vertical = vertical,
                     confidence = 1f,
                     engine = MangaOcrSource.MOKURO,
+                    characters = charactersOf(written, vertical, width, height),
                 )
             }
             MokuroPageEntry(
@@ -88,6 +91,30 @@ object MokuroParser {
             volume = raw.volume,
             pages = pages,
         )
+    }
+
+    /** A .mokuro file knows where each line is, not each character: they share the line evenly. */
+    private fun charactersOf(
+        lines: List<Pair<String, List<List<Double>>?>>,
+        vertical: Boolean,
+        width: Int,
+        height: Int,
+    ): List<Int> {
+        val boxes = ArrayList<MangaBox>()
+        for ((line, corners) in lines) {
+            val points = corners?.filter { it.size >= 2 }.orEmpty()
+            if (points.size < 2) return emptyList()
+            val left = points.minOf { it[0] }.toFloat()
+            val top = points.minOf { it[1] }.toFloat()
+            val stepX = if (vertical) 0f else (points.maxOf { it[0] }.toFloat() - left) / line.length
+            val stepY = if (vertical) (points.maxOf { it[1] }.toFloat() - top) / line.length else 0f
+            val right = if (vertical) points.maxOf { it[0] }.toFloat() else left + stepX
+            val bottom = if (vertical) top + stepY else points.maxOf { it[1] }.toFloat()
+            for (i in line.indices) {
+                boxes += MangaBox.fromPixelRect(left + i * stepX, top + i * stepY, right + i * stepX, bottom + i * stepY, width, height)
+            }
+        }
+        return MangaBubble.packCharacters(boxes)
     }
 
     /**
@@ -158,5 +185,6 @@ object MokuroParser {
         val vertical: Boolean? = null,
         @SerialName("font_size") val fontSize: Double? = null,
         val lines: List<String> = emptyList(),
+        @SerialName("lines_coords") val lineCorners: List<List<List<Double>>> = emptyList(),
     )
 }

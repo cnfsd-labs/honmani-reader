@@ -31,7 +31,7 @@ class MangaPageOcrServiceTest {
             }
             mapOf("blk" to OnnxTensorValue.FloatTensor(boxes, longArrayOf(1L, 3L, 7L)))
         }
-        val reader = session("img", "ids", "order") { inputs ->
+        val reader = session("img", "ids", "order", "boxes") { inputs ->
             most.accumulateAndGet(running.incrementAndGet(), ::maxOf)
             val colour = (inputs.getValue("img") as OnnxTensorValue.FloatTensor).data[0].toLong()
             Thread.sleep(150 - colour * 40)
@@ -39,6 +39,8 @@ class MangaPageOcrServiceTest {
             mapOf(
                 "ids" to OnnxTensorValue.LongTensor(longArrayOf(colour), longArrayOf(1L)),
                 "order" to OnnxTensorValue.LongTensor(longArrayOf(0L), longArrayOf(1L)),
+                // The left upper corner of the crop.
+                "boxes" to OnnxTensorValue.FloatTensor(floatArrayOf(0f, 0f, 8f, 8f), longArrayOf(1L, 4L)),
             )
         }
         val opened = CopyOnWriteArraySet<Pair<String, Int>>()
@@ -58,6 +60,11 @@ class MangaPageOcrServiceTest {
 
         assertEquals(listOf("一", "二", "三"), result.bubbles.map { it.text })
         assertTrue(result.bubbles.zipWithNext().all { (a, b) -> a.box.x > b.box.x })
+        // Each character is where its bubble is on the page; the crop begins a little before the bubble.
+        result.bubbles.forEach { bubble ->
+            val place = bubble.boxesOf(0..0).single()
+            assertTrue(place.x in bubble.box.x - 0.05f..bubble.box.x && place.y in bubble.box.y - 0.05f..bubble.box.y)
+        }
         assertEquals(threads.bubblesAtOnce, most.get())
         assertEquals(
             setOf(MangaOcrModelCatalog.DETECTOR.fileName to 4, MangaOcrModelCatalog.RECOGNIZER.fileName to 2),

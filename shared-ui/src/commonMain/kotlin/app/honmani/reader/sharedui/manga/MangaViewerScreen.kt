@@ -113,6 +113,8 @@ import app.honmani.reader.data.manga.MangaPageOcr
 import app.honmani.reader.data.manga.MangaReadingMode
 import app.honmani.reader.data.ocr.PlatformImages
 import app.honmani.reader.data.stats.ReadingDayEntity
+import app.honmani.reader.lookup.LookupGroups
+import app.honmani.reader.lookup.WordAtTap
 import app.honmani.reader.platform.HonmaniLog
 import app.honmani.reader.platform.inWriteTransaction
 import app.honmani.reader.sharedui.platform.BackHandlers
@@ -128,6 +130,7 @@ import app.honmani.reader.sharedui.platform.decodeImageBitmap
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -142,7 +145,13 @@ private data class ActiveMangaLookup(
     val request: MangaLookupRequest,
     val engine: MangaOcrSource,
     val bubbleId: String?,
+    /** The characters of the word shown, for marking it on the page. */
+    val word: IntRange? = null,
 )
+
+/** This bubble read again: where the characters of another text are is not known. */
+internal fun MangaBubble.withNewText(text: String, engine: MangaOcrSource): MangaBubble =
+    copy(text = text, lines = listOf(text), engine = engine, characters = if (text == this.text) characters else emptyList())
 
 /**
  * Full-featured 5-mode manga viewer with in-place `.cbz`/folder streaming, `.mokuro` sidecar
@@ -270,6 +279,8 @@ fun MangaViewerScreen(
     var scanningRegion by remember { mutableStateOf(false) }
     var statusBanner by remember { mutableStateOf<String?>(null) }
     var activeLookup by remember(seriesId, chapterKey) { mutableStateOf<ActiveMangaLookup?>(null) }
+    // The search for the word under the last tap, before its lookup opens.
+    var findingWord by remember(seriesId, chapterKey) { mutableStateOf<Job?>(null) }
 
     var currentStepIndex by remember(seriesId, chapterKey, readingMode) {
         mutableIntStateOf(MangaViewerState.stepIndexForPage(readingMode, currentPageIndex, pageCount))
@@ -452,7 +463,7 @@ fun MangaViewerScreen(
         }.getOrNull()
     }
 
-    fun openBubbleLookup(pageIndex: Int, bubble: MangaBubble) {
+    fun openBubbleLookup(pageIndex: Int, bubble: MangaBubble, wordStart: Int) {
         markActivity()
         val opened = openedChapter ?: return
         val bubbles = ocrByPage[pageIndex]?.bubbles.orEmpty()
@@ -462,6 +473,11 @@ fun MangaViewerScreen(
         val request = MangaLookupRequest(
             text = bubble.text,
             sentence = bubble.text,
+            wordStart = wordStart,
+            // Also called for a word tapped in the panel's sentence.
+            onWordFound = { start, length ->
+                activeLookup?.takeIf { it.bubbleId == bubble.id }?.let { activeLookup = it.copy(word = start until start + length) }
+            },
             beforeSentences = before,
             afterSentences = after,
             bubbleBox = bubble.box,
@@ -482,22 +498,46 @@ fun MangaViewerScreen(
                 }
             },
         )
+        // The panel doesn't look the same word up again, so its mark stays.
+        val marked = activeLookup?.takeIf { it.bubbleId == bubble.id }?.word?.takeIf { it.first == wordStart }
         activeLookup = ActiveMangaLookup(
             request = request,
             engine = bubble.engine,
             bubbleId = bubble.id,
+            word = marked,
         )
+    }
+
+    /** Looks up the word at the tapped [character] of a bubble, or its first one if the places of the characters are not known. */
+    fun onBubbleTap(pageIndex: Int, bubble: MangaBubble, character: Int?) {
+        markActivity()
+        findingWord?.cancel()
+        if (character == null) {
+            openBubbleLookup(pageIndex, bubble, wordStart = 0)
+            return
+        }
+        findingWord = scope.launch {
+            val start = withContext(Dispatchers.IO) {
+                WordAtTap.start(bubble.text, character) { text ->
+                    LookupGroups.from(container.dictionaryLookup.lookup(text)).firstOrNull()?.source?.length ?: 0
+                }
+            }
+            openBubbleLookup(pageIndex, bubble, start)
+        }
     }
 
     /** Shows a re-read bubble's new text and keeps it, so the next tap on the bubble finds it too. */
     fun updateLookup(current: ActiveMangaLookup, request: MangaLookupRequest, engine: MangaOcrSource) {
         // A slow answer must not push away the lookup of a bubble tapped since.
-        if (activeLookup?.request === current.request) activeLookup = current.copy(request = request, engine = engine)
+        if (activeLookup?.request === current.request) {
+            val word = current.word.takeIf { request.text == current.request.text }
+            activeLookup = current.copy(request = request, engine = engine, word = word)
+        }
         val page = ocrByPage[request.pageIndex] ?: return
         if (current.bubbleId == null) return
         val updated = page.copy(
             bubbles = page.bubbles.map {
-                if (it.id == current.bubbleId) it.copy(text = request.text, lines = listOf(request.text), engine = engine) else it
+                if (it.id == current.bubbleId) it.withNewText(request.text, engine) else it
             },
         )
         ocrByPage[request.pageIndex] = updated
@@ -800,10 +840,11 @@ fun MangaViewerScreen(
                                 showBubbleOutlines = showBubbleOutlines,
                                 drawBoxMode = drawBoxMode,
                                 selectedBubbleId = activeLookup?.bubbleId,
+                                selectedCharacters = activeLookup?.word,
                                 shiftHeld = shiftHeld,
                                 isVerticalPaging = false,
                                 invertHorizontalTurn = isRtl,
-                                onBubbleTap = ::openBubbleLookup,
+                                onBubbleTap = ::onBubbleTap,
                                 onRegionSelected = ::scanBoxRegion,
                                 onTapZone = ::handleTapZone,
                                 onTurnPage = ::turnPage,
@@ -865,10 +906,11 @@ fun MangaViewerScreen(
                                 showBubbleOutlines = showBubbleOutlines,
                                 drawBoxMode = drawBoxMode,
                                 selectedBubbleId = activeLookup?.bubbleId,
+                                selectedCharacters = activeLookup?.word,
                                 shiftHeld = shiftHeld,
                                 isVerticalPaging = false,
                                 invertHorizontalTurn = true,
-                                onBubbleTap = ::openBubbleLookup,
+                                onBubbleTap = ::onBubbleTap,
                                 onRegionSelected = ::scanBoxRegion,
                                 onTapZone = ::handleTapZone,
                                 onTurnPage = ::turnPage,
@@ -908,10 +950,11 @@ fun MangaViewerScreen(
                                 showBubbleOutlines = showBubbleOutlines,
                                 drawBoxMode = drawBoxMode,
                                 selectedBubbleId = activeLookup?.bubbleId,
+                                selectedCharacters = activeLookup?.word,
                                 shiftHeld = shiftHeld,
                                 isVerticalPaging = true,
                                 invertHorizontalTurn = false,
-                                onBubbleTap = ::openBubbleLookup,
+                                onBubbleTap = ::onBubbleTap,
                                 onRegionSelected = ::scanBoxRegion,
                                 onTapZone = { hudVisible = !hudVisible },
                                 onTurnPage = ::turnPage,
@@ -975,10 +1018,11 @@ fun MangaViewerScreen(
                                     showBubbleOutlines = showBubbleOutlines,
                                     drawBoxMode = drawBoxMode,
                                     selectedBubbleId = activeLookup?.bubbleId,
+                                    selectedCharacters = activeLookup?.word,
                                     shiftHeld = shiftHeld,
                                     eInk = eInk,
                                     motionEnabled = motionEnabled,
-                                    onBubbleTap = ::openBubbleLookup,
+                                    onBubbleTap = ::onBubbleTap,
                                     onRegionSelected = ::scanBoxRegion,
                                     onToggleHud = {
                                         markActivity()
