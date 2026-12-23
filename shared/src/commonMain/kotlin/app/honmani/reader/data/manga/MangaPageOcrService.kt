@@ -45,6 +45,8 @@ data class MangaOcrJobState(
     val completedPages: Int = 0,
     val totalPages: Int = 0,
     val errorMessage: String? = null,
+    /** Nobody asked for it ([MangaReadAhead]): it makes way for a chapter the reader wants. */
+    val inAdvance: Boolean = false,
 )
 
 /** Abstraction for scheduling and cancelling batch chapter OCR (foreground service on Android or coroutine worker on desktop). */
@@ -59,9 +61,12 @@ interface MangaOcrScheduler {
         pageLoader: suspend (Int) -> RgbImage?,
         mokuroPages: Map<Int, MangaPageOcr> = emptyMap(),
         rightToLeft: Boolean = true,
-        /** Not asked for by the reader ([MangaReadAhead]): it can wait for a charged battery. */
+        /** Not asked for by the reader ([MangaReadAhead]): it can wait for a charged battery and never replaces a job. */
         inAdvance: Boolean = false,
-    )
+    ): Boolean
+
+    /** Returns once [state] tells about jobs left from before the app started. */
+    suspend fun ready() = Unit
 
     fun cancel(seriesId: String? = null, chapterKey: String? = null)
 
@@ -89,8 +94,9 @@ class CoroutineMangaOcrScheduler(
         mokuroPages: Map<Int, MangaPageOcr>,
         rightToLeft: Boolean,
         inAdvance: Boolean,
-    ) {
+    ): Boolean {
         synchronized(lock) {
+            if (inAdvance && _state.value.status == MangaOcrJobStatus.RUNNING) return false
             activeJob?.cancel()
             _state.value = MangaOcrJobState(
                 status = MangaOcrJobStatus.RUNNING,
@@ -99,6 +105,7 @@ class CoroutineMangaOcrScheduler(
                 chapterTitle = chapterTitle,
                 completedPages = 0,
                 totalPages = pageCount.coerceAtLeast(0),
+                inAdvance = inAdvance,
             )
             val job = ++generation
             fun report(change: (MangaOcrJobState) -> MangaOcrJobState) = synchronized(lock) {
@@ -138,6 +145,7 @@ class CoroutineMangaOcrScheduler(
                 }
             }
         }
+        return true
     }
 
     override fun cancel(seriesId: String?, chapterKey: String?) {

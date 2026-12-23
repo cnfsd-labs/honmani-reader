@@ -6,6 +6,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -26,14 +27,17 @@ class MangaReadAheadTest {
 
     private class FakeScheduler : MangaOcrScheduler {
         override val state = MutableStateFlow(MangaOcrJobState())
-        fun set(status: MangaOcrJobStatus, chapter: String) {
-            state.value = MangaOcrJobState(status, "s", chapter)
+        fun set(status: MangaOcrJobStatus, chapter: String, inAdvance: Boolean = true) {
+            state.value = MangaOcrJobState(status, "s", chapter, inAdvance = inAdvance)
         }
 
         override fun enqueue(
             seriesId: String, chapterKey: String, chapterTitle: String, pageCount: Int, pageLoader: suspend (Int) -> RgbImage?,
             mokuroPages: Map<Int, MangaPageOcr>, rightToLeft: Boolean, inAdvance: Boolean,
-        ) = set(MangaOcrJobStatus.RUNNING, chapterKey)
+        ): Boolean {
+            set(MangaOcrJobStatus.RUNNING, chapterKey)
+            return true
+        }
 
         override fun cancel(seriesId: String?, chapterKey: String?) = set(MangaOcrJobStatus.CANCELLED, chapterKey.orEmpty())
         override fun dismissFinished() = Unit
@@ -81,7 +85,7 @@ class MangaReadAheadTest {
             val ahead = ahead()
             val job = ahead.wake()
             ahead.reading("a")
-            scheduler.set(MangaOcrJobStatus.RUNNING, "asked")
+            scheduler.set(MangaOcrJobStatus.RUNNING, "asked", inAdvance = false)
             withTimeout(5_000) { ahead.running.first { it == null } }
             scheduler.set(MangaOcrJobStatus.COMPLETED, "asked")
             ahead.reading("a")
@@ -107,6 +111,30 @@ class MangaReadAheadTest {
             ahead.reading("a")
             assertEquals(listOf("a", "a"), started)
         }
+    }
+
+    @Test
+    fun switchedOffAndOnAgainAtOnceItGoesOn() {
+        runBlocking {
+            val ahead = ahead()
+            ahead.wake()
+            ahead.reading("a")
+            ahead.stop()
+            ahead.wake(again = true)
+            withTimeout(5_000) { while (started.size < 2) delay(5) }
+            assertEquals(listOf("a", "a"), started)
+        }
+    }
+
+    @Test
+    fun switchingOffEndsAJobLeftFromBeforeTheAppStarted() {
+        scheduler.set(MangaOcrJobStatus.RUNNING, "a")
+        ahead().stop()
+        assertEquals(MangaOcrJobStatus.CANCELLED, scheduler.state.value.status)
+        // Not one the reader asked for.
+        scheduler.set(MangaOcrJobStatus.RUNNING, "asked", inAdvance = false)
+        ahead().stop()
+        assertEquals(MangaOcrJobStatus.RUNNING, scheduler.state.value.status)
     }
 
     @Test

@@ -1,5 +1,8 @@
 package app.honmani.reader.ui.library
 
+import app.honmani.reader.sharedui.resources.library_refresh_details
+import app.honmani.reader.sharedui.resources.library_refresh
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -60,6 +63,8 @@ fun AddBookSheet(
     onOpenCatalog: (OpdsCatalog) -> Unit,
     onEditCatalog: (OpdsCatalog) -> Unit,
     onAddCatalog: () -> Unit,
+    /** Null: nothing is set up that could have new books. */
+    onRefresh: (() -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
     PullDownSheet(onDismiss = onDismiss) {
@@ -122,6 +127,15 @@ fun AddBookSheet(
                     modifier = Modifier.clickable(role = Role.Button) {
                         if (catalog.needsPassword) onEditCatalog(catalog) else onOpenCatalog(catalog)
                     },
+                )
+            }
+            if (onRefresh != null) {
+                ListItem(
+                    leadingContent = { Icon(Icons.Filled.Refresh, contentDescription = null) },
+                    headlineContent = { Text(stringResource(Res.string.library_refresh)) },
+                    supportingContent = { Text(stringResource(Res.string.library_refresh_details)) },
+                    colors = colors,
+                    modifier = Modifier.clickable(role = Role.Button, onClick = onRefresh),
                 )
             }
             ListItem(

@@ -102,7 +102,7 @@ not your device's model or operating system version (progress sync sends the nam
   the list is kept on your device until you refresh it. Their own privacy policies apply.
 - **Book servers you add yourself** (OPDS catalogues such as Calibre-Web). Honmani connects only
   to the addresses you enter, and to the addresses those servers' catalogues link to for covers, pages, search
-  and book files (without your login), when the app starts if automatic import is on (it is by default for a new server; on a phone not over mobile data unless you allow it) and when you open
+  and book files (without your login), when the app starts if automatic import is on (it is by default for a new server; on a phone not over mobile data unless you allow it), when you refresh the library and when you open
   the catalogue; a search you type in a server's catalogue is sent to that server. If you give a user name and password, the password is stored
   encrypted on your device and sent only to that server.
   At an unencrypted address (`http://`) anyone on the same network can read a password that
@@ -118,8 +118,8 @@ not your device's model or operating system version (progress sync sends the nam
   the computer's name on Windows) and a random id Honmani made for this device (so the server can
   tell your devices apart), and reads back the position saved by your other devices: when you
   open a book, and once when you download a book from a book server. After a failed sync, "Sync now"
-  (reader menu or Settings) sends the positions not sent yet; if none were waiting, the reader
-  reads the open book's position back again and Settings checks your login with the server. You can
+  (reader menu or Settings) and refreshing the library send the positions not sent yet; if none were waiting, the reader
+  reads the open book's position back again, and Settings and the library check your login with the server. You can
   also turn this on from a book server's settings, with that server's address and login.
   For KOReader's sync servers Honmani keeps only an MD5 hash of your password, encrypted on
   your device, as KOReader does. Calibre-Web Automated checks your Calibre-Web password

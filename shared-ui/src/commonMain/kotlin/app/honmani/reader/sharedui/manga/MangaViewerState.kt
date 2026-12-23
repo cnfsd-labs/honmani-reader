@@ -64,7 +64,7 @@ object MangaViewerState {
         MangaReadingMode.RTL_PAGED -> "RTL"
         MangaReadingMode.LTR_PAGED -> "LTR"
         MangaReadingMode.DOUBLE_SPREAD -> "Spread"
-        MangaReadingMode.CONTINUOUS_VERTICAL -> "Webtoon"
+        MangaReadingMode.CONTINUOUS_VERTICAL -> "Continuous"
         MangaReadingMode.VERTICAL_SNAP -> "V-Snap"
     }
 

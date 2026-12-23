@@ -16,22 +16,22 @@ import kotlinx.coroutines.flow.Flow
  * loops; at most one semantic pulse per user action.
  */
 enum class Haptic {
-    /** A deliberate action succeeded (Got it, Mark as learned, Added to Anki, milestone, quiz estimate). */
+    /** A deliberate action succeeded (Got it, Mark as learned, Added to Anki, manga chapter marked read, milestone, quiz estimate). */
     Confirm,
 
     /** A negative outcome or failure (Forgot, Anki add failed/refused). */
     Reject,
 
-    /** A long press engaged (selection mark in a book). */
+    /** A long press engaged (selection mark in a book, a box on a manga page). */
     LongPress,
 
-    /** A drag crossed its commit point (review swipe, panel swipe-to-close). */
+    /** A drag crossed its commit point (review swipe, panel swipe-to-close, past the last manga page). */
     ThresholdOn,
 
     /** A drag retreated back inside its commit point. */
     ThresholdOff,
 
-    /** A fine stepped adjustment (chart scrub, match stepper, slider detent). */
+    /** A fine stepped adjustment (chart scrub, match stepper, slider detent, each page on the manga slider). */
     Tick,
 
     /** Drag-extending a text selection mark across characters. */

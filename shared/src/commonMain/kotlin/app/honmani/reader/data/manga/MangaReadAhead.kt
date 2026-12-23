@@ -1,5 +1,6 @@
 package app.honmani.reader.data.manga
 
+import java.util.concurrent.ConcurrentHashMap
 import app.honmani.reader.platform.HonmaniLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -29,7 +30,14 @@ class MangaReadAhead(
 ) {
     private val lock = Any()
     private var job: Job? = null
-    private val tried = HashSet<Pair<String, String>>()
+    private val tried: MutableSet<Pair<String, String>> = ConcurrentHashMap.newKeySet()
+
+    /** Woken while it was running: it looks once more before it ends. */
+    private var wanted = false
+
+    /** How often it was switched on or asked for, to tell a cancel from before that. */
+    @Volatile
+    private var asked = 0
     private val _running = MutableStateFlow<Pair<String, String>?>(null)
 
     /** The series and chapter being read in advance. */
@@ -37,10 +45,15 @@ class MangaReadAhead(
 
     /** Goes on if there is anything to read. [again]: also after a cancel, and with chapters that failed. */
     fun wake(again: Boolean = false): Job = synchronized(lock) {
-        job?.takeIf { it.isActive }?.let { return it }
         if (again) {
             tried.clear()
             cancelled = false
+            asked++
+        }
+        job?.takeIf { it.isActive }?.let {
+            // It may be past looking for chapters already.
+            wanted = true
+            return it
         }
         scope.launch(Dispatchers.Default) { work() }.also { job = it }
     }
@@ -50,12 +63,29 @@ class MangaReadAhead(
     private var cancelled = false
 
     fun stop() {
-        val (series, chapter) = _running.value ?: return
-        scheduler.cancel(series, chapter)
+        // Also a job left from before the app was started again.
+        val job = scheduler.state.value
+        if (job.inAdvance && job.status == MangaOcrJobStatus.RUNNING) scheduler.cancel()
     }
 
     private suspend fun work() {
+        scheduler.ready()
+        while (true) {
+            readAll()
+            onDone()
+            synchronized(lock) {
+                if (!wanted) {
+                    job = null
+                    return
+                }
+                wanted = false
+            }
+        }
+    }
+
+    private suspend fun readAll() {
         while (enabled() && !cancelled) {
+            val askedBefore = asked
             scheduler.state.first { it.status != MangaOcrJobStatus.RUNNING }
             if (!enabled()) break
             val next = candidates().firstOrNull { (it.seriesId to it.canonicalChapterKey) !in tried } ?: break
@@ -71,17 +101,21 @@ class MangaReadAhead(
                     HonmaniLog.w("Honmani.manga.ahead", "Could not read ${next.title} in advance", e)
                     false
                 }
-                if (!started) continue
+                if (!started) {
+                    // The reader's own chapter came first: this one's turn comes again.
+                    if (scheduler.state.value.status == MangaOcrJobStatus.RUNNING) tried -= id
+                    continue
+                }
+                if (!enabled()) scheduler.cancel(id.first, id.second)
                 val end = scheduler.state.first { it.status != MangaOcrJobStatus.RUNNING || (it.seriesId to it.chapterKey) != id }
                 when {
                     // Another chapter took its place: this one's turn comes again.
                     (end.seriesId to end.chapterKey) != id && end.status == MangaOcrJobStatus.RUNNING -> tried -= id
-                    end.status == MangaOcrJobStatus.CANCELLED -> cancelled = true
+                    end.status == MangaOcrJobStatus.CANCELLED -> if (asked == askedBefore) cancelled = true
                 }
             } finally {
                 _running.value = null
             }
         }
-        onDone()
     }
 }

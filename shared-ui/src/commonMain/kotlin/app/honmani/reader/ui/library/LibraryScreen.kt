@@ -1,5 +1,12 @@
 package app.honmani.reader.ui.library
 
+import app.honmani.reader.sharedui.resources.manga_scan_done
+import app.honmani.reader.sharedui.resources.manga_scan_unreadable
+import app.honmani.reader.sharedui.resources.manga_scan_failed
+import org.jetbrains.compose.resources.getPluralString
+import org.jetbrains.compose.resources.getString
+import app.honmani.reader.sharedui.resources.library_refreshing
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import app.honmani.reader.ui.theme.motionScrollToPage
 import app.honmani.reader.ui.settings.OcrModelsSettingsScreen
 import app.honmani.reader.ui.nextPageInCycle
@@ -25,6 +32,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -187,6 +195,8 @@ fun LibraryScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val autoImport by viewModel.autoImport.collectAsStateWithLifecycle()
     val opdsState by opds.uiState.collectAsStateWithLifecycle()
+    val canRefresh by viewModel.canRefresh.collectAsStateWithLifecycle(false)
+    val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
     val shelfSettings = LocalHonmaniContainer.current.mangaShelfSettings
     val motionOn = LocalMotionEnabled.current
     val shelfPager = rememberPagerState(initialPage = if (shelfSettings.open.value) LibraryShelfMode.MANGA.ordinal else LibraryShelfMode.BOOKS.ordinal) {
@@ -197,7 +207,10 @@ fun LibraryScreen(
         snapshotFlow { shelfPager.settledPage }.collect { shelfSettings.setOpen(it == LibraryShelfMode.MANGA.ordinal) }
     }
     LaunchedEffect(viewModel) {
-        viewModel.mangaImported.collect { shelfPager.motionScrollToPage(LibraryShelfMode.MANGA.ordinal, motionOn) }
+        viewModel.mangaImported.collect {
+            // On its own: a swipe meanwhile ends the scrolling, not the listening.
+            launch { shelfPager.motionScrollToPage(LibraryShelfMode.MANGA.ordinal, motionOn) }
+        }
     }
     val firstPageCycle = remember { pageCycle }
     LaunchedEffect(pageCycle) {
@@ -254,6 +267,19 @@ fun LibraryScreen(
         if (book.format == BookFormat.TXT) saveText(name) else saveEpub(name)
     }
 
+    // Of the manga folders, whichever page is shown.
+    val mangaFolders = LocalHonmaniContainer.current.mangaFolders
+    LaunchedEffect(mangaFolders) {
+        mangaFolders.results.collect { result ->
+            val message = when {
+                result.failed -> getString(Res.string.manga_scan_failed)
+                result.unreadable > 0 -> getString(Res.string.manga_scan_unreadable)
+                else -> getPluralString(Res.plurals.manga_scan_done, result.series, result.series)
+            }
+            launch { snackbarHostState.showSnackbar(message) }
+        }
+    }
+
     // Notices are shown one at a time; each waits until the previous snackbar is gone.
     // Paired with a sequence number so consecutive identical messages still restart the effect.
     var notice by remember { mutableStateOf<Pair<Long, LibraryNotice>?>(null) }
@@ -295,6 +321,7 @@ fun LibraryScreen(
                 {
                     viewModel.showBook(added.lastId)
                     highlightedBook = added.lastId
+                    pasteScope.launch { shelfPager.motionScrollToPage(LibraryShelfMode.BOOKS.ordinal, motionOn) }
                 }
             }
             val longLived = retry != null || undo != null || failed is LibraryNotice.ReaderFailed ||
@@ -467,6 +494,9 @@ fun LibraryScreen(
                 onOpenChapter = onOpenMangaChapter,
                 onOpenModels = { ocrModels = true },
                 onSearching = { searchingPages[page] = it },
+                messages = snackbarHostState,
+                libraryScope = pasteScope,
+                showMessages = page == shelfPager.currentPage,
             )
         } else {
         LibraryContent(
@@ -476,6 +506,7 @@ fun LibraryScreen(
             uiState = uiState,
             autoImport = autoImport,
             snackbarHostState = snackbarHostState,
+            showMessages = page == shelfPager.currentPage,
             onAdd = { choosingSource = true },
             onFreeBooks = { freeBooks = true },
             onSample = viewModel::addSample,
@@ -516,6 +547,8 @@ fun LibraryScreen(
             onCancelPdfOcr = container.pdfOcrScheduler::cancel,
             onDismissPdfOcr = container.pdfOcrScheduler::dismissFinished,
             onSearching = { searchingPages[page] = it },
+            onRefresh = if (canRefresh) viewModel::refresh else null,
+            refreshing = refreshing,
         )
         }
         }
@@ -567,6 +600,14 @@ fun LibraryScreen(
     if (choosingSource) {
         AddBookSheet(
             catalogs = opdsState.catalogs,
+            onRefresh = if (canRefresh) {
+                {
+                    choosingSource = false
+                    viewModel.refresh()
+                }
+            } else {
+                null
+            },
             onPickFiles = {
                 choosingSource = false
                 picker()
@@ -622,6 +663,8 @@ fun LibraryScreen(
 private fun LibraryContent(
     uiState: LibraryUiState,
     snackbarHostState: SnackbarHostState,
+    /** Messages belong to both pages of the library and appear on the one in view. */
+    showMessages: Boolean = true,
     autoImport: AutoImportStatus? = null,
     onAdd: () -> Unit,
     onFreeBooks: () -> Unit = {},
@@ -639,6 +682,9 @@ private fun LibraryContent(
     onSearch: (String) -> Unit,
     /** Whether the search is open: the tabs below make room for the keyboard. */
     onSearching: (Boolean) -> Unit = {},
+    /** Pulling the shelf down looks for new books; null: nothing is set up that could have some. */
+    onRefresh: (() -> Unit)? = null,
+    refreshing: Boolean = false,
     modifier: Modifier = Modifier,
     onSetHidden: (id: Long, hidden: Boolean) -> Unit = { _, _ -> },
     onSaveCopy: (LibraryBook) -> Unit = {},
@@ -732,7 +778,8 @@ private fun LibraryContent(
         modifier = modifier,
         // No top bar: everything is within thumb reach at the bottom.
         bottomBar = {
-            Column(modifier = Modifier.imePadding()) {
+            // While searching the tabs are gone, so the field keeps clear of the system's own bar.
+            Column(modifier = Modifier.imePadding().then(if (searching) Modifier.navigationBarsPadding() else Modifier)) {
                 // No background: the buttons float over the covers, which fade out towards the
                 // tabs so the buttons stay readable (solid background on E-ink).
                 val fade = MaterialTheme.colorScheme.background
@@ -863,7 +910,7 @@ private fun LibraryContent(
                 }
             }
         },
-        snackbarHost = { SwipeableSnackbarHost(snackbarHostState) },
+        snackbarHost = { if (showMessages) SwipeableSnackbarHost(snackbarHostState) },
     ) { padding ->
         // Only the top inset: the covers scroll on under the floating toolbar, and the grid's
         // bottom padding lets the last row come up above it.
@@ -884,6 +931,7 @@ private fun LibraryContent(
             }
             uiState.adding?.let { AddingRow(stringResource(Res.string.library_adding, it)) }
             uiState.batch?.let { BatchRow(it, onCancelBatch) }
+            if (refreshing && autoImport == null) AddingRow(stringResource(Res.string.library_refreshing))
             autoImport?.let {
                 AddingRow(
                     text = stringResource(Res.string.library_auto_importing, it.catalogTitle, it.bookTitle),
@@ -938,30 +986,37 @@ private fun LibraryContent(
                     // E.g. every book hidden: the way to them must not disappear with the covers.
                     if (showHiddenLink) HiddenBooksLink(uiState.hiddenCount) { onShowHidden(true) }
                 }
-                else -> LazyVerticalGrid(
-                    columns = CoverColumns,
-                    state = gridState,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = bottomInset + 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                else -> PullToRefreshBox(
+                    // The line above tells about it, and for longer than a pull should stay open.
+                    isRefreshing = false,
+                    onRefresh = { onRefresh?.invoke() },
+                    enabled = onRefresh != null && !selecting,
                 ) {
-                    items(books, key = { it.id }) { book ->
-                        BookCard(
-                            modifier = if (LocalMotionEnabled.current) Modifier.animateItem() else Modifier,
-                            book = book,
-                            opening = book.id == uiState.opening,
-                            selecting = selecting,
-                            selected = book.id in selected,
-                            highlighted = book.id == highlightedBook,
-                            onOpen = { if (selecting) toggle(book.id) else onOpen(book.id) },
-                            onLongPress = { if (selecting) toggle(book.id) else detailsFor = book.id },
-                            difficulty = difficulty(book),
-                        )
-                    }
-                    if (showHiddenLink) {
-                        item(key = "hidden-books", span = { GridItemSpan(maxLineSpan) }) {
-                            HiddenBooksLink(uiState.hiddenCount) { onShowHidden(true) }
+                    LazyVerticalGrid(
+                        columns = CoverColumns,
+                        state = gridState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = bottomInset + 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        items(books, key = { it.id }) { book ->
+                            BookCard(
+                                modifier = if (LocalMotionEnabled.current) Modifier.animateItem() else Modifier,
+                                book = book,
+                                opening = book.id == uiState.opening,
+                                selecting = selecting,
+                                selected = book.id in selected,
+                                highlighted = book.id == highlightedBook,
+                                onOpen = { if (selecting) toggle(book.id) else onOpen(book.id) },
+                                onLongPress = { if (selecting) toggle(book.id) else detailsFor = book.id },
+                                difficulty = difficulty(book),
+                            )
+                        }
+                        if (showHiddenLink) {
+                            item(key = "hidden-books", span = { GridItemSpan(maxLineSpan) }) {
+                                HiddenBooksLink(uiState.hiddenCount) { onShowHidden(true) }
+                            }
                         }
                     }
                 }

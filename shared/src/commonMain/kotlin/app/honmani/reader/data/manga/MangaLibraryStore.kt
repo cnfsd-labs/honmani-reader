@@ -189,18 +189,30 @@ class MangaLibraryStore(
      */
     fun applyScan(
         scan: MangaLibraryScanResult,
+        /** Does nothing, and returns false, if the folder was removed while it was looked through. */
+        onlyIfWatched: Boolean = false,
         coverThumbnailWriter: ((ScannedMangaSeries) -> String?)? = null,
-    ) = synchronized(lock) {
+    ): Boolean {
+        // Reads the chapters' files, so not under the lock, which the screens wait for.
+        val covers = coverThumbnailWriter?.let { write -> scan.series.map(write) }
+        synchronized(lock) {
+            if (onlyIfWatched && scan.watchedFolderId !in watchedFoldersMap) return false
+            applyScanLocked(scan, covers)
+        }
+        return true
+    }
+
+    private fun applyScanLocked(scan: MangaLibraryScanResult, covers: List<String?>?) {
         val seenKeys = HashSet<Pair<String, String>>()
         val touchedSeriesIds = HashSet<String>()
 
-        for (scannedSeries in scan.series) {
+        for ((index, scannedSeries) in scan.series.withIndex()) {
             val matchedSeries = findSeriesLocked(scannedSeries.title, scannedSeries.altTitles)
             val targetSeriesId = matchedSeries?.seriesId ?: scannedSeries.seriesId
             touchedSeriesIds.add(targetSeriesId)
 
             val thumbPath = matchedSeries?.coverThumbPath?.takeIf { isChosenCover(it) && File(it).isFile }
-                ?: coverThumbnailWriter?.invoke(scannedSeries)
+                ?: covers?.get(index)
                 ?: matchedSeries?.coverThumbPath
             val mergedAlts = mergeAltTitles(
                 title = matchedSeries?.title ?: scannedSeries.title,

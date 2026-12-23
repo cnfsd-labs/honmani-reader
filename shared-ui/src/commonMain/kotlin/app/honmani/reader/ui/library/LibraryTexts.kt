@@ -1,5 +1,11 @@
 package app.honmani.reader.ui.library
 
+import app.honmani.reader.sharedui.resources.library_refreshed_sync_failed
+import app.honmani.reader.sharedui.resources.library_refreshed_folder_failed
+import app.honmani.reader.sharedui.resources.library_refreshed_wifi
+import app.honmani.reader.sharedui.resources.library_refreshed_server_failed
+import app.honmani.reader.sharedui.resources.library_refreshed_nothing
+import app.honmani.reader.sharedui.resources.library_refreshed_added
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.runtime.Composable
@@ -98,6 +104,18 @@ internal fun noticeText(notice: LibraryNotice): String = when (notice) {
             ),
         )
     }
+    is LibraryNotice.Refreshed -> listOfNotNull(
+        BatchSummary.sentence(
+            listOf(
+                notice.added to { n -> pluralOf(Res.plurals.library_refreshed_added, n, n) },
+                notice.unreadable to { n -> textOf(Res.string.library_folder_failed, n) },
+            ),
+        ).ifEmpty { stringResource(Res.string.library_refreshed_nothing) + "." },
+        if (notice.serverFailed) stringResource(Res.string.library_refreshed_server_failed) else null,
+        if (notice.waitingForWifi) stringResource(Res.string.library_refreshed_wifi) else null,
+        if (notice.folderFailed) stringResource(Res.string.library_refreshed_folder_failed) else null,
+        if (notice.syncFailed) stringResource(Res.string.library_refreshed_sync_failed) else null,
+    ).joinToString(" ")
     LibraryNotice.TextEmpty -> stringResource(Res.string.library_text_empty)
     LibraryNotice.TextTooLarge -> stringResource(Res.string.library_text_too_large, SharedText.MAX_BYTES / (1024 * 1024))
     LibraryNotice.NoBooksInFolder -> stringResource(Res.string.library_folder_no_books)

@@ -312,6 +312,18 @@
         <item quantity="one">Exported %1$d book</item>
         <item quantity="other">Exported %1$d books</item>
     </plurals>
+    <plurals name="library_refreshed_added">
+        <item quantity="one">%1$d new book</item>
+        <item quantity="other">%1$d new books</item>
+    </plurals>
+    <string name="library_refreshed_nothing">No new books</string>
+    <string name="library_refreshed_server_failed">A book server could not be reached.</string>
+    <string name="library_refreshed_wifi">On mobile data, books from servers wait for Wi-Fi.</string>
+    <string name="library_refreshed_folder_failed">The book folder could not be read.</string>
+    <string name="library_refreshed_sync_failed">The reading progress could not be synced.</string>
+    <string name="library_refreshing">Looking for new books…</string>
+    <string name="library_refresh">Refresh</string>
+    <string name="library_refresh_details">Looks for new books on your servers and in your folder, and sends reading progress</string>
     <plurals name="library_watched_added">
         <item quantity="one">%1$d new book from the watched folder</item>
         <item quantity="other">%1$d new books from the watched folder</item>
@@ -2102,6 +2114,7 @@
     <string name="about_mihon_schema">Mihon backup schema</string>
     <string name="about_mihon_schema_details">Compatible .tachibk progress reader · Apache 2.0</string>
     <string name="reader_jump_back">Back to where you were</string>
+    <string name="manga_bubble_frames">Frames around speech bubbles</string>
     <string name="manga_add">Add manga</string>
     <string name="manga_add_folder">Add manga folder</string>
     <string name="manga_add_folder_details">Mihon: choose the folder “Mihon” itself, not “downloads” inside it. Then the chapters you read there are marked as read here too.</string>
@@ -2142,6 +2155,8 @@
     <string name="manga_chapters_on_device">On this device: %1$d</string>
     <string name="manga_chapters">Show chapters</string>
     <string name="manga_none_here">No manga here.</string>
+    <string name="manga_show_all">Show all manga</string>
+    <string name="manga_removed_chapters">No longer on this device (%1$d)</string>
     <string name="manga_empty_title">No manga yet</string>
     <string name="manga_empty_message">Add the folder your manga is in. Honmani reads it where it is and copies nothing.</string>
     <string name="manga_empty_folders_message">There are no chapters in your folders yet. Download some in Mihon, or put .cbz files into a folder, then refresh.</string>

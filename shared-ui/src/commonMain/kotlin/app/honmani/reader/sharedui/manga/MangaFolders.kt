@@ -1,5 +1,9 @@
 package app.honmani.reader.sharedui.manga
 
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.BufferOverflow
 import app.honmani.reader.data.library.DocumentTree
 import app.honmani.reader.data.manga.MangaLibraryStore
 import app.honmani.reader.data.manga.MangaShelf
@@ -12,11 +16,8 @@ import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -39,8 +40,10 @@ class MangaFolders(
     private val _scanning = MutableStateFlow(false)
     val scanning: StateFlow<Boolean> = _scanning.asStateFlow()
 
-    private val _results = MutableSharedFlow<MangaScanResult>(extraBufferCapacity = 4)
-    val results: SharedFlow<MangaScanResult> = _results.asSharedFlow()
+    private val _results = Channel<MangaScanResult>(capacity = 4, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** Each result once; one that comes while no screen shows it (added in Settings) waits. */
+    val results: Flow<MangaScanResult> = _results.receiveAsFlow()
 
     private val _ahead = MutableStateFlow<TachibkPromptCandidate?>(null)
 
@@ -108,7 +111,7 @@ class MangaFolders(
                     _scanning.value = false
                 }
             }
-            if (!quiet) _results.emit(result)
+            if (!quiet) _results.trySend(result)
             onScanned()
         }
     }
@@ -119,20 +122,23 @@ class MangaFolders(
         var unreadable = 0
         var series = 0
         for (folder in folders) {
+            // Removed meanwhile, or replaced by the folder around it.
+            if (store.watchedFolders().none { it.id == folder.id }) continue
             val tree = openTree(folder.treeHandle)
             if (tree == null) {
                 unreadable++
                 continue
             }
             val result = MihonLibraryScanner.scan(tree, folder.id)
-            store.applyScan(result) { writeSeriesCoverThumbnail(dataDir, tree, it) }
+            if (!store.applyScan(result, onlyIfWatched = true) { writeSeriesCoverThumbnail(dataDir, tree, it) }) continue
             scanned++
             unreadable += result.unreadableFolders
             series += result.series.size
             _backups.value += folder.id to (result.tachibkFiles.maxOfOrNull { it.modified } ?: 0L)
             if (result.unreadableFolders == 0) {
-                // After the scan: the chapters now belong to this folder, so what was read of them is kept.
-                store.watchedFolders().filter { MangaShelf.isInside(it, folder) }.forEach { store.removeWatchedFolder(it.id) }
+                // Only folders whose chapters now belong to this one: it may not have looked that deep.
+                val holding = store.state.value.chapters.filter { it.isDownloaded }.mapTo(HashSet()) { it.watchedFolderId }
+                store.watchedFolders().filter { MangaShelf.isInside(it, folder) && it.id !in holding }.forEach { store.removeWatchedFolder(it.id) }
             }
             if (result.tachibkFiles.isEmpty()) continue
             val candidate = runCatching {

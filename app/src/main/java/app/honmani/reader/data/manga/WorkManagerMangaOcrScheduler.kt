@@ -8,6 +8,7 @@
  */
 package app.honmani.reader.data.manga
 
+import kotlinx.coroutines.CompletableDeferred
 import android.content.Context
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
@@ -51,10 +52,25 @@ class WorkManagerMangaOcrScheduler(
     @Volatile
     private var lastWorkId: UUID? = null
 
+    /** A job handed to WorkManager that it has not told about yet. */
+    @Volatile
+    private var awaitedWorkId: UUID? = null
+
+    private val known = CompletableDeferred<Unit>()
+
+    override suspend fun ready() = known.await()
+
     init {
         scope.launch {
             workManager.getWorkInfosForUniqueWorkFlow(UNIQUE_WORK_NAME).collect { infos ->
-                _state.value = mapWorkInfos(infos)
+                synchronized(this@WorkManagerMangaOcrScheduler) {
+                    val awaited = awaitedWorkId
+                    // Still about the job before the one just handed over.
+                    if (awaited != null && infos.none { it.id == awaited }) return@synchronized
+                    awaitedWorkId = null
+                    _state.value = mapWorkInfos(infos)
+                    known.complete(Unit)
+                }
             }
         }
     }
@@ -68,7 +84,8 @@ class WorkManagerMangaOcrScheduler(
         mokuroPages: Map<Int, MangaPageOcr>,
         rightToLeft: Boolean,
         inAdvance: Boolean,
-    ) {
+    ): Boolean = synchronized(this) {
+        if (inAdvance && _state.value.status == MangaOcrJobStatus.RUNNING) return false
         val meta = ActiveMeta(
             seriesId = seriesId,
             chapterKey = chapterKey,
@@ -84,6 +101,7 @@ class WorkManagerMangaOcrScheduler(
             chapterTitle = chapterTitle,
             completedPages = 0,
             totalPages = meta.pageCount,
+            inAdvance = inAdvance,
         )
         val request = OneTimeWorkRequestBuilder<MangaOcrWorker>()
             .setInputData(
@@ -97,8 +115,14 @@ class WorkManagerMangaOcrScheduler(
             )
             .setConstraints(Constraints.Builder().setRequiresBatteryNotLow(inAdvance).build())
             .addTag(TAG)
+            // Outlive the app, unlike activeMeta, and are there before the job has reported anything.
+            .addTag(SERIES_TAG + seriesId)
+            .addTag(CHAPTER_TAG + chapterKey)
+            .apply { if (inAdvance) addTag(IN_ADVANCE_TAG) }
             .build()
+        awaitedWorkId = request.id
         workManager.enqueueUniqueWork(UNIQUE_WORK_NAME, ExistingWorkPolicy.REPLACE, request)
+        true
     }
 
     override fun cancel(seriesId: String?, chapterKey: String?) {
@@ -119,6 +143,8 @@ class WorkManagerMangaOcrScheduler(
         }
     }
 
+    private fun WorkInfo.tagged(kind: String): String? = tags.firstOrNull { it.startsWith(kind) }?.removePrefix(kind)
+
     private fun mapWorkInfos(infos: List<WorkInfo>): MangaOcrJobState {
         val info = infos.firstOrNull { it.state == WorkInfo.State.RUNNING }
             ?: infos.firstOrNull { it.state == WorkInfo.State.ENQUEUED || it.state == WorkInfo.State.BLOCKED }
@@ -135,9 +161,11 @@ class WorkManagerMangaOcrScheduler(
         val meta = activeMeta
         val seriesId = progress.getString(MangaOcrWorker.KEY_SERIES_ID)
             ?: output.getString(MangaOcrWorker.KEY_SERIES_ID)
+            ?: info.tagged(SERIES_TAG)
             ?: meta?.seriesId
         val chapterKey = progress.getString(MangaOcrWorker.KEY_CHAPTER_KEY)
             ?: output.getString(MangaOcrWorker.KEY_CHAPTER_KEY)
+            ?: info.tagged(CHAPTER_TAG)
             ?: meta?.chapterKey
         val chapterTitle = progress.getString(MangaOcrWorker.KEY_CHAPTER_TITLE)
             ?: output.getString(MangaOcrWorker.KEY_CHAPTER_TITLE)
@@ -149,6 +177,7 @@ class WorkManagerMangaOcrScheduler(
 
         return when (info.state) {
             WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED, WorkInfo.State.RUNNING -> MangaOcrJobState(
+                inAdvance = IN_ADVANCE_TAG in info.tags,
                 status = MangaOcrJobStatus.RUNNING,
                 seriesId = seriesId,
                 chapterKey = chapterKey,
@@ -186,6 +215,9 @@ class WorkManagerMangaOcrScheduler(
 
     companion object {
         const val TAG = "manga-ocr"
+        private const val IN_ADVANCE_TAG = "manga-ocr-in-advance"
+        private const val SERIES_TAG = "manga-ocr-series:"
+        private const val CHAPTER_TAG = "manga-ocr-chapter:"
         private const val UNIQUE_WORK_NAME = "manga-ocr-chapter"
     }
 }

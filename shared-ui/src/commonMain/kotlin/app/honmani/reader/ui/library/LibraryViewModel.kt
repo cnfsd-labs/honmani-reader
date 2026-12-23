@@ -1,5 +1,12 @@
 package app.honmani.reader.ui.library
 
+import app.honmani.reader.platform.HonmaniLog
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.async
+import app.honmani.reader.data.opds.OpdsCheck
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -183,6 +190,17 @@ sealed interface LibraryNotice {
     /** The watched folder had new books ([imported] added, [failed] unreadable); sent only if there were any. */
     data class WatchedFolderAdded(val imported: Int, val failed: Int) : LibraryNotice
 
+    /** The reader asked to look for new books everywhere ([added] found); what could not be looked at. */
+    data class Refreshed(
+        val added: Int,
+        val serverFailed: Boolean = false,
+        val waitingForWifi: Boolean = false,
+        val folderFailed: Boolean = false,
+        val syncFailed: Boolean = false,
+        /** Files in the folder that are no readable books. */
+        val unreadable: Int = 0,
+    ) : LibraryNotice
+
     /** A folder import ended ([stopped]: cancelled; [incomplete]: too many files or too deep). */
     data class FolderImported(
         val imported: Int,
@@ -327,6 +345,12 @@ class LibraryViewModel(
     private val folderView: LibraryFolderView? = null,
     /** The folder looked at for new books when the library opens; null: none. */
     private val watchedFolder: WatchedFolder? = null,
+    /** Looks for new books on the book servers now; null: the reader stopped it. */
+    private val checkServers: suspend () -> OpdsCheck? = { OpdsCheck() },
+    /** Sends reading positions still waiting for progress sync; false if the server can't be reached. */
+    private val sendProgress: suspend () -> Boolean = { true },
+    /** Whether a server or a sync account is set up, so [refresh] has something to do. */
+    private val hasServers: Flow<Boolean> = flowOf(false),
     /** The title of a shared or pasted text that has none of its own, by default with today's date. */
     private val textTitle: () -> String = { "Shared text" },
     /** Exports and continues audiobooks; null: the app has none. */
@@ -838,78 +862,141 @@ class LibraryViewModel(
      * the settings row shows.
      */
     fun scanWatchedFolder() {
-        val watched = watchedFolder ?: return
-        if (watchJob?.isActive == true) return
-        val folder = watched.folder ?: return
+        if (watchedFolder?.folder == null || watchJob?.isActive == true) return
         watchJob = viewModelScope.launch {
-            val documents = if (watched.isPermitted()) {
+            val look = orElse(FolderLook()) { lookIntoFolder() }
+            if (look.imported > 0 || look.failed > 0) _notices.trySend(LibraryNotice.WatchedFolderAdded(look.imported, look.failed))
+        }
+    }
+
+    /** [refresh] has a server, a folder or a sync account to ask. */
+    val canRefresh: Flow<Boolean> = combine(hasServers, folderWatched()) { servers, folder -> servers || folder }
+
+    private fun folderWatched(): Flow<Boolean> {
+        val watched = watchedFolder ?: return flowOf(false)
+        return callbackFlow {
+            trySend(watched.folder != null)
+            val stop = watched.observe { trySend(watched.folder != null) }
+            awaitClose { stop() }
+        }
+    }
+
+    private val _refreshing = MutableStateFlow(false)
+    val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
+
+    /** Looks for new books in the watched folder and on the servers, and sends waiting reading positions. */
+    fun refresh() {
+        if (_refreshing.value) return
+        _refreshing.value = true
+        viewModelScope.launch {
+            try {
+                coroutineScope {
+                    val folder = async { orElse(FolderLook(unreadable = true)) { lookIntoFolder() } }
+                    val servers = async { orElse(OpdsCheck(failed = true)) { checkServers() } }
+                    val sent = async { orElse(false) { sendProgress() } }
+                    val look = folder.await()
+                    val check = servers.await()
+                    val result = LibraryNotice.Refreshed(
+                        added = (check?.added ?: 0) + look.imported,
+                        serverFailed = check?.failed == true,
+                        waitingForWifi = check?.waiting == true,
+                        folderFailed = look.unreadable,
+                        syncFailed = !sent.await(),
+                        unreadable = look.failed,
+                    )
+                    // Stopped by the reader: only worth a word if something came of the rest.
+                    if (check != null || result != LibraryNotice.Refreshed(added = 0)) _notices.trySend(result)
+                }
+            } finally {
+                _refreshing.value = false
+            }
+        }
+    }
+
+    /** One part of [refresh] that breaks counts as failed; the others go on. */
+    private suspend fun <T> orElse(broken: T, part: suspend () -> T): T = try {
+        part()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        HonmaniLog.w("Honmani.library", "Refresh failed", e)
+        broken
+    }
+
+    private class FolderLook(val imported: Int = 0, val failed: Int = 0, val unreadable: Boolean = false)
+
+    private val folderLookMutex = Mutex()
+
+    private suspend fun lookIntoFolder(): FolderLook = folderLookMutex.withLock {
+        val watched = watchedFolder ?: return FolderLook()
+        val folder = watched.folder ?: return FolderLook()
+        val documents = if (watched.isPermitted()) {
+            try {
+                openTree(folder)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+        } else {
+            null
+        }
+        if (documents == null) {
+            watched.setProblem(true)
+            return FolderLook(unreadable = true)
+        }
+        val removedHashes = dao.removedSourceIds(BookSource.FOLDER).toSet()
+        val scan = withContext(Dispatchers.IO) {
+            val settledBefore = System.currentTimeMillis() - WatchedFolderScan.SETTLE_MILLIS
+            WatchedFolderScan.find(documents, watched.seen, removedHashes, settledBefore) { entry ->
                 try {
-                    openTree(folder)
+                    openFile(documents.handleOf(entry.id))?.input?.use(WatchedFolderScan::sha256)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
                     null
                 }
-            } else {
-                null
             }
-            if (documents == null) {
-                watched.setProblem(true)
-                return@launch
-            }
-            val removedHashes = dao.removedSourceIds(BookSource.FOLDER).toSet()
-            val scan = withContext(Dispatchers.IO) {
-                val settledBefore = System.currentTimeMillis() - WatchedFolderScan.SETTLE_MILLIS
-                WatchedFolderScan.find(documents, watched.seen, removedHashes, settledBefore) { entry ->
-                    try {
-                        openFile(documents.handleOf(entry.id))?.input?.use(WatchedFolderScan::sha256)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Exception) {
-                        null
-                    }
-                }
-            }
-            if (scan.files.isEmpty() && scan.unreadableFolders > 0) {
-                // Keep what the scan marked (removed or oversized files), or it reads them again.
-                watched.seen.save()
-                watched.setProblem(true)
-                return@launch
-            }
-            watched.setProblem(false)
-            var imported = 0
-            // A file too large for a book is marked seen, so it is reported this once.
-            var failed = scan.tooLarge
-            try {
-                for (file in scan.files) {
-                    var removedMeanwhile = false
-                    val result = addMutex.withLock {
-                        // Removed while this scan was hashing: it stays away.
-                        removedMeanwhile = scan.hashes[file.id] in dao.removedSourceIds(BookSource.FOLDER)
-                        if (removedMeanwhile) return@withLock null
-                        val picked = withContext(Dispatchers.IO) { openFile(documents.handleOf(file.id)) }
-                        picked?.let { addQuietly(it, BookSource.FOLDER) }
-                    }
-                    if (removedMeanwhile) {
-                        watched.seen.mark(file)
-                        continue
-                    }
-                    when (result) {
-                        is BookAdder.Result.Added -> imported++
-                        is BookAdder.Result.AlreadyInLibrary -> Unit
-                        else -> failed++
-                    }
-                    // A file that could not be opened, handed to the reader or stored (storage full)
-                    // is tried again next time.
-                    if (result != null && result !is BookAdder.Result.ReaderFailed && result !is BookAdder.Result.NoSpace) {
-                        watched.seen.mark(file)
-                    }
-                }
-            } finally {
-                watched.seen.save()
-            }
-            if (imported > 0 || failed > 0) _notices.trySend(LibraryNotice.WatchedFolderAdded(imported, failed))
         }
+        if (scan.files.isEmpty() && scan.unreadableFolders > 0) {
+            // Keep what the scan marked (removed or oversized files), or it reads them again.
+            watched.seen.save()
+            watched.setProblem(true)
+            return FolderLook(unreadable = true)
+        }
+        watched.setProblem(false)
+        var imported = 0
+        // A file too large for a book is marked seen, so it is reported this once.
+        var failed = scan.tooLarge
+        try {
+            for (file in scan.files) {
+                var removedMeanwhile = false
+                val result = addMutex.withLock {
+                    // Removed while this scan was hashing: it stays away.
+                    removedMeanwhile = scan.hashes[file.id] in dao.removedSourceIds(BookSource.FOLDER)
+                    if (removedMeanwhile) return@withLock null
+                    val picked = withContext(Dispatchers.IO) { openFile(documents.handleOf(file.id)) }
+                    picked?.let { addQuietly(it, BookSource.FOLDER) }
+                }
+                if (removedMeanwhile) {
+                    watched.seen.mark(file)
+                    continue
+                }
+                when (result) {
+                    is BookAdder.Result.Added -> imported++
+                    is BookAdder.Result.AlreadyInLibrary -> Unit
+                    else -> failed++
+                }
+                // A file that could not be opened, handed to the reader or stored (storage full)
+                // is tried again next time.
+                if (result != null && result !is BookAdder.Result.ReaderFailed && result !is BookAdder.Result.NoSpace) {
+                    watched.seen.mark(file)
+                }
+            }
+        } finally {
+            watched.seen.save()
+        }
+        FolderLook(imported, failed)
     }
 
     /**
@@ -1320,6 +1407,11 @@ class LibraryViewModel(
                     folders = container.folders,
                     folderView = container.libraryFolderView,
                     watchedFolder = container.watchedFolder,
+                    checkServers = container.opdsAutoImport::check,
+                    sendProgress = container::sendReadingProgress,
+                    hasServers = combine(container.opdsRepository.catalogs, container.koSyncSettings.account) { catalogs, account ->
+                        account != null || catalogs.any { it.autoImport }
+                    },
                     audiobooks = container.audiobooks,
                     readerTakesNewBooks = container.readerTakesNewBooks,
                     textTitle = {

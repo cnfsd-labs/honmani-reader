@@ -1,5 +1,6 @@
 package app.honmani.reader.ui.library
 
+import app.honmani.reader.data.opds.OpdsCheck
 import androidx.lifecycle.SavedStateHandle
 import app.honmani.reader.data.library.BookDao
 import app.honmani.reader.data.library.BookEntity
@@ -447,6 +448,8 @@ class LibraryViewModelTest {
         written: MutableMap<String, ByteArray> = HashMap(),
         onOpen: () -> Unit = {},
         watched: WatchedFolder? = null,
+        servers: suspend () -> OpdsCheck? = { null },
+        sync: suspend () -> Boolean = { true },
         stream: (String) -> java.io.InputStream? = { files[it]?.inputStream() },
         exporter: LibraryExporter = LibraryExporter(
             scope = CoroutineScope(Dispatchers.Default),
@@ -457,6 +460,8 @@ class LibraryViewModelTest {
         ),
     ) = LibraryViewModel(
         dao = dao,
+        checkServers = servers,
+        sendProgress = sync,
         importer = importer,
         ttu = ttu,
         openFile = { uri ->
@@ -532,6 +537,26 @@ class LibraryViewModelTest {
         assertEquals(0, opened)
         assertEquals(1, dao.books.value.size)
         assertNull(withTimeoutOrNull(300) { withTimeout(5_000) { viewModel.notices.first() } })
+    }
+
+    @Test
+    fun refreshingTellsWhatAllSourcesCameTo() = runBlocking {
+        val tree = FakeDocumentTree(mapOf("root" to listOf(file("root/a.epub").copy(size = 1, modified = 1))))
+        files["root/a.epub"] = TestBooks.epub(title = "A")
+        viewModel = viewModelOn(tree, watched = watchedFolder(), servers = { OpdsCheck(added = 2, failed = true) }, sync = { false })
+        assertTrue(viewModel.canRefresh.first { it })
+
+        viewModel.refresh()
+
+        assertEquals(
+            LibraryNotice.Refreshed(added = 3, serverFailed = true, syncFailed = true),
+            withTimeout(5_000) { viewModel.notices.first() },
+        )
+        withTimeout(5_000) { viewModel.refreshing.first { !it } }
+
+        // Told also when there is nothing new.
+        viewModel.refresh()
+        assertEquals(2, (withTimeout(5_000) { viewModel.notices.first() } as LibraryNotice.Refreshed).added)
     }
 
     @Test

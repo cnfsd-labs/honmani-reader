@@ -303,7 +303,7 @@ internal suspend fun startChapterOcr(container: HonmaniContainer, chapter: Manga
         opened?.close()
         return false
     }
-    container.mangaOcrScheduler.enqueue(
+    val taken = container.mangaOcrScheduler.enqueue(
         seriesId = chapter.seriesId,
         chapterKey = chapter.canonicalChapterKey,
         chapterTitle = chapter.title,
@@ -315,6 +315,10 @@ internal suspend fun startChapterOcr(container: HonmaniContainer, chapter: Manga
         rightToLeft = store.seriesById(chapter.seriesId)?.readingMode != MangaReadingMode.LTR_PAGED,
         inAdvance = inAdvance,
     )
+    if (!taken) {
+        opened.close()
+        return false
+    }
     // The chapter's file is closed once the job has ended.
     container.applicationScope.launch {
         try {

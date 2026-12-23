@@ -501,6 +501,11 @@ adb shell bmgr enable false
   the app: the widget follows. With the hourly switch on, `adb shell dumpsys jobscheduler | grep -i honmani`
   lists a periodic job while a widget is placed; removing the last widget or turning the switch off drops it.
 
+## Library: refresh
+
+- With a book server (automatic import on), a watched folder or progress sync: pull the books down, or plus -> "Refresh" -> "Looking for new
+  books", then one message with what came of it; server off, mobile data and a missing folder are named. Nothing set up -> no pull, no entry.
+
 ## Manga: shelf and folders
 
 - Tap the Library tab again, swipe, or the switch at the top -> Books and Manga in turn, the tab bar stays put; leave the tab or the app and
@@ -508,8 +513,9 @@ adb shell bmgr enable false
 - Plus -> "Add a manga folder": with Mihon installed it first says to choose "Mihon", not "downloads". Folder inside a watched one or around it:
   one entry stays, progress kept. The folders are listed there and in Settings; the bin asks first, and keeps the reading history.
 - Plus -> refresh, or pull down -> new and removed chapters. "Import .cbz" -> its series is on the shelf.
-- Filters, sort and search at the bottom; the keyboard covers the tabs while searching. Long press -> details, own cover (stays after a refresh).
-- Series -> chapters on the device and "Read & removed"; delete a chapter file and refresh -> it moves there with its status.
+- Tap a cover -> the chapter to go on with (everything read: the chapters), back -> the shelf. Long press -> details, "Show chapters".
+- Filters, sort and search at the bottom; the keyboard covers the tabs while searching. Own cover from the details (stays after a refresh).
+- Series -> chapters on the device and "No longer on this device"; delete a chapter file and refresh -> it moves there with its status.
 - "OCR" without the models -> the download page; back -> the chapters.
 - A newer Mihon `.tachibk` in a folder, refresh -> a notice that Mihon is further ahead: Update takes the progress over, never backwards;
   Skip never asks again for that file, also with two folders that each hold one. "Mihon progress auto-sync" on: taken over without asking.
@@ -520,6 +526,8 @@ adb shell bmgr enable false
 
 - All five reading modes, kept per series; edge taps, swipe, slider and chapter arrows go the right way in right-to-left; the bars stay clear
   of the clock, camera and gesture bar.
+- Continuous mode: pinch, double tap, then drag in any direction and to the very first and last page; words can still be tapped; Back zooms out.
+- Slider: a tick for each page, the thumb stays under the finger (`logcat -s Honmani.haptic`). Speech bubble symbol -> frames on and off.
 - Double tap right after a swipe, while the page still moves -> it zooms at once; a single tap then still only stops or shows the bars.
 - Tap a word in a bubble, also in its middle -> that word, marked on the page; a tap on another word of its sentence in the panel moves both.
 - "Re-read bubble", then tap another bubble at once: the panel stays on the second.

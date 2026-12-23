@@ -277,4 +277,17 @@ class MangaLibraryStoreTest {
         scan()
         assertEquals("/covers/first-page.jpg", cover())
     }
+
+    @Test
+    fun aFolderRemovedWhileItIsLookedThroughStaysAway() {
+        val store = MangaLibraryStore(tempFolder.newFolder("data"))
+        val folder = store.addWatchedFolder("/manga", "Manga")
+        // Looking at the covers takes a while: the reader removes the folder meanwhile.
+        store.applyScan(sampleScan(folder.id, "Yotsuba", listOf(chapter(1))), onlyIfWatched = true) {
+            store.removeWatchedFolder(folder.id)
+            null
+        }
+        assertTrue(store.state.value.series.isEmpty())
+        assertTrue(store.state.value.chapters.isEmpty())
+    }
 }

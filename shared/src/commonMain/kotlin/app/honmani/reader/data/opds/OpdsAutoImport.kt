@@ -1,5 +1,6 @@
 package app.honmani.reader.data.opds
 
+import java.util.concurrent.atomic.AtomicInteger
 import app.honmani.reader.data.library.BookDao
 import app.honmani.reader.data.library.BookEntity
 import app.honmani.reader.data.library.BookImporter
@@ -33,6 +34,15 @@ data class AutoImportStatus(
     val added: Int,
     /** How much of [bookTitle] is downloaded (0–1), or null while unknown. */
     val progress: Float? = null,
+)
+
+/** What a run the reader asked for came to. */
+data class OpdsCheck(
+    val added: Int = 0,
+    /** A catalogue could not be read. */
+    val failed: Boolean = false,
+    /** Nothing was downloaded: the network is metered. */
+    val waiting: Boolean = false,
 )
 
 /**
@@ -72,6 +82,9 @@ class OpdsAutoImport(
     private var job: Job? = null
     private var lastStart = 0L
 
+    /** What the last run came to; null while one runs and after one that was stopped. */
+    @Volatile private var outcome: OpdsCheck? = null
+
     /** A forced start came while a run was going: run again once it ends. */
     @Volatile private var rerun = false
 
@@ -102,11 +115,32 @@ class OpdsAutoImport(
         // Wi-Fi still runs.
         if (allowed) lastStart = now()
         job = scope.launch {
-            do {
+            var total = OpdsCheck()
+            while (true) {
                 rerun = false
-                run()
-            } while (rerun)
+                val latest = runAll()
+                total = latest.copy(added = total.added + latest.added)
+                synchronized(this@OpdsAutoImport) {
+                    if (!rerun) {
+                        outcome = total
+                        job = null
+                        return@launch
+                    }
+                }
+            }
         }
+    }
+
+    /** Looks at every catalogue now, whenever the last run was; null if the reader stopped it. */
+    suspend fun check(): OpdsCheck? {
+        val run = synchronized(this) {
+            outcome = null
+            start(force = true)
+            job
+        }
+        run?.join()
+        // Another run may have begun since; what it finds, the library shows.
+        return outcome
     }
 
     /** Waits for the run [start] began, if any (tests). */
@@ -145,39 +179,46 @@ class OpdsAutoImport(
      * Imports from every catalogue with automatic import on; returns how many books were added. On
      * a metered network only the catalogues whose older books were asked for.
      */
-    suspend fun run(): Int {
-        var added = 0
+    suspend fun run(): Int = runAll().added
+
+    private suspend fun runAll(): OpdsCheck {
+        // Counts at once: a run that fails later has added these all the same.
+        val added = AtomicInteger()
+        var failed = false
+        var waiting = false
         val allowed = networkAllowed()
         if (!allowed) log("Automatic import: metered network, waiting for another one")
         try {
             for (catalog in repository.autoImportCatalogs()) {
                 val older = olderWanted.remove(catalog.id)
-                if (!allowed && !older) continue
-                added += try {
-                    importStoppable(catalog, older)
+                if (!allowed && !older) {
+                    waiting = true
+                    continue
+                }
+                try {
+                    importStoppable(catalog, older, added)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     log("Automatic import from ${catalog.title} failed: $e")
-                    0
+                    failed = true
                 }
             }
         } finally {
             _status.value = null
         }
-        return added
+        return OpdsCheck(added.get(), failed, waiting)
     }
 
     /** [importFrom] in a child job that [stop] can cancel without ending the whole run. */
-    private suspend fun importStoppable(catalog: OpdsCatalogEntity, older: Boolean): Int = coroutineScope {
-        val child = async { importFrom(catalog, older) }
+    private suspend fun importStoppable(catalog: OpdsCatalogEntity, older: Boolean, total: AtomicInteger) = coroutineScope {
+        val child = async { importFrom(catalog, older, total) }
         current = catalog.id to child
         try {
             child.await()
         } catch (e: CancellationException) {
             if (!isActive) throw e
             log("Automatic import from ${catalog.title} stopped")
-            0
         } finally {
             current = null
         }
@@ -190,13 +231,13 @@ class OpdsAutoImport(
     }
 
     /** [older]: read up to [MAX_PAGES] pages, past pages without new books. */
-    private suspend fun importFrom(catalog: OpdsCatalogEntity, older: Boolean): Int {
+    private suspend fun importFrom(catalog: OpdsCatalogEntity, older: Boolean, total: AtomicInteger) {
         val server = repository.server(catalog)
         val root = client.feed(server, catalog.url)
         val newest = newestBooksUrl(root, catalog.url)
         if (newest == null) {
             log("Automatic import: ${catalog.title} has no feed of new books")
-            return 0
+            return
         }
         val known = HashSet<String>().apply {
             addAll(bookDao.sourceIds(BookSource.OPDS))
@@ -207,17 +248,20 @@ class OpdsAutoImport(
         var pages = 0
         val maxPages = if (older || catalog.autoImportComplete) MAX_PAGES else FIRST_RUN_PAGES
         while (url != null && pages < maxPages) {
-            if (!stillWanted(catalog)) return added
+            if (!stillWanted(catalog)) return
             val feed = if (url == catalog.url) root else client.feed(server, url)
             pages++
             val wanted = feed.entries.filter { it.book != null && it.isJapanese && it.id !in known }
             for (entry in wanted) {
                 currentCoroutineContext().ensureActive()
-                if (!stillWanted(catalog)) return added
+                if (!stillWanted(catalog)) return
                 val status = AutoImportStatus(catalog.title, entry.title, added)
                 _status.value = status
                 try {
-                    if (add(server, entry, status)) added++
+                    if (add(server, entry, status)) {
+                        added++
+                        total.incrementAndGet()
+                    }
                 } catch (e: OpdsException) {
                     // A connection or login problem ends the run (tried again later); a book the
                     // server refuses for good is skipped and not asked for again.
@@ -235,7 +279,6 @@ class OpdsAutoImport(
         // was the whole catalogue.
         if (!catalog.autoImportComplete || older) repository.setAutoImportComplete(catalog, olderToo = older || url == null)
         log("Automatic import from ${catalog.title}: $added added, $pages pages read")
-        return added
     }
 
     /** Downloads and adds one book; true if it is new in the library. */

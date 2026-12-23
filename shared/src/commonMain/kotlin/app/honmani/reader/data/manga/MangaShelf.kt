@@ -35,12 +35,13 @@ object MangaShelf {
         return library.series.map { series ->
             val own = chapters[series.seriesId].orEmpty()
             val read = own.count { it.status == MangaReadStatus.COMPLETED }
+            val halfRead = own.any { it.status == MangaReadStatus.IN_PROGRESS }
             val unread = own.count { it.isDownloaded && it.status != MangaReadStatus.COMPLETED }
             MangaShelfEntry(
                 series = series,
                 status = when {
-                    read == 0 && own.none { it.status == MangaReadStatus.IN_PROGRESS } -> MangaSeriesStatus.NOT_STARTED
-                    unread == 0 -> MangaSeriesStatus.FINISHED
+                    read == 0 && !halfRead -> MangaSeriesStatus.NOT_STARTED
+                    unread == 0 && !halfRead -> MangaSeriesStatus.FINISHED
                     else -> MangaSeriesStatus.READING
                 },
                 read = read,

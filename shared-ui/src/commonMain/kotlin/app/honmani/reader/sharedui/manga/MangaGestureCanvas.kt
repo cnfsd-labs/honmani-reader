@@ -8,12 +8,13 @@
  */
 package app.honmani.reader.sharedui.manga
 
+import app.honmani.reader.ui.theme.rememberHaptics
+import app.honmani.reader.ui.theme.Haptic
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.composed
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.foundation.pager.PagerState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -103,17 +104,18 @@ internal suspend fun PointerInputScope.detectBoxDrag(
 }
 
 /**
- * Two quick taps of which the first came while [pager] was still moving. The pager takes such a touch to stop the
- * pages, so the page below never hears of it, and zooming in right after turning a page did nothing.
+ * Two quick taps of which the first came while the pages were still [moving].
+ * The pager takes such a touch to stop the pages, so the page below never hears of it, and
+ * zooming in right after turning a page did nothing.
  */
 internal fun Modifier.onDoubleTapWhileMoving(
-    pager: PagerState,
-    enabled: Boolean,
-    onDoubleTap: (page: Int, at: Offset) -> Unit,
+    key: Any,
+    moving: () -> Boolean,
+    onDoubleTap: (at: Offset) -> Unit,
 ): Modifier = composed {
     val latest by rememberUpdatedState(onDoubleTap)
-    if (!enabled) return@composed Modifier
-    pointerInput(pager) {
+    val latestMoving by rememberUpdatedState(moving)
+    pointerInput(key) {
         // Before the pager and the pages see them.
         val pass = PointerEventPass.Initial
         suspend fun AwaitPointerEventScope.tapEnds(down: PointerInputChange): PointerInputChange? {
@@ -126,8 +128,7 @@ internal fun Modifier.onDoubleTapWhileMoving(
         }
         awaitEachGesture {
             val first = awaitFirstDown(requireUnconsumed = false, pass = pass)
-            if (!pager.isScrollInProgress) return@awaitEachGesture
-            val page = pager.targetPage
+            if (!latestMoving()) return@awaitEachGesture
             val timing = viewConfiguration
             withTimeoutOrNull(timing.longPressTimeoutMillis) { tapEnds(first) } ?: return@awaitEachGesture
             val second = withTimeoutOrNull(timing.doubleTapTimeoutMillis) { awaitFirstDown(requireUnconsumed = false, pass = pass) }
@@ -135,7 +136,7 @@ internal fun Modifier.onDoubleTapWhileMoving(
             second.consume()
             val up = withTimeoutOrNull(timing.longPressTimeoutMillis) { tapEnds(second) } ?: return@awaitEachGesture
             up.consume()
-            latest(page, up.position)
+            latest(up.position)
         }
     }
 }
@@ -454,6 +455,7 @@ internal fun MangaGestureCanvas(
         }
     }
 
+    val haptics = rememberHaptics()
     fun zoomAt(tap: Offset) {
         val hit = findHitBubble(tap)
         val primaryBmp = latestRightPage.bitmap
@@ -683,6 +685,7 @@ internal fun MangaGestureCanvas(
             .pointerInput(Unit) {
                 detectDragGesturesAfterLongPress(
                     onDragStart = { start ->
+                        haptics.perform(Haptic.LongPress)
                         dragStart = start
                         dragEnd = start
                     },

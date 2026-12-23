@@ -8,6 +8,7 @@
  */
 package app.honmani.reader.sharedui.manga
 
+import kotlinx.coroutines.CoroutineScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -32,6 +33,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -105,7 +107,7 @@ import app.honmani.reader.sharedui.resources.action_search
 import app.honmani.reader.sharedui.resources.library_continue_reading
 import app.honmani.reader.sharedui.resources.library_filter_finished
 import app.honmani.reader.sharedui.resources.library_selection_details
-import app.honmani.reader.sharedui.resources.library_show_all
+import app.honmani.reader.sharedui.resources.manga_show_all
 import app.honmani.reader.sharedui.resources.manga_add
 import app.honmani.reader.sharedui.resources.manga_add_folder
 import app.honmani.reader.sharedui.resources.manga_add_folder_details
@@ -126,9 +128,6 @@ import app.honmani.reader.sharedui.resources.manga_not_on_device
 import app.honmani.reader.sharedui.resources.manga_not_on_device_title
 import app.honmani.reader.sharedui.resources.manga_read_count
 import app.honmani.reader.sharedui.resources.manga_refresh
-import app.honmani.reader.sharedui.resources.manga_scan_done
-import app.honmani.reader.sharedui.resources.manga_scan_failed
-import app.honmani.reader.sharedui.resources.manga_scan_unreadable
 import app.honmani.reader.sharedui.resources.manga_scanning
 import app.honmani.reader.sharedui.resources.manga_search_hint
 import app.honmani.reader.sharedui.resources.manga_sort_recent
@@ -158,7 +157,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -175,6 +173,11 @@ fun MangaShelfScreen(
     onOpenModels: () -> Unit,
     /** Whether the search is open: the tabs below make room for the keyboard. */
     onSearching: (Boolean) -> Unit,
+    /** Of both pages of the library; [showMessages]: this one is in view. */
+    messages: SnackbarHostState,
+    /** Lives on while the other page is shown: an import tells how it ended there too. */
+    libraryScope: CoroutineScope,
+    showMessages: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val container = LocalHonmaniContainer.current
@@ -205,7 +208,6 @@ fun MangaShelfScreen(
     var adding by rememberSaveable { mutableStateOf(false) }
     var detailsFor by rememberSaveable { mutableStateOf<String?>(null) }
     var importing by remember { mutableStateOf<String?>(null) }
-    val messages = remember { SnackbarHostState() }
     val gridState = rememberLazyGridState()
     val addFolder = rememberMangaFolderAdder()
 
@@ -222,19 +224,23 @@ fun MangaShelfScreen(
     LaunchedEffect(folders) { folders.scanOnce() }
     // Also after the models were downloaded, and to grade what was read meanwhile.
     LaunchedEffect(modelsInstalled) { container.mangaReadAhead.wake() }
-    LaunchedEffect(folders) {
-        folders.results.collect { result ->
-            val message = when {
-                result.failed -> getString(Res.string.manga_scan_failed)
-                result.unreadable > 0 -> getString(Res.string.manga_scan_unreadable)
-                else -> getPluralString(Res.plurals.manga_scan_done, result.series, result.series)
-            }
-            launch { messages.showSnackbar(message) }
-        }
-    }
     // The last one gone has come back: its page would be empty.
     LaunchedEffect(goneCount) { if (goneCount == 0) gone = false }
-    LaunchedEffect(sort, filter, gone) { gridState.scrollToItem(0) }
+    // A new order or filter starts at the top; coming back to this page keeps the place.
+    var shownOrder by rememberSaveable { mutableStateOf(listOf(sort, filter, gone).joinToString()) }
+    LaunchedEffect(sort, filter, gone) {
+        val order = listOf(sort, filter, gone).joinToString()
+        if (order != shownOrder) {
+            gridState.scrollToItem(0)
+            shownOrder = order
+        }
+    }
+
+    fun openGone() {
+        // The filter chips are not shown there.
+        filter = null
+        gone = true
+    }
 
     fun endSearch() {
         searching = false
@@ -246,7 +252,7 @@ fun MangaShelfScreen(
 
     fun importFile() {
         if (importing != null) return
-        scope.launch {
+        libraryScope.launch {
             val picked = actions.pickBookFile(listOf("cbz", "zip")) ?: return@launch
             importing = picked.name
             val message = try {
@@ -265,14 +271,15 @@ fun MangaShelfScreen(
 
     // The series read last that has a chapter waiting.
     val next = remember(library) {
-        val entry = MangaShelf.sorted(onDevice.filter { it.status == MangaSeriesStatus.READING }, MangaSort.RECENT).firstOrNull()
+        val entry = MangaShelf.sorted(onDevice.filter { it.status == MangaSeriesStatus.READING && it.unread > 0 }, MangaSort.RECENT).firstOrNull()
         entry?.let { store.nextChapterToContinue(it.series.seriesId)?.let { chapter -> it to chapter } }
     }?.takeIf { (entry, chapter) -> dismissedContinue != "${entry.series.seriesId}/${chapter.canonicalChapterKey}" }
 
     Scaffold(
         modifier = modifier,
         bottomBar = {
-            Column(modifier = Modifier.imePadding()) {
+            // While searching the tabs are gone, so the field keeps clear of the system's own bar.
+            Column(modifier = Modifier.imePadding().then(if (searching) Modifier.navigationBarsPadding() else Modifier)) {
                 val fade = MaterialTheme.colorScheme.background
                 Column(
                     modifier = if (LocalEInk.current) {
@@ -345,7 +352,7 @@ fun MangaShelfScreen(
                 }
             }
         },
-        snackbarHost = { SwipeableSnackbarHost(messages) },
+        snackbarHost = { if (showMessages) SwipeableSnackbarHost(messages) },
     ) { padding ->
         val bottomInset = padding.calculateBottomPadding()
         Column(modifier = Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
@@ -402,9 +409,9 @@ fun MangaShelfScreen(
                                     filter = null
                                     endSearch()
                                 },
-                            ) { Text(stringResource(Res.string.library_show_all)) }
+                            ) { Text(stringResource(Res.string.manga_show_all)) }
                         }
-                        if (goneCount > 0 && !gone) GoneLink(goneCount) { gone = true }
+                        if (goneCount > 0 && !gone) GoneLink(goneCount) { openGone() }
                     }
                     else -> LazyVerticalGrid(
                         columns = CoverColumns,
@@ -419,13 +426,18 @@ fun MangaShelfScreen(
                                 entry = entry,
                                 dataDir = dataDir,
                                 difficulty = if (showDifficulty) difficulty(entry.series.seriesId) else null,
-                                onOpen = { onOpenSeries(entry.series.seriesId) },
+                                // As with books: a tap reads on. With everything read, the chapters to choose from.
+                                onOpen = {
+                                    val id = entry.series.seriesId
+                                    val next = store.nextChapterToContinue(id)
+                                    if (next != null) onOpenChapter(id, next.canonicalChapterKey) else onOpenSeries(id)
+                                },
                                 onDetails = { detailsFor = entry.series.seriesId },
                                 modifier = if (motion) Modifier.animateItem() else Modifier,
                             )
                         }
                         if (goneCount > 0 && !gone && !searching) {
-                            item(key = "gone", span = { GridItemSpan(maxLineSpan) }) { GoneLink(goneCount) { gone = true } }
+                            item(key = "gone", span = { GridItemSpan(maxLineSpan) }) { GoneLink(goneCount) { openGone() } }
                         }
                     }
                 }

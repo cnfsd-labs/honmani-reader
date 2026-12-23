@@ -30,7 +30,7 @@ class DesktopMangaOcrScheduler(
         mokuroPages: Map<Int, MangaPageOcr>,
         rightToLeft: Boolean,
         inAdvance: Boolean,
-    ) = delegate.enqueue(
+    ): Boolean = delegate.enqueue(
         seriesId = seriesId,
         chapterKey = chapterKey,
         chapterTitle = chapterTitle,

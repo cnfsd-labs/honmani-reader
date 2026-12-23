@@ -8,6 +8,8 @@
  */
 package app.honmani.reader.sharedui.manga
 
+import app.honmani.reader.ui.theme.Haptic
+import app.honmani.reader.ui.theme.rememberHaptics
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -81,6 +83,7 @@ internal fun ContinuousVerticalPageItem(
     onBubbleTap: (pageIndex: Int, bubble: MangaBubble, character: Int?) -> Unit,
     onRegionSelected: (pageIndex: Int, box: MangaBox) -> Unit,
     onToggleHud: () -> Unit,
+    onDoubleTap: (at: Offset, pageWidth: Float) -> Unit = { _, _ -> },
 ) {
     var boxSize by remember { mutableStateOf(Size.Zero) }
     var dragStart by remember { mutableStateOf<Offset?>(null) }
@@ -91,6 +94,8 @@ internal fun ContinuousVerticalPageItem(
     val latestSelectedBubbleId by rememberUpdatedState(selectedBubbleId)
     val latestSelectedCharacters by rememberUpdatedState(selectedCharacters)
     val latestOnBubbleTap by rememberUpdatedState(onBubbleTap)
+    val latestOnDoubleTap by rememberUpdatedState(onDoubleTap)
+    val haptics = rememberHaptics()
     val latestDrawBoxMode by rememberUpdatedState(drawBoxMode)
 
     fun triggerShiftHover(point: Offset) {
@@ -193,6 +198,7 @@ internal fun ContinuousVerticalPageItem(
             }
             .pointerInput(pageIndex, ocr, boxSize) {
                 detectTapGestures(
+                    onDoubleTap = { latestOnDoubleTap(it, boxSize.width) },
                     onTap = { tap ->
                         if (boxSize.width <= 0f || boxSize.height <= 0f) {
                             onToggleHud()
@@ -212,6 +218,7 @@ internal fun ContinuousVerticalPageItem(
             .pointerInput(pageIndex, boxSize) {
                 detectDragGesturesAfterLongPress(
                     onDragStart = { s ->
+                        haptics.perform(Haptic.LongPress)
                         dragStart = s
                         dragEnd = s
                     },

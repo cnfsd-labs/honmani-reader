@@ -508,6 +508,13 @@ abstract class HonmaniContainer {
     /** When this process made the container: a download file older than that was left by a kill. */
     private val createdAt = System.currentTimeMillis()
 
+    /** Sends reading positions that still wait for progress sync; false if its server can't be reached. */
+    suspend fun sendReadingProgress(): Boolean {
+        if (koSyncSettings.account.value == null) return true
+        if (!progressSync.syncNow()) progressSync.checkServer()
+        return koSyncStatus.state.value.failure == null
+    }
+
     val opdsAutoImport: OpdsAutoImport by lazy {
         OpdsAutoImport(
             repository = opdsRepository,

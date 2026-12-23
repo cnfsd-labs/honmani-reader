@@ -8,10 +8,14 @@
  */
 package app.honmani.reader.sharedui.manga
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import app.honmani.reader.ui.theme.rememberHaptics
+import app.honmani.reader.ui.theme.Haptic
 import org.jetbrains.compose.resources.stringResource
 import app.honmani.reader.ui.settings.OcrModelsSettingsScreen
 import app.honmani.reader.sharedui.resources.manga_ocr_open_failed
 import app.honmani.reader.sharedui.resources.manga_ocr_button
+import app.honmani.reader.sharedui.resources.manga_removed_chapters
 import app.honmani.reader.sharedui.resources.Res
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -147,9 +151,11 @@ fun MangaSeriesScreen(
         }
     }
 
-    val inAdvance by container.mangaReadAhead.running.collectAsState()
     val openFailed = stringResource(Res.string.manga_ocr_open_failed)
+    val haptics = rememberHaptics()
     var showModels by rememberSaveable { mutableStateOf(false) }
+    // Outlives the models page, so the way back leads to the same chapter.
+    val chapterList = rememberLazyListState()
     // Hands over to the page that downloads the models, and back here.
     if (showModels) {
         OcrModelsSettingsScreen(onBack = { showModels = false })
@@ -241,6 +247,7 @@ fun MangaSeriesScreen(
         }
 
         LazyColumn(
+            state = chapterList,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
@@ -355,10 +362,11 @@ fun MangaSeriesScreen(
                             } else {
                                 MangaReadStatus.COMPLETED
                             }
+                            if (next == MangaReadStatus.COMPLETED) haptics.perform(Haptic.Confirm)
                             store.markChapterStatus(seriesId, chapter.canonicalChapterKey, next)
                         },
                         // A chapter read in advance gives way to the one asked for.
-                        canStartOcr = ocrJob.status != MangaOcrJobStatus.RUNNING || inAdvance == (ocrJob.seriesId to ocrJob.chapterKey),
+                        canStartOcr = ocrJob.status != MangaOcrJobStatus.RUNNING || ocrJob.inAdvance,
                         onStartOcr = { startOcr(chapter) },
                         onCancelOcr = {
                             container.mangaOcrScheduler.cancel(seriesId, chapter.canonicalChapterKey)
@@ -380,7 +388,7 @@ fun MangaSeriesScreen(
                             .padding(vertical = 10.dp, horizontal = 4.dp),
                     ) {
                         Text(
-                            text = "Read & removed from device (${removedChapters.size})",
+                            text = stringResource(Res.string.manga_removed_chapters, removedChapters.size),
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.weight(1f),
@@ -410,6 +418,7 @@ fun MangaSeriesScreen(
                                 } else {
                                     MangaReadStatus.COMPLETED
                                 }
+                                if (next == MangaReadStatus.COMPLETED) haptics.perform(Haptic.Confirm)
                                 store.markChapterStatus(seriesId, chapter.canonicalChapterKey, next)
                             },
                         )
@@ -575,7 +584,7 @@ private fun DownloadedChapterRow(
                         )
                         if (chapter.mokuroHandle != null) {
                             SmallBadge(text = "Mokuro")
-                        } else if (cachedPages > 0) {
+                        } else if (cachedPages > 0 && !isOcrRunningThis) {
                             val badge = if (chapter.pageCount > 0) {
                                 "OCR $cachedPages/${chapter.pageCount}"
                             } else {

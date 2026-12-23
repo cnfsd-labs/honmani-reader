@@ -116,6 +116,7 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
   quiet until it is switched on or asked for again. `MangaGrader` grades from the cached text, per device, apart from the books' grades.
 - **Double tap in a manga while the pages settle:** the pager takes the first touch to stop them, so the page never sees it.
   `onDoubleTapWhileMoving` listens on the pager itself in the initial pass and zooms the page coming to rest.
+- **Zoom in continuous mode** (`MangaStripZoom`): the list is laid out shorter by the factor it is magnified, so it scrolls to both ends by itself.
 - **Library pages:** Books and Manga are a pager over one tab bar; each page has its own toolbar and tells when its search hides the tabs.
 - **Taps in a manga** mean a word, not a character as in a book: a finger hides several. `MangaBubble.characters` has the place of each character
   (CharSpot's boxes, a `.mokuro` line shared evenly); `WordAtTap` goes back to the word's start. The sentence in the panel still takes single characters.

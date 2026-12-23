@@ -84,6 +84,7 @@ class OpdsAutoImportTest {
                     onDownload(name)
                     when {
                         name.startsWith("gone") -> return@HeaderServer out.respond("404 Not Found", "")
+                        name.startsWith("locked") -> return@HeaderServer out.respond("401 Unauthorized", "")
                         name.startsWith("huge") -> return@HeaderServer out.head("200 OK", "Content-Length: ${BookImporter.MAX_BOOK_BYTES + 1}")
                     }
                     val bytes = if (name.endsWith(".txt")) "テキストの本。".toByteArray() else TestBooks.epub(title = name)
@@ -129,6 +130,29 @@ class OpdsAutoImportTest {
         assertTrue(OpdsRepository.offersOlderBooks(catalog))
         assertTrue(repository.catalogs.first().single().offerOlderBooks)
         assertNull(autoImport.status.value)
+    }
+
+    @Test
+    fun aCheckComesAtOnceAndTellsWhatItCameTo() = runBlocking {
+        pages = listOf(listOf(book("a", "jpn")))
+        addCatalog()
+        assertEquals(OpdsCheck(added = 1), autoImport.check())
+        // Right after another run too, which starts of the app wait for.
+        pages = listOf(listOf(book("b", "jpn"), book("a", "jpn")))
+        assertEquals(OpdsCheck(added = 1), autoImport.check())
+
+        networkAllowed = false
+        assertEquals(OpdsCheck(waiting = true), autoImport.check())
+        networkAllowed = true
+        server.stop()
+        assertEquals(OpdsCheck(failed = true), autoImport.check())
+    }
+
+    @Test
+    fun booksAddedBeforeTheServerFailedAreCounted() = runBlocking {
+        pages = listOf(listOf(book("a", "jpn"), book("locked", "jpn")))
+        addCatalog()
+        assertEquals(OpdsCheck(added = 1, failed = true), autoImport.check())
     }
 
     @Test
