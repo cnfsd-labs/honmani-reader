@@ -69,6 +69,7 @@ class PdfOcrWorker(
 
         var lastPostedMs = 0L
         var lastPercent = -1
+        val guard = JobCrashGuard.of(applicationContext, "pdf")
 
         try {
             runInForeground(
@@ -116,6 +117,10 @@ class PdfOcrWorker(
             lastPercent = -1
             var lastStage: PdfOcrStage? = null
 
+            // Only from here on: a download may be interrupted as often as it likes.
+            if (!guard.mayStart(jobId)) {
+                return failureData(jobId, title, applicationContext.getString(R.string.ocr_stopped_app))
+            }
             container.pdfOcrPipeline.processPdf(
                 pdfFile = pdfFile,
                 workDir = workDir,
@@ -123,6 +128,7 @@ class PdfOcrWorker(
                 title = title,
                 sourceHash = sourceHash,
             ) { progress ->
+                guard.progressed(jobId, progress.completedPages)
                 val now = System.currentTimeMillis()
                 val stageChanged = progress.stage != lastStage
                 val done = progress.completedPages == progress.totalPages && progress.totalPages > 0
@@ -220,6 +226,7 @@ class PdfOcrWorker(
             val msg = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
             return failureData(jobId, title, msg)
         } finally {
+            guard.ended()
             manager.cancel(notificationId)
         }
     }

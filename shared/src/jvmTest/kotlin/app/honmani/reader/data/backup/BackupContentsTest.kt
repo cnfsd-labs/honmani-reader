@@ -27,6 +27,7 @@ class BackupContentsTest {
             BackupCatalog("Home", "http://nas.local:8080/opds"),
             BackupCatalog("Odd", "not a url"),
         ),
+        mangaProgress = listOf(BackupMangaSeries("m", "Manga")),
     )
 
     @Test
@@ -35,6 +36,7 @@ class BackupContentsTest {
         assertEquals(2, contents.books)
         assertEquals(2, contents.words)
         assertEquals(2, contents.readingDays)
+        assertEquals(1, contents.mangaSeries)
         assertTrue(contents.hasReaderSettings)
         assertEquals(listOf(BackupCatalogInfo("Home", "nas.local"), BackupCatalogInfo("Odd", "not a url")), contents.catalogs)
     }

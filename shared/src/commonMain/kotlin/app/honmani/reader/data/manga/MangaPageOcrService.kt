@@ -445,7 +445,7 @@ class MangaPageOcrService(
             return existingDet to existingRec
         }
         check(modelStore.checkInstalled()) {
-            "Manga OCR models are not installed in ${modelStore.modelsDir.absolutePath}"
+            "The Manga OCR models are missing. Download them in Settings."
         }
         val detSess = sessionFactory(modelStore.modelFile(MangaOcrModelCatalog.DETECTOR), threads.finding)
         val recSess = try {

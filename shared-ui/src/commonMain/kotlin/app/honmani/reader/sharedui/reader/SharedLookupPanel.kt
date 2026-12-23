@@ -420,7 +420,8 @@ fun SharedLookupPanel(
                                 sentence = request.sentence,
                                 highlightStart = sentenceOffset,
                                 highlightLength = if (loading) 0 else groups.firstOrNull()?.source?.length ?: 0,
-                                onTapSentence = ::lookUpInSentence,
+                                // Not ::lookUpInSentence: the one of a newer request counts as equal, and the old one would stay.
+                                onTapSentence = { offset -> lookUpInSentence(offset) },
                                 onSpeakSentence = { container.speakSentence(request.sentence) },
                             )
                         }
@@ -595,7 +596,7 @@ fun SharedLookupPanel(
                                     }
                                 }
                             },
-                            onLookupJapanese = ::pushNested,
+                            onLookupJapanese = { query -> pushNested(query) },
                         )
                     }
                 }
@@ -608,7 +609,7 @@ fun SharedLookupPanel(
                             scope = scope,
                             aiSettings = container.aiSettings,
                             geminiClient = container.geminiClient,
-                            onLookupJapanese = ::pushNested,
+                            onLookupJapanese = { query -> pushNested(query) },
                             resolveContext = resolveAiContext,
                         )
                     }

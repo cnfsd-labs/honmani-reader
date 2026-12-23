@@ -3,6 +3,7 @@
 #   1. Native libraries are compatible with 16 KB memory pages (zip alignment + ELF LOAD
 #      segment alignment for 64-bit ABIs), as Google Play requires for targetSdk 35+.
 #   2. No permissions that Google Play restricts or that Honmani must never need.
+#   3. The code shrinker left the classes that native code looks up by name.
 set -euo pipefail
 
 apk="${1:?usage: check-apk.sh <path-to-apk>}"
@@ -112,6 +113,24 @@ if grep -qF "TelemetryInitializer" <<<"$manifest_tree"; then
 else
     echo "ok: no TelemetryInitializer provider"
 fi
+
+echo "== Classes the native ONNX Runtime looks up by name"
+# Only the shrunk builds can lack them; the app then ends at the first text recognition.
+jni="$work/lib/arm64-v8a/libonnxruntime4j_jni.so"
+wanted="$(grep -aoE 'ai/onnxruntime/[A-Za-z$]+' "$jni" | sort -u || true)"
+unzip -q "$apk" 'classes*.dex' -d "$work"
+present="$(grep -ahoE 'Lai/onnxruntime/[A-Za-z$]+;' "$work"/classes*.dex | sort -u || true)"
+if [ -z "$wanted" ]; then
+    echo "FAIL: no class names found in $jni"
+    failed=1
+fi
+while read -r class; do
+    if [ -n "$class" ] && ! grep -qxF "L$class;" <<<"$present"; then
+        echo "FAIL: $class was removed or renamed (app/proguard-rules.pro)"
+        failed=1
+    fi
+done <<<"$wanted"
+echo "looked for: $(wc -l <<<"$wanted") classes"
 
 if [ "$failed" -ne 0 ]; then
     echo "APK checks failed."

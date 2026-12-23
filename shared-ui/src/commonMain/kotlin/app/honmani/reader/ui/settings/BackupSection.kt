@@ -58,6 +58,7 @@ import app.honmani.reader.sharedui.resources.backup_confirm_catalog
 import app.honmani.reader.sharedui.resources.backup_confirm_catalogs
 import app.honmani.reader.sharedui.resources.backup_confirm_days
 import app.honmani.reader.sharedui.resources.backup_confirm_intro
+import app.honmani.reader.sharedui.resources.backup_confirm_manga
 import app.honmani.reader.sharedui.resources.backup_confirm_reader_settings
 import app.honmani.reader.sharedui.resources.backup_confirm_restore
 import app.honmani.reader.sharedui.resources.backup_confirm_title
@@ -472,6 +473,9 @@ private fun RestoreConfirmDialog(state: BackupState.Confirm, onConfirm: (BackupS
                 }
                 Text(stringResource(Res.string.backup_confirm_intro))
                 Text(pluralStringResource(Res.plurals.backup_confirm_books, contents.books, contents.books))
+                if (contents.mangaSeries > 0) {
+                    Text(pluralStringResource(Res.plurals.backup_confirm_manga, contents.mangaSeries, contents.mangaSeries))
+                }
                 Text(pluralStringResource(Res.plurals.backup_confirm_words, contents.words, contents.words))
                 Text(pluralStringResource(Res.plurals.backup_confirm_days, contents.readingDays, contents.readingDays))
                 if (contents.hasReaderSettings) Text(stringResource(Res.string.backup_confirm_reader_settings))

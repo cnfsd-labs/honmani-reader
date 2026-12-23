@@ -27,6 +27,7 @@ import app.honmani.reader.HonmaniApplication
 import app.honmani.reader.R
 import app.honmani.reader.data.library.DocumentTree
 import app.honmani.reader.data.library.ResolverDocumentTree
+import app.honmani.reader.data.ocr.JobCrashGuard
 import app.honmani.reader.data.readBytesAtMost
 import java.io.File
 import kotlin.coroutines.cancellation.CancellationException
@@ -61,7 +62,24 @@ class MangaOcrWorker(
         val notificationId = notificationIdFor(seriesId, chapterKey)
         var lastPostedMs = 0L
 
+        val job = "$seriesId/$chapterKey"
+        val guard = JobCrashGuard.of(applicationContext, "manga")
+        if (!guard.mayStart(job)) {
+            runCatching { opened.source.close() }
+            return failure(seriesId, chapterKey, chapterTitle, applicationContext.getString(R.string.ocr_stopped_app))
+        }
+
         try {
+            // A job taken up again after a restart of the app: the series page needs these for its Cancel button.
+            setProgress(
+                workDataOf(
+                    KEY_SERIES_ID to seriesId,
+                    KEY_CHAPTER_KEY to chapterKey,
+                    KEY_CHAPTER_TITLE to chapterTitle,
+                    KEY_COMPLETED_PAGES to 0,
+                    KEY_TOTAL_PAGES to totalPages,
+                ),
+            )
             runInForeground(
                 notificationId = notificationId,
                 chapterTitle = chapterTitle,
@@ -77,6 +95,7 @@ class MangaOcrWorker(
                 mokuroPages = opened.mokuroPages,
                 rightToLeft = rightToLeft,
                 onProgress = { completed, total ->
+                    guard.progressed(job, completed)
                     val now = System.currentTimeMillis()
                     if (completed == total || now - lastPostedMs >= POST_INTERVAL_MS) {
                         lastPostedMs = now
@@ -111,9 +130,13 @@ class MangaOcrWorker(
             throw e
         } catch (e: Exception) {
             Log.w(TAG, "Manga OCR failed for $seriesId/$chapterKey", e)
+            if (!container.mangaOcrModelStore.checkInstalled()) {
+                return failure(seriesId, chapterKey, chapterTitle, applicationContext.getString(R.string.ocr_models_missing))
+            }
             val msg = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
             return failure(seriesId, chapterKey, chapterTitle, msg)
         } finally {
+            guard.ended()
             runCatching { opened.source.close() }
             manager.cancel(notificationId)
         }

@@ -74,5 +74,7 @@
     <string name="notification_channel_manga_ocr">Manga chapter OCR</string>
     <string name="manga_ocr_notification_title">Scanning %1$s</string>
     <string name="manga_ocr_page_progress">Page %1$d of %2$d</string>
+    <string name="ocr_stopped_app">Text recognition ended the app several times and was stopped. Start it again to retry.</string>
+    <string name="ocr_models_missing">The text recognition models are missing. Download them in Settings.</string>
     <string name="manga_ocr_chapter_missing">This manga chapter could not be opened.</string>
 </resources>

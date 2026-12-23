@@ -15,6 +15,8 @@ data class BackupContents(
     val words: Int,
     /** Days of reading statistics. */
     val readingDays: Int,
+    /** Manga series with a reading place. */
+    val mangaSeries: Int,
     val catalogs: List<BackupCatalogInfo>,
     val hasReaderSettings: Boolean,
 )
@@ -23,6 +25,7 @@ fun BackupFile.contents() = BackupContents(
     books = books.count { it.book != null },
     words = words.size,
     readingDays = readingDays.map { it.day }.distinct().size,
+    mangaSeries = mangaProgress.size,
     catalogs = catalogs.map { BackupCatalogInfo(it.title, hostOf(it.url)) },
     hasReaderSettings = !readerSettings.isNullOrEmpty(),
 )

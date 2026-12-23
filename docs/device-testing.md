@@ -20,6 +20,7 @@ Format: do -> expect. Run what a change touches; the Release pass for every rele
   from the empty library -> text within seconds.
 - Tap words (conjugated, furigana); add an EPUB and an Aozora `.txt`; tap an EPUB in the file manager and
   Chrome downloads -> Honmani under "Open with".
+- Text recognition in the **release code** (`app-internal.apk`): read one manga page and convert a short scanned PDF.
 - Vertical/horizontal; rotate; dark mode; volume down/up = next/previous page (volume in the library);
   with the panel open a volume press only closes it; after Listen or Read sentence in the panel the
   buttons are volume until it closes.

@@ -618,7 +618,7 @@ fun MangaViewerScreen(
         }
     }
 
-    PlatformBackHandler(onBack = ::handleBackPress)
+    PlatformBackHandler(onBack = { handleBackPress() })
 
     // Paging / scroll controllers bridged via a single navigation lambda for keyboard + tap zones.
     var navigateStepCallback by remember { mutableStateOf<(Int) -> Unit>({}) }
@@ -844,10 +844,10 @@ fun MangaViewerScreen(
                                 shiftHeld = shiftHeld,
                                 isVerticalPaging = false,
                                 invertHorizontalTurn = isRtl,
-                                onBubbleTap = ::onBubbleTap,
-                                onRegionSelected = ::scanBoxRegion,
-                                onTapZone = ::handleTapZone,
-                                onTurnPage = ::turnPage,
+                                onBubbleTap = { page, bubble, character -> onBubbleTap(page, bubble, character) },
+                                onRegionSelected = { page, box -> scanBoxRegion(page, box) },
+                                onTapZone = { zone -> handleTapZone(zone) },
+                                onTurnPage = { step -> turnPage(step) },
                             )
                         }
                     }
@@ -910,10 +910,10 @@ fun MangaViewerScreen(
                                 shiftHeld = shiftHeld,
                                 isVerticalPaging = false,
                                 invertHorizontalTurn = true,
-                                onBubbleTap = ::onBubbleTap,
-                                onRegionSelected = ::scanBoxRegion,
-                                onTapZone = ::handleTapZone,
-                                onTurnPage = ::turnPage,
+                                onBubbleTap = { page, bubble, character -> onBubbleTap(page, bubble, character) },
+                                onRegionSelected = { page, box -> scanBoxRegion(page, box) },
+                                onTapZone = { zone -> handleTapZone(zone) },
+                                onTurnPage = { step -> turnPage(step) },
                             )
                         }
                     }
@@ -954,10 +954,10 @@ fun MangaViewerScreen(
                                 shiftHeld = shiftHeld,
                                 isVerticalPaging = true,
                                 invertHorizontalTurn = false,
-                                onBubbleTap = ::onBubbleTap,
-                                onRegionSelected = ::scanBoxRegion,
+                                onBubbleTap = { page, bubble, character -> onBubbleTap(page, bubble, character) },
+                                onRegionSelected = { page, box -> scanBoxRegion(page, box) },
                                 onTapZone = { hudVisible = !hudVisible },
-                                onTurnPage = ::turnPage,
+                                onTurnPage = { step -> turnPage(step) },
                             )
                         }
                     }
@@ -1022,8 +1022,8 @@ fun MangaViewerScreen(
                                     shiftHeld = shiftHeld,
                                     eInk = eInk,
                                     motionEnabled = motionEnabled,
-                                    onBubbleTap = ::onBubbleTap,
-                                    onRegionSelected = ::scanBoxRegion,
+                                    onBubbleTap = { page, bubble, character -> onBubbleTap(page, bubble, character) },
+                                    onRegionSelected = { page, box -> scanBoxRegion(page, box) },
                                     onToggleHud = {
                                         markActivity()
                                         hudVisible = !hudVisible
@@ -1248,6 +1248,8 @@ fun MangaViewerScreen(
                             text = msg,
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurface,
+                            // Leaves room for the button on a narrow screen.
+                            modifier = Modifier.weight(1f, fill = false),
                         )
                         IconButton(
                             onClick = { statusBanner = null },

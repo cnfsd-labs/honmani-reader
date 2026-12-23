@@ -1912,6 +1912,10 @@
         <item quantity="one">%1$d book (progress only, not the book file)</item>
         <item quantity="other">%1$d books (progress only, not the book files)</item>
     </plurals>
+    <plurals name="backup_confirm_manga">
+        <item quantity="one">Progress in %1$d manga series</item>
+        <item quantity="other">Progress in %1$d manga series</item>
+    </plurals>
     <plurals name="backup_confirm_words">
         <item quantity="one">%1$d saved word</item>
         <item quantity="other">%1$d saved words</item>

@@ -188,14 +188,14 @@ class DictionaryDownloader(
                     }
                 }
             } catch (e: IOException) {
-                throw DownloadException("Could not connect: ${e.message}", e, FailureReason.OFFLINE)
+                throw DownloadException("Could not connect. Check your internet connection.", e, FailureReason.OFFLINE)
             }
             val status = try {
                 connection.responseCode
             } catch (e: IOException) {
                 NetworkLog.shared.failed(purpose, current.toString(), e)
                 connection.disconnect()
-                throw DownloadException("Could not connect: ${e.message}", e, FailureReason.OFFLINE)
+                throw DownloadException("Could not connect. Check your internet connection.", e, FailureReason.OFFLINE)
             }
             NetworkLog.shared.answered(purpose, current.toString(), status, connection.contentLengthLong)
             when {

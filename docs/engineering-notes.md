@@ -120,6 +120,9 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
 - **PDF OCR:** every PDF is read by OCR; a checkpoint per page lets a retry go on; the EPUB keeps the PDF's hash, so the same PDF is recognised.
   Ask an ONNX model for its input size: `deim-s-1024x1024` takes 800 x 800, and no PDF could be read until 2026-12-22 because tests only used fake
   models. After a change to models or preprocessing, convert a real PDF on the phone.
+- **Shrunk builds:** native code finds Java classes by name, which R8 can't see. Every text recognition ended the release app until 2026-12-23,
+  unnoticed because the phone checks used the debug build: check native code in `app-internal.apk`. `check-apk.sh` now looks for ONNX Runtime's
+  classes. A native crash can't be caught and WorkManager starts the job again each time, so `JobCrashGuard` gives up after three starts.
 - **OCR speed (measured on a Snapdragon 855):** half the cores, split between lines or bubbles read side by side and threads for each (`OcrThreads`);
   every core at once was slower, as the small ones hold the others up. Manga: CharSpot reads a whole bubble in one step (character errors 2.1 %
   against 5.7 % with manga-ocr on 400 bubbles, 4 times faster). Books: most of the loading time was unrolled PARSeq graphs, so preparing models
@@ -129,6 +132,8 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
 
 ## Lessons (each cost a CI or device round trip)
 
+- **Compose callbacks: `{ x -> local(x) }`, not `::local`.** Two references to a local function are equal even if they captured different state, so
+  `rememberUpdatedState` keeps the old one: after a second tap in a bubble the panel's sentence did nothing (2026-12-23).
 - Room in-memory test DBs need `allowMainThreadQueries()` for raw queries. `MigrationTestHelper` fails
   on Windows; passes on Linux CI.
 - Android's ICU regex is stricter than the JVM's: escape `{` and `}`; parse bridge messages as JSON.
