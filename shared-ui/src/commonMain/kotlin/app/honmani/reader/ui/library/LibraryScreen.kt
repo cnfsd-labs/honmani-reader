@@ -1,5 +1,11 @@
 package app.honmani.reader.ui.library
 
+import app.honmani.reader.ui.theme.motionScrollToPage
+import app.honmani.reader.ui.settings.OcrModelsSettingsScreen
+import app.honmani.reader.ui.nextPageInCycle
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -49,6 +55,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -151,7 +158,7 @@ private val BOOK_FILES = FileKind(mimeTypes = listOf("*/*"), extensions = listOf
 /** Where the first-start screen asked for a first book: the phone's files or a book server. */
 enum class AddBookStart { FILES, SERVER }
 
-/** Books vs Manga shelf toggle inside the Library tab (keeps the 4-tab bar unchanged). */
+/** The library's two pages, to tap or swipe between as those of Words. */
 private enum class LibraryShelfMode { BOOKS, MANGA }
 
 /** The app's home: the books in the library. */
@@ -168,7 +175,8 @@ fun LibraryScreen(
     onAddBookStarted: () -> Unit = {},
     /** Opens the Progress tab, from a milestone's notice. */
     onShowProgress: () -> Unit = {},
-    scrollToTop: Int = 0,
+    /** Counts taps on the Library tab while it is open: each one goes to the other page. */
+    pageCycle: Int = 0,
     /** Opens Settings → Dictionaries, from a book's difficulty while none is installed. */
     onOpenDictionaries: () -> Unit = {},
     /** Opens a manga series detail screen. */
@@ -179,13 +187,24 @@ fun LibraryScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val autoImport by viewModel.autoImport.collectAsStateWithLifecycle()
     val opdsState by opds.uiState.collectAsStateWithLifecycle()
-    var shelfMode by rememberSaveable { mutableStateOf(LibraryShelfMode.BOOKS) }
+    val shelfSettings = LocalHonmaniContainer.current.mangaShelfSettings
+    val motionOn = LocalMotionEnabled.current
+    val shelfPager = rememberPagerState(initialPage = if (shelfSettings.open.value) LibraryShelfMode.MANGA.ordinal else LibraryShelfMode.BOOKS.ordinal) {
+        LibraryShelfMode.entries.size
+    }
+    // The page left open is the one the library opens on next time.
+    LaunchedEffect(shelfPager) {
+        snapshotFlow { shelfPager.settledPage }.collect { shelfSettings.setOpen(it == LibraryShelfMode.MANGA.ordinal) }
+    }
     LaunchedEffect(viewModel) {
-        viewModel.mangaImported.collect { shelfMode = LibraryShelfMode.MANGA }
+        viewModel.mangaImported.collect { shelfPager.motionScrollToPage(LibraryShelfMode.MANGA.ordinal, motionOn) }
     }
-    PlatformBackHandler(enabled = shelfMode == LibraryShelfMode.MANGA) {
-        shelfMode = LibraryShelfMode.BOOKS
+    val firstPageCycle = remember { pageCycle }
+    LaunchedEffect(pageCycle) {
+        if (pageCycle != firstPageCycle) shelfPager.motionScrollToPage(nextPageInCycle(shelfPager.currentPage, LibraryShelfMode.entries.size), motionOn)
     }
+    // The page that downloads the manga text recognition, opened from the manga page.
+    var ocrModels by rememberSaveable { mutableStateOf(false) }
     var choosingSource by rememberSaveable { mutableStateOf(false) }
     // The free books catalogue (Aozora Bunko) replaces the library while it is open.
     var freeBooks by rememberSaveable { mutableStateOf(false) }
@@ -390,7 +409,9 @@ fun LibraryScreen(
         }
     }
 
-    if (freeBooks) {
+    if (ocrModels) {
+        OcrModelsSettingsScreen(onBack = { ocrModels = false })
+    } else if (freeBooks) {
         AozoraScreen(
             onBack = { freeBooks = false },
             onBook = {
@@ -418,45 +439,36 @@ fun LibraryScreen(
             offerOlderBooks = opdsState.catalogs.any { it.id == browsing.catalog.id && it.offerOlderBooks },
             onImportOlder = opds::importOlder,
         )
-    } else if (shelfMode == LibraryShelfMode.MANGA) {
-        Scaffold(
-            modifier = modifier,
-            bottomBar = bottomBar,
-            snackbarHost = { SwipeableSnackbarHost(snackbarHostState) },
-        ) { padding ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(bottom = padding.calculateBottomPadding()),
-            ) {
-                LibraryShelfToggle(
-                    selected = shelfMode,
-                    onSelect = { shelfMode = it },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                )
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .consumeWindowInsets(WindowInsets.statusBars),
-                ) {
-                    MangaShelfScreen(
-                        onOpenSeries = onOpenMangaSeries,
-                        onOpenChapter = onOpenMangaChapter,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-            }
-        }
     } else {
         val container = LocalHonmaniContainer.current
         val grades by container.difficultyStore.grades.collectAsStateWithLifecycle()
         val showDifficulty by container.appearanceSettings.showDifficulty.collectAsStateWithLifecycle()
         val pdfOcrState by container.pdfOcrScheduler.state.collectAsStateWithLifecycle()
-        Box {
+        val searchingPages = remember { mutableStateListOf(false, false) }
+        Box(modifier = modifier.background(MaterialTheme.colorScheme.background)) {
+        Column(modifier = Modifier.fillMaxSize()) {
+        LibraryShelfToggle(
+            selected = LibraryShelfMode.entries[shelfPager.targetPage],
+            onSelect = { pasteScope.launch { shelfPager.motionScrollToPage(it.ordinal, motionOn) } },
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+        HorizontalPager(
+            state = shelfPager,
+            flingBehavior = PagerDefaults.flingBehavior(shelfPager, snapAnimationSpec = motionSpatial()),
+            userScrollEnabled = !searchingPages[shelfPager.currentPage],
+            modifier = Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(WindowInsets.statusBars),
+        ) { page ->
+        if (page == LibraryShelfMode.MANGA.ordinal) {
+            MangaShelfScreen(
+                onOpenSeries = onOpenMangaSeries,
+                onOpenChapter = onOpenMangaChapter,
+                onOpenModels = { ocrModels = true },
+                onSearching = { searchingPages[page] = it },
+            )
+        } else {
         LibraryContent(
             difficulty = { book ->
                 if (showDifficulty) grades[book.contentHash]?.difficulty?.score?.takeIf { it > 0 } else null
@@ -498,24 +510,18 @@ fun LibraryScreen(
             onSearch = viewModel::search,
             onSort = viewModel::setSort,
             onDismissContinue = viewModel::dismissContinue,
-            scrollToTop = scrollToTop,
             highlightedBook = highlightedBook,
             onHighlightDone = { highlightedBook = null },
-            shelfToggle = {
-                LibraryShelfToggle(
-                    selected = shelfMode,
-                    onSelect = { shelfMode = it },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                )
-            },
             pdfOcrState = pdfOcrState,
             onCancelPdfOcr = container.pdfOcrScheduler::cancel,
             onDismissPdfOcr = container.pdfOcrScheduler::dismissFinished,
-            bottomBar = bottomBar,
-            modifier = modifier,
+            onSearching = { searchingPages[page] = it },
         )
+        }
+        }
+        // Below both pages, so it stays put while they are swiped. The keyboard covers it while searching.
+        if (!searchingPages[shelfPager.targetPage]) bottomBar()
+        }
         MomentBanner(
             text = banner,
             actionLabel = viewProgress,
@@ -631,7 +637,8 @@ private fun LibraryContent(
     onMarkFinished: (id: Long) -> Unit,
     onFilter: (ReadingStatus?) -> Unit,
     onSearch: (String) -> Unit,
-    bottomBar: @Composable () -> Unit,
+    /** Whether the search is open: the tabs below make room for the keyboard. */
+    onSearching: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
     onSetHidden: (id: Long, hidden: Boolean) -> Unit = { _, _ -> },
     onSaveCopy: (LibraryBook) -> Unit = {},
@@ -656,14 +663,11 @@ private fun LibraryContent(
     difficulty: (LibraryBook) -> Int? = { null },
     onSort: (LibrarySort) -> Unit = {},
     onDismissContinue: () -> Unit = {},
-    /** Counts taps on the Library tab while it is open: each one scrolls to the top. */
-    scrollToTop: Int = 0,
     /** A book to scroll to and mark for a moment (after "Show" on an added book); null: none. */
     highlightedBook: Long? = null,
     /** The highlight ran its time. */
     onHighlightDone: () -> Unit = {},
     onOpenDictionaries: () -> Unit = {},
-    shelfToggle: (@Composable () -> Unit)? = null,
     pdfOcrState: PdfOcrJobState = PdfOcrJobState.Idle,
     onCancelPdfOcr: (String) -> Unit = {},
     onDismissPdfOcr: () -> Unit = {},
@@ -694,12 +698,6 @@ private fun LibraryContent(
     // A new order or filter starts at the top; coming back from a book keeps the place.
     var shownOrder by rememberSaveable { mutableStateOf(uiState.sort to uiState.filter) }
     val motion = LocalMotionEnabled.current
-    val firstScrollToTop = remember { scrollToTop }
-    LaunchedEffect(scrollToTop) {
-        if (scrollToTop != firstScrollToTop) {
-            if (motion) gridState.animateScrollToItem(0) else gridState.scrollToItem(0)
-        }
-    }
     LaunchedEffect(uiState.sort, uiState.filter) {
         val order = uiState.sort to uiState.filter
         if (order != shownOrder) {
@@ -727,6 +725,8 @@ private fun LibraryContent(
     PlatformBackHandler(enabled = uiState.showHidden && !searching) { onShowHidden(false) }
     // Declared last, so it comes first: back ends the selection before anything else.
     PlatformBackHandler(enabled = selecting) { selected = emptySet() }
+
+    LaunchedEffect(searching) { onSearching(searching) }
 
     Scaffold(
         modifier = modifier,
@@ -861,8 +861,6 @@ private fun LibraryContent(
                         )
                     }
                 }
-                // The keyboard covers the tabs while searching.
-                if (!searching) bottomBar()
             }
         },
         snackbarHost = { SwipeableSnackbarHost(snackbarHostState) },
@@ -876,7 +874,6 @@ private fun LibraryContent(
                 .fillMaxSize()
                 .padding(top = padding.calculateTopPadding()),
         ) {
-            shelfToggle?.invoke()
             if (pdfOcrState !is PdfOcrJobState.Idle) {
                 PdfOcrProgressCard(
                     state = pdfOcrState,
@@ -1198,7 +1195,7 @@ private fun LibraryContent(
 private val SelectionSaver = Saver<Set<Long>, LongArray>(save = { it.toLongArray() }, restore = { it.toSet() })
 
 /** At least three covers side by side, even with a large display size; more where they fit. */
-private object CoverColumns : GridCells {
+internal object CoverColumns : GridCells {
     override fun Density.calculateCrossAxisCellSizes(availableSize: Int, spacing: Int): List<Int> {
         val count = maxOf(3, (availableSize + spacing) / (COVER_MIN_WIDTH.roundToPx() + spacing))
         return with(GridCells.Fixed(count)) { calculateCrossAxisCellSizes(availableSize, spacing) }

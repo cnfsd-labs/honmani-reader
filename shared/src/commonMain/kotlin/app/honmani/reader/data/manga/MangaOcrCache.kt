@@ -47,6 +47,13 @@ class MangaOcrCache(noBackupDir: File) {
         return dir.listFiles()?.count { it.isFile && it.name.startsWith("page-") && it.name.endsWith(".json") } ?: 0
     }
 
+    /** Every page kept of a chapter, in order. */
+    fun pages(seriesId: String, chapterKey: String): List<MangaPageOcr> =
+        chapterDir(seriesId, chapterKey).listFiles().orEmpty()
+            .mapNotNull { PAGE_FILE.matchEntire(it.name)?.groupValues?.get(1)?.toIntOrNull() }
+            .sorted()
+            .mapNotNull { get(seriesId, chapterKey, it) }
+
     /** Deletes all cached OCR pages for one chapter and prunes its empty parent series directory. */
     fun purgeChapter(seriesId: String, chapterKey: String) {
         val dir = chapterDir(seriesId, chapterKey)
@@ -94,6 +101,7 @@ class MangaOcrCache(noBackupDir: File) {
             encodeDefaults = true
         }
 
+        private val PAGE_FILE = Regex("""page-(\d+)\.json""")
         private val SAFE_REGEX = Regex("^[A-Za-z0-9_-]{1,64}$")
 
         /**

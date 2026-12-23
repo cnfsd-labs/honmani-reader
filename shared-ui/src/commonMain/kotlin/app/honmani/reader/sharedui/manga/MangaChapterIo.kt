@@ -14,20 +14,21 @@ import app.honmani.reader.data.manga.MangaArchive
 import app.honmani.reader.data.manga.MangaChapter
 import app.honmani.reader.data.manga.MangaChapterSource
 import app.honmani.reader.data.manga.MangaLibraryStore
+import app.honmani.reader.data.manga.MangaOcrJobStatus
 import app.honmani.reader.data.manga.MangaPageOcr
+import app.honmani.reader.data.manga.MangaReadingMode
 import app.honmani.reader.data.manga.MangaWatchedFolder
-import app.honmani.reader.data.manga.MihonLibraryScanner
 import app.honmani.reader.data.manga.MokuroParser
 import app.honmani.reader.data.manga.ScannedMangaSeries
-import app.honmani.reader.data.manga.TachibkPromptCandidate
-import app.honmani.reader.data.manga.TachibkSync
 import app.honmani.reader.data.ocr.PlatformImages
 import app.honmani.reader.data.readBytesAtMost
 import app.honmani.reader.platform.HonmaniLog
-import app.honmani.reader.sharedui.platform.PlatformActions
+import app.honmani.reader.sharedui.platform.HonmaniContainer
 import java.io.File
 import java.io.FileOutputStream
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private const val IO_TAG = "Honmani.manga.ui"
@@ -96,7 +97,7 @@ internal fun resolveExistingLocalFile(handle: String?): File? {
 internal fun openChapterInPlace(
     chapter: MangaChapter,
     watchedFolders: List<MangaWatchedFolder>,
-    actions: PlatformActions,
+    openTree: (String) -> DocumentTree?,
 ): OpenedMangaChapter? {
     val fileHandle = chapter.fileHandle ?: return null
     val localFile = resolveExistingLocalFile(fileHandle)
@@ -113,7 +114,7 @@ internal fun openChapterInPlace(
     }
 
     val folder = watchedFolders.firstOrNull { it.id == chapter.watchedFolderId } ?: return null
-    val tree = actions.openDocumentTree(folder.treeHandle) ?: return null
+    val tree = openTree(folder.treeHandle) ?: return null
     val entryId = findEntryIdByHandle(
         tree = tree,
         targetHandle = fileHandle,
@@ -274,62 +275,57 @@ private fun writeDownscaledCover(rawBytes: ByteArray, dest: File): Boolean {
     }.getOrDefault(false)
 }
 
-/** Result of scanning one or more watched manga folders. */
-internal data class MangaFolderScanOutcome(
-    val foldersScanned: Int,
-    val unreadableFolders: Int,
-    val seriesDiscovered: Int,
-    val tachibkCandidate: TachibkPromptCandidate?,
-)
+/**
+ * Saves the picture [bytes] as the cover the reader chose and returns its path; null if it is no picture. A new name
+ * each time, so the cover on screen changes.
+ */
+internal fun writeChosenCover(dataDir: File, seriesId: String, bytes: ByteArray): String? {
+    val dest = File(mangaCoversDir(dataDir), mangaCoverFile(dataDir, seriesId).nameWithoutExtension + MangaLibraryStore.CHOSEN_COVER + System.currentTimeMillis() + ".jpg")
+    if (!writeDownscaledCover(bytes, dest)) return null
+    deleteChosenCovers(dataDir, seriesId, except = dest)
+    return dest.absolutePath
+}
 
-/** Scans [folders] in place, reconciles [store], and evaluates any discovered `.tachibk` backups. */
-internal suspend fun scanWatchedFolders(
-    folders: List<MangaWatchedFolder>,
-    store: MangaLibraryStore,
-    tachibkSync: TachibkSync,
-    actions: PlatformActions,
-): MangaFolderScanOutcome = withContext(Dispatchers.IO) {
-    val dataDir = store.storeFile.parentFile ?: File(".")
-    var scannedCount = 0
-    var unreadableTotal = 0
-    var seriesTotal = 0
-    var latestCandidate: TachibkPromptCandidate? = null
+internal fun deleteChosenCovers(dataDir: File, seriesId: String, except: File? = null) {
+    val prefix = mangaCoverFile(dataDir, seriesId).nameWithoutExtension + MangaLibraryStore.CHOSEN_COVER
+    mangaCoversDir(dataDir).listFiles { file -> file.name.startsWith(prefix) && file != except }?.forEach { it.delete() }
+}
 
-    for (folder in folders) {
-        val tree = actions.openDocumentTree(folder.treeHandle)
-        if (tree == null) {
-            unreadableTotal++
-            continue
-        }
-        val result = MihonLibraryScanner.scan(tree, folder.id)
-        store.applyScan(result) { scanned ->
-            writeSeriesCoverThumbnail(dataDir, tree, scanned)
-        }
-        scannedCount++
-        unreadableTotal += result.unreadableFolders
-        seriesTotal += result.series.size
-
-        if (result.tachibkFiles.isNotEmpty()) {
-            val candidate = runCatching {
-                tachibkSync.evaluateLatestBackup(result.tachibkFiles) { tb ->
-                    tb.localFile?.takeIf { it.isFile }?.inputStream() ?: tree.open(tb.id)
-                }
-            }.onFailure {
-                HonmaniLog.w(IO_TAG, "Failed to evaluate .tachibk backup", it)
-            }.getOrNull()
-            if (candidate != null) {
-                val prev = latestCandidate
-                if (prev == null || candidate.file.modified > prev.file.modified) {
-                    latestCandidate = candidate
-                }
+/** Opens [chapter] and hands its text recognition to the scheduler; false if it can't be opened. */
+internal suspend fun startChapterOcr(container: HonmaniContainer, chapter: MangaChapter, inAdvance: Boolean): Boolean {
+    val store = container.mangaLibraryStore
+    val opened = withContext(Dispatchers.IO) {
+        runCatching { openChapterInPlace(chapter, store.watchedFolders(), container::openDocumentTree) }
+            .onFailure { HonmaniLog.w(IO_TAG, "Could not open chapter for OCR", it) }
+            .getOrNull()
+    }
+    if (opened == null || opened.source.pageCount <= 0) {
+        opened?.close()
+        return false
+    }
+    container.mangaOcrScheduler.enqueue(
+        seriesId = chapter.seriesId,
+        chapterKey = chapter.canonicalChapterKey,
+        chapterTitle = chapter.title,
+        pageCount = opened.source.pageCount,
+        pageLoader = { page ->
+            withContext(Dispatchers.IO) { runCatching { opened.source.decodePage(page) }.getOrNull() }
+        },
+        mokuroPages = opened.mokuroPages,
+        rightToLeft = store.seriesById(chapter.seriesId)?.readingMode != MangaReadingMode.LTR_PAGED,
+        inAdvance = inAdvance,
+    )
+    // The chapter's file is closed once the job has ended.
+    container.applicationScope.launch {
+        try {
+            container.mangaOcrScheduler.state.first { state ->
+                state.status != MangaOcrJobStatus.RUNNING ||
+                    state.seriesId != chapter.seriesId ||
+                    state.chapterKey != chapter.canonicalChapterKey
             }
+        } finally {
+            runCatching { opened.close() }
         }
     }
-
-    MangaFolderScanOutcome(
-        foldersScanned = scannedCount,
-        unreadableFolders = unreadableTotal,
-        seriesDiscovered = seriesTotal,
-        tachibkCandidate = latestCandidate,
-    )
+    return true
 }

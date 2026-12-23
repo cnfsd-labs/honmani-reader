@@ -9,6 +9,7 @@
 package app.honmani.reader.data.manga
 
 import android.content.Context
+import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
@@ -66,6 +67,7 @@ class WorkManagerMangaOcrScheduler(
         pageLoader: suspend (Int) -> RgbImage?,
         mokuroPages: Map<Int, MangaPageOcr>,
         rightToLeft: Boolean,
+        inAdvance: Boolean,
     ) {
         val meta = ActiveMeta(
             seriesId = seriesId,
@@ -93,6 +95,7 @@ class WorkManagerMangaOcrScheduler(
                     rightToLeft = rightToLeft,
                 ),
             )
+            .setConstraints(Constraints.Builder().setRequiresBatteryNotLow(inAdvance).build())
             .addTag(TAG)
             .build()
         workManager.enqueueUniqueWork(UNIQUE_WORK_NAME, ExistingWorkPolicy.REPLACE, request)

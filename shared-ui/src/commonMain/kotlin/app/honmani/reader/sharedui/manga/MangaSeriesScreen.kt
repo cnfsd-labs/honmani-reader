@@ -8,6 +8,11 @@
  */
 package app.honmani.reader.sharedui.manga
 
+import org.jetbrains.compose.resources.stringResource
+import app.honmani.reader.ui.settings.OcrModelsSettingsScreen
+import app.honmani.reader.sharedui.resources.manga_ocr_open_failed
+import app.honmani.reader.sharedui.resources.manga_ocr_button
+import app.honmani.reader.sharedui.resources.Res
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -142,56 +147,22 @@ fun MangaSeriesScreen(
         }
     }
 
-    fun startChapterOcr(chapter: MangaChapter) {
+    val inAdvance by container.mangaReadAhead.running.collectAsState()
+    val openFailed = stringResource(Res.string.manga_ocr_open_failed)
+    var showModels by rememberSaveable { mutableStateOf(false) }
+    // Hands over to the page that downloads the models, and back here.
+    if (showModels) {
+        OcrModelsSettingsScreen(onBack = { showModels = false })
+        return
+    }
+
+    fun startOcr(chapter: MangaChapter) {
         if (!mangaOcrInstalled) {
-            scope.launch {
-                snackbarHostState.showSnackbar("Reading the text needs the Manga OCR models: download them in Settings first.")
-            }
+            showModels = true
             return
         }
         scope.launch {
-            val opened = withContext(Dispatchers.IO) {
-                runCatching {
-                    openChapterInPlace(
-                        chapter = chapter,
-                        watchedFolders = store.watchedFolders(),
-                        actions = actions,
-                    )
-                }.onFailure {
-                    HonmaniLog.w(SERIES_TAG, "Could not open chapter for OCR", it)
-                }.getOrNull()
-            }
-            if (opened == null || opened.source.pageCount <= 0) {
-                opened?.close()
-                snackbarHostState.showSnackbar("Could not open chapter pages for OCR.")
-                return@launch
-            }
-            val rightToLeft = series?.readingMode != MangaReadingMode.LTR_PAGED
-            container.mangaOcrScheduler.enqueue(
-                seriesId = seriesId,
-                chapterKey = chapter.canonicalChapterKey,
-                chapterTitle = chapter.title,
-                pageCount = opened.source.pageCount,
-                pageLoader = { pageIndex ->
-                    withContext(Dispatchers.IO) {
-                        runCatching { opened.source.decodePage(pageIndex) }.getOrNull()
-                    }
-                },
-                mokuroPages = opened.mokuroPages,
-                rightToLeft = rightToLeft,
-            )
-            // Ensure chapter archive/handle closes cleanly once the background OCR job ends.
-            container.applicationScope.launch {
-                try {
-                    container.mangaOcrScheduler.state.first { state ->
-                        state.status != MangaOcrJobStatus.RUNNING ||
-                            state.seriesId != seriesId ||
-                            state.chapterKey != chapter.canonicalChapterKey
-                    }
-                } finally {
-                    runCatching { opened.close() }
-                }
-            }
+            if (!startChapterOcr(container, chapter, inAdvance = false)) snackbarHostState.showSnackbar(openFailed)
         }
     }
 
@@ -274,7 +245,7 @@ fun MangaSeriesScreen(
                 .fillMaxSize()
                 .padding(innerPadding),
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             item(key = "series-header") {
                 MangaSeriesHeaderCard(
@@ -386,7 +357,9 @@ fun MangaSeriesScreen(
                             }
                             store.markChapterStatus(seriesId, chapter.canonicalChapterKey, next)
                         },
-                        onStartOcr = { startChapterOcr(chapter) },
+                        // A chapter read in advance gives way to the one asked for.
+                        canStartOcr = ocrJob.status != MangaOcrJobStatus.RUNNING || inAdvance == (ocrJob.seriesId to ocrJob.chapterKey),
+                        onStartOcr = { startOcr(chapter) },
                         onCancelOcr = {
                             container.mangaOcrScheduler.cancel(seriesId, chapter.canonicalChapterKey)
                         },
@@ -547,6 +520,7 @@ private fun DownloadedChapterRow(
     eInk: Boolean,
     onOpen: () -> Unit,
     onToggleRead: () -> Unit,
+    canStartOcr: Boolean,
     onStartOcr: () -> Unit,
     onCancelOcr: () -> Unit,
 ) {
@@ -566,8 +540,7 @@ private fun DownloadedChapterRow(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -613,6 +586,10 @@ private fun DownloadedChapterRow(
                     }
                 }
 
+                val fullyCached = chapter.pageCount > 0 && cachedPages >= chapter.pageCount
+                if (!isOcrRunningThis && chapter.mokuroHandle == null && !fullyCached) {
+                    TextButton(onClick = onStartOcr, enabled = canStartOcr) { Text(stringResource(Res.string.manga_ocr_button)) }
+                }
                 IconButton(onClick = onToggleRead) {
                     Icon(
                         imageVector = if (isCompleted) Icons.Filled.CheckCircle else Icons.Filled.Check,
@@ -635,7 +612,7 @@ private fun DownloadedChapterRow(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().padding(end = 8.dp, bottom = 4.dp),
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         LinearProgressIndicator(
@@ -655,25 +632,6 @@ private fun DownloadedChapterRow(
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                     ) {
                         Text("Cancel", style = MaterialTheme.typography.labelMedium)
-                    }
-                }
-            } else if (chapter.mokuroHandle == null) {
-                val fullyCached = chapter.pageCount > 0 && cachedPages >= chapter.pageCount
-                if (!fullyCached) {
-                    Row(
-                        horizontalArrangement = Arrangement.End,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        FilledTonalButton(
-                            onClick = onStartOcr,
-                            enabled = ocrJob.status != MangaOcrJobStatus.RUNNING,
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                        ) {
-                            Text(
-                                text = if (cachedPages > 0) "Finish OCR" else "OCR chapter",
-                                style = MaterialTheme.typography.labelMedium,
-                            )
-                        }
                     }
                 }
             }

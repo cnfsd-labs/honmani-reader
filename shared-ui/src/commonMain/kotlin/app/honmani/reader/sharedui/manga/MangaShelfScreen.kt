@@ -8,59 +8,63 @@
  */
 package app.honmani.reader.sharedui.manga
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -71,619 +75,548 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.honmani.reader.data.library.WatchedFolder
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.honmani.reader.data.manga.MangaArchive
-import app.honmani.reader.data.manga.MangaChapter
+import app.honmani.reader.data.manga.MangaLibraryStore
 import app.honmani.reader.data.manga.MangaSeries
 import app.honmani.reader.data.manga.MangaSeriesId
-import app.honmani.reader.data.manga.MangaSeriesSummary
-import app.honmani.reader.data.manga.MangaWatchedFolder
-import app.honmani.reader.data.manga.TachibkPromptCandidate
+import app.honmani.reader.data.manga.MangaSeriesStatus
+import app.honmani.reader.data.manga.MangaShelf
+import app.honmani.reader.data.manga.MangaShelfEntry
+import app.honmani.reader.data.manga.MangaSort
 import app.honmani.reader.platform.HonmaniLog
-import app.honmani.reader.sharedui.platform.LayoutMode
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
-import app.honmani.reader.sharedui.platform.LocalLayoutMode
 import app.honmani.reader.sharedui.platform.LocalPlatformActions
+import app.honmani.reader.sharedui.platform.PickedPlatformFile
+import app.honmani.reader.sharedui.platform.PlatformBackHandler
+import app.honmani.reader.sharedui.platform.decodeImageBitmap
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.action_close
+import app.honmani.reader.sharedui.resources.action_dismiss
+import app.honmani.reader.sharedui.resources.action_search
+import app.honmani.reader.sharedui.resources.library_continue_reading
+import app.honmani.reader.sharedui.resources.library_filter_finished
+import app.honmani.reader.sharedui.resources.library_selection_details
+import app.honmani.reader.sharedui.resources.library_show_all
+import app.honmani.reader.sharedui.resources.manga_add
+import app.honmani.reader.sharedui.resources.manga_add_folder
+import app.honmani.reader.sharedui.resources.manga_add_folder_details
+import app.honmani.reader.sharedui.resources.manga_ahead_accept
+import app.honmani.reader.sharedui.resources.manga_ahead_message
+import app.honmani.reader.sharedui.resources.manga_ahead_title
+import app.honmani.reader.sharedui.resources.manga_backup_hint
+import app.honmani.reader.sharedui.resources.manga_empty_folders_message
+import app.honmani.reader.sharedui.resources.manga_empty_message
+import app.honmani.reader.sharedui.resources.manga_empty_title
+import app.honmani.reader.sharedui.resources.manga_folder_choose
+import app.honmani.reader.sharedui.resources.manga_import_failed
+import app.honmani.reader.sharedui.resources.manga_import_file
+import app.honmani.reader.sharedui.resources.manga_imported
+import app.honmani.reader.sharedui.resources.manga_importing
+import app.honmani.reader.sharedui.resources.manga_none_here
+import app.honmani.reader.sharedui.resources.manga_not_on_device
+import app.honmani.reader.sharedui.resources.manga_not_on_device_title
+import app.honmani.reader.sharedui.resources.manga_read_count
+import app.honmani.reader.sharedui.resources.manga_refresh
+import app.honmani.reader.sharedui.resources.manga_scan_done
+import app.honmani.reader.sharedui.resources.manga_scan_failed
+import app.honmani.reader.sharedui.resources.manga_scan_unreadable
+import app.honmani.reader.sharedui.resources.manga_scanning
+import app.honmani.reader.sharedui.resources.manga_search_hint
+import app.honmani.reader.sharedui.resources.manga_sort_recent
+import app.honmani.reader.sharedui.resources.manga_sort_unread
+import app.honmani.reader.sharedui.resources.sort_easiest
+import app.honmani.reader.sharedui.resources.sort_hardest
+import app.honmani.reader.sharedui.resources.sort_title
+import app.honmani.reader.ui.DifficultyBadge
+import app.honmani.reader.ui.SwipeableSnackbarHost
+import app.honmani.reader.ui.library.ActionTooltip
+import app.honmani.reader.ui.library.BookTitle
+import app.honmani.reader.ui.library.ContinueBubble
+import app.honmani.reader.ui.library.CoverColumns
+import app.honmani.reader.ui.library.PlaceholderCover
+import app.honmani.reader.ui.library.ReadingStatus
+import app.honmani.reader.ui.library.SortMenuButton
+import app.honmani.reader.ui.library.StatusFilters
+import app.honmani.reader.ui.library.ToolbarSearchField
+import app.honmani.reader.ui.onSecondaryClick
 import app.honmani.reader.ui.theme.LocalEInk
 import app.honmani.reader.ui.theme.LocalMotionEnabled
-import app.honmani.reader.sharedui.platform.decodeImageBitmap
+import app.honmani.reader.ui.theme.motionEffects
+import app.honmani.reader.ui.theme.motionSpatial
+import app.honmani.reader.ui.theme.pressScale
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.getPluralString
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 private const val SHELF_TAG = "Honmani.manga.shelf"
 
-private enum class MangaShelfFilter {
-    ON_DEVICE,
-    NOT_ON_DEVICE,
-}
-
-/**
- * Manga library shelf showing series currently on device vs reading history for series no longer
- * on disk, with watched Mihon/local folder scanning, standalone `.cbz` import, and ahead-only
- * `.tachibk` progress prompts.
- */
+/** The library's manga side: laid out as the books are, with everything in reach of the thumb. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MangaShelfScreen(
     onOpenSeries: (String) -> Unit,
     onOpenChapter: (seriesId: String, chapterKey: String) -> Unit,
+    /** Opens the page the recognition models are downloaded on. */
+    onOpenModels: () -> Unit,
+    /** Whether the search is open: the tabs below make room for the keyboard. */
+    onSearching: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val container = LocalHonmaniContainer.current
     val actions = LocalPlatformActions.current
-    val layoutMode = LocalLayoutMode.current
-    val motionEnabled = LocalMotionEnabled.current
-    val eInk = LocalEInk.current
+    val motion = LocalMotionEnabled.current
     val scope = rememberCoroutineScope()
-
     val store = container.mangaLibraryStore
-    val tachibkSync = container.tachibkSync
-    val snapshot by store.state.collectAsState()
-    val dataDir = remember(store) { store.storeFile.parentFile }
+    val settings = container.mangaShelfSettings
+    val folders = container.mangaFolders
+    val dataDir = remember(store) { store.storeFile.parentFile ?: File(".") }
 
-    var filter by rememberSaveable { mutableStateOf(MangaShelfFilter.ON_DEVICE) }
-    var busyMessage by remember { mutableStateOf<String?>(null) }
-    var showMoreMenu by remember { mutableStateOf(false) }
-    var showFoldersDialog by remember { mutableStateOf(false) }
-    var tachibkCandidate by remember { mutableStateOf<TachibkPromptCandidate?>(null) }
-    val snackbarHostState = remember { SnackbarHostState() }
+    val library by store.state.collectAsStateWithLifecycle()
+    val sort by settings.sort.collectAsStateWithLifecycle()
+    val readAhead by settings.readAhead.collectAsStateWithLifecycle()
+    val dismissedContinue by settings.dismissedContinue.collectAsStateWithLifecycle()
+    val hintDismissed by settings.backupHintDismissed.collectAsStateWithLifecycle()
+    val scanning by folders.scanning.collectAsStateWithLifecycle()
+    val backups by folders.backups.collectAsStateWithLifecycle()
+    val ahead by folders.ahead.collectAsStateWithLifecycle()
+    val modelsInstalled by container.mangaOcrModelStore.isInstalled.collectAsStateWithLifecycle()
+    val grades by container.mangaDifficultyStore.grades.collectAsStateWithLifecycle()
+    val showDifficulty by container.appearanceSettings.showDifficulty.collectAsStateWithLifecycle()
 
-    val activeSeries = remember(snapshot) { store.activeSeries() }
-    val notOnDeviceSeries = remember(snapshot) { store.notOnDeviceSeries() }
-    val displayedSeries = when (filter) {
-        MangaShelfFilter.ON_DEVICE -> activeSeries
-        MangaShelfFilter.NOT_ON_DEVICE -> notOnDeviceSeries
+    var filter by rememberSaveable { mutableStateOf<ReadingStatus?>(null) }
+    var gone by rememberSaveable { mutableStateOf(false) }
+    var searching by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var adding by rememberSaveable { mutableStateOf(false) }
+    var detailsFor by rememberSaveable { mutableStateOf<String?>(null) }
+    var importing by remember { mutableStateOf<String?>(null) }
+    val messages = remember { SnackbarHostState() }
+    val gridState = rememberLazyGridState()
+    val addFolder = rememberMangaFolderAdder()
+
+    fun difficulty(seriesId: String): Int? = grades[seriesId]?.difficulty?.score?.takeIf { it > 0 }
+    val entries = remember(library) { MangaShelf.entries(library) }
+    val onDevice = remember(entries) { entries.filter { it.onDevice } }
+    val goneCount = entries.size - onDevice.size
+    val shown = remember(entries, grades, sort, filter, gone, query) {
+        val shelf = if (gone) entries.filter { !it.onDevice } else onDevice
+        MangaShelf.sorted(shelf, sort, ::difficulty)
+            .filter { (filter == null || it.status.reading() == filter) && MangaShelf.matches(it.series, query) }
     }
 
-    /** Without waiting for the message to go away: the buttons work again right after the scan. */
-    fun notify(message: String) {
-        scope.launch { snackbarHostState.showSnackbar(message) }
-    }
-
-    fun runFolderScan(folders: List<MangaWatchedFolder>) {
-        if (busyMessage != null) return
-        if (folders.isEmpty()) {
-            scope.launch { snackbarHostState.showSnackbar("Add a Mihon or manga folder first.") }
-            return
-        }
-        scope.launch {
-            busyMessage = "Scanning folders…"
-            try {
-                val outcome = scanWatchedFolders(
-                    folders = folders,
-                    store = store,
-                    tachibkSync = tachibkSync,
-                    actions = actions,
-                )
-                if (outcome.tachibkCandidate != null) {
-                    tachibkCandidate = outcome.tachibkCandidate
-                }
-                val note = buildString {
-                    append("Scanned ${outcome.foldersScanned} folder")
-                    if (outcome.foldersScanned != 1) append("s")
-                    append(" · ${outcome.seriesDiscovered} series")
-                    if (outcome.unreadableFolders > 0) {
-                        append(" (${outcome.unreadableFolders} unreadable)")
-                    }
-                }
-                notify(note)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                HonmaniLog.w(SHELF_TAG, "Manga folder scan failed", e)
-                notify("Folder scan failed: ${e.message ?: "unknown error"}")
-            } finally {
-                busyMessage = null
+    LaunchedEffect(folders) { folders.scanOnce() }
+    // Also after the models were downloaded, and to grade what was read meanwhile.
+    LaunchedEffect(modelsInstalled) { container.mangaReadAhead.wake() }
+    LaunchedEffect(folders) {
+        folders.results.collect { result ->
+            val message = when {
+                result.failed -> getString(Res.string.manga_scan_failed)
+                result.unreadable > 0 -> getString(Res.string.manga_scan_unreadable)
+                else -> getPluralString(Res.plurals.manga_scan_done, result.series, result.series)
             }
+            launch { messages.showSnackbar(message) }
         }
     }
+    // The last one gone has come back: its page would be empty.
+    LaunchedEffect(goneCount) { if (goneCount == 0) gone = false }
+    LaunchedEffect(sort, filter, gone) { gridState.scrollToItem(0) }
 
-    fun addMangaFolder() {
-        if (busyMessage != null) return
-        scope.launch {
-            val picked = actions.pickFolder("Select Mihon or manga folder") ?: return@launch
-            val folder = withContext(Dispatchers.IO) {
-                store.addWatchedFolder(picked.handle, picked.displayName)
-            }
-            runFolderScan(listOf(folder))
-        }
+    fun endSearch() {
+        searching = false
+        query = ""
     }
+    PlatformBackHandler(enabled = gone && !searching) { gone = false }
+    PlatformBackHandler(enabled = searching) { endSearch() }
+    LaunchedEffect(searching) { onSearching(searching) }
 
-    fun importStandaloneCbz() {
-        if (busyMessage != null) return
+    fun importFile() {
+        if (importing != null) return
         scope.launch {
             val picked = actions.pickBookFile(listOf("cbz", "zip")) ?: return@launch
-            busyMessage = "Importing ${picked.name}…"
-            try {
-                val imported = withContext(Dispatchers.IO) {
-                    val destDir = dataDir ?: File(".")
-                    val cbzFile = (picked.openStream() ?: picked.localFile?.inputStream())?.use { stream ->
-                        MangaArchive.importStandaloneCbz(stream, picked.name, destDir)
-                    } ?: error("Could not read selected file")
-                    val stem = picked.name.substringAfterLast('/').substringAfterLast('\\')
-                        .substringBeforeLast('.')
-                        .ifBlank { "Manga" }
-                    var comicInfo: app.honmani.reader.data.manga.ComicInfo? = null
-                    var pageCount = 0
-                    val seriesIdHint: String
-                    MangaArchive.openArchive(cbzFile).use { src ->
-                        comicInfo = src.readComicInfo()
-                        pageCount = src.pageCount
-                        val effectiveTitle = comicInfo?.series?.takeIf { it.isNotBlank() } ?: stem
-                        val matched = store.findSeriesByTitleOrAlt(effectiveTitle, listOf(stem))
-                        seriesIdHint = matched?.seriesId ?: MangaSeriesId.of(effectiveTitle)
-                        writeStandaloneCoverThumbnail(destDir, seriesIdHint, src)
-                    }
-                    store.registerStandaloneImport(
-                        seriesTitle = stem,
-                        chapterTitle = stem,
-                        cbzFile = cbzFile,
-                        comicInfo = comicInfo,
-                        pageCount = pageCount,
-                    )
-                }
-                filter = MangaShelfFilter.ON_DEVICE
-                notify("Imported ${imported.title}")
+            importing = picked.name
+            val message = try {
+                getString(Res.string.manga_imported, withContext(Dispatchers.IO) { importStandalone(container.mangaLibraryStore, dataDir, picked) })
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 HonmaniLog.w(SHELF_TAG, "Standalone CBZ import failed", e)
-                notify("Import failed: ${e.message ?: "could not open archive"}")
+                getString(Res.string.manga_import_failed)
             } finally {
-                busyMessage = null
+                importing = null
             }
+            messages.showSnackbar(message)
         }
     }
 
+    // The series read last that has a chapter waiting.
+    val next = remember(library) {
+        val entry = MangaShelf.sorted(onDevice.filter { it.status == MangaSeriesStatus.READING }, MangaSort.RECENT).firstOrNull()
+        entry?.let { store.nextChapterToContinue(it.series.seriesId)?.let { chapter -> it to chapter } }
+    }?.takeIf { (entry, chapter) -> dismissedContinue != "${entry.series.seriesId}/${chapter.canonicalChapterKey}" }
+
     Scaffold(
-        modifier = modifier.fillMaxSize(),
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text("Manga", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (busyMessage != null) {
-                            Text(
-                                text = busyMessage.orEmpty(),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                        }
-                    }
-                },
-                actions = {
-                    // On a phone these two would leave no room for the title.
-                    val compact = layoutMode == LayoutMode.Compact
-                    if (!compact && snapshot.watchedFolders.isNotEmpty()) {
-                        TextButton(
-                            onClick = { showFoldersDialog = true },
-                            enabled = busyMessage == null,
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.List,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            Text("Folders (${snapshot.watchedFolders.size})")
-                        }
-                    }
-                    IconButton(
-                        onClick = { runFolderScan(snapshot.watchedFolders) },
-                        enabled = busyMessage == null && snapshot.watchedFolders.isNotEmpty(),
+        modifier = modifier,
+        bottomBar = {
+            Column(modifier = Modifier.imePadding()) {
+                val fade = MaterialTheme.colorScheme.background
+                Column(
+                    modifier = if (LocalEInk.current) {
+                        Modifier.background(fade)
+                    } else {
+                        Modifier.background(Brush.verticalGradient(0f to fade.copy(alpha = 0f), 0.55f to fade.copy(alpha = 0.85f), 1f to fade))
+                    },
+                ) {
+                    val lastNext = remember { arrayOf(next) }
+                    if (next != null) lastNext[0] = next
+                    AnimatedVisibility(
+                        visible = next != null && !searching,
+                        enter = if (motion) fadeIn(motionEffects()) + expandVertically(motionSpatial()) else EnterTransition.None,
+                        exit = if (motion) fadeOut(motionEffects()) + shrinkVertically(motionSpatial()) else ExitTransition.None,
                     ) {
-                        if (busyMessage != null && motionEnabled) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                strokeWidth = 2.dp,
-                            )
-                        } else {
-                            Icon(
-                                imageVector = Icons.Filled.Refresh,
-                                contentDescription = "Scan folders",
+                        lastNext[0]?.let { (entry, chapter) ->
+                            val series = entry.series
+                            ContinueBubble(
+                                cover = { MangaCover(series, dataDir, corner = 4) },
+                                label = stringResource(Res.string.library_continue_reading),
+                                title = series.title,
+                                detail = chapter.title,
+                                onOpen = { onOpenChapter(series.seriesId, chapter.canonicalChapterKey) },
+                                onDismiss = { settings.dismissContinue("${series.seriesId}/${chapter.canonicalChapterKey}") },
                             )
                         }
                     }
-                    if (!compact) {
-                        TextButton(
-                            onClick = ::importStandaloneCbz,
-                            enabled = busyMessage == null,
+                    if (searching) {
+                        ToolbarSearchField(query, stringResource(Res.string.manga_search_hint), onSearch = { query = it }, onEndSearch = ::endSearch)
+                    } else if (entries.isNotEmpty()) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
                         ) {
-                            Text("Import .cbz")
-                        }
-                    }
-                    FilledTonalButton(
-                        onClick = ::addMangaFolder,
-                        enabled = busyMessage == null,
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        modifier = Modifier.padding(end = 8.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Add,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Text("Add folder")
-                    }
-                    if (compact) {
-                        Box {
-                            IconButton(onClick = { showMoreMenu = true }, enabled = busyMessage == null) {
-                                Icon(Icons.Filled.MoreVert, contentDescription = "More")
-                            }
-                            DropdownMenu(expanded = showMoreMenu, onDismissRequest = { showMoreMenu = false }) {
-                                DropdownMenuItem(
-                                    text = { Text("Import .cbz") },
-                                    onClick = {
-                                        showMoreMenu = false
-                                        importStandaloneCbz()
-                                    },
-                                )
-                                if (snapshot.watchedFolders.isNotEmpty()) {
-                                    DropdownMenuItem(
-                                        text = { Text("Folders (${snapshot.watchedFolders.size})") },
-                                        onClick = {
-                                            showMoreMenu = false
-                                            showFoldersDialog = true
-                                        },
+                            Box(modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
+                                if (gone) {
+                                    FilterChip(
+                                        selected = true,
+                                        onClick = { gone = false },
+                                        label = { Text(stringResource(Res.string.manga_not_on_device_title)) },
+                                        trailingIcon = { Icon(Icons.Filled.Close, contentDescription = stringResource(Res.string.action_close), modifier = Modifier.size(18.dp)) },
                                     )
+                                } else {
+                                    val counts = remember(onDevice) { onDevice.groupingBy { it.status.reading() }.eachCount() }
+                                    StatusFilters(filter, counts) { filter = it }
+                                }
+                            }
+                            SortMenuButton(
+                                entries = MangaSort.entries,
+                                chosen = sort,
+                                changed = sort != MangaSort.RECENT,
+                                label = { sortName(it) },
+                                onSort = settings::setSort,
+                            )
+                            ActionTooltip(stringResource(Res.string.action_search)) {
+                                FilledTonalIconButton(
+                                    onClick = {
+                                        searching = true
+                                        filter = null
+                                    },
+                                ) { Icon(Icons.Filled.Search, contentDescription = stringResource(Res.string.action_search)) }
+                            }
+                            ActionTooltip(stringResource(Res.string.manga_add)) {
+                                FilledTonalIconButton(onClick = { adding = true }) {
+                                    Icon(Icons.Filled.Add, contentDescription = stringResource(Res.string.manga_add))
                                 }
                             }
                         }
                     }
-                },
-            )
+                }
+            }
         },
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .padding(horizontal = 16.dp),
-        ) {
-            // One-time ahead-only .tachibk progress update banner.
-            tachibkCandidate?.let { candidate ->
-                TachibkAheadBanner(
-                    candidate = candidate,
-                    eInk = eInk,
-                    onUpdate = {
-                        scope.launch {
-                            val applied = withContext(Dispatchers.IO) {
-                                val count = tachibkSync.applyDiff(candidate.diff)
-                                tachibkSync.markPrompted(candidate.fingerprint)
-                                count
-                            }
-                            tachibkCandidate = null
-                            snackbarHostState.showSnackbar("Updated $applied chapters from Mihon backup")
-                        }
-                    },
-                    onSkip = {
-                        tachibkSync.markPrompted(candidate.fingerprint)
-                        tachibkCandidate = null
-                    },
-                    modifier = Modifier.padding(bottom = 12.dp),
+        snackbarHost = { SwipeableSnackbarHost(messages) },
+    ) { padding ->
+        val bottomInset = padding.calculateBottomPadding()
+        Column(modifier = Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
+            val busy = importing?.let { stringResource(Res.string.manga_importing, it) }
+                ?: if (scanning) stringResource(Res.string.manga_scanning) else null
+            if (busy != null) {
+                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+                    Text(busy, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (motion) LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
+                }
+            }
+            ahead?.let { candidate ->
+                Notice(
+                    title = stringResource(Res.string.manga_ahead_title),
+                    message = pluralStringResource(Res.plurals.manga_ahead_message, candidate.diff.chapterCount, candidate.diff.chapterCount),
+                    action = stringResource(Res.string.manga_ahead_accept),
+                    onAction = folders::acceptAhead,
+                    onDismiss = folders::skipAhead,
                 )
             }
-
-            // Segmented filter toggle: On device vs Not on device.
-            MangaShelfFilterToggle(
-                selected = filter,
-                onDeviceCount = activeSeries.size,
-                notOnDeviceCount = notOnDeviceSeries.size,
-                eInk = eInk,
-                onSelect = { filter = it },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 12.dp),
-            )
-
-            if (displayedSeries.isEmpty()) {
-                MangaShelfEmptyState(
-                    filter = filter,
-                    hasFolders = snapshot.watchedFolders.isNotEmpty(),
-                    onAddFolder = ::addMangaFolder,
-                    onImportCbz = ::importStandaloneCbz,
-                    onScan = { runFolderScan(snapshot.watchedFolders) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
+            if (!hintDismissed && actions.isMihonInstalled() && library.watchedFolders.isNotEmpty() && library.watchedFolders.all(MangaShelf::hidesMihonBackups)) {
+                Notice(
+                    title = null,
+                    message = stringResource(Res.string.manga_backup_hint),
+                    action = stringResource(Res.string.manga_folder_choose),
+                    onAction = addFolder,
+                    onDismiss = settings::dismissBackupHint,
                 )
-            } else {
-                val minCardWidth = if (layoutMode == LayoutMode.Expanded) 180.dp else 156.dp
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = minCardWidth),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    contentPadding = PaddingValues(bottom = 24.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                ) {
-                    items(displayedSeries, key = { it.seriesId }) { series ->
-                        val summary = remember(snapshot, series.seriesId) {
-                            store.summary(series.seriesId)
+            }
+            PullToRefreshBox(
+                // The line above says so already, and for longer than a pull should stay open.
+                isRefreshing = false,
+                onRefresh = { folders.scan() },
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            ) {
+                when {
+                    entries.isEmpty() -> EmptyShelf(
+                        hasFolders = library.watchedFolders.isNotEmpty(),
+                        onAddFolder = addFolder,
+                        onImport = ::importFile,
+                        onRefresh = { folders.scan() },
+                        onMore = { adding = true },
+                        modifier = Modifier.padding(bottom = bottomInset),
+                    )
+                    shown.isEmpty() -> Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+                        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = bottomInset),
+                    ) {
+                        Text(stringResource(Res.string.manga_none_here), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (filter != null || query.isNotEmpty()) {
+                            OutlinedButton(
+                                onClick = {
+                                    filter = null
+                                    endSearch()
+                                },
+                            ) { Text(stringResource(Res.string.library_show_all)) }
                         }
-                        val continueChapter = remember(snapshot, series.seriesId) {
-                            store.nextChapterToContinue(series.seriesId)
+                        if (goneCount > 0 && !gone) GoneLink(goneCount) { gone = true }
+                    }
+                    else -> LazyVerticalGrid(
+                        columns = CoverColumns,
+                        state = gridState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = bottomInset + 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        items(shown, key = { it.series.seriesId }) { entry ->
+                            MangaCard(
+                                entry = entry,
+                                dataDir = dataDir,
+                                difficulty = if (showDifficulty) difficulty(entry.series.seriesId) else null,
+                                onOpen = { onOpenSeries(entry.series.seriesId) },
+                                onDetails = { detailsFor = entry.series.seriesId },
+                                modifier = if (motion) Modifier.animateItem() else Modifier,
+                            )
                         }
-                        MangaSeriesShelfCard(
-                            series = series,
-                            summary = summary,
-                            continueChapter = continueChapter,
-                            dataDir = dataDir,
-                            eInk = eInk,
-                            onOpenSeries = { onOpenSeries(series.seriesId) },
-                            onContinue = { ch -> onOpenChapter(series.seriesId, ch.canonicalChapterKey) },
-                        )
+                        if (goneCount > 0 && !gone && !searching) {
+                            item(key = "gone", span = { GridItemSpan(maxLineSpan) }) { GoneLink(goneCount) { gone = true } }
+                        }
                     }
                 }
             }
         }
     }
 
-    if (showFoldersDialog) {
-        WatchedFoldersDialog(
-            folders = snapshot.watchedFolders,
-            onDismiss = { showFoldersDialog = false },
-            onAddFolder = {
-                showFoldersDialog = false
-                addMangaFolder()
-            },
-            onRemoveFolder = { folder ->
-                scope.launch {
-                    withContext(Dispatchers.IO) {
-                        store.removeWatchedFolder(folder.id)
-                    }
-                    snackbarHostState.showSnackbar(
-                        "Removed ${folder.displayName} (reading history kept)",
-                    )
+    if (adding) {
+        AddMangaSheet(
+            folders = library.watchedFolders,
+            backups = backups,
+            readAhead = readAhead,
+            onReadAhead = {
+                container.setMangaReadAhead(it)
+                if (it && !modelsInstalled) {
+                    adding = false
+                    onOpenModels()
                 }
             },
+            onAddFolder = {
+                adding = false
+                addFolder()
+            },
+            onImportFile = {
+                adding = false
+                importFile()
+            },
+            onRefresh = {
+                adding = false
+                folders.scan()
+            },
+            onRemoveFolder = folders::remove,
+            onDismiss = { adding = false },
+        )
+    }
+
+    detailsFor?.let { id -> entries.firstOrNull { it.series.seriesId == id } }?.let { entry ->
+        MangaSeriesSheet(
+            entry = entry,
+            grade = grades[entry.series.seriesId],
+            dataDir = dataDir,
+            onContinue = store.nextChapterToContinue(entry.series.seriesId)?.let { chapter ->
+                {
+                    detailsFor = null
+                    onOpenChapter(entry.series.seriesId, chapter.canonicalChapterKey)
+                }
+            },
+            onChapters = {
+                detailsFor = null
+                onOpenSeries(entry.series.seriesId)
+            },
+            onDismiss = { detailsFor = null },
         )
     }
 }
 
+/** The same three states as a book's, for the same filters and icons. */
+internal fun MangaSeriesStatus.reading(): ReadingStatus = when (this) {
+    MangaSeriesStatus.NOT_STARTED -> ReadingStatus.NOT_STARTED
+    MangaSeriesStatus.READING -> ReadingStatus.READING
+    MangaSeriesStatus.FINISHED -> ReadingStatus.FINISHED
+}
+
 @Composable
-private fun TachibkAheadBanner(
-    candidate: TachibkPromptCandidate,
-    eInk: Boolean,
-    onUpdate: () -> Unit,
-    onSkip: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val mangaCount = candidate.diff.matchedSeriesCount
-    val chapterCount = candidate.diff.chapterCount
+private fun sortName(sort: MangaSort): String = stringResource(
+    when (sort) {
+        MangaSort.RECENT -> Res.string.manga_sort_recent
+        MangaSort.UNREAD -> Res.string.manga_sort_unread
+        MangaSort.EASIEST -> Res.string.sort_easiest
+        MangaSort.HARDEST -> Res.string.sort_hardest
+        MangaSort.TITLE -> Res.string.sort_title
+    },
+)
+
+/** Copies a picked archive into the app and returns its series' title. */
+private fun importStandalone(store: MangaLibraryStore, dataDir: File, picked: PickedPlatformFile): String {
+    val file = (picked.openStream() ?: picked.localFile?.inputStream())?.use {
+        MangaArchive.importStandaloneCbz(it, picked.name, dataDir)
+    } ?: error("Could not read the picked file")
+    val stem = picked.name.substringAfterLast('/').substringAfterLast('\\').substringBeforeLast('.').ifBlank { "Manga" }
+    return MangaArchive.openArchive(file).use { archive ->
+        val info = archive.readComicInfo()
+        val title = info?.series?.takeIf { it.isNotBlank() } ?: stem
+        val seriesId = store.findSeriesByTitleOrAlt(title, listOf(stem))?.seriesId ?: MangaSeriesId.of(title)
+        writeStandaloneCoverThumbnail(dataDir, seriesId, archive)
+        store.registerStandaloneImport(seriesTitle = stem, chapterTitle = stem, cbzFile = file, comicInfo = info, pageCount = archive.pageCount).title
+    }
+}
+
+@Composable
+private fun Notice(title: String?, message: String, action: String, onAction: () -> Unit, onDismiss: () -> Unit) {
     Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.secondaryContainer,
-        border = if (eInk) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Mihon is further ahead on $mangaCount manga — update progress?",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = "$chapterCount chapter update${if (chapterCount == 1) "" else "s"} from ${candidate.file.name}. Honmani progress is never rewound.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f),
-                    )
+        Column(modifier = Modifier.padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)) {
+            Row(verticalAlignment = Alignment.Top) {
+                Column(modifier = Modifier.weight(1f).padding(top = 10.dp)) {
+                    title?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
+                    Text(message, style = MaterialTheme.typography.bodyMedium)
                 }
-                IconButton(onClick = onSkip) {
-                    Icon(
-                        imageVector = Icons.Filled.Close,
-                        contentDescription = "Skip",
-                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                    )
-                }
+                IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, contentDescription = stringResource(Res.string.action_dismiss)) }
             }
-            Spacer(Modifier.height(10.dp))
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Button(onClick = onUpdate) {
-                    Text("Update")
-                }
-                OutlinedButton(onClick = onSkip) {
-                    Text("Skip")
-                }
-            }
+            TextButton(onClick = onAction, contentPadding = PaddingValues(0.dp)) { Text(action) }
         }
     }
 }
 
 @Composable
-private fun MangaShelfFilterToggle(
-    selected: MangaShelfFilter,
-    onDeviceCount: Int,
-    notOnDeviceCount: Int,
-    eInk: Boolean,
-    onSelect: (MangaShelfFilter) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(10.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-    ) {
-        Row(modifier = Modifier.padding(4.dp)) {
-            FilterSegmentButton(
-                label = "On device ($onDeviceCount)",
-                selected = selected == MangaShelfFilter.ON_DEVICE,
-                eInk = eInk,
-                onClick = { onSelect(MangaShelfFilter.ON_DEVICE) },
-                modifier = Modifier.weight(1f),
-            )
-            Spacer(Modifier.width(4.dp))
-            FilterSegmentButton(
-                label = "Not on device ($notOnDeviceCount)",
-                selected = selected == MangaShelfFilter.NOT_ON_DEVICE,
-                eInk = eInk,
-                onClick = { onSelect(MangaShelfFilter.NOT_ON_DEVICE) },
-                modifier = Modifier.weight(1f),
-            )
-        }
+private fun GoneLink(count: Int, onShow: () -> Unit) {
+    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        TextButton(onClick = onShow) { Text(pluralStringResource(Res.plurals.manga_not_on_device, count, count)) }
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun FilterSegmentButton(
-    label: String,
-    selected: Boolean,
-    eInk: Boolean,
-    onClick: () -> Unit,
+private fun MangaCard(
+    entry: MangaShelfEntry,
+    dataDir: File,
+    difficulty: Int?,
+    onOpen: () -> Unit,
+    onDetails: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
+    val interactions = remember { MutableInteractionSource() }
+    Column(
         modifier = modifier
-            .clip(RoundedCornerShape(8.dp))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(8.dp),
-        color = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer
-        } else {
-            MaterialTheme.colorScheme.surfaceVariant
-        },
-        border = if (selected && eInk) {
-            BorderStroke(1.dp, MaterialTheme.colorScheme.onPrimaryContainer)
-        } else {
-            null
-        },
-    ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                color = if (selected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            .combinedClickable(
+                interactionSource = interactions,
+                indication = LocalIndication.current,
+                role = Role.Button,
+                onClick = onOpen,
+                onLongClickLabel = stringResource(Res.string.library_selection_details),
+                onLongClick = onDetails,
             )
+            .onSecondaryClick(onDetails),
+    ) {
+        Box(Modifier.pressScale(interactions)) {
+            MangaCover(entry.series, dataDir, shadow = true)
+            if (difficulty != null) DifficultyBadge(difficulty, modifier = Modifier.align(Alignment.TopStart).padding(4.dp))
+            if (entry.status == MangaSeriesStatus.FINISHED) {
+                Icon(
+                    imageVector = Icons.Filled.CheckCircle,
+                    contentDescription = stringResource(Res.string.library_filter_finished),
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).background(MaterialTheme.colorScheme.surface, CircleShape),
+                )
+            }
         }
+        Row {
+            BookTitle(
+                entry.series.title,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 2,
+                modifier = Modifier.weight(1f).padding(top = 6.dp),
+            )
+            // With a mouse nobody thinks of a long press.
+            if (LocalPlatformActions.current.isDesktop) {
+                IconButton(onClick = onDetails, modifier = Modifier.padding(top = 2.dp).size(28.dp)) {
+                    Icon(Icons.Filled.MoreVert, contentDescription = stringResource(Res.string.library_selection_details))
+                }
+            }
+        }
+        Text(
+            text = stringResource(Res.string.manga_read_count, entry.read, entry.known),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
+/** A series' cover in the shape of a book's. */
 @Composable
-private fun MangaSeriesShelfCard(
-    series: MangaSeries,
-    summary: MangaSeriesSummary,
-    continueChapter: MangaChapter?,
-    dataDir: File?,
-    eInk: Boolean,
-    onOpenSeries: () -> Unit,
-    onContinue: (MangaChapter) -> Unit,
-) {
-    Card(
-        modifier = Modifier
+internal fun MangaCover(series: MangaSeries, dataDir: File?, modifier: Modifier = Modifier, corner: Int = 10, shadow: Boolean = false) {
+    val shape = RoundedCornerShape(corner.dp)
+    val eInk = LocalEInk.current
+    MangaCoverThumbnail(
+        series = series,
+        dataDir = dataDir,
+        modifier = modifier
             .fillMaxWidth()
-            .clickable(onClick = onOpenSeries),
-        shape = RoundedCornerShape(12.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (eInk) 0.dp else 1.dp),
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (eInk) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.outlineVariant,
-        ),
-    ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(0.72f),
-            ) {
-                MangaCoverThumbnail(
-                    series = series,
-                    dataDir = dataDir,
-                    modifier = Modifier.fillMaxSize(),
-                )
-                series.sourceName?.takeIf { it.isNotBlank() }?.let { source ->
-                    Surface(
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
-                        shape = RoundedCornerShape(6.dp),
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .padding(6.dp),
-                    ) {
-                        Text(
-                            text = source,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                        )
-                    }
-                }
-            }
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(10.dp),
-            ) {
-                Text(
-                    text = series.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    maxLines = 2,
-                    minLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = "${summary.readCount} read · ${summary.downloadedCount} downloaded",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (continueChapter != null) {
-                    Spacer(Modifier.height(8.dp))
-                    FilledTonalButton(
-                        onClick = { onContinue(continueChapter) },
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.PlayArrow,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            text = MangaViewerState.continueLabel(summary, continueChapter),
-                            style = MaterialTheme.typography.labelMedium,
-                            maxLines = 1,
-                        )
-                    }
-                }
-            }
-        }
-    }
+            .aspectRatio(2f / 3f)
+            .then(if (shadow && !eInk) Modifier.shadow(3.dp, shape) else Modifier)
+            .clip(shape)
+            .then(if (eInk) Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape) else Modifier),
+    )
 }
 
 @Composable
@@ -714,170 +647,45 @@ internal fun MangaCoverThumbnail(
             modifier = modifier,
         )
     } else {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = modifier
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-                .padding(12.dp),
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = series.title.trim().take(2).ifEmpty { "漫" },
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = series.title,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
+        PlaceholderCover(series.title, modifier)
     }
 }
 
 @Composable
-private fun MangaShelfEmptyState(
-    filter: MangaShelfFilter,
+private fun EmptyShelf(
     hasFolders: Boolean,
     onAddFolder: () -> Unit,
-    onImportCbz: () -> Unit,
-    onScan: () -> Unit,
+    onImport: () -> Unit,
+    onRefresh: () -> Unit,
+    onMore: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = modifier.padding(24.dp),
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(32.dp),
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            if (filter == MangaShelfFilter.ON_DEVICE) {
+        Text(stringResource(Res.string.manga_empty_title), style = MaterialTheme.typography.titleLarge)
+        Text(
+            text = stringResource(if (hasFolders) Res.string.manga_empty_folders_message else Res.string.manga_empty_message),
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (hasFolders) {
+            Button(onClick = onRefresh) { Text(stringResource(Res.string.manga_refresh)) }
+            TextButton(onClick = onMore) { Text(stringResource(Res.string.manga_add)) }
+        } else {
+            Button(onClick = onAddFolder) { Text(stringResource(Res.string.manga_add_folder)) }
+            TextButton(onClick = onImport) { Text(stringResource(Res.string.manga_import_file)) }
+            if (LocalPlatformActions.current.isMihonInstalled()) {
                 Text(
-                    text = if (hasFolders) "No downloaded manga found" else "Add your manga folder",
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Text(
-                    text = if (hasFolders) {
-                        "Download chapters in Mihon or place .cbz files in a watched folder, then scan again."
-                    } else {
-                        "Select your Mihon downloads folder or any local manga folder to read in place without copying files, or import a standalone .cbz."
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(4.dp))
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Button(onClick = onAddFolder) {
-                        Icon(
-                            imageVector = Icons.Filled.Add,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text("Add manga folder")
-                    }
-                    if (hasFolders) {
-                        OutlinedButton(onClick = onScan) {
-                            Text("Scan folders")
-                        }
-                    } else {
-                        OutlinedButton(onClick = onImportCbz) {
-                            Text("Import .cbz")
-                        }
-                    }
-                }
-            } else {
-                Text(
-                    text = "No archived reading history yet",
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Text(
-                    text = "Series whose chapters were removed from disk appear here with full reading history, and return to On device whenever new chapters download.",
-                    style = MaterialTheme.typography.bodyMedium,
+                    text = stringResource(Res.string.manga_add_folder_details),
+                    style = MaterialTheme.typography.bodySmall,
+                    textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
     }
-}
-
-@Composable
-private fun WatchedFoldersDialog(
-    folders: List<MangaWatchedFolder>,
-    onDismiss: () -> Unit,
-    onAddFolder: () -> Unit,
-    onRemoveFolder: (MangaWatchedFolder) -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Watched manga folders") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "Removing a folder marks its chapters as not on device and clears their OCR cache while permanently keeping your reading history.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                HorizontalDivider()
-                if (folders.isEmpty()) {
-                    Text(
-                        text = "No folders watched yet.",
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                } else {
-                    for (folder in folders) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = folder.displayName,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Medium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                WatchedFolder.pathOf(folder.treeHandle)?.let { path ->
-                                    Text(
-                                        text = path,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            }
-                            IconButton(onClick = { onRemoveFolder(folder) }) {
-                                Icon(
-                                    imageVector = Icons.Filled.Delete,
-                                    contentDescription = "Remove folder",
-                                    tint = MaterialTheme.colorScheme.error,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Done")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onAddFolder) {
-                Text("Add folder")
-            }
-        },
-    )
 }

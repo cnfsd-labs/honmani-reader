@@ -8,6 +8,12 @@
  */
 package app.honmani.reader.sharedui.manga
 
+import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.composed
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -96,6 +102,44 @@ internal suspend fun PointerInputScope.detectBoxDrag(
     }
 }
 
+/**
+ * Two quick taps of which the first came while [pager] was still moving. The pager takes such a touch to stop the
+ * pages, so the page below never hears of it, and zooming in right after turning a page did nothing.
+ */
+internal fun Modifier.onDoubleTapWhileMoving(
+    pager: PagerState,
+    enabled: Boolean,
+    onDoubleTap: (page: Int, at: Offset) -> Unit,
+): Modifier = composed {
+    val latest by rememberUpdatedState(onDoubleTap)
+    if (!enabled) return@composed Modifier
+    pointerInput(pager) {
+        // Before the pager and the pages see them.
+        val pass = PointerEventPass.Initial
+        suspend fun AwaitPointerEventScope.tapEnds(down: PointerInputChange): PointerInputChange? {
+            while (true) {
+                val event = awaitPointerEvent(pass)
+                val change = event.changes.firstOrNull { it.id == down.id } ?: return null
+                if (event.changes.size > 1 || (change.position - down.position).getDistance() > viewConfiguration.touchSlop) return null
+                if (!change.pressed) return change
+            }
+        }
+        awaitEachGesture {
+            val first = awaitFirstDown(requireUnconsumed = false, pass = pass)
+            if (!pager.isScrollInProgress) return@awaitEachGesture
+            val page = pager.targetPage
+            val timing = viewConfiguration
+            withTimeoutOrNull(timing.longPressTimeoutMillis) { tapEnds(first) } ?: return@awaitEachGesture
+            val second = withTimeoutOrNull(timing.doubleTapTimeoutMillis) { awaitFirstDown(requireUnconsumed = false, pass = pass) }
+                ?: return@awaitEachGesture
+            second.consume()
+            val up = withTimeoutOrNull(timing.longPressTimeoutMillis) { tapEnds(second) } ?: return@awaitEachGesture
+            up.consume()
+            latest(page, up.position)
+        }
+    }
+}
+
 /** Rendered bitmap + optional OCR overlay data for a single page inside [MangaGestureCanvas]. */
 internal data class MangaRenderedPage(
     val pageIndex: Int,
@@ -119,6 +163,10 @@ internal class MangaZoomController {
     var primaryPageIndex by mutableIntStateOf(0)
         internal set
     var primaryBaseRect by mutableStateOf(Rect.Zero)
+        internal set
+
+    /** What a double tap at a point of the canvas does, for one that began while the pages were moving. */
+    var doubleTap: ((Offset) -> Unit)? = null
         internal set
 
     val isZoomed: Boolean
@@ -393,7 +441,7 @@ internal fun MangaGestureCanvas(
         val startPan = controller.panOffset
         zoomAnimJob = scope.launch {
             val progress = Animatable(0f)
-            progress.animateTo(1f, animationSpec = tween(durationMillis = 220)) {
+            progress.animateTo(1f, animationSpec = tween(durationMillis = 160)) {
                 val t = value
                 val s = startScale + (target.scale - startScale) * t
                 val p = Offset(
@@ -404,6 +452,46 @@ internal fun MangaGestureCanvas(
             }
             controller.updateTransform(target.scale, target.panOffset)
         }
+    }
+
+    fun zoomAt(tap: Offset) {
+        val hit = findHitBubble(tap)
+        val primaryBmp = latestRightPage.bitmap
+        val target = if (controller.isZoomed) {
+            ZoomTarget(MangaGestureMath.MIN_SCALE, Offset.Zero)
+        } else if (latestLeftPage == null && primaryBmp != null) {
+            MangaGestureMath.doubleTapTarget(
+                tapPoint = tap,
+                currentScale = controller.scale,
+                currentPan = controller.panOffset,
+                containerSize = containerSize,
+                imageSize = Size(primaryBmp.width.toFloat(), primaryBmp.height.toFloat()),
+                tappedBubble = hit?.bubble?.box,
+            )
+        } else {
+            // Double-spread zoom centered around the tapped viewport location.
+            val targetScale = MangaGestureMath.DEFAULT_DOUBLE_TAP_ZOOM
+            val center = Offset(containerSize.width / 2f, containerSize.height / 2f)
+            val desiredPan = Offset(
+                x = -(tap.x - center.x) * targetScale,
+                y = -(tap.y - center.y) * targetScale,
+            )
+            ZoomTarget(
+                scale = targetScale,
+                panOffset = MangaGestureMath.clampOffsetForContent(
+                    offset = desiredPan,
+                    scale = targetScale,
+                    containerSize = containerSize,
+                    contentBaseSize = latestContentBaseSize,
+                ),
+            )
+        }
+        animateOrSnapZoom(target)
+    }
+    val latestZoomAt by rememberUpdatedState { tap: Offset -> zoomAt(tap) }
+    DisposableEffect(controller) {
+        controller.doubleTap = { latestZoomAt(it) }
+        onDispose { controller.doubleTap = null }
     }
 
     val bubbleStrokeColor = if (eInk) {
@@ -588,40 +676,7 @@ internal fun MangaGestureCanvas(
                             latestOnTapZone((tap.x / containerSize.width).coerceIn(0f, 1f))
                         }
                     },
-                    onDoubleTap = { tap ->
-                        val hit = findHitBubble(tap)
-                        val primaryBmp = latestRightPage.bitmap
-                        val target = if (controller.isZoomed) {
-                            ZoomTarget(MangaGestureMath.MIN_SCALE, Offset.Zero)
-                        } else if (latestLeftPage == null && primaryBmp != null) {
-                            MangaGestureMath.doubleTapTarget(
-                                tapPoint = tap,
-                                currentScale = controller.scale,
-                                currentPan = controller.panOffset,
-                                containerSize = containerSize,
-                                imageSize = Size(primaryBmp.width.toFloat(), primaryBmp.height.toFloat()),
-                                tappedBubble = hit?.bubble?.box,
-                            )
-                        } else {
-                            // Double-spread zoom centered around the tapped viewport location.
-                            val targetScale = MangaGestureMath.DEFAULT_DOUBLE_TAP_ZOOM
-                            val center = Offset(containerSize.width / 2f, containerSize.height / 2f)
-                            val desiredPan = Offset(
-                                x = -(tap.x - center.x) * targetScale,
-                                y = -(tap.y - center.y) * targetScale,
-                            )
-                            ZoomTarget(
-                                scale = targetScale,
-                                panOffset = MangaGestureMath.clampOffsetForContent(
-                                    offset = desiredPan,
-                                    scale = targetScale,
-                                    containerSize = containerSize,
-                                    contentBaseSize = latestContentBaseSize,
-                                ),
-                            )
-                        }
-                        animateOrSnapZoom(target)
-                    },
+                    onDoubleTap = { tap -> zoomAt(tap) },
                 )
             }
             // Long-press + drag anywhere to draw a quick ad-hoc OCR box

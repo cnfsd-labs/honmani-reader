@@ -503,21 +503,27 @@ adb shell bmgr enable false
 
 ## Manga: shelf and folders
 
-- Library -> Manga -> "Add manga folder" (Mihon downloads or your own), "Scan folders" -> series with covers; nothing is copied.
-  "Import .cbz" -> its series is on the shelf.
-- Series -> chapters on the device and "Read & removed"; delete a chapter file and scan -> it moves there with its status. Removing a
-  folder keeps the reading history.
-- A newer Mihon `.tachibk` in a folder, scan -> "Mihon is further ahead on N manga": Update takes the progress over, never backwards;
-  Skip never asks again for that file, also with two folders that each hold one.
-- "Mihon progress auto-sync" on: taken over without asking.
+- Tap the Library tab again, swipe, or the switch at the top -> Books and Manga in turn, the tab bar stays put; leave the tab or the app and
+  come back -> the page left open.
+- Plus -> "Add a manga folder": with Mihon installed it first says to choose "Mihon", not "downloads". Folder inside a watched one or around it:
+  one entry stays, progress kept. The folders are listed there and in Settings; the bin asks first, and keeps the reading history.
+- Plus -> refresh, or pull down -> new and removed chapters. "Import .cbz" -> its series is on the shelf.
+- Filters, sort and search at the bottom; the keyboard covers the tabs while searching. Long press -> details, own cover (stays after a refresh).
+- Series -> chapters on the device and "Read & removed"; delete a chapter file and refresh -> it moves there with its status.
+- "OCR" without the models -> the download page; back -> the chapters.
+- A newer Mihon `.tachibk` in a folder, refresh -> a notice that Mihon is further ahead: Update takes the progress over, never backwards;
+  Skip never asks again for that file, also with two folders that each hold one. "Mihon progress auto-sync" on: taken over without asking.
+- "Read text in advance" on -> the next chapters of started series, one of new ones, then a difficulty; "OCR" on another chapter goes first;
+  Cancel in the notification ends it.
 
 ## Manga: viewer
 
 - All five reading modes, kept per series; edge taps, swipe, slider and chapter arrows go the right way in right-to-left; the bars stay clear
   of the clock, camera and gesture bar.
+- Double tap right after a swipe, while the page still moves -> it zooms at once; a single tap then still only stops or shows the bars.
 - Tap a word in a bubble, also in its middle -> that word, marked on the page; a tap on another word of its sentence in the panel moves both.
 - "Re-read bubble", then tap another bubble at once: the panel stays on the second.
-- Long-press drag or the pencil -> the box is read; no OCR models -> a hint, `.mokuro` chapters work anyway.
+- Long-press drag or the pencil -> the box is read; no OCR models -> the download page, back -> the same page; `.mokuro` chapters work anyway.
 - Add to Anki -> card with the panel's picture; without AnkiDroid's permission it is asked for first.
 - "OCR chapter": notification with progress and Cancel, goes on in the background, resumes.
 - A word looked up in a bubble: Words -> the word -> "Open in manga" shows that page; back without turning a page -> the chapter still

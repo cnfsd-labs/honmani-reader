@@ -109,6 +109,14 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
   window's X: `taskkill` also hits the launcher's hidden window and hangs it. Keep the shipped app free of test hooks.
 - **Manga:** the library is `manga-library.json`, not Room; recognised text is cached per page outside the backup. Text comes from a `.mokuro`
   file, then the cache, then the models; one page at a time (`MangaPageOcrService`), a new chapter job replaces the running one.
+- **What Mihon read** is only in its backups (`Mihon/autobackup/*.tachibk`), beside `downloads`; Android lets the app look into the picked folder
+  only. So the app asks for the folder "Mihon" itself; it replaces watched folders inside it, but only after a complete scan, so progress is kept.
+  Mihon's covers are in its private storage, out of reach: `cover.jpg` in the series folder, a picture the reader picks, or the first page.
+- **Reading ahead** (`MangaReadAhead`, off by default) runs through the same scheduler as a chapter asked for, which replaces it; a cancel keeps it
+  quiet until it is switched on or asked for again. `MangaGrader` grades from the cached text, per device, apart from the books' grades.
+- **Double tap in a manga while the pages settle:** the pager takes the first touch to stop them, so the page never sees it.
+  `onDoubleTapWhileMoving` listens on the pager itself in the initial pass and zooms the page coming to rest.
+- **Library pages:** Books and Manga are a pager over one tab bar; each page has its own toolbar and tells when its search hides the tabs.
 - **Taps in a manga** mean a word, not a character as in a book: a finger hides several. `MangaBubble.characters` has the place of each character
   (CharSpot's boxes, a `.mokuro` line shared evenly); `WordAtTap` goes back to the word's start. The sentence in the panel still takes single characters.
 - **Manga lookups** keep series, chapter and page (`word_lookup.manga_*`, names as in the manga library, so the same on every device) for "Open in

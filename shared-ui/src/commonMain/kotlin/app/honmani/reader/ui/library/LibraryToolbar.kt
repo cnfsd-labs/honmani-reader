@@ -229,38 +229,7 @@ internal fun LibraryToolbar(
 ) {
     Box {
         if (searching) {
-            val focus = remember { FocusRequester() }
-            val keyboard = LocalSoftwareKeyboardController.current
-            val focusManager = LocalFocusManager.current
-            LaunchedEffect(Unit) { focus.requestFocus() }
-            val typed = rememberTypedText(uiState.query)
-            OutlinedTextField(
-                value = typed.field,
-                onValueChange = { value -> typed.type(value)?.let(onSearch) },
-                textStyle = LocalTextStyle.current.ja(),
-                singleLine = true,
-                placeholder = { Text(stringResource(Res.string.library_search_hint)) },
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                trailingIcon = {
-                    IconButton(onClick = onEndSearch) {
-                        Icon(Icons.Filled.Close, contentDescription = stringResource(Res.string.action_close_search))
-                    }
-                },
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = {
-                    keyboard?.hide()
-                    focusManager.clearFocus()
-                }),
-                shape = CircleShape,
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
-                    .focusRequester(focus),
-            )
+            ToolbarSearchField(uiState.query, stringResource(Res.string.library_search_hint), onSearch, onEndSearch)
         } else {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -298,7 +267,7 @@ internal fun LibraryToolbar(
                             },
                         )
                     } else {
-                        StatusFilters(uiState, onFilter)
+                        StatusFilters(uiState.filter, uiState.counts, onFilter)
                     }
                 }
                 // Compact 40 dp visual buttons with full 48 dp touch targets so all 3 status filters fit on 360 dp.
@@ -339,14 +308,70 @@ internal fun LibraryToolbar(
     }
 }
 
+/** The search field that takes the toolbar's place; it asks for the keyboard at once. */
+@Composable
+internal fun ToolbarSearchField(query: String, hint: String, onSearch: (String) -> Unit, onEndSearch: () -> Unit) {
+    val focus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    val typed = rememberTypedText(query)
+    OutlinedTextField(
+        value = typed.field,
+        onValueChange = { value -> typed.type(value)?.let(onSearch) },
+        textStyle = LocalTextStyle.current.ja(),
+        singleLine = true,
+        placeholder = { Text(hint) },
+        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+        trailingIcon = {
+            IconButton(onClick = onEndSearch) {
+                Icon(Icons.Filled.Close, contentDescription = stringResource(Res.string.action_close_search))
+            }
+        },
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = {
+            keyboard?.hide()
+            focusManager.clearFocus()
+        }),
+        shape = CircleShape,
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .focusRequester(focus),
+    )
+}
+
 /** The library's order, from a small rounded menu; the chosen order is marked and tinted. */
 @Composable
 private fun SortButton(sort: LibrarySort, skill: Int?, onSort: (LibrarySort) -> Unit) {
+    SortMenuButton(
+        // Best fit needs a skill; until there is one it is left out.
+        entries = LibrarySort.entries.filter { it != LibrarySort.BEST_FIT || skill != null },
+        chosen = sort,
+        // Tinted while another order than the default is chosen, as the folder button is: an order is never invisible.
+        changed = sort != LibrarySort.RECENT,
+        label = { stringResource(sortLabel(it)) },
+        detail = { if (it == LibrarySort.BEST_FIT && skill != null) stringResource(Res.string.sort_best_fit_detail, skill) else null },
+        onSort = onSort,
+    )
+}
+
+@Composable
+internal fun <T> SortMenuButton(
+    entries: List<T>,
+    chosen: T,
+    changed: Boolean,
+    label: @Composable (T) -> String,
+    onSort: (T) -> Unit,
+    detail: @Composable (T) -> String? = { null },
+) {
     var open by remember { mutableStateOf(false) }
     Box {
-        // Tinted while another order than the default is chosen, as the folder button is: an order is never invisible.
-        val changed = sort != LibrarySort.RECENT
-        val orderName = stringResource(sortLabel(sort))
+        val orderName = label(chosen)
         ActionTooltip(stringResource(Res.string.action_sort)) {
             FilledTonalIconButton(
                 onClick = { open = true },
@@ -377,19 +402,18 @@ private fun SortButton(sort: LibrarySort, skill: Int?, onSort: (LibrarySort) -> 
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 8.dp),
             )
-            // Best fit needs a skill; until there is one it is left out.
-            for (entry in LibrarySort.entries.filter { it != LibrarySort.BEST_FIT || skill != null }) {
-                val selected = entry == sort
+            for (entry in entries) {
+                val selected = entry == chosen
                 DropdownMenuItem(
                     text = {
                         Column {
                             Text(
-                                text = stringResource(sortLabel(entry)),
+                                text = label(entry),
                                 style = MaterialTheme.typography.bodyLarge,
                             )
-                            if (entry == LibrarySort.BEST_FIT && skill != null) {
+                            detail(entry)?.let {
                                 Text(
-                                    text = stringResource(Res.string.sort_best_fit_detail, skill),
+                                    text = it,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -434,7 +458,7 @@ internal fun sortLabel(sort: LibrarySort): StringResource = when (sort) {
  * screens.
  */
 @Composable
-private fun StatusFilters(uiState: LibraryUiState, onFilter: (ReadingStatus?) -> Unit) {
+internal fun StatusFilters(filter: ReadingStatus?, counts: Map<ReadingStatus, Int>, onFilter: (ReadingStatus?) -> Unit) {
     Surface(
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -451,7 +475,7 @@ private fun StatusFilters(uiState: LibraryUiState, onFilter: (ReadingStatus?) ->
                             .background(MaterialTheme.colorScheme.outlineVariant),
                     )
                 }
-                val selected = uiState.filter == status
+                val selected = filter == status
                 val label = stringResource(statusLabel(status))
                 ActionTooltip(label) {
                     Row(
@@ -481,7 +505,7 @@ private fun StatusFilters(uiState: LibraryUiState, onFilter: (ReadingStatus?) ->
                             modifier = Modifier.size(18.dp),
                         )
                         Text(
-                            text = "${uiState.counts[status] ?: 0}",
+                            text = "${counts[status] ?: 0}",
                             style = MaterialTheme.typography.labelLarge,
                             color = if (selected) {
                                 MaterialTheme.colorScheme.onPrimary
@@ -523,7 +547,7 @@ private fun floatingChipColors() = FilterChipDefaults.filterChipColors(
 /** Shows [label] in a plain tooltip above the control on long press (and hover). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ActionTooltip(label: String, content: @Composable () -> Unit) {
+internal fun ActionTooltip(label: String, content: @Composable () -> Unit) {
     TooltipBox(
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
         tooltip = { PlainTooltip { Text(label) } },

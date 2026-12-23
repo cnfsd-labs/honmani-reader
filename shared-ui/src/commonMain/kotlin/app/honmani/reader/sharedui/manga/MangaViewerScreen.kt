@@ -8,6 +8,12 @@
  */
 package app.honmani.reader.sharedui.manga
 
+import org.jetbrains.compose.resources.stringResource
+import app.honmani.reader.ui.settings.OcrModelsSettingsScreen
+import app.honmani.reader.sharedui.resources.manga_models_hint
+import app.honmani.reader.sharedui.resources.manga_models_get
+import app.honmani.reader.sharedui.resources.Res
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
@@ -140,6 +146,7 @@ private const val VIEWER_TAG = "Honmani.manga.viewer"
 private const val STATS_IDLE_MS = 5 * 60_000L
 private const val STATS_TICK_MS = 5_000L
 private const val STATS_FLUSH_SECONDS = 30L
+private const val PAGE_SETTLE_MS = 160
 
 private data class ActiveMangaLookup(
     val request: MangaLookupRequest,
@@ -223,7 +230,7 @@ fun MangaViewerScreen(
                     openChapterInPlace(
                         chapter = target,
                         watchedFolders = store.watchedFolders(),
-                        actions = actions,
+                        openTree = actions::openDocumentTree,
                     )
                 }.onFailure {
                     HonmaniLog.w(VIEWER_TAG, "Failed to open manga chapter $seriesId/$chapterKey", it)
@@ -276,6 +283,8 @@ fun MangaViewerScreen(
     var showEndOverlay by remember(seriesId, chapterKey) { mutableStateOf(false) }
     var shiftHeld by remember { mutableStateOf(false) }
     var modelHintDismissed by rememberSaveable { mutableStateOf(false) }
+    // The page that downloads the models, over the chapter.
+    var showModels by rememberSaveable { mutableStateOf(false) }
     var scanningRegion by remember { mutableStateOf(false) }
     var statusBanner by remember { mutableStateOf<String?>(null) }
     var activeLookup by remember(seriesId, chapterKey) { mutableStateOf<ActiveMangaLookup?>(null) }
@@ -289,6 +298,12 @@ fun MangaViewerScreen(
     // Each page keeps its own controller: a page's gesture handlers hold on to the one they started with.
     val zoomControllers = remember(seriesId, chapterKey, readingMode) { HashMap<Int, MangaZoomController>() }
     fun zoomControllerOf(step: Int): MangaZoomController = zoomControllers.getOrPut(step) { MangaZoomController() }
+
+    /** A double tap while the pages still move: the one coming to rest is zoomed, without waiting for it. */
+    fun zoomMovingPage(pager: PagerState, step: Int, at: Offset) {
+        zoomControllerOf(step).doubleTap?.invoke(at)
+        scope.launch { if (motionEnabled) pager.animateScrollToPage(step, animationSpec = tween(PAGE_SETTLE_MS)) else pager.scrollToPage(step) }
+    }
     val activeZoomController = zoomControllerOf(currentStepIndex)
     LaunchedEffect(zoomControllers, currentStepIndex) {
         for ((step, controller) in zoomControllers) {
@@ -554,7 +569,7 @@ fun MangaViewerScreen(
         drawBoxMode = false
         val opened = openedChapter ?: return
         if (!mangaOcrInstalled) {
-            statusBanner = "To read a box, download the Manga OCR models in Settings first."
+            showModels = true
             return
         }
         if (scanningRegion) return
@@ -831,7 +846,7 @@ fun MangaViewerScreen(
                             state = pagerState,
                             reverseLayout = isRtl,
                             userScrollEnabled = !activeZoomController.isZoomed && !drawBoxMode,
-                            modifier = Modifier.fillMaxSize().onSwipePastEnd(pagerState, Offset(if (isRtl) 1f else -1f, 0f)) { showEndOverlay = true },
+                            modifier = Modifier.fillMaxSize().onDoubleTapWhileMoving(pagerState, enabled = !drawBoxMode) { step, at -> zoomMovingPage(pagerState, step, at) }.onSwipePastEnd(pagerState, Offset(if (isRtl) 1f else -1f, 0f)) { showEndOverlay = true },
                         ) { pageIdx ->
                             val bitmap = rememberPageBitmap(opened, bitmapCache, pageIdx)
                             MangaGestureCanvas(
@@ -882,7 +897,7 @@ fun MangaViewerScreen(
                             state = pagerState,
                             reverseLayout = true,
                             userScrollEnabled = !activeZoomController.isZoomed && !drawBoxMode,
-                            modifier = Modifier.fillMaxSize().onSwipePastEnd(pagerState, Offset(1f, 0f)) { showEndOverlay = true },
+                            modifier = Modifier.fillMaxSize().onDoubleTapWhileMoving(pagerState, enabled = !drawBoxMode) { step, at -> zoomMovingPage(pagerState, step, at) }.onSwipePastEnd(pagerState, Offset(1f, 0f)) { showEndOverlay = true },
                         ) { spreadIdx ->
                             val spread = spreads[spreadIdx]
                             val rightBmp = rememberPageBitmap(opened, bitmapCache, spread.rightPageIndex)
@@ -941,7 +956,7 @@ fun MangaViewerScreen(
                         VerticalPager(
                             state = pagerState,
                             userScrollEnabled = !activeZoomController.isZoomed && !drawBoxMode,
-                            modifier = Modifier.fillMaxSize().onSwipePastEnd(pagerState, Offset(0f, -1f)) { showEndOverlay = true },
+                            modifier = Modifier.fillMaxSize().onDoubleTapWhileMoving(pagerState, enabled = !drawBoxMode) { step, at -> zoomMovingPage(pagerState, step, at) }.onSwipePastEnd(pagerState, Offset(0f, -1f)) { showEndOverlay = true },
                         ) { pageIdx ->
                             val bitmap = rememberPageBitmap(opened, bitmapCache, pageIdx)
                             MangaGestureCanvas(
@@ -1213,13 +1228,12 @@ fun MangaViewerScreen(
                         modifier = Modifier.padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
                     ) {
                         Text(
-                            text = "To tap words, download the Manga OCR models in Settings",
+                            text = stringResource(Res.string.manga_models_hint),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false),
                         )
+                        TextButton(onClick = { showModels = true }) { Text(stringResource(Res.string.manga_models_get)) }
                         IconButton(
                             onClick = { modelHintDismissed = true },
                             modifier = Modifier.size(28.dp),
@@ -1463,6 +1477,15 @@ fun MangaViewerScreen(
                 )
             }
         }
+    }
+
+    if (showModels) {
+        OcrModelsSettingsScreen(
+            onBack = {
+                showModels = false
+                focusRequester.requestFocus()
+            },
+        )
     }
 }
 

@@ -59,6 +59,8 @@ interface MangaOcrScheduler {
         pageLoader: suspend (Int) -> RgbImage?,
         mokuroPages: Map<Int, MangaPageOcr> = emptyMap(),
         rightToLeft: Boolean = true,
+        /** Not asked for by the reader ([MangaReadAhead]): it can wait for a charged battery. */
+        inAdvance: Boolean = false,
     )
 
     fun cancel(seriesId: String? = null, chapterKey: String? = null)
@@ -86,6 +88,7 @@ class CoroutineMangaOcrScheduler(
         pageLoader: suspend (Int) -> RgbImage?,
         mokuroPages: Map<Int, MangaPageOcr>,
         rightToLeft: Boolean,
+        inAdvance: Boolean,
     ) {
         synchronized(lock) {
             activeJob?.cancel()

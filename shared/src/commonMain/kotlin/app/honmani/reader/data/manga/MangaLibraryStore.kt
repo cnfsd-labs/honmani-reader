@@ -199,7 +199,9 @@ class MangaLibraryStore(
             val targetSeriesId = matchedSeries?.seriesId ?: scannedSeries.seriesId
             touchedSeriesIds.add(targetSeriesId)
 
-            val thumbPath = coverThumbnailWriter?.invoke(scannedSeries) ?: matchedSeries?.coverThumbPath
+            val thumbPath = matchedSeries?.coverThumbPath?.takeIf { isChosenCover(it) && File(it).isFile }
+                ?: coverThumbnailWriter?.invoke(scannedSeries)
+                ?: matchedSeries?.coverThumbPath
             val mergedAlts = mergeAltTitles(
                 title = matchedSeries?.title ?: scannedSeries.title,
                 existing = matchedSeries?.altTitles.orEmpty(),
@@ -383,6 +385,15 @@ class MangaLibraryStore(
                 }
             }
             recomputeSeriesStatsLocked(seriesId)
+            persistAndPublishLocked()
+        }
+    }
+
+    /** Shows the picture at [path] for the series; one [isChosenCover] tells is kept by later scans. */
+    fun setCover(seriesId: String, path: String?) {
+        synchronized(lock) {
+            val existing = seriesMap[seriesId] ?: return
+            seriesMap[seriesId] = existing.copy(coverThumbPath = path)
             persistAndPublishLocked()
         }
     }
@@ -789,6 +800,11 @@ class MangaLibraryStore(
 
     companion object {
         const val STORE_FILE_NAME = "manga-library.json"
+        /** Part of the file name of a cover the reader picked. */
+        const val CHOSEN_COVER = ".chosen-"
+
+        fun isChosenCover(path: String): Boolean = CHOSEN_COVER in path.substringAfterLast('/').substringAfterLast('\\')
+
         const val STANDALONE_FOLDER_ID = "standalone-imports"
 
         private val json = Json {

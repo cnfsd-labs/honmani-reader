@@ -255,4 +255,26 @@ class MangaLibraryStoreTest {
         assertEquals(1f, store.seriesById(id)?.highestChapterRead)
         assertEquals("ch:2", store.nextChapterToContinue(id)?.canonicalChapterKey)
     }
+
+    @Test
+    fun aCoverTheReaderChoseIsKeptByLaterScans() {
+        val dataDir = tempFolder.newFolder("data")
+        val store = MangaLibraryStore(dataDir)
+        val folder = store.addWatchedFolder("/manga", "Manga")
+        val id = MangaSeriesId.of("Yotsuba")
+        fun scan() = store.applyScan(sampleScan(folder.id, "Yotsuba", listOf(chapter(1)))) { "/covers/first-page.jpg" }
+        fun cover() = store.state.value.series.single().coverThumbPath
+        scan()
+        assertEquals("/covers/first-page.jpg", cover())
+
+        val chosen = java.io.File(dataDir, "yotsuba${MangaLibraryStore.CHOSEN_COVER}1.jpg").apply { writeText("x") }
+        store.setCover(id, chosen.path)
+        scan()
+        assertEquals(chosen.path, cover())
+
+        // A deleted picture leaves no hole.
+        chosen.delete()
+        scan()
+        assertEquals("/covers/first-page.jpg", cover())
+    }
 }

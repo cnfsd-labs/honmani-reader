@@ -2075,7 +2075,7 @@
     <string name="settings_ocr_models_summary">Read the text in scanned Japanese PDFs and turn them into books. Works offline after one download.</string>
     <string name="settings_manga_ocr_models_title">Manga OCR models</string>
     <string name="settings_manga_ocr_models_summary">Read the text in speech bubbles so you can tap words. Works offline after one download.</string>
-    <string name="settings_manga_folders_summary">Watch Mihon or local manga folders in place without copying chapters</string>
+    <string name="settings_manga_folders_summary">Read where they are, nothing is copied. Mihon: choose the folder “Mihon” itself, not “downloads” inside it.</string>
     <string name="settings_mihon_auto_sync_summary">Apply newer Mihon .tachibk progress automatically on folder scan</string>
     <string name="settings_ai_explain_title">AI sentence explanations</string>
     <string name="settings_ai_explain_summary">Optional Gemini API explanations in the lookup panel (off by default)</string>
@@ -2102,4 +2102,67 @@
     <string name="about_mihon_schema">Mihon backup schema</string>
     <string name="about_mihon_schema_details">Compatible .tachibk progress reader · Apache 2.0</string>
     <string name="reader_jump_back">Back to where you were</string>
+    <string name="manga_add">Add manga</string>
+    <string name="manga_add_folder">Add manga folder</string>
+    <string name="manga_add_folder_details">Mihon: choose the folder “Mihon” itself, not “downloads” inside it. Then the chapters you read there are marked as read here too.</string>
+    <string name="manga_import_file">Import a .cbz file</string>
+    <string name="manga_import_file_details">One chapter or volume, copied into Honmani</string>
+    <string name="manga_refresh">Refresh</string>
+    <string name="manga_refresh_details">Looks for new chapters and for what you read in Mihon</string>
+    <string name="manga_folders_heading">Folders</string>
+    <string name="manga_folder_backup">Read marks from Mihon’s backup of %1$s</string>
+    <string name="manga_folder_no_backup">No Mihon backup in here: read marks can’t be taken over</string>
+    <string name="manga_folder_remove_title">Remove “%1$s”?</string>
+    <string name="manga_folder_remove_message">Its manga leave the library, and the text recognised in them is deleted. Your reading progress and the files themselves stay.</string>
+    <string name="manga_folder_choose_title">Which folder?</string>
+    <string name="manga_folder_choose_message">Choose the folder “Mihon” itself, the one that contains “downloads” and “autobackup”.\n\nThe chapters are in downloads. What you read is only in Mihon’s backups (autobackup), so with downloads alone every chapter stays unread here.</string>
+    <string name="manga_folder_choose">Choose folder</string>
+    <string name="manga_backup_hint">Chapters read in Mihon can’t be marked here: Honmani only sees “downloads”. Choose the folder “Mihon” that contains it.</string>
+    <string name="manga_scanning">Looking through the folders…</string>
+    <string name="manga_importing">Importing %1$s…</string>
+    <string name="manga_imported">Imported %1$s</string>
+    <string name="manga_import_failed">This file could not be opened as manga.</string>
+    <string name="manga_scan_failed">The folders could not be read. Please try again.</string>
+    <string name="manga_scan_unreadable">Some folders could not be read. If one was moved, remove it and add it again.</string>
+    <plurals name="manga_scan_done">
+        <item quantity="one">%1$d manga found</item>
+        <item quantity="other">%1$d manga found</item>
+    </plurals>
+    <string name="manga_ahead_title">Mihon is further ahead</string>
+    <plurals name="manga_ahead_message">
+        <item quantity="one">%1$d chapter you read there is not marked here yet.</item>
+        <item quantity="other">%1$d chapters you read there are not marked here yet.</item>
+    </plurals>
+    <string name="manga_ahead_accept">Take over</string>
+    <string name="manga_search_hint">Title</string>
+    <string name="manga_sort_unread">Most unread chapters</string>
+    <string name="manga_sort_recent">Recently read</string>
+    <string name="manga_read_count">%1$d of %2$d read</string>
+    <string name="manga_chapters_read">Chapters read: %1$d of %2$d</string>
+    <string name="manga_chapters_on_device">On this device: %1$d</string>
+    <string name="manga_chapters">Show chapters</string>
+    <string name="manga_none_here">No manga here.</string>
+    <string name="manga_empty_title">No manga yet</string>
+    <string name="manga_empty_message">Add the folder your manga is in. Honmani reads it where it is and copies nothing.</string>
+    <string name="manga_empty_folders_message">There are no chapters in your folders yet. Download some in Mihon, or put .cbz files into a folder, then refresh.</string>
+    <plurals name="manga_not_on_device">
+        <item quantity="one">%1$d manga no longer on this device</item>
+        <item quantity="other">%1$d manga no longer on this device</item>
+    </plurals>
+    <string name="manga_not_on_device_title">No longer on this device</string>
+    <string name="manga_cover_choose">Choose cover picture</string>
+    <string name="manga_cover_reset">Use the original cover</string>
+    <string name="manga_cover_failed">This file is not a picture Honmani can show.</string>
+    <plurals name="manga_difficulty_pages">
+        <item quantity="one">Estimated from the text of %1$d page</item>
+        <item quantity="other">Estimated from the text of %1$d pages</item>
+    </plurals>
+    <string name="manga_difficulty_none">The difficulty is worked out once some of its text has been recognised.</string>
+    <string name="manga_ocr_button">OCR</string>
+    <string name="manga_ocr_open_failed">This chapter’s pages could not be opened.</string>
+    <string name="manga_models_hint">To tap words, download the text recognition</string>
+    <string name="manga_models_get">Download</string>
+    <string name="settings_manga_read_ahead_title">Recognise manga text in advance</string>
+    <string name="settings_manga_read_ahead_summary">Reads the next 3 unread chapters of each manga you are reading, and one of each new one, so words can be tapped right away and the difficulty is known. Uses more battery; pauses while it is low.</string>
+    <string name="search_words_manga_read_ahead">manga ocr background advance pre-ocr difficulty battery</string>
 </resources>

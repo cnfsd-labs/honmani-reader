@@ -1,0 +1,118 @@
+package app.honmani.reader.data.manga
+
+import app.honmani.reader.platform.FileKeyValueStore
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class MangaShelfTest {
+    @get:Rule
+    val temp = TemporaryFolder()
+
+    private fun series(id: String, lastRead: Long = 0, highest: Float? = null, alt: List<String> = emptyList()) =
+        MangaSeries(seriesId = id, title = id, altTitles = alt, lastReadAt = lastRead, highestChapterRead = highest)
+
+    private fun chapter(series: String, number: Int, status: MangaReadStatus = MangaReadStatus.UNREAD, here: Boolean = true) =
+        MangaChapter(series, "ch:$number", "Chapter $number", chapterNumber = number.toFloat(), isDownloaded = here, status = status)
+
+    private fun ids(entries: List<MangaShelfEntry>) = entries.map { it.series.seriesId }
+
+    @Test
+    fun theStatusFollowsTheChaptersOnTheDevice() {
+        val library = MangaLibrarySnapshot(
+            series = listOf(series("new"), series("open"), series("done"), series("gone")),
+            chapters = listOf(
+                chapter("new", 1),
+                chapter("open", 1, MangaReadStatus.COMPLETED, here = false), chapter("open", 2),
+                chapter("done", 1, MangaReadStatus.COMPLETED),
+                chapter("gone", 1, MangaReadStatus.COMPLETED, here = false),
+            ),
+        )
+        val entries = MangaShelf.entries(library).associateBy { it.series.seriesId }
+        assertEquals(MangaSeriesStatus.NOT_STARTED, entries.getValue("new").status)
+        assertEquals(MangaSeriesStatus.READING, entries.getValue("open").status)
+        assertEquals(0.5f, entries.getValue("open").progress)
+        assertEquals(MangaSeriesStatus.FINISHED, entries.getValue("done").status)
+        assertFalse(entries.getValue("gone").onDevice)
+    }
+
+    @Test
+    fun sortsAndKeepsSeriesWithoutAGradeLast() {
+        val entries = MangaShelf.entries(
+            MangaLibrarySnapshot(
+                series = listOf(series("c", 1), series("a", 3), series("b", 2)),
+                chapters = listOf(chapter("b", 1), chapter("b", 2), chapter("c", 1)),
+            ),
+        )
+        val grades = mapOf("a" to 40, "c" to 10)
+        assertEquals(listOf("a", "b", "c"), ids(MangaShelf.sorted(entries, MangaSort.RECENT)))
+        assertEquals(listOf("b", "c", "a"), ids(MangaShelf.sorted(entries, MangaSort.UNREAD)))
+        assertEquals(listOf("a", "b", "c"), ids(MangaShelf.sorted(entries, MangaSort.TITLE)))
+        assertEquals(listOf("c", "a", "b"), ids(MangaShelf.sorted(entries, MangaSort.EASIEST, grades::get)))
+        assertEquals(listOf("a", "c", "b"), ids(MangaShelf.sorted(entries, MangaSort.HARDEST, grades::get)))
+    }
+
+    @Test
+    fun searchIgnoresCaseSpacesAndTheKindOfKana() {
+        val manga = series("よつばと", alt = listOf("Yotsuba to"))
+        assertTrue(MangaShelf.matches(manga, ""))
+        assertTrue(MangaShelf.matches(manga, "ヨツバ"))
+        assertTrue(MangaShelf.matches(manga, "YOTSUBATO"))
+        assertFalse(MangaShelf.matches(manga, "naruto"))
+    }
+
+    @Test
+    fun readsAheadInTheSeriesBeingReadFirst() {
+        val library = MangaLibrarySnapshot(
+            series = listOf(series("new", lastRead = 9), series("open", lastRead = 5, highest = 3f)),
+            chapters = listOf(chapter("new", 2), chapter("new", 1)) +
+                // Chapter 1 was skipped long ago, 2 and 3 are read.
+                listOf(chapter("open", 1), chapter("open", 2, MangaReadStatus.COMPLETED), chapter("open", 3, MangaReadStatus.COMPLETED)) +
+                (10 downTo 4).map { chapter("open", it) } + chapter("open", 11, here = false),
+        )
+        assertEquals(
+            listOf("open" to "ch:4", "open" to "ch:5", "open" to "ch:6", "new" to "ch:1"),
+            MangaShelf.toReadAhead(library).map { it.seriesId to it.canonicalChapterKey },
+        )
+    }
+
+    private fun picked(path: String) = MangaWatchedFolder(
+        path, "content://com.android.externalstorage.documents/tree/primary%3A" + path.replace("/", "%2F"), path, 0,
+    )
+
+    @Test
+    fun knowsAFolderWithoutMihonsBackups() {
+        assertTrue(MangaShelf.hidesMihonBackups(picked("Mihon/downloads")))
+        assertFalse(MangaShelf.hidesMihonBackups(picked("Mihon")))
+        // Files beside it can be read on Windows.
+        assertFalse(MangaShelf.hidesMihonBackups(MangaWatchedFolder("1", "/home/x/downloads", "downloads", 0)))
+    }
+
+    @Test
+    fun knowsAFolderInsideAnother() {
+        assertTrue(MangaShelf.isInside(picked("Mihon/downloads"), picked("Mihon")))
+        assertFalse(MangaShelf.isInside(picked("Mihon"), picked("Mihon")))
+        assertFalse(MangaShelf.isInside(picked("Mihon2/downloads"), picked("Mihon")))
+        assertFalse(MangaShelf.isInside(picked("Mihon"), picked("Mihon/downloads")))
+        val card = MangaWatchedFolder("sd", "content://com.android.externalstorage.documents/tree/1A2B-3C4D%3AMihon", "Mihon", 0)
+        assertFalse(MangaShelf.isInside(picked("Mihon/downloads"), card))
+    }
+
+    @Test
+    fun theShelfIsLeftAsItWas() {
+        val file = File(temp.root, "device.json")
+        MangaShelfSettings(FileKeyValueStore(file)).run {
+            assertFalse(open.value)
+            assertFalse(readAhead.value)
+            setOpen(true)
+            setSort(MangaSort.UNREAD)
+        }
+        val again = MangaShelfSettings(FileKeyValueStore(file))
+        assertTrue(again.open.value)
+        assertEquals(MangaSort.UNREAD, again.sort.value)
+    }
+}

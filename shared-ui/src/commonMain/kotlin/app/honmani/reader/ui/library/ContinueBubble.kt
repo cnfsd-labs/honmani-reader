@@ -52,6 +52,27 @@ import org.jetbrains.compose.resources.stringResource
  */
 @Composable
 internal fun ContinueBubble(book: LibraryBook, listening: Boolean, onOpen: () -> Unit, onDismiss: () -> Unit) {
+    ContinueBubble(
+        cover = { Cover(book, corner = 4.dp) },
+        label = stringResource(if (listening) Res.string.library_continue_listening else Res.string.library_continue_reading),
+        title = book.title,
+        detail = stringResource(Res.string.library_progress, (book.progress * 100).roundToInt()),
+        listening = listening,
+        onOpen = onOpen,
+        onDismiss = onDismiss,
+    )
+}
+
+@Composable
+internal fun ContinueBubble(
+    cover: @Composable () -> Unit,
+    label: String,
+    title: String,
+    detail: String,
+    listening: Boolean = false,
+    onOpen: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     // Swiped to the right far enough (or flung), it slides off and stays away; otherwise it springs back.
     var offset by remember { mutableFloatStateOf(0f) }
     var width by remember { mutableIntStateOf(0) }
@@ -106,16 +127,16 @@ internal fun ContinueBubble(book: LibraryBook, listening: Boolean, onOpen: () ->
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.padding(start = 14.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
             ) {
-                Box(modifier = Modifier.width(24.dp)) { Cover(book, corner = 4.dp) }
+                Box(modifier = Modifier.width(24.dp)) { cover() }
                 Column(modifier = Modifier.weight(1f, fill = false)) {
                     Text(
-                        text = stringResource(if (listening) Res.string.library_continue_listening else Res.string.library_continue_reading),
+                        text = label,
                         style = MaterialTheme.typography.labelSmall,
                     )
-                    BookTitle(book.title, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                    BookTitle(title, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
                 }
                 Text(
-                    text = stringResource(Res.string.library_progress, (book.progress * 100).roundToInt()),
+                    text = detail,
                     style = MaterialTheme.typography.labelMedium,
                 )
                 if (listening) Icon(painterResource(Res.drawable.ic_listen), contentDescription = null)

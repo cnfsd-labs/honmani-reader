@@ -71,6 +71,8 @@ import app.honmani.reader.data.settings.Accent
 import app.honmani.reader.data.settings.customAccentColor
 import app.honmani.reader.sharedui.ai.AiSettingsSection
 import app.honmani.reader.sharedui.ocr.OcrModelsCard
+import app.honmani.reader.sharedui.manga.MangaFolderRow
+import app.honmani.reader.sharedui.manga.rememberMangaFolderAdder
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.platform.LocalPlatformActions
 import app.honmani.reader.sharedui.platform.PlatformBackHandler
@@ -489,6 +491,7 @@ private fun SettingsRowContent(
         SettingsRow.MANGA_OCR_MODELS -> MangaOcrModelsSettingsRow(onClick = { onOpenPage(SettingsPage.OCR_MODELS) })
         SettingsRow.MANGA_FOLDERS -> MangaFoldersSettingsSection()
         SettingsRow.MIHON_AUTO_SYNC -> MihonAutoSyncSection()
+        SettingsRow.MANGA_READ_AHEAD -> MangaReadAheadSection(onNeedModels = { onOpenPage(SettingsPage.OCR_MODELS) })
         SettingsRow.PROGRESS_SYNC -> ProgressSyncSection()
         SettingsRow.BACKUP -> BackupSection()
         SettingsRow.HOW_IT_WORKS -> SettingsActionRow(SettingsEntry.HOW_IT_WORKS, onClick = { onOpenPage(SettingsPage.HOW_IT_WORKS) })
@@ -563,53 +566,38 @@ private fun MangaOcrModelsSettingsRow(onClick: () -> Unit) {
 @Composable
 private fun MangaFoldersSettingsSection() {
     val container = LocalHonmaniContainer.current
-    val actions = LocalPlatformActions.current
     val snapshot by container.mangaLibraryStore.state.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
-    val addFolderLabel = stringResource(Res.string.settings_manga_folders_add)
-
+    val backups by container.mangaFolders.backups.collectAsStateWithLifecycle()
+    val addFolder = rememberMangaFolderAdder()
     Column(modifier = Modifier.fillMaxWidth()) {
         ListItem(
             headlineContent = { Text(stringResource(SettingsEntry.MANGA_FOLDERS.title)) },
             supportingContent = { Text(stringResource(SettingsEntry.MANGA_FOLDERS.summary!!)) },
             trailingContent = {
-                TextButton(
-                    onClick = {
-                        scope.launch {
-                            val picked = actions.pickFolder(addFolderLabel) ?: return@launch
-                            withContext(Dispatchers.IO) {
-                                container.mangaLibraryStore.addWatchedFolder(picked.handle, picked.displayName)
-                            }
-                        }
-                    },
-                ) {
-                    Text(addFolderLabel)
-                }
+                TextButton(onClick = addFolder) { Text(stringResource(Res.string.settings_manga_folders_add)) }
             },
         )
         for (folder in snapshot.watchedFolders) {
             key(folder.id) {
-                ListItem(
-                    headlineContent = { Text(folder.displayName) },
-                    trailingContent = {
-                        IconButton(
-                            onClick = {
-                                scope.launch(Dispatchers.IO) {
-                                    container.mangaLibraryStore.removeWatchedFolder(folder.id)
-                                }
-                            },
-                        ) {
-                            Icon(
-                                Icons.Filled.Delete,
-                                contentDescription = stringResource(Res.string.action_remove),
-                            )
-                        }
-                    },
-                    modifier = Modifier.padding(start = 16.dp),
-                )
+                MangaFolderRow(folder, backups[folder.id], onRemove = { container.mangaFolders.remove(folder) })
             }
         }
     }
+}
+
+@Composable
+private fun MangaReadAheadSection(onNeedModels: () -> Unit) {
+    val container = LocalHonmaniContainer.current
+    val on by container.mangaShelfSettings.readAhead.collectAsStateWithLifecycle()
+    val installed by container.mangaOcrModelStore.isInstalled.collectAsStateWithLifecycle()
+    SettingsSwitchRow(
+        entry = SettingsEntry.MANGA_READ_AHEAD,
+        checked = on,
+        onCheckedChange = {
+            container.setMangaReadAhead(it)
+            if (it && !installed) onNeedModels()
+        },
+    )
 }
 
 @Composable
@@ -624,7 +612,7 @@ private fun MihonAutoSyncSection() {
 }
 
 @Composable
-private fun OcrModelsSettingsScreen(onBack: () -> Unit) {
+internal fun OcrModelsSettingsScreen(onBack: () -> Unit) {
     PlatformBackHandler(onBack = onBack)
     val container = LocalHonmaniContainer.current
     val scope = rememberCoroutineScope()

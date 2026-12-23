@@ -56,7 +56,13 @@ import app.honmani.reader.data.manga.MangaOcrCache
 import app.honmani.reader.data.manga.MangaOcrModelStore
 import app.honmani.reader.data.manga.MangaOcrScheduler
 import app.honmani.reader.data.manga.MangaPageOcrService
+import app.honmani.reader.data.manga.MangaGrader
+import app.honmani.reader.data.manga.MangaReadAhead
+import app.honmani.reader.data.manga.MangaShelf
+import app.honmani.reader.data.manga.MangaShelfSettings
 import app.honmani.reader.data.manga.TachibkSync
+import app.honmani.reader.sharedui.manga.MangaFolders
+import app.honmani.reader.sharedui.manga.startChapterOcr
 import app.honmani.reader.data.net.LoginGate
 import app.honmani.reader.data.ocr.OcrModelCatalog
 import app.honmani.reader.data.ocr.OcrModelStore
@@ -151,6 +157,7 @@ import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -1094,6 +1101,53 @@ abstract class HonmaniContainer {
     }
 
     val tachibkSync: TachibkSync by lazy { TachibkSync(mangaLibraryStore, deviceStore) }
+    val mangaShelfSettings: MangaShelfSettings by lazy { MangaShelfSettings(deviceStore) }
+
+    val mangaFolders: MangaFolders by lazy {
+        MangaFolders(applicationScope, mangaLibraryStore, tachibkSync, ::openDocumentTree, onScanned = { mangaReadAhead.wake() })
+    }
+
+    /** Series grades, from the text recognised so far (a cache, see [MangaGrader]). */
+    val mangaDifficultyStore: DifficultyStore by lazy { DifficultyStore(File(filesDir, "manga-difficulty")) }
+
+    private val mangaGrader: MangaGrader by lazy {
+        MangaGrader(
+            store = mangaDifficultyStore,
+            cache = mangaOcrCache,
+            library = { mangaLibraryStore.state.value },
+            sources = { lexiconSources() },
+            lexicon = { lexicon(it) },
+        )
+    }
+
+    val mangaReadAhead: MangaReadAhead by lazy {
+        MangaReadAhead(
+            scope = applicationScope,
+            enabled = { mangaShelfSettings.readAhead.value && mangaOcrModelStore.isInstalled.value },
+            scheduler = mangaOcrScheduler,
+            candidates = {
+                MangaShelf.toReadAhead(mangaLibraryStore.state.value).filter {
+                    val kept = mangaOcrCache.cachedPageCount(it.seriesId, it.canonicalChapterKey)
+                    it.mokuroHandle == null && (kept == 0 || kept < it.pageCount)
+                }
+            },
+            start = { startChapterOcr(this, it, inAdvance = true) },
+            onDone = {
+                try {
+                    mangaGrader.gradeAll()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    HonmaniLog.w("Honmani.manga.ahead", "Could not grade the manga", e)
+                }
+            },
+        )
+    }
+
+    fun setMangaReadAhead(on: Boolean) {
+        mangaShelfSettings.setReadAhead(on)
+        if (on) mangaReadAhead.wake(again = true) else mangaReadAhead.stop()
+    }
 
     // Track 4: Optional BYOK Gemini AI Explain & Vision
     val aiSettings: AiSettings by lazy {

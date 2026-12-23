@@ -802,7 +802,7 @@ private fun SharedHonmaniShell(
                                         bottomBar = {},
                                         viewModel = library,
                                         onShowProgress = { selectedTab = HomeTab.PROGRESS },
-                                        scrollToTop = libraryTaps,
+                                        pageCycle = libraryTaps,
                                         onOpenDictionaries = ::showDictionaries,
                                         onOpenMangaSeries = { seriesId -> mangaRoute = MangaRoute.Series(seriesId) },
                                         onOpenMangaChapter = { seriesId, chapterKey -> mangaRoute = MangaRoute.Viewer(seriesId, chapterKey) },

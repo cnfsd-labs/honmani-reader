@@ -89,7 +89,7 @@ internal fun HomeTabs(
     val libraryState by library.uiState.collectAsStateWithLifecycle()
     // Opaque, and on top: the tabs take all touches while ttu's list stays loaded below.
     BackHandler(enabled = tab != HomeTab.LIBRARY) { tab = HomeTab.LIBRARY }
-    // Tapping the open tab again scrolls the Library to its top and goes to the next page of Words and Progress;
+    // Tapping the open tab again goes to the next page of the Library, Words and Progress;
     // Settings return to their main list below.
     var libraryTaps by remember { mutableIntStateOf(0) }
     var wordsTaps by remember { mutableIntStateOf(0) }
@@ -159,7 +159,7 @@ internal fun HomeTabs(
                         addBookOnStart = addBookOnStart,
                         onAddBookStarted = { addBookOnStart = null },
                         onShowProgress = { tab = HomeTab.PROGRESS },
-                        scrollToTop = libraryTaps,
+                        pageCycle = libraryTaps,
                         onOpenMangaSeries = onOpenMangaSeries,
                         onOpenMangaChapter = onOpenMangaChapter,
                     )

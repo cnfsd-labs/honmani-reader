@@ -110,6 +110,9 @@ import app.honmani.reader.sharedui.resources.search_words_known_after
 import app.honmani.reader.sharedui.resources.search_words_known_words
 import app.honmani.reader.sharedui.resources.search_words_line_spacing
 import app.honmani.reader.sharedui.resources.search_words_manga_folders
+import app.honmani.reader.sharedui.resources.search_words_manga_read_ahead
+import app.honmani.reader.sharedui.resources.settings_manga_read_ahead_summary
+import app.honmani.reader.sharedui.resources.settings_manga_read_ahead_title
 import app.honmani.reader.sharedui.resources.search_words_manga_ocr_models
 import app.honmani.reader.sharedui.resources.search_words_mihon_auto_sync
 import app.honmani.reader.sharedui.resources.search_words_network
@@ -243,6 +246,7 @@ enum class SettingsRow(val page: SettingsPage) {
     MANGA_OCR_MODELS(SettingsPage.BOOKS),
     MANGA_FOLDERS(SettingsPage.BOOKS),
     MIHON_AUTO_SYNC(SettingsPage.BOOKS),
+    MANGA_READ_AHEAD(SettingsPage.BOOKS),
     PROGRESS_SYNC(SettingsPage.BOOKS),
 
     // Backup
@@ -511,6 +515,10 @@ enum class SettingsEntry(
     MIHON_AUTO_SYNC(
         SettingsPage.BOOKS, Res.string.settings_mihon_auto_sync_title, Res.string.settings_mihon_auto_sync_summary,
         SettingsRow.MIHON_AUTO_SYNC, Res.string.search_words_mihon_auto_sync,
+    ),
+    MANGA_READ_AHEAD(
+        SettingsPage.BOOKS, Res.string.settings_manga_read_ahead_title, Res.string.settings_manga_read_ahead_summary,
+        SettingsRow.MANGA_READ_AHEAD, Res.string.search_words_manga_read_ahead,
     ),
     PROGRESS_SYNC(
         SettingsPage.BOOKS, Res.string.sync_title, Res.string.sync_summary,

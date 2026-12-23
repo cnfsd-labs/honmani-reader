@@ -29,6 +29,7 @@ class DesktopMangaOcrScheduler(
         pageLoader: suspend (Int) -> RgbImage?,
         mokuroPages: Map<Int, MangaPageOcr>,
         rightToLeft: Boolean,
+        inAdvance: Boolean,
     ) = delegate.enqueue(
         seriesId = seriesId,
         chapterKey = chapterKey,
@@ -37,6 +38,7 @@ class DesktopMangaOcrScheduler(
         pageLoader = pageLoader,
         mokuroPages = mokuroPages,
         rightToLeft = rightToLeft,
+        inAdvance = inAdvance,
     )
 
     override fun cancel(seriesId: String?, chapterKey: String?) =
