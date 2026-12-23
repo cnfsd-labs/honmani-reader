@@ -81,6 +81,10 @@ class ComicTextDetector(
         const val DEFAULT_CONF_THRESHOLD = 0.4f
         const val DEFAULT_NMS_THRESHOLD = 0.35f
 
+        /** This much of a box inside another makes it nested; this much of the outer one's sides must be covered to replace it. */
+        private const val NESTED_SHARE = 0.8f
+        private const val NESTED_SPAN = 0.9f
+
         /**
          * Top-left letterbox to [inputSize]x[inputSize] with right/bottom zero padding, normalized
          * to float32 RGB `[0, 1]` in NCHW `[1, 3, inputSize, inputSize]`.
@@ -199,7 +203,7 @@ class ComicTextDetector(
             }
 
             if (candidates.isEmpty()) return emptyList()
-            val kept = classAgnosticNms(candidates, nmsThreshold)
+            val kept = dropNested(classAgnosticNms(candidates, nmsThreshold))
             return sortReadingOrder(kept, rightToLeft = rightToLeft)
         }
 
@@ -219,6 +223,30 @@ class ComicTextDetector(
                 if (!suppressed) kept.add(candidate)
             }
             return kept
+        }
+
+        /**
+         * Reads no text twice: the model sometimes gives two bubbles that touch a box each and one around both. The big
+         * box goes if the ones inside reach as far as it does; otherwise they miss some of its text, and they go.
+         */
+        fun dropNested(boxes: List<DetectedBox>): List<DetectedBox> {
+            val dropped = HashSet<DetectedBox>()
+            for (outer in boxes.sortedByDescending { it.width * it.height }) {
+                if (outer in dropped) continue
+                val inside = boxes.filter { it !== outer && it !in dropped && isInside(it, outer) }
+                if (inside.isEmpty()) continue
+                val coversWidth = inside.maxOf { it.x2 } - inside.minOf { it.x1 } >= outer.width * NESTED_SPAN
+                val coversHeight = inside.maxOf { it.y2 } - inside.minOf { it.y1 } >= outer.height * NESTED_SPAN
+                if (inside.size >= 2 && coversWidth && coversHeight) dropped += outer else dropped += inside
+            }
+            return boxes.filter { it !in dropped }
+        }
+
+        private fun isInside(inner: DetectedBox, outer: DetectedBox): Boolean {
+            if (inner.width * inner.height >= outer.width * outer.height) return false
+            val w = (minOf(inner.x2, outer.x2) - maxOf(inner.x1, outer.x1)).coerceAtLeast(0f)
+            val h = (minOf(inner.y2, outer.y2) - maxOf(inner.y1, outer.y1)).coerceAtLeast(0f)
+            return w * h >= inner.width * inner.height * NESTED_SHARE
         }
 
         /** Intersection-over-Union of two pixel bounding boxes. */

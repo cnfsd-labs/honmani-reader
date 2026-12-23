@@ -108,4 +108,21 @@ class ComicTextDetectorTest {
         val ltr = ComicTextDetector.sortReadingOrder(input, rightToLeft = false)
         assertEquals(listOf(topLeft, topRight, bottomLeft, bottomRight), ltr)
     }
+
+    /** Boxes of real pages where two bubbles touch (pixels of a 1414 x 2000 page). */
+    @Test
+    fun twoTouchingBubblesAreNotReadASecondTimeTogether() {
+        val left = ComicTextDetector.DetectedBox(232f, 1100f, 300f, 1342f, 0.7f)
+        val right = ComicTextDetector.DetectedBox(410f, 1034f, 491f, 1240f, 0.77f)
+        val both = ComicTextDetector.DetectedBox(230f, 1028f, 487f, 1342f, 0.75f)
+        val elsewhere = ComicTextDetector.DetectedBox(1100f, 1012f, 1190f, 1162f, 0.97f)
+        assertEquals(listOf(right, left, elsewhere), ComicTextDetector.dropNested(listOf(right, both, left, elsewhere)))
+    }
+
+    @Test
+    fun aBoxAroundTextTheInnerOneMissesStays() {
+        val part = ComicTextDetector.DetectedBox(680f, 70f, 742f, 184f, 0.46f)
+        val all = ComicTextDetector.DetectedBox(490f, 60f, 750f, 360f, 0.93f)
+        assertEquals(listOf(all), ComicTextDetector.dropNested(listOf(all, part)))
+    }
 }
