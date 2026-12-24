@@ -6,7 +6,13 @@ import app.honmani.reader.data.ocr.OcrModelStore
 import app.honmani.reader.data.ocr.PdfOcrJobState
 import app.honmani.reader.data.ocr.PdfOcrPipeline
 import app.honmani.reader.data.ocr.PdfOcrScheduler
+import app.honmani.reader.data.ocr.sweepAbandonedConversions
 import app.honmani.reader.platform.HonmaniLog
+import app.honmani.reader.sharedui.ocr.pdfOcrFailureText
+import app.honmani.reader.sharedui.platform.textOf
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.download_failed_no_space
+import app.honmani.reader.sharedui.resources.ocr_pdf_not_added
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
@@ -41,6 +47,13 @@ class DesktopPdfOcrScheduler(
     private val queue = ArrayDeque<QueuedJob>()
     private var activeJob: Job? = null
     private var activeJobId: String? = null
+
+    init {
+        scope.launch(Dispatchers.IO) {
+            // Nothing is taken up again after a restart, so only the age counts.
+            pendingDir?.let { sweepAbandonedConversions(it, workRoot) }
+        }
+    }
 
     override fun enqueue(pdfFile: File, title: String, sourceHash: String, pageCount: Int) {
         val jobId = UUID.randomUUID().toString()
@@ -136,7 +149,7 @@ class DesktopPdfOcrScheduler(
                         _state.value = PdfOcrJobState.Failed(
                             jobId = next.jobId,
                             title = next.title,
-                            message = "Could not import generated EPUB ($importResult)",
+                            message = textOf(if (importResult == BookImporter.Result.NoSpace) Res.string.download_failed_no_space else Res.string.ocr_pdf_not_added),
                             cancelled = false,
                         )
                     }
@@ -156,7 +169,7 @@ class DesktopPdfOcrScheduler(
                 _state.value = PdfOcrJobState.Failed(
                     jobId = next.jobId,
                     title = next.title,
-                    message = e.message ?: e.javaClass.simpleName,
+                    message = pdfOcrFailureText(e),
                     cancelled = false,
                 )
             } finally {

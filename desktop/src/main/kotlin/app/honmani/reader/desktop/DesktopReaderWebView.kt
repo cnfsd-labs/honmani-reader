@@ -1,5 +1,12 @@
 package app.honmani.reader.desktop
 
+import app.honmani.reader.sharedui.resources.desktop_webview_download
+import app.honmani.reader.sharedui.resources.desktop_webview_unsupported_text
+import app.honmani.reader.sharedui.resources.desktop_webview_unsupported_title
+import app.honmani.reader.sharedui.resources.desktop_webview_missing_text
+import app.honmani.reader.sharedui.resources.desktop_webview_missing_title
+import app.honmani.reader.sharedui.resources.Res
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -382,23 +389,13 @@ private fun WebViewFallbackPanel(
                 verticalArrangement = Arrangement.Center,
             ) {
                 Text(
-                    text = if (isWindows) {
-                        "Microsoft Edge WebView2 Runtime required"
-                    } else {
-                        "Embedded reader unavailable on this platform"
-                    },
+                    text = stringResource(if (isWindows) Res.string.desktop_webview_missing_title else Res.string.desktop_webview_unsupported_title),
                     style = MaterialTheme.typography.headlineSmall,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    text = if (isWindows) {
-                        "Honmani uses Microsoft Edge WebView2 to display Japanese EPUB and text books. " +
-                            "Install the Evergreen Standalone WebView2 Runtime and restart Honmani."
-                    } else {
-                        "The native WebView2 EPUB reader surface runs on Windows x64. " +
-                            "Library, Manga, Words, Progress, and Settings remain available."
-                    },
+                    text = stringResource(if (isWindows) Res.string.desktop_webview_missing_text else Res.string.desktop_webview_unsupported_text),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -413,7 +410,7 @@ private fun WebViewFallbackPanel(
                 if (isWindows) {
                     Spacer(Modifier.height(20.dp))
                     Button(onClick = onDownloadWebView2) {
-                        Text("Download WebView2 Runtime")
+                        Text(stringResource(Res.string.desktop_webview_download))
                     }
                 }
             }

@@ -1,6 +1,7 @@
 package app.honmani.reader.sharedui.ocr
 
-import java.io.IOException
+import app.honmani.reader.data.dictionary.FailureReason
+import java.net.UnknownHostException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -32,10 +33,10 @@ class ModelDownloadTest {
     @Test
     fun aFailureIsShownUntilTheNextStart() {
         var fails = true
-        val download = ModelDownload(scope) { if (fails) throw IOException("No connection") }
+        val download = ModelDownload(scope) { if (fails) throw UnknownHostException("github.com") }
 
         download.start()
-        assertEquals("No connection", download.state.value.error)
+        assertEquals(FailureReason.OFFLINE, download.state.value.error)
 
         fails = false
         download.start()

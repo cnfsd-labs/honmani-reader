@@ -74,6 +74,7 @@ private val CONTINUOUS_PAGE_MAX_WIDTH = 800.dp
 internal fun ContinuousVerticalPageItem(
     pageIndex: Int,
     bitmap: ImageBitmap?,
+    failed: Boolean,
     ocr: MangaPageOcr?,
     showBubbleOutlines: Boolean,
     drawBoxMode: Boolean,
@@ -259,7 +260,9 @@ internal fun ContinuousVerticalPageItem(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier.fillMaxSize(),
             ) {
-                if (motionEnabled) {
+                if (failed) {
+                    UnreadablePage()
+                } else if (motionEnabled) {
                     MotionSpinner(modifier = Modifier.size(24.dp))
                 } else {
                     Text(

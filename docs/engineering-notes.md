@@ -133,9 +133,15 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
   only from age 18 and in the EEA, Switzerland and the UK only with a paid key: the consent dialog says both.
 - **Windows version:** `0.1.<run number>` from CI (`HONMANI_DESKTOP_VERSION`): Windows Installer replaces an installed version only by a higher one.
   `upgradeUuid` is permanent.
+- **One Honmani at a time on Windows** (`SingleInstance`, a file lock in the data folder): two would overwrite each other's settings and progress.
+  A second start brings the open window to the front; one started while the first is closing waits for it.
+- **Manga chapters whose numbers start again in each volume** ("Vol.2 Ch.1") count as different chapters; the same number from two translators
+  is one chapter.
 - **PDF OCR:** every PDF is read by OCR; a checkpoint per page lets a retry go on; the EPUB keeps the PDF's hash, so the same PDF is recognised.
   Ask an ONNX model for its input size: `deim-s-1024x1024` takes 800 x 800, and no PDF could be read until 2026-12-22 because tests only used fake
   models. After a change to models or preprocessing, convert a real PDF on the phone.
+  Conversions run one at a time (each needs most of the memory and cores); the library's card shows the working one, else a waiting one,
+  else the one that ended last (`shownJob`), as WorkManager lists jobs in no useful order. Leftovers of abandoned ones are swept at the start.
 - **Shrunk builds:** native code finds Java classes by name, which R8 can't see. Every text recognition ended the release app until 2026-12-23,
   unnoticed because the phone checks used the debug build: check native code in `app-internal.apk`. `check-apk.sh` now looks for ONNX Runtime's
   classes. A native crash can't be caught and WorkManager starts the job again each time, so `JobCrashGuard` gives up after three starts.

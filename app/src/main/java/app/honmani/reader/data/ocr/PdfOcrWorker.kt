@@ -25,13 +25,17 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import app.honmani.reader.AppContainer
 import app.honmani.reader.HonmaniApplication
 import app.honmani.reader.R
 import app.honmani.reader.data.library.BookImporter
 import app.honmani.reader.data.library.BookSource
+import app.honmani.reader.sharedui.ocr.pdfOcrFailureText
 import java.io.File
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToInt
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Resumable foreground worker that converts a Japanese scanned PDF into a reflowable EPUB 3 using
@@ -48,7 +52,6 @@ class PdfOcrWorker(
     parameters: WorkerParameters,
 ) : CoroutineWorker(context, parameters) {
 
-    @SuppressLint("NewApi")
     override suspend fun doWork(): Result {
         val jobId = inputData.getString(KEY_JOB_ID)?.takeIf { it.isNotBlank() } ?: return Result.failure()
         val pdfPath = inputData.getString(KEY_PDF_PATH)?.takeIf { it.isNotBlank() } ?: return Result.failure()
@@ -67,10 +70,6 @@ class PdfOcrWorker(
         val manager = applicationContext.getSystemService(NotificationManager::class.java)
         val notificationId = notificationIdFor(jobId)
 
-        var lastPostedMs = 0L
-        var lastPercent = -1
-        val guard = JobCrashGuard.of(applicationContext, "pdf")
-
         try {
             runInForeground(
                 notificationId = notificationId,
@@ -79,6 +78,35 @@ class PdfOcrWorker(
                 progressMax = 0,
                 progressCurrent = 0,
             )
+            // One after the other: the models of two conversions at once are too much for many phones.
+            return oneAtATime.withLock {
+                convert(container, jobId, title, sourceHash, pageCount, pdfFile, workDir, outputEpub, manager, notificationId)
+            }
+        } finally {
+            manager.cancel(notificationId)
+        }
+    }
+
+    @SuppressLint("NewApi")
+    private suspend fun convert(
+        container: AppContainer,
+        jobId: String,
+        title: String,
+        sourceHash: String,
+        pageCount: Int,
+        pdfFile: File,
+        workDir: File,
+        outputEpub: File,
+        manager: NotificationManager,
+        notificationId: Int,
+    ): Result {
+        var lastPostedMs = 0L
+        var lastPercent = -1
+        val guard = JobCrashGuard.of(applicationContext, "pdf")
+
+        try {
+            // Tells the library that this one is no longer waiting.
+            setProgress(workDataOf(KEY_JOB_ID to jobId, KEY_TITLE to title, KEY_PHASE to PHASE_RUNNING, KEY_TOTAL_PAGES to pageCount))
 
             // Download NDLOCR-Lite models first if not installed yet.
             if (!container.ocrModelStore.checkInstalled()) {
@@ -188,6 +216,7 @@ class PdfOcrWorker(
                             KEY_JOB_ID to jobId,
                             KEY_TITLE to book.title,
                             KEY_BOOK_ID to book.id,
+                            KEY_ENDED_AT to System.currentTimeMillis(),
                         ),
                     )
                 }
@@ -203,6 +232,7 @@ class PdfOcrWorker(
                             KEY_JOB_ID to jobId,
                             KEY_TITLE to imported.book.title,
                             KEY_BOOK_ID to imported.book.id,
+                            KEY_ENDED_AT to System.currentTimeMillis(),
                         ),
                     )
                 }
@@ -218,14 +248,12 @@ class PdfOcrWorker(
             val byApp = stopReason == WorkInfo.STOP_REASON_CANCELLED_BY_APP
             Log.i(TAG, "PDF OCR job $jobId cancelled (byApp=$byApp); checkpoints kept in ${workDir.name}")
             throw e
-        } catch (e: Exception) {
-            // Keep workDir checkpoint intact for retry/resume.
+        } catch (e: Throwable) {
+            // Too little memory is an Error. Keep workDir checkpoint intact for retry/resume.
             Log.w(TAG, "PDF OCR job $jobId failed", e)
-            val msg = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
-            return failureData(jobId, title, msg)
+            return failureData(jobId, title, pdfOcrFailureText(e))
         } finally {
             guard.ended()
-            manager.cancel(notificationId)
         }
     }
 
@@ -247,6 +275,7 @@ class PdfOcrWorker(
                 KEY_JOB_ID to jobId,
                 KEY_TITLE to title,
                 KEY_ERROR to message,
+                KEY_ENDED_AT to System.currentTimeMillis(),
             ),
         )
     }
@@ -329,6 +358,7 @@ class PdfOcrWorker(
 
     companion object {
         private const val TAG = "Honmani.ocr.worker"
+        private val oneAtATime = Mutex()
         private const val CHANNEL_ID = "pdf_ocr"
         private const val OUTPUT_EPUB_NAME = "output.epub"
         private const val POST_INTERVAL_MS = 500L
@@ -350,15 +380,18 @@ class PdfOcrWorker(
         const val KEY_ETA_SECONDS = "eta_seconds"
         const val KEY_BOOK_ID = "book_id"
         const val KEY_ERROR = "error"
+        const val KEY_ENDED_AT = "ended_at"
 
         const val PHASE_DOWNLOADING = "downloading"
         const val PHASE_RUNNING = "running"
 
         fun pendingPdfDir(context: Context): File = File(context.noBackupFilesDir, "pdf-ocr-pending")
 
+        fun jobsDir(context: Context): File = File(context.noBackupFilesDir, "pdf-ocr-jobs")
+
         fun jobWorkDir(context: Context, jobId: String): File {
             val safe = jobId.replace(Regex("[^A-Za-z0-9_-]"), "_").take(64).ifEmpty { "job" }
-            return File(File(context.noBackupFilesDir, "pdf-ocr-jobs"), safe)
+            return File(jobsDir(context), safe)
         }
 
         fun inputData(

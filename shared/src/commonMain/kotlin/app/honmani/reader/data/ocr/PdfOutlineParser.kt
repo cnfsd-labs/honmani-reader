@@ -13,6 +13,14 @@ data class PdfDocumentInfo(
     val author: String? = null,
 )
 
+/** [value], unless it is what a program puts there by itself: its web address, or a word for "nothing". */
+internal fun realName(value: String?): String? = value?.trim()?.takeUnless {
+    it.isEmpty() || it.startsWith("http://", ignoreCase = true) || it.startsWith("https://", ignoreCase = true) ||
+        it.lowercase() in PLACEHOLDER_NAMES
+}
+
+private val PLACEHOLDER_NAMES = setOf("untitled", "unknown", "anonymous", "無題")
+
 /**
  * Pure-Kotlin, bounded parser for PDF `/Outlines` bookmark trees and `/Info` metadata.
  * Reads via random access so multi-hundred-megabyte scanned PDFs are never loaded into RAM.
@@ -165,7 +173,7 @@ object PdfOutlineParser {
                 ?.trim()?.takeIf { it.isNotEmpty() }
             val author = (resolve(infoDict["Author"]) as? PdfVal.Str)?.let { decodePdfString(it.bytes) }
                 ?.trim()?.takeIf { it.isNotEmpty() }
-            return PdfDocumentInfo(title = title, author = author)
+            return PdfDocumentInfo(title = realName(title), author = realName(author))
         }
 
         private fun ensureXrefLoaded() {

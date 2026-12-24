@@ -2003,6 +2003,8 @@
     <string name="ocr_pdf_stage_assembling">Building reflowable EPUB…</string>
     <string name="ocr_pdf_stage_done">Converted “%1$s” to EPUB</string>
     <string name="ocr_pdf_stage_cancelled">PDF conversion paused (resumes where it left off)</string>
+    <string name="ocr_pdf_failed_other">The PDF could not be converted. Pick it again to retry.</string>
+    <string name="ocr_pdf_not_added">The converted book could not be added to your library.</string>
     <string name="ocr_pdf_stage_failed">Conversion failed: %1$s</string>
     <string name="ocr_models_title">On-device OCR models</string>
     <string name="ocr_models_ndlocr_title">PDF OCR (NDLOCR-Lite)</string>
@@ -2189,6 +2191,12 @@
     <string name="lookup_failed">The lookup didn’t work. Tap the word again.</string>
     <string name="lookup_known">Known</string>
     <string name="lookup_mark_known">Mark known</string>
+    <string name="desktop_webview_missing_title">Microsoft Edge WebView2 is needed</string>
+    <string name="desktop_webview_missing_text">Honmani shows books with Microsoft Edge WebView2. Install the WebView2 Runtime and start Honmani again.</string>
+    <string name="desktop_webview_unsupported_title">Books can't be shown on this system</string>
+    <string name="desktop_webview_unsupported_text">The book reader needs Windows x64. Library, manga, words, progress and settings still work.</string>
+    <string name="desktop_webview_download">Download WebView2</string>
+    <string name="desktop_still_running">Honmani is still running or just closing. Try again in a moment.</string>
     <string name="ocr_pdf_open">Open</string>
     <string name="action_expand">Expand</string>
     <string name="action_collapse">Collapse</string>
@@ -2243,6 +2251,7 @@
         <item quantity="other">%1$d bubbles · %2$s</item>
     </plurals>
     <string name="manga_detecting_text">Looking for text…</string>
+    <string name="manga_page_unreadable">This page can't be shown. The picture may be damaged or no longer there.</string>
     <string name="manga_page_ocr_failed">Text not recognised</string>
     <string name="manga_no_text_recognition">Text recognition not downloaded</string>
     <string name="manga_chapter_finished">Chapter finished</string>

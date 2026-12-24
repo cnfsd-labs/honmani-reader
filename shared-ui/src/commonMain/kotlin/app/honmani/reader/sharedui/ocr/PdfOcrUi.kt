@@ -38,7 +38,11 @@ import app.honmani.reader.data.ocr.PdfOcrPipeline
 import app.honmani.reader.data.ocr.PdfOcrStage
 import app.honmani.reader.sharedui.platform.LayoutMode
 import app.honmani.reader.sharedui.platform.LocalLayoutMode
+import app.honmani.reader.data.dictionary.FailureReason
+import app.honmani.reader.sharedui.platform.textOf
 import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.ocr_pdf_failed_other
+import app.honmani.reader.ui.onboarding.messageRes
 import app.honmani.reader.sharedui.resources.ocr_models_delete
 import app.honmani.reader.sharedui.resources.ocr_models_download
 import app.honmani.reader.sharedui.resources.ocr_models_downloading
@@ -356,7 +360,7 @@ fun OcrModelsCard(
                 catalogSizeMb = bytesToMbInt(OcrModelCatalog.totalSizeBytes),
                 downloading = ndlDownload.running,
                 fraction = ndlDownload.fraction,
-                error = ndlDownload.error,
+                error = ndlDownload.error?.let { stringResource(it.messageRes()) },
                 onDownload = ocrDownload::start,
                 onDelete = {
                     if (ndlDownload.running) return@OcrBundleRow
@@ -377,7 +381,7 @@ fun OcrModelsCard(
                 catalogSizeMb = bytesToMbInt(MangaOcrModelCatalog.TOTAL_SIZE_BYTES),
                 downloading = mangaDownload.running,
                 fraction = mangaDownload.fraction,
-                error = mangaDownload.error,
+                error = mangaDownload.error?.let { stringResource(it.messageRes()) },
                 onDownload = mangaOcrDownload::start,
                 onDelete = {
                     if (mangaDownload.running) return@OcrBundleRow
@@ -460,6 +464,12 @@ private fun OcrBundleRow(
             )
         }
     }
+}
+
+/** Why a conversion failed, for the reader; the exception's own text stays in the log. */
+fun pdfOcrFailureText(error: Throwable): String {
+    val reason = FailureReason.of(error)
+    return textOf(if (reason == FailureReason.OTHER) Res.string.ocr_pdf_failed_other else reason.messageRes())
 }
 
 private fun formatEta(seconds: Int): String {

@@ -1,5 +1,7 @@
 package app.honmani.reader.sharedui.ocr
 
+import app.honmani.reader.data.dictionary.FailureReason
+import app.honmani.reader.platform.HonmaniLog
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -13,7 +15,7 @@ class ModelDownload(
     private val scope: CoroutineScope,
     private val download: suspend (onFraction: (Float) -> Unit) -> Unit,
 ) {
-    data class State(val running: Boolean = false, val fraction: Float = 0f, val error: String? = null)
+    data class State(val running: Boolean = false, val fraction: Float = 0f, val error: FailureReason? = null)
 
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state.asStateFlow()
@@ -26,13 +28,14 @@ class ModelDownload(
             if (_state.compareAndSet(before, State(running = true))) break
         }
         scope.launch {
-            var error: String? = null
+            var error: FailureReason? = null
             try {
                 download { fraction -> _state.update { it.copy(fraction = fraction.coerceIn(0f, 1f)) } }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                error = e.message ?: "Download failed"
+                HonmaniLog.w("Honmani.ocr", "Downloading the models failed", e)
+                error = FailureReason.of(e)
             } finally {
                 _state.value = State(error = error)
             }

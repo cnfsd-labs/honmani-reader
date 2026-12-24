@@ -269,7 +269,8 @@ class MangaPageOcrService(
                     )
                 } catch (e: CancellationException) {
                     throw e
-                } catch (e: Exception) {
+                } catch (e: Throwable) {
+                    // Errors too: too little memory for a page nobody asked for must not end the app.
                     HonmaniLog.w(TAG, "Prefetch OCR failed for $seriesId/$chapterKey page $nextPage", e)
                 }
             }

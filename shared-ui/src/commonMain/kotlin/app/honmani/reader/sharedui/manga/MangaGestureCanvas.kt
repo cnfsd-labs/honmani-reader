@@ -8,6 +8,10 @@
  */
 package app.honmani.reader.sharedui.manga
 
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.text.style.TextAlign
+import app.honmani.reader.sharedui.resources.manga_page_unreadable
 import app.honmani.reader.ui.theme.MotionSpinner
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.manga_loading_page
@@ -149,6 +153,8 @@ internal data class MangaRenderedPage(
     val pageIndex: Int,
     val bitmap: ImageBitmap?,
     val ocr: MangaPageOcr?,
+    /** The picture could not be read, so waiting for it is pointless. */
+    val failed: Boolean = false,
 )
 
 /**
@@ -725,7 +731,9 @@ internal fun MangaGestureCanvas(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier.fillMaxSize(),
             ) {
-                if (motionEnabled) {
+                if (rightPage.failed || leftPage?.failed == true) {
+                    UnreadablePage()
+                } else if (motionEnabled) {
                     MotionSpinner()
                 } else {
                     Text(
@@ -761,6 +769,16 @@ internal fun MangaGestureCanvas(
                         ),
                     )
                 }
+            }
+
+            // One half of a spread that cannot be read, beside one that can.
+            if (leftPage != null && (rightPage.failed || leftPage.failed)) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .align(if (leftPage.failed) Alignment.CenterStart else Alignment.CenterEnd)
+                        .fillMaxWidth(0.5f),
+                ) { UnreadablePage() }
             }
 
             // Crisp viewport-space overlay for bubble outlines and active draw-box selection.
@@ -862,4 +880,16 @@ internal fun isNewHover(
 /** Marks the word looked up; see-through on every screen, as it covers the word itself. */
 internal fun DrawScope.drawWordMark(rect: Rect, color: Color) {
     drawRect(color = color.copy(alpha = 0.3f), topLeft = rect.topLeft, size = rect.size)
+}
+
+/** Stands in for a page whose picture is damaged or gone. */
+@Composable
+internal fun UnreadablePage() {
+    Text(
+        text = stringResource(Res.string.manga_page_unreadable),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.padding(24.dp),
+    )
 }

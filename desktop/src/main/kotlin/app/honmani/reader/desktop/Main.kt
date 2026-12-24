@@ -1,5 +1,11 @@
 package app.honmani.reader.desktop
 
+import java.util.concurrent.atomic.AtomicBoolean
+import javax.swing.JOptionPane
+import javax.swing.SwingUtilities
+import app.honmani.reader.sharedui.platform.textOf
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.desktop_still_running
 import androidx.compose.foundation.draganddrop.dragAndDropTarget
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -49,6 +55,16 @@ fun main() {
     runCatching {
         UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName())
     }
+    // Before anything opens the data: two at once would write over each other.
+    val instance = SingleInstance(File(DesktopContainer.resolveDefaultDataDir(), "instance"))
+    when (instance.start()) {
+        SingleInstance.Start.FIRST -> Unit
+        SingleInstance.Start.SHOWN_ELSEWHERE -> return
+        SingleInstance.Start.BUSY -> {
+            JOptionPane.showMessageDialog(null, textOf(Res.string.desktop_still_running), "Honmani", JOptionPane.INFORMATION_MESSAGE)
+            return
+        }
+    }
     NativeWin32Loader.ensureLoaded()
 
     val container = DesktopContainer()
@@ -63,6 +79,14 @@ fun main() {
     val windowStateStore = DesktopWindowState(container.deviceStore)
     val droppedFiles = MutableSharedFlow<List<File>>(extraBufferCapacity = 8)
     val appIcon = loadWindowIcon()
+    val ending = AtomicBoolean(false)
+    instance.onStartedAgain {
+        // One that is ending doesn't answer: the second start waits and then runs itself.
+        val window = windowRef.get()
+        if (window == null || ending.get()) return@onStartedAgain false
+        SwingUtilities.invokeLater { window.bringToFront() }
+        true
+    }
 
     application {
         val windowState = remember { windowStateStore.toComposeWindowState() }
@@ -90,11 +114,13 @@ fun main() {
             onCloseRequest = {
                 if (!closing) {
                     closing = true
+                    ending.set(true)
                     windowStateStore.saveFromCompose(windowState)
                     scope.launch {
                         // The reading time and the backup; the reader page still has to answer for it.
                         withTimeoutOrNull(EXIT_TIMEOUT_MS) { container.finishBeforeExit() }
                         container.close()
+                        instance.close()
                         exitApplication()
                     }
                 }
@@ -162,6 +188,15 @@ fun main() {
             }
         }
     }
+}
+
+private fun Frame.bringToFront() {
+    extendedState = extendedState and Frame.ICONIFIED.inv()
+    toFront()
+    // Windows lets a program in the background only blink in the taskbar otherwise.
+    isAlwaysOnTop = true
+    isAlwaysOnTop = false
+    requestFocus()
 }
 
 /**

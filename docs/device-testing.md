@@ -542,12 +542,15 @@ adb shell bmgr enable false
 - A word looked up in a bubble: Words -> the word -> "Open in manga" shows that page; back without turning a page -> the chapter still
   continues where it was. Chapter file deleted and scanned -> no "Open in manga". The review card's menu has it too.
 - Last page -> end card (next chapter, back); reopen -> same page.
+- A chapter with a damaged picture -> "This page can't be shown" on that page only, in every reading mode; the pages around it work.
 
 ## Scanned PDF to EPUB
 
 - + -> a PDF -> pages and estimated minutes; Cancel adds nothing. First time: model download (about 80 MB).
 - Leave the app and lock: the notification goes on. Cancel, add the PDF again -> goes on where it stopped.
 - Result: right reading order, furigana, chapters, cover, pictures, no page numbers; lookup works. Same PDF again -> "already in your library".
+- Two PDFs one after the other -> the second waits for the first; the card's "Open" opens the one that ended last. A damaged PDF, or the model
+  download without internet -> a readable sentence.
 
 ## AI explanations (own key, may cost money)
 
@@ -559,6 +562,7 @@ adb shell bmgr enable false
 CI starts the built app on every push, opens a book, looks a word up, turns pages, closes and reopens it (`:desktop:smokeTest`; screenshots
 and log in the artifact `windows-smoke-test`). By hand on a real PC:
 
+- Start Honmani again while it is open -> the open window comes to the front, no second one.
 - First start without dictionaries; download one; add EPUB, TXT, PDF and CBZ by + and by dropping them on the window.
 - Click and Shift + hover look up; Escape steps back one lookup, then closes the panel, then the book; keys work right after opening a book.
 - Page keys, wheel, Ctrl+F; no white or black rectangle over search, settings, review or manga; resize; move to a monitor with other scaling.

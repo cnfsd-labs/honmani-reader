@@ -927,9 +927,9 @@ fun MangaViewerScreen(
                             userScrollEnabled = !activeZoomController.isZoomed && !drawBoxMode,
                             modifier = Modifier.fillMaxSize().onDoubleTapWhileMoving(pagerState, moving = { pagerState.isScrollInProgress && !drawBoxMode }) { at -> zoomMovingPage(pagerState, at) }.onSwipePastEnd(pagerState, Offset(if (isRtl) 1f else -1f, 0f)) { showEndOverlay = true },
                         ) { pageIdx ->
-                            val bitmap = rememberPageBitmap(opened, bitmapCache, pageIdx)
+                            val page = rememberPageBitmap(opened, bitmapCache, pageIdx)
                             MangaGestureCanvas(
-                                rightPage = MangaRenderedPage(pageIdx, bitmap, ocrByPage[pageIdx]),
+                                rightPage = MangaRenderedPage(pageIdx, page.bitmap, ocrByPage[pageIdx], page.failed),
                                 controller = zoomControllerOf(pageIdx),
                                 showBubbleOutlines = showBubbleOutlines,
                                 drawBoxMode = drawBoxMode,
@@ -979,21 +979,23 @@ fun MangaViewerScreen(
                             modifier = Modifier.fillMaxSize().onDoubleTapWhileMoving(pagerState, moving = { pagerState.isScrollInProgress && !drawBoxMode }) { at -> zoomMovingPage(pagerState, at) }.onSwipePastEnd(pagerState, Offset(1f, 0f)) { showEndOverlay = true },
                         ) { spreadIdx ->
                             val spread = spreads[spreadIdx]
-                            val rightBmp = rememberPageBitmap(opened, bitmapCache, spread.rightPageIndex)
-                            val leftBmp = spread.leftPageIndex?.let {
+                            val rightImage = rememberPageBitmap(opened, bitmapCache, spread.rightPageIndex)
+                            val leftImage = spread.leftPageIndex?.let {
                                 rememberPageBitmap(opened, bitmapCache, it)
                             }
                             MangaGestureCanvas(
                                 rightPage = MangaRenderedPage(
                                     pageIndex = spread.rightPageIndex,
-                                    bitmap = rightBmp,
+                                    bitmap = rightImage.bitmap,
                                     ocr = ocrByPage[spread.rightPageIndex],
+                                    failed = rightImage.failed,
                                 ),
                                 leftPage = spread.leftPageIndex?.let { lIdx ->
                                     MangaRenderedPage(
                                         pageIndex = lIdx,
-                                        bitmap = leftBmp,
+                                        bitmap = leftImage?.bitmap,
                                         ocr = ocrByPage[lIdx],
+                                        failed = leftImage?.failed == true,
                                     )
                                 },
                                 controller = zoomControllerOf(spreadIdx),
@@ -1037,9 +1039,9 @@ fun MangaViewerScreen(
                             userScrollEnabled = !activeZoomController.isZoomed && !drawBoxMode,
                             modifier = Modifier.fillMaxSize().onDoubleTapWhileMoving(pagerState, moving = { pagerState.isScrollInProgress && !drawBoxMode }) { at -> zoomMovingPage(pagerState, at) }.onSwipePastEnd(pagerState, Offset(0f, -1f)) { showEndOverlay = true },
                         ) { pageIdx ->
-                            val bitmap = rememberPageBitmap(opened, bitmapCache, pageIdx)
+                            val page = rememberPageBitmap(opened, bitmapCache, pageIdx)
                             MangaGestureCanvas(
-                                rightPage = MangaRenderedPage(pageIdx, bitmap, ocrByPage[pageIdx]),
+                                rightPage = MangaRenderedPage(pageIdx, page.bitmap, ocrByPage[pageIdx], page.failed),
                                 controller = zoomControllerOf(pageIdx),
                                 showBubbleOutlines = showBubbleOutlines,
                                 drawBoxMode = drawBoxMode,
@@ -1105,10 +1107,11 @@ fun MangaViewerScreen(
                             modifier = stripModifier,
                         ) {
                             items(count = pageCount, key = { it }) { pageIdx ->
-                                val bitmap = rememberPageBitmap(opened, bitmapCache, pageIdx)
+                                val page = rememberPageBitmap(opened, bitmapCache, pageIdx)
                                 ContinuousVerticalPageItem(
                                     pageIndex = pageIdx,
-                                    bitmap = bitmap,
+                                    bitmap = page.bitmap,
+                                    failed = page.failed,
                                     ocr = ocrByPage[pageIdx],
                                     showBubbleOutlines = showBubbleOutlines,
                                     drawBoxMode = drawBoxMode,
@@ -1630,24 +1633,25 @@ private fun Modifier.onSwipePastEnd(pagerState: PagerState, forward: Offset, act
     return nestedScroll(connection)
 }
 
+/** The picture of a page: not there while it loads, and never when the file is damaged or gone ([failed]). */
+private class PageBitmap(val bitmap: ImageBitmap?, val failed: Boolean = false)
+
 @Composable
 private fun rememberPageBitmap(
     opened: OpenedMangaChapter,
     cache: MangaBitmapCache<Int>,
     pageIndex: Int,
-): ImageBitmap? {
-    val cached = remember(opened, pageIndex) { cache[pageIndex] }
-    val loaded by produceState<ImageBitmap?>(initialValue = cached, key1 = opened, key2 = pageIndex) {
-        if (value != null) return@produceState
+): PageBitmap {
+    val cached = remember(opened, pageIndex) { PageBitmap(cache[pageIndex]) }
+    val loaded by produceState(initialValue = cached, key1 = opened, key2 = pageIndex) {
+        if (value.bitmap != null) return@produceState
         val bmp = withContext(Dispatchers.IO) {
             val bytes = runCatching { opened.source.readPageBytes(pageIndex) }.getOrNull()
                 ?: return@withContext null
             runCatching { decodeImageBitmap(bytes) }.getOrNull()
         }
-        if (bmp != null) {
-            cache.put(pageIndex, bmp)
-            value = bmp
-        }
+        if (bmp != null) cache.put(pageIndex, bmp)
+        value = PageBitmap(bmp, failed = bmp == null)
     }
     return loaded
 }

@@ -17,6 +17,7 @@ import java.io.File
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -51,7 +52,18 @@ class WorkManagerPdfOcrScheduler(
 
     init {
         scope.launch {
+            var swept = false
             workManager.getWorkInfosByTagFlow(TAG).collect { infos ->
+                if (!swept) {
+                    swept = true
+                    val toCome = infos.filter { !it.state.isFinished }.mapNotNull { it.jobId() }
+                    launch(Dispatchers.IO) {
+                        // The PDF's name starts with its job's id (see jobIdFor).
+                        sweepAbandonedConversions(PdfOcrWorker.pendingPdfDir(context), PdfOcrWorker.jobsDir(context)) { file ->
+                            toCome.any { file.name.startsWith(it) }
+                        }
+                    }
+                }
                 _state.value = mapWorkInfos(infos)
             }
         }
@@ -86,18 +98,14 @@ class WorkManagerPdfOcrScheduler(
         }
     }
 
+    private fun WorkInfo.jobId(): String? = tags.firstOrNull { it.startsWith(JOB_TAG_PREFIX) }?.removePrefix(JOB_TAG_PREFIX)
+
     private fun mapWorkInfos(infos: List<WorkInfo>): PdfOcrJobState {
         if (infos.isEmpty()) return PdfOcrJobState.Idle
-        // Prioritize active (running/enqueued) work over finished entries.
-        val active = infos.firstOrNull { it.state == WorkInfo.State.RUNNING }
-            ?: infos.firstOrNull { it.state == WorkInfo.State.ENQUEUED || it.state == WorkInfo.State.BLOCKED }
-            ?: infos.lastOrNull { it.id != dismissedWorkId }
-            ?: return PdfOcrJobState.Idle
+        val active = shownJob(infos, lastWorkId, dismissedWorkId) ?: return PdfOcrJobState.Idle
         lastWorkId = active.id
 
-        val tagJobId = active.tags
-            .firstOrNull { it.startsWith(JOB_TAG_PREFIX) }
-            ?.removePrefix(JOB_TAG_PREFIX)
+        val tagJobId = active.jobId()
         val progress = active.progress
         val output = active.outputData
         val jobId = progress.getString(PdfOcrWorker.KEY_JOB_ID)
@@ -176,6 +184,21 @@ class WorkManagerPdfOcrScheduler(
     companion object {
         const val TAG = "pdf-ocr"
         private const val JOB_TAG_PREFIX = "pdf-ocr-job:"
+
+        /**
+         * The conversion to show: one at work, else one waiting, else the one that ended last, which is the one shown
+         * before ([lastShown]) or, after a restart, the one with the latest time. WorkManager keeps finished ones for
+         * days and in no useful order.
+         */
+        internal fun shownJob(infos: List<WorkInfo>, lastShown: UUID?, dismissed: UUID?): WorkInfo? {
+            // A running one without progress waits for the one before it.
+            infos.firstOrNull { it.state == WorkInfo.State.RUNNING && it.progress.getString(PdfOcrWorker.KEY_PHASE) != null }?.let { return it }
+            infos.firstOrNull { it.state == WorkInfo.State.RUNNING }?.let { return it }
+            infos.firstOrNull { !it.state.isFinished }?.let { return it }
+            val ended = infos.filter { it.id != dismissed }
+            return ended.firstOrNull { it.id == lastShown }
+                ?: ended.maxByOrNull { it.outputData.getLong(PdfOcrWorker.KEY_ENDED_AT, 0L) }
+        }
 
         fun jobIdFor(sourceHash: String): String =
             sourceHash.replace(Regex("[^A-Za-z0-9_-]"), "").take(24).ifEmpty { "pdf" }

@@ -2,6 +2,7 @@ package app.honmani.reader.data.ocr
 
 import java.io.ByteArrayOutputStream
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -58,6 +59,14 @@ class PdfOutlineParserTest {
         writeAscii("trailer\n<< /Size $totalObjs /Root 1 0 R /Info 10 0 R >>\n")
         writeAscii("startxref\n$xrefOffset\n%%EOF\n")
         return out.toByteArray()
+    }
+
+    @Test
+    fun whatAProgramFillsInIsNoName() {
+        assertNull(realName("https://imagemagick.org"))
+        assertNull(realName("Untitled"))
+        assertNull(realName("  "))
+        assertEquals("夏目漱石", realName(" 夏目漱石 "))
     }
 
     @Test

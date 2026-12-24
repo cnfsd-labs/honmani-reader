@@ -74,6 +74,10 @@ object MangaChapterKeys {
         return null
     }
 
+    /** The volume's number in [title] ("Vol. 02", "第2巻"), without leading zeros; null if none is named. */
+    fun volumeOf(title: String): String? = VOLUME_ONLY_PATTERN.find(title)?.value
+        ?.filter { it.isDigit() || it == '.' }?.trim('.')?.toFloatOrNull()?.let(::formatNumber)
+
     /** Formats a chapter float cleanly (`14.0f` -> `"14"`, `14.5f` -> `"14.5"`). */
     fun formatNumber(number: Float): String {
         val bd = BigDecimal(number.toString()).stripTrailingZeros()
@@ -493,7 +497,7 @@ object MihonLibraryScanner {
 
         if (chapters.isEmpty()) return null
 
-        val sortedChapters = chapters.sortedWith(
+        val sortedChapters = apartByVolume(chapters, children.associate { it.id to it.name }).sortedWith(
             compareBy<ScannedMangaChapter> { it.chapterNumber ?: Float.MAX_VALUE }
                 .thenBy(NaturalOrderComparator) { it.title },
         )
@@ -517,6 +521,28 @@ object MihonLibraryScanner {
             coverHandle = coverEntry?.let { tree.handleOf(it.id) },
             chapters = sortedChapters,
         )
+    }
+
+    /**
+     * Numbers that start again in each volume ("Vol.1 Ch.1", "Vol.2 Ch.1") would give two chapters one key, and
+     * only one would be on the shelf: the later volume's goes by its name instead, after the numbered ones. The same
+     * chapter from two translators stays one.
+     */
+    private fun apartByVolume(chapters: List<ScannedMangaChapter>, names: Map<String, String>): List<ScannedMangaChapter> {
+        val volumes = HashMap<String, String?>()
+        return chapters.sortedWith(compareBy(NaturalOrderComparator) { names[it.entryId] ?: it.title }).map { chapter ->
+            val name = names[chapter.entryId] ?: chapter.title
+            val volume = chapter.volume?.trim()?.ifEmpty { null } ?: MangaChapterKeys.volumeOf(name)
+            val key = chapter.canonicalChapterKey
+            if (key !in volumes) {
+                volumes[key] = volume
+                chapter
+            } else if (volume != null && volumes[key].let { it != null && it != volume }) {
+                chapter.copy(canonicalChapterKey = MangaChapterKeys.canonicalKey(name, null), chapterNumber = null)
+            } else {
+                chapter
+            }
+        }
     }
 
     private fun collectTachibkInEntries(

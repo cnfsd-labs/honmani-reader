@@ -128,7 +128,8 @@ class MangaOcrWorker(
         } catch (e: CancellationException) {
             Log.i(TAG, "Manga OCR cancelled for $seriesId/$chapterKey")
             throw e
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
+            // Too little memory is an Error.
             Log.w(TAG, "Manga OCR failed for $seriesId/$chapterKey", e)
             if (!container.mangaOcrModelStore.checkInstalled()) {
                 return failure(seriesId, chapterKey, chapterTitle, applicationContext.getString(R.string.ocr_models_missing))

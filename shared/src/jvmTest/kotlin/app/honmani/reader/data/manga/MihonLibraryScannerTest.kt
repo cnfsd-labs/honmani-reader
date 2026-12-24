@@ -36,6 +36,27 @@ class MihonLibraryScannerTest {
     }
 
     @Test
+    fun chapterNumbersThatStartAgainInEachVolumeAreAllKept() = runTest {
+        val root = tempFolder.newFolder("Restarting")
+        for (name in listOf("Vol.1 Ch.1", "Vol.1 Ch.2", "Vol.2 Ch.1", "Vol.2 Ch.2")) {
+            writeCbz(File(root, "Series/$name.cbz"), mapOf("1.png" to tinyPngBytes()))
+        }
+        val chapters = MihonLibraryScanner.scan(FileDocumentTree(root), "wf").series.single().chapters
+        assertEquals(listOf("Vol.1 Ch.1", "Vol.1 Ch.2", "Vol.2 Ch.1", "Vol.2 Ch.2"), chapters.map { it.title })
+        assertEquals(listOf("ch:1", "ch:2", "name:vol.2 ch.1", "name:vol.2 ch.2"), chapters.map { it.canonicalChapterKey })
+    }
+
+    @Test
+    fun oneChapterFromTwoTranslatorsKeepsOneKey() = runTest {
+        val root = tempFolder.newFolder("Twice")
+        for (name in listOf("Team A_Chapter 1", "Team B_Chapter 1")) {
+            writeCbz(File(root, "Series/$name.cbz"), mapOf("1.png" to tinyPngBytes()))
+        }
+        val chapters = MihonLibraryScanner.scan(FileDocumentTree(root), "wf").series.single().chapters
+        assertEquals(setOf("ch:1"), chapters.map { it.canonicalChapterKey }.toSet())
+    }
+
+    @Test
     fun scansMihonSourceSeriesChapterLayoutWithCbzLooseFoldersCoverMokuroAndTachibk() = runTest {
         val mihonRoot = tempFolder.newFolder("Mihon")
         val downloads = File(mihonRoot, "downloads").apply { mkdirs() }
