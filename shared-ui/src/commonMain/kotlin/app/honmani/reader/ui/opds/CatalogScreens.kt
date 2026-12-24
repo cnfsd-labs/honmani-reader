@@ -1,5 +1,7 @@
 package app.honmani.reader.ui.opds
 
+import app.honmani.reader.ui.theme.MotionLinearProgress
+import app.honmani.reader.ui.theme.MotionSpinner
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -34,7 +36,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -215,7 +216,7 @@ fun CatalogBrowser(
                 .fillMaxSize()
                 .padding(padding),
         ) {
-            if (state.loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            if (state.loading) MotionLinearProgress(modifier = Modifier.fillMaxWidth())
             val error = state.error
             when {
                 error != null -> CatalogError(error, onRetry, onChangeLogin)
@@ -228,7 +229,7 @@ fun CatalogBrowser(
                             .fillMaxSize()
                             .padding(32.dp),
                     ) {
-                        CircularProgressIndicator()
+                        MotionSpinner()
                         Text(
                             text = stringResource(Res.string.catalog_loading),
                             style = MaterialTheme.typography.bodyMedium,
@@ -330,13 +331,13 @@ fun CatalogBrowser(
                                     .padding(16.dp),
                             ) {
                                 if (page.loadingMore) {
-                                    CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                                    MotionSpinner(modifier = Modifier.size(24.dp))
                                 } else if (page.loadMoreFailed) {
                                     TextButton(onClick = onLoadMore) { Text(stringResource(Res.string.action_retry)) }
                                 } else if (page.foundNone) {
                                     TextButton(onClick = onLoadMore) { Text(stringResource(Res.string.catalog_japanese_keep_looking)) }
                                 } else {
-                                    CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                                    MotionSpinner(modifier = Modifier.size(24.dp))
                                 }
                             }
                         }
@@ -493,7 +494,7 @@ private fun BookRow(
                     Box(contentAlignment = Alignment.Center) {
                         val progress = download.progress
                         if (progress == null) {
-                            CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 2.dp)
+                            MotionSpinner(modifier = Modifier.size(28.dp), strokeWidth = 2.dp)
                         } else {
                             CircularProgressIndicator(progress = { progress }, modifier = Modifier.size(28.dp), strokeWidth = 2.dp)
                         }
@@ -703,7 +704,7 @@ fun CatalogDialog(
         confirmButton = {
             if (editor.checking) {
                 Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                    MotionSpinner(modifier = Modifier.size(24.dp))
                 }
             } else {
                 TextButton(onClick = save, enabled = address.isNotBlank()) {

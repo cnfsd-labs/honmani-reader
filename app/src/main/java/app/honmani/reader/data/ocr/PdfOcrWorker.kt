@@ -177,7 +177,6 @@ class PdfOcrWorker(
             return when (imported) {
                 is BookImporter.Result.Added -> {
                     val book = container.bookImporter.restoreFor(imported.book)
-                    val finalFile = container.bookImporter.bookFile(book)
                     cleanupCompleted(workDir, pdfFile)
                     postFinishedNotification(
                         jobId = jobId,
@@ -188,12 +187,11 @@ class PdfOcrWorker(
                         workDataOf(
                             KEY_JOB_ID to jobId,
                             KEY_TITLE to book.title,
-                            KEY_OUTPUT_EPUB to finalFile.absolutePath,
+                            KEY_BOOK_ID to book.id,
                         ),
                     )
                 }
                 is BookImporter.Result.AlreadyInLibrary -> {
-                    val finalFile = container.bookImporter.bookFile(imported.book)
                     cleanupCompleted(workDir, pdfFile)
                     postFinishedNotification(
                         jobId = jobId,
@@ -204,7 +202,7 @@ class PdfOcrWorker(
                         workDataOf(
                             KEY_JOB_ID to jobId,
                             KEY_TITLE to imported.book.title,
-                            KEY_OUTPUT_EPUB to finalFile.absolutePath,
+                            KEY_BOOK_ID to imported.book.id,
                         ),
                     )
                 }
@@ -350,7 +348,7 @@ class PdfOcrWorker(
         const val KEY_COMPLETED_PAGES = "completed_pages"
         const val KEY_TOTAL_PAGES = "total_pages"
         const val KEY_ETA_SECONDS = "eta_seconds"
-        const val KEY_OUTPUT_EPUB = "output_epub"
+        const val KEY_BOOK_ID = "book_id"
         const val KEY_ERROR = "error"
 
         const val PHASE_DOWNLOADING = "downloading"

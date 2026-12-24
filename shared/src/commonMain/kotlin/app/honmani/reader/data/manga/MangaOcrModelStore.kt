@@ -59,16 +59,6 @@ class MangaOcrModelStore(
         return installed
     }
 
-    /** Full integrity check including SHA-256 verification of every installed model file. */
-    fun verifyIntegrity(): Boolean {
-        val valid = specs.all { spec ->
-            val file = modelFile(spec)
-            file.isFile && file.length() == spec.sizeBytes && sha256Of(file).equals(spec.sha256, ignoreCase = true)
-        }
-        _isInstalled.value = valid
-        return valid
-    }
-
     /** Total bytes currently occupied on disk by installed model files. */
     fun installedBytes(): Long = specs.sumOf { spec ->
         val file = modelFile(spec)

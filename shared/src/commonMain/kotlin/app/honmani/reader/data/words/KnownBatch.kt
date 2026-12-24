@@ -11,7 +11,6 @@ import androidx.room.Query
 import androidx.room.Transaction
 import app.honmani.reader.data.merge.SyncKeys
 import app.honmani.reader.data.merge.TombstoneWriter
-import app.honmani.reader.data.merge.UpdateClock
 import app.honmani.reader.platform.inWriteTransaction
 import app.honmani.reader.data.HonmaniDatabase
 import kotlinx.coroutines.flow.Flow

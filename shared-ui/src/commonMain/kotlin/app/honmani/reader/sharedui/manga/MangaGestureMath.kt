@@ -178,18 +178,6 @@ object MangaGestureMath {
         )
     }
 
-    /** Projects a normalized [MangaBox] into viewport coordinates. */
-    fun boxToViewportRect(
-        box: MangaBox,
-        scale: Float,
-        panOffset: Offset,
-        containerSize: Size,
-        imageSize: Size,
-    ): Rect {
-        val base = fitImageRect(containerSize, imageSize)
-        return boxToViewportRectInRect(box, base, scale, panOffset, containerSize)
-    }
-
     /** Projects a normalized [MangaBox] relative to [baseRect] into viewport coordinates. */
     fun boxToViewportRectInRect(
         box: MangaBox,

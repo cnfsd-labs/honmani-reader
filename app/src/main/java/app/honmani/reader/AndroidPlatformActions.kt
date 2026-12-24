@@ -8,6 +8,9 @@
  */
 package app.honmani.reader
 
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
@@ -281,6 +284,16 @@ class AndroidPlatformActions(
             } else {
                 activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             }
+        }
+    }
+
+    override fun showSystemBars(show: Boolean) = runOnMain {
+        val controller = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+        if (show) {
+            controller.show(WindowInsetsCompat.Type.systemBars())
+        } else {
+            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsetsCompat.Type.systemBars())
         }
     }
 

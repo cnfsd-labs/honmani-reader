@@ -74,6 +74,9 @@ interface PlatformActions {
 
     fun keepScreenOn(on: Boolean)
 
+    /** The clock and the navigation bar around the app; while hidden, a swipe from the edge shows them for a moment. */
+    fun showSystemBars(show: Boolean) = Unit
+
     /** The problem with the reader's own Anki note type that a dialog is telling about; null: none. */
     val ankiProblem: MutableState<AnkiProblemNotice?>
 

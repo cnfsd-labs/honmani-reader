@@ -146,11 +146,10 @@ class WorkManagerPdfOcrScheduler(
             }
             WorkInfo.State.SUCCEEDED -> {
                 if (active.id == dismissedWorkId) return PdfOcrJobState.Idle
-                val epubPath = output.getString(PdfOcrWorker.KEY_OUTPUT_EPUB).orEmpty()
                 PdfOcrJobState.Completed(
                     jobId = jobId,
                     title = title,
-                    epubFile = File(epubPath),
+                    bookId = output.getLong(PdfOcrWorker.KEY_BOOK_ID, 0L).takeIf { it > 0L },
                 )
             }
             WorkInfo.State.CANCELLED -> {

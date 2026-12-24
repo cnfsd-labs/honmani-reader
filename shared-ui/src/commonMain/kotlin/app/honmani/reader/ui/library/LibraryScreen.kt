@@ -919,6 +919,10 @@ private fun LibraryContent(
                     state = pdfOcrState,
                     onCancel = onCancelPdfOcr,
                     onDismiss = onDismissPdfOcr,
+                    onOpen = { id ->
+                        onDismissPdfOcr()
+                        onOpen(id)
+                    },
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 )
             }

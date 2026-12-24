@@ -8,6 +8,10 @@
  */
 package app.honmani.reader.sharedui.manga
 
+import app.honmani.reader.ui.theme.MotionSpinner
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.manga_loading_page
+import org.jetbrains.compose.resources.stringResource
 import app.honmani.reader.ui.theme.rememberHaptics
 import app.honmani.reader.ui.theme.Haptic
 import androidx.compose.ui.input.pointer.PointerInputChange
@@ -27,7 +31,6 @@ import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -723,10 +726,10 @@ internal fun MangaGestureCanvas(
                 modifier = Modifier.fillMaxSize(),
             ) {
                 if (motionEnabled) {
-                    CircularProgressIndicator()
+                    MotionSpinner()
                 } else {
                     Text(
-                        text = "Loading page…",
+                        text = stringResource(Res.string.manga_loading_page),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

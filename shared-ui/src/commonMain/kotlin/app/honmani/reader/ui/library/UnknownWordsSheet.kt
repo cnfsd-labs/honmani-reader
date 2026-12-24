@@ -1,5 +1,6 @@
 package app.honmani.reader.ui.library
 
+import app.honmani.reader.ui.theme.MotionSpinner
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,7 +13,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -110,7 +110,7 @@ fun UnknownWordsSheet(contentHash: String, viewModel: StatisticsViewModel, onDis
             }
             val found = unknown
             when {
-                found == null -> CircularProgressIndicator(
+                found == null -> MotionSpinner(
                     modifier = Modifier
                         .align(Alignment.CenterHorizontally)
                         .padding(32.dp),

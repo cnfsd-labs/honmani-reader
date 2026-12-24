@@ -29,7 +29,8 @@ sealed interface PdfOcrJobState {
     data class Completed(
         val jobId: String,
         val title: String,
-        val epubFile: File,
+        /** The book it became; null for a conversion finished by an older version. */
+        val bookId: Long?,
     ) : PdfOcrJobState
 
     data class Failed(

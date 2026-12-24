@@ -1,5 +1,6 @@
 package app.honmani.reader.ui.anki
 
+import app.honmani.reader.ui.theme.MotionSpinner
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -207,7 +207,7 @@ fun KnownFromAnkiDialogs(state: KnownFromAnki) {
         KnownFromAnki.Step.ListingDecks -> AlertDialog(
             onDismissRequest = state::cancel,
             title = { Text(stringResource(Res.string.anki_known_pick_deck)) },
-            text = { CircularProgressIndicator() },
+            text = { MotionSpinner() },
             confirmButton = {},
             dismissButton = { TextButton(onClick = state::cancel) { Text(stringResource(Res.string.action_cancel)) } },
         )
@@ -239,7 +239,7 @@ fun KnownFromAnkiDialogs(state: KnownFromAnki) {
         is KnownFromAnki.Step.Reading -> AlertDialog(
             onDismissRequest = state::cancel,
             title = { Text(step.deck) },
-            text = { CircularProgressIndicator() },
+            text = { MotionSpinner() },
             confirmButton = {},
             dismissButton = { TextButton(onClick = state::cancel) { Text(stringResource(Res.string.action_cancel)) } },
         )

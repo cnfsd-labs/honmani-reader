@@ -1,5 +1,6 @@
 package app.honmani.reader.ui
 
+import app.honmani.reader.ui.theme.MotionSpinner
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,7 +9,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -145,7 +145,7 @@ fun VoiceSampleButton(sample: VoiceSamplePlayer, enabled: Boolean, onClick: () -
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(Res.string.action_listen))
             }
-            if (sample.playing) CircularProgressIndicator(modifier = Modifier.size(24.dp))
+            if (sample.playing) MotionSpinner(modifier = Modifier.size(24.dp))
         }
         sample.error?.let {
             Text(

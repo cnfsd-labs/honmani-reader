@@ -28,12 +28,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -95,7 +93,6 @@ import app.honmani.reader.sharedui.resources.accent_system
 import app.honmani.reader.sharedui.resources.accent_teal
 import app.honmani.reader.sharedui.resources.action_clear
 import app.honmani.reader.sharedui.resources.action_close
-import app.honmani.reader.sharedui.resources.action_remove
 import app.honmani.reader.sharedui.resources.catalog_auto_import_details
 import app.honmani.reader.sharedui.resources.dictionaries_title
 import app.honmani.reader.sharedui.resources.ic_add_card

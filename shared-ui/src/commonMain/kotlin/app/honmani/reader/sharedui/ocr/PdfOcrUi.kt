@@ -1,5 +1,6 @@
 package app.honmani.reader.sharedui.ocr
 
+import app.honmani.reader.sharedui.resources.ocr_pdf_open
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -169,6 +170,7 @@ fun PdfOcrProgressCard(
     state: PdfOcrJobState,
     onCancel: (String) -> Unit,
     onDismiss: () -> Unit,
+    onOpen: (bookId: Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (state is PdfOcrJobState.Idle) return
@@ -180,8 +182,9 @@ fun PdfOcrProgressCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                // The buttons bring their own room.
+                .padding(start = 16.dp, top = 12.dp, end = 8.dp, bottom = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             when (state) {
                 is PdfOcrJobState.Queued -> {
@@ -273,6 +276,9 @@ fun PdfOcrProgressCard(
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         TextButton(onClick = onDismiss) {
                             Text(stringResource(Res.string.ocr_pdf_dismiss))
+                        }
+                        state.bookId?.let { bookId ->
+                            TextButton(onClick = { onOpen(bookId) }) { Text(stringResource(Res.string.ocr_pdf_open)) }
                         }
                     }
                 }

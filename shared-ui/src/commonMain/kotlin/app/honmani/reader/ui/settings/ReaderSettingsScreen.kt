@@ -501,7 +501,7 @@ private fun FontList(selected: String, fonts: ReaderFonts, onSelect: (String) ->
                         is FontState.Downloading -> {
                             val progress = state.progress
                             if (progress == null) {
-                                CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                                MotionSpinner(modifier = Modifier.size(24.dp))
                             } else {
                                 CircularProgressIndicator(
                                     progress = { progress },

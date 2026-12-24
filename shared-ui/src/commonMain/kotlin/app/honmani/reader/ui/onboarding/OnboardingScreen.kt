@@ -1,5 +1,6 @@
 package app.honmani.reader.ui.onboarding
 
+import app.honmani.reader.ui.theme.MotionLinearProgress
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -46,7 +47,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -559,7 +559,7 @@ private fun PackStatus(pack: StarterPackState, onRetry: () -> Unit) {
             if (fraction != null) {
                 ProgressBar(progress = { fraction }, modifier = Modifier.fillMaxWidth())
             } else if (LocalMotionEnabled.current) {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                MotionLinearProgress(modifier = Modifier.fillMaxWidth())
             } else {
                 // No moving bar without animations: the finished dictionaries so far.
                 ProgressBar(progress = { pack.installed.toFloat() / pack.total }, modifier = Modifier.fillMaxWidth())

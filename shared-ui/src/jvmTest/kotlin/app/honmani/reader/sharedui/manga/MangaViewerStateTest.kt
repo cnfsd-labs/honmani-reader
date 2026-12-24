@@ -8,6 +8,9 @@
  */
 package app.honmani.reader.sharedui.manga
 
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.manga_continue
+import app.honmani.reader.sharedui.resources.manga_start_reading
 import app.honmani.reader.data.manga.MangaBox
 import app.honmani.reader.data.manga.MangaBubble
 import app.honmani.reader.data.manga.MangaChapter
@@ -140,9 +143,9 @@ class MangaViewerStateTest {
     fun aSeriesNotBegunYetIsStartedNotContinued() {
         val unread = chapter("c2", 2f, true, MangaReadStatus.UNREAD)
         fun label(read: Int, next: MangaChapter) = MangaViewerState.continueLabel(MangaSeriesSummary("series-1", read, 2, 2), next)
-        assertEquals("Start reading", label(0, unread))
-        assertEquals("Continue", label(1, unread))
-        assertEquals("Continue", label(0, unread.copy(status = MangaReadStatus.IN_PROGRESS)))
+        assertEquals(Res.string.manga_start_reading, label(0, unread))
+        assertEquals(Res.string.manga_continue, label(1, unread))
+        assertEquals(Res.string.manga_continue, label(0, unread.copy(status = MangaReadStatus.IN_PROGRESS)))
     }
 
     private fun chapter(

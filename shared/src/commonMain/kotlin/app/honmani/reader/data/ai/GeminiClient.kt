@@ -29,6 +29,9 @@ sealed class AiResult {
     data class Failure(val error: AiError) : AiResult()
 }
 
+/** [error] for callers that take a failed [kotlin.Result]. */
+class AiVisionException(val error: AiError) : IOException("AI Vision: $error")
+
 /** Structured failure reasons returned by [GeminiClient]. */
 sealed class AiError {
     data object Disabled : AiError()

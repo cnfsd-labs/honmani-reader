@@ -8,6 +8,22 @@
  */
 package app.honmani.reader.sharedui.manga
 
+import app.honmani.reader.ui.theme.MotionSpinner
+import app.honmani.reader.platform.HonmaniLog
+import app.honmani.reader.data.ai.AiVisionException
+import app.honmani.reader.sharedui.ai.aiErrorText
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.action_close
+import app.honmani.reader.sharedui.resources.manga_reread
+import app.honmani.reader.sharedui.resources.manga_reread_empty
+import app.honmani.reader.sharedui.resources.manga_reread_failed
+import app.honmani.reader.sharedui.resources.manga_reread_running
+import app.honmani.reader.sharedui.resources.manga_reread_wider
+import app.honmani.reader.sharedui.resources.manga_reread_with
+import app.honmani.reader.sharedui.resources.manga_source_ai
+import app.honmani.reader.sharedui.resources.manga_source_ndlocr
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -27,7 +43,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -114,12 +129,17 @@ internal fun MangaBubbleSheet(
                         targetEngine,
                     )
                 } else {
-                    errorMessage = "No text detected with ${MangaViewerState.ocrSourceLabel(targetEngine)}."
+                    errorMessage = getString(Res.string.manga_reread_empty, getString(MangaViewerState.ocrSourceLabel(targetEngine)))
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                errorMessage = e.message ?: "Re-read failed"
+                HonmaniLog.w("Honmani.manga.viewer", "Reading a bubble again failed", e)
+                errorMessage = if (e is AiVisionException) {
+                    aiErrorText(e.error)
+                } else {
+                    getString(Res.string.manga_reread_failed)
+                }
             } finally {
                 rereading = false
             }
@@ -141,7 +161,7 @@ internal fun MangaBubbleSheet(
                     color = MaterialTheme.colorScheme.secondaryContainer,
                 ) {
                     Text(
-                        text = MangaViewerState.ocrSourceLabel(engine),
+                        text = stringResource(MangaViewerState.ocrSourceLabel(engine)),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSecondaryContainer,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
@@ -150,13 +170,13 @@ internal fun MangaBubbleSheet(
 
                 if (rereading) {
                     if (motionEnabled) {
-                        CircularProgressIndicator(
+                        MotionSpinner(
                             modifier = Modifier.size(16.dp),
                             strokeWidth = 2.dp,
                         )
                     }
                     Text(
-                        text = "Re-reading…",
+                        text = stringResource(Res.string.manga_reread_running),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary,
                         maxLines = 1,
@@ -177,25 +197,25 @@ internal fun MangaBubbleSheet(
                             modifier = Modifier.size(16.dp),
                         )
                         Spacer(Modifier.width(4.dp))
-                        Text("Re-read bubble")
+                        Text(stringResource(Res.string.manga_reread))
                     }
                     DropdownMenu(
                         expanded = menuExpanded,
                         onDismissRequest = { menuExpanded = false },
                     ) {
                         DropdownMenuItem(
-                            text = { Text("Re-read (wider crop)") },
+                            text = { Text(stringResource(Res.string.manga_reread_wider)) },
                             onClick = { triggerReread(MangaOcrSource.LOCAL_MANGA_OCR) },
                         )
                         if (ndlInstalled) {
                             DropdownMenuItem(
-                                text = { Text("Retry with NDLOCR-Lite") },
+                                text = { Text(stringResource(Res.string.manga_reread_with, stringResource(Res.string.manga_source_ndlocr))) },
                                 onClick = { triggerReread(MangaOcrSource.LOCAL_NDL_OCR) },
                             )
                         }
                         if (aiConfigured) {
                             DropdownMenuItem(
-                                text = { Text("Re-read with AI Vision") },
+                                text = { Text(stringResource(Res.string.manga_reread_with, stringResource(Res.string.manga_source_ai))) },
                                 onClick = { triggerReread(MangaOcrSource.AI_VISION) },
                             )
                         }
@@ -205,7 +225,7 @@ internal fun MangaBubbleSheet(
                 IconButton(onClick = onClose) {
                     Icon(
                         imageVector = Icons.Filled.Close,
-                        contentDescription = "Close lookup",
+                        contentDescription = stringResource(Res.string.action_close),
                     )
                 }
             }

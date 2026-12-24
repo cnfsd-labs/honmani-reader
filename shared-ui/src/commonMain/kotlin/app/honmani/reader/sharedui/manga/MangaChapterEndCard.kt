@@ -8,6 +8,16 @@
  */
 package app.honmani.reader.sharedui.manga
 
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.manga_back_to_series
+import app.honmani.reader.sharedui.resources.manga_chapter_finished
+import app.honmani.reader.sharedui.resources.manga_next_chapter
+import app.honmani.reader.sharedui.resources.manga_no_more_chapters
+import app.honmani.reader.sharedui.resources.manga_no_more_chapters_details
+import app.honmani.reader.sharedui.resources.manga_open_mihon
+import app.honmani.reader.sharedui.resources.manga_stay
+import app.honmani.reader.sharedui.resources.manga_up_next
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -60,12 +70,12 @@ internal fun ChapterEndCard(
             when (endState) {
                 is ChapterEndState.NextChapterAvailable -> {
                     Text(
-                        text = "Finished chapter",
+                        text = stringResource(Res.string.manga_chapter_finished),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        text = "Up next: ${endState.chapter.title}",
+                        text = stringResource(Res.string.manga_up_next, endState.chapter.title),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2,
@@ -76,17 +86,17 @@ internal fun ChapterEndCard(
                         onClick = { onNextChapter(endState.chapter) },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text("Next chapter")
+                        Text(stringResource(Res.string.manga_next_chapter))
                     }
                 }
                 ChapterEndState.NoMoreDownloadedChapters -> {
                     Text(
-                        text = "No more downloaded chapters",
+                        text = stringResource(Res.string.manga_no_more_chapters),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        text = "Download more chapters to keep reading. Your progress here is saved.",
+                        text = stringResource(Res.string.manga_no_more_chapters_details),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -96,7 +106,7 @@ internal fun ChapterEndCard(
                             onClick = onOpenMihon,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Text("Open Mihon")
+                            Text(stringResource(Res.string.manga_open_mihon))
                         }
                     }
                 }
@@ -109,14 +119,14 @@ internal fun ChapterEndCard(
                     onClick = onBackToSeries,
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text("Back to series")
+                    Text(stringResource(Res.string.manga_back_to_series))
                 }
                 if (onStay != null) {
                     TextButton(
                         onClick = onStay,
                         modifier = Modifier.weight(1f),
                     ) {
-                        Text("Stay on page")
+                        Text(stringResource(Res.string.manga_stay))
                     }
                 }
             }

@@ -8,6 +8,10 @@
  */
 package app.honmani.reader.sharedui.manga
 
+import app.honmani.reader.ui.theme.MotionSpinner
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.manga_page
+import org.jetbrains.compose.resources.stringResource
 import app.honmani.reader.ui.theme.Haptic
 import app.honmani.reader.ui.theme.rememberHaptics
 import androidx.compose.foundation.Canvas
@@ -22,7 +26,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -257,10 +260,10 @@ internal fun ContinuousVerticalPageItem(
                 modifier = Modifier.fillMaxSize(),
             ) {
                 if (motionEnabled) {
-                    CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                    MotionSpinner(modifier = Modifier.size(24.dp))
                 } else {
                     Text(
-                        text = "Page ${pageIndex + 1}",
+                        text = stringResource(Res.string.manga_page, pageIndex + 1),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

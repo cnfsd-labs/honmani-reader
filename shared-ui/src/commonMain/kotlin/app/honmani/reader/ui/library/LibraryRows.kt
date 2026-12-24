@@ -1,5 +1,6 @@
 package app.honmani.reader.ui.library
 
+import app.honmani.reader.ui.theme.MotionLinearProgress
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -17,7 +18,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -66,7 +66,7 @@ internal fun BatchRow(batch: BatchProgress, onCancel: () -> Unit) {
         if (total != null && total > 0) {
             ProgressBar(progress = { batch.done.toFloat() / total }, modifier = Modifier.fillMaxWidth())
         } else {
-            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            MotionLinearProgress(modifier = Modifier.fillMaxWidth())
         }
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -90,7 +90,7 @@ internal fun AddingRow(text: String, progress: Float? = null, detail: String? = 
         if (progress != null) {
             ProgressBar(progress = { progress }, modifier = Modifier.fillMaxWidth())
         } else {
-            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            MotionLinearProgress(modifier = Modifier.fillMaxWidth())
         }
         Row(
             verticalAlignment = Alignment.CenterVertically,

@@ -8,6 +8,29 @@
  */
 package app.honmani.reader.sharedui.manga
 
+import app.honmani.reader.sharedui.resources.action_back
+import app.honmani.reader.sharedui.resources.action_cancel
+import app.honmani.reader.sharedui.resources.action_close_hidden
+import app.honmani.reader.sharedui.resources.action_collapse
+import app.honmani.reader.sharedui.resources.action_dismiss
+import app.honmani.reader.sharedui.resources.action_expand
+import app.honmani.reader.sharedui.resources.manga_downloaded_chapters
+import app.honmani.reader.sharedui.resources.manga_mark_read
+import app.honmani.reader.sharedui.resources.manga_mark_unread
+import app.honmani.reader.sharedui.resources.manga_no_chapters_here
+import app.honmani.reader.sharedui.resources.manga_ocr_failed
+import app.honmani.reader.sharedui.resources.manga_ocr_page_progress
+import app.honmani.reader.sharedui.resources.manga_ocr_pages
+import app.honmani.reader.sharedui.resources.manga_ocr_some
+import app.honmani.reader.sharedui.resources.manga_open_mihon
+import app.honmani.reader.sharedui.resources.manga_open_mihon_failed
+import app.honmani.reader.sharedui.resources.manga_page
+import app.honmani.reader.sharedui.resources.manga_page_of
+import app.honmani.reader.sharedui.resources.manga_read_and_downloaded
+import app.honmani.reader.sharedui.resources.manga_series_missing
+import app.honmani.reader.sharedui.resources.manga_source_mokuro
+import app.honmani.reader.sharedui.resources.manga_status_read
+import app.honmani.reader.sharedui.resources.manga_status_unread
 import androidx.compose.foundation.lazy.rememberLazyListState
 import app.honmani.reader.ui.theme.rememberHaptics
 import app.honmani.reader.ui.theme.Haptic
@@ -47,7 +70,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -83,18 +105,14 @@ import app.honmani.reader.data.manga.MangaReadStatus
 import app.honmani.reader.data.manga.MangaReadingMode
 import app.honmani.reader.data.manga.MangaSeries
 import app.honmani.reader.data.manga.MangaSeriesSummary
-import app.honmani.reader.platform.HonmaniLog
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.platform.LocalPlatformActions
 import app.honmani.reader.ui.theme.LocalEInk
 import app.honmani.reader.sharedui.platform.PlatformBackHandler
 import java.io.File
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
-private const val SERIES_TAG = "Honmani.manga.series"
 
 /**
  * Series and chapter browser showing downloaded chapters upfront with status/OCR actions and a
@@ -151,6 +169,7 @@ fun MangaSeriesScreen(
         }
     }
 
+    val mihonFailed = stringResource(Res.string.manga_open_mihon_failed)
     val openFailed = stringResource(Res.string.manga_ocr_open_failed)
     val haptics = rememberHaptics()
     var showModels by rememberSaveable { mutableStateOf(false) }
@@ -181,13 +200,13 @@ fun MangaSeriesScreen(
                     IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
+                            contentDescription = stringResource(Res.string.action_back),
                         )
                     }
                 },
                 title = {
                     Text(
-                        text = series?.title ?: "Series",
+                        text = series?.title.orEmpty(),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -196,7 +215,7 @@ fun MangaSeriesScreen(
                     if (series != null) {
                         Box {
                             TextButton(onClick = { showModeMenu = true }) {
-                                Text(MangaViewerState.readingModeShortLabel(series.readingMode))
+                                Text(stringResource(MangaViewerState.readingModeShortLabel(series.readingMode)))
                             }
                             DropdownMenu(
                                 expanded = showModeMenu,
@@ -204,7 +223,7 @@ fun MangaSeriesScreen(
                             ) {
                                 for (mode in MangaReadingMode.entries) {
                                     DropdownMenuItem(
-                                        text = { Text(MangaViewerState.readingModeLabel(mode)) },
+                                        text = { Text(stringResource(MangaViewerState.readingModeLabel(mode))) },
                                         trailingIcon = if (series.readingMode == mode) {
                                             {
                                                 Icon(
@@ -218,7 +237,8 @@ fun MangaSeriesScreen(
                                         },
                                         onClick = {
                                             showModeMenu = false
-                                            store.setReadingMode(seriesId, mode)
+                                            // Writes the whole library file.
+                                            container.applicationScope.launch(Dispatchers.IO) { store.setReadingMode(seriesId, mode) }
                                         },
                                     )
                                 }
@@ -238,9 +258,9 @@ fun MangaSeriesScreen(
                     .padding(24.dp),
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Series not found", style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(Res.string.manga_series_missing), style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(12.dp))
-                    OutlinedButton(onClick = onBack) { Text("Back to shelf") }
+                    OutlinedButton(onClick = onBack) { Text(stringResource(Res.string.action_close_hidden)) }
                 }
             }
             return@Scaffold
@@ -265,7 +285,7 @@ fun MangaSeriesScreen(
                     onContinue = { ch -> onOpenChapter(seriesId, ch.canonicalChapterKey) },
                     onOpenMihon = {
                         if (!actions.openMihonApp()) {
-                            scope.launch { snackbarHostState.showSnackbar("Could not launch Mihon.") }
+                            scope.launch { snackbarHostState.showSnackbar(mihonFailed) }
                         }
                     },
                 )
@@ -283,7 +303,7 @@ fun MangaSeriesScreen(
                             modifier = Modifier.padding(12.dp),
                         ) {
                             Text(
-                                text = "OCR failed: ${ocrJob.errorMessage ?: "unknown error"}",
+                                text = stringResource(Res.string.manga_ocr_failed),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onErrorContainer,
                                 modifier = Modifier.weight(1f),
@@ -291,7 +311,7 @@ fun MangaSeriesScreen(
                             IconButton(onClick = { container.mangaOcrScheduler.dismissFinished() }) {
                                 Icon(
                                     imageVector = Icons.Filled.Close,
-                                    contentDescription = "Dismiss",
+                                    contentDescription = stringResource(Res.string.action_dismiss),
                                     tint = MaterialTheme.colorScheme.onErrorContainer,
                                 )
                             }
@@ -302,7 +322,7 @@ fun MangaSeriesScreen(
 
             item(key = "downloaded-heading") {
                 Text(
-                    text = "Downloaded chapters (${downloadedChapters.size})",
+                    text = stringResource(Res.string.manga_downloaded_chapters, downloadedChapters.size),
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 6.dp),
@@ -321,7 +341,7 @@ fun MangaSeriesScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Text(
-                                text = "No chapters currently on this device.",
+                                text = stringResource(Res.string.manga_no_chapters_here),
                                 style = MaterialTheme.typography.bodyMedium,
                             )
                             if (mihonInstalled) {
@@ -329,12 +349,12 @@ fun MangaSeriesScreen(
                                     onClick = {
                                         if (!actions.openMihonApp()) {
                                             scope.launch {
-                                                snackbarHostState.showSnackbar("Could not launch Mihon.")
+                                                snackbarHostState.showSnackbar(mihonFailed)
                                             }
                                         }
                                     },
                                 ) {
-                                    Text("Open Mihon")
+                                    Text(stringResource(Res.string.manga_open_mihon))
                                 }
                             }
                         }
@@ -363,7 +383,8 @@ fun MangaSeriesScreen(
                                 MangaReadStatus.COMPLETED
                             }
                             if (next == MangaReadStatus.COMPLETED) haptics.perform(Haptic.Confirm)
-                            store.markChapterStatus(seriesId, chapter.canonicalChapterKey, next)
+                            // Writes the whole library file.
+                            container.applicationScope.launch(Dispatchers.IO) { store.markChapterStatus(seriesId, chapter.canonicalChapterKey, next) }
                         },
                         // A chapter read in advance gives way to the one asked for.
                         canStartOcr = ocrJob.status != MangaOcrJobStatus.RUNNING || ocrJob.inAdvance,
@@ -399,7 +420,7 @@ fun MangaSeriesScreen(
                             } else {
                                 Icons.Filled.KeyboardArrowDown
                             },
-                            contentDescription = if (showRemovedSection) "Collapse" else "Expand",
+                            contentDescription = stringResource(if (showRemovedSection) Res.string.action_collapse else Res.string.action_expand),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -419,7 +440,8 @@ fun MangaSeriesScreen(
                                     MangaReadStatus.COMPLETED
                                 }
                                 if (next == MangaReadStatus.COMPLETED) haptics.perform(Haptic.Confirm)
-                                store.markChapterStatus(seriesId, chapter.canonicalChapterKey, next)
+                                // Writes the whole library file.
+                                container.applicationScope.launch(Dispatchers.IO) { store.markChapterStatus(seriesId, chapter.canonicalChapterKey, next) }
                             },
                         )
                     }
@@ -483,10 +505,10 @@ private fun MangaSeriesHeaderCard(
                     series.sourceName?.takeIf { it.isNotBlank() }?.let { source ->
                         SmallBadge(text = source)
                     }
-                    SmallBadge(text = MangaViewerState.readingModeShortLabel(series.readingMode))
+                    SmallBadge(text = stringResource(MangaViewerState.readingModeShortLabel(series.readingMode)))
                 }
                 Text(
-                    text = "${summary.readCount} read · ${summary.downloadedCount} downloaded",
+                    text = stringResource(Res.string.manga_read_and_downloaded, summary.readCount, summary.downloadedCount),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -503,7 +525,7 @@ private fun MangaSeriesHeaderCard(
                                 modifier = Modifier.size(18.dp),
                             )
                             Spacer(Modifier.width(4.dp))
-                            Text(MangaViewerState.continueLabel(summary, continueChapter))
+                            Text(stringResource(MangaViewerState.continueLabel(summary, continueChapter)))
                         }
                     }
                     if (showOpenMihon) {
@@ -511,7 +533,7 @@ private fun MangaSeriesHeaderCard(
                             onClick = onOpenMihon,
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                         ) {
-                            Text("Open Mihon")
+                            Text(stringResource(Res.string.manga_open_mihon))
                         }
                     }
                 }
@@ -583,12 +605,12 @@ private fun DownloadedChapterRow(
                             },
                         )
                         if (chapter.mokuroHandle != null) {
-                            SmallBadge(text = "Mokuro")
+                            SmallBadge(text = stringResource(Res.string.manga_source_mokuro))
                         } else if (cachedPages > 0 && !isOcrRunningThis) {
                             val badge = if (chapter.pageCount > 0) {
-                                "OCR $cachedPages/${chapter.pageCount}"
+                                stringResource(Res.string.manga_ocr_pages, cachedPages, chapter.pageCount)
                             } else {
-                                "OCR cached"
+                                stringResource(Res.string.manga_ocr_some)
                             }
                             SmallBadge(text = badge)
                         }
@@ -602,7 +624,7 @@ private fun DownloadedChapterRow(
                 IconButton(onClick = onToggleRead) {
                     Icon(
                         imageVector = if (isCompleted) Icons.Filled.CheckCircle else Icons.Filled.Check,
-                        contentDescription = if (isCompleted) "Mark unread" else "Mark read",
+                        contentDescription = stringResource(if (isCompleted) Res.string.manga_mark_unread else Res.string.manga_mark_read),
                         tint = if (isCompleted) {
                             MaterialTheme.colorScheme.primary
                         } else {
@@ -631,7 +653,7 @@ private fun DownloadedChapterRow(
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = "OCR page ${ocrJob.completedPages}/${ocrJob.totalPages}",
+                            text = stringResource(Res.string.manga_ocr_page_progress, ocrJob.completedPages, ocrJob.totalPages),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -640,7 +662,7 @@ private fun DownloadedChapterRow(
                         onClick = onCancelOcr,
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                     ) {
-                        Text("Cancel", style = MaterialTheme.typography.labelMedium)
+                        Text(stringResource(Res.string.action_cancel), style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }
@@ -680,11 +702,9 @@ private fun RemovedChapterHistoryRow(
                 } else {
                     Icons.Filled.Check
                 },
-                contentDescription = if (chapter.status == MangaReadStatus.COMPLETED) {
-                    "Mark unread"
-                } else {
-                    "Mark read"
-                },
+                contentDescription = stringResource(
+                    if (chapter.status == MangaReadStatus.COMPLETED) Res.string.manga_mark_unread else Res.string.manga_mark_read,
+                ),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -708,11 +728,16 @@ private fun SmallBadge(text: String) {
     }
 }
 
+@Composable
 private fun formatChapterStatus(chapter: MangaChapter): String = when (chapter.status) {
-    MangaReadStatus.UNREAD -> "Unread"
+    MangaReadStatus.UNREAD -> stringResource(Res.string.manga_status_unread)
     MangaReadStatus.IN_PROGRESS -> {
         val current = chapter.lastPage + 1
-        if (chapter.pageCount > 0) "Page $current/${chapter.pageCount}" else "Page $current"
+        if (chapter.pageCount > 0) {
+            stringResource(Res.string.manga_page_of, current, chapter.pageCount)
+        } else {
+            stringResource(Res.string.manga_page, current)
+        }
     }
-    MangaReadStatus.COMPLETED -> "Read"
+    MangaReadStatus.COMPLETED -> stringResource(Res.string.manga_status_read)
 }

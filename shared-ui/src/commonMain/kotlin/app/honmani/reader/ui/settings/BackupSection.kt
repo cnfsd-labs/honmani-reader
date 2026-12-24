@@ -1,5 +1,6 @@
 package app.honmani.reader.ui.settings
 
+import app.honmani.reader.ui.theme.MotionSpinner
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,7 +14,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -360,7 +360,7 @@ fun BackupStateDialog(
             onDismissRequest = {},
             text = {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                    MotionSpinner(modifier = Modifier.size(24.dp))
                     Text(stringResource(Res.string.backup_working))
                 }
             },

@@ -69,7 +69,12 @@ fun rememberAnkiEnabled(): Boolean {
 /** Tells the reader how adding [expression] went. */
 fun showAnkiResult(messages: Messages, expression: String, result: AnkiResult) {
     result.problemNotice()?.let { notice -> if (messages.problem(notice)) return }
-    val message = when (result) {
+    messages.show(ankiResultText(expression, result))
+}
+
+/** How adding [expression] went, in one sentence. */
+fun ankiResultText(expression: String, result: AnkiResult): String =
+    when (result) {
         is AnkiResult.Added -> result.audioProblem?.let {
             textOf(Res.string.anki_added_without_audio, expression, textOf(it.label()))
         } ?: textOf(Res.string.anki_added, expression)
@@ -82,8 +87,6 @@ fun showAnkiResult(messages: Messages, expression: String, result: AnkiResult) {
             if (result.reason == FailureReason.NO_SPACE) Res.string.anki_failed_no_space else Res.string.anki_failed,
         )
     }
-    messages.show(message)
-}
 
 /** Tells what "Check against Anki" changed. */
 fun showAnkiCheck(messages: Messages, result: AnkiCheck) {

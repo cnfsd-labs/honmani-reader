@@ -121,6 +121,9 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
 - **Double tap in a manga while the pages settle:** the pager takes the first touch to stop them, so the page never sees it.
   `onDoubleTapWhileMoving` listens on the pager itself in the initial pass and zooms the page coming to rest.
 - **Zoom in continuous mode** (`MangaStripZoom`): the list is laid out shorter by the factor it is magnified, so it scrolls to both ends by itself.
+- **Reading time in a manga** is counted only while the viewer is visible (`repeatOnLifecycle(STARTED)`): a manga left open in the background read on
+  for hours. Hiding its bars hides the system bars too; leaving the viewer brings them back.
+- **One of each for both apps:** `BookSearchScreen` (search inside a book) and `GlossLines` (definitions, also in the manga panel). Don't rebuild them.
 - **Library pages:** Books and Manga are a pager over one tab bar (`PageTabRow`, the same as in Words and Progress); each page has its own toolbar and tells when its search hides the tabs.
 - **Taps in a manga** mean a word, not a character as in a book: a finger hides several. `MangaBubble.characters` has the place of each character
   (CharSpot's boxes, a `.mokuro` line shared evenly); `WordAtTap` goes back to the word's start. The sentence in the panel still takes single characters.

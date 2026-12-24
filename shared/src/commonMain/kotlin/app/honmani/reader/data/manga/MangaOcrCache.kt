@@ -66,14 +66,6 @@ class MangaOcrCache(noBackupDir: File) {
         }
     }
 
-    /** Deletes all cached OCR pages for an entire series. */
-    fun purgeSeries(seriesId: String) {
-        val series = seriesDir(seriesId)
-        if (series.exists()) {
-            series.deleteRecursively()
-        }
-    }
-
     /** Deletes the entire manga OCR cache directory contents. */
     fun clearAll() {
         if (cacheDir.exists()) {

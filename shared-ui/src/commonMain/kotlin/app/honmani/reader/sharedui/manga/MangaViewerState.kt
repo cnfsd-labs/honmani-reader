@@ -8,6 +8,24 @@
  */
 package app.honmani.reader.sharedui.manga
 
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.manga_continue
+import app.honmani.reader.sharedui.resources.manga_mode_continuous
+import app.honmani.reader.sharedui.resources.manga_mode_continuous_short
+import app.honmani.reader.sharedui.resources.manga_mode_ltr
+import app.honmani.reader.sharedui.resources.manga_mode_ltr_short
+import app.honmani.reader.sharedui.resources.manga_mode_rtl
+import app.honmani.reader.sharedui.resources.manga_mode_rtl_short
+import app.honmani.reader.sharedui.resources.manga_mode_snap
+import app.honmani.reader.sharedui.resources.manga_mode_snap_short
+import app.honmani.reader.sharedui.resources.manga_mode_spread
+import app.honmani.reader.sharedui.resources.manga_mode_spread_short
+import app.honmani.reader.sharedui.resources.manga_source_ai
+import app.honmani.reader.sharedui.resources.manga_source_manga_ocr
+import app.honmani.reader.sharedui.resources.manga_source_mokuro
+import app.honmani.reader.sharedui.resources.manga_source_ndlocr
+import app.honmani.reader.sharedui.resources.manga_start_reading
+import org.jetbrains.compose.resources.StringResource
 import app.honmani.reader.data.manga.MangaBubble
 import app.honmani.reader.data.manga.MangaChapter
 import app.honmani.reader.data.manga.MangaOcrSource
@@ -47,33 +65,33 @@ object MangaViewerState {
         mode == MangaReadingMode.CONTINUOUS_VERTICAL || mode == MangaReadingMode.VERTICAL_SNAP
 
     /** The button that opens [next]: nothing to continue in a series not begun yet. */
-    fun continueLabel(summary: MangaSeriesSummary, next: MangaChapter): String =
-        if (summary.readCount == 0 && next.status == MangaReadStatus.UNREAD) "Start reading" else "Continue"
+    fun continueLabel(summary: MangaSeriesSummary, next: MangaChapter): StringResource =
+        if (summary.readCount == 0 && next.status == MangaReadStatus.UNREAD) Res.string.manga_start_reading else Res.string.manga_continue
 
     /** Human-readable label for a [MangaReadingMode]. */
-    fun readingModeLabel(mode: MangaReadingMode): String = when (mode) {
-        MangaReadingMode.RTL_PAGED -> "Right-to-left"
-        MangaReadingMode.LTR_PAGED -> "Left-to-right"
-        MangaReadingMode.DOUBLE_SPREAD -> "Double spread (RTL)"
-        MangaReadingMode.CONTINUOUS_VERTICAL -> "Continuous vertical"
-        MangaReadingMode.VERTICAL_SNAP -> "Vertical snap"
+    fun readingModeLabel(mode: MangaReadingMode): StringResource = when (mode) {
+        MangaReadingMode.RTL_PAGED -> Res.string.manga_mode_rtl
+        MangaReadingMode.LTR_PAGED -> Res.string.manga_mode_ltr
+        MangaReadingMode.DOUBLE_SPREAD -> Res.string.manga_mode_spread
+        MangaReadingMode.CONTINUOUS_VERTICAL -> Res.string.manga_mode_continuous
+        MangaReadingMode.VERTICAL_SNAP -> Res.string.manga_mode_snap
     }
 
     /** Compact badge label for a [MangaReadingMode]. */
-    fun readingModeShortLabel(mode: MangaReadingMode): String = when (mode) {
-        MangaReadingMode.RTL_PAGED -> "RTL"
-        MangaReadingMode.LTR_PAGED -> "LTR"
-        MangaReadingMode.DOUBLE_SPREAD -> "Spread"
-        MangaReadingMode.CONTINUOUS_VERTICAL -> "Continuous"
-        MangaReadingMode.VERTICAL_SNAP -> "V-Snap"
+    fun readingModeShortLabel(mode: MangaReadingMode): StringResource = when (mode) {
+        MangaReadingMode.RTL_PAGED -> Res.string.manga_mode_rtl_short
+        MangaReadingMode.LTR_PAGED -> Res.string.manga_mode_ltr_short
+        MangaReadingMode.DOUBLE_SPREAD -> Res.string.manga_mode_spread_short
+        MangaReadingMode.CONTINUOUS_VERTICAL -> Res.string.manga_mode_continuous_short
+        MangaReadingMode.VERTICAL_SNAP -> Res.string.manga_mode_snap_short
     }
 
     /** Human-readable badge label for a [MangaOcrSource]. */
-    fun ocrSourceLabel(source: MangaOcrSource): String = when (source) {
-        MangaOcrSource.MOKURO -> "Mokuro"
-        MangaOcrSource.LOCAL_MANGA_OCR -> "Manga OCR"
-        MangaOcrSource.LOCAL_NDL_OCR -> "NDLOCR-Lite"
-        MangaOcrSource.AI_VISION -> "AI Vision"
+    fun ocrSourceLabel(source: MangaOcrSource): StringResource = when (source) {
+        MangaOcrSource.MOKURO -> Res.string.manga_source_mokuro
+        MangaOcrSource.LOCAL_MANGA_OCR -> Res.string.manga_source_manga_ocr
+        MangaOcrSource.LOCAL_NDL_OCR -> Res.string.manga_source_ndlocr
+        MangaOcrSource.AI_VISION -> Res.string.manga_source_ai
     }
 
     /** Number of discrete pager/scroll steps for [mode] and [pageCount]. */

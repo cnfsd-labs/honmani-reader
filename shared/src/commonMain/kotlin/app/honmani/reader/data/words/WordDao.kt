@@ -65,9 +65,6 @@ interface WordDao : TombstoneWriter {
     @Query("SELECT * FROM word WHERE ignored = 1 ORDER BY expression, reading")
     fun observeIgnored(): Flow<List<WordEntity>>
 
-    @Query("SELECT COUNT(*) FROM word WHERE ignored = 1")
-    fun countIgnored(): Flow<Int>
-
     @Query("UPDATE word SET ignored = :ignored, updated_at = :now WHERE id = :id")
     suspend fun setIgnored(id: Long, ignored: Boolean, now: Long = UpdateClock.now())
 

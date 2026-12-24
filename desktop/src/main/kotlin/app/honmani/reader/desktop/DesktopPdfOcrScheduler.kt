@@ -125,7 +125,11 @@ class DesktopPdfOcrScheduler(
                         _state.value = PdfOcrJobState.Completed(
                             jobId = next.jobId,
                             title = next.title,
-                            epubFile = outputEpub,
+                            bookId = when (importResult) {
+                                is BookImporter.Result.Added -> importResult.book.id
+                                is BookImporter.Result.AlreadyInLibrary -> importResult.book.id
+                                else -> null
+                            },
                         )
                     }
                     else -> {

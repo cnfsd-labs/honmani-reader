@@ -1,5 +1,7 @@
 package app.honmani.reader.sharedui.ai
 
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -81,7 +83,6 @@ import app.honmani.reader.sharedui.resources.ai_settings_custom_model_hint
 import app.honmani.reader.sharedui.resources.ai_settings_disclosure_accept
 import app.honmani.reader.sharedui.resources.ai_settings_disclosure_body
 import app.honmani.reader.sharedui.resources.ai_settings_disclosure_title
-import app.honmani.reader.sharedui.resources.ai_settings_enable
 import app.honmani.reader.sharedui.resources.ai_settings_key_clear
 import app.honmani.reader.sharedui.resources.ai_settings_key_label
 import app.honmani.reader.sharedui.resources.ai_settings_key_save
@@ -620,7 +621,7 @@ fun AiSettingsSection(
                                     }
                                     is AiResult.Failure -> {
                                         testIsError = true
-                                        testMessage = aiErrorPlainMessage(result.error)
+                                        testMessage = aiErrorText(result.error)
                                     }
                                 }
                                 testing = false
@@ -655,25 +656,26 @@ fun AiSettingsSection(
 
 @Composable
 fun aiErrorMessage(error: AiError): String = when (error) {
-    AiError.Disabled -> stringResource(Res.string.ai_error_disabled)
-    AiError.MissingKey -> stringResource(Res.string.ai_error_missing_key)
-    AiError.Unauthorized -> stringResource(Res.string.ai_error_unauthorized)
-    AiError.ApiNotEnabled -> stringResource(Res.string.ai_error_api_not_enabled)
-    AiError.RateLimited -> stringResource(Res.string.ai_error_rate_limited)
-    AiError.EmptyOrBlocked -> stringResource(Res.string.ai_error_empty_or_blocked)
-    AiError.InvalidResponse -> stringResource(Res.string.ai_error_invalid_response)
-    is AiError.Network -> stringResource(Res.string.ai_error_network, error.message)
-    is AiError.Server -> stringResource(Res.string.ai_error_server, error.status, error.message)
+    is AiError.Network -> stringResource(aiErrorRes(error), error.message)
+    is AiError.Server -> stringResource(aiErrorRes(error), error.status, error.message)
+    else -> stringResource(aiErrorRes(error))
 }
 
-private fun aiErrorPlainMessage(error: AiError): String = when (error) {
-    AiError.Disabled -> "AI explanation is turned off in Settings."
-    AiError.MissingKey -> "Add a Gemini API key in Settings to use AI explanations."
-    AiError.Unauthorized -> "The API key was rejected. Check your Gemini API key in Settings."
-    AiError.ApiNotEnabled -> "Generative Language API is not enabled for this Google Cloud key. Enable it in Google Cloud Console or enter a dedicated Google AI Studio key."
-    AiError.RateLimited -> "Rate limit reached. Wait a moment and try again."
-    AiError.EmptyOrBlocked -> "No explanation was returned for this sentence."
-    AiError.InvalidResponse -> "Received an unexpected response from the AI service."
-    is AiError.Network -> "Network error: ${error.message}"
-    is AiError.Server -> "Server error (${error.status}): ${error.message}"
+/** As [aiErrorMessage], outside of a composition. */
+suspend fun aiErrorText(error: AiError): String = when (error) {
+    is AiError.Network -> getString(aiErrorRes(error), error.message)
+    is AiError.Server -> getString(aiErrorRes(error), error.status, error.message)
+    else -> getString(aiErrorRes(error))
+}
+
+private fun aiErrorRes(error: AiError): StringResource = when (error) {
+    AiError.Disabled -> Res.string.ai_error_disabled
+    AiError.MissingKey -> Res.string.ai_error_missing_key
+    AiError.Unauthorized -> Res.string.ai_error_unauthorized
+    AiError.ApiNotEnabled -> Res.string.ai_error_api_not_enabled
+    AiError.RateLimited -> Res.string.ai_error_rate_limited
+    AiError.EmptyOrBlocked -> Res.string.ai_error_empty_or_blocked
+    AiError.InvalidResponse -> Res.string.ai_error_invalid_response
+    is AiError.Network -> Res.string.ai_error_network
+    is AiError.Server -> Res.string.ai_error_server
 }

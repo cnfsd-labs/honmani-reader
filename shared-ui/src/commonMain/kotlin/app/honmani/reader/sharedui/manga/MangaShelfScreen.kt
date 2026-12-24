@@ -8,6 +8,7 @@
  */
 package app.honmani.reader.sharedui.manga
 
+import app.honmani.reader.ui.theme.MotionLinearProgress
 import kotlinx.coroutines.CoroutineScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
@@ -56,7 +57,6 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -361,7 +361,7 @@ fun MangaShelfScreen(
             if (busy != null) {
                 Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
                     Text(busy, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (motion) LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
+                    if (motion) MotionLinearProgress(modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
                 }
             }
             ahead?.let { candidate ->

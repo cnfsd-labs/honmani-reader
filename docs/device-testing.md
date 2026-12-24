@@ -529,6 +529,9 @@ adb shell bmgr enable false
 - All five reading modes, kept per series; edge taps, swipe, slider and chapter arrows go the right way in right-to-left; the bars stay clear
   of the clock, camera and gesture bar.
 - Continuous mode: pinch, double tap, then drag in any direction and to the very first and last page; words can still be tapped; Back zooms out.
+- Tap the page's middle -> the bars and Android's status bar go, the page doesn't move; leave the viewer -> the status bar is back.
+- Leave a manga open, lock the phone for ten minutes -> Progress, Statistics: "Today" has not grown.
+- The panel's definitions look as in a book: furigana above example sentences, nothing underlined; a tap on a character looks it up.
 - Slider: a tick for each page, the thumb stays under the finger (`logcat -s Honmani.haptic`). Speech bubble symbol -> frames on and off.
 - Double tap right after a swipe, while the page still moves -> it zooms at once; a single tap then still only stops or shows the bars.
 - Tap a word in a bubble, also in its middle -> that word, marked on the page; a tap on another word of its sentence in the panel moves both.

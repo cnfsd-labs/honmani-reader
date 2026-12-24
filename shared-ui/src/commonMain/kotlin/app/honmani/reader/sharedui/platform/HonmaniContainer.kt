@@ -1,5 +1,6 @@
 package app.honmani.reader.sharedui.platform
 
+import app.honmani.reader.data.ai.AiVisionException
 import app.honmani.reader.anki.AnkiApi
 import app.honmani.reader.anki.AnkiExporter
 import app.honmani.reader.anki.AnkiSettings
@@ -1226,7 +1227,7 @@ abstract class HonmaniContainer {
     private suspend fun recognizeBubbleWithAiVision(jpeg: ByteArray): Result<String> =
         when (val result = geminiClient.readMangaBubble(jpeg)) {
             is AiResult.Success -> Result.success(result.text)
-            is AiResult.Failure -> Result.failure(IOException("AI Vision error: ${result.error}"))
+            is AiResult.Failure -> Result.failure(AiVisionException(result.error))
         }
 
     /** Says a word with the voice chosen for cards. */

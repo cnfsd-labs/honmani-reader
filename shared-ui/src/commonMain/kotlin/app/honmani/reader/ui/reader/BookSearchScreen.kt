@@ -1,6 +1,7 @@
 package app.honmani.reader.ui.reader
 
-import androidx.activity.compose.BackHandler
+import app.honmani.reader.sharedui.platform.PlatformBackHandler
+import app.honmani.reader.ui.theme.MotionSpinner
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,7 +26,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -94,7 +94,7 @@ fun BookSearchScreen(
     /** The search to start with (a word from the lookup panel); empty for a blank field. */
     initialQuery: String = "",
 ) {
-    BackHandler(onBack = onClose)
+    PlatformBackHandler(onBack = onClose)
     val loaded by produceState<Loaded>(Loaded.Loading, loadText) {
         value = loadText()?.let { Loaded.Ready(it) } ?: Loaded.Unavailable
     }
@@ -159,7 +159,7 @@ fun BookSearchScreen(
             HorizontalDivider()
             Box(modifier = Modifier.fillMaxSize()) {
                 when (val state = loaded) {
-                    Loaded.Loading -> CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                    Loaded.Loading -> MotionSpinner(modifier = Modifier.align(Alignment.Center))
                     Loaded.Unavailable -> Text(
                         stringResource(Res.string.book_search_unavailable),
                         modifier = Modifier.align(Alignment.Center).padding(24.dp),

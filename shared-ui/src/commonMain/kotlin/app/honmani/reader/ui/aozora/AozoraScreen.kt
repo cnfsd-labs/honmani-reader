@@ -1,5 +1,6 @@
 package app.honmani.reader.ui.aozora
 
+import app.honmani.reader.ui.theme.MotionLinearProgress
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -34,7 +35,6 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LocalTextStyle
@@ -279,7 +279,7 @@ private fun Browser(
         )
         Switch(checked = state.includeOld, onCheckedChange = null)
     }
-    if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+    if (state.loading) MotionLinearProgress(Modifier.fillMaxWidth())
     state.error?.let {
         Text(
             stringResource(listErrorText(it)),
@@ -375,7 +375,7 @@ private fun WorkDetails(work: AozoraWork, download: AozoraDownload?, onAdd: () -
             is AozoraDownload.Running -> {
                 val progress = download.progress
                 if (progress == null) {
-                    LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 16.dp))
+                    MotionLinearProgress(Modifier.fillMaxWidth().padding(top = 16.dp))
                 } else {
                     ProgressBar(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(top = 16.dp))
                 }

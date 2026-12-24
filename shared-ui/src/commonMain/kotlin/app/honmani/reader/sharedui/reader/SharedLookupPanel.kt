@@ -1,5 +1,33 @@
 package app.honmani.reader.sharedui.reader
 
+import app.honmani.reader.platform.HonmaniLog
+import app.honmani.reader.sharedui.resources.action_add_to_anki
+import app.honmani.reader.sharedui.resources.action_back
+import app.honmani.reader.sharedui.resources.action_close
+import app.honmani.reader.sharedui.resources.action_ignore_word
+import app.honmani.reader.sharedui.resources.action_listen
+import app.honmani.reader.sharedui.resources.action_star_word
+import app.honmani.reader.sharedui.resources.action_unignore_word
+import app.honmani.reader.sharedui.resources.action_unstar_word
+import app.honmani.reader.sharedui.resources.lookup_failed
+import app.honmani.reader.sharedui.resources.lookup_known
+import app.honmani.reader.sharedui.resources.lookup_mark_known
+import app.honmani.reader.sharedui.resources.lookup_no_dictionaries
+import app.honmani.reader.sharedui.resources.lookup_nothing_found
+import app.honmani.reader.sharedui.resources.manga_reread
+import app.honmani.reader.sharedui.resources.manga_reread_failed
+import app.honmani.reader.sharedui.resources.manga_reread_running
+import app.honmani.reader.sharedui.resources.panel_review_due
+import app.honmani.reader.sharedui.resources.panel_review_forgot
+import app.honmani.reader.sharedui.resources.panel_review_got_it
+import app.honmani.reader.sharedui.resources.panel_review_next_in_days
+import app.honmani.reader.sharedui.resources.panel_review_next_tomorrow
+import app.honmani.reader.sharedui.resources.word_in_anki
+import app.honmani.reader.ui.anki.ankiResultText
+import app.honmani.reader.ui.reader.GlossLines
+import app.honmani.reader.ui.reader.labelRes
+import kotlinx.coroutines.CancellationException
+import org.jetbrains.compose.resources.getString
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -58,13 +86,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -79,14 +105,9 @@ import app.honmani.reader.data.words.LookupOrigin
 import app.honmani.reader.data.words.MangaPlace
 import app.honmani.reader.data.words.LookupUndo
 import app.honmani.reader.data.words.WordRepository
-import app.honmani.reader.lookup.GlossItem
-import app.honmani.reader.lookup.GlossLine
-import app.honmani.reader.lookup.GlossStyle
-import app.honmani.reader.lookup.Inflection
 import app.honmani.reader.lookup.LookupGroup
 import app.honmani.reader.lookup.LookupGroups
 import app.honmani.reader.lookup.LookupResult
-import app.honmani.reader.lookup.NestedLookup
 import app.honmani.reader.lookup.PitchAccent
 import app.honmani.reader.lookup.RubySpan
 import app.honmani.reader.platform.KeyValueStore
@@ -220,6 +241,7 @@ fun SharedLookupPanel(
     var sentenceWord by remember(request) { mutableStateOf<String?>(null) }
 
     var loading by remember(currentQuery) { mutableStateOf(true) }
+    var failed by remember(currentQuery) { mutableStateOf(false) }
     var result by remember(currentQuery) { mutableStateOf<LookupResult?>(null) }
     var groups by remember(currentQuery) { mutableStateOf<List<LookupGroup>>(emptyList()) }
     var starredKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -257,8 +279,16 @@ fun SharedLookupPanel(
     LaunchedEffect(currentQuery) {
         loading = true
         statusMessage = null
-        val lookupResult = withContext(Dispatchers.IO) {
-            container.dictionaryLookup.lookup(currentQuery.text, currentQuery.ruby)
+        val lookupResult = try {
+            withContext(Dispatchers.IO) { container.dictionaryLookup.lookup(currentQuery.text, currentQuery.ruby) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // A damaged dictionary row must not take the app down.
+            HonmaniLog.w("Honmani.lookup", "The lookup failed", e)
+            failed = true
+            loading = false
+            return@LaunchedEffect
         }
         val grouped = LookupGroups.from(lookupResult)
         result = lookupResult
@@ -339,7 +369,7 @@ fun SharedLookupPanel(
             ) {
                 if (stack.size > 1) {
                     IconButton(onClick = { stack.removeAt(stack.lastIndex) }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.action_back))
                     }
                 }
                 Text(
@@ -360,19 +390,19 @@ fun SharedLookupPanel(
                                     stack.clear()
                                     stack.add(LookupStackEntry(reread))
                                 } else {
-                                    statusMessage = "Could not reread speech bubble."
+                                    statusMessage = getString(Res.string.manga_reread_failed)
                                 }
                                 rereading = false
                             }
                         },
                         enabled = !rereading,
                     ) {
-                        Text(if (rereading) "Reading…" else "Reread")
+                        Text(stringResource(if (rereading) Res.string.manga_reread_running else Res.string.manga_reread))
                     }
                 }
                 if (!embedded) {
                     IconButton(onClick = onClose) {
-                        Icon(Icons.Default.Close, contentDescription = "Close")
+                        Icon(Icons.Default.Close, contentDescription = stringResource(Res.string.action_close))
                     }
                 }
             }
@@ -438,10 +468,18 @@ fun SharedLookupPanel(
                             MotionSpinner()
                         }
                     }
+                } else if (failed) {
+                    item(key = "failed") {
+                        Text(
+                            text = stringResource(Res.string.lookup_failed),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 } else if (res != null && !res.dictionariesAvailable) {
                     item(key = "no_dicts") {
                         Text(
-                            text = "No dictionaries installed yet. Add a dictionary in Settings to see definitions.",
+                            text = stringResource(Res.string.lookup_no_dictionaries),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -449,7 +487,7 @@ fun SharedLookupPanel(
                 } else if (groups.isEmpty()) {
                     item(key = "no_results") {
                         Text(
-                            text = "No dictionary entries found for “${currentQuery.text}”.",
+                            text = stringResource(Res.string.lookup_nothing_found, currentQuery.text),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -542,31 +580,10 @@ fun SharedLookupPanel(
                                                 pictureFile = tempPicture,
                                             )
                                             val outcome = container.ankiExporter.add(content)
-                                            when (outcome) {
-                                                is AnkiResult.Added -> {
-                                                    inAnkiKeys = inAnkiKeys + wordKey
-                                                    statusMessage = "Added “${group.expression}” to Anki."
-                                                }
-                                                AnkiResult.AlreadyInAnki -> {
-                                                    inAnkiKeys = inAnkiKeys + wordKey
-                                                    statusMessage = "“${group.expression}” is already in Anki."
-                                                }
-                                                AnkiResult.NotInstalled -> {
-                                                    statusMessage = "Anki is not reachable or installed."
-                                                }
-                                                AnkiResult.NoPermission -> {
-                                                    statusMessage = "Anki permission is required."
-                                                }
-                                                AnkiResult.Refused -> {
-                                                    statusMessage = "Anki refused the card. Make sure your collection is open."
-                                                }
-                                                is AnkiResult.CustomUnusable -> {
-                                                    statusMessage = "Custom note type “${outcome.name}” cannot accept this card."
-                                                }
-                                                is AnkiResult.Failed -> {
-                                                    statusMessage = "Could not export card to Anki."
-                                                }
+                                            if (outcome is AnkiResult.Added || outcome == AnkiResult.AlreadyInAnki) {
+                                                inAnkiKeys = inAnkiKeys + wordKey
                                             }
+                                            statusMessage = ankiResultText(group.expression, outcome)
                                         } finally {
                                             tempPicture?.delete()
                                         }
@@ -797,7 +814,7 @@ private fun SentenceContextCard(
             IconButton(onClick = onSpeakSentence) {
                 Icon(
                     painter = painterResource(Res.drawable.ic_listen),
-                    contentDescription = "Listen to sentence",
+                    contentDescription = stringResource(Res.string.action_listen),
                 )
             }
         }
@@ -857,27 +874,27 @@ private fun LookupGroupCard(
                 IconButton(onClick = onSpeak) {
                     Icon(
                         painter = painterResource(Res.drawable.ic_listen),
-                        contentDescription = "Pronounce word",
+                        contentDescription = stringResource(Res.string.action_listen),
                     )
                 }
                 IconButton(onClick = onToggleStar) {
                     if (isStarred) {
                         Icon(
                             imageVector = Icons.Default.Star,
-                            contentDescription = "Unstar",
+                            contentDescription = stringResource(Res.string.action_unstar_word),
                             tint = MaterialTheme.colorScheme.primary,
                         )
                     } else {
                         Icon(
                             painter = painterResource(Res.drawable.ic_star_border),
-                            contentDescription = "Star",
+                            contentDescription = stringResource(Res.string.action_star_word),
                         )
                     }
                 }
                 IconButton(onClick = onAddToAnki) {
                     Icon(
                         painter = painterResource(if (isInAnki) Res.drawable.ic_in_anki else Res.drawable.ic_add_card),
-                        contentDescription = if (isInAnki) "In Anki" else "Add to Anki",
+                        contentDescription = stringResource(if (isInAnki) Res.string.word_in_anki else Res.string.action_add_to_anki),
                         tint = if (isInAnki) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                     )
                 }
@@ -913,7 +930,7 @@ private fun LookupGroupCard(
                             onClick = {},
                             label = {
                                 Text(
-                                    text = visibleInflections.joinToString(" ← ") { inflectionLabel(it) },
+                                    text = visibleInflections.map { stringResource(it.labelRes()) }.joinToString(" · "),
                                     style = MaterialTheme.typography.labelSmall,
                                 )
                             },
@@ -935,13 +952,13 @@ private fun LookupGroupCard(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = "Due for review",
+                            text = stringResource(Res.string.panel_review_due),
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = { onGradeDue(false) }) { Text("Forgot") }
-                            Button(onClick = { onGradeDue(true) }) { Text("Got it") }
+                            OutlinedButton(onClick = { onGradeDue(false) }) { Text(stringResource(Res.string.panel_review_forgot)) }
+                            Button(onClick = { onGradeDue(true) }) { Text(stringResource(Res.string.panel_review_got_it)) }
                         }
                     }
                 }
@@ -952,11 +969,15 @@ private fun LookupGroupCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "Next review in ${reviewUndo.nextInDays}d",
+                        text = if (reviewUndo.nextInDays <= 1) {
+                            stringResource(Res.string.panel_review_next_tomorrow, group.expression)
+                        } else {
+                            stringResource(Res.string.panel_review_next_in_days, group.expression, reviewUndo.nextInDays)
+                        },
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary,
                     )
-                    TextButton(onClick = { onUndoDue(reviewUndo) }) { Text("Undo") }
+                    TextButton(onClick = { onUndoDue(reviewUndo) }) { Text(stringResource(Res.string.action_undo)) }
                 }
             }
 
@@ -970,11 +991,7 @@ private fun LookupGroupCard(
                 )
                 val lines = section.lines
                 if (lines.isNotEmpty()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        lines.forEach { line ->
-                            GlossLineRow(line = line, onLookupJapanese = onLookupJapanese)
-                        }
-                    }
+                    GlossLines(lines, onLookup = onLookupJapanese)
                 } else {
                     section.senses.forEachIndexed { senseIdx, sense ->
                         Text(
@@ -994,151 +1011,15 @@ private fun LookupGroupCard(
                     if (isLearned) {
                         Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Known")
+                        Text(stringResource(Res.string.lookup_known))
                     } else {
-                        Text("Mark known")
+                        Text(stringResource(Res.string.lookup_mark_known))
                     }
                 }
                 OutlinedButton(onClick = onToggleIgnored) {
-                    Text(if (isIgnored) "Unignore" else "Ignore")
+                    Text(stringResource(if (isIgnored) Res.string.action_unignore_word else Res.string.action_ignore_word))
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun GlossLineRow(
-    line: GlossLine,
-    onLookupJapanese: (String) -> Unit,
-) {
-    val normalized = remember(line) { line.tagsLast() }
-    val primaryColor = MaterialTheme.colorScheme.primary
-    val variantColor = MaterialTheme.colorScheme.onSurfaceVariant
-    val tagBg = MaterialTheme.colorScheme.surfaceContainerHighest
-
-    val textStyle = when (normalized.style) {
-        GlossStyle.GLOSS -> MaterialTheme.typography.bodyMedium.ja()
-        GlossStyle.EXAMPLE -> MaterialTheme.typography.bodySmall.ja()
-        GlossStyle.TRANSLATION -> MaterialTheme.typography.bodySmall
-        GlossStyle.NOTE -> MaterialTheme.typography.bodySmall.ja()
-    }
-    val textColor = when (normalized.style) {
-        GlossStyle.GLOSS -> MaterialTheme.colorScheme.onSurface
-        GlossStyle.EXAMPLE -> MaterialTheme.colorScheme.onSurface
-        GlossStyle.TRANSLATION, GlossStyle.NOTE -> variantColor
-    }
-
-    val annotated = remember(normalized, primaryColor, tagBg) {
-        buildAnnotatedString {
-            val tags = normalized.items.filterIsInstance<GlossItem.Tag>()
-            val nonTags = normalized.items.filterNot { it is GlossItem.Tag }
-
-            for (item in nonTags) {
-                when (item) {
-                    is GlossItem.Text -> {
-                        val spanStyle = SpanStyle(
-                            fontWeight = if (item.bold || item.keyword) FontWeight.SemiBold else null,
-                            color = if (item.keyword || item.query != null) primaryColor else androidx.compose.ui.graphics.Color.Unspecified,
-                        )
-                        val explicitQuery = item.query
-                        if (explicitQuery != null) {
-                            withLink(
-                                LinkAnnotation.Clickable(
-                                    tag = "q",
-                                    linkInteractionListener = { onLookupJapanese(explicitQuery) },
-                                ),
-                            ) {
-                                withStyle(spanStyle) { append(item.text) }
-                            }
-                        } else {
-                            appendJapaneseClickable(item.text, spanStyle, onLookupJapanese)
-                        }
-                    }
-
-                    is GlossItem.Ruby -> {
-                        val label = if (item.reading.isNotBlank()) "${item.base}(${item.reading})" else item.base
-                        val query = item.query ?: item.base
-                        withLink(
-                            LinkAnnotation.Clickable(
-                                tag = "ruby",
-                                linkInteractionListener = { onLookupJapanese(query) },
-                            ),
-                        ) {
-                            withStyle(
-                                SpanStyle(
-                                    fontWeight = if (item.keyword) FontWeight.SemiBold else null,
-                                    color = if (item.keyword) primaryColor else androidx.compose.ui.graphics.Color.Unspecified,
-                                ),
-                            ) {
-                                append(label)
-                            }
-                        }
-                    }
-
-                    is GlossItem.Tag -> Unit
-                }
-            }
-
-            if (tags.isNotEmpty()) {
-                if (nonTags.isNotEmpty()) append("  ")
-                withStyle(SpanStyle(background = tagBg, color = variantColor)) {
-                    append(" ${GlossItem.Tag.join(tags)} ")
-                }
-            }
-        }
-    }
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = (normalized.depth.coerceAtMost(4) * 10).dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        if (normalized.marker != null) {
-            Text(
-                text = normalized.marker.orEmpty(),
-                style = textStyle,
-                color = variantColor,
-            )
-        }
-        Text(
-            text = annotated,
-            style = textStyle,
-            color = textColor,
-            modifier = Modifier.weight(1f),
-        )
-    }
-}
-
-private fun androidx.compose.ui.text.AnnotatedString.Builder.appendJapaneseClickable(
-    text: String,
-    baseStyle: SpanStyle,
-    onLookupJapanese: (String) -> Unit,
-) {
-    if (text.isEmpty()) return
-    var i = 0
-    while (i < text.length) {
-        val cp = text.codePointAt(i)
-        val isJp = NestedLookup.isJapanese(cp)
-        val start = i
-        i += Character.charCount(cp)
-        while (i < text.length && NestedLookup.isJapanese(text.codePointAt(i)) == isJp) {
-            i += Character.charCount(text.codePointAt(i))
-        }
-        val segment = text.substring(start, i)
-        if (isJp) {
-            val scan = NestedLookup.scanText(text, start) ?: segment
-            withLink(
-                LinkAnnotation.Clickable(
-                    tag = "jp",
-                    linkInteractionListener = { onLookupJapanese(scan) },
-                ),
-            ) {
-                withStyle(baseStyle) { append(segment) }
-            }
-        } else {
-            withStyle(baseStyle) { append(segment) }
         }
     }
 }
@@ -1191,6 +1072,3 @@ private fun formatPitchText(reading: String, pitches: List<Int>): String =
             append(" [").append(downstep).append(']')
         }
     }.joinToString(" · ")
-
-private fun inflectionLabel(inflection: Inflection): String =
-    inflection.name.lowercase().replace('_', ' ')

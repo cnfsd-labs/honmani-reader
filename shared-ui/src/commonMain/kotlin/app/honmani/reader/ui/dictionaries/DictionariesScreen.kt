@@ -1,5 +1,6 @@
 package app.honmani.reader.ui.dictionaries
 
+import app.honmani.reader.ui.theme.MotionLinearProgress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,7 +26,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
@@ -438,7 +438,7 @@ private fun ImportStatusCard(status: ImportStatus, onDismissFailures: () -> Unit
             when (status) {
                 is ImportStatus.Queued -> {
                     Text(stringResource(Res.string.import_queued))
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    MotionLinearProgress(modifier = Modifier.fillMaxWidth())
                     CancelButton { onCancel(status.id) }
                 }
                 is ImportStatus.Running -> {
@@ -448,7 +448,7 @@ private fun ImportStatusCard(status: ImportStatus, onDismissFailures: () -> Unit
                         DownloadStatus(download)
                     } else if (progress == null) {
                         Text(stringResource(Res.string.import_preparing))
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        MotionLinearProgress(modifier = Modifier.fillMaxWidth())
                     } else {
                         Text(stringResource(Res.string.import_running, progress.title))
                         ProgressBar(
@@ -504,7 +504,7 @@ private fun DownloadStatus(download: DownloadProgress) {
         )
     } else {
         Text(stringResource(Res.string.download_running, download.name))
-        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        MotionLinearProgress(modifier = Modifier.fillMaxWidth())
     }
 }
 

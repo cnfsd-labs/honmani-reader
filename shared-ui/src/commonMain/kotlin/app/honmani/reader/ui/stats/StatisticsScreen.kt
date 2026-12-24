@@ -147,7 +147,6 @@ import app.honmani.reader.ui.theme.rememberHaptics
 import java.io.File
 import java.text.NumberFormat
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
