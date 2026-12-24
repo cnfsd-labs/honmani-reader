@@ -3,6 +3,7 @@ package app.honmani.reader.ui.library
 import app.honmani.reader.sharedui.resources.manga_scan_done
 import app.honmani.reader.sharedui.resources.manga_scan_unreadable
 import app.honmani.reader.sharedui.resources.manga_scan_failed
+import app.honmani.reader.ui.PageTabRow
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import app.honmani.reader.sharedui.resources.library_refreshing
@@ -35,7 +36,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -46,14 +46,10 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -474,13 +470,10 @@ fun LibraryScreen(
         val searchingPages = remember { mutableStateListOf(false, false) }
         Box(modifier = modifier.background(MaterialTheme.colorScheme.background)) {
         Column(modifier = Modifier.fillMaxSize()) {
-        LibraryShelfToggle(
-            selected = LibraryShelfMode.entries[shelfPager.targetPage],
-            onSelect = { pasteScope.launch { shelfPager.motionScrollToPage(it.ordinal, motionOn) } },
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+        PageTabRow(
+            labels = listOf(stringResource(Res.string.library_shelf_books), stringResource(Res.string.library_shelf_manga)),
+            selected = shelfPager.targetPage,
+            onSelect = { pasteScope.launch { shelfPager.motionScrollToPage(it, motionOn) } },
         )
         HorizontalPager(
             state = shelfPager,
@@ -996,7 +989,7 @@ private fun LibraryContent(
                         columns = CoverColumns,
                         state = gridState,
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = bottomInset + 16.dp),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = bottomInset + 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
@@ -1261,27 +1254,3 @@ private val COVER_MIN_WIDTH = 96.dp
 
 /** How long a book that "Show" brought into view stays marked. */
 private const val HIGHLIGHT_MS = 2_500L
-
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun LibraryShelfToggle(
-    selected: LibraryShelfMode,
-    onSelect: (LibraryShelfMode) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val options = listOf(
-        LibraryShelfMode.BOOKS to stringResource(Res.string.library_shelf_books),
-        LibraryShelfMode.MANGA to stringResource(Res.string.library_shelf_manga),
-    )
-    SingleChoiceSegmentedButtonRow(modifier = modifier) {
-        options.forEachIndexed { index, (mode, label) ->
-            SegmentedButton(
-                selected = selected == mode,
-                onClick = { onSelect(mode) },
-                shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
-                label = { Text(label) },
-            )
-        }
-    }
-}

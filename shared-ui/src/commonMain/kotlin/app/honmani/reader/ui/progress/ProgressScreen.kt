@@ -16,15 +16,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
@@ -40,13 +37,9 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -142,6 +135,7 @@ import app.honmani.reader.sharedui.resources.summary_entry_text
 import app.honmani.reader.sharedui.resources.summary_entry_title
 import app.honmani.reader.ui.InfoButton
 import app.honmani.reader.ui.InfoDialog
+import app.honmani.reader.ui.PageTabRow
 import app.honmani.reader.ui.ProgressBar
 import app.honmani.reader.ui.mediumDateFormat
 import app.honmani.reader.ui.nextPageInCycle
@@ -190,29 +184,12 @@ fun ProgressTab(
     // Back from Milestones or Statistics goes to the overview first, then on to the Library.
     PlatformBackHandler(enabled = pager.currentPage != 0) { scope.launch { pager.motionScrollToPage(0, motion) } }
     Scaffold(
-        // No title: the bottom bar names the tab.
         topBar = {
-            Surface(color = TabRowDefaults.primaryContainerColor) {
-                PrimaryTabRow(
-                    selectedTabIndex = pager.currentPage,
-                    modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars),
-                ) {
-                    ProgressSection.entries.forEachIndexed { index, entry ->
-                        Tab(
-                            selected = index == pager.currentPage,
-                            onClick = { scope.launch { pager.motionScrollToPage(index, motion) } },
-                            // One line that shrinks at a large font rather than "Milesto…" (two lines break the word).
-                            text = {
-                                Text(
-                                    stringResource(entry.label),
-                                    maxLines = 1,
-                                    autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = LocalTextStyle.current.fontSize),
-                                )
-                            },
-                        )
-                    }
-                }
-            }
+            PageTabRow(
+                labels = ProgressSection.entries.map { stringResource(it.label) },
+                selected = pager.currentPage,
+                onSelect = { scope.launch { pager.motionScrollToPage(it, motion) } },
+            )
         },
         bottomBar = bottomBar,
     ) { padding ->

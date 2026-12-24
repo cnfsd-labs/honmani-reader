@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,8 +17,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -30,7 +27,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Check
@@ -45,18 +41,13 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -80,7 +71,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.honmani.reader.data.library.BookEntity
@@ -147,6 +137,7 @@ import app.honmani.reader.sharedui.resources.words_search_hint
 import app.honmani.reader.sharedui.resources.words_search_open
 import app.honmani.reader.sharedui.resources.words_tab_dictionary
 import app.honmani.reader.sharedui.resources.words_tab_review_due
+import app.honmani.reader.ui.PageTabRow
 import app.honmani.reader.ui.ProgressBar
 import app.honmani.reader.ui.anki.KnownFromAnkiDialogs
 import app.honmani.reader.ui.anki.label
@@ -376,36 +367,22 @@ fun WordsScreen(
 
     Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
-        // No title (the bottom bar names the tab): Review, Words and Dictionary, as tabs to tap or
-        // swipe between like Progress's sections.
+        // Review, Words and Dictionary, to tap or swipe between like Progress's sections.
         topBar = {
-            Surface(color = TabRowDefaults.primaryContainerColor) {
-                PrimaryTabRow(
-                    selectedTabIndex = pager.currentPage,
-                    modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars),
-                ) {
-                    WordsPage.entries.forEachIndexed { index, page ->
-                        Tab(
-                            selected = index == pager.currentPage,
-                            onClick = {
-                                if (page == WordsPage.DICTIONARY) focusWanted = true
-                                scope.launch { pager.motionScrollToPage(index, motion) }
-                            },
-                            text = {
-                                Text(
-                                    if (page == WordsPage.REVIEW && reviewDue > 0) {
-                                        stringResource(Res.string.words_tab_review_due, reviewDue)
-                                    } else {
-                                        stringResource(page.label)
-                                    },
-                                    maxLines = 1,
-                                    autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = LocalTextStyle.current.fontSize),
-                                )
-                            },
-                        )
+            PageTabRow(
+                labels = WordsPage.entries.map { page ->
+                    if (page == WordsPage.REVIEW && reviewDue > 0) {
+                        stringResource(Res.string.words_tab_review_due, reviewDue)
+                    } else {
+                        stringResource(page.label)
                     }
-                }
-            }
+                },
+                selected = pager.currentPage,
+                onSelect = { index ->
+                    if (index == WordsPage.DICTIONARY.ordinal) focusWanted = true
+                    scope.launch { pager.motionScrollToPage(index, motion) }
+                },
+            )
         },
         bottomBar = bottomBar,
         snackbarHost = { SnackbarHost(snackbarHostState) },
