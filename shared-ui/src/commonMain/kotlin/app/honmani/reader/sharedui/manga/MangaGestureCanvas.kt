@@ -10,6 +10,7 @@ package app.honmani.reader.sharedui.manga
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.text.style.TextAlign
 import app.honmani.reader.sharedui.resources.manga_page_unreadable
 import app.honmani.reader.ui.theme.MotionSpinner
@@ -179,8 +180,11 @@ internal class MangaZoomController {
     var doubleTap: ((Offset) -> Unit)? = null
         internal set
 
-    val isZoomed: Boolean
-        get() = scale > MangaGestureMath.ZOOMED_THRESHOLD
+    // Derived, so the screen around the page is drawn again when these change, not at every step of a pinch.
+    val isZoomed: Boolean by derivedStateOf { scale > MangaGestureMath.ZOOMED_THRESHOLD }
+
+    /** Zoomed in far enough to offer "Scan visible area". */
+    val showsPart: Boolean by derivedStateOf { scale > 1.25f }
 
     fun updateTransform(newScale: Float, newPan: Offset) {
         val clampedScale = newScale.coerceIn(MangaGestureMath.MIN_SCALE, MangaGestureMath.MAX_SCALE)

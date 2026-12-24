@@ -1,7 +1,14 @@
 package app.honmani.reader.ui.library
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import java.io.File
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
@@ -26,16 +33,17 @@ object CoverCache {
     @Volatile
     private var lastWidth = 0
 
-    fun get(file: File?, width: Int): ImageBitmap? = file?.let { memory.get(key(it, width)) }
+    /** [version] tells apart what the same file held at different times, for files that are written again. */
+    fun get(file: File?, width: Int, version: Long = 0): ImageBitmap? = file?.let { memory.get(key(it, width, version)) }
 
-    suspend fun load(file: File?, width: Int): ImageBitmap? {
+    suspend fun load(file: File?, width: Int, version: Long = 0): ImageBitmap? {
         if (file == null) return null
         lastWidth = width
-        memory.get(key(file, width))?.let { return it }
+        memory.get(key(file, width, version))?.let { return it }
         return withContext(decoding) {
             // Kept here, not after the switch back: a cover decoded after its card scrolled away
             // is there the next time.
-            memory.load(key(file, width), file) { decodeCover(it, width) }
+            memory.load(key(file, width, version), file) { decodeCover(it, width) }
         }
     }
 
@@ -78,13 +86,31 @@ object CoverCache {
         return Color((red / count).toInt(), (green / count).toInt(), (blue / count).toInt())
     }
 
-    private fun key(file: File, width: Int) = "${file.path}@$width"
+    private fun key(file: File, width: Int, version: Long) = "${file.path}@$width@$version"
 
     private const val DECODERS = 4
     private const val MAX_BYTES = 32L * 1024 * 1024
     private const val SHEET_COVER_DP = 112
     private const val MAX_CELL_DP = 216
     private const val DEFAULT_WIDTH = 360
+}
+
+/** A cover as a card shows it: [picture] is null for a book without one. */
+class ShownCover(val picture: ImageBitmap?)
+
+/** The cover in [file], from [CoverCache]; null while it loads, so a card doesn't flash another cover first. */
+@Composable
+fun rememberCover(file: File?, version: Long = 0): State<ShownCover?> {
+    val density = LocalDensity.current.density
+    val window = LocalWindowInfo.current.containerSize
+    val width = remember(window, density) { CoverCache.targetWidth(minOf(window.width, window.height), density) }
+    val shown = remember(file, version, width) {
+        mutableStateOf(if (file == null) ShownCover(null) else CoverCache.get(file, width, version)?.let(::ShownCover))
+    }
+    LaunchedEffect(shown) {
+        if (shown.value == null) shown.value = ShownCover(CoverCache.load(file, width, version))
+    }
+    return shown
 }
 
 /** [file] decoded and scaled down to [target] pixels wide (never up); null if it isn't a picture. */

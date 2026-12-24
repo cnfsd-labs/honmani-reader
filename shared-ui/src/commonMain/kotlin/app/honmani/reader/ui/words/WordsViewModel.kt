@@ -28,6 +28,7 @@ import app.honmani.reader.sharedui.platform.HonmaniContainer
 import app.honmani.reader.sharedui.platform.Messages
 import java.io.IOException
 import java.time.ZoneId
+import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -47,6 +48,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onStart
@@ -224,6 +226,8 @@ class WordsViewModel(
     private val progressOf: suspend (Collection<Long>) -> Map<Long, WordStep> = { emptyMap() },
     /** Puts the stored reading progress back as it was (null: none), for an Undo of "Mark as learned". */
     private val revertProgress: suspend (Map<Long, WordStep?>) -> Unit = {},
+    /** Where the lists are worked out; tests run it in place. */
+    private val work: CoroutineContext = Dispatchers.Default,
 ) : ViewModel() {
     private val filter = MutableStateFlow(WordFilter.LEARNING)
     private val expanded = MutableStateFlow<Long?>(null)
@@ -274,7 +278,7 @@ class WordsViewModel(
 
     private val lists: Flow<WordLists> = combine(repository.all, knowledge.onStart { emit(null) }) { words, knowledge ->
         WordLists.of(words, knowledge)
-    }
+    }.flowOn(work)
 
     private val words: Flow<List<WordEntity>> = combine(filter, lists) { filter, lists ->
         if (filter == WordFilter.LEARNING) lists.learning else lists.known
@@ -383,24 +387,24 @@ class WordsViewModel(
     /** Moves the picked words [ids] to Known. */
     fun markLearnedMany(ids: Collection<Long>) = bulk(ids) { list ->
         val before = progressOf(list)
-        list.forEach { repository.markLearned(it) }
+        repository.together { list.forEach { repository.markLearned(it) } }
         _sounds.tryEmit(UiSound.CONFIRM)
         WordChange.LearnedMany(list, before)
     }
 
     /** Moves the picked words [ids] back to Learning. */
     fun markLearningMany(ids: Collection<Long>) = bulk(ids) { list ->
-        list.forEach { repository.markLearning(it) }
+        repository.together { list.forEach { repository.markLearning(it) } }
         WordChange.LearningMany(list)
     }
 
     fun ignoreMany(ids: Collection<Long>) = bulk(ids) { list ->
-        list.forEach { repository.setIgnored(it, true) }
+        repository.together { list.forEach { repository.setIgnored(it, true) } }
         WordChange.IgnoredMany(list)
     }
 
     fun deleteMany(ids: Collection<Long>) = bulk(ids) { list ->
-        val removed = list.mapNotNull { repository.delete(it) }
+        val removed = repository.together { list.mapNotNull { repository.delete(it) } }
         if (removed.isEmpty()) null else WordChange.DeletedMany(removed)
     }
 
@@ -664,12 +668,12 @@ class WordsViewModel(
                 is WordChange.Ignored -> repository.setIgnored(change.id, false)
                 is WordChange.Deleted -> repository.restore(change.deleted)
                 is WordChange.LearnedMany -> {
-                    change.ids.forEach { repository.markLearning(it) }
+                    repository.together { change.ids.forEach { repository.markLearning(it) } }
                     revertProgress(change.ids.associateWith { change.progress[it] })
                 }
-                is WordChange.LearningMany -> change.ids.forEach { repository.markLearned(it) }
-                is WordChange.IgnoredMany -> change.ids.forEach { repository.setIgnored(it, false) }
-                is WordChange.DeletedMany -> change.deleted.forEach { repository.restore(it) }
+                is WordChange.LearningMany -> repository.together { change.ids.forEach { repository.markLearned(it) } }
+                is WordChange.IgnoredMany -> repository.together { change.ids.forEach { repository.setIgnored(it, false) } }
+                is WordChange.DeletedMany -> repository.together { change.deleted.forEach { repository.restore(it) } }
             }
         }
     }

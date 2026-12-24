@@ -32,7 +32,9 @@ import app.honmani.reader.sharedui.platform.HonmaniContainer
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -45,6 +47,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -116,6 +119,8 @@ class StatisticsViewModel(
     private val recordedFinished: Flow<List<FinishedBookEntity>> = flowOf(emptyList()),
     /** Titles of the manga series, by the id their reading is counted under. */
     private val mangaTitles: Flow<Map<Long, String>> = flowOf(emptyMap()),
+    /** Where the numbers are worked out; tests run it in place. */
+    private val work: CoroutineContext = Dispatchers.Default,
 ) : ViewModel() {
     /** What the Refold export dialog tells: the day of the last export and the rows a new one would hold. */
     data class RefoldInfo(val lastExport: LocalDate?, val newRows: Int)
@@ -169,7 +174,7 @@ class StatisticsViewModel(
                 words = words,
                 titles = manga + books.associate { it.id to it.title },
             )
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+        }.flowOn(work).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private fun firstDay(period: StatsPeriod, today: LocalDate): LocalDate? = when (period) {
         StatsPeriod.TODAY -> today

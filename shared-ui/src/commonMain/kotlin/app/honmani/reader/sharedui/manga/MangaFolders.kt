@@ -1,5 +1,6 @@
 package app.honmani.reader.sharedui.manga
 
+import app.honmani.reader.data.manga.MangaScanMemory
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.channels.Channel
@@ -35,8 +36,12 @@ class MangaFolders(
     private val store: MangaLibraryStore,
     private val tachibkSync: TachibkSync,
     private val openTree: (String) -> DocumentTree?,
+    /** Where the last scan's findings are kept; without them (first scan, cache cleared) every archive is opened. */
+    memoryFile: File? = null,
     private val onScanned: () -> Unit = {},
 ) {
+    private val memory = MangaScanMemory(memoryFile)
+
     private val _scanning = MutableStateFlow(false)
     val scanning: StateFlow<Boolean> = _scanning.asStateFlow()
 
@@ -129,8 +134,12 @@ class MangaFolders(
                 unreadable++
                 continue
             }
-            val result = MihonLibraryScanner.scan(tree, folder.id)
-            if (!store.applyScan(result, onlyIfWatched = true) { writeSeriesCoverThumbnail(dataDir, tree, it) }) continue
+            val result = MihonLibraryScanner.scan(tree, folder.id, known = memory.archivesOf(folder.id))
+            val applied = store.applyScan(result, onlyIfWatched = true) { series ->
+                memory.coverOnce(series, mangaCoverFile(dataDir, series.seriesId)) { writeSeriesCoverThumbnail(dataDir, tree, series) }
+            }
+            if (!applied) continue
+            memory.remember(result, store.watchedFolders().mapTo(HashSet()) { it.id })
             scanned++
             unreadable += result.unreadableFolders
             series += result.series.size

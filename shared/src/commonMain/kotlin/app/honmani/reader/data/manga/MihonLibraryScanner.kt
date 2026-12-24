@@ -10,6 +10,7 @@ import java.text.Normalizer
 import java.util.Locale
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.serialization.Serializable
 
 /**
  * Deterministic cross-device series identity derived from NFKC-normalized lowercase title.
@@ -130,8 +131,14 @@ data class ScannedMangaSeries(
     val folderId: String,
     val coverEntryId: String? = null,
     val coverHandle: String? = null,
+    /** Changes when the cover file does; null if the folder doesn't say its size and date. */
+    val coverStamp: String? = null,
     val chapters: List<ScannedMangaChapter>,
 )
+
+/** What a chapter archive held when it had this [size] and date: enough to list it again without opening it. */
+@Serializable
+data class ArchiveFacts(val size: Long, val modified: Long, val pageCount: Int, val comicInfo: ComicInfo? = null)
 
 /** Full result of walking a watched manga [DocumentTree] in place. */
 data class MangaLibraryScanResult(
@@ -139,6 +146,8 @@ data class MangaLibraryScanResult(
     val series: List<ScannedMangaSeries>,
     val tachibkFiles: List<ScannedTachibk>,
     val unreadableFolders: Int = 0,
+    /** The chapter archives by entry id, to pass to the next scan of the same folder. */
+    val archives: Map<String, ArchiveFacts> = emptyMap(),
 )
 
 /**
@@ -154,26 +163,57 @@ data class MangaLibraryScanResult(
  * Never copies chapter media files.
  */
 object MihonLibraryScanner {
+    /** Folder listings kept during a scan; a listing of loose pages can be long. */
+    private const val LISTED_FOLDERS = 256
+
     suspend fun scan(
         tree: DocumentTree,
         watchedFolderId: String,
         readArchiveComicInfo: Boolean = true,
+        /** [MangaLibraryScanResult.archives] of the last scan: archives that haven't changed since are not opened again. */
+        known: Map<String, ArchiveFacts> = emptyMap(),
     ): MangaLibraryScanResult {
-        val reported = FailureNotingTree(tree)
+        val reported = ScannedTree(tree, known)
         val result = scanTree(reported, watchedFolderId, readArchiveComicInfo)
-        return result.copy(unreadableFolders = reported.unreadable.size)
+        return result.copy(unreadableFolders = reported.unreadable.size, archives = reported.archives)
     }
 
-    /** Remembers every folder that could not be listed, at whatever depth: such a scan is incomplete. */
-    private class FailureNotingTree(private val tree: DocumentTree) : DocumentTree by tree {
+    /**
+     * The tree of one scan. Remembers every folder that could not be listed, at whatever depth (such a scan is
+     * incomplete), and the folders listed last: finding out what a folder is asks for the same ones several times,
+     * and each listing is slow on Android.
+     */
+    private class ScannedTree(private val tree: DocumentTree, private val known: Map<String, ArchiveFacts>) : DocumentTree by tree {
         val unreadable = HashSet<String>()
+        val archives = HashMap<String, ArchiveFacts>()
+        private val listed = object : LinkedHashMap<String, List<TreeEntry>>(16, 0.75f, true) {
+            override fun removeEldestEntry(eldest: Map.Entry<String, List<TreeEntry>>) = size > LISTED_FOLDERS
+        }
 
-        override fun children(folderId: String): List<TreeEntry>? =
-            tree.children(folderId).also { if (it == null) unreadable.add(folderId) }
+        override fun children(folderId: String): List<TreeEntry>? {
+            listed[folderId]?.let { return it }
+            val children = tree.children(folderId)
+            if (children == null) unreadable.add(folderId) else listed[folderId] = children
+            return children
+        }
+
+        /** The facts of archive [entry], from the last scan if it hasn't changed; null if it can't be opened. */
+        fun factsOf(entry: TreeEntry): ArchiveFacts? {
+            val stamped = entry.size >= 0 && entry.modified > 0
+            val facts = known[entry.id]?.takeIf { stamped && it.size == entry.size && it.modified == entry.modified }
+                ?: runCatching {
+                    MangaArchive.openTreeArchive(tree, entry.id).use { archive ->
+                        val comicInfo = archive.readComicInfo()
+                        ArchiveFacts(entry.size, entry.modified, archive.pageCount, comicInfo)
+                    }
+                }.getOrNull()
+            if (facts != null && stamped) archives[entry.id] = facts
+            return facts
+        }
     }
 
     private suspend fun scanTree(
-        tree: DocumentTree,
+        tree: ScannedTree,
         watchedFolderId: String,
         readArchiveComicInfo: Boolean,
     ): MangaLibraryScanResult {
@@ -286,7 +326,7 @@ object MihonLibraryScanner {
     }
 
     private suspend fun scanRootContainer(
-        tree: DocumentTree,
+        tree: ScannedTree,
         containerId: String,
         defaultSourceName: String?,
         readArchiveComicInfo: Boolean,
@@ -403,7 +443,7 @@ object MihonLibraryScanner {
     }
 
     private suspend fun scanSeriesFolder(
-        tree: DocumentTree,
+        tree: ScannedTree,
         seriesFolderId: String,
         seriesFolderName: String,
         sourceName: String?,
@@ -434,16 +474,8 @@ object MihonLibraryScanner {
                 coroutineContext.ensureActive()
                 val baseName = entry.name.substringBeforeLast('.')
                 val mokuro = mokuroByStem[baseName.lowercase(Locale.ROOT)]
-                var comicInfo: ComicInfo? = null
-                var pageCount = 0
-                if (readArchiveComicInfo) {
-                    runCatching {
-                        MangaArchive.openTreeArchive(tree, entry.id).use { archive ->
-                            comicInfo = archive.readComicInfo()
-                            pageCount = archive.pageCount
-                        }
-                    }
-                }
+                val facts = if (readArchiveComicInfo) tree.factsOf(entry) else null
+                val comicInfo = facts?.comicInfo
                 val title = comicInfo?.title?.takeIf { it.isNotBlank() } ?: baseName
                 val chapterNumber = MangaChapterKeys.parseChapterNumber(baseName, comicInfo?.number)
                 val canonicalKey = MangaChapterKeys.canonicalKey(baseName, chapterNumber)
@@ -458,7 +490,7 @@ object MihonLibraryScanner {
                         isArchive = true,
                         mokuroEntryId = mokuro?.id,
                         mokuroHandle = mokuro?.let { tree.handleOf(it.id) },
-                        pageCount = pageCount,
+                        pageCount = facts?.pageCount ?: 0,
                         comicInfo = comicInfo,
                     ),
                 )
@@ -519,6 +551,7 @@ object MihonLibraryScanner {
             folderId = seriesFolderId,
             coverEntryId = coverEntry?.id,
             coverHandle = coverEntry?.let { tree.handleOf(it.id) },
+            coverStamp = coverEntry?.takeIf { it.size >= 0 && it.modified > 0 }?.let { "${it.id}|${it.size}|${it.modified}" },
             chapters = sortedChapters,
         )
     }

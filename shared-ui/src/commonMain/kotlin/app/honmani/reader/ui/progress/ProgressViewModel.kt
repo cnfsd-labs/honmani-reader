@@ -33,11 +33,14 @@ import app.honmani.reader.data.words.WordProgress
 import app.honmani.reader.sharedui.platform.HonmaniContainer
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
@@ -97,6 +100,8 @@ class ProgressViewModel(
     private val goalMinutes: Flow<Int?> = flowOf(null),
     /** Finished books removed from the library; they still count as finished. */
     private val recordedFinished: Flow<List<FinishedBookEntity>> = flowOf(emptyList()),
+    /** Where the numbers are worked out; tests run it in place. */
+    private val work: CoroutineContext = Dispatchers.Default,
 ) : ViewModel() {
     private val library = combine(books, grades, skill, combine(reviews, goalMinutes, ::Pair), recordedFinished) { books, grades, skill, (reviews, goal), recorded ->
         Library(books, grades, skill, reviews, goal, recorded)
@@ -142,6 +147,7 @@ class ProgressViewModel(
                 }.orEmpty(),
             )
         }
+            .flowOn(work)
             .onEach { state ->
                 store.record(state.milestones.filter { it.reached }.map { it.id }, state.today)
                 // The first run (or a fresh restore) takes the level as known, silently.

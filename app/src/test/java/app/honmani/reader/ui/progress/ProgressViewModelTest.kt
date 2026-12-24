@@ -11,6 +11,7 @@ import app.honmani.reader.data.stats.ReadingDayEntity
 import app.honmani.reader.platform.AndroidKeyValueStore
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -64,6 +65,7 @@ class ProgressViewModelTest {
         goalMinutes = flowOf(goalMinutes),
         today = { today },
         zone = { ZoneId.of("Asia/Tokyo") },
+        work = EmptyCoroutineContext,
     )
 
     @Test

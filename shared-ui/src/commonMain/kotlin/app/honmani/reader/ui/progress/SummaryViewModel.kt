@@ -16,6 +16,7 @@ import app.honmani.reader.data.stats.TopLookup
 import app.honmani.reader.data.time.DayClock
 import app.honmani.reader.sharedui.platform.HonmaniContainer
 import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 
 /** The reading summary of a month or year, chosen on the screen; never the future. */
@@ -56,7 +58,7 @@ class SummaryViewModel(
                 wordsLearned = learned,
             )
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun span(span: SummarySpan) {
         _period.value = _period.value.withSpan(span, today)

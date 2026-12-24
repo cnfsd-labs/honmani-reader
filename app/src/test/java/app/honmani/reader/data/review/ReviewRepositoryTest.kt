@@ -465,4 +465,22 @@ class ReviewRepositoryTest {
         assertEquals(2, repository.heldBackToday(2))
         assertEquals(0, repository.dueCountToday(2))
     }
+
+    @Test
+    fun aWordCountsAsNewOnlyOnTheDayOfItsFirstReview() = runTest {
+        val dao = database.reviewDao()
+        suspend fun reviewed(expression: String, vararg at: Long) {
+            val id = word(expression)
+            at.forEach { dao.insertLogRow(ReviewLogEntity(wordId = id, at = it, grade = 3, elapsedDays = 0.0)) }
+        }
+        reviewed("before", 50, 99)
+        reviewed("both", 99, 100, 150)
+        reviewed("today", 100, 120)
+        reviewed("today too", 130)
+        assertEquals(2, dao.firstReviewsSince(100))
+        assertEquals(2, dao.observeFirstReviewsSince(100).first())
+        assertEquals(1, dao.carriedReviewCountSince(100))
+        assertEquals(4, dao.firstReviewsSince(0))
+        assertEquals(0, dao.carriedReviewCountSince(0))
+    }
 }

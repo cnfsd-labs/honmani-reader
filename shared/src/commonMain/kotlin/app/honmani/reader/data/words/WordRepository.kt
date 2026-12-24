@@ -335,6 +335,9 @@ class WordRepository(
         dao.find(expression, reading)?.let { dao.setStarred(it.id, starred) }
     }
 
+    /** Runs [changes] to many words as one: saved in one go, all or none, and the lists follow once. */
+    suspend fun <T> together(changes: suspend () -> T): T = database.inWriteTransaction(changes)
+
     suspend fun setIgnored(id: Long, ignored: Boolean) = dao.setIgnored(id, ignored)
 
     /** Ignores or un-ignores a saved word by its written form and reading; nothing if it isn't saved. */

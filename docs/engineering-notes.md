@@ -113,6 +113,8 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
 - **What Mihon read** is only in its backups (`Mihon/autobackup/*.tachibk`), beside `downloads`; Android lets the app look into the picked folder
   only. So the app asks for the folder "Mihon" itself; it replaces watched folders inside it, but only after a complete scan, so progress is kept.
   Mihon's covers are in its private storage, out of reach: `cover.jpg` in the series folder, a picture the reader picks, one found online, or the first page.
+- **Scans** (`MangaScanMemory`): page count and ComicInfo of an archive are kept by size and date in a cache file, as opening
+  each one through Android's file access is slow. When what is read from an archive changes, raise the number in the file name.
 - **Online covers** (`MangaCoverFinder`, off by default): AniList allows 30 requests a minute, forbids collecting in bulk and may hold adult entries, so
   one title at a time, only for manga on the device, `isAdult: false`, and only on an exact title. The dialog before switching on is the
   "prominent disclosure" the Play data safety answers rest on: keep it. The file name (`.chosen-`, `.online-`) tells where a cover is from.

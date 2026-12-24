@@ -105,7 +105,6 @@ class MainActivity : ComponentActivity() {
         // (if the reader turned it on) are brought up to date.
         val container = (application as HonmaniApplication).container
         if (!isChangingConfigurations) container.saveAutoBackup()
-        container.saveSyncFile()
         // The home-screen widget (if placed) shows what was read, reviewed or set in this visit.
         if (!isChangingConfigurations) HonmaniWidget.refresh(this)
     }

@@ -118,6 +118,10 @@ class MangaLibraryStore(
     val storeFile: File = File(dataDir, STORE_FILE_NAME)
 
     private val lock = Any()
+
+    /** One writer of the file at a time. Taken alone or inside [lock], never the other way round. */
+    private val writeLock = Any()
+    private var written: MangaLibrarySnapshot? = null
     private val watchedFoldersMap = LinkedHashMap<String, MangaWatchedFolder>()
     private val seriesMap = LinkedHashMap<String, MangaSeries>()
     private val chaptersMap = LinkedHashMap<Pair<String, String>, MangaChapter>()
@@ -373,8 +377,10 @@ class MangaLibraryStore(
                 updatedAt = ts,
             )
             recomputeSeriesStatsLocked(seriesId)
-            persistAndPublishLocked()
+            _state.value = snapshotLocked()
         }
+        // Not under the lock, which the screens wait for: this runs at every page turn.
+        save()
     }
 
     /** Explicitly sets a chapter's read status (e.g. user "Mark as read" / "Mark as unread"). */
@@ -821,9 +827,16 @@ class MangaLibraryStore(
     )
 
     private fun persistAndPublishLocked() {
-        val snap = snapshotLocked()
-        writeTextAtomically(storeFile, json.encodeToString(MangaLibrarySnapshot.serializer(), snap))
-        _state.value = snap
+        _state.value = snapshotLocked()
+        save()
+    }
+
+    /** Brings the file up to the newest state; after it returns, whatever was changed before the call is in the file. */
+    private fun save() = synchronized(writeLock) {
+        val newest = _state.value
+        if (newest !== written && writeTextAtomically(storeFile, json.encodeToString(MangaLibrarySnapshot.serializer(), newest))) {
+            written = newest
+        }
     }
 
     private fun mergeAltTitles(title: String, existing: List<String>, incoming: List<String>): List<String> {

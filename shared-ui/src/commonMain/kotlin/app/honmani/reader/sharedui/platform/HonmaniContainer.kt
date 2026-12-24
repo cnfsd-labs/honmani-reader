@@ -976,11 +976,6 @@ abstract class HonmaniContainer {
 
     private val syncSettings: SyncSettings by lazy { SyncSettings(settingsStore, deviceStore) }
 
-    /** Writes the sync file (if sync is on and something changed) off the main thread. */
-    fun saveSyncFile() {
-        applicationScope.launch { syncFolder.write() }
-    }
-
     /** Takes in what the reader's other phones wrote, then writes this phone's file (if sync is on), off the main thread. */
     fun syncWithFolder() {
         applicationScope.launch { syncFolder.sync() }
@@ -989,10 +984,10 @@ abstract class HonmaniContainer {
     /**
      * Brings [autoBackup] (and the backup folder's copy) up to date if anything changed since the
      * last one, as the reader leaves a book and as the app goes to the background; never on app
-     * start. ttu's reader settings come from the reader page, so this starts on the main thread.
+     * start.
      */
     fun saveAutoBackup(force: Boolean = false) {
-        applicationScope.launch(Dispatchers.Main) { autoBackupNow(force) }
+        applicationScope.launch { autoBackupNow(force) }
     }
 
     /**
@@ -1000,18 +995,19 @@ abstract class HonmaniContainer {
      * Runs in [applicationScope], so leaving the screen doesn't stop it half way.
      */
     suspend fun backUpNow() {
-        applicationScope.launch(Dispatchers.Main) { autoBackupNow(force = true) }.join()
+        applicationScope.launch { autoBackupNow(force = true) }.join()
     }
 
     /** ttu's settings, from its page; null if there is no page to ask. */
     protected open suspend fun readerSettings(): Map<String, String?>? = ttuLibrary.readSettings()
 
-    protected suspend fun autoBackupNow(force: Boolean) {
+    /** Off the main thread: reading and comparing a large library takes a while. Only ttu's page is asked on it. */
+    protected suspend fun autoBackupNow(force: Boolean): Unit = withContext(Dispatchers.Default) {
         // The reading time just counted (the book was left, the app stopped) goes in first.
         readingTracker.settled()
         val outcome = autoBackup.save(force) {
             val readerSettings = try {
-                readerSettings()
+                withContext(Dispatchers.Main) { readerSettings() }
             } catch (_: TtuLibraryException) {
                 null
             }
@@ -1123,7 +1119,7 @@ abstract class HonmaniContainer {
     val mangaShelfSettings: MangaShelfSettings by lazy { MangaShelfSettings(deviceStore) }
 
     val mangaFolders: MangaFolders by lazy {
-        MangaFolders(applicationScope, mangaLibraryStore, tachibkSync, ::openDocumentTree, onScanned = {
+        MangaFolders(applicationScope, mangaLibraryStore, tachibkSync, ::openDocumentTree, memoryFile = File(cacheDir, "manga-scan-1.json"), onScanned = {
             mangaReadAhead.wake()
             mangaCoverFinder.wake()
         })

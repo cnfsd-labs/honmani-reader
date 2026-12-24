@@ -111,7 +111,7 @@ interface ReviewDao : TombstoneWriter {
     suspend fun dueCountReviewedSince(cutoff: Long, now: Long, from: Long): Int
 
     /** Words reviewed since [from] that had a review before: the `carried` rows of [reviewedSince], counted. */
-    @Query("SELECT COUNT(*) FROM (SELECT word_id FROM review_log GROUP BY word_id HAVING MIN(at) < :from AND MAX(at) >= :from)")
+    @Query("SELECT COUNT(DISTINCT l.word_id) FROM review_log l WHERE l.at >= :from AND $REVIEWED_BEFORE")
     suspend fun carriedReviewCountSince(from: Long): Int
 
     /** The due cards' words, most overdue first (the daily limit cuts this list). */
@@ -178,7 +178,7 @@ interface ReviewDao : TombstoneWriter {
     )
     fun observeNewCardCount(now: Long): Flow<Int>
 
-    @Query("SELECT COUNT(*) FROM (SELECT word_id FROM review_log GROUP BY word_id HAVING MIN(at) >= :from)")
+    @Query("SELECT COUNT(DISTINCT l.word_id) FROM review_log l WHERE l.at >= :from AND NOT $REVIEWED_BEFORE")
     fun observeFirstReviewsSince(from: Long): Flow<Int>
 
     @Insert
@@ -211,7 +211,7 @@ interface ReviewDao : TombstoneWriter {
     suspend fun reviewsSince(from: Long): Int
 
     /** Words whose first review was at [from] or later (new cards done today). */
-    @Query("SELECT COUNT(*) FROM (SELECT word_id FROM review_log GROUP BY word_id HAVING MIN(at) >= :from)")
+    @Query("SELECT COUNT(DISTINCT l.word_id) FROM review_log l WHERE l.at >= :from AND NOT $REVIEWED_BEFORE")
     suspend fun firstReviewsSince(from: Long): Int
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
@@ -233,6 +233,9 @@ private suspend fun ReviewDao.clearCardTombstone(wordId: Long) {
 private const val DUE =
     "c.state = 'REVIEW' AND w.scheduler = 'HONMANI' AND w.ignored = 0 AND c.due < :cutoff AND (c.buried_until IS NULL OR c.buried_until <= :now) " +
         "AND c.stability < ${ReviewRules.RETIRE_AFTER_DAYS}"
+
+/** The word of log row `l` had a review before `:from`. Looks only at words reviewed since, not at the whole log. */
+private const val REVIEWED_BEFORE = "EXISTS (SELECT 1 FROM review_log r WHERE r.word_id = l.word_id AND r.at < :from)"
 
 private const val UNINTRODUCED =
     "w.ignored = 0 AND w.status = 'LEARNING' AND w.scheduler = 'HONMANI' AND NOT EXISTS (SELECT 1 FROM review_card c WHERE c.word_id = w.id)"

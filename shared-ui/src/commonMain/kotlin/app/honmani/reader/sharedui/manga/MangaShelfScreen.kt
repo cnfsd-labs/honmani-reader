@@ -8,6 +8,7 @@
  */
 package app.honmani.reader.sharedui.manga
 
+import app.honmani.reader.ui.library.rememberCover
 import app.honmani.reader.ui.theme.MotionLinearProgress
 import kotlinx.coroutines.CoroutineScope
 import androidx.compose.animation.AnimatedVisibility
@@ -69,7 +70,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -79,7 +79,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -99,7 +98,6 @@ import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.platform.LocalPlatformActions
 import app.honmani.reader.sharedui.platform.PickedPlatformFile
 import app.honmani.reader.sharedui.platform.PlatformBackHandler
-import app.honmani.reader.sharedui.platform.decodeImageBitmap
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_close
 import app.honmani.reader.sharedui.resources.action_dismiss
@@ -637,27 +635,22 @@ internal fun MangaCoverThumbnail(
     dataDir: File?,
     modifier: Modifier = Modifier,
 ) {
-    val coverPath = remember(series.coverThumbPath, series.seriesId, dataDir) {
-        val explicit = series.coverThumbPath?.takeIf { File(it).isFile }
-        explicit ?: dataDir?.let { mangaCoverFile(it, series.seriesId) }?.takeIf { it.isFile }?.absolutePath
+    val file = remember(series.coverThumbPath, series.seriesId, dataDir) {
+        val explicit = series.coverThumbPath?.let(::File)?.takeIf { it.isFile }
+        explicit ?: dataDir?.let { mangaCoverFile(it, series.seriesId) }?.takeIf { it.isFile }
     }
-    val bitmap by produceState<ImageBitmap?>(initialValue = null, key1 = coverPath) {
-        value = if (coverPath == null) {
-            null
-        } else {
-            withContext(Dispatchers.IO) {
-                runCatching { decodeImageBitmap(File(coverPath).readBytes()) }.getOrNull()
-            }
-        }
-    }
+    val cover by rememberCover(file, remember(file) { file?.lastModified() ?: 0 })
+    val bitmap = cover?.picture
 
     if (bitmap != null) {
         Image(
-            bitmap = bitmap!!,
+            bitmap = bitmap,
             contentDescription = series.title,
             contentScale = ContentScale.Crop,
             modifier = modifier,
         )
+    } else if (cover == null) {
+        Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant))
     } else {
         PlaceholderCover(series.title, modifier)
     }

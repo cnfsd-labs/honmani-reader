@@ -1385,8 +1385,8 @@ fun MangaViewerScreen(
             }
         }
 
-        // Floating "Scan visible area" pill whenever zoomed in (> 1.25f)
-        if (readingMode != MangaReadingMode.CONTINUOUS_VERTICAL && activeZoomController.scale > 1.25f && activeLookup == null && !showEndOverlay) {
+        // Floating "Scan visible area" pill whenever zoomed in
+        if (readingMode != MangaReadingMode.CONTINUOUS_VERTICAL && activeZoomController.showsPart && activeLookup == null && !showEndOverlay) {
             FilledTonalButton(
                 onClick = {
                     val box = activeZoomController.currentVisibleBox()

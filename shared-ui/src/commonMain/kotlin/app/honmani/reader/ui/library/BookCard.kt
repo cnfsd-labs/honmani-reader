@@ -30,17 +30,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.selected
@@ -278,13 +274,8 @@ internal fun Cover(book: LibraryBook, corner: Dp = 10.dp, elevation: Dp = 0.dp) 
         .then(if (!eInk && elevation > 0.dp) Modifier.shadow(elevation, shape) else Modifier)
         .clip(shape)
         .then(if (eInk) Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape) else Modifier)
-    val density = LocalDensity.current.density
-    val window = LocalWindowInfo.current.containerSize
-    val width = remember(window, density) { CoverCache.targetWidth(minOf(window.width, window.height), density) }
-    val image by produceState<ImageBitmap?>(CoverCache.get(book.cover, width), book.cover, width) {
-        if (value == null) value = CoverCache.load(book.cover, width)
-    }
-    val bitmap = image
+    val cover by rememberCover(book.cover)
+    val bitmap = cover?.picture
     if (bitmap != null) {
         Image(
             bitmap = bitmap,
@@ -292,6 +283,8 @@ internal fun Cover(book: LibraryBook, corner: Dp = 10.dp, elevation: Dp = 0.dp) 
             contentScale = ContentScale.Crop,
             modifier = modifier,
         )
+    } else if (cover == null) {
+        Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant))
     } else {
         // Books without a cover get a stitched binding with their title on a slip.
         PlaceholderCover(book.title, modifier)

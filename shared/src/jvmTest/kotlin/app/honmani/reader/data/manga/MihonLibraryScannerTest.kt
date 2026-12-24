@@ -46,6 +46,54 @@ class MihonLibraryScannerTest {
         assertEquals(listOf("ch:1", "ch:2", "name:vol.2 ch.1", "name:vol.2 ch.2"), chapters.map { it.canonicalChapterKey })
     }
 
+    /** Counts what a scan asks the folder for; both are slow on Android. */
+    private class CountingTree(private val tree: DocumentTree) : DocumentTree by tree {
+        val opened = ArrayList<String>()
+        val listed = ArrayList<String>()
+
+        override fun children(folderId: String) = tree.children(folderId).also { listed += folderId }
+
+        override fun open(id: String) = tree.open(id).also { opened += id }
+
+        override fun openChannel(id: String) = tree.openChannel(id).also { opened += id }
+
+        // A handle that is a path would be opened directly, past this class.
+        override fun handleOf(id: String) = "content://test/$id"
+    }
+
+    @Test
+    fun aSecondScanOpensOnlyNewAndChangedArchives() = runTest {
+        val root = tempFolder.newFolder("Again")
+        val info = "<ComicInfo><Title>First</Title><Number>1</Number></ComicInfo>".toByteArray()
+        writeCbz(File(root, "Series/a 1.cbz"), mapOf("1.png" to tinyPngBytes(), "2.png" to tinyPngBytes(), "ComicInfo.xml" to info))
+        writeCbz(File(root, "Series/a 2.cbz"), mapOf("1.png" to tinyPngBytes()))
+        val first = MihonLibraryScanner.scan(CountingTree(FileDocumentTree(root)), "wf")
+        assertEquals(setOf("Series/a 1.cbz", "Series/a 2.cbz"), first.archives.keys)
+
+        val unchanged = CountingTree(FileDocumentTree(root))
+        assertEquals(first, MihonLibraryScanner.scan(unchanged, "wf", known = first.archives))
+        assertEquals(emptyList<String>(), unchanged.opened)
+
+        writeCbz(File(root, "Series/a 2.cbz"), mapOf("1.png" to tinyPngBytes(), "2.png" to tinyPngBytes(), "3.png" to tinyPngBytes()))
+        writeCbz(File(root, "Series/a 3.cbz"), mapOf("1.png" to tinyPngBytes()))
+        val changed = CountingTree(FileDocumentTree(root))
+        val second = MihonLibraryScanner.scan(changed, "wf", known = first.archives)
+        assertEquals(setOf("Series/a 2.cbz", "Series/a 3.cbz"), changed.opened.toSet())
+        assertEquals(listOf("First" to 2, "a 2" to 3, "a 3" to 1), second.series.single().chapters.map { it.title to it.pageCount })
+    }
+
+    @Test
+    fun aScanListsEachFolderOnce() = runTest {
+        val root = tempFolder.newFolder("Listed")
+        for (chapter in 1..3) {
+            File(root, "Source/Series/Chapter $chapter").mkdirs()
+            File(root, "Source/Series/Chapter $chapter/1.png").writeBytes(tinyPngBytes())
+        }
+        val tree = CountingTree(FileDocumentTree(root))
+        assertEquals(3, MihonLibraryScanner.scan(tree, "wf").series.single().chapters.size)
+        assertEquals(tree.listed.distinct(), tree.listed)
+    }
+
     @Test
     fun oneChapterFromTwoTranslatorsKeepsOneKey() = runTest {
         val root = tempFolder.newFolder("Twice")

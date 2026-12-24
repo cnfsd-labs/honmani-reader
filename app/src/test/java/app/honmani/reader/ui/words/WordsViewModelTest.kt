@@ -14,9 +14,11 @@ import app.honmani.reader.anki.AnkiResult
 import app.honmani.reader.anki.VoiceProblem
 import app.honmani.reader.data.words.LookedUpWord
 import app.honmani.reader.data.words.WordEntity
+import app.honmani.reader.data.words.WordStatus
 import app.honmani.reader.data.words.WordStep
 import app.honmani.reader.data.words.WordRepository
 import app.honmani.reader.lookup.DictionaryLookup
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -42,6 +44,7 @@ import kotlinx.coroutines.test.setMain
 import java.time.ZoneId
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -131,6 +134,7 @@ class WordsViewModelTest {
             saveSort = saveSort,
             progressOf = progressOf,
             revertProgress = revertProgress,
+            work = EmptyCoroutineContext,
         )
         owned += model
         val factory = object : ViewModelProvider.Factory {
@@ -488,5 +492,21 @@ class WordsViewModelTest {
 
         assertEquals(AnkiOutcome.Many(added = 1), reported.await())
         scope.cancel()
+    }
+
+    @Test
+    fun changesToManyWordsAreSavedTogetherOrNotAtAll() = runTest {
+        listOf("猫", "犬").forEach { repository.record(lookedUp(it)) }
+        val ids = repository.all.first().map { it.id }
+        runCatching {
+            repository.together {
+                repository.markLearned(ids[0])
+                repository.delete(ids[1])
+                error("stopped half way")
+            }
+        }
+        val after = repository.all.first()
+        assertEquals(ids.toSet(), after.map { it.id }.toSet())
+        assertTrue(after.none { it.status == WordStatus.LEARNED })
     }
 }

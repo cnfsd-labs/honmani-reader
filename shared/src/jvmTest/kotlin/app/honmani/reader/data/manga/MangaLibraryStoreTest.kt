@@ -4,6 +4,7 @@ import app.honmani.reader.data.backup.BackupCodec
 import app.honmani.reader.data.backup.BackupFile
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import kotlin.concurrent.thread
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -322,5 +323,29 @@ class MangaLibraryStoreTest {
         }
         assertTrue(store.state.value.series.isEmpty())
         assertTrue(store.state.value.chapters.isEmpty())
+    }
+
+    @Test
+    fun pagesTurnedWhileOtherThingsAreSavedAreAllInTheFile() {
+        val dataDir = tempFolder.newFolder("busy")
+        val store = MangaLibraryStore(dataDir)
+        val folder = store.addWatchedFolder("/manga", "Manga")
+        val chapters = (1..4).map {
+            ScannedMangaChapter("ch:$it", "Chapter $it", it.toFloat(), null, "e$it", "h$it", isArchive = true, pageCount = 1000)
+        }
+        store.applyScan(sampleScan(folder.id, "Busy", chapters))
+        val seriesId = MangaSeriesId.of("Busy")
+        val threads = (1..4).map { chapter ->
+            thread {
+                for (page in 1..40) {
+                    store.recordProgress(seriesId, "ch:$chapter", page)
+                    if (page % 10 == 0) store.setReadingMode(seriesId, MangaReadingMode.entries[page / 10 % MangaReadingMode.entries.size])
+                }
+            }
+        }
+        threads.forEach { it.join() }
+        val reopened = MangaLibraryStore(dataDir)
+        assertEquals(store.state.value, reopened.state.value)
+        assertEquals(List(4) { 40 }, reopened.chaptersOf(seriesId).map { it.lastPage })
     }
 }

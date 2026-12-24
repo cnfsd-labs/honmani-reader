@@ -9,6 +9,7 @@ import app.honmani.reader.data.stats.StatsPeriod
 import app.honmani.reader.data.words.WordCounts
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -66,6 +67,7 @@ class StatisticsViewModelTest {
         now = { clock },
         markRefoldExported = markRefoldExported,
         mangaTitles = flowOf(mangaTitles),
+        work = EmptyCoroutineContext,
     )
 
     private fun millis(date: LocalDate, hour: Int) = date.atTime(hour, 0).atZone(zone).toInstant().toEpochMilli()

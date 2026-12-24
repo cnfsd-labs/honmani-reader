@@ -1,8 +1,13 @@
 package app.honmani.reader.sharedui.manga
 
 import app.honmani.reader.data.library.FileDocumentTree
+import app.honmani.reader.data.manga.ArchiveFacts
+import app.honmani.reader.data.manga.ComicInfo
+import app.honmani.reader.data.manga.MangaLibraryScanResult
 import app.honmani.reader.data.manga.MangaLibraryStore
 import app.honmani.reader.data.manga.MangaReadStatus
+import app.honmani.reader.data.manga.MangaScanMemory
+import app.honmani.reader.data.manga.ScannedMangaSeries
 import app.honmani.reader.data.manga.TachibkSync
 import app.honmani.reader.platform.FileKeyValueStore
 import java.io.File
@@ -85,5 +90,45 @@ class MangaFoldersTest {
         }
         assertEquals(2, store.state.value.watchedFolders.size)
         assertTrue(store.state.value.chapters.single().isDownloaded)
+    }
+
+    @Test
+    fun aCoverIsMadeAgainOnlyWhenItsFileChanged() {
+        val memoryFile = File(temp.root, "scan.json")
+        val cover = File(temp.root, "cover-out.jpg")
+        var made = 0
+        fun coverOnce(memory: MangaScanMemory, stamp: String?) = memory.coverOnce(
+            ScannedMangaSeries("s", "Series", sourceName = null, folderId = "f", coverStamp = stamp, chapters = emptyList()), cover,
+        ) {
+            made++
+            cover.writeText("x")
+            cover.absolutePath
+        }
+
+        val memory = MangaScanMemory(memoryFile)
+        assertEquals(cover.absolutePath, coverOnce(memory, "a"))
+        assertEquals(cover.absolutePath, coverOnce(memory, "a"))
+        assertEquals(1, made)
+        val archives = mapOf("Series/1.cbz" to ArchiveFacts(3, 4, 5, ComicInfo(title = "One")))
+        memory.remember(MangaLibraryScanResult("wf", emptyList(), emptyList(), archives = archives), setOf("wf"))
+
+        // The next app start reads it back.
+        val later = MangaScanMemory(memoryFile)
+        assertEquals(archives, later.archivesOf("wf"))
+        coverOnce(later, "a")
+        assertEquals(1, made)
+        coverOnce(later, "b")
+        assertEquals(2, made)
+        cover.delete()
+        coverOnce(later, "b")
+        assertEquals(3, made)
+        // A folder that doesn't say when the cover changed: made every time, as nothing else would notice.
+        coverOnce(later, null)
+        coverOnce(later, null)
+        assertEquals(5, made)
+
+        // A damaged file only means a slow scan.
+        memoryFile.writeText("{")
+        assertEquals(emptyMap<String, ArchiveFacts>(), MangaScanMemory(memoryFile).archivesOf("wf"))
     }
 }

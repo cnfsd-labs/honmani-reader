@@ -7,6 +7,7 @@ import app.honmani.reader.data.difficulty.StoredDifficulty
 import app.honmani.reader.data.library.BookEntity
 import app.honmani.reader.lookup.JapaneseText
 import java.io.File
+import java.lang.ref.SoftReference
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.Dispatchers
@@ -217,8 +218,11 @@ class WordKnowledgeTracker(
     /** Changes arriving closer together than this (page turns, lookups) are worked out once. */
     private val settleMillis: Long = 300,
 ) {
-    /** Words already read, by content hash and grade signature: they only change when a book is graded again. */
-    private val cache = ConcurrentHashMap<String, Pair<String, BookWords?>>()
+    /**
+     * Words already read, by content hash and grade signature: they only change when a book is graded again.
+     * Given up when memory is short (a library of hundreds of read books), then read again.
+     */
+    private val cache = ConcurrentHashMap<String, Pair<String, SoftReference<BookWords>?>>()
     private var progress: Map<Long, WordStep>? = null
     private var generation = -1
 
@@ -336,7 +340,12 @@ class WordKnowledgeTracker(
     }
 
     private fun wordsOf(contentHash: String, signature: String): BookWords? {
-        cache[contentHash]?.let { (cached, words) -> if (cached == signature) return words }
-        return bookWords(contentHash).also { cache[contentHash] = signature to it }
+        cache[contentHash]?.let { (cached, words) ->
+            if (cached == signature) {
+                if (words == null) return null
+                words.get()?.let { return it }
+            }
+        }
+        return bookWords(contentHash).also { cache[contentHash] = signature to it?.let(::SoftReference) }
     }
 }
