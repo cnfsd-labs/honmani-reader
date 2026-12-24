@@ -227,6 +227,7 @@ fun ReaderWebView(
         uncover[0] = scope.launch {
             delay(delayMs)
             uncover[0] = null
+            OpenTiming.onScreen()
             if (!atLibrary) currentOnAtLibraryChanged(false)
         }
     }
@@ -365,6 +366,7 @@ fun ReaderWebView(
                                 if (currentPanelOpen) currentOnDismiss() else webViewRef.view?.let { turnPage(it, message.next) }
                             is BridgeMessage.Library -> ttuLibrary.onMessage(message.message)
                             is BridgeMessage.BookShown -> {
+                                OpenTiming.step("laid out")
                                 currentOnBookShown()
                                 scope.launch {
                                     delay(PLACE_NOTED_MS)
@@ -438,7 +440,10 @@ fun ReaderWebView(
                         if (bookId != openBookId[0]) bookLoading = bookId != null
                         openBookId[0] = bookId
                         when {
-                            wasAtLibrary && !atLibrary && bookId != null -> uncoverAfter(UNCOVER_TIMEOUT_MS)
+                            wasAtLibrary && !atLibrary && bookId != null -> {
+                                OpenTiming.step("page changed")
+                                uncoverAfter(UNCOVER_TIMEOUT_MS)
+                            }
                             // ttu's settings likewise stay covered until drawn, or the book list shows.
                             wasAtLibrary && path == SETTINGS_PATH -> uncoverAfter(UNCOVER_SETTINGS_TIMEOUT_MS)
                             // Another report for the page still opening: stays covered until shown.

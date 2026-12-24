@@ -1,6 +1,7 @@
 package app.honmani.reader.ui.library
 
 import app.honmani.reader.platform.HonmaniLog
+import app.honmani.reader.ui.reader.OpenTiming
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.channels.awaitClose
@@ -1091,6 +1092,7 @@ class LibraryViewModel(
     fun open(id: Long, listen: Boolean = false) {
         if (opening.value != null) return
         opening.value = id
+        OpenTiming.tapped()
         openJob = viewModelScope.launch {
             var opened = false
             try {
@@ -1106,6 +1108,7 @@ class LibraryViewModel(
                 if (ttuBook != known) adder.link(book, ttuBook)
                 syncPosition(book, ttuBook.id, ::askSync)
                 if (listen) audiobooks?.armAutoplay(book.contentHash)
+                OpenTiming.step("page asked")
                 stage?.open(ttuBook.id) ?: ttu.open(ttuBook.id)
                 opened = true
                 dao.setLastOpened(book.id, now())
