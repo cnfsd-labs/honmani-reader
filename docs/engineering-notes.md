@@ -36,7 +36,8 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
   if its content changed (never on start), dropped over 10 MB, offered once on a new install). Everything tied to this phone (first start, encrypted keys,
   AnkiDroid ids, sync account) is in `device` preferences, never backed up (`BackupRulesTest`). Backed-up setting names and types, the backup file name and the Anki note type ids are permanent (`BackupSettingKeysTest`).
 - **Application ID** `app.honmani.reader` is permanent. Play bundles come from the "Release bundle"
-  workflow (tag `release/<version>`: version name from the tag, version code = run number × 10 + attempt); other builds stay unsigned or debug-signed.
+  workflow (tag `release/<version>`: version name from the tag, version code = run number × 10 + attempt); other builds stay unsigned or debug-signed. `scripts/play-upload` puts one into the
+  closed test (key outside git, testing tracks only; it stops if an earlier version is still in review).
 - **Versions:** AGP 9.5 with built-in Kotlin (no `org.jetbrains.kotlin.android`), Gradle 9.9, Kotlin
   2.5, KSP 2.3 (move together), compileSdk 37.2 (Compose 1.13 needs 37.1+), targetSdk 36 (raise deliberately).
 - **Settings index:** `ui/settings/SettingsIndex.kt` is the one list behind the Settings pages and their search:

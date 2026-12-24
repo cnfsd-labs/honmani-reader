@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""Puts an app bundle into a testing track on Google Play (never production).
+
+  scripts/play-upload check                        which tracks there are and what they hold; changes nothing
+  scripts/play-upload upload <aab> <notes.txt>     uploads the bundle and releases it to the closed test
+
+Options: --track NAME            needed only if there is more than one closed testing track
+         --replace-in-review     also if an earlier version is still in review (that review starts over)
+
+The service account's key is ~/.config/honmani/play-service-account.json (or $PLAY_KEY_FILE), never in git.
+Needs only Python and openssl. https://developers.google.com/android-publisher
+"""
+import argparse, base64, json, os, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
+
+PACKAGE = "app.honmani.reader"
+HOST = os.environ.get("PLAY_API", "https://androidpublisher.googleapis.com")
+NOT_CLOSED = {"production", "beta", "qa", "internal"}  # beta: open testing; qa/internal: internal testing
+NOTES_LIMIT = 500
+
+
+def fail(message):
+    sys.exit(f"play-upload: {message}")
+
+
+def b64(data):
+    return base64.urlsafe_b64encode(data).rstrip(b"=")
+
+
+def send(method, url, token=None, body=None, kind="application/json"):
+    headers = {"Content-Type": kind}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    request = urllib.request.Request(url, data=body, method=method, headers=headers)
+    try:
+        with urllib.request.urlopen(request, timeout=600) as answer:
+            text = answer.read()
+    except urllib.error.HTTPError as error:
+        fail(f"{method} {urllib.parse.urlsplit(url).path} answered {error.code}:\n{error.read().decode(errors='replace')}")
+    except urllib.error.URLError as error:
+        fail(f"no connection: {error.reason}")
+    return json.loads(text) if text.strip() else {}
+
+
+def login():
+    path = os.path.expanduser(os.environ.get("PLAY_KEY_FILE", "~/.config/honmani/play-service-account.json"))
+    if not os.path.exists(path):
+        fail(f"no key at {path}")
+    with open(path) as file:
+        key = json.load(file)
+    now = int(time.time())
+    uri = key["token_uri"]
+    claims = {"iss": key["client_email"], "scope": "https://www.googleapis.com/auth/androidpublisher", "aud": uri, "iat": now, "exp": now + 1800}
+    unsigned = b64(json.dumps({"alg": "RS256", "typ": "JWT"}).encode()) + b"." + b64(json.dumps(claims).encode())
+    # mkstemp: readable by this user only.
+    handle, pem = tempfile.mkstemp()
+    try:
+        with os.fdopen(handle, "w") as file:
+            file.write(key["private_key"])
+        signature = subprocess.run(["openssl", "dgst", "-sha256", "-sign", pem], input=unsigned, capture_output=True, check=True).stdout
+    finally:
+        os.unlink(pem)
+    form = {"grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer", "assertion": (unsigned + b"." + b64(signature)).decode()}
+    return send("POST", uri, body=urllib.parse.urlencode(form).encode(), kind="application/x-www-form-urlencoded")["access_token"]
+
+
+def closed_track(tracks, wanted):
+    names = [track["track"] for track in tracks]
+    closed = [name for name in names if name not in NOT_CLOSED and ":" not in name]
+    if wanted:
+        if wanted not in closed:
+            fail(f"'{wanted}' is no closed testing track; there are: {', '.join(closed) or 'none'}")
+        return wanted
+    used = [track["track"] for track in tracks if track["track"] in closed and track.get("releases")]
+    if len(used) != 1:
+        fail(f"which track? Choose with --track: {', '.join(closed) or 'none there yet'}")
+    return used[0]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("action", choices=["check", "upload"])
+    parser.add_argument("files", nargs="*")
+    parser.add_argument("--track")
+    parser.add_argument("--replace-in-review", action="store_true")
+    args = parser.parse_args()
+    if args.action == "upload":
+        if len(args.files) != 2:
+            parser.error("upload needs the bundle and the release notes")
+        with open(args.files[0], "rb") as file:
+            bundle = file.read()
+        with open(args.files[1], encoding="utf-8") as file:
+            notes = file.read().strip()
+        if not bundle.startswith(b"PK"):
+            fail("this is no app bundle")
+        if not notes or len(notes) > NOTES_LIMIT:
+            fail(f"release notes need 1 to {NOTES_LIMIT} characters, these have {len(notes)}")
+
+    token = login()
+    app = f"/androidpublisher/v3/applications/{PACKAGE}/edits"
+    edit = send("POST", HOST + app, token, b"{}")["id"]
+    base = f"{HOST}{app}/{edit}"
+    tracks = send("GET", f"{base}/tracks", token).get("tracks", [])
+    for track in tracks:
+        for release in track.get("releases", []):
+            print(f"{track['track']}: {release.get('name', '?')} {release.get('versionCodes', [])} {release.get('status')}")
+    if args.action == "check":
+        send("DELETE", base, token)
+        print("Access works. Nothing was changed.")
+        return
+
+    name = closed_track(tracks, args.track)
+    code = send("POST", f"{HOST}/upload{app}/{edit}/bundles?uploadType=media", token, bundle, "application/octet-stream")["versionCode"]
+    release = {"versionCodes": [str(code)], "status": "completed", "releaseNotes": [{"language": "en-US", "text": notes}]}
+    send("PUT", f"{base}/tracks/{name}", token, json.dumps({"track": name, "releases": [release]}).encode())
+    behaviour = "CANCEL_IN_REVIEW_AND_SUBMIT" if args.replace_in_review else "ERROR_IF_IN_REVIEW"
+    send("POST", f"{base}:commit?changesInReviewBehavior={behaviour}", token, b"")
+    print(f"Version {code} is released to '{name}'; testers get it after Google's review.")
+
+
+if __name__ == "__main__":
+    main()
