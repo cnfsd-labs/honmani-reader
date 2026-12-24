@@ -111,7 +111,10 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
   file, then the cache, then the models; one page at a time (`MangaPageOcrService`), a new chapter job replaces the running one.
 - **What Mihon read** is only in its backups (`Mihon/autobackup/*.tachibk`), beside `downloads`; Android lets the app look into the picked folder
   only. So the app asks for the folder "Mihon" itself; it replaces watched folders inside it, but only after a complete scan, so progress is kept.
-  Mihon's covers are in its private storage, out of reach: `cover.jpg` in the series folder, a picture the reader picks, or the first page.
+  Mihon's covers are in its private storage, out of reach: `cover.jpg` in the series folder, a picture the reader picks, one found online, or the first page.
+- **Online covers** (`MangaCoverFinder`, off by default): AniList allows 30 requests a minute, forbids collecting in bulk and may hold adult entries, so
+  one title at a time, only for manga on the device, `isAdult: false`, and only on an exact title. The dialog before switching on is the
+  "prominent disclosure" the Play data safety answers rest on: keep it. The file name (`.chosen-`, `.online-`) tells where a cover is from.
 - **Reading ahead** (`MangaReadAhead`, off by default) runs through the same scheduler as a chapter asked for, which replaces it; a cancel keeps it
   quiet until it is switched on or asked for again. `MangaGrader` grades from the cached text, per device, apart from the books' grades.
 - **Double tap in a manga while the pages settle:** the pager takes the first touch to stop them, so the page never sees it.

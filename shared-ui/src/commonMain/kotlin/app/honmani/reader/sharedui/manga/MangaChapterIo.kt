@@ -279,15 +279,32 @@ private fun writeDownscaledCover(rawBytes: ByteArray, dest: File): Boolean {
  * Saves the picture [bytes] as the cover the reader chose and returns its path; null if it is no picture. A new name
  * each time, so the cover on screen changes.
  */
-internal fun writeChosenCover(dataDir: File, seriesId: String, bytes: ByteArray): String? {
-    val dest = File(mangaCoversDir(dataDir), mangaCoverFile(dataDir, seriesId).nameWithoutExtension + MangaLibraryStore.CHOSEN_COVER + System.currentTimeMillis() + ".jpg")
+internal fun writeChosenCover(dataDir: File, seriesId: String, bytes: ByteArray): String? =
+    writeMarkedCover(dataDir, seriesId, MangaLibraryStore.CHOSEN_COVER, bytes)
+
+/** The same for a cover found online. */
+internal fun writeOnlineCover(dataDir: File, seriesId: String, bytes: ByteArray): String? =
+    writeMarkedCover(dataDir, seriesId, MangaLibraryStore.ONLINE_COVER, bytes)
+
+private fun writeMarkedCover(dataDir: File, seriesId: String, mark: String, bytes: ByteArray): String? {
+    val dest = File(mangaCoversDir(dataDir), mangaCoverFile(dataDir, seriesId).nameWithoutExtension + mark + System.currentTimeMillis() + ".jpg")
     if (!writeDownscaledCover(bytes, dest)) return null
-    deleteChosenCovers(dataDir, seriesId, except = dest)
+    deleteMarkedCovers(dataDir, seriesId, mark, except = dest)
     return dest.absolutePath
 }
 
-internal fun deleteChosenCovers(dataDir: File, seriesId: String, except: File? = null) {
-    val prefix = mangaCoverFile(dataDir, seriesId).nameWithoutExtension + MangaLibraryStore.CHOSEN_COVER
+internal fun deleteOnlineCovers(dataDir: File) {
+    mangaCoversDir(dataDir).listFiles { file -> MangaLibraryStore.isOnlineCover(file.name) }?.forEach { it.delete() }
+}
+
+/** Deletes the covers picked by the reader or found online for one series. */
+internal fun deleteReplacedCovers(dataDir: File, seriesId: String) {
+    deleteMarkedCovers(dataDir, seriesId, MangaLibraryStore.CHOSEN_COVER)
+    deleteMarkedCovers(dataDir, seriesId, MangaLibraryStore.ONLINE_COVER)
+}
+
+private fun deleteMarkedCovers(dataDir: File, seriesId: String, mark: String, except: File? = null) {
+    val prefix = mangaCoverFile(dataDir, seriesId).nameWithoutExtension + mark
     mangaCoversDir(dataDir).listFiles { file -> file.name.startsWith(prefix) && file != except }?.forEach { it.delete() }
 }
 

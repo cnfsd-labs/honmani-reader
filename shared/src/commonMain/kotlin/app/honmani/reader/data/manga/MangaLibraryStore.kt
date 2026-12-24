@@ -50,6 +50,10 @@ data class MangaSeries(
     val altTitles: List<String> = emptyList(),
     val sourceName: String? = null,
     val coverThumbPath: String? = null,
+    /** Its folder holds a cover picture. */
+    val hasOwnCover: Boolean = false,
+    /** When a cover was last looked for online; [MangaLibraryStore.NEVER_ONLINE]: the reader wants none from there. */
+    val onlineCoverAt: Long = 0L,
     val highestChapterRead: Float? = null,
     val lastReadAt: Long = 0L,
     val watchedFolderId: String? = null,
@@ -211,7 +215,9 @@ class MangaLibraryStore(
             val targetSeriesId = matchedSeries?.seriesId ?: scannedSeries.seriesId
             touchedSeriesIds.add(targetSeriesId)
 
-            val thumbPath = matchedSeries?.coverThumbPath?.takeIf { isChosenCover(it) && File(it).isFile }
+            val hasOwnCover = scannedSeries.coverEntryId != null
+            val thumbPath = matchedSeries?.coverThumbPath
+                ?.takeIf { (isChosenCover(it) || (isOnlineCover(it) && !hasOwnCover)) && File(it).isFile }
                 ?: covers?.get(index)
                 ?: matchedSeries?.coverThumbPath
             val mergedAlts = mergeAltTitles(
@@ -226,6 +232,7 @@ class MangaLibraryStore(
                 altTitles = mergedAlts,
                 sourceName = scannedSeries.sourceName ?: matchedSeries?.sourceName,
                 coverThumbPath = thumbPath,
+                hasOwnCover = hasOwnCover,
                 watchedFolderId = scan.watchedFolderId,
             )
 
@@ -406,6 +413,48 @@ class MangaLibraryStore(
         synchronized(lock) {
             val existing = seriesMap[seriesId] ?: return
             seriesMap[seriesId] = existing.copy(coverThumbPath = path)
+            persistAndPublishLocked()
+        }
+    }
+
+    /** Back to the cover from the folder or the first page, whatever is found online. */
+    fun resetCover(seriesId: String) {
+        synchronized(lock) {
+            val existing = seriesMap[seriesId] ?: return
+            seriesMap[seriesId] = existing.copy(coverThumbPath = null, onlineCoverAt = NEVER_ONLINE)
+            persistAndPublishLocked()
+        }
+    }
+
+    /** Series on this device to look for a cover online: without one of their own, and not asked for since [before]. */
+    fun withoutCover(before: Long): List<String> = synchronized(lock) {
+        val onDevice = chaptersMap.values.filter { it.isDownloaded }.mapTo(HashSet()) { it.seriesId }
+        seriesMap.values.filter {
+            val path = it.coverThumbPath
+            it.seriesId in onDevice && it.onlineCoverAt < before && !it.hasOwnCover &&
+                (path == null || !(isChosenCover(path) || isOnlineCover(path)) || !File(path).isFile)
+        }.sortedByDescending { it.lastReadAt }.map { it.seriesId }
+    }
+
+    /** A cover was looked for online; [path] is null if there is none. One the reader picked meanwhile stays. */
+    fun setOnlineCover(seriesId: String, path: String?, at: Long) {
+        synchronized(lock) {
+            val existing = seriesMap[seriesId] ?: return
+            if (existing.onlineCoverAt == NEVER_ONLINE) return
+            val keep = path == null || existing.hasOwnCover || existing.coverThumbPath?.let(::isChosenCover) == true
+            seriesMap[seriesId] = existing.copy(coverThumbPath = if (keep) existing.coverThumbPath else path, onlineCoverAt = at)
+            persistAndPublishLocked()
+        }
+    }
+
+    fun forgetOnlineCovers() {
+        synchronized(lock) {
+            for (series in seriesMap.values.toList()) {
+                seriesMap[series.seriesId] = series.copy(
+                    coverThumbPath = series.coverThumbPath?.takeUnless(::isOnlineCover),
+                    onlineCoverAt = 0L,
+                )
+            }
             persistAndPublishLocked()
         }
     }
@@ -816,6 +865,13 @@ class MangaLibraryStore(
         const val CHOSEN_COVER = ".chosen-"
 
         fun isChosenCover(path: String): Boolean = CHOSEN_COVER in path.substringAfterLast('/').substringAfterLast('\\')
+
+        /** Part of the file name of a cover found online. */
+        const val ONLINE_COVER = ".online-"
+
+        fun isOnlineCover(path: String): Boolean = ONLINE_COVER in path.substringAfterLast('/').substringAfterLast('\\')
+
+        const val NEVER_ONLINE = Long.MAX_VALUE
 
         const val STANDALONE_FOLDER_ID = "standalone-imports"
 

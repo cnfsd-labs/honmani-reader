@@ -521,6 +521,8 @@ adb shell bmgr enable false
   Skip never asks again for that file, also with two folders that each hold one. "Mihon progress auto-sync" on: taken over without asking.
 - "Read text in advance" on -> the next chapters of started series, one of new ones, then a difficulty; "OCR" on another chapter goes first;
   Cancel in the notification ends it.
+- "Get missing covers online" (plus menu or Settings) -> asks first, then covers appear one by one, only where the folder has none; "Use the
+  original cover" in the details keeps the first page for good. Off -> first pages again. Network activity lists graphql.anilist.co and s4.anilist.co.
 
 ## Manga: viewer
 

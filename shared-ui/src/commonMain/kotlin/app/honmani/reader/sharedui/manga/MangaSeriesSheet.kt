@@ -86,7 +86,7 @@ internal fun MangaSeriesSheet(
     val days by remember(series.seriesId) { container.readingDao.observeBook(MangaLibraryStore.mangaStatsBookId(series.seriesId)) }
         .collectAsStateWithLifecycle(emptyList())
     var coverFailed by remember(series.seriesId) { mutableStateOf(false) }
-    val chosenCover = series.coverThumbPath?.let(MangaLibraryStore::isChosenCover) == true
+    val replacedCover = series.coverThumbPath?.let { MangaLibraryStore.isChosenCover(it) || MangaLibraryStore.isOnlineCover(it) } == true
 
     fun chooseCover() {
         scope.launch {
@@ -102,8 +102,8 @@ internal fun MangaSeriesSheet(
 
     fun resetCover() {
         scope.launch(Dispatchers.IO) {
-            store.setCover(series.seriesId, null)
-            deleteChosenCovers(dataDir, series.seriesId)
+            store.resetCover(series.seriesId)
+            deleteReplacedCovers(dataDir, series.seriesId)
         }
     }
 
@@ -155,7 +155,7 @@ internal fun MangaSeriesSheet(
             }
             Column {
                 TextButton(onClick = ::chooseCover) { Text(stringResource(Res.string.manga_cover_choose)) }
-                if (chosenCover) TextButton(onClick = ::resetCover) { Text(stringResource(Res.string.manga_cover_reset)) }
+                if (replacedCover) TextButton(onClick = ::resetCover) { Text(stringResource(Res.string.manga_cover_reset)) }
                 if (coverFailed) Text(stringResource(Res.string.manga_cover_failed), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
         }

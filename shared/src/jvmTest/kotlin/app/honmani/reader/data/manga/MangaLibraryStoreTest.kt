@@ -279,6 +279,39 @@ class MangaLibraryStoreTest {
     }
 
     @Test
+    fun aCoverFoundOnlineMakesWayForTheFoldersOwnAndForTheReadersChoice() {
+        val dataDir = tempFolder.newFolder("data")
+        val store = MangaLibraryStore(dataDir)
+        val folder = store.addWatchedFolder("/manga", "Manga")
+        val id = MangaSeriesId.of("Yotsuba")
+        val plain = sampleScan(folder.id, "Yotsuba", listOf(chapter(1)))
+        val withCover = plain.copy(series = plain.series.map { it.copy(coverEntryId = "cover.jpg") })
+        fun scan(found: MangaLibraryScanResult = plain) = store.applyScan(found) { "/covers/first-page.jpg" }
+        fun cover() = store.state.value.series.single().coverThumbPath
+        val online = java.io.File(dataDir, "y${MangaLibraryStore.ONLINE_COVER}1.jpg").apply { writeText("x") }
+        scan()
+        assertEquals(listOf(id), store.withoutCover(before = 1))
+
+        store.setOnlineCover(id, online.path, at = 5)
+        scan()
+        assertEquals(online.path, cover())
+        assertTrue(store.withoutCover(before = 10).isEmpty())
+
+        scan(withCover)
+        assertEquals("/covers/first-page.jpg", cover())
+        assertTrue(store.withoutCover(before = 10).isEmpty())
+
+        // Sent back by the reader: not looked for again, until it is all switched off and on.
+        scan()
+        store.resetCover(id)
+        store.setOnlineCover(id, online.path, at = 6)
+        assertEquals(null, cover())
+        assertTrue(store.withoutCover(before = Long.MAX_VALUE).isEmpty())
+        store.forgetOnlineCovers()
+        assertEquals(listOf(id), store.withoutCover(before = 1))
+    }
+
+    @Test
     fun aFolderRemovedWhileItIsLookedThroughStaysAway() {
         val store = MangaLibraryStore(tempFolder.newFolder("data"))
         val folder = store.addWatchedFolder("/manga", "Manga")

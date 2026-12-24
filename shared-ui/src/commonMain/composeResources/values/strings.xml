@@ -620,6 +620,7 @@
     <string name="network_purpose_examples">Example sentences download</string>
     <string name="network_purpose_ocr_models">OCR model download</string>
     <string name="network_purpose_manga_ocr_models">Manga OCR model download</string>
+    <string name="network_purpose_manga_covers">Manga covers</string>
     <string name="network_purpose_ai_explain">AI explanation</string>
     <string name="reader_menu_contents">Contents</string>
     <string name="reader_menu_hint">Swipe up or tap the bottom edge for the reader menu</string>
@@ -2180,4 +2181,10 @@
     <string name="settings_manga_read_ahead_title">Recognise manga text in advance</string>
     <string name="settings_manga_read_ahead_summary">Reads the next 3 unread chapters of each manga you are reading, and one of each new one, so words can be tapped right away and the difficulty is known. Uses more battery; pauses while it is low.</string>
     <string name="search_words_manga_read_ahead">manga ocr background advance pre-ocr difficulty battery</string>
+    <string name="settings_manga_online_covers_title">Get missing covers online</string>
+    <string name="settings_manga_online_covers_summary">Finds covers on AniList for manga that would show their first page. Sends their titles to AniList.</string>
+    <string name="search_words_manga_online_covers">manga cover picture image anilist online internet download</string>
+    <string name="manga_online_covers_ask_title">Get covers from AniList?</string>
+    <string name="manga_online_covers_ask">Honmani sends the titles of your manga that have no cover of their own to AniList (anilist.co), now and when you add new ones, and downloads the matching covers. AniList also sees your IP address, as any website does. Nothing else about you or your reading is sent.\n\nSwitching this off removes the covers again.</string>
+    <string name="manga_online_covers_agree">Get covers</string>
 </resources>

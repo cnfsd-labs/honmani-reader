@@ -57,7 +57,11 @@ import app.honmani.reader.data.manga.MangaOcrModelStore
 import app.honmani.reader.data.manga.MangaOcrScheduler
 import app.honmani.reader.data.manga.MangaPageOcrService
 import app.honmani.reader.data.manga.MangaGrader
+import app.honmani.reader.data.manga.AniListCovers
+import app.honmani.reader.data.manga.MangaCoverFinder
 import app.honmani.reader.data.manga.MangaReadAhead
+import app.honmani.reader.sharedui.manga.deleteOnlineCovers
+import app.honmani.reader.sharedui.manga.writeOnlineCover
 import app.honmani.reader.data.manga.MangaShelf
 import app.honmani.reader.data.manga.MangaShelfSettings
 import app.honmani.reader.data.manga.TachibkSync
@@ -1111,7 +1115,27 @@ abstract class HonmaniContainer {
     val mangaShelfSettings: MangaShelfSettings by lazy { MangaShelfSettings(deviceStore) }
 
     val mangaFolders: MangaFolders by lazy {
-        MangaFolders(applicationScope, mangaLibraryStore, tachibkSync, ::openDocumentTree, onScanned = { mangaReadAhead.wake() })
+        MangaFolders(applicationScope, mangaLibraryStore, tachibkSync, ::openDocumentTree, onScanned = {
+            mangaReadAhead.wake()
+            mangaCoverFinder.wake()
+        })
+    }
+
+    private val mangaCoverFinder: MangaCoverFinder by lazy {
+        MangaCoverFinder(
+            scope = applicationScope,
+            enabled = { mangaShelfSettings.onlineCovers.value },
+            store = mangaLibraryStore,
+            source = AniListCovers(),
+            write = { seriesId, bytes -> writeOnlineCover(filesDir, seriesId, bytes) },
+            deleteAll = { deleteOnlineCovers(filesDir) },
+        )
+    }
+
+    fun setMangaOnlineCovers(on: Boolean) {
+        mangaShelfSettings.setOnlineCovers(on)
+        // The scan first tells which manga have a cover in their folder.
+        if (on) mangaFolders.scan(quiet = true) else mangaCoverFinder.clear()
     }
 
     /** Series grades, from the text recognised so far (a cache, see [MangaGrader]). */

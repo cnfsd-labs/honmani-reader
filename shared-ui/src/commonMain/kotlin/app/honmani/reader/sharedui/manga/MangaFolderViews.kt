@@ -15,6 +15,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -30,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.honmani.reader.data.library.WatchedFolder
 import app.honmani.reader.data.manga.MangaShelf
 import app.honmani.reader.data.manga.MangaWatchedFolder
@@ -52,6 +54,9 @@ import app.honmani.reader.sharedui.resources.manga_folder_remove_title
 import app.honmani.reader.sharedui.resources.manga_folders_heading
 import app.honmani.reader.sharedui.resources.manga_import_file
 import app.honmani.reader.sharedui.resources.manga_import_file_details
+import app.honmani.reader.sharedui.resources.manga_online_covers_agree
+import app.honmani.reader.sharedui.resources.manga_online_covers_ask
+import app.honmani.reader.sharedui.resources.manga_online_covers_ask_title
 import app.honmani.reader.sharedui.resources.manga_refresh
 import app.honmani.reader.sharedui.resources.manga_refresh_details
 import app.honmani.reader.ui.PullDownSheet
@@ -203,6 +208,37 @@ internal fun AddMangaSheet(
             }
             HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
             SettingsSwitchRow(entry = SettingsEntry.MANGA_READ_AHEAD, checked = readAhead, onCheckedChange = onReadAhead, colors = colors)
+            MangaOnlineCoversSwitch(colors)
         }
+    }
+}
+
+/** Switching it on first says what is sent to whom. */
+@Composable
+internal fun MangaOnlineCoversSwitch(colors: ListItemColors = ListItemDefaults.colors()) {
+    val container = LocalHonmaniContainer.current
+    val on by container.mangaShelfSettings.onlineCovers.collectAsStateWithLifecycle()
+    var asking by rememberSaveable { mutableStateOf(false) }
+    SettingsSwitchRow(
+        entry = SettingsEntry.MANGA_ONLINE_COVERS,
+        checked = on,
+        onCheckedChange = { if (it) asking = true else container.setMangaOnlineCovers(false) },
+        colors = colors,
+    )
+    if (asking) {
+        AlertDialog(
+            onDismissRequest = { asking = false },
+            title = { Text(stringResource(Res.string.manga_online_covers_ask_title)) },
+            text = { Text(stringResource(Res.string.manga_online_covers_ask)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        asking = false
+                        container.setMangaOnlineCovers(true)
+                    },
+                ) { Text(stringResource(Res.string.manga_online_covers_agree)) }
+            },
+            dismissButton = { TextButton(onClick = { asking = false }) { Text(stringResource(Res.string.action_cancel)) } },
+        )
     }
 }

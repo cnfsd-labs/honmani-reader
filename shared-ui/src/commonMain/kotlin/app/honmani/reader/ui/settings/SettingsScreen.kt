@@ -72,6 +72,7 @@ import app.honmani.reader.data.settings.customAccentColor
 import app.honmani.reader.sharedui.ai.AiSettingsSection
 import app.honmani.reader.sharedui.ocr.OcrModelsCard
 import app.honmani.reader.sharedui.manga.MangaFolderRow
+import app.honmani.reader.sharedui.manga.MangaOnlineCoversSwitch
 import app.honmani.reader.sharedui.manga.rememberMangaFolderAdder
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.platform.LocalPlatformActions
@@ -491,6 +492,7 @@ private fun SettingsRowContent(
         SettingsRow.MANGA_OCR_MODELS -> MangaOcrModelsSettingsRow(onClick = { onOpenPage(SettingsPage.OCR_MODELS) })
         SettingsRow.MANGA_FOLDERS -> MangaFoldersSettingsSection()
         SettingsRow.MIHON_AUTO_SYNC -> MihonAutoSyncSection()
+        SettingsRow.MANGA_ONLINE_COVERS -> MangaOnlineCoversSwitch()
         SettingsRow.MANGA_READ_AHEAD -> MangaReadAheadSection(onNeedModels = { onOpenPage(SettingsPage.OCR_MODELS) })
         SettingsRow.PROGRESS_SYNC -> ProgressSyncSection()
         SettingsRow.BACKUP -> BackupSection()

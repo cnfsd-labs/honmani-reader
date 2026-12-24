@@ -1,6 +1,6 @@
 # Privacy policy for Honmani
 
-*Last updated: 2026-12-22.*
+*Last updated: 2026-12-24.*
 
 Honmani is a free reader for Japanese books and manga for Android and Windows, published by CNFSD Labs. It has no
 account, no ads, no analytics and no tracking. CNFSD Labs does not receive any data from the app.
@@ -152,6 +152,13 @@ not your device's model or operating system version (progress sync sends the nam
   local app data on Windows), excluded from Android AutoBackup, and deletable at any time in Settings. GitHub sees
   only an ordinary download request; pages are read on your device only. Honmani switches off the usage reports (telemetry) of
   ONNX Runtime, the Microsoft library that runs the models.
+- **Manga covers from AniList, only if you switch on "Get missing covers online"** (Settings → Books and sync, or the plus menu
+  of the manga page; off by default, and Honmani asks before it starts): Honmani sends the titles of the manga on your device that have no
+  cover picture of their own, one at a time, to AniList (graphql.anilist.co) and downloads the matching covers
+  (from anilist.co servers), over an encrypted connection: when you switch it on, when a new manga appears, and again after 30 days for those
+  not found. AniList sees the title, your IP address and the app's name; no account, no identifier, no
+  chapters and nothing about your reading. Switching it off deletes the covers it brought.
+  AniList's own [terms and privacy policy](https://anilist.co/terms) apply.
 - **WaniKani, only when you start it** (Settings or Words → Tell Honmani what you already know → WaniKani):
   Honmani sends the read-only API token you pasted to WaniKani (api.wanikani.com), over an encrypted connection, and
   reads back which vocabulary words (and, if you ask, kanji) you have at Guru (stage 5) or above, to mark them as known. The token
