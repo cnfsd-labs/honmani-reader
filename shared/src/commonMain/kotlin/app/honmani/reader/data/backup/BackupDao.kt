@@ -181,8 +181,14 @@ interface BackupDao : TombstoneWriter {
     suspend fun insertCatalog(catalog: OpdsCatalogEntity): Long
 
     // A restored book is back in the library: its statistics and lookups move to its new id.
-    @Query("UPDATE OR REPLACE reading_day SET book_id = :to WHERE book_id = :from")
-    suspend fun moveReadingDays(from: Long, to: Long)
+    @Query("SELECT * FROM reading_day WHERE book_id = :bookId")
+    suspend fun readingDaysOf(bookId: Long): List<ReadingDayEntity>
+
+    @Query("DELETE FROM reading_day WHERE book_id = :bookId")
+    suspend fun deleteReadingDaysOf(bookId: Long)
+
+    @Query("SELECT * FROM book WHERE id = :id")
+    suspend fun book(id: Long): BookEntity?
 
     @Query("UPDATE lookup_event SET book_id = :to WHERE book_id = :from")
     suspend fun moveLookupEvents(from: Long, to: Long)

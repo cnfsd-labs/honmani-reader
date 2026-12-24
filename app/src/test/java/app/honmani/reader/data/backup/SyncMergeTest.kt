@@ -738,6 +738,50 @@ class SyncMergeTest {
     }
 
     @Test
+    fun aSyncWhileABookIsBeingAddedKeepsItsNewerNumbers() = runBlocking<Unit> {
+        val a = phone("a")
+        val b = phone("b")
+        val bookA = a.addBook(book().copy(characters = 400, progress = 0.4f))
+        a.read(bookA, 60)
+        settle(a, b)
+
+        // Added on b, but not handed over to the reader yet, when more reading arrives.
+        val stale = b.db.bookDao().find(b.addBook())!!
+        a.read(bookA, 60)
+        a.db.backupDao().updateBook(a.theBook().copy(characters = 800, progress = 0.8f))
+        settle(a, b)
+        val merged = b.backup.onBookAdded(stale)
+
+        assertEquals(800L, merged.characters)
+        assertEquals(800L, b.theBook().characters)
+        assertEquals(120L, b.secondsRead())
+        assertTrue(b.restored.waiting().isEmpty())
+    }
+
+    @Test
+    fun aDayThatIsTwiceInAFileCountsWithItsLargerNumbers() = runBlocking<Unit> {
+        val a = phone("a")
+        a.addBook()
+        val days = listOf(120L, 60L).map { BackupReadingDay(hash, day, it, it * 10, device = "x") }
+        a.merge(BackupFile(exportedAt = 1, readingDays = days))
+        assertEquals(120L, a.secondsRead())
+    }
+
+    @Test
+    fun finishingABookReachesAPhoneThatOnlyWaitsForIt() = runBlocking<Unit> {
+        val a = phone("a")
+        val b = phone("b")
+        a.addBook(book().copy(characters = 500, progress = 0.5f))
+        settle(a, b)
+        clock += 1_000
+        a.db.bookDao().setFinished(a.theBook().id, 77)
+        settle(a, b)
+
+        assertEquals(77L, b.restored.waiting().single().details!!.finishedAt)
+        assertEquals(77L, b.backup.onBookAdded(b.db.bookDao().find(b.addBook())!!).finishedAt)
+    }
+
+    @Test
     fun theFurthestPositionWinsAndWaitsForTheBookToOpen() = runBlocking<Unit> {
         val a = phone("a")
         val b = phone("b")

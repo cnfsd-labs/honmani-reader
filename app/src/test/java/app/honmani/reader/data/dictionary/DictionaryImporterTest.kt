@@ -1,5 +1,6 @@
 package app.honmani.reader.data.dictionary
 
+import kotlinx.coroutines.CancellationException
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import app.honmani.reader.data.HonmaniDatabase
@@ -236,6 +237,25 @@ class DictionaryImporterTest {
         assertEquals(false, installed.enabled)
         assertEquals(3, installed.priority)
         assertEquals(4, database.termDao().countForDictionary(updated.id))
+    }
+
+    @Test
+    fun anUpdateCancelledWhileTheOldVersionIsClearedAwayKeepsTheNewOne() = runTest {
+        val dao = database.dictionaryDao()
+        val old = importer.import(writeZip(temp.root, sampleDictionary(), "old.zip"))
+        val newer = sampleDictionary() + ("index.json" to index(extra = ""","isUpdatable":true""").replace("2026.10", "2026.11"))
+
+        // The last report comes after the new version took the old one's place.
+        val result = runCatching {
+            importer.import(writeZip(temp.root, newer, "new.zip"), replaces = old.id) {
+                if (dao.observeReady().first().singleOrNull()?.revision == "2026.11") throw CancellationException("cancelled")
+            }
+        }
+
+        assertTrue(result.exceptionOrNull() is CancellationException)
+        val installed = dao.observeReady().first().single()
+        assertEquals("2026.11", installed.revision)
+        assertEquals(4, database.termDao().countForDictionary(installed.id))
     }
 
     @Test

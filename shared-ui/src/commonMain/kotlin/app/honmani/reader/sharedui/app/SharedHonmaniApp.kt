@@ -294,6 +294,8 @@ private fun SharedHonmaniShell(
         container.readingTracker.setBook(if (readerVisible) openEpub?.ttuId else null)
     }
 
+    val countDuringLookup by container.readingTimeSettings.countDuringLookup.collectAsStateWithLifecycle()
+    LaunchedEffect(countDuringLookup) { container.readingTracker.setCountLookupTime(countDuringLookup) }
     LaunchedEffect(activeLookup != null) {
         container.readingTracker.setLookupOpen(activeLookup != null)
         if (activeLookup == null) pageMessages.emit(CLEAR_HIGHLIGHT_MESSAGE)
@@ -308,6 +310,8 @@ private fun SharedHonmaniShell(
             bookWasOpen = false
             container.ttuLibrary.show(TTU_LIBRARY_PATH)
             container.readingTracker.setVisible(false)
+            // The position reached goes to the sync server now.
+            container.progressSync.flush()
             library.bookClosed()
             container.saveAutoBackup()
         }
@@ -547,10 +551,11 @@ private fun SharedHonmaniShell(
             BridgeMessage.Activity -> container.readingTracker.onActivity()
             is BridgeMessage.BookShown -> container.readingTracker.setBook(message.id)
             is BridgeMessage.Position -> {
+                // Also saves the characters: written here as well, the page would be measured against itself.
                 container.readingTracker.onPage(message.id, message.characters, message.progress)
-                scope.launch(Dispatchers.IO) {
-                    container.bookDao.setCharactersByTtuId(message.id, message.characters)
-                    message.progress?.let { container.bookDao.setProgressByTtuId(message.id, it) }
+                container.progressSync.onPosition(message.id, message.characters)
+                message.progress?.let { progress ->
+                    scope.launch(Dispatchers.IO) { container.bookDao.setProgressByTtuId(message.id, progress) }
                 }
             }
             else -> Unit

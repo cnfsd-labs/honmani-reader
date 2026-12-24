@@ -242,15 +242,31 @@ class SyncMerge(
             } else if (entry.key !in waitingBefore && details != null) {
                 ids[entry.key] = nextId
                 newWaiting += WaitingBook(entry.key, nextId--, details)
-            } else if (details != null && waitingBefore[entry.key]?.let { it.details == null || details.characters > it.details.characters } == true) {
+            } else if (details != null) {
                 val waiting = waitingBefore.getValue(entry.key)
                 ids[entry.key] = waiting.id
-                newWaiting += waiting.copy(details = details)
+                val merged = waiting.details?.let { mergeWaiting(it, details) } ?: details
+                if (merged != waiting.details) newWaiting += waiting.copy(details = merged)
             } else {
                 idOf(entry.key)
             }
         }
         return { key -> idOf(key) }
+    }
+
+    /** A book not in this library yet, known from two files: the same rules as for one that is. */
+    private fun mergeWaiting(here: BackupBookDetails, there: BackupBookDetails): BackupBookDetails {
+        val further = if (there.characters > here.characters) there else here
+        val chosen = if (there.updatedAt > here.updatedAt) there else here
+        return further.copy(
+            addedAt = minOf(here.addedAt, there.addedAt),
+            lastOpenedAt = listOfNotNull(here.lastOpenedAt, there.lastOpenedAt).maxOrNull(),
+            finishedAt = chosen.finishedAt,
+            hidden = chosen.hidden,
+            folder = chosen.folder,
+            updatedAt = chosen.updatedAt,
+            score = if (further.score > 0) further.score else maxOf(here.score, there.score),
+        )
     }
 
     /**
@@ -260,7 +276,7 @@ class SyncMerge(
      */
     private suspend fun mergeReadingDays(file: BackupFile, idOf: suspend (String) -> Long) {
         val own = installationId()
-        val days = dao.readingDays().associateBy { Triple(it.bookId, it.day, it.deviceId) }
+        val days = dao.readingDays().associateByTo(HashMap()) { Triple(it.bookId, it.day, it.deviceId) }
         val changed = ArrayList<ReadingDayEntity>()
         for (day in file.readingDays) {
             val device = day.device.ifEmpty { file.deviceId.orEmpty() }
@@ -279,6 +295,8 @@ class SyncMerge(
                 refoldSeconds = maxOf(before?.refoldSeconds ?: 0, day.refoldSeconds),
                 refoldListenSeconds = maxOf(before?.refoldListenSeconds ?: 0, day.refoldListenSeconds),
             )
+            // A file may hold a day twice (under a book and under the entry that waited for it).
+            days[Triple(id, day.day, device)] = after
             if (after != before) changed += after
         }
         if (changed.isNotEmpty()) dao.putReadingDays(changed)

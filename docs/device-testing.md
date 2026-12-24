@@ -542,6 +542,7 @@ adb shell bmgr enable false
 - A word looked up in a bubble: Words -> the word -> "Open in manga" shows that page; back without turning a page -> the chapter still
   continues where it was. Chapter file deleted and scanned -> no "Open in manga". The review card's menu has it too.
 - Last page -> end card (next chapter, back); reopen -> same page.
+- Turn pages quickly -> the next one is there at once, without a loading circle.
 - A chapter with a damaged picture -> "This page can't be shown" on that page only, in every reading mode; the pages around it work.
 
 ## Scanned PDF to EPUB
@@ -567,6 +568,8 @@ and log in the artifact `windows-smoke-test`). By hand on a real PC:
 - Click and Shift + hover look up; Escape steps back one lookup, then closes the panel, then the book; keys work right after opening a book.
 - Page keys, wheel, Ctrl+F; no white or black rectangle over search, settings, review or manga; resize; move to a monitor with other scaling.
 - Speakers use the Japanese Windows voice; AnkiConnect: test, add a card with sound and with a manga picture.
+- Read a few pages -> Progress, Statistics: today's characters grow. With progress sync (KOReader) on, close the book -> the phone opens it there.
+- Close the window in the middle of a manga chapter -> its reading time is there at the next start.
 - Sync folder with a phone: words, progress and highlights arrive (highlights are drawn in the book).
 - Drag over text -> highlight, colour, note, undo; click a picture -> enlarged, wheel zooms, Escape closes it.
 - Bookmark button above the book: add and remove one here, rename, jump ("Back to where you were"); the Highlights tab lists, jumps, copies.

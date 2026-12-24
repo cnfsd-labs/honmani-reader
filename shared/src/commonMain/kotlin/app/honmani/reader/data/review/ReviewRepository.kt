@@ -11,7 +11,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
@@ -45,20 +44,27 @@ class ReviewRepository(
 
     /**
      * Cards due today (before the start of the next day), not buried, cut to [perDay] reviews a
-     * day ([ReviewLimit]), most overdue first. Observed when subscribed: re-subscribe after midnight.
+     * day ([ReviewLimit]), most overdue first; again when the next day starts.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
-    fun observeDueToday(perDay: Flow<Int>): Flow<List<ReviewWord>> = perDay.flatMapLatest { limit ->
-        flow {
-            val time = now()
-            emitAll(
-                combine(
-                    dao.observeDueWords(ReviewRules.dueCutoff(time, zone(), startHour()), time),
-                    dao.observeReviewedSince(ReviewRules.startOfDay(time, zone(), startHour = startHour())),
-                ) { due, done -> ReviewLimit.apply(due, { it.id }, limit, done) },
-            )
-        }
+    fun observeDueToday(perDay: Flow<Int>): Flow<List<ReviewWord>> = combine(perDay, dayStarts(), ::Pair).flatMapLatest { (limit, dayStart) ->
+        val time = now()
+        combine(
+            dao.observeDueWords(ReviewRules.dueCutoff(time, zone(), startHour()), time),
+            dao.observeReviewedSince(dayStart),
+        ) { due, done -> ReviewLimit.apply(due, { it.id }, limit, done) }
     }
+
+    /**
+     * When today started, again whenever that changes: at the next day, and within a minute of a new time zone, start
+     * hour or a computer waking up, so a screen left open moves on to the new day.
+     */
+    private fun dayStarts(): Flow<Long> = flow {
+        while (true) {
+            emit(ReviewRules.startOfDay(now(), zone(), startHour = startHour()))
+            delay((ReviewRules.startOfDay(now(), zone(), 1, startHour()) - now()).coerceIn(1_000L, 60_000L))
+        }
+    }.distinctUntilChanged()
 
     /** The words with a card due today within the limit, once. */
     suspend fun dueToday(perDay: Int): List<ReviewWord> {
@@ -130,20 +136,15 @@ class ReviewRepository(
     /**
      * New cards a session may show today, for the card in Words: what is left of [newPerDay]
      * after today's first reviews, at most the introduced new cards plus the Learning words that
-     * could still be introduced. Like [observeDueCount], re-subscribe after midnight.
+     * could still be introduced. Again when the next day starts.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
-    fun observeNewAvailable(newPerDay: Flow<Int>): Flow<Int> = newPerDay.flatMapLatest { limit ->
-        flow {
-            val time = now()
-            emitAll(
-                combine(
-                    dao.observeNewCardCount(time),
-                    dao.observeUnintroducedCount(),
-                    dao.observeFirstReviewsSince(ReviewRules.startOfDay(time, zone(), startHour = startHour())),
-                ) { existing, fresh, done -> minOf(maxOf(limit - done, 0), existing + fresh) },
-            )
-        }
+    fun observeNewAvailable(newPerDay: Flow<Int>): Flow<Int> = combine(newPerDay, dayStarts(), ::Pair).flatMapLatest { (limit, dayStart) ->
+        combine(
+            dao.observeNewCardCount(now()),
+            dao.observeUnintroducedCount(),
+            dao.observeFirstReviewsSince(dayStart),
+        ) { existing, fresh, done -> minOf(maxOf(limit - done, 0), existing + fresh) }
     }
 
     /**
@@ -179,7 +180,7 @@ class ReviewRepository(
 
     /** Puts a card back as it was (takes back a bury, a suspension or a change of memory). */
     suspend fun restore(card: ReviewCardEntity) {
-        if (words.find(card.wordId) != null) dao.upsert(card)
+        if (words.find(card.wordId) != null) dao.restoreBefore(card)
     }
 
     /** Reviews done since the start of today, and new words among them. */
@@ -194,13 +195,7 @@ class ReviewRepository(
      * next day starts (a screen left open moves on to the new day).
      */
     @OptIn(ExperimentalCoroutinesApi::class)
-    fun observeSummary(): Flow<ReviewSummary> = flow {
-        while (true) {
-            emit(ReviewRules.startOfDay(now(), zone(), startHour = startHour()))
-            val next = ReviewRules.startOfDay(now(), zone(), 1, startHour())
-            delay((next - now()).coerceAtLeast(1_000L))
-        }
-    }.distinctUntilChanged().flatMapLatest { dayStart ->
+    fun observeSummary(): Flow<ReviewSummary> = dayStarts().flatMapLatest { dayStart ->
         combine(
             dao.observeLogsSince(dayStart - (ReviewStats.RETENTION_DAYS + 1) * ReviewRules.DAY_MS),
             dao.observeCardCount(),

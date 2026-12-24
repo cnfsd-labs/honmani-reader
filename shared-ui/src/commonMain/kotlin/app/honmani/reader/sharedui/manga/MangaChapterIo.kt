@@ -8,6 +8,11 @@
  */
 package app.honmani.reader.sharedui.manga
 
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.currentCoroutineContext
+import java.util.concurrent.ConcurrentHashMap
 import androidx.compose.ui.graphics.ImageBitmap
 import app.honmani.reader.data.library.DocumentTree
 import app.honmani.reader.data.manga.MangaArchive
@@ -71,6 +76,38 @@ internal class MangaBitmapCache<K>(
 
     fun clear() {
         synchronized(lock) { map.clear() }
+    }
+}
+
+/**
+ * Loads the pictures of a chapter's pages into [cache], each only once at a time: a page turned to while it is being
+ * loaded ahead waits for that instead of starting again.
+ */
+internal class MangaPageLoader(
+    private val cache: MangaBitmapCache<Int>,
+    private val decode: (pageIndex: Int) -> ImageBitmap?,
+) {
+    private val loading = ConcurrentHashMap<Int, Mutex>()
+
+    fun loaded(pageIndex: Int): ImageBitmap? = cache[pageIndex]
+
+    /** The picture of [pageIndex]; null if it can't be read. Blocks its thread while decoding. */
+    suspend fun load(pageIndex: Int): ImageBitmap? = loading.getOrPut(pageIndex) { Mutex() }.withLock {
+        cache[pageIndex] ?: runCatching { decode(pageIndex) }.getOrNull()?.also { cache.put(pageIndex, it) }
+    }
+
+    /**
+     * Loads the pages after [shown] (as many as are shown together, for the next turn), then the one before. The shown
+     * ones first: were they still loading, the ones ahead would only take their time.
+     */
+    suspend fun loadAround(shown: List<Int>, pageCount: Int) {
+        val first = shown.minOrNull() ?: return
+        val last = shown.max()
+        val ahead = (last + 1..last + shown.size.coerceAtMost(2)) + (first - 1)
+        for (page in shown + ahead) {
+            currentCoroutineContext().ensureActive()
+            if (page in 0 until pageCount) load(page)
+        }
     }
 }
 

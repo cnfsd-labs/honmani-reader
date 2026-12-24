@@ -119,6 +119,32 @@ class ReviewRepositoryTest {
         assertTrue(repository.card(id)!!.updatedAt > 0)
     }
 
+    @Test
+    fun puttingABlankCardBackLeavesItUnstampedToo() = runTest {
+        val id = word("猫")
+        repository.introduce(id)
+        val before = repository.card(id)!!
+        repository.bury(id)
+        assertTrue(repository.card(id)!!.updatedAt > 0)
+        repository.restore(before)
+        assertEquals(before.copy(updatedAt = 0), repository.card(id))
+    }
+
+    @Test
+    fun aScreenLeftOpenShowsTheNextDaysCards() = runTest {
+        val id = word("猫")
+        repository.introduce(id)
+        repository.record(id, Grade.GOOD)
+        val due = repository.card(id)!!.due
+        val seen = mutableListOf<Int>()
+        backgroundScope.launch { repository.observeDueToday(flowOf(ReviewLimit.NO_LIMIT)).collect { seen += it.size } }
+        suspend fun waitFor(size: Int) = withContext(Dispatchers.Default) { withTimeout(10_000) { while (seen.lastOrNull() != size) delay(10) } }
+        waitFor(0)
+        now = due + day
+        testScheduler.advanceTimeBy(61_000)
+        waitFor(1)
+    }
+
     /** Five words reviewed one day apart, then 60 days on: all due, the first one the most overdue. */
     private suspend fun fiveDueWords(): List<Long> {
         val ids = listOf("一", "二", "三", "四", "五").map { word(it) }

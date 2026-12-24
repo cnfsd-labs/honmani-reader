@@ -288,10 +288,11 @@ class DictionaryImporter(
             pending.copy(priority = dictionaryDao.nextPriority())
         }
         val id = dictionaryDao.insert(placed)
-        try {
-            var termCount = 0
-            var metaCount = 0
-            var kanjiCount = 0
+        var termCount = 0
+        var metaCount = 0
+        var kanjiCount = 0
+        var oldIdToDelete: Long? = null
+        val final = try {
             meter.start()
             terms(id) { termCount += it }
             kanji(id) { kanjiCount += it }
@@ -300,8 +301,7 @@ class DictionaryImporter(
             // A switch, move or delete of the old version while the update ran wins over the copy taken at the start.
             // Mark the old version IMPORTING atomically during the swap so lookups stop using it at
             // once, then batch-delete its rows outside the transaction so WAL doesn't balloon.
-            var oldIdToDelete: Long? = null
-            val final = database.inWriteTransaction {
+            database.inWriteTransaction {
                 // A delete marks the dictionary IMPORTING at once and removes its rows over a while:
                 // from that moment it is gone for the update too, not only once its row is.
                 val old = replaced?.let {
@@ -316,28 +316,29 @@ class DictionaryImporter(
                 dictionaryDao.markReady(id, termCount, metaCount, kanjiCount)
                 if (old != null) placed.copy(enabled = old.enabled, priority = old.priority) else placed
             }
-            oldIdToDelete?.let { oldId ->
-                runCatching {
-                    deleteBatched(oldId)
-                    reclaimSpace()
-                }.onFailure { e ->
-                    HonmaniLog.w(TAG, "Cleaning up replaced dictionary $oldId failed; will retry on next sweep", e)
-                }
-            }
-            meter.finish()
-            return final.copy(
-                id = id,
-                status = DictionaryEntity.Status.READY,
-                termCount = termCount,
-                metaCount = metaCount,
-                kanjiCount = kanjiCount,
-            )
         } catch (e: Throwable) {
             withContext(NonCancellable) {
                 runCatching { deleteBatched(id) }.onFailure { cleanupError -> e.addSuppressed(cleanupError) }
             }
             throw e
         }
+        // The new version is in use from here on: a cancelled or failed clean-up must not delete it, as the old one is gone.
+        oldIdToDelete?.let { oldId ->
+            runCatching {
+                deleteBatched(oldId)
+                reclaimSpace()
+            }.onFailure { e ->
+                HonmaniLog.w(TAG, "Cleaning up replaced dictionary $oldId failed; will retry on next sweep", e)
+            }
+        }
+        meter.finish()
+        return final.copy(
+            id = id,
+            status = DictionaryEntity.Status.READY,
+            termCount = termCount,
+            metaCount = metaCount,
+            kanjiCount = kanjiCount,
+        )
     }
 
     private suspend fun insertMeta(dictionaryId: Long, rows: List<YomitanTermMeta>): Int {

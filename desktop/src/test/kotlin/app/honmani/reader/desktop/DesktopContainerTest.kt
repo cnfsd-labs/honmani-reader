@@ -32,6 +32,22 @@ class DesktopContainerTest {
         }
     }
 
+    /** An open manga chapter holds its last minutes itself; the window goes after the database. */
+    @Test
+    fun whatAScreenStillHoldsIsSavedBeforeTheBackupOnExit() {
+        val container = DesktopContainer(tempFolder.root)
+        try {
+            var saved = false
+            container.unsavedReading += { saved = !container.autoBackup.file.isFile }
+            container.autoBackup.answered()
+            runBlocking { container.finishBeforeExit() }
+            assertTrue(saved)
+            assertTrue(container.autoBackup.file.isFile)
+        } finally {
+            container.close()
+        }
+    }
+
     /** What Settings → Backup does on the desktop: write where the reader picked, read it back, restore. */
     @Test
     fun aBackupSavedToAChosenFileCanBeRestoredInAnotherInstallation() = runBlocking {

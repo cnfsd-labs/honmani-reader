@@ -1,7 +1,6 @@
 package app.honmani.reader.desktop
 
 import app.honmani.reader.data.library.BookImporter
-import app.honmani.reader.data.ocr.OcrCheckpointStore
 import app.honmani.reader.data.ocr.OcrModelStore
 import app.honmani.reader.data.ocr.PdfOcrJobState
 import app.honmani.reader.data.ocr.PdfOcrPipeline
@@ -134,7 +133,9 @@ class DesktopPdfOcrScheduler(
                     is BookImporter.Result.Added,
                     is BookImporter.Result.AlreadyInLibrary,
                     -> {
-                        OcrCheckpointStore.delete(jobWorkDir)
+                        // Read on another device before: its progress and statistics join the book.
+                        if (importResult is BookImporter.Result.Added) bookImporter.restoreFor(importResult.book)
+                        jobWorkDir.deleteRecursively()
                         _state.value = PdfOcrJobState.Completed(
                             jobId = next.jobId,
                             title = next.title,

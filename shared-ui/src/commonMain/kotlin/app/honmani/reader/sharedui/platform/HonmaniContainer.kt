@@ -1,5 +1,6 @@
 package app.honmani.reader.sharedui.platform
 
+import java.util.concurrent.CopyOnWriteArraySet
 import app.honmani.reader.data.ai.AiVisionException
 import app.honmani.reader.anki.AnkiApi
 import app.honmani.reader.anki.AnkiExporter
@@ -552,6 +553,12 @@ abstract class HonmaniContainer {
     val finishedBookDao: FinishedBookDao by lazy { database.finishedBookDao() }
 
     val milestoneStore: MilestoneStore by lazy { MilestoneStore(deviceStore) }
+
+    /**
+     * Save what a screen counted and holds itself (an open manga chapter), for the end of the program: the desktop's
+     * window goes only after the database is closed.
+     */
+    val unsavedReading: MutableSet<suspend () -> Unit> = CopyOnWriteArraySet()
 
     /** Counts reading time and characters; fed by the reader screen and ttu's position reports. */
     val readingTracker: ReadingTracker by lazy {

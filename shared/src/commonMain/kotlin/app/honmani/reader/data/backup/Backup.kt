@@ -547,33 +547,48 @@ class Backup(
      * A book was added to the library: if a restored one was waiting for it, its progress and
      * statistics move to it. Returns the book as it is now.
      */
-    suspend fun onBookAdded(book: BookEntity): BookEntity {
-        val waiting = restored.waiting().firstOrNull { it.key == book.contentHash } ?: return book
+    suspend fun onBookAdded(book: BookEntity): BookEntity = restoring.withLock {
+        // One at a time with a sync, which may have changed the book and what waits for it meanwhile.
+        val waiting = restored.waiting().firstOrNull { it.key == book.contentHash } ?: return@withLock book
         val details = waiting.details
-        if (details == null) {
-            // Only its statistics were kept (it was removed from this library): they join it again.
-            database.inWriteTransaction {
-                dao.moveReadingDays(waiting.id, book.id)
-                dao.moveLookupEvents(waiting.id, book.id)
-                dao.moveWordLookups(waiting.id, book.id)
-            }
-            restored.remove(waiting)
-            return book
-        }
+        var before = book
         val merged = database.inWriteTransaction {
-            withFolder(merge(book, details), details).also { merged ->
-                dao.moveReadingDays(waiting.id, book.id)
-                dao.moveLookupEvents(waiting.id, book.id)
-                dao.moveWordLookups(waiting.id, book.id)
-                if (merged != book) dao.updateBook(merged)
-            }
+            before = dao.book(book.id) ?: book
+            // Without details only its statistics were kept (it was removed from this library): they join it again.
+            val merged = if (details == null) before else withFolder(merge(before, details), details)
+            moveReadingDays(waiting.id, book.id)
+            dao.moveLookupEvents(waiting.id, book.id)
+            dao.moveWordLookups(waiting.id, book.id)
+            if (merged != before) dao.updateBook(merged)
+            merged
         }
         // Only now: if the move failed, the book keeps waiting and the next add tries again.
         restored.remove(waiting)
-        if (merged.characters > book.characters) {
+        if (details != null && merged.characters > before.characters) {
             restored.setPosition(book.contentHash, position(merged, details.lastOpenedAt ?: details.addedAt))
         }
-        return merged
+        merged
+    }
+
+    /** The reading days of book [from] become [to]'s; a day both have keeps the larger numbers, as in a merge. */
+    private suspend fun moveReadingDays(from: Long, to: Long) {
+        val moving = dao.readingDaysOf(from)
+        if (moving.isEmpty()) return
+        val there = dao.readingDaysOf(to).associateBy { it.day to it.deviceId }
+        dao.putReadingDays(
+            moving.map { day ->
+                val other = there[day.day to day.deviceId]
+                day.copy(
+                    bookId = to,
+                    seconds = maxOf(day.seconds, other?.seconds ?: 0),
+                    characters = maxOf(day.characters, other?.characters ?: 0),
+                    listenSeconds = maxOf(day.listenSeconds, other?.listenSeconds ?: 0),
+                    refoldSeconds = maxOf(day.refoldSeconds, other?.refoldSeconds ?: 0),
+                    refoldListenSeconds = maxOf(day.refoldListenSeconds, other?.refoldListenSeconds ?: 0),
+                )
+            },
+        )
+        dao.deleteReadingDaysOf(from)
     }
 
     /**

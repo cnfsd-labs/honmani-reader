@@ -249,7 +249,8 @@ object MangaViewerState {
 
 /**
  * Reading time and characters of one opened chapter, not saved yet. Belongs to the chapter rather
- * than the screen, so what is left when switching chapters is saved instead of dropped.
+ * than the screen, so what is left when switching chapters is saved instead of dropped. Leaving a
+ * chapter takes them from two threads.
  */
 internal class MangaChapterStats(private val ocr: Map<Int, MangaPageOcr>) {
     var seconds = 0L
@@ -261,11 +262,13 @@ internal class MangaChapterStats(private val ocr: Map<Int, MangaPageOcr>) {
     private var shownSince = 0L
     private val credited = HashSet<Int>()
 
+    @Synchronized
     fun addSeconds(amount: Long) {
         seconds += amount
     }
 
     /** [pages] are on screen from [nowMs] on; credits the ones before with what was read there. */
+    @Synchronized
     fun show(pages: List<Int>, nowMs: Long) {
         if (pages == shown) return
         val dwellMs = nowMs - shownSince
@@ -281,6 +284,7 @@ internal class MangaChapterStats(private val ocr: Map<Int, MangaPageOcr>) {
     }
 
     /** Hands over the seconds and characters counted so far and starts again at 0. */
+    @Synchronized
     fun take(): Pair<Long, Long> = (seconds to characters).also {
         seconds = 0L
         characters = 0L

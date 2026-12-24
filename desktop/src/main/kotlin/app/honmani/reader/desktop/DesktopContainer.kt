@@ -192,10 +192,14 @@ class DesktopContainer(
         }
     }
 
-    /** What must be saved before the program ends: the reading time counted last, and the backup. */
+    /** What must be saved before the program ends: the reading time and position reached last, and the backup. */
     suspend fun finishBeforeExit() {
         readingTracker.setForeground(false)
+        unsavedReading.forEach { it() }
+        // Written down first, so a slow server only delays it until the next start.
+        progressSync.flush()
         autoBackupNow(force = false)
+        progressSync.idle()
     }
 
     // Without WebView2 no page ever answers, and the exit waits only a few seconds in all.

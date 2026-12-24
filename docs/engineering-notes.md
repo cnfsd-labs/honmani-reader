@@ -135,6 +135,8 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
   `upgradeUuid` is permanent.
 - **One Honmani at a time on Windows** (`SingleInstance`, a file lock in the data folder): two would overwrite each other's settings and progress.
   A second start brings the open window to the front; one started while the first is closing waits for it.
+- **What the desktop's reader page reports** goes to `ReadingTracker` and `ProgressSync`, as on Android. Never write a book's characters beside
+  the tracker: it measures a page by the characters saved before, and counted nothing whenever the other write came first (until 2026-12-24).
 - **Manga chapters whose numbers start again in each volume** ("Vol.2 Ch.1") count as different chapters; the same number from two translators
   is one chapter.
 - **PDF OCR:** every PDF is read by OCR; a checkpoint per page lets a retry go on; the EPUB keeps the PDF's hash, so the same PDF is recognised.
