@@ -17,10 +17,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -143,55 +141,61 @@ private fun GlossLineRow(line: GlossLine, onLookup: (String) -> Unit, scanTaps: 
  */
 @Composable
 private fun annotated(items: List<GlossItem>, onLookup: (String) -> Unit): AnnotatedString {
-    val tag = SpanStyle(
-        background = MaterialTheme.colorScheme.surfaceContainerHighest,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        fontSize = 0.8.em,
-    )
+    val currentOnLookup by rememberUpdatedState(onLookup)
+    val surfaceContainerHighest = MaterialTheme.colorScheme.surfaceContainerHighest
+    val onSurfaceVariant = MaterialTheme.colorScheme.onSurfaceVariant
+    val primary = MaterialTheme.colorScheme.primary
     val eInk = LocalEInk.current
-    val keyword = SpanStyle(
-        color = MaterialTheme.colorScheme.primary,
-        fontWeight = FontWeight.Bold,
-        textDecoration = if (eInk) TextDecoration.Underline else TextDecoration.None,
-    )
-    val link = TextLinkStyles(
-        SpanStyle(
-            color = MaterialTheme.colorScheme.primary,
+    return remember(items, surfaceContainerHighest, onSurfaceVariant, primary, eInk) {
+        val tag = SpanStyle(
+            background = surfaceContainerHighest,
+            color = onSurfaceVariant,
+            fontSize = 0.8.em,
+        )
+        val keyword = SpanStyle(
+            color = primary,
+            fontWeight = FontWeight.Bold,
             textDecoration = if (eInk) TextDecoration.Underline else TextDecoration.None,
-        ),
-    )
-    return buildAnnotatedString {
-        var i = 0
-        while (i < items.size) {
-            when (val item = items[i]) {
-                is GlossItem.Tag -> {
-                    // Labels next to each other share one chip; a chip is set off from text by one space.
-                    val run = items.drop(i).takeWhile { it is GlossItem.Tag }.filterIsInstance<GlossItem.Tag>()
-                    if (i > 0) append(' ')
-                    // Thin spaces pad the chip's background without reading as gaps.
-                    withStyle(tag) { append("\u2009${GlossItem.Tag.join(run)}\u2009") }
-                    i += run.size
-                    if (i < items.size) append(' ')
-                    continue
-                }
-                is GlossItem.Text -> {
-                    val styled: AnnotatedString.Builder.() -> Unit = {
-                        when {
-                            item.keyword -> withStyle(keyword) { append(item.text) }
-                            item.bold -> withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(item.text) }
-                            else -> append(item.text)
+        )
+        val link = TextLinkStyles(
+            SpanStyle(
+                color = primary,
+                textDecoration = if (eInk) TextDecoration.Underline else TextDecoration.None,
+            ),
+        )
+        buildAnnotatedString {
+            var i = 0
+            while (i < items.size) {
+                when (val item = items[i]) {
+                    is GlossItem.Tag -> {
+                        // Labels next to each other share one chip; a chip is set off from text by one space.
+                        val run = items.drop(i).takeWhile { it is GlossItem.Tag }.filterIsInstance<GlossItem.Tag>()
+                        if (i > 0) append(' ')
+                        // Thin spaces pad the chip's background without reading as gaps.
+                        withStyle(tag) { append("\u2009${GlossItem.Tag.join(run)}\u2009") }
+                        i += run.size
+                        if (i < items.size) append(' ')
+                        continue
+                    }
+                    is GlossItem.Text -> {
+                        val styled: AnnotatedString.Builder.() -> Unit = {
+                            when {
+                                item.keyword -> withStyle(keyword) { append(item.text) }
+                                item.bold -> withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(item.text) }
+                                else -> append(item.text)
+                            }
+                        }
+                        val query = item.query
+                        if (query != null) {
+                            withLink(LinkAnnotation.Clickable(query, link) { currentOnLookup(query) }) { styled() }
+                        } else {
+                            styled()
                         }
                     }
-                    val query = item.query
-                    if (query != null) {
-                        withLink(LinkAnnotation.Clickable(query, link) { onLookup(query) }) { styled() }
-                    } else {
-                        styled()
-                    }
+                    is GlossItem.Ruby -> append(item.base) // only in lines without furigana, so not reached
                 }
-                is GlossItem.Ruby -> append(item.base) // only in lines without furigana, so not reached
+                i++
             }
-            i++
         }
     }
 }
@@ -300,16 +304,16 @@ internal fun ScanText(
     onScan: ((String) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
-    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    val layout = remember { arrayOfNulls<TextLayoutResult>(1) }
     val scan by rememberUpdatedState(onScan)
     Text(
         text = text,
         style = style,
         color = color,
-        onTextLayout = { layout = it },
+        onTextLayout = { layout[0] = it },
         modifier = if (onScan == null) modifier else modifier.pointerInput(text) {
             onTapAnywhere { position ->
-                val result = layout ?: return@onTapAnywhere false
+                val result = layout[0] ?: return@onTapAnywhere false
                 val offset = result.getOffsetForPosition(position)
                 // The offset is the nearest gap between characters: take the one the finger is on.
                 val index = listOf(offset, offset - 1).firstOrNull {

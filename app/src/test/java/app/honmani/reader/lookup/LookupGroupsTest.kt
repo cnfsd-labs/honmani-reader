@@ -212,4 +212,35 @@ class LookupGroupsTest {
         assertEquals(WordClass.V1, groups.getValue("食べる").wordClasses)
         assertEquals(0, groups.getValue("橋").wordClasses)
     }
+
+    @Test
+    fun dictionarySectionComputesSensesAndLinesLazily() {
+        var sensesCalls = 0
+        var linesCalls = 0
+        val section = DictionarySection(
+            dictionaryTitle = "JMdict",
+            computeSenses = {
+                sensesCalls++
+                listOf(Sense(listOf("cat")))
+            },
+            computeLines = {
+                linesCalls++
+                listOf(GlossLine(listOf(GlossItem.Text("cat"))))
+            },
+        )
+
+        assertEquals(0, sensesCalls)
+        assertEquals(0, linesCalls)
+        assertEquals(listOf(Sense(listOf("cat"))), section.senses)
+        assertEquals(listOf(Sense(listOf("cat"))), section.senses)
+        assertEquals(1, sensesCalls)
+        assertEquals(0, linesCalls)
+        assertEquals(listOf(GlossLine(listOf(GlossItem.Text("cat")))), section.lines)
+        assertEquals(listOf(GlossLine(listOf(GlossItem.Text("cat")))), section.lines)
+        assertEquals(1, linesCalls)
+        assertEquals(
+            DictionarySection("JMdict", listOf(Sense(listOf("cat"))), listOf(GlossLine(listOf(GlossItem.Text("cat"))))),
+            section,
+        )
+    }
 }

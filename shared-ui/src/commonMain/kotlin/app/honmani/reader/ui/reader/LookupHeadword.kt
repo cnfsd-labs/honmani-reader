@@ -24,8 +24,10 @@ import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -34,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
@@ -78,29 +81,76 @@ internal fun Headword(
 ) {
     // Every segment reserves the ruby line, so kana and kanji share one baseline.
     val rubyStyle = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal, lineHeight = 14.sp).ja()
-    // Wraps between segments, so a long expression stays readable at a large font size.
-    val showKanji = stringResource(Res.string.lookup_show_kanji)
+    val headwordStyle = MaterialTheme.typography.headlineSmall.ja()
+    val hasTappable = tappable.isNotEmpty()
+    val showKanji = if (hasTappable) stringResource(Res.string.lookup_show_kanji) else ""
     val currentOnKanji by rememberUpdatedState(onKanji)
     val spoken = remember(segments) { headwordSpeech(segments) }
+    if (!hasTappable && segments.size == 1) {
+        // Single-segment headword without tappable kanji (most folded rows and kana words):
+        // skip FlowRow multi-pass measurement for pixel-identical layout.
+        val segment = segments[0]
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.semantics { contentDescription = spoken },
+        ) {
+            Text(
+                text = segment.ruby.orEmpty(),
+                style = rubyStyle,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.clearAndSetSemantics {},
+            )
+            Text(
+                text = segment.text,
+                style = headwordStyle,
+                modifier = Modifier.clearAndSetSemantics {},
+            )
+        }
+        return
+    }
+    val underline = if (hasTappable) MaterialTheme.colorScheme.primary else Color.Unspecified
+    val stroke = if (hasTappable) with(LocalDensity.current) { 1.5.dp.toPx() } else 0f
     FlowRow(itemVerticalAlignment = Alignment.Bottom, modifier = Modifier.semantics { contentDescription = spoken }) {
         segments.forEach { segment ->
-            val chars = remember(segment.text) { characters(segment.text) }
-            val tappableChars = remember(chars, tappable) { chars.filter { it in tappable } }
+            val chars = if (hasTappable) remember(segment.text) { characters(segment.text) } else emptyList()
+            val tappableChars = if (hasTappable) remember(chars, tappable) { chars.filter { it in tappable } } else emptyList()
+            if (tappableChars.isEmpty()) {
+                // Fast path for folded rows, kana segments, and words without kanji info: one Text
+                // per segment instead of per-character Texts, Rows, and onGloballyPositioned nodes.
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = segment.ruby.orEmpty(),
+                        style = rubyStyle,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.clearAndSetSemantics {},
+                    )
+                    Text(
+                        text = segment.text,
+                        style = headwordStyle,
+                        modifier = Modifier.clearAndSetSemantics {},
+                    )
+                }
+                return@forEach
+            }
             val singleTappable = tappableChars.singleOrNull().takeIf { chars.size == 1 }
             // For multi-kanji segments, remember each kanji's horizontal centre in the Column's
             // coordinate space (rowLeft + positionInParent) so wide furigana doesn't skew hits.
             val centers = remember(chars, tappable) { mutableMapOf<Int, Float>() }
             var rowLeft by remember(chars, tappable) { mutableFloatStateOf(0f) }
-            val segmentModifier = when {
-                singleTappable != null -> Modifier.clickable(onClickLabel = showKanji, role = Role.Button) { currentOnKanji(singleTappable) }
-                tappableChars.isNotEmpty() -> Modifier.pointerInput(chars, tappable) {
+            val segmentModifier = if (singleTappable != null) {
+                Modifier.clickable(onClickLabel = showKanji, role = Role.Button) { currentOnKanji(singleTappable) }
+            } else {
+                Modifier.pointerInput(chars, tappable) {
                     detectTapGestures { offset ->
                         val nearest = centers.minByOrNull { (_, cx) -> kotlin.math.abs((rowLeft + cx) - offset.x) }?.key
                         val target = nearest?.let { chars.getOrNull(it) } ?: tappableChars.first()
                         currentOnKanji(target)
                     }
                 }
-                else -> Modifier
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = segmentModifier) {
                 Text(
@@ -112,13 +162,11 @@ internal fun Headword(
                     modifier = Modifier.clearAndSetSemantics {},
                 )
                 Row(modifier = Modifier.onGloballyPositioned { rowLeft = it.positionInParent().x }) {
-                    val underline = MaterialTheme.colorScheme.primary
-                    val stroke = with(LocalDensity.current) { 1.5.dp.toPx() }
                     chars.forEachIndexed { index, character ->
                         val isTappable = character in tappable
                         Text(
                             text = character,
-                            style = MaterialTheme.typography.headlineSmall.ja(),
+                            style = headwordStyle,
                             modifier = if (isTappable) {
                                 Modifier
                                     .onGloballyPositioned { coords ->
@@ -175,18 +223,26 @@ internal fun HeadwordWithPitch(
     /** Only the word (and its star): a folded result. */
     plain: Boolean = false,
 ) {
+    val segments = remember(group.expression, group.reading, furigana) {
+        Furigana.shown(group.expression, group.reading, furigana)
+    }
+    if (plain && !starred) {
+        Headword(segments)
+        return
+    }
     val reading = group.reading.ifEmpty { group.expression }
-    val patterns = remember(reading, group.pitches) {
-        group.pitches.map { PitchAccent.pattern(reading, it) }.filter { it.isNotEmpty() }
+    val patterns = if (plain) {
+        emptyList()
+    } else {
+        remember(reading, group.pitches) {
+            group.pitches.map { PitchAccent.pattern(reading, it) }.filter { it.isNotEmpty() }
+        }
     }
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
         itemVerticalAlignment = Alignment.Bottom,
     ) {
-        val segments = remember(group.expression, group.reading, furigana) {
-            Furigana.shown(group.expression, group.reading, furigana)
-        }
         // A kana word written as its reading carries the (first) accent itself, not a copy beside it.
         val pitchOnHeadword = !plain && LocalShowPitch.current && patterns.isNotEmpty() &&
             PitchAccent.fitsHeadword(segments, reading)
@@ -229,9 +285,45 @@ private fun characters(text: String): List<String> =
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun FrequencyBadge(frequency: Frequency, quiet: Boolean = false) {
+    // Only instantiate TooltipBox once tapped, avoiding tooltip state/position setup on every lookup.
+    var tooltipRequested by remember(frequency) { mutableStateOf(false) }
+    val description = stringResource(Res.string.lookup_frequency_badge, frequency.badge)
+    val badge: @Composable (onClick: () -> Unit) -> Unit = { onClick ->
+        if (quiet) {
+            Text(
+                text = frequency.badge,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .semantics { contentDescription = description }
+                    .clickable(role = Role.Button, onClick = onClick)
+                    .padding(end = 8.dp, top = 6.dp, bottom = 6.dp),
+            )
+        } else {
+            Surface(
+                onClick = onClick,
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .semantics { contentDescription = description },
+                shape = RoundedCornerShape(8.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer,
+            ) {
+                Text(
+                    text = frequency.badge,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                )
+            }
+        }
+    }
+    if (!tooltipRequested) {
+        badge { tooltipRequested = true }
+        return
+    }
     val tooltip = rememberTooltipState(isPersistent = true)
     val scope = rememberCoroutineScope()
-    val description = stringResource(Res.string.lookup_frequency_badge, frequency.badge)
+    LaunchedEffect(tooltip) { tooltip.show() }
     TooltipBox(
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
         tooltip = {
@@ -247,33 +339,7 @@ internal fun FrequencyBadge(frequency: Frequency, quiet: Boolean = false) {
         },
         state = tooltip,
     ) {
-        if (quiet) {
-            Text(
-                text = frequency.badge,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .semantics { contentDescription = description }
-                    .clickable(role = Role.Button) { scope.launch { tooltip.show() } }
-                    .padding(end = 8.dp, top = 6.dp, bottom = 6.dp),
-            )
-        } else {
-            Surface(
-                onClick = { scope.launch { tooltip.show() } },
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .semantics { contentDescription = description },
-                shape = RoundedCornerShape(8.dp),
-                color = MaterialTheme.colorScheme.secondaryContainer,
-            ) {
-                Text(
-                    text = frequency.badge,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                )
-            }
-        }
+        badge { scope.launch { tooltip.show() } }
     }
 }
 

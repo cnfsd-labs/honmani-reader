@@ -4,13 +4,37 @@ import app.honmani.reader.data.dictionary.TermEntity
 import kotlinx.serialization.json.JsonArray
 
 /** Senses of one entry from one dictionary. */
-data class DictionarySection(
+class DictionarySection(
     val dictionaryTitle: String,
     /** Plain meanings, for cards and the word list. */
-    val senses: List<Sense>,
+    senses: List<Sense> = emptyList(),
     /** The full definitions as drawn in the panel (examples, notes, references). */
-    val lines: List<GlossLine> = emptyList(),
-)
+    lines: List<GlossLine> = emptyList(),
+    computeSenses: (() -> List<Sense>)? = null,
+    computeLines: (() -> List<GlossLine>)? = null,
+) {
+    val senses: List<Sense> by lazy(LazyThreadSafetyMode.PUBLICATION) { computeSenses?.invoke() ?: senses }
+    val lines: List<GlossLine> by lazy(LazyThreadSafetyMode.PUBLICATION) { computeLines?.invoke() ?: lines }
+
+    fun copy(
+        dictionaryTitle: String = this.dictionaryTitle,
+        senses: List<Sense> = this.senses,
+        lines: List<GlossLine> = this.lines,
+    ): DictionarySection = DictionarySection(dictionaryTitle, senses, lines)
+
+    override fun equals(other: Any?): Boolean =
+        this === other || (other is DictionarySection && dictionaryTitle == other.dictionaryTitle && senses == other.senses && lines == other.lines)
+
+    override fun hashCode(): Int {
+        var result = dictionaryTitle.hashCode()
+        result = 31 * result + senses.hashCode()
+        result = 31 * result + lines.hashCode()
+        return result
+    }
+
+    override fun toString(): String =
+        "DictionarySection(dictionaryTitle=$dictionaryTitle, senses=$senses, lines=$lines)"
+}
 
 /**
  * Entries for the same word (written form and reading) from all dictionaries, in rank order.
@@ -71,11 +95,15 @@ object LookupGroups {
                         .values
                         .sortedWith(compareBy({ it.first().dictionary.priority }, { it.first().dictionary.title }))
                         .map { fromDictionary ->
-                            val shown = shown(fromDictionary.map { it.term })
+                            // Parse each dictionary's JSON definitions lazily: only the first
+                            // dictionary of the top result shows structured lines on open, and
+                            // folded results only show one plain meaning from their first dictionary.
+                            val terms = fromDictionary.map { it.term }
+                            val parsed = lazy(LazyThreadSafetyMode.PUBLICATION) { shown(terms) }
                             DictionarySection(
                                 dictionaryTitle = fromDictionary.first().dictionary.title,
-                                senses = shown.flatMap { GlossaryFormatter.format(it.second) },
-                                lines = linesOf(shown),
+                                computeSenses = { parsed.value.flatMap { GlossaryFormatter.format(it.second) } },
+                                computeLines = { linesOf(parsed.value) },
                             )
                         },
                     frequencies = meta.frequencies,
@@ -85,7 +113,17 @@ object LookupGroups {
                     wordClasses = entries.fold(0) { classes, entry -> classes or WordClass.fromRules(entry.term.rules) },
                 )
             }
-        return mergeReadings(groups)
+        val merged = mergeReadings(groups)
+        // Materialize what the panel draws on its first frame off the main thread: the top entry's
+        // first dictionary (lines + senses) and the one-line folded meanings of the next few entries.
+        merged.firstOrNull()?.sections?.firstOrNull()?.let {
+            it.senses
+            it.lines
+        }
+        for (i in 1 until minOf(merged.size, PREWARM_FOLDED_GROUPS + 1)) {
+            merged[i].sections.firstOrNull()?.senses
+        }
+        return merged
     }
 
     /**
@@ -210,4 +248,5 @@ object LookupGroups {
     )
     private val CONTENT_WORDS = listOf("noun", "verb", "adjective", "adverb", "pronoun", "interjection", "名詞", "動詞", "形容詞", "副詞")
     private val CONTENT_CODE = Regex("n|n-.*|pn|v.*|adj-.*|adv.*|int")
+    private const val PREWARM_FOLDED_GROUPS = 6
 }

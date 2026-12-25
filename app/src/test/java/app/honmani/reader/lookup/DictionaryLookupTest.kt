@@ -9,6 +9,7 @@ import app.honmani.reader.data.dictionary.GlossIndex
 import app.honmani.reader.data.dictionary.LOOKUP_SQL_PLAN_CHECK
 import app.honmani.reader.data.dictionary.TermDao
 import app.honmani.reader.data.dictionary.TermEntity
+import app.honmani.reader.data.dictionary.TermRuleKey
 import app.honmani.reader.data.dictionary.index
 import app.honmani.reader.data.dictionary.writeZip
 import kotlinx.coroutines.test.runTest
@@ -350,10 +351,42 @@ class DictionaryLookupTest {
     /** Counts the term queries a lookup makes. */
     private class CountingTermDao(private val terms: TermDao) : TermDao by terms {
         var queries = 0
+        var fullLoads = 0
 
         override suspend fun findByExpressionOrReading(texts: List<String>): List<TermEntity> {
             queries++
             return terms.findByExpressionOrReading(texts)
+        }
+
+        override suspend fun findByExpressionAndReading(
+            expressionTexts: List<String>,
+            readingTexts: List<String>,
+        ): List<TermEntity> {
+            queries++
+            return terms.findByExpressionAndReading(expressionTexts, readingTexts)
+        }
+
+        override suspend fun findByExpression(expressionTexts: List<String>): List<TermEntity> {
+            queries++
+            return terms.findByExpression(expressionTexts)
+        }
+
+        override suspend fun ruleKeysByExpressionAndReading(
+            expressionTexts: List<String>,
+            readingTexts: List<String>,
+        ): List<TermRuleKey> {
+            queries++
+            return terms.ruleKeysByExpressionAndReading(expressionTexts, readingTexts)
+        }
+
+        override suspend fun ruleKeysByExpression(expressionTexts: List<String>): List<TermRuleKey> {
+            queries++
+            return terms.ruleKeysByExpression(expressionTexts)
+        }
+
+        override suspend fun findByIds(ids: List<Long>): List<TermEntity> {
+            fullLoads++
+            return terms.findByIds(ids)
         }
     }
 
@@ -377,15 +410,27 @@ class DictionaryLookupTest {
         val terms = CountingTermDao(database.termDao())
         val counted = DictionaryLookup(database.dictionaryDao(), terms, database.termMetaDao(), database.kanjiDao())
 
-        // は and はま both match: the words after each (まだ, だ) decide, looked up together.
+        // は and はま both match: the words after each (まだ, だ) decide, looked up together on light rows only.
         val result = counted.lookup("はまだ学校に")
         assertEquals("は" to "は", result.entries.first().let { it.term.expression to it.source })
         assertEquals(listOf("は", "浜"), result.entries.map { it.term.expression }.distinct())
         assertEquals(2, terms.queries)
+        assertEquals(0, terms.fullLoads)
 
         terms.queries = 0
+        terms.fullLoads = 0
         assertEquals("が" to "が", counted.lookup("がいたので").entries.first().let { it.term.expression to it.source })
         assertEquals(2, terms.queries)
+        assertEquals(0, terms.fullLoads)
+
+        // Kanji after the kana run ("学校") is not queried in nextWords, and nextWords loads no full rows.
+        terms.queries = 0
+        terms.fullLoads = 0
+        assertEquals("浜" to "はま", counted.lookup("はま学校").entries.first().let { it.term.expression to it.source })
+        assertEquals(2, terms.queries)
+        assertEquals(0, terms.fullLoads)
+
+        counted.warmUp()
     }
 
     @Test

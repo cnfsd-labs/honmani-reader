@@ -13,6 +13,7 @@ import app.honmani.reader.data.dictionary.TermEntity
 import app.honmani.reader.data.dictionary.TermKey
 import app.honmani.reader.data.dictionary.TermMetaDao
 import app.honmani.reader.data.dictionary.TermMetaEntity
+import app.honmani.reader.data.dictionary.TermRuleKey
 import app.honmani.reader.data.difficulty.LexiconLoader
 import app.honmani.reader.data.difficulty.Segmenter
 import java.util.concurrent.ConcurrentHashMap
@@ -103,6 +104,15 @@ class DictionaryLookup(
 ) {
     private data class Candidate(val source: String, val deinflection: Deinflection)
 
+    private data class MatchedKey(
+        val term: TermRuleKey,
+        val dictionary: DictionaryEntity,
+        val source: String,
+        val inflections: List<Inflection>,
+        val matchedExpression: Boolean,
+        val matchesFurigana: Boolean,
+    )
+
     private data class DictStamp(val id: Long, val priority: Int, val importedAt: Long, val termCount: Int, val metaCount: Int)
     private data class CacheKey(val text: String, val ruby: List<RubySpan>, val maxLength: Int, val dicts: List<DictStamp>)
 
@@ -158,6 +168,22 @@ class DictionaryLookup(
     /** [entry] with its glossary unpacked, so [Glossary.json] reads it. */
     suspend fun unpack(entry: LookupEntry): LookupEntry = entry.copy(term = unpacked(entry.term, entry.dictionary))
 
+    /**
+     * Preloads per-dictionary caches (glossary presets, word-class flags) and touches the term and
+     * meta indexes so the first tap in a book does not pay cold SQLite setup costs.
+     */
+    suspend fun warmUp() {
+        val enabled = dictionaryDao.enabledReady()
+        val wordDicts = enabled.filter { it.termCount > 0 }
+        if (wordDicts.isEmpty()) return
+        termDao.probeOne()
+        if (enabled.any { it.metaCount > 0 }) termMetaDao?.probeOne()
+        for (dict in wordDicts) {
+            presetOf(dict)
+            namesWordClasses(dict)
+        }
+    }
+
     suspend fun lookup(
         text: String,
         ruby: List<RubySpan> = emptyList(),
@@ -184,11 +210,11 @@ class DictionaryLookup(
         // The word classes the first dictionary that names any gives a word (expression and reading).
         val firstClasses = HashMap<Pair<String, String>, Pair<DictionaryEntity, Int>>()
 
-        suspend fun matchTerms(
-            terms: List<TermEntity>,
+        suspend fun matchRuleKeyTerms(
+            terms: List<TermRuleKey>,
             candidatesByText: Map<String, List<Candidate>>,
             base: String,
-        ): List<LookupEntry> {
+        ): List<MatchedKey> {
             // An entry without word classes borrows those another installed dictionary gives
             // the same word (expression and reading); with none it matches uninflected text only.
             // Not one in kana from a dictionary that names word classes: JMdict's なる without any
@@ -201,6 +227,93 @@ class DictionaryLookup(
                 classesByWord.merge(word, classes, Int::or)
                 val dictionary = dictionaries[term.dictionaryId] ?: continue
                 val (first, firstGiven) = firstClasses[word] ?: (dictionary to 0)
+                val byOrder = dictionaryOrder.compare(dictionary, first)
+                if (byOrder < 0) firstClasses[word] = dictionary to classes
+                if (byOrder == 0) firstClasses[word] = first to (firstGiven or classes)
+            }
+            return terms.mapNotNull { term ->
+                val dictionary = dictionaries[term.dictionaryId] ?: return@mapNotNull null
+                val termClasses = WordClass.fromRules(term.rules)
+                    .takeIf { it != 0 }
+                    ?: classesByWord[term.expression to term.reading]?.takeUnless {
+                        term.expression.all(JapaneseText::isKana) && namesWordClasses(dictionary)
+                    }
+                    // ました and でした when tapped themselves, not 増した or 弟子.
+                    ?: if (term.expression in POLITE_AUXILIARIES) WordClass.V5 else 0
+                val matches = (candidatesByText[term.expression].orEmpty().map { it to true }) +
+                    (candidatesByText[term.reading].orEmpty().map { it to false })
+                matches
+                    .filter { (candidate, _) -> candidate.deinflection.fits(termClasses) }
+                    .maxWithOrNull(
+                        compareBy<Pair<Candidate, Boolean>> { !cutsNextWord(it.first.source, base) }.then(matchOrder),
+                    )
+                    ?.let { (candidate, matchedExpression) ->
+                        MatchedKey(
+                            term = term,
+                            dictionary = dictionary,
+                            source = candidate.source,
+                            inflections = candidate.deinflection.inflections,
+                            matchedExpression = matchedExpression,
+                            matchesFurigana = readingPrefix(candidate.source)?.let { prefix ->
+                                Furigana.agrees(prefix, term.reading.ifEmpty { term.expression })
+                            } ?: false,
+                        )
+                    }
+            }
+        }
+
+        // Matches light rows (without glossary blobs) across all candidate groups in one batch;
+        // strings containing kanji cannot match a phonetic reading, so they skip the reading index.
+        suspend fun matchAllKeys(groups: List<Pair<List<Candidate>, String>>): List<List<MatchedKey>> {
+            val byText = groups.map { (candidates, _) -> candidates.groupBy { it.deinflection.text } }
+            val texts = if (byText.size == 1) byText[0].keys else byText.flatMapTo(LinkedHashSet<String>()) { it.keys }
+            if (texts.isEmpty()) return groups.map { emptyList() }
+            val allTerms = texts.chunked(MAX_LOOKUP_TEXTS).flatMap { chunk ->
+                val readingChunk = chunk.filter { text -> text.codePoints().noneMatch(JapaneseText::isKanji) }
+                if (readingChunk.isEmpty()) {
+                    termDao.ruleKeysByExpression(chunk)
+                } else {
+                    termDao.ruleKeysByExpressionAndReading(chunk, readingChunk)
+                }
+            }.filter { it.dictionaryId in dictionaries }.distinctBy { it.id }
+            return groups.indices.map { group ->
+                val candidatesByText = byText[group]
+                val terms = if (groups.size == 1) {
+                    allTerms
+                } else {
+                    allTerms.filter { it.expression in candidatesByText || it.reading in candidatesByText }
+                }
+                matchRuleKeyTerms(terms, candidatesByText, groups[group].second)
+            }
+        }
+
+        // Primary lookup loads full TermEntity rows in a single SQLite round trip (skipping the
+        // reading index for kanji candidates), avoiding a second findByIds table lookup.
+        suspend fun match(candidates: List<Candidate>, base: String = text): List<LookupEntry> {
+            val candidatesByText = candidates.groupBy { it.deinflection.text }
+            val texts = candidatesByText.keys
+            if (texts.isEmpty()) return emptyList()
+            val terms = texts.chunked(MAX_LOOKUP_TEXTS).flatMap { chunk ->
+                val readingChunk = chunk.filter { text -> text.codePoints().noneMatch(JapaneseText::isKanji) }
+                if (readingChunk.isEmpty()) {
+                    termDao.findByExpression(chunk)
+                } else {
+                    termDao.findByExpressionAndReading(chunk, readingChunk)
+                }
+            }.filter { it.dictionaryId in dictionaries }.distinctBy { it.id }
+            val classesByWord = HashMap<Pair<String, String>, Int>()
+            for (term in terms) {
+                val dictionary = dictionaries[term.dictionaryId] ?: continue
+                val classes = WordClass.fromRules(term.rules)
+                if (classes == 0) continue
+                val word = term.expression to term.reading
+                classesByWord[word] = (classesByWord[word] ?: 0) or classes
+                val existing = firstClasses[word]
+                if (existing == null) {
+                    firstClasses[word] = dictionary to classes
+                    continue
+                }
+                val (first, firstGiven) = existing
                 val byOrder = dictionaryOrder.compare(dictionary, first)
                 if (byOrder < 0) firstClasses[word] = dictionary to classes
                 if (byOrder == 0) firstClasses[word] = first to (firstGiven or classes)
@@ -235,30 +348,6 @@ class DictionaryLookup(
                     }
             }
         }
-
-        // Entries for each group of candidates (the prefixes of a base text), from one batch of
-        // queries for all groups: a group's entries are those whose written form or reading is
-        // one of its candidates' texts, and every entry of the same word (written form and
-        // reading) comes with them, so a group sees what a query of its own would have found.
-        suspend fun matchAll(groups: List<Pair<List<Candidate>, String>>): List<List<LookupEntry>> {
-            val byText = groups.map { (candidates, _) -> candidates.groupBy { it.deinflection.text } }
-            val allTerms = (if (byText.size == 1) byText[0].keys else byText.flatMapTo(LinkedHashSet<String>()) { it.keys })
-                .chunked(MAX_LOOKUP_TEXTS)
-                .flatMap { termDao.findByExpressionOrReading(it) }
-                .distinctBy { it.id }
-            return groups.indices.map { group ->
-                val candidatesByText = byText[group]
-                val terms = if (groups.size == 1) {
-                    allTerms
-                } else {
-                    allTerms.filter { it.expression in candidatesByText || it.reading in candidatesByText }
-                }
-                matchTerms(terms, candidatesByText, groups[group].second)
-            }
-        }
-
-        suspend fun match(candidates: List<Candidate>, base: String = text): List<LookupEntry> =
-            matchAll(listOf(candidates to base)).single()
 
         // Only the entries that matched are unpacked.
         suspend fun resolved(matched: List<LookupEntry>) =
@@ -299,13 +388,24 @@ class DictionaryLookup(
         }
         val meta = meta(entries, dictionaries)
         // The words after each match in kana, to weigh where kana text splits (below).
+        // Only kana words participate in cheapest(), so cap each suffix to its leading kana run
+        // and stay on light rows (no glossary blobs loaded).
         val kanaEnds = entries.map { it.source }.filter { it.all(JapaneseText::isKana) }.map { it.length }.distinct()
         val nextWords = if (kanaEnds.size < 2 || meta.values.none { it.kanaRank != null }) {
             emptyMap()
         } else {
-            val ends = kanaEnds.filter { it < text.length }
-            val found = matchAll(ends.map { end -> text.substring(end).let { rest -> candidates(rest, maxLength) to rest } })
-            ends.zip(found).toMap()
+            val ends = kanaEnds.mapNotNull { end ->
+                if (end >= text.length) return@mapNotNull null
+                val rest = text.substring(end)
+                val kanaLen = leadingKanaLength(rest)
+                if (kanaLen == 0) null else Triple(end, rest, minOf(maxLength, kanaLen))
+            }
+            if (ends.isEmpty()) {
+                emptyMap()
+            } else {
+                val found = matchAllKeys(ends.map { (_, rest, limit) -> candidates(rest, limit) to rest })
+                ends.map { it.first }.zip(found).toMap()
+            }
         }
         val nextMeta = metaOfWords(nextWords.values.flatten().map { it.term.expression to it.term.reading }.distinct(), dictionaries)
         // An entry the book's furigana contradicts ranks below every entry it agrees with, even a
@@ -314,34 +414,57 @@ class DictionaryLookup(
         val furiganaDecides = entries.any { it.matchesFurigana }
         fun contradicted(entry: LookupEntry) =
             furiganaDecides && !entry.matchesFurigana && readingPrefix(entry.source) != null
-        fun metaOf(entry: LookupEntry) = metaKey(entry.term.expression, entry.term.reading).let { meta[it] ?: nextMeta[it] }
+        fun metaOfWord(expression: String, reading: String) = metaKey(expression, reading).let { meta[it] ?: nextMeta[it] }
         // In kana a word is as likely as it is common in kana, and somewhat less the more grammar
         // has to be undone: いた is the past of いる, not 板 or 痛. Only with a list that says how
         // common words are in kana.
         val kanaRanks = meta.values.any { it.kanaRank != null }
         // The rank of いる in kana is that of the ichidan verb, not of another dictionary's いる (要る).
-        fun ranksThisWord(entry: LookupEntry): Boolean {
-            val classes = WordClass.fromRules(entry.term.rules)
-            val first = firstClasses[entry.term.expression to entry.term.reading]?.second ?: return true
+        fun ranksThisWord(expression: String, reading: String, rules: String): Boolean {
+            val classes = WordClass.fromRules(rules)
+            val first = firstClasses[expression to reading]?.second ?: return true
             return classes == 0 || classes and first != 0
         }
-        fun kanaCost(entry: LookupEntry): Double = when {
-            !kanaRanks || !entry.source.all(JapaneseText::isKana) -> 0.0
-            DictionaryCatalog.isNames(entry.dictionary.title) -> Double.MAX_VALUE
-            else -> ln(metaOf(entry)?.kanaRank?.takeIf { ranksThisWord(entry) } ?: Segmenter.RARE_RANK.toDouble()) +
-                (if (entry.matchedExpression && entry.inflections.isEmpty()) -KANA_ENTRY_BONUS else 0.0) +
-                Segmenter.inflectionCost(entry.inflections, entry.source.all(Segmenter::isKatakana))
+        fun kanaCostOf(
+            expression: String,
+            reading: String,
+            rules: String,
+            dictionaryTitle: String,
+            source: String,
+            matchedExpression: Boolean,
+            inflections: List<Inflection>,
+        ): Double = when {
+            !kanaRanks || !source.all(JapaneseText::isKana) -> 0.0
+            DictionaryCatalog.isNames(dictionaryTitle) -> Double.MAX_VALUE
+            else -> ln(metaOfWord(expression, reading)?.kanaRank?.takeIf { ranksThisWord(expression, reading, rules) } ?: Segmenter.RARE_RANK.toDouble()) +
+                (if (matchedExpression && inflections.isEmpty()) -KANA_ENTRY_BONUS else 0.0) +
+                Segmenter.inflectionCost(inflections, source.all(Segmenter::isKatakana))
         }
+        fun kanaCost(entry: LookupEntry): Double = kanaCostOf(
+            entry.term.expression,
+            entry.term.reading,
+            entry.term.rules,
+            entry.dictionary.title,
+            entry.source,
+            entry.matchedExpression,
+            entry.inflections,
+        )
         // The rank of 或る in kana says nothing about 或る.
-        fun rankAsWritten(entry: LookupEntry): Double = metaOf(entry)
+        fun rankAsWritten(entry: LookupEntry): Double = metaOfWord(entry.term.expression, entry.term.reading)
             ?.let { if (entry.source.all(JapaneseText::isKana)) it.rank else it.writtenRank ?: it.rank } ?: Double.MAX_VALUE
         // In kana, a match ranks below a shorter one when the word after the shorter one runs past
         // its end and the two are more common in kana than the match and the word after it: は +
         // まだ in 私はまだ, not 浜 + だ; が + いた, not 害 + た. Only with kana ranks.
-        fun cheapest(found: List<LookupEntry>) = found.filter { it.source.all(JapaneseText::isKana) }
+        fun cheapestEntries(found: List<LookupEntry>) = found.filter { it.source.all(JapaneseText::isKana) }
             .groupBy { it.source.length }.mapValues { (_, same) -> same.minOf(::kanaCost) }
-        val firstCosts = cheapest(entries)
-        val nextCosts = nextWords.mapValues { (_, found) -> cheapest(found) }
+        fun cheapestKeys(found: List<MatchedKey>) = found.filter { it.source.all(JapaneseText::isKana) }
+            .groupBy { it.source.length }.mapValues { (_, same) ->
+                same.minOf {
+                    kanaCostOf(it.term.expression, it.term.reading, it.term.rules, it.dictionary.title, it.source, it.matchedExpression, it.inflections)
+                }
+            }
+        val firstCosts = cheapestEntries(entries)
+        val nextCosts = nextWords.mapValues { (_, found) -> cheapestKeys(found) }
         val splitInside = firstCosts.keys.filterTo(HashSet()) { long ->
             val withNext = firstCosts.getValue(long) + (nextCosts[long]?.values?.minOrNull() ?: 0.0)
             firstCosts.any { (short, cost) ->
@@ -536,7 +659,7 @@ class DictionaryLookup(
             .toMap()
         if (targets.isEmpty()) return Triple(entries, emptySet(), emptySet())
         val found = targets.values.map { it.word }.distinct().chunked(MAX_LOOKUP_TEXTS)
-            .flatMap { termDao.findByExpressionOrReading(it) }
+            .flatMap { termDao.findByExpression(it) }
         val unresolved = HashSet<Long>()
         val resolved = entries.flatMap { entry ->
             val target = targets[entry.term.id] ?: return@flatMap listOf(Resolved(entry, viaPointer = false, conjugated = false))
@@ -708,6 +831,13 @@ class DictionaryLookup(
                 Deinflector.deinflect(reading + text.substring(first.end, end)).map { Candidate(text.substring(0, end), it) }
             }
         }
+    }
+
+    /** Number of leading kana characters at the start of [text]. */
+    private fun leadingKanaLength(text: String): Int {
+        var i = 0
+        while (i < text.length && JapaneseText.isKana(text[i])) i++
+        return i
     }
 
     /**

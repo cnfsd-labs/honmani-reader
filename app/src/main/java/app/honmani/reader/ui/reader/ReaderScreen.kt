@@ -126,12 +126,15 @@ import app.honmani.reader.ui.theme.CollectSounds
 import app.honmani.reader.ui.words.OpenablePlaces
 import app.honmani.reader.widget.HonmaniWidget
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.stringResource
 
@@ -531,6 +534,15 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
             viewModel.ttuLibrary.prewarm(prewarmTtuId)
         }
     }
+    // Preload dictionary presets, word-class flags, and SQLite index pages off the main thread
+    // once the first frame has drawn so the first word lookup avoids cold DB setup.
+    LaunchedEffect(mountWebView) {
+        if (!mountWebView) return@LaunchedEffect
+        delay(200)
+        withContext(Dispatchers.IO) {
+            runCatching { container.dictionaryLookup.warmUp() }
+        }
+    }
     val mangaLibrary by container.mangaLibraryStore.state.collectAsStateWithLifecycle()
     val openable = remember(reviewBooks, mangaLibrary) {
         OpenablePlaces(reviewBooks.mapTo(HashSet()) { it.id }, OpenablePlaces.mangaChapters(mangaLibrary))
@@ -726,14 +738,33 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
             val state = panel
             val highlightControls = rememberHighlightControls(current, container, scope, jumpSnackbar, appSettings.selectionLookup, viewModel::dismiss)
             val countedTap by viewModel.countedTap.collectAsStateWithLifecycle()
-            if (state != null && !atLibrary) {
+            // Keep LookupPanel's Surface, header, and LazyColumn item slots warm while reading
+            // (starting shortly after the book is shown so it never competes with book opening).
+            // Retaining the last displayed state while hidden avoids tearing down LazyColumn items
+            // on dismiss and lets the next tap recycle those LayoutNodes immediately.
+            var panelWarmed by remember { mutableStateOf(false) }
+            var retainedState by remember { mutableStateOf<LookupPanelState?>(null) }
+            if (state != null) retainedState = state
+            LaunchedEffect(atLibrary, bookShown) {
+                if (atLibrary) {
+                    panelWarmed = false
+                    retainedState = null
+                } else if (bookShown && !panelWarmed) {
+                    delay(150)
+                    panelWarmed = true
+                }
+            }
+            if (!atLibrary && (state != null || panelWarmed)) {
+                val panelState = state ?: retainedState ?: WARM_PANEL_STATE
                 // The frame after this state was first composed: it has been drawn (for the log).
                 LaunchedEffect(state) {
-                    withFrameNanos {}
-                    viewModel.onPanelDrawn(state)
+                    if (state != null) {
+                        withFrameNanos {}
+                        viewModel.onPanelDrawn(state)
+                    }
                 }
                 // Composed after the WebView, so back closes the panel first.
-                BackHandler { if (!viewModel.back()) viewModel.dismiss() }
+                BackHandler(enabled = state != null) { if (!viewModel.back()) viewModel.dismiss() }
                 val bookHash = current.hash
                 val occurrences = remember(bookHash, showBookCount) {
                     bookHash?.takeIf { showBookCount }?.let { hash ->
@@ -750,8 +781,8 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
                 }
                 CompositionLocalProvider(LocalBookOccurrences provides occurrences) {
                     LookupPanel(
-                        state = state,
-                        onClose = { viewModel.dismiss(state.tap) },
+                        state = panelState,
+                        onClose = { viewModel.dismiss(panelState.tap) },
                         onAddToAnki = { group -> anki.whenReady { viewModel.addToAnki(group) } },
                         showAnki = ankiEnabled,
                         onSetStarred = viewModel::setStarred,
@@ -767,12 +798,12 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
                         onLookupWord = viewModel::lookupWord,
                         onShowKanji = viewModel::showKanji,
                         onBack = { viewModel.back() },
-                        previousSentence = if (showPreviousSentence) state.tap.previousSentence else "",
+                        previousSentence = if (showPreviousSentence) panelState.tap.previousSentence else "",
                         onReadSentence = {
                             panelSpeaking = true
                             viewModel.readSentence()
                         },
-                        onReadAloudHere = state.tap.tapNumber.takeIf { it > 0 }?.let { tap ->
+                        onReadAloudHere = panelState.tap.tapNumber.takeIf { it > 0 }?.let { tap ->
                             {
                                 viewModel.dismiss()
                                 // One voice at a time, as the menu's Read aloud.
@@ -780,7 +811,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
                                 audio.readAloud.startAt(tap)
                             }
                         },
-                        onDontCount = if (countedTap == state.tap) viewModel::dontCount else null,
+                        onDontCount = if (state != null && countedTap == state.tap) viewModel::dontCount else null,
                         onShorterMatch = { viewModel.changeMatch(longer = false) },
                         onLongerMatch = { viewModel.changeMatch(longer = true) },
                         verticalText = appSettings.vertical,
@@ -790,8 +821,8 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
                             overlays.dictionariesShown = true
                             viewModel.ttuLibrary.show(LIBRARY_PATH)
                         },
-                        highlight = highlightControls(state.tap),
-                        aiExplain = if (state is LookupPanelState.Results && state.tap.sentence.isNotBlank()) {
+                        highlight = state?.let { highlightControls(it.tap) },
+                        aiExplain = if (state is LookupPanelState.Results && state.tap.sentence.isNotBlank() && container.aiSettings.isConfigured) {
                             {
                                 val baseContext = remember(state.tap, state.groups) {
                                     AiSentenceContext(
@@ -820,6 +851,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
                             null
                         },
                         availableHeight = readerAvailableHeight,
+                        visible = state != null,
                         modifier = Modifier.align(Alignment.BottomCenter),
                     )
                 }
@@ -1237,6 +1269,13 @@ internal tailrec fun Context.findActivity(): Activity? = when (this) {
 /** The room an immersive book keeps clear: the display cutout and the keyboard, never the bars. */
 private val bookInsets: WindowInsets
     @Composable get() = WindowInsets.displayCutout.union(WindowInsets.ime)
+
+/** Empty placeholder state used to keep LookupPanel's shell composed while hidden. */
+private val WARM_PANEL_STATE = LookupPanelState.Results(
+    tap = TapLookup("", "", 0),
+    groups = emptyList(),
+    highlight = Highlight(0L, 0),
+)
 
 /** Height of ttu's page footer, in dp (CSS px), above the read-aloud bar. */
 internal val FOOTER_HEIGHT = 32.dp

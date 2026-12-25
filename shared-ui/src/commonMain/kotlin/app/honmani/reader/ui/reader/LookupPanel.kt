@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -53,7 +54,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -73,6 +76,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -171,6 +175,11 @@ fun LookupPanel(
     highlight: HighlightControls? = null,
     /** Optional BYOK AI explanation section shown below dictionary entries on root lookups. */
     aiExplain: (@Composable () -> Unit)? = null,
+    /**
+     * When false, keeps the panel's Surface, header, and LazyColumn warm in the composition tree
+     * without occupying space, accepting touches, or exposing semantics.
+     */
+    visible: Boolean = true,
 ) {
     // Moved synchronously while dragging; an earlier version queued each move as a coroutine,
     // and moves that ran after the release cancelled the closing animation, leaving the panel
@@ -316,22 +325,45 @@ fun LookupPanel(
     }
 
     // Opening: slides up briefly with a crisp fade, by a graphics layer only (no layout change,
-    // so the page behind never moves). Plays when the panel is composed, not when the word changes;
-    // skipped in E-ink mode or when "Animate lookup panel" is off.
+    // so the page behind never moves). Plays when the panel becomes visible, not when the word
+    // changes; skipped in E-ink mode or when "Animate lookup panel" is off.
     val motion = LocalMotionEnabled.current
     val animateOpen = motion && lookupAnimation
     val maxEnterSlidePx = with(density) { ENTER_MAX_SLIDE.toPx() }
-    val entered = remember { Animatable(if (animateOpen) 0f else 1f) }
+    val entered = remember { Animatable(if (visible && !animateOpen) 1f else 0f) }
     val enterSpec = motionTween<Float>(ENTER_MS, LinearOutSlowInEasing)
-    LaunchedEffect(Unit) { if (animateOpen) entered.animateTo(1f, enterSpec) }
+    LaunchedEffect(visible, animateOpen) {
+        if (!visible) {
+            settleJob[0]?.cancel()
+            settleJob[0] = null
+            extra = 0f
+            offset = 0f
+            entered.snapTo(if (animateOpen) 0f else 1f)
+        } else if (animateOpen) {
+            entered.snapTo(0f)
+            entered.animateTo(1f, enterSpec)
+        } else {
+            entered.snapTo(1f)
+        }
+    }
     val copy = rememberCopy()
     // Outside the sheet, so its rounded clip can't cut the bubble; the empty space beside it takes no touches.
+    val currentVisible = rememberUpdatedState(visible)
     Column(
         modifier = modifier
+            .layout { measurable, constraints ->
+                if (!currentVisible.value) {
+                    layout(0, 0) {}
+                } else {
+                    val placeable = measurable.measure(constraints)
+                    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+                }
+            }
+            .then(if (visible) Modifier else Modifier.clearAndSetSemantics {})
             .fillMaxWidth()
             .offset { IntOffset(0, offset.roundToInt()) }
             .graphicsLayer {
-                val progress = entered.value
+                val progress = if (animateOpen) entered.value else 1f
                 if (progress < 1f) {
                     translationY = (1f - progress) * minOf(size.height, maxEnterSlidePx)
                     alpha = progress
@@ -484,21 +516,38 @@ fun LookupPanel(
                 // the same root lookup (not on a fresh book tap or match-length step), keyed so frame 0 has no flicker.
                 val lastNav = remember { mutableStateOf(Triple(rootTap, pageDepth, pageKey)) }
                 val (prevTap, prevDepth, prevKey) = lastNav.value
-                val shouldShift = motion && prevKey != pageKey && rootTap == prevTap && pageDepth != prevDepth
+                val pageChanged = prevKey != pageKey
+                val shouldShift = motion && pageChanged && rootTap == prevTap && pageDepth != prevDepth
                 val shiftDir = if (pageDepth < prevDepth) -1f else 1f
-                if (prevKey != pageKey) lastNav.value = Triple(rootTap, pageDepth, pageKey)
+                // Reuse the LazyColumn and its subcomposition pool across taps whenever the previous
+                // word stayed at the top and does not need a horizontal drill-down shift; recreate it
+                // when scrolled (so a new word never shows at the old scroll offset for a frame) or
+                // when shifting (so frame 0 starts at alpha 0 without flickering).
+                val listStateRef = remember { arrayOfNulls<LazyListState>(1) }
+                var listResetKey by remember { mutableIntStateOf(0) }
+                if (pageChanged) {
+                    lastNav.value = Triple(rootTap, pageDepth, pageKey)
+                    val wasScrolled = listStateRef[0]?.let {
+                        it.firstVisibleItemIndex != 0 || it.firstVisibleItemScrollOffset != 0
+                    } == true
+                    if (wasScrolled || shouldShift) {
+                        listResetKey++
+                    }
+                }
+                val pageSpec = motionTween<Float>(PAGE_SHIFT_MS, LinearOutSlowInEasing)
                 CompositionLocalProvider(LocalShowPitch provides showPitch, LocalDensity provides scaled) {
-                    androidx.compose.runtime.key(pageKey) {
-                        // A new word (a tap, a referenced one, or back) starts at the top from its first
-                        // frame: a list state shared between words drew the new word at the old word's
-                        // scroll position for a frame before jumping up.
+                    key(listResetKey) {
                         val listState = rememberLazyListState()
+                        listStateRef[0] = listState
                         // The same page with other results (the match made longer or shorter) also starts at the top.
                         LaunchedEffect(groups) { if (groups != null) listState.scrollToItem(0) }
                         val pageTransition = remember { Animatable(if (shouldShift) 0f else 1f) }
-                        val pageSpec = motionTween<Float>(PAGE_SHIFT_MS, LinearOutSlowInEasing)
+                        val activeShiftDir = remember { shiftDir }
                         LaunchedEffect(Unit) {
                             if (pageTransition.value < 1f) pageTransition.animateTo(1f, pageSpec)
+                        }
+                        LaunchedEffect(pageKey) {
+                            if (!shouldShift && pageTransition.value < 1f) pageTransition.snapTo(1f)
                         }
                     Box(
                         modifier = Modifier
@@ -508,7 +557,7 @@ fun LookupPanel(
                                 val v = pageTransition.value
                                 if (v < 1f) {
                                     alpha = v
-                                    translationX = (1f - v) * shiftDir * PAGE_SHIFT_DP.toPx()
+                                    translationX = (1f - v) * activeShiftDir * PAGE_SHIFT_DP.toPx()
                                 }
                             },
                     ) {
@@ -531,6 +580,7 @@ fun LookupPanel(
                             itemsIndexed(
                                 items = state.groups,
                                 key = { i, group -> "$i:${group.expression}:${group.reading}" },
+                                contentType = { i, _ -> if (detailOf(i) == Detail.FOLDED) 0 else 1 },
                             ) { i, group ->
                                 val detail = detailOf(i)
                                 if (i > 0 && (detail != Detail.FOLDED || detailOf(i - 1) != Detail.FOLDED)) {

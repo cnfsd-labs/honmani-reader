@@ -50,6 +50,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.data.difficulty.BookUses
 import app.honmani.reader.lookup.FuriganaOverride
@@ -130,31 +131,30 @@ internal fun LookupGroupItem(
     furigana: String = "",
 ) {
     val folded = detail == Detail.FOLDED
-    val expandLabel = stringResource(Res.string.lookup_expand)
-    val foldLabel = stringResource(Res.string.lookup_fold)
-    val collapsedState = stringResource(Res.string.lookup_examples_collapsed)
-    val expandedState = stringResource(Res.string.lookup_examples_expanded)
     val motion = LocalMotionEnabled.current
-    val resizeSpec = motionSpatial<androidx.compose.ui.unit.IntSize>()
+    val resizeSpec = motionSpatial<IntSize>()
+    val columnModifier = if (folded) {
+        val expandLabel = stringResource(Res.string.lookup_expand)
+        val collapsedState = stringResource(Res.string.lookup_examples_collapsed)
+        Modifier
+            .fillMaxWidth()
+            .semantics { stateDescription = collapsedState }
+            .clickable(onClickLabel = expandLabel) { onDetail(Detail.BRIEF) }
+    } else {
+        Modifier
+    }
     Column(
         // A folded entry opens from a tap anywhere on its row, not only on its text. It has no
         // other targets: its kanji and buttons come when it is opened.
-        modifier = (
-            if (folded) {
-                Modifier
-                    .fillMaxWidth()
-                    .semantics { stateDescription = collapsedState }
-                    .clickable(onClickLabel = expandLabel) { onDetail(Detail.BRIEF) }
-            } else {
-                Modifier
-            }
-            ).then(if (motion) Modifier.animateContentSize(resizeSpec) else Modifier),
+        modifier = columnModifier.then(if (motion) Modifier.animateContentSize(resizeSpec) else Modifier),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         if (folded) {
             // A line to scan: the word only. Its pitch, frequency and buttons come when it is opened.
             HeadwordWithPitch(group, furigana, starred = starred, plain = true)
         } else {
+            val foldLabel = stringResource(Res.string.lookup_fold)
+            val expandedState = stringResource(Res.string.lookup_examples_expanded)
             Row(
                 // Tapping the word of an open result folds it again.
                 modifier = Modifier
@@ -207,7 +207,10 @@ internal fun LookupGroupItem(
             FoldedMeaning(group)
             return@Column
         }
-        if (LocalMotionEnabled.current) {
+        // Only allocate AnimatedVisibility transition state when the word is (or was) due.
+        var hadDue by remember(group) { mutableStateOf(due) }
+        if (due) hadDue = true
+        if (LocalMotionEnabled.current && hadDue) {
             AnimatedVisibility(
                 visible = due,
                 enter = expandVertically(motionSpring()) + fadeIn(motionSpring()),
@@ -369,8 +372,8 @@ private fun LearnButton(saved: Boolean, onLearn: () -> Unit, onRemove: (() -> Un
                     )
                 }
             }
-            if (onRemove != null) {
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            if (onRemove != null && menu) {
+                DropdownMenu(expanded = true, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(
                         text = { Text(stringResource(Res.string.action_remove_from_words)) },
                         onClick = {

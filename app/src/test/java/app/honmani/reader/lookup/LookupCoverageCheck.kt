@@ -7,6 +7,7 @@ import app.honmani.reader.data.dictionary.GlossaryPresetEntity
 import app.honmani.reader.data.dictionary.TermDao
 import app.honmani.reader.data.dictionary.TermEntity
 import app.honmani.reader.data.dictionary.TermKey
+import app.honmani.reader.data.dictionary.TermRuleKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
@@ -177,6 +178,30 @@ class LookupCoverageCheck {
 
         override suspend fun findByExpressionOrReading(texts: List<String>): List<TermEntity> =
             texts.flatMap { byText[it].orEmpty() }
+
+        override suspend fun findByExpressionAndReading(
+            expressionTexts: List<String>,
+            readingTexts: List<String>,
+        ): List<TermEntity> =
+            expressionTexts.flatMap { byText[it].orEmpty().filter { t -> t.expression == it } } +
+                readingTexts.flatMap { byText[it].orEmpty().filter { t -> t.reading == it } }
+
+        override suspend fun findByExpression(expressionTexts: List<String>): List<TermEntity> =
+            expressionTexts.flatMap { byText[it].orEmpty().filter { t -> t.expression == it } }
+
+        override suspend fun ruleKeysByExpressionAndReading(
+            expressionTexts: List<String>,
+            readingTexts: List<String>,
+        ): List<TermRuleKey> =
+            (expressionTexts.flatMap { byText[it].orEmpty().filter { t -> t.expression == it } } +
+                readingTexts.flatMap { byText[it].orEmpty().filter { t -> t.reading == it } })
+                .map { TermRuleKey(it.id, it.dictionaryId, it.expression, it.reading, it.rules) }
+
+        override suspend fun ruleKeysByExpression(expressionTexts: List<String>): List<TermRuleKey> =
+            expressionTexts.flatMap { byText[it].orEmpty().filter { t -> t.expression == it } }
+                .map { TermRuleKey(it.id, it.dictionaryId, it.expression, it.reading, it.rules) }
+
+        override suspend fun probeOne(): Long? = all.firstOrNull()?.id
 
         private fun keys(limit: Int, test: (TermEntity) -> Boolean) =
             all.asSequence().filter(test).take(limit).map { TermKey(it.id, it.dictionaryId, it.expression, it.reading, it.score) }.toList()

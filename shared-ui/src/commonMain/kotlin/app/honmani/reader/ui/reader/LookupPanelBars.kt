@@ -352,33 +352,35 @@ internal fun PanelMenu(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            if (wordEntries.isNotEmpty() && word?.word != null) {
-                Text(
-                    text = word.word,
-                    style = MaterialTheme.typography.labelLarge.ja(),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                )
-            }
-            for ((label, action) in wordEntries) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(label)) },
-                    onClick = {
-                        open = false
-                        action()
-                    },
-                )
-            }
-            if (wordEntries.isNotEmpty() && entries.isNotEmpty()) HorizontalDivider()
-            for ((label, action) in entries) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(label)) },
-                    onClick = {
-                        open = false
-                        action()
-                    },
-                )
+        if (open) {
+            DropdownMenu(expanded = true, onDismissRequest = { open = false }) {
+                if (wordEntries.isNotEmpty() && word?.word != null) {
+                    Text(
+                        text = word.word,
+                        style = MaterialTheme.typography.labelLarge.ja(),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    )
+                }
+                for ((label, action) in wordEntries) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(label)) },
+                        onClick = {
+                            open = false
+                            action()
+                        },
+                    )
+                }
+                if (wordEntries.isNotEmpty() && entries.isNotEmpty()) HorizontalDivider()
+                for ((label, action) in entries) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(label)) },
+                        onClick = {
+                            open = false
+                            action()
+                        },
+                    )
+                }
             }
         }
     }

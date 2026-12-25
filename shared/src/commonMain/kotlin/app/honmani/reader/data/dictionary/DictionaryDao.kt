@@ -86,6 +86,15 @@ data class TermKey(
     val score: Double,
 )
 
+/** A term without its glossary, for matching deinflections and word classes before loading winners. */
+data class TermRuleKey(
+    val id: Long,
+    @ColumnInfo(name = "dictionary_id") val dictionaryId: Long,
+    val expression: String,
+    val reading: String,
+    val rules: String,
+)
+
 /**
  * Search rows of enabled dictionaries only, so a large disabled one can't use up the row limit.
  * The `+` keeps SQLite on the expression and reading indexes.
@@ -107,6 +116,47 @@ interface TermDao {
             "UNION ALL SELECT * FROM term WHERE reading IN (:texts)",
     )
     suspend fun findByExpressionOrReading(texts: List<String>): List<TermEntity>
+
+    /**
+     * Terms matching [expressionTexts] by expression or [readingTexts] by reading. Written as two
+     * branches so each stays on its index; strings containing kanji can be omitted from [readingTexts].
+     */
+    @Query(
+        "SELECT * FROM term WHERE expression IN (:expressionTexts) " +
+            "UNION ALL SELECT * FROM term WHERE reading IN (:readingTexts)",
+    )
+    suspend fun findByExpressionAndReading(
+        expressionTexts: List<String>,
+        readingTexts: List<String>,
+    ): List<TermEntity>
+
+    /** Terms matching [expressionTexts] by written form only (no kanji can match a phonetic reading). */
+    @Query("SELECT * FROM term WHERE expression IN (:expressionTexts)")
+    suspend fun findByExpression(expressionTexts: List<String>): List<TermEntity>
+
+    /**
+     * Light rows of terms matching [expressionTexts] by expression or [readingTexts] by reading,
+     * without reading glossary blobs. Each branch stays on its index.
+     */
+    @Query(
+        "SELECT id, dictionary_id, expression, reading, rules FROM term " +
+            "WHERE expression IN (:expressionTexts) " +
+            "UNION ALL " +
+            "SELECT id, dictionary_id, expression, reading, rules FROM term " +
+            "WHERE reading IN (:readingTexts)",
+    )
+    suspend fun ruleKeysByExpressionAndReading(
+        expressionTexts: List<String>,
+        readingTexts: List<String>,
+    ): List<TermRuleKey>
+
+    /** Light rows of terms matching [expressionTexts] by expression only (no kanji can match reading). */
+    @Query("SELECT id, dictionary_id, expression, reading, rules FROM term WHERE expression IN (:expressionTexts)")
+    suspend fun ruleKeysByExpression(expressionTexts: List<String>): List<TermRuleKey>
+
+    /** Touches the term table index to warm SQLite's page cache before the first tap. */
+    @Query("SELECT id FROM term LIMIT 1")
+    suspend fun probeOne(): Long?
 
     /**
      * Light rows of terms whose written form is at least [from] and below [to]: with `to` the
@@ -191,4 +241,8 @@ interface TermMetaDao {
     /** Frequency and pitch rows for [expressions] (at most [MAX_LOOKUP_TEXTS]), all dictionaries. */
     @Query("SELECT * FROM term_meta WHERE expression IN (:expressions)")
     suspend fun find(expressions: List<String>): List<TermMetaEntity>
+
+    /** Touches the term_meta table index to warm SQLite's page cache before the first tap. */
+    @Query("SELECT id FROM term_meta LIMIT 1")
+    suspend fun probeOne(): Long?
 }
