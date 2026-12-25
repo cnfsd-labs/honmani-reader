@@ -521,6 +521,16 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
     val reviewBooks by produceState(emptyList<BookEntity>(), container, observeLibraryLists) {
         if (observeLibraryLists) container.bookDao.observeAll().collect { value = it }
     }
+    // Pre-prepare the most recently opened ("Continue reading") book in ttu while idle at the library.
+    val prewarmTtuId = remember(reviewBooks) {
+        reviewBooks.filter { !it.hidden && it.lastOpenedAt != null && it.ttuId != null }
+            .maxByOrNull { it.lastOpenedAt!! }?.ttuId
+    }
+    LaunchedEffect(atLibrary, mountWebView, prewarmTtuId) {
+        if (atLibrary && mountWebView && prewarmTtuId != null) {
+            viewModel.ttuLibrary.prewarm(prewarmTtuId)
+        }
+    }
     val mangaLibrary by container.mangaLibraryStore.state.collectAsStateWithLifecycle()
     val openable = remember(reviewBooks, mangaLibrary) {
         OpenablePlaces(reviewBooks.mapTo(HashSet()) { it.id }, OpenablePlaces.mangaChapters(mangaLibrary))
@@ -557,10 +567,10 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
     }
 
     // Reader settings the app itself acts on (volume buttons, long-press lookup), kept in ttu's
-    // storage, read again when a book opens and after the reader settings close.
+    // storage, read once the WebView mounts and again after the reader settings close.
     var settingsVersion by remember { mutableStateOf(0) }
-    val appSettings by produceState(ReaderSettings(), atLibrary, overlays.readerSettings, settingsVersion) {
-        if (atLibrary || overlays.readerSettings) return@produceState
+    val appSettings by produceState(ReaderSettings(), mountWebView, overlays.readerSettings, settingsVersion) {
+        if (!mountWebView || overlays.readerSettings) return@produceState
         value = try {
             ReaderSettings.fromStorage(viewModel.ttuLibrary.readSettings()).also {
                 // The rest of the app drops its animations in E-ink mode too.
@@ -646,6 +656,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
                         tracker.setVisible(false)
                         container.saveAutoBackup()
                         HonmaniWidget.refresh(context)
+                        if (current.ttuId == null) settingsVersion++
                     }
                     atLibrary = it
                     if (it) {
@@ -695,6 +706,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
                     bookShown = true
                 },
                 onRegisterContextProvider = { aiContextProvider = it },
+                prewarmTtuId = prewarmTtuId,
                 volumeKeysTurnPages = VolumeKeys.turnPages(appSettings.volumeKeys, readAloudBarShown || audiobookBarShown, panelSpeaking),
                 hideSelectionToolbar = appSettings.selectionLookup,
                 panelOpen = panel != null,
@@ -703,8 +715,9 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
                     .padding(bottom = bookBottom)
                     .consumeWindowInsets(PaddingValues(bottom = bookBottom))
                     // In immersive mode a book fills the screen, also under bars a swipe shows for
-                    // a moment: its size doesn't follow them, so they never reflow the page.
-                    .windowInsetsPadding(if (appSettings.immersive && !atLibrary) bookInsets else WindowInsets.safeDrawing),
+                    // a moment: keep the same insets while covered at the library so uncovering a
+                    // parked book never resizes the WebView or reflows the page.
+                    .windowInsetsPadding(if (appSettings.immersive) bookInsets else WindowInsets.safeDrawing),
             )
             ReaderAudioBars(audio, overlays, readAloudBarShown, audiobookBarShown, readAloudBarHeight) { readAloudBarHeight = it }
             val state = panel

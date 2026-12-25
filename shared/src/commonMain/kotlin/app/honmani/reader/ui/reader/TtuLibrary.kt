@@ -7,7 +7,9 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
@@ -27,6 +29,12 @@ interface TtuPage {
 
     /** Loads [path] on the reader origin. */
     fun load(path: String)
+
+    /** Opens [ttuId], reusing a parked reader page when ready. */
+    fun openBook(ttuId: Long) = evaluate("window.honmaniLibrary && honmaniLibrary.open({\"ttuId\":$ttuId});")
+
+    /** Called when [ttuId] (or null for all books) changed, was reset, or the page reloaded. */
+    fun onBookInvalidated(ttuId: Long?, unload: Boolean = false) {}
 }
 
 /** A book as ttu stores it. */
@@ -51,6 +59,20 @@ class TtuLibrary(
     private val requestIds = AtomicLong()
     private val mutex = Mutex()
 
+    /** Books IndexedDB confirmed ttu holds (id -> title), updated on progress reports and mutations. */
+    private val knownBooks = ConcurrentHashMap<Long, String>()
+
+    private val _knownBookIds = MutableStateFlow<Set<Long>>(emptySet())
+
+    /** ttu book ids confirmed present in IndexedDB in this session. */
+    val knownBookIds: StateFlow<Set<Long>> = _knownBookIds.asStateFlow()
+
+    @Volatile
+    private var knownLoaded = false
+
+    @Volatile
+    private var prewarmId: Long? = null
+
     /** The page needs a reload for a new theme once the running command has its answer. */
     @Volatile
     private var themeReload = false
@@ -69,6 +91,9 @@ class TtuLibrary(
     fun attach(page: TtuPage) {
         this.page.value = page
         accentScript?.let(page::evaluate)
+        prewarmId?.let { id ->
+            if (!mutex.isLocked) page.evaluate("window.honmaniLibrary && honmaniLibrary.prewarm({\"ttuId\":$id});")
+        }
     }
 
     /** The page is going away: its scripts will never answer pending commands. */
@@ -109,8 +134,17 @@ class TtuLibrary(
         }
     }
 
+    /** Whether ttu's IndexedDB has confirmed it holds [book] in this session and a page is ready. */
+    fun isKnown(book: TtuBook): Boolean = page.value != null && knownBooks[book.id] == book.title
+
+    /** Whether no bridge command is currently running and a page is attached. */
+    fun isIdle(): Boolean = page.value != null && !mutex.isLocked
+
     /** Deletes the book from ttu, if it is there. */
     suspend fun remove(ttuId: Long) {
+        knownBooks.remove(ttuId)
+        _knownBookIds.value = knownBooks.keys.toSet()
+        page.value?.onBookInvalidated(ttuId, unload = true)
         command(pageTimeoutMs, "remove") { requestId ->
             put("requestId", requestId)
             put("ttuId", ttuId)
@@ -119,6 +153,7 @@ class TtuLibrary(
 
     /** Deletes ttu's reading position for the book, so it opens at the start. */
     suspend fun resetProgress(ttuId: Long) {
+        page.value?.onBookInvalidated(ttuId, unload = false)
         command(pageTimeoutMs, "resetProgress") { requestId ->
             put("requestId", requestId)
             put("ttuId", ttuId)
@@ -140,6 +175,7 @@ class TtuLibrary(
      * it was read (progress sync compares it with the server's), now if null.
      */
     suspend fun setBookmark(ttuId: Long, characters: Long, progress: Double, modified: Long? = null) {
+        page.value?.onBookInvalidated(ttuId, unload = false)
         command(pageTimeoutMs, "setBookmark") { requestId ->
             put("requestId", requestId)
             put("ttuId", ttuId)
@@ -152,7 +188,7 @@ class TtuLibrary(
     /** Opens the book in ttu's reader, inside the running page (see `library-bridge.js`). */
     suspend fun open(ttuId: Long) {
         mutex.withLock {
-            awaitPage().evaluate("window.honmaniLibrary && honmaniLibrary.open({\"ttuId\":$ttuId});")
+            awaitPage().openBook(ttuId)
         }
     }
 
@@ -163,6 +199,7 @@ class TtuLibrary(
     fun show(path: String) {
         if (mutex.isLocked) return
         val target = JsonPrimitive(path).toString()
+        page.value?.onBookInvalidated(null, unload = false)
         page.value?.evaluate(
             "window.honmaniLibrary ? honmaniLibrary.navigate({\"path\":$target}) : location.assign($target);",
         )
@@ -235,6 +272,7 @@ class TtuLibrary(
      */
     fun reload(path: String? = null) {
         val current = page.value ?: return
+        current.onBookInvalidated(null, unload = false)
         detach()
         if (path != null) {
             current.load(path)
@@ -254,12 +292,31 @@ class TtuLibrary(
         page.value?.evaluate("window.honmaniLibrary && honmaniLibrary.progress();")
     }
 
+    /** Asks ttu to pre-prepare [ttuId] while idle on the library so opening it is instant. */
+    fun prewarm(ttuId: Long) {
+        prewarmId = ttuId
+        if (mutex.isLocked) return
+        page.value?.evaluate("window.honmaniLibrary && honmaniLibrary.prewarm({\"ttuId\":$ttuId});")
+    }
+
     /** A message from the bridge (on the main thread). */
     fun onMessage(message: LibraryMessage) {
         when (message) {
-            is LibraryMessage.Progress -> _progress.tryEmit(message.books)
+            is LibraryMessage.Progress -> {
+                message.known?.let { list ->
+                    knownBooks.clear()
+                    for (book in list) knownBooks[book.id] = book.title
+                    knownLoaded = true
+                    _knownBookIds.value = knownBooks.keys.toSet()
+                }
+                _progress.tryEmit(message.books)
+            }
             is LibraryMessage.Finished -> _finished.tryEmit(message.id)
             is LibraryMessage.Reply -> {
+                if (message is LibraryMessage.Ready && knownLoaded) {
+                    knownBooks[message.id] = message.title
+                    _knownBookIds.value = knownBooks.keys.toSet()
+                }
                 pending.remove(message.requestId)?.complete(message)
                 if (themeReload && pending.isEmpty()) reloadForTheme()
             }

@@ -27,7 +27,7 @@ sealed interface LibraryMessage {
     /** ttu's stored reader settings (`reader-settings.js`), by localStorage key; null for unset. */
     data class Settings(override val requestId: Long, val values: Map<String, String?>) : Reply
 
-    data class Progress(val books: List<TtuProgress>) : LibraryMessage
+    data class Progress(val books: List<TtuProgress>, val known: List<TtuBook>? = null) : LibraryMessage
 
     /** The end of book [id] was on screen (`book-end.js`). */
     data class Finished(val id: Long) : LibraryMessage
@@ -87,6 +87,13 @@ sealed interface LibraryMessage {
                     envelope.books
                         .filter { it.id > 0 && it.progress.isFinite() }
                         .map { TtuProgress(it.id, it.progress.coerceIn(0f, 1f), it.characters?.coerceAtLeast(0)) },
+                    envelope.known?.mapNotNull { entry ->
+                        if (entry.id > 0 && entry.title.isNotEmpty() && entry.title.length <= MAX_TITLE_LENGTH) {
+                            TtuBook(entry.id, entry.title)
+                        } else {
+                            null
+                        }
+                    },
                 )
                 else -> null
             }
@@ -102,6 +109,7 @@ private data class LibraryEnvelope(
     val title: String? = null,
     val message: String? = null,
     val books: List<BookProgress> = emptyList(),
+    val known: List<KnownBook>? = null,
     val settings: Map<String, String?> = emptyMap(),
     val characters: Long? = null,
     val modified: Long? = null,
@@ -109,3 +117,6 @@ private data class LibraryEnvelope(
 
 @Serializable
 private data class BookProgress(val id: Long, val progress: Float, val characters: Long? = null)
+
+@Serializable
+private data class KnownBook(val id: Long, val title: String)

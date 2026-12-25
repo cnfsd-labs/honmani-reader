@@ -80,10 +80,9 @@
   }
 
   function post(message) {
-    // One more frame, so the page is painted before the app uncovers it.
-    requestAnimationFrame(() => {
-      if (window.honmani) window.honmani.postMessage(JSON.stringify(message));
-    });
+    // Android's ReaderWebView waits for WebView.postVisualStateCallback before uncovering,
+    // so the message goes out immediately once layout and on-screen checks pass.
+    if (window.honmani) window.honmani.postMessage(JSON.stringify(message));
   }
 
   function checkSettings() {
@@ -113,7 +112,12 @@
     }
     if (document.querySelector(SPINNER_SELECTOR)) return;
     const root = document.querySelector(BOOK_ROOT_SELECTOR);
-    if (!root || !contentOnScreen(root)) return;
+    if (!root) return;
+    // Direct /b?id=A -> /b?id=B navigation updates the URL before Svelte replaces the previous
+    // book's DOM: never treat the old book's .book-content as the new book being ready.
+    const owner = root.closest('[data-honmani-book-id]');
+    if (owner && Number(owner.getAttribute('data-honmani-book-id')) !== id) return;
+    if (!contentOnScreen(root)) return;
     shown = id;
     // Kept in "Share diagnostics": how long the library covered the book.
     console.log(`honmani book shown after ${Date.now() - openedAt} ms`);
@@ -127,21 +131,45 @@
     return location.pathname !== '/settings' || settingsShown;
   }
 
-  // Checks run only while a book or the settings page is waiting to be shown: a timer left
-  // running would wake the phone 20 times a second while reading, or with the app in the
-  // background.
+  // Event-driven checks (MutationObserver + ttu's ready/page-change events) with a fallback timer
+  // only while a book or settings page is actively opening: everything stops once settled so the
+  // phone is never woken up while reading or in the background.
   let timer = null;
+  let scheduled = false;
+  let observer = null;
   /** Until when checks go on after a tap outside a book, which may still open one. */
   let expectingUntil = 0;
-  function tick() {
-    check();
-    if (settled() && Date.now() > expectingUntil) {
+
+  function stopChecking() {
+    if (timer !== null) {
       clearInterval(timer);
       timer = null;
     }
+    if (observer !== null) {
+      observer.disconnect();
+      observer = null;
+    }
   }
+
+  function runCheck() {
+    scheduled = false;
+    check();
+    if (settled() && Date.now() > expectingUntil) stopChecking();
+  }
+
+  function scheduleCheck() {
+    if (scheduled) return;
+    scheduled = true;
+    queueMicrotask(runCheck);
+  }
+
   function startChecking() {
-    if (timer === null) timer = setInterval(tick, CHECK_MS);
+    if (observer === null && document.documentElement) {
+      observer = new MutationObserver(scheduleCheck);
+      observer.observe(document.documentElement, { childList: true, subtree: true });
+    }
+    if (timer === null) timer = setInterval(runCheck, CHECK_MS);
+    scheduleCheck();
   }
 
   // Every navigation starts a new visit, also one too quick for the check to see the page between.
@@ -150,6 +178,8 @@
     startChecking();
   };
   window.addEventListener('popstate', newVisit);
+  document.addEventListener('ttu:book-ready', runCheck);
+  document.addEventListener('ttsu:page.change', scheduleCheck);
   // ttu's router keeps its own reference to pushState, so the patch below misses its page
   // changes; they all start with a click (also the app's, see library-bridge.js navigate). ttu
   // may change the page a while after the click (loading the book first), so a click outside a

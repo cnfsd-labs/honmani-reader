@@ -1,0 +1,1375 @@
+From: Honmani <noreply@honmani.invalid>
+Subject: [PATCH] Speed up book opening, section formatting, and chapter restore
+
+- Load bookmark in parallel with book data and defer updateLastRead and
+  setFirstBookRead (which rewrite the full multi-MB book record to IDB)
+  until after the book has rendered on screen.
+- Split top-level chapter <div> sections in JS without parsing the whole
+  book into Blink DOM when cached section counts match, and format/serialize
+  each chapter lazily only when displayed (skipping DOM work completely for
+  text-only chapters).
+- Keep a bounded 2-book / 12 MB in-memory LRU cache (cleared on hide and
+  book mutations), key <BookReader> by book id, and tag the container with
+  data-honmani-book-id so direct /b?id=X -> /b?id=Y navigations unmount the
+  old book cleanly and never report the old book's DOM as ready.
+- Open directly on the bookmarked section without rendering section 0
+  first, remove artificial animation-frame waits (2x spinner delay,
+  mount-time computedStyle debounce, and rAF before initial layout),
+  and dispatch ttu:book-ready once the spinner is removed.
+- Preload the /b route code and pre-prepare the likely next book when
+  idle on /manage, and count UTF-16 code points without allocating arrays.
+
+diff -ruN a/apps/web/src/lib/components/book-reader/book-reader-continuous/book-reader-continuous.svelte b/apps/web/src/lib/components/book-reader/book-reader-continuous/book-reader-continuous.svelte
+--- a/apps/web/src/lib/components/book-reader/book-reader-continuous/book-reader-continuous.svelte	2026-12-25 01:36:06.693798799 +0100
++++ b/apps/web/src/lib/components/book-reader/book-reader-continuous/book-reader-continuous.svelte	2026-12-25 01:37:50.324995107 +0100
+@@ -40,7 +40,7 @@
+     takeUntil,
+     timer
+   } from 'rxjs';
+-  import { createEventDispatcher, onDestroy, onMount } from 'svelte';
++  import { createEventDispatcher, onDestroy, onMount, tick } from 'svelte';
+   import Fa from 'svelte-fa';
+   import type { AutoScroller, BookmarkManager, PageManager } from '../types';
+   import { AutoScrollerContinuous } from './auto-scroller-continuous';
+@@ -498,6 +498,11 @@
+     }
+     contentReadyEvent = {};
+     allowDisplay = true;
++    tick().then(() => {
++      if (allowDisplay) {
++        document.dispatchEvent(new CustomEvent('ttu:book-ready'));
++      }
++    });
+   }
+ 
+   function updateSectionProgress() {
+diff -ruN a/apps/web/src/lib/components/book-reader/book-reader-paginated/book-reader-paginated.svelte b/apps/web/src/lib/components/book-reader/book-reader-paginated/book-reader-paginated.svelte
+--- a/apps/web/src/lib/components/book-reader/book-reader-paginated/book-reader-paginated.svelte	2026-12-25 01:36:06.652012503 +0100
++++ b/apps/web/src/lib/components/book-reader/book-reader-paginated/book-reader-paginated.svelte	2026-12-25 02:09:41.082520393 +0100
+@@ -16,6 +16,7 @@
+     userFonts$
+   } from '$lib/data/store';
+   import type { TextMarginMode } from '$lib/data/text-margin-mode';
++  import { binarySearchNoNegative } from '$lib/functions/binary-search';
+   import { clearRange, createRange, pulseElement } from '$lib/functions/range-util';
+   import { iffBrowser } from '$lib/functions/rxjs/iff-browser';
+   import { getExternalTargetElement, isMobile$ } from '$lib/functions/utils';
+@@ -41,10 +42,18 @@
+   import { BookmarkManagerPaginated } from './bookmark-manager-paginated';
+   import { PageManagerPaginated } from './page-manager-paginated';
+   import { SectionCharacterStatsCalculator } from './section-character-stats-calculator';
+-  import { createEventDispatcher, onDestroy, onMount } from 'svelte';
++  import { createEventDispatcher, onDestroy, onMount, tick } from 'svelte';
+ 
+   export let htmlContent: string;
+ 
++  export let getSectionHtml: ((index: number) => string) | undefined = undefined;
++
++  export let sectionIds: string[] | undefined = undefined;
++
++  export let sectionAccCharCounts: number[] | undefined = undefined;
++
++  export let initialBookmark: BooksDbBookmarkData | undefined = undefined;
++
+   export let width: number;
+ 
+   export let height: number;
+@@ -133,6 +142,14 @@
+ 
+   let sections: Element[] = [];
+ 
++  let activeSectionGetter: ((index: number) => string) | undefined;
++
++  let activeSectionIds: string[] = [];
++
++  let activeSectionAccCharCounts: number[] | undefined;
++
++  let destroyed = false;
++
+   let concretePageManager: PageManagerPaginated | undefined;
+ 
+   let concreteBookmarkManager: BookmarkManagerPaginated | undefined;
+@@ -143,6 +160,8 @@
+ 
+   let displayedHtml = '';
+ 
++  let hasSectionHtml = false;
++
+   let skipFirstHtmlLoad = true;
+ 
+   let previousIntendedCount = 0;
+@@ -175,7 +194,13 @@
+ 
+   const sectionReady$ = new Subject<SectionCharacterStatsCalculator>();
+ 
+-  const currentSection$ = sectionIndex$.pipe(map((index) => sections[index]?.innerHTML || ''));
++  const currentSection$ = sectionIndex$.pipe(
++    map((index) =>
++      index >= 0
++        ? (activeSectionGetter ? activeSectionGetter(index) : sections[index]?.innerHTML) || ''
++        : ''
++    )
++  );
+ 
+   const cssClassOverflowHidden = 'overflow-hidden';
+ 
+@@ -195,26 +220,43 @@
+   $: columnCount = verticalMode ? 1 : pageColumns || Math.ceil(width / 1000);
+ 
+   $: {
+-    if (htmlContent) {
++    if (htmlContent || (sectionIds && sectionIds.length)) {
+       scrollWhenReady = true;
+     }
+   }
+ 
+   $: {
+     if (browser) {
+-      const tempContainer = document.createElement('div');
+-      tempContainer.innerHTML = htmlContent;
+-      sections = Array.from(tempContainer.children);
+-      sectionIndex$.next(0);
++      if (getSectionHtml && sectionIds) {
++        sections = [];
++        activeSectionGetter = getSectionHtml;
++        activeSectionIds = sectionIds;
++        activeSectionAccCharCounts = sectionAccCharCounts;
++      } else {
++        const tempContainer = document.createElement('div');
++        tempContainer.innerHTML = htmlContent;
++        sections = Array.from(tempContainer.children);
++        activeSectionGetter = undefined;
++        activeSectionIds = sections.map((section) => section.id || '');
++        activeSectionAccCharCounts = undefined;
++      }
++      let startSection = 0;
++      const charCount = initialBookmark?.exploredCharCount;
++      if (charCount && activeSectionAccCharCounts && activeSectionAccCharCounts.length > 0) {
++        const target = binarySearchNoNegative(activeSectionAccCharCounts, charCount) + 1;
++        startSection = Math.min(Math.max(0, target), Math.max(0, activeSectionIds.length - 1));
++      }
++      sectionIndex$.next(startSection);
+     }
+   }
+ 
+   $: {
+-    if (contentEl && scrollEl && sections) {
++    if (contentEl && scrollEl && (activeSectionIds.length || sections.length)) {
++      const sectionMeta = activeSectionIds.map((id) => ({ id }));
+       concretePageManager = new PageManagerPaginated(
+         contentEl,
+         scrollEl,
+-        sections,
++        sectionMeta,
+         sectionIndex$,
+         virtualScrollPos$,
+         width,
+@@ -231,8 +273,10 @@
+   $: {
+     if (calculator && width && height && !loadingState) {
+       const c = calculator;
+-      requestAnimationFrame(() => {
+-        onContentDisplayChange(c);
++      tick().then(() => {
++        if (!destroyed && calculator === c) {
++          onContentDisplayChange(c);
++        }
+       });
+     }
+   }
+@@ -240,9 +284,9 @@
+   $: {
+     if (calculator && !loadingState) {
+       const sectionIndex = sectionIndex$.getValue();
+-      const section = sections[sectionIndex];
++      const sectionId = activeSectionIds[sectionIndex] || '';
+ 
+-      currentSectionId = section?.id.startsWith('ttu-') ? section.id : '';
++      currentSectionId = sectionId.startsWith('ttu-') ? sectionId : '';
+ 
+       sectionRenderComplete$.next(sectionIndex);
+     }
+@@ -338,8 +382,15 @@
+   function getTargetSection(selector: string) {
+     let targetSection = -1;
+ 
+-    for (let index = 0, { length } = sections; index < length; index += 1) {
+-      const element = getExternalTargetElement(sections[index], selector);
++    for (let index = 0, { length } = activeSectionHtmls; index < length; index += 1) {
++      let sectionEl = sections[index];
++      if (!sectionEl) {
++        const wrapper = document.createElement('div');
++        wrapper.id = activeSectionIds[index] || '';
++        wrapper.innerHTML = activeSectionHtmls[index];
++        sectionEl = wrapper;
++      }
++      const element = getExternalTargetElement(sectionEl, selector);
+ 
+       if (element) {
+         targetSection = index;
+@@ -371,6 +422,7 @@
+   /** Experimental Code - May be removed or changed any time without warning */
+ 
+   onDestroy(() => {
++    destroyed = true;
+     document.removeEventListener('ttu-action', handleAction, false);
+ 
+     document.body.classList.remove(cssClassOverflowHidden);
+@@ -442,18 +494,12 @@
+   });
+ 
+   currentSection$.pipe(takeUntil(destroy$)).subscribe((html) => {
+-    const nestAnimationFrame = (fn: () => void, count: number) => {
+-      if (count === 0) {
+-        fn();
+-        return;
++    queueMicrotask(() => {
++      if (!destroyed) {
++        hasSectionHtml = true;
++        displayedHtml = html;
+       }
+-      requestAnimationFrame(() => nestAnimationFrame(fn, count - 1));
+-    };
+-
+-    // 2x for loading screen to render
+-    nestAnimationFrame(() => {
+-      displayedHtml = html;
+-    }, 2);
++    });
+   });
+ 
+   iffBrowser(() => fromEvent<WheelEvent>(document.body, 'wheel', { passive: true }))
+@@ -492,11 +538,12 @@
+   }
+ 
+   function onHtmlLoad() {
+-    if (skipFirstHtmlLoad) {
++    if (skipFirstHtmlLoad && !hasSectionHtml) {
+       skipFirstHtmlLoad = false;
+       return;
+     }
+-    if (!scrollEl) return;
++    skipFirstHtmlLoad = false;
++    if (!scrollEl || !hasSectionHtml) return;
+ 
+     calculator = new SectionCharacterStatsCalculator(
+       scrollEl,
+@@ -507,8 +554,12 @@
+       () => gap,
+       verticalMode,
+       scrollEl,
+-      document
++      document,
++      activeSectionAccCharCounts
+     );
++    if (!activeSectionAccCharCounts) {
++      activeSectionAccCharCounts = (calculator as any).sectionAccCharCounts;
++    }
+     exploredCharCount = 0;
+     previousIntendedCount = 0;
+     bookCharCount = calculator.charCount;
+@@ -554,15 +605,27 @@
+ 
+     if (scrollWhenReady) {
+       scrollWhenReady = false;
+-      bookmarkData.then((data) => {
+-        if (!data || !bookmarkManager) return;
+-        exploredCharCount = data.exploredCharCount || 0;
+-        bookmarkManager.scrollToBookmark(data);
+-      });
++      if (initialBookmark !== undefined) {
++        if (initialBookmark && bookmarkManager) {
++          exploredCharCount = initialBookmark.exploredCharCount || 0;
++          bookmarkManager.scrollToBookmark(initialBookmark);
++        }
++      } else {
++        bookmarkData.then((data) => {
++          if (!data || !bookmarkManager) return;
++          exploredCharCount = data.exploredCharCount || 0;
++          bookmarkManager.scrollToBookmark(data);
++        });
++      }
+     } else {
+       bookmarkData.then(updateBookmarkScreen);
+     }
+     allowDisplay = true;
++    tick().then(() => {
++      if (!destroyed && allowDisplay) {
++        document.dispatchEvent(new CustomEvent('ttu:book-ready'));
++      }
++    });
+   }
+ 
+   function updateBookmarkScreen(data: BooksDbBookmarkData | undefined) {
+@@ -664,8 +727,9 @@
+   }
+ 
+   nextChapter$.pipe(takeUntil(destroy$)).subscribe((chapterId) => {
+-    const nextSectionIndex = sections.findIndex(
+-      (section) => section.id === chapterId || section.querySelector(`[id="${chapterId}"]`)
++    const idAttr = `id="${chapterId}"`;
++    const nextSectionIndex = activeSectionIds.findIndex(
++      (id, index) => id === chapterId || (activeSectionHtmls[index]?.includes(idAttr) ?? false)
+     );
+ 
+     if (nextSectionIndex > -1) {
+diff -ruN a/apps/web/src/lib/components/book-reader/book-reader-paginated/page-manager-paginated.ts b/apps/web/src/lib/components/book-reader/book-reader-paginated/page-manager-paginated.ts
+--- a/apps/web/src/lib/components/book-reader/book-reader-paginated/page-manager-paginated.ts	2026-12-25 01:36:06.680344695 +0100
++++ b/apps/web/src/lib/components/book-reader/book-reader-paginated/page-manager-paginated.ts	2026-12-25 01:37:09.861306890 +0100
+@@ -20,7 +20,7 @@
+   constructor(
+     private contentEl: HTMLElement,
+     private scrollEl: HTMLElement,
+-    private sections: Element[],
++    private sections: ReadonlyArray<{ id: string }>,
+     private sectionIndex$: BehaviorSubject<number>,
+     private virtualScrollPos$: BehaviorSubject<number>,
+     private width: number,
+diff -ruN a/apps/web/src/lib/components/book-reader/book-reader-paginated/section-character-stats-calculator.ts b/apps/web/src/lib/components/book-reader/book-reader-paginated/section-character-stats-calculator.ts
+--- a/apps/web/src/lib/components/book-reader/book-reader-paginated/section-character-stats-calculator.ts	2026-12-25 01:36:06.666222886 +0100
++++ b/apps/web/src/lib/components/book-reader/book-reader-paginated/section-character-stats-calculator.ts	2026-12-25 01:37:09.835307092 +0100
+@@ -30,8 +30,14 @@
+     private getPageGap: () => number,
+     public verticalMode: boolean,
+     private readonly scrollEl: HTMLElement,
+-    private readonly document: Document
++    private readonly document: Document,
++    precomputedSectionAccCharCounts?: number[]
+   ) {
++    if (precomputedSectionAccCharCounts && precomputedSectionAccCharCounts.length > 0) {
++      this.sectionAccCharCounts = precomputedSectionAccCharCounts;
++      this.charCount = precomputedSectionAccCharCounts[precomputedSectionAccCharCounts.length - 1];
++      return;
++    }
+     const getSectionCharCount = (section: Element) => {
+       const paragraphs = getParagraphNodes(section);
+       return paragraphs.reduce((acc, cur) => acc + getCharacterCount(cur), 0);
+diff -ruN a/apps/web/src/lib/components/book-reader/book-reader.svelte b/apps/web/src/lib/components/book-reader/book-reader.svelte
+--- a/apps/web/src/lib/components/book-reader/book-reader.svelte	2026-12-25 01:36:06.637726175 +0100
++++ b/apps/web/src/lib/components/book-reader/book-reader.svelte	2026-12-25 02:10:26.085215164 +0100
+@@ -2,7 +2,7 @@
+   import {
+     animationFrameScheduler,
+     combineLatest,
+-    debounceTime,
++    debounce,
+     filter,
+     map,
+     mergeMap,
+@@ -12,7 +12,8 @@
+     shareReplay,
+     startWith,
+     Subject,
+-    tap
++    tap,
++    timer
+   } from 'rxjs';
+   import BookReaderContinuous from '$lib/components/book-reader/book-reader-continuous/book-reader-continuous.svelte';
+   import { pxReader } from '$lib/components/book-reader/css-classes';
+@@ -34,6 +35,14 @@
+ 
+   export let htmlContent: string;
+ 
++  export let getSectionHtml: ((index: number) => string) | undefined = undefined;
++
++  export let sectionIds: string[] | undefined = undefined;
++
++  export let sectionAccCharCounts: number[] | undefined = undefined;
++
++  export let initialBookmark: BooksDbBookmarkData | undefined = undefined;
++
+   export let width: number;
+ 
+   export let height: number;
+@@ -153,11 +162,20 @@
+     releaseWakeLock();
+   });
+ 
++  let firstStyleMeasure = true;
++  // Measure immediately on first mount so book layout doesn't wait an extra animation frame;
++  // subsequent window resizes still debounce to one animation frame.
+   const computedStyle$ = combineLatest([
+     containerEl$.pipe(filter((el): el is HTMLElement => !!el)),
+     combineLatest([width$, height$]).pipe(startWith(0))
+   ]).pipe(
+-    debounceTime(0, animationFrameScheduler),
++    debounce(() => {
++      if (firstStyleMeasure) {
++        firstStyleMeasure = false;
++        return of(0);
++      }
++      return timer(0, animationFrameScheduler);
++    }),
+     map(([el]) => getComputedStyle(el)),
+     shareReplay({ refCount: true, bufferSize: 1 })
+   );
+@@ -331,6 +349,10 @@
+   {:else}
+     <BookReaderPaginated
+       {htmlContent}
++      {getSectionHtml}
++      {sectionIds}
++      {sectionAccCharCounts}
++      {initialBookmark}
+       width={$contentViewportWidth$ ?? 0}
+       height={$contentViewportHeight$ ?? 0}
+       {verticalMode}
+diff -ruN a/apps/web/src/lib/data/database/books-db/database.service.ts b/apps/web/src/lib/data/database/books-db/database.service.ts
+--- a/apps/web/src/lib/data/database/books-db/database.service.ts	2026-12-25 01:36:06.737316642 +0100
++++ b/apps/web/src/lib/data/database/books-db/database.service.ts	2026-12-25 01:37:50.214995909 +0100
+@@ -47,6 +47,7 @@
+ import pLimit from 'p-limit';
+ import { replicationProgress$ } from '$lib/functions/replication/replication-progress';
+ import { setStorageSourceDefault } from '$lib/data/storage/storage-source-manager';
++import { invalidateBookCache } from '$lib/functions/book-data-loader/book-cache';
+ import { storageSource$ } from '$lib/data/storage/storage-view';
+ import { throwIfAborted } from '$lib/functions/replication/replication-error';
+ 
+@@ -260,6 +261,7 @@
+       bookData = { ...data, id: dataId };
+     }
+     await tx.done;
++    invalidateBookCache(bookData.id);
+ 
+     return bookData;
+   }
+@@ -413,6 +415,7 @@
+ 
+       await tx.objectStore('data').delete(dataId);
+       await tx.done;
++      invalidateBookCache(dataId);
+ 
+       if (shouldDeleteLastItem) {
+         this.lastItemChanged$.next();
+diff -ruN a/apps/web/src/lib/functions/book-data-loader/book-cache.ts b/apps/web/src/lib/functions/book-data-loader/book-cache.ts
+--- a/apps/web/src/lib/functions/book-data-loader/book-cache.ts	1970-01-01 01:00:00.000000000 +0100
++++ b/apps/web/src/lib/functions/book-data-loader/book-cache.ts	2026-12-25 02:10:20.217254956 +0100
+@@ -0,0 +1,612 @@
++/**
++ * @license BSD-3-Clause
++ * Copyright (c) 2026, ッツ Reader Authors
++ * All rights reserved.
++ */
++
++import { BlurMode } from '$lib/data/blur-mode';
++import type { BooksDbBookData } from '$lib/data/database/books-db/versions/books-db';
++import { BaseStorageHandler } from '$lib/data/storage/handler/base-handler';
++import buildDummyBookImage from '$lib/functions/file-loaders/utils/build-dummy-book-image';
++import { isElementGaiji } from '$lib/functions/is-element-gaiji';
++import { getCharacterCount } from '$lib/functions/get-character-count';
++import { getParagraphNodes } from '$lib/components/book-reader/get-paragraph-nodes';
++import type { ReaderImageGalleryPicture } from '$lib/components/book-reader/book-reader-image-gallery/book-reader-image-gallery';
++import formatStyleSheet from './format-style-sheet';
++
++export interface PreparedBook {
++  id: number;
++  lastBookModified: number;
++  parentSelector: string;
++  isPaginated: boolean;
++  blurMode: BlurMode;
++  rawBookData: BooksDbBookData;
++  styleSheet: string;
++  htmlContent: string;
++  getSectionHtml?: (index: number) => string;
++  sectionIds?: string[];
++  sectionAccCharCounts?: number[];
++  objectUrls: string[];
++  galleryPictures: ReaderImageGalleryPicture[];
++  approxBytes: number;
++  cached: boolean;
++}
++
++interface RawSection {
++  id: string;
++  innerHtml: string;
++}
++
++const MAX_CACHE_ENTRIES = 2;
++const MAX_CACHE_BYTES = 12 * 1024 * 1024;
++const SECTION_COUNTS_STORAGE_KEY = 'honmani-sec-counts-v1';
++const MAX_STORED_SECTION_COUNTS = 30;
++
++const cache = new Map<number, PreparedBook>();
++let activeBookId: number | null = null;
++let listenersInstalled = false;
++
++function readStoredSectionCounts(id: number, lastBookModified: number): number[] | undefined {
++  try {
++    const raw = localStorage.getItem(SECTION_COUNTS_STORAGE_KEY);
++    if (!raw) return undefined;
++    const map = JSON.parse(raw) as Record<string, number[]>;
++    const entry = map[`${id}:${lastBookModified}`];
++    if (Array.isArray(entry) && entry.every((n) => typeof n === 'number')) {
++      return entry;
++    }
++  } catch {
++    // Ignore storage errors.
++  }
++  return undefined;
++}
++
++function writeStoredSectionCounts(id: number, lastBookModified: number, counts: number[]) {
++  try {
++    const raw = localStorage.getItem(SECTION_COUNTS_STORAGE_KEY);
++    const map: Record<string, number[]> = raw ? JSON.parse(raw) : {};
++    const prefix = `${id}:`;
++    for (const key of Object.keys(map)) {
++      if (key.startsWith(prefix)) delete map[key];
++    }
++    map[`${id}:${lastBookModified}`] = counts;
++    const keys = Object.keys(map);
++    while (keys.length > MAX_STORED_SECTION_COUNTS) {
++      const oldest = keys.shift();
++      if (oldest) delete map[oldest];
++    }
++    localStorage.setItem(SECTION_COUNTS_STORAGE_KEY, JSON.stringify(map));
++  } catch {
++    // Ignore storage quota or private mode errors.
++  }
++}
++
++function removeStoredSectionCounts(id: number) {
++  try {
++    const raw = localStorage.getItem(SECTION_COUNTS_STORAGE_KEY);
++    if (!raw) return;
++    const map: Record<string, number[]> = JSON.parse(raw);
++    const prefix = `${id}:`;
++    let changed = false;
++    for (const key of Object.keys(map)) {
++      if (key.startsWith(prefix)) {
++        delete map[key];
++        changed = true;
++      }
++    }
++    if (changed) localStorage.setItem(SECTION_COUNTS_STORAGE_KEY, JSON.stringify(map));
++  } catch {
++    // Ignore storage errors.
++  }
++}
++
++function revokeEntry(entry: PreparedBook) {
++  entry.objectUrls.forEach((url) => URL.revokeObjectURL(url));
++  entry.objectUrls.length = 0;
++  entry.cached = false;
++}
++
++function totalCachedBytes() {
++  let sum = 0;
++  for (const entry of cache.values()) sum += entry.approxBytes;
++  return sum;
++}
++
++function evictIfNeeded(protectedId: number | null) {
++  for (const [id, entry] of cache.entries()) {
++    if (cache.size <= MAX_CACHE_ENTRIES && totalCachedBytes() <= MAX_CACHE_BYTES) break;
++    if (id === protectedId || id === activeBookId) continue;
++    cache.delete(id);
++    revokeEntry(entry);
++  }
++}
++
++export function installBookCacheListeners() {
++  if (listenersInstalled || typeof window === 'undefined') return;
++  listenersInstalled = true;
++  window.addEventListener('honmani-book-invalidated', (event: Event) => {
++    const detail = (event as CustomEvent<{ ttuId?: number }>).detail;
++    invalidateBookCache(detail?.ttuId);
++  });
++  document.addEventListener('visibilitychange', () => {
++    if (document.visibilityState === 'hidden') {
++      // Drop idle cached books in the background to keep background memory flat.
++      for (const [id, entry] of [...cache.entries()]) {
++        if (id === activeBookId) continue;
++        cache.delete(id);
++        revokeEntry(entry);
++      }
++    }
++  });
++}
++
++export function setActiveBookId(id: number | null) {
++  activeBookId = id;
++}
++
++export function invalidateBookCache(id?: number) {
++  if (typeof id === 'number') {
++    const existing = cache.get(id);
++    if (existing) {
++      cache.delete(id);
++      if (id !== activeBookId) revokeEntry(existing);
++      else existing.cached = false;
++    }
++    removeStoredSectionCounts(id);
++    return;
++  }
++  for (const [entryId, entry] of [...cache.entries()]) {
++    cache.delete(entryId);
++    if (entryId !== activeBookId) revokeEntry(entry);
++    else entry.cached = false;
++  }
++}
++
++export function getCachedRawBook(id: number): BooksDbBookData | undefined {
++  const entry = cache.get(id);
++  if (!entry) return undefined;
++  // Refresh LRU order.
++  cache.delete(id);
++  cache.set(id, entry);
++  return entry.rawBookData;
++}
++
++export function releasePreparedBook(entry: PreparedBook | undefined) {
++  if (!entry || entry.cached) return;
++  revokeEntry(entry);
++}
++
++function estimateBytes(bookData: BooksDbBookData): number {
++  let bytes = (bookData.elementHtml?.length || 0) * 2 + (bookData.styleSheet?.length || 0) * 2;
++  if (bookData.blobs) {
++    for (const blob of Object.values(bookData.blobs)) {
++      bytes += blob?.size || 0;
++    }
++  }
++  return bytes;
++}
++
++function isTagDelim(code: number): boolean {
++  return (
++    code === 62 || // >
++    code === 47 || // /
++    code === 32 || // space
++    code === 9 || // \t
++    code === 10 || // \n
++    code === 13 || // \r
++    code === 12 // \f
++  );
++}
++
++function decodeAttrEntities(value: string): string {
++  if (value.indexOf('&') === -1) return value;
++  return value
++    .replaceAll('&quot;', '"')
++    .replaceAll('&#39;', "'")
++    .replaceAll('&lt;', '<')
++    .replaceAll('&gt;', '>')
++    .replaceAll('&amp;', '&');
++}
++
++function extractIdAttr(openTag: string): string {
++  const match = /\bid\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/i.exec(openTag);
++  if (!match) return '';
++  return decodeAttrEntities(match[1] ?? match[2] ?? match[3] ?? '');
++}
++
++/**
++ * Splits a sequence of top-level `<div>...</div>` elements (as generateEpubHtml produces for
++ * every EPUB chapter) without parsing the whole book into Blink DOM. Returns null for any input
++ * with non-div top-level nodes, rawtext elements, or unbalanced tags so the caller falls back to
++ * full DOM parsing.
++ */
++function splitTopLevelDivs(html: string): RawSection[] | null {
++  const len = html.length;
++  const sections: RawSection[] = [];
++  let pos = 0;
++
++  while (pos < len) {
++    while (pos < len) {
++      const c = html.charCodeAt(pos);
++      if (c === 32 || c === 9 || c === 10 || c === 13 || c === 12) pos += 1;
++      else break;
++    }
++    if (pos >= len) break;
++
++    if (html.charCodeAt(pos) !== 60) return null; // '<'
++    if (html.startsWith('<!--', pos)) {
++      const endComment = html.indexOf('-->', pos + 4);
++      if (endComment === -1) return null;
++      pos = endComment + 3;
++      continue;
++    }
++
++    const openTagName = html.slice(pos + 1, pos + 4).toLowerCase();
++    if (openTagName !== 'div' || (pos + 4 < len && !isTagDelim(html.charCodeAt(pos + 4)))) {
++      return null;
++    }
++
++    // Find end of opening <div ...>, respecting quotes.
++    let i = pos + 4;
++    let quote = 0;
++    while (i < len) {
++      const c = html.charCodeAt(i);
++      if (quote) {
++        if (c === quote) quote = 0;
++      } else if (c === 34 || c === 39) {
++        quote = c;
++      } else if (c === 62) {
++        break;
++      }
++      i += 1;
++    }
++    if (i >= len) return null;
++    // Self-closing <div/> at top level: fall back to DOM.
++    if (html.charCodeAt(i - 1) === 47) return null;
++
++    const id = extractIdAttr(html.slice(pos + 4, i));
++    const innerStart = i + 1;
++    let depth = 1;
++    let scan = innerStart;
++
++    while (depth > 0) {
++      const lt = html.indexOf('<', scan);
++      if (lt === -1) return null;
++
++      if (html.charCodeAt(lt + 1) === 33) {
++        // '!'
++        if (html.startsWith('<!--', lt)) {
++          const endComment = html.indexOf('-->', lt + 4);
++          if (endComment === -1) return null;
++          scan = endComment + 3;
++          continue;
++        }
++        return null;
++      }
++
++      const isClose = html.charCodeAt(lt + 1) === 47; // '/'
++      const nameStart = isClose ? lt + 2 : lt + 1;
++      const c0 = html.charCodeAt(nameStart) | 32;
++
++      // Bail out on rawtext tags whose contents could contain literal "</div>".
++      if (!isClose && (c0 === 115 || c0 === 116 || c0 === 120)) {
++        const lower = html.slice(nameStart, nameStart + 9).toLowerCase();
++        if (
++          (lower.startsWith('script') && isTagDelim(html.charCodeAt(nameStart + 6))) ||
++          (lower.startsWith('style') && isTagDelim(html.charCodeAt(nameStart + 5))) ||
++          (lower.startsWith('textarea') && isTagDelim(html.charCodeAt(nameStart + 8))) ||
++          (lower.startsWith('xmp') && isTagDelim(html.charCodeAt(nameStart + 3)))
++        ) {
++          return null;
++        }
++      }
++
++      let isDiv = false;
++      if (c0 === 100) {
++        // 'd'
++        const tag = html.slice(nameStart, nameStart + 3).toLowerCase();
++        if (tag === 'div' && nameStart + 3 < len && isTagDelim(html.charCodeAt(nameStart + 3))) {
++          isDiv = true;
++        }
++      }
++
++      // Advance to the end of this tag, respecting quoted attributes.
++      let tagEnd = nameStart;
++      let q = 0;
++      while (tagEnd < len) {
++        const c = html.charCodeAt(tagEnd);
++        if (q) {
++          if (c === q) q = 0;
++        } else if (c === 34 || c === 39) {
++          q = c;
++        } else if (c === 62) {
++          break;
++        }
++        tagEnd += 1;
++      }
++      if (tagEnd >= len) return null;
++
++      if (isDiv) {
++        if (isClose) {
++          depth -= 1;
++          if (depth === 0) {
++            sections.push({ id, innerHtml: html.slice(innerStart, lt) });
++            pos = tagEnd + 1;
++            break;
++          }
++        } else if (html.charCodeAt(tagEnd - 1) !== 47) {
++          depth += 1;
++        }
++      }
++      scan = tagEnd + 1;
++    }
++  }
++
++  return sections.length > 0 ? sections : null;
++}
++
++function hasMultipleAnchors(html: string): boolean {
++  let count = 0;
++  let pos = 0;
++  while (pos < html.length) {
++    const lt = html.indexOf('<', pos);
++    if (lt === -1) return false;
++    const c1 = html.charCodeAt(lt + 1);
++    if (c1 === 97 || c1 === 65) {
++      // 'a' or 'A'
++      if (lt + 2 < html.length && isTagDelim(html.charCodeAt(lt + 2))) {
++        count += 1;
++        if (count > 1) return true;
++      }
++    }
++    pos = lt + 1;
++  }
++  return false;
++}
++
++function addImageContainerClass(el: HTMLElement) {
++  Array.from(el.getElementsByTagName('img'))
++    .map((imgEl) => ({ parentEl: imgEl.parentElement, isGaiji: isElementGaiji(imgEl) }))
++    .forEach(({ parentEl, isGaiji }) => {
++      parentEl?.classList.add('ttu-img-container');
++      if (!isGaiji) {
++        parentEl?.classList.add('ttu-illustration-container');
++      }
++    });
++}
++
++function removeSvgDimensions(el: HTMLElement) {
++  Array.from(el.getElementsByTagName('svg')).forEach((tag) => {
++    tag.removeAttribute('width');
++    tag.removeAttribute('height');
++  });
++}
++
++function addSpoilerTagsToChild(childNode: Element, doc: Document) {
++  const createWrapper = (tag: Element) => {
++    const imgWrapper = doc.createElement('span');
++    const parentElement = tag.parentElement || childNode;
++
++    imgWrapper.classList.add('ttu-img-parent');
++    imgWrapper.toggleAttribute('data-ttu-spoiler-img');
++
++    parentElement.insertBefore(imgWrapper, tag);
++    imgWrapper.appendChild(tag);
++  };
++
++  Array.from(childNode.getElementsByTagName('img'))
++    .filter((tag) => !isElementGaiji(tag))
++    .forEach((tag) => createWrapper(tag));
++
++  Array.from(childNode.getElementsByTagName('svg'))
++    .filter((tag) => tag.getElementsByTagName('image').length)
++    .forEach((tag) => createWrapper(tag));
++}
++
++function addSpoilerTags(el: HTMLElement, doc: Document, blurMode: BlurMode) {
++  const getChildNodesAfterTableOfContents = () => {
++    let childNodes = [...el.children];
++    const afterContentsDivIndex =
++      childNodes.findIndex((childNode) => childNode.getElementsByTagName('a').length > 1) + 1;
++    if (afterContentsDivIndex > 0 && afterContentsDivIndex < childNodes.length) {
++      childNodes = childNodes.slice(afterContentsDivIndex);
++    }
++    return childNodes;
++  };
++
++  (blurMode === BlurMode.AFTER_TOC
++    ? getChildNodesAfterTableOfContents()
++    : [...el.children]
++  ).forEach((childNode) => addSpoilerTagsToChild(childNode, doc));
++}
++
++function removeOldBrTagSolution(el: HTMLElement) {
++  el.querySelectorAll('.placeholder-br').forEach((placeholderEl) => {
++    placeholderEl.parentElement?.removeChild(placeholderEl);
++  });
++}
++
++function formatSingleSection(
++  rawInnerHtml: string,
++  applySpoilers: boolean,
++  doc: Document
++): string {
++  const hasImg = rawInnerHtml.indexOf('<img') !== -1 || rawInnerHtml.indexOf('<IMG') !== -1;
++  const hasSvg = rawInnerHtml.indexOf('<svg') !== -1 || rawInnerHtml.indexOf('<SVG') !== -1;
++  const hasPlaceholderBr = rawInnerHtml.indexOf('placeholder-br') !== -1;
++  if (!hasImg && !hasSvg && !hasPlaceholderBr) {
++    return rawInnerHtml;
++  }
++  const el = doc.createElement('div');
++  el.innerHTML = rawInnerHtml;
++  if (hasImg) addImageContainerClass(el);
++  if (hasSvg) removeSvgDimensions(el);
++  if (applySpoilers && (hasImg || hasSvg)) addSpoilerTagsToChild(el, doc);
++  if (hasPlaceholderBr) removeOldBrTagSolution(el);
++  return el.innerHTML;
++}
++
++export function prepareBook(
++  bookData: BooksDbBookData,
++  parentSelector: string,
++  doc: Document,
++  isPaginated: boolean,
++  blurMode: BlurMode
++): PreparedBook {
++  installBookCacheListeners();
++
++  const existing = cache.get(bookData.id);
++  if (
++    existing &&
++    existing.lastBookModified === bookData.lastBookModified &&
++    existing.parentSelector === parentSelector &&
++    existing.isPaginated === isPaginated &&
++    existing.blurMode === blurMode
++  ) {
++    cache.delete(bookData.id);
++    cache.set(bookData.id, existing);
++    return existing;
++  }
++
++  const blobs = bookData.blobs || {};
++  const blobEntries = Object.entries(blobs);
++  const objectUrls: string[] = [];
++  const urlIndexes = new Map<string, number>();
++  let { elementHtml } = bookData;
++
++  for (let i = 0; i < blobEntries.length; i += 1) {
++    const [key, value] = blobEntries[i];
++    const url = URL.createObjectURL(
++      value.type
++        ? value
++        : new Blob([value], { type: BaseStorageHandler.getImageMimeTypeFromExtension(key) })
++    );
++    const dummyUrl = buildDummyBookImage(key);
++    objectUrls.push(url);
++    urlIndexes.set(url, elementHtml.indexOf(dummyUrl));
++    elementHtml = elementHtml.replaceAll(dummyUrl, url).replaceAll(`ttu:${key}`, url);
++  }
++
++  const galleryPictures: ReaderImageGalleryPicture[] = objectUrls.map((url) => ({
++    url,
++    unspoilered: !isPaginated
++  }));
++  galleryPictures.sort((p1, p2) => (urlIndexes.get(p1.url) || 0) - (urlIndexes.get(p2.url) || 0));
++
++  let htmlContent = '';
++  let getSectionHtml: ((index: number) => string) | undefined;
++  let sectionIds: string[] | undefined;
++  let sectionAccCharCounts: number[] | undefined;
++
++  if (isPaginated) {
++    const rawParts = splitTopLevelDivs(elementHtml);
++    const storedCounts = readStoredSectionCounts(bookData.id, bookData.lastBookModified);
++    if (rawParts && storedCounts && storedCounts.length === rawParts.length) {
++      // Fast path: section boundaries and character counts are known, so skip parsing the
++      // entire book into Blink DOM and format each chapter lazily only when displayed.
++      sectionIds = rawParts.map((part) => part.id);
++      sectionAccCharCounts = storedCounts;
++      const formattedCache = new Array<string | undefined>(rawParts.length);
++      let afterTocIndex: number | undefined;
++      getSectionHtml = (index: number) => {
++        if (index < 0 || index >= rawParts.length) return '';
++        const cachedHtml = formattedCache[index];
++        if (cachedHtml !== undefined) return cachedHtml;
++        let applySpoilers = true;
++        if (blurMode === BlurMode.AFTER_TOC) {
++          if (afterTocIndex === undefined) {
++            const found = rawParts.findIndex((part) => hasMultipleAnchors(part.innerHtml)) + 1;
++            afterTocIndex = found > 0 && found < rawParts.length ? found : 0;
++          }
++          applySpoilers = index >= afterTocIndex;
++        }
++        const html = formatSingleSection(rawParts[index].innerHtml, applySpoilers, doc);
++        formattedCache[index] = html;
++        return html;
++      };
++    } else {
++      const element = doc.createElement('div');
++      element.innerHTML = elementHtml;
++
++      const hasImg = elementHtml.indexOf('<img') !== -1 || elementHtml.indexOf('<IMG') !== -1;
++      const hasSvg = elementHtml.indexOf('<svg') !== -1 || elementHtml.indexOf('<SVG') !== -1;
++      if (hasImg) addImageContainerClass(element);
++      if (hasSvg) removeSvgDimensions(element);
++      if (hasImg || hasSvg) addSpoilerTags(element, doc, blurMode);
++      if (elementHtml.indexOf('placeholder-br') !== -1) removeOldBrTagSolution(element);
++
++      const children = Array.from(element.children);
++      sectionIds = children.map((child) => child.id || '');
++      if (storedCounts && storedCounts.length === children.length) {
++        sectionAccCharCounts = storedCounts;
++      } else {
++        let acc = 0;
++        sectionAccCharCounts = children.map((section) => {
++          const paragraphs = getParagraphNodes(section);
++          for (let i = 0; i < paragraphs.length; i += 1) {
++            acc += getCharacterCount(paragraphs[i]);
++          }
++          return acc;
++        });
++        writeStoredSectionCounts(bookData.id, bookData.lastBookModified, sectionAccCharCounts);
++      }
++      // Serialize each section lazily on first visit instead of serializing every chapter upfront.
++      const serialized = new Array<string | undefined>(children.length);
++      getSectionHtml = (index: number) => {
++        if (index < 0 || index >= children.length) return '';
++        let html = serialized[index];
++        if (html === undefined) {
++          html = children[index].innerHTML;
++          serialized[index] = html;
++        }
++        return html;
++      };
++    }
++  } else {
++    const element = doc.createElement('div');
++    element.innerHTML = elementHtml;
++
++    const hasImg = elementHtml.indexOf('<img') !== -1 || elementHtml.indexOf('<IMG') !== -1;
++    const hasSvg = elementHtml.indexOf('<svg') !== -1 || elementHtml.indexOf('<SVG') !== -1;
++    if (hasImg) addImageContainerClass(element);
++    if (hasSvg) removeSvgDimensions(element);
++    if (hasImg || hasSvg) addSpoilerTags(element, doc, blurMode);
++    if (elementHtml.indexOf('placeholder-br') !== -1) removeOldBrTagSolution(element);
++    htmlContent = element.innerHTML;
++  }
++
++  const styleSheet = formatStyleSheet(bookData, parentSelector);
++  const approxBytes = estimateBytes(bookData);
++
++  const prepared: PreparedBook = {
++    id: bookData.id,
++    lastBookModified: bookData.lastBookModified,
++    parentSelector,
++    isPaginated,
++    blurMode,
++    rawBookData: bookData,
++    styleSheet,
++    htmlContent,
++    getSectionHtml,
++    sectionIds,
++    sectionAccCharCounts,
++    objectUrls,
++    galleryPictures,
++    approxBytes,
++    cached: false
++  };
++
++  if (existing) {
++    cache.delete(bookData.id);
++    if (bookData.id !== activeBookId) revokeEntry(existing);
++    else existing.cached = false;
++  }
++
++  if (approxBytes <= MAX_CACHE_BYTES) {
++    prepared.cached = true;
++    cache.set(bookData.id, prepared);
++    evictIfNeeded(bookData.id);
++  }
++
++  return prepared;
++}
+diff -ruN a/apps/web/src/lib/functions/book-data-loader/load-book-data.ts b/apps/web/src/lib/functions/book-data-loader/load-book-data.ts
+--- a/apps/web/src/lib/functions/book-data-loader/load-book-data.ts	2026-12-25 01:36:06.622799352 +0100
++++ b/apps/web/src/lib/functions/book-data-loader/load-book-data.ts	2026-12-25 02:09:41.042520665 +0100
+@@ -4,11 +4,20 @@
+  * All rights reserved.
+  */
+ 
++import { Observable } from 'rxjs';
+ import type { BlurMode } from '$lib/data/blur-mode';
+ import type { BooksDbBookData } from '$lib/data/database/books-db/versions/books-db';
+-import formatBookDataHtml from './format-book-data-html';
+-import formatStyleSheet from './format-style-sheet';
+-import { map } from 'rxjs/operators';
++import { readerImageGalleryPictures$ } from '$lib/components/book-reader/book-reader-image-gallery/book-reader-image-gallery';
++import { prepareBook, releasePreparedBook, setActiveBookId, type PreparedBook } from './book-cache';
++
++export type LoadedBookData = {
++  id: number;
++  htmlContent: string;
++  styleSheet: string;
++  getSectionHtml?: (index: number) => string;
++  sectionIds?: string[];
++  sectionAccCharCounts?: number[];
++};
+ 
+ export default function loadBookData(
+   bookData: BooksDbBookData,
+@@ -17,10 +26,28 @@
+   isPaginated: boolean,
+   blurMode: BlurMode
+ ) {
+-  return formatBookDataHtml(bookData, document, isPaginated, blurMode).pipe(
+-    map((htmlContent) => ({
+-      htmlContent,
+-      styleSheet: formatStyleSheet(bookData, parentSelector)
+-    }))
+-  );
++  return new Observable<LoadedBookData>((subscriber) => {
++    setActiveBookId(bookData.id);
++    const prepared: PreparedBook = prepareBook(
++      bookData,
++      parentSelector,
++      document,
++      isPaginated,
++      blurMode
++    );
++    subscriber.next({
++      id: prepared.id,
++      htmlContent: prepared.htmlContent,
++      styleSheet: prepared.styleSheet,
++      getSectionHtml: prepared.getSectionHtml,
++      sectionIds: prepared.sectionIds,
++      sectionAccCharCounts: prepared.sectionAccCharCounts
++    });
++    readerImageGalleryPictures$.next(prepared.galleryPictures);
++
++    return () => {
++      setActiveBookId(null);
++      releasePreparedBook(prepared);
++    };
++  });
+ }
+diff -ruN a/apps/web/src/lib/functions/get-character-count.ts b/apps/web/src/lib/functions/get-character-count.ts
+--- a/apps/web/src/lib/functions/get-character-count.ts	2026-12-25 01:36:06.593799577 +0100
++++ b/apps/web/src/lib/functions/get-character-count.ts	2026-12-25 01:37:09.775307559 +0100
+@@ -23,5 +23,14 @@
+  * Reference: https://dmitripavlutin.com/what-every-javascript-developer-should-know-about-unicode/#length-and-surrogate-pairs
+  */
+ function countUnicodeCharacters(s: string) {
+-  return Array.from(s).length;
++  let count = 0;
++  for (let i = 0; i < s.length; i += 1) {
++    count += 1;
++    const code = s.charCodeAt(i);
++    if (code >= 0xd800 && code <= 0xdbff && i + 1 < s.length) {
++      const next = s.charCodeAt(i + 1);
++      if (next >= 0xdc00 && next <= 0xdfff) i += 1;
++    }
++  }
++  return count;
+ }
+diff -ruN a/apps/web/src/routes/b/+page.svelte b/apps/web/src/routes/b/+page.svelte
+--- a/apps/web/src/routes/b/+page.svelte	2026-12-25 01:36:06.707798690 +0100
++++ b/apps/web/src/routes/b/+page.svelte	2026-12-25 02:26:18.514733223 +0100
+@@ -146,6 +146,7 @@
+   import { availableThemes } from '$lib/data/theme-option';
+   import { ViewMode } from '$lib/data/view-mode';
+   import loadBookData from '$lib/functions/book-data-loader/load-book-data';
++  import { getCachedRawBook } from '$lib/functions/book-data-loader/book-cache';
+   import { formatPageTitle } from '$lib/functions/format-page-title';
+   import { iffBrowser } from '$lib/functions/rxjs/iff-browser';
+   import {
+@@ -192,6 +193,8 @@
+   let bookmarkManager: BookmarkManager | undefined;
+   let pageManager: PageManager | undefined;
+   let bookmarkData: Promise<BooksDbBookmarkData | undefined> = Promise.resolve(undefined);
++  let resolvedBookmark: BooksDbBookmarkData | undefined;
++  let deferredMetaTimer: number | undefined;
+   let customReadingPointTop = -2;
+   let customReadingPointLeft = -2;
+   let customReadingPoint = $verticalMode$
+@@ -243,6 +246,8 @@
+ 
+   const rawBookData$ = bookId$.pipe(
+     switchMap(async (id) => {
++      showSpinner = true;
++      resolvedBookmark = undefined;
+       let bookData: BooksDbBookData | undefined;
+ 
+       try {
+@@ -258,7 +263,16 @@
+         );
+ 
+         localStorageHandler.startContext({ id, title: '' });
+-        bookData = await localStorageHandler.getBook();
++        const bookmarkPromise = database.getBookmark(id);
++        bookmarkData = bookmarkPromise;
++        const cachedBook = getCachedRawBook(id);
++        const [loadedBook, loadedBookmark] = await Promise.all([
++          cachedBook ? Promise.resolve(cachedBook) : localStorageHandler.getBook(),
++          bookmarkPromise
++        ]);
++        bookData = loadedBook;
++        resolvedBookmark = loadedBookmark;
++        bookmarkData = Promise.resolve(loadedBookmark);
+ 
+         if (!bookData) {
+           return bookData;
+@@ -280,20 +294,36 @@
+ 
+         bookData.lastBookOpen = new Date().getTime();
+ 
+-        await localStorageHandler.updateLastRead(bookData);
+-        await syncDownData(externalStorageHandler, currentContext);
+-
+-        if (!$statisticsEnabled$) {
+-          const wasNew = (
+-            await database.setFirstBookRead(currentContext.title, $startDayHoursForTracker$)
+-          )[1];
++        if (externalStorageHandler) {
++          await localStorageHandler.updateLastRead(bookData);
++          await syncDownData(externalStorageHandler, currentContext);
++
++          if (!$statisticsEnabled$) {
++            const wasNew = (
++              await database.setFirstBookRead(currentContext.title, $startDayHoursForTracker$)
++            )[1];
+ 
+-          if (wasNew) {
+-            scheduleReplication(StorageDataType.STATISTICS);
++            if (wasNew) {
++              scheduleReplication(StorageDataType.STATISTICS);
++            }
+           }
+-        }
+ 
+-        bookData = await saveExternalLastRead(externalStorageHandler, bookData);
++          bookData = await saveExternalLastRead(externalStorageHandler, bookData);
++        } else {
++          // Defer IndexedDB metadata writes until after the book has rendered on screen:
++          // updateLastRead rewrites the entire multi-MB book record to IDB.
++          const bookSnapshot = bookData;
++          const statsEnabled = $statisticsEnabled$;
++          const startDayHours = $startDayHoursForTracker$;
++          const handlerSnapshot = localStorageHandler;
++          clearTimeout(deferredMetaTimer);
++          deferredMetaTimer = window.setTimeout(() => {
++            handlerSnapshot.updateLastRead(bookSnapshot).catch(() => {});
++            if (!statsEnabled) {
++              database.setFirstBookRead(currentContext.title, startDayHours).catch(() => {});
++            }
++          }, 800);
++        }
+ 
+         if (bookData.language) {
+           document.documentElement.lang = bookData.language;
+@@ -349,7 +379,7 @@
+   const initBookmarkData$ = rawBookData$.pipe(
+     tap((rawBookData) => {
+       if (!rawBookData) return;
+-      bookmarkData = database.getBookmark(rawBookData.id);
++      // Bookmark was already loaded in parallel with the book record above.
+     }),
+     reduceToEmptyString()
+   );
+@@ -576,6 +606,7 @@
+   /** Experimental Code - May be removed any time without warning */
+ 
+   onDestroy(() => {
++    clearTimeout(deferredMetaTimer);
+     if (browser) {
+       document.removeEventListener('ttu-action', handleAction, false);
+       document.documentElement.lang = 'ja';
+@@ -1689,9 +1720,16 @@
+       }}
+     />
+   {/if}
+-  <StyleSheetRenderer styleSheet={$bookData$.styleSheet} />
+-  <BookReader
+-    htmlContent={$bookData$.htmlContent}
++  {#if $bookData$.id === $bookId$}
++    {#key $bookData$.id}
++      <div class="contents" data-honmani-book-id={$bookData$.id}>
++        <StyleSheetRenderer styleSheet={$bookData$.styleSheet} />
++        <BookReader
++        htmlContent={$bookData$.htmlContent}
++        getSectionHtml={$bookData$.getSectionHtml}
++        sectionIds={$bookData$.sectionIds}
++        sectionAccCharCounts={$bookData$.sectionAccCharCounts}
++        initialBookmark={resolvedBookmark}
+     width={$containerViewportWidth$ ?? 0}
+     height={$containerViewportHeight$ ?? 0}
+     {fontFeatureSettings}
+@@ -1739,7 +1777,10 @@
+     bind:showCustomReadingPoint
+     on:bookmark={bookmarkPage}
+     on:trackerPause={() => pauseTracker(true)}
+-  />
++        />
++      </div>
++    {/key}
++  {/if}
+   {$initBookmarkData$ ?? ''}
+   {$setBackgroundColor$ ?? ''}
+   {$setWritingMode$ ?? ''}
+diff -ruN a/apps/web/src/routes/manage/+page.svelte b/apps/web/src/routes/manage/+page.svelte
+--- a/apps/web/src/routes/manage/+page.svelte	2026-12-25 01:36:06.723094691 +0100
++++ b/apps/web/src/routes/manage/+page.svelte	2026-12-25 01:38:13.343827347 +0100
+@@ -1,5 +1,5 @@
+ <script lang="ts">
+-  import { goto } from '$app/navigation';
++  import { goto, preloadCode } from '$app/navigation';
+   import { faUpload } from '@fortawesome/free-solid-svg-icons';
+   import BookCardList from '$lib/components/book-card/book-card-list.svelte';
+   import type { BookCardProps } from '$lib/components/book-card/book-card-props';
+@@ -28,6 +28,7 @@
+     database,
+     fileCountData$,
+     hideExternalReadHint$,
++    hideSpoilerImageMode$,
+     isOnline$,
+     keepLocalStatisticsOnDeletion$,
+     lastExportedTarget$,
+@@ -35,8 +36,11 @@
+     readingGoalsMergeMode$,
+     replicationSaveBehavior$,
+     showExternalPlaceholder$,
+-    statisticsMergeMode$
++    statisticsMergeMode$,
++    viewMode$
+   } from '$lib/data/store';
++  import { ViewMode } from '$lib/data/view-mode';
++  import { prepareBook } from '$lib/functions/book-data-loader/book-cache';
+   import { cloneMutateSet } from '$lib/functions/clone-mutate-set';
+   import { getDropEventFiles } from '$lib/functions/file-dom/get-drop-event-files';
+   import { inputFile } from '$lib/functions/file-dom/input-file';
+@@ -54,7 +58,7 @@
+   import { reduceToEmptyString } from '$lib/functions/rxjs/reduce-to-empty-string';
+   import pLimit from 'p-limit';
+   import { combineLatest, map, Observable, share, Subject, switchMap, takeUntil } from 'rxjs';
+-  import { onDestroy, tick } from 'svelte';
++  import { onDestroy, onMount, tick } from 'svelte';
+   import Fa from 'svelte-fa';
+ 
+   const booksAreLoading$ = database.listLoading$.pipe(map((isLoading) => isLoading));
+@@ -116,7 +120,49 @@
+     }
+   }
+ 
+-  onDestroy(() => dialogManager.dialogs$.next([]));
++  let preloadTimer: number | undefined;
++  let prewarmTimer: number | undefined;
++  let onPrewarmEvent: ((ev: Event) => void) | undefined;
++
++  onMount(() => {
++    // Preload the reader route's JS/CSS chunks while idle on the book list so the first
++    // book opened after app start doesn't wait for dynamic imports.
++    preloadTimer = window.setTimeout(() => {
++      preloadCode(`${pagePath}/b`).catch(() => {});
++    }, 80);
++
++    const schedulePrewarm = (ttuId: number | undefined) => {
++      if (typeof ttuId !== 'number' || !Number.isFinite(ttuId) || ttuId <= 0) return;
++      clearTimeout(prewarmTimer);
++      prewarmTimer = window.setTimeout(async () => {
++        try {
++          const book = await database.getData(ttuId);
++          if (!book) return;
++          prepareBook(
++            book,
++            '.book-content',
++            document,
++            $viewMode$ === ViewMode.Paginated,
++            $hideSpoilerImageMode$
++          );
++        } catch {
++          // Best-effort prewarm only.
++        }
++      }, 120);
++    };
++    onPrewarmEvent = (ev: Event) => {
++      schedulePrewarm((ev as CustomEvent<{ ttuId?: number }>).detail?.ttuId);
++    };
++    window.addEventListener('honmani-prewarm', onPrewarmEvent);
++    schedulePrewarm((window as any).__honmaniPrewarmId);
++  });
++
++  onDestroy(() => {
++    clearTimeout(preloadTimer);
++    clearTimeout(prewarmTimer);
++    if (onPrewarmEvent) window.removeEventListener('honmani-prewarm', onPrewarmEvent);
++    dialogManager.dialogs$.next([]);
++  });
+ 
+   function bookmarkToProgress(b: BooksDbBookmarkData | undefined) {
+     return b?.progress

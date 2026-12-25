@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.net.toUri
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewCompat
@@ -213,6 +214,8 @@ fun ReaderWebView(
     onRendererGone: () -> Unit = {},
     /** Registers a lazy surrounding-sentence context fetcher for AI Explain (`tap-bridge.js`). */
     onRegisterContextProvider: (((suspend () -> AiSentenceContext?)?) -> Unit) = {},
+    /** Most recently opened book ("Continue reading"), pre-opened in the hidden WebView when idle. */
+    prewarmTtuId: Long? = null,
 ) {
     val currentOnLookup by rememberUpdatedState(onLookup)
     val currentOnDismiss by rememberUpdatedState(onDismiss)
@@ -244,6 +247,7 @@ fun ReaderWebView(
     }
     var atLibrary by remember { mutableStateOf(true) }
     var inBook by remember { mutableStateOf(false) }
+    val parked = remember { ParkedBookState() }
     val scope = rememberCoroutineScope()
     // While a book opens, the caller keeps covering the reader until the book is on screen (or
     // a little while has passed), so ttu's blank page and spinner don't flash up.
@@ -251,6 +255,12 @@ fun ReaderWebView(
     // ttu loses the reading place if the page changes size while it lays out the book, so a turn of the phone waits.
     var bookLoading by remember { mutableStateOf(false) }
     HoldOrientation(bookLoading)
+    fun uncoverNow() {
+        uncover[0]?.cancel()
+        uncover[0] = null
+        OpenTiming.onScreen()
+        if (!atLibrary) currentOnAtLibraryChanged(false)
+    }
     fun uncoverAfter(delayMs: Long) {
         uncover[0]?.cancel()
         uncover[0] = scope.launch {
@@ -266,7 +276,7 @@ fun ReaderWebView(
         val waiting = uncover[0]
         webViewRef.view?.postVisualStateCallback(0L, object : WebView.VisualStateCallback() {
             override fun onComplete(requestId: Long) {
-                if (uncover[0] === waiting) uncoverAfter(0L)
+                if (uncover[0] === waiting) uncoverNow()
             }
         })
     }
@@ -282,11 +292,49 @@ fun ReaderWebView(
         pendingFileCallback = null
     }
 
+    // A new WebView after the page's renderer died (crashed, or killed by Android for memory):
+    // the old one cannot be used again, and without this Android would close the whole app.
+    var renderer by remember { mutableIntStateOf(0) }
+    // The ttu book on screen, reopened on the new WebView (null while at the library).
+    val openBookId = remember { arrayOfNulls<Long>(1) }
+    val rendererRestart = remember { RendererRestart() }
+
+    /**
+     * Leaves the open book for the library while keeping it parked in the hidden WebView so
+     * reopening it skips SvelteKit navigation, DOM building and pagination layout.
+     */
+    fun leaveToLibrary(view: WebView) {
+        val currentId = openBookId[0]
+        if (inBook && currentId != null) {
+            parked.bookId = currentId
+            parked.shownId = if (parked.lastShownId == currentId) currentId else null
+            parked.width = view.width
+            parked.height = view.height
+            parked.dirty = false
+            parked.pendingOpenId = null
+            atLibrary = true
+            inBook = false
+            bookLoading = false
+            openBookId[0] = null
+            uncover[0]?.cancel()
+            uncover[0] = null
+            currentOnAtLibraryChanged(true)
+            currentOnBookChanged(null)
+            ttuLibrary.requestProgress()
+        } else {
+            goBack(view)
+        }
+    }
+
     BackHandler(enabled = !atLibrary) {
-        webViewRef.view?.let { backOrCloseContents(it) { currentOnContentsClosedByBack() } }
+        webViewRef.view?.let { view ->
+            backOrCloseContents(view, { currentOnContentsClosedByBack() }) { leaveToLibrary(view) }
+        }
     }
     LaunchedEffect(closeRequests) {
-        closeRequests.collect { if (!atLibrary) webViewRef.view?.let(::goBack) }
+        closeRequests.collect {
+            if (!atLibrary) webViewRef.view?.let(::leaveToLibrary)
+        }
     }
 
     // ttu turns pages on PageDown and PageUp in every reading mode and direction.
@@ -333,7 +381,7 @@ fun ReaderWebView(
     // Bumped at every reset: requests asked before it are skipped, the page has forgotten them.
     val marksGeneration = remember { AtomicInteger() }
     LaunchedEffect(marksKey) {
-        val changed = lastMarksKey != null && marksKey != null
+        val changed = lastMarksKey != null && marksKey != null && marksKey != lastMarksKey
         if (marksKey != null) lastMarksKey = marksKey
         if (changed) marksGeneration.incrementAndGet()
         if (changed && WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
@@ -363,12 +411,22 @@ fun ReaderWebView(
         }
     }
 
-    // A new WebView after the page's renderer died (crashed, or killed by Android for memory):
-    // the old one cannot be used again, and without this Android would close the whole app.
-    var renderer by remember { mutableIntStateOf(0) }
-    // The ttu book on screen, reopened on the new WebView.
-    val openBookId = remember { arrayOfNulls<Long>(1) }
-    val rendererRestart = remember { RendererRestart() }
+    // Pre-open the most recently read ("Continue reading") book in the hidden WebView when idle
+    // at the library so opening it is instant and /b's route/fonts are warm for any other book.
+    val knownBookIds by ttuLibrary.knownBookIds.collectAsStateWithLifecycle()
+    LaunchedEffect(prewarmTtuId, atLibrary, knownBookIds) {
+        val id = prewarmTtuId ?: return@LaunchedEffect
+        if (!atLibrary || id !in knownBookIds) return@LaunchedEffect
+        if (parked.bookId != null || parked.pendingOpenId != null) return@LaunchedEffect
+        delay(PREOPEN_IDLE_MS)
+        val view = webViewRef.view ?: return@LaunchedEffect
+        if (!atLibrary || parked.bookId != null || parked.pendingOpenId != null) return@LaunchedEffect
+        if (view.width <= 0 || view.height <= 0 || !ttuLibrary.isIdle()) return@LaunchedEffect
+        parked.bookId = id
+        parked.shownId = null
+        parked.dirty = false
+        view.evaluateJavascript("window.honmaniLibrary && honmaniLibrary.open({\"ttuId\":$id});", null)
+    }
 
     key(renderer) {
         AndroidView(
@@ -393,24 +451,39 @@ fun ReaderWebView(
                             // Like a volume button: the first one only closes an open lookup panel.
                             is BridgeMessage.TurnPage ->
                                 if (currentPanelOpen) currentOnDismiss() else webViewRef.view?.let { turnPage(it, message.next) }
-                            is BridgeMessage.Library -> ttuLibrary.onMessage(message.message)
-                            is BridgeMessage.BookShown -> {
-                                OpenTiming.step("laid out")
-                                currentOnBookShown()
-                                scope.launch {
-                                    delay(PLACE_NOTED_MS)
-                                    bookLoading = false
+                            is BridgeMessage.Library -> {
+                                if (!(atLibrary && message.message is LibraryMessage.Finished)) {
+                                    ttuLibrary.onMessage(message.message)
                                 }
-                                if (uncover[0] != null) uncoverWhenDrawn()
+                            }
+                            is BridgeMessage.BookShown -> {
+                                parked.lastShownId = message.id
+                                if (atLibrary) {
+                                    if (message.id == parked.bookId) {
+                                        parked.shownId = message.id
+                                        webViewRef.view?.let {
+                                            parked.width = it.width
+                                            parked.height = it.height
+                                        }
+                                    }
+                                } else if (openBookId[0] == null || message.id == openBookId[0]) {
+                                    OpenTiming.step("laid out")
+                                    currentOnBookShown()
+                                    scope.launch {
+                                        delay(PLACE_NOTED_MS)
+                                        bookLoading = false
+                                    }
+                                    if (uncover[0] != null) uncoverWhenDrawn()
+                                }
                             }
                             BridgeMessage.SettingsShown ->
                                 if (uncover[0] != null) uncoverWhenDrawn()
                             is BridgeMessage.ReadAloudSentences, is BridgeMessage.ReadAloudLost, is BridgeMessage.AudiobookLost, is BridgeMessage.FollowState -> currentOnReadAloud(message)
-                            BridgeMessage.Activity -> currentOnActivity()
+                            BridgeMessage.Activity -> if (!atLibrary) currentOnActivity()
                             // Predefined effects: follow the system's touch-feedback setting, need no permission.
                             BridgeMessage.LongPressMark -> webViewRef.view?.let { ViewHaptics.forView(it).perform(Haptic.LongPress) }
                             BridgeMessage.LongPressExtend -> webViewRef.view?.let { ViewHaptics.forView(it).perform(Haptic.HandleMove) }
-                            is BridgeMessage.Position -> currentOnPage(message.id, message.characters, message.progress)
+                            is BridgeMessage.Position -> if (!atLibrary) currentOnPage(message.id, message.characters, message.progress)
                             BridgeMessage.OpenSettings -> currentOnOpenSettings()
                             BridgeMessage.OpenMenu -> currentOnOpenMenu()
                             is BridgeMessage.Image -> currentOnImage(message.bytes)
@@ -462,12 +535,90 @@ fun ReaderWebView(
                     diagnostics = diagnostics,
                     ttuLibrary = ttuLibrary,
                     booksDir = booksDir,
+                    onPageReloaded = {
+                        if (parked.pendingOpenId == null) {
+                            parked.bookId = null
+                            parked.shownId = null
+                            parked.dirty = false
+                            parked.lastShownId = null
+                        }
+                    },
+                    onOpenBook = { view, ttuId ->
+                        val canReuse = atLibrary && !parked.dirty &&
+                            parked.bookId == ttuId && parked.shownId == ttuId &&
+                            view.width > 0 && view.height > 0 &&
+                            parked.width == view.width && parked.height == view.height
+                        if (canReuse) {
+                            atLibrary = false
+                            inBook = true
+                            bookLoading = false
+                            openBookId[0] = ttuId
+                            parked.bookId = null
+                            parked.shownId = null
+                            parked.pendingOpenId = null
+                            OpenTiming.step("page changed")
+                            OpenTiming.step("laid out")
+                            currentOnBookChanged(ttuId)
+                            currentOnBookShown()
+                            uncoverWhenDrawn()
+                        } else if (atLibrary && !parked.dirty && parked.bookId == ttuId) {
+                            atLibrary = false
+                            inBook = true
+                            bookLoading = true
+                            openBookId[0] = ttuId
+                            parked.bookId = null
+                            parked.shownId = null
+                            parked.pendingOpenId = ttuId
+                            OpenTiming.step("page changed")
+                            uncoverAfter(UNCOVER_TIMEOUT_MS)
+                            currentOnBookChanged(ttuId)
+                        } else {
+                            val currentUri = view.url?.toUri()
+                            val sameUrl = currentUri?.path == TtuLibrary.BOOK_PATH &&
+                                currentUri.getQueryParameter("id")?.toLongOrNull() == ttuId
+                            parked.bookId = null
+                            parked.shownId = null
+                            parked.dirty = false
+                            parked.pendingOpenId = ttuId
+                            parked.lastShownId = null
+                            if (sameUrl) {
+                                view.loadUrl("$READER_ORIGIN${TtuLibrary.BOOK_PATH}?id=$ttuId")
+                            } else {
+                                view.evaluateJavascript("window.honmaniLibrary && honmaniLibrary.open({\"ttuId\":$ttuId});", null)
+                            }
+                        }
+                    },
+                    onBookInvalidated = { view, ttuId, unload ->
+                        if (ttuId == null || parked.bookId == ttuId) {
+                            parked.dirty = true
+                            parked.shownId = null
+                            if (unload && atLibrary && parked.bookId != null) {
+                                parked.bookId = null
+                                parked.dirty = false
+                                view.evaluateJavascript("window.honmaniLibrary && honmaniLibrary.navigate({\"path\":\"/manage\"});", null)
+                            }
+                        }
+                    },
                     onPathChanged = { path, bookId ->
+                        // Background pre-open of a parked book: keep the library shown and quiet.
+                        if (atLibrary && bookId != null && bookId == parked.bookId && parked.pendingOpenId == null) {
+                            return@createReaderWebView
+                        }
                         val wasAtLibrary = atLibrary
                         atLibrary = path in ReaderBack.LIBRARY_PATHS
-                        inBook = bookId != null
-                        if (bookId != openBookId[0]) bookLoading = bookId != null
-                        openBookId[0] = bookId
+                        inBook = !atLibrary && bookId != null
+                        if (bookId != openBookId[0]) bookLoading = !atLibrary && bookId != null
+                        openBookId[0] = if (atLibrary) null else bookId
+                        if (bookId != null && bookId == parked.pendingOpenId) {
+                            parked.pendingOpenId = null
+                            parked.bookId = null
+                            parked.shownId = null
+                        } else if (atLibrary || path == SETTINGS_PATH) {
+                            parked.bookId = null
+                            parked.shownId = null
+                            parked.pendingOpenId = null
+                            parked.dirty = false
+                        }
                         when {
                             wasAtLibrary && !atLibrary && bookId != null -> {
                                 OpenTiming.step("page changed")
@@ -483,7 +634,7 @@ fun ReaderWebView(
                                 currentOnAtLibraryChanged(atLibrary)
                             }
                         }
-                        currentOnBookChanged(bookId)
+                        currentOnBookChanged(if (atLibrary) null else bookId)
                         if (atLibrary) ttuLibrary.requestProgress()
                     },
                     onShowFileChooser = { callback, allowsMultiple ->
@@ -563,6 +714,18 @@ private class ReaderWebViewWithoutToolbar(
     }
 }
 
+private class ParkedBookState {
+    var bookId: Long? = null
+    var shownId: Long? = null
+    var width: Int = 0
+    var height: Int = 0
+    var dirty: Boolean = false
+    var pendingOpenId: Long? = null
+    var lastShownId: Long? = null
+}
+
+private const val PREOPEN_IDLE_MS = 250L
+
 private class WebViewRef {
     var view: WebView? = null
 
@@ -582,6 +745,9 @@ private fun createReaderWebView(
     diagnostics: ReaderDiagnostics,
     ttuLibrary: TtuLibrary,
     booksDir: File,
+    onPageReloaded: () -> Unit,
+    onOpenBook: (WebView, Long) -> Unit,
+    onBookInvalidated: (WebView, Long?, Boolean) -> Unit,
     onPathChanged: (path: String, ttuBookId: Long?) -> Unit,
     onShowFileChooser: (ValueCallback<Array<Uri>>, allowsMultiple: Boolean) -> Unit,
     onRenderProcessGone: () -> Unit,
@@ -616,7 +782,17 @@ private fun createReaderWebView(
         // requests are not network loads), and nothing else may load.
         settings.blockNetworkLoads = true
 
-        webViewClient = ReaderWebViewClient(assetLoader, diagnostics, ttuLibrary, onPathChanged, onRenderProcessGone, sentenceEnds)
+        webViewClient = ReaderWebViewClient(
+            assetLoader,
+            diagnostics,
+            ttuLibrary,
+            onPageReloaded,
+            onOpenBook,
+            onBookInvalidated,
+            onPathChanged,
+            onRenderProcessGone,
+            sentenceEnds,
+        )
         webChromeClient = object : WebChromeClient() {
             override fun onConsoleMessage(message: ConsoleMessage): Boolean {
                 diagnostics.log(
@@ -696,8 +872,8 @@ private fun turnPage(view: WebView, next: Boolean) {
     view.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
 }
 
-/** Back closes ttu's table of contents or reader bar when one is open (`reader-menu.js`), else see [goBack]. */
-private fun backOrCloseContents(view: WebView, onContentsClosed: () -> Unit) {
+/** Back closes ttu's table of contents or reader bar when one is open (`reader-menu.js`), else runs [onLeave]. */
+private fun backOrCloseContents(view: WebView, onContentsClosed: () -> Unit, onLeave: () -> Unit) {
     // The table of contents first, then ttu's reader bar (and its dropdown), then the book.
     val script = "window.honmaniReaderMenu ? (honmaniReaderMenu.closeContents() ? 'contents' : " +
         "honmaniReaderMenu.closeBar() ? 'bar' : '') : '';"
@@ -705,7 +881,7 @@ private fun backOrCloseContents(view: WebView, onContentsClosed: () -> Unit) {
         when (closed) {
             "\"contents\"" -> onContentsClosed()
             "\"bar\"" -> Unit
-            else -> if (view.isAttachedToWindow) goBack(view)
+            else -> if (view.isAttachedToWindow) onLeave()
         }
     }
 }
@@ -740,6 +916,9 @@ private class ReaderWebViewClient(
     private val assetLoader: WebViewAssetLoader,
     private val diagnostics: ReaderDiagnostics,
     private val ttuLibrary: TtuLibrary,
+    private val onPageReloaded: () -> Unit,
+    private val onOpenBook: (WebView, Long) -> Unit,
+    private val onBookInvalidated: (WebView, Long?, Boolean) -> Unit,
     private val onPathChanged: (path: String, ttuBookId: Long?) -> Unit,
     private val onRenderProcessGone: () -> Unit,
     private val sentenceEnds: () -> String,
@@ -749,6 +928,7 @@ private class ReaderWebViewClient(
         private set
 
     override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+        onPageReloaded()
         ttuLibrary.detach()
     }
 
@@ -759,6 +939,11 @@ private class ReaderWebViewClient(
                 override fun evaluate(script: String) = onMainThread { view.evaluateJavascript(script, null) }
 
                 override fun load(path: String) = onMainThread { view.loadUrl(READER_ORIGIN + path) }
+
+                override fun openBook(ttuId: Long) = onMainThread { onOpenBook(view, ttuId) }
+
+                override fun onBookInvalidated(ttuId: Long?, unload: Boolean) =
+                    onMainThread { onBookInvalidated(view, ttuId, unload) }
 
                 // WebView throws (and the app closes) when called from another thread.
                 private fun onMainThread(action: () -> Unit) {

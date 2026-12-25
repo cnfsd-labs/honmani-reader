@@ -19,6 +19,7 @@ import app.honmani.reader.data.stats.FinishedBookEntity
 import app.honmani.reader.data.library.RemovedBookEntity
 import app.honmani.reader.data.library.TestBooks
 import app.honmani.reader.ui.reader.LibraryMessage
+import app.honmani.reader.ui.reader.TtuBook
 import app.honmani.reader.ui.reader.TtuLibrary
 import app.honmani.reader.ui.reader.TtuLibraryException
 import app.honmani.reader.ui.reader.TtuPage
@@ -318,6 +319,25 @@ class LibraryViewModelTest {
 
         val ensure = page.commands.last { it.first == "ensure" }.second
         assertEquals(book.ttuId, ensure["ttuId"]!!.jsonPrimitive.longOrNull)
+        assertEquals("/b?id=${book.ttuId}", page.loads.single())
+        assertEquals(42L, eventually { dao.find(book.id)?.lastOpenedAt })
+    }
+
+    @Test
+    fun openingAKnownBook_skipsEnsureRoundTripAndOpensDirectly() = runBlocking {
+        val book = addAndWait("neko.epub", TestBooks.epub())
+        val ensuresBefore = page.commands.count { it.first == "ensure" }
+        ttu.onMessage(
+            LibraryMessage.Progress(
+                books = emptyList(),
+                known = listOf(TtuBook(book.ttuId!!, book.ttuTitle!!)),
+            ),
+        )
+
+        viewModel.open(book.id)
+        eventually { page.loads.firstOrNull() }
+
+        assertEquals(ensuresBefore, page.commands.count { it.first == "ensure" })
         assertEquals("/b?id=${book.ttuId}", page.loads.single())
         assertEquals(42L, eventually { dao.find(book.id)?.lastOpenedAt })
     }

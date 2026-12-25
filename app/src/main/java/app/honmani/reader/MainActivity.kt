@@ -46,9 +46,12 @@ class MainActivity : ComponentActivity() {
         val appearance = container.appearanceSettings
         // A new start of the app (not a rotation) may pick a new random accent, before the first frame.
         if (savedInstanceState == null) appearance.refreshRandomAccent(container.dayClock.today().toEpochDay(), newLaunch = true)
-        // Warm the decoupled manga store off the main thread in parallel with Compose setup so
-        // frame 1 never blocks on manga-library.json and OpenablePlaces never flashes empty.
-        container.applicationScope.launch(Dispatchers.IO) { container.mangaLibraryStore }
+        // Warm the decoupled manga store and restored-positions file off the main thread in
+        // parallel with Compose setup so frame 1 and book opening never block on disk I/O.
+        container.applicationScope.launch(Dispatchers.IO) {
+            container.mangaLibraryStore
+            container.restoredBooks.preload()
+        }
         // Once per process (not on rotation, but also after Android killed the app in the background
         // and recreates it with saved state): new books from catalogues with automatic import,
         // new versions of installed dictionaries (offered in Dictionaries, not installed), and

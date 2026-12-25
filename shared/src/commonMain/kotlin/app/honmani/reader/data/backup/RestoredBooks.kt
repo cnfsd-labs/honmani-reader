@@ -44,7 +44,17 @@ class RestoredBooks(private val file: File) {
 
     private val lock = Any()
     private var loaded: State? = null
+    @Volatile
+    private var positionsKnownEmpty = false
     private val changes = MutableStateFlow(0)
+
+    /** Reads the stored file once; call off the main thread so [hasPositions] is instant later. */
+    fun preload() {
+        synchronized(lock) { current() }
+    }
+
+    /** False when the file has already been loaded and holds no pending reading positions. */
+    fun hasPositions(): Boolean = !positionsKnownEmpty
 
     /** Waiting books' difficulty by their [WaitingBook.id], for the skill until they are back. */
     val scores: Flow<Map<Long, Int>> = changes.map {
@@ -109,6 +119,7 @@ class RestoredBooks(private val file: File) {
             saved = save(after)
             if (!saved && !evenIfUnsaved) return@synchronized false
             loaded = after
+            positionsKnownEmpty = after.positions.isEmpty()
             true
         }
         if (changed) changes.update { it + 1 }
@@ -116,7 +127,10 @@ class RestoredBooks(private val file: File) {
     }
 
     /** Under [lock]. */
-    private fun current(): State = loaded ?: load().also { loaded = it }
+    private fun current(): State = loaded ?: load().also {
+        loaded = it
+        positionsKnownEmpty = it.positions.isEmpty()
+    }
 
     private fun load(): State = readStored(file, State()) { json.decodeFromString(State.serializer(), it.readText()) }
 

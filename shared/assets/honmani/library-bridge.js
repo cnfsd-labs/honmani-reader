@@ -202,6 +202,9 @@
     } finally {
       clearTimeout(fetchTimer);
     }
+    if (!document.querySelector(IMPORT_INPUT)) {
+      navigate({ path: '/manage' });
+    }
     const input = await waitForElement(IMPORT_INPUT, INPUT_WAIT_MS);
 
     return new Promise((resolve, reject) => {
@@ -247,6 +250,7 @@
           Array.isArray(keepIds) ? keepIds : [],
           typeof titleSuffix === 'string' ? titleSuffix : '',
         );
+        window.dispatchEvent(new CustomEvent('honmani-book-invalidated', { detail: { ttuId: id } }));
         post({ type: 'library.ready', requestId, id, title });
       } catch (error) {
         post({ type: 'library.failed', requestId, message: String((error && error.message) || error) });
@@ -277,6 +281,7 @@
       } catch (error) {
         // Nothing to delete when ttu has no database or no such book.
       }
+      window.dispatchEvent(new CustomEvent('honmani-book-invalidated', { detail: { ttuId } }));
       post({ type: 'library.removed', requestId });
     });
   }
@@ -342,33 +347,75 @@
     });
   }
 
+  /** Lists (id, title) pairs from the data store's title index without reading book HTML or blobs. */
+  function readKnownBooks(store) {
+    return new Promise((resolve, reject) => {
+      if (!store.indexNames.contains('title')) {
+        resolve([]);
+        return;
+      }
+      const list = [];
+      const cursorRequest = store.index('title').openKeyCursor();
+      cursorRequest.onsuccess = () => {
+        const cursor = cursorRequest.result;
+        if (!cursor) {
+          resolve(list);
+          return;
+        }
+        if (typeof cursor.primaryKey === 'number' && typeof cursor.key === 'string') {
+          list.push({ id: cursor.primaryKey, title: cursor.key });
+        }
+        cursor.continue();
+      };
+      cursorRequest.onerror = () => reject(cursorRequest.error);
+    });
+  }
+
   function progress() {
     enqueue(async () => {
       let books = [];
+      let known = [];
       try {
-        books = await withDb(async (db) => {
-          if (!db.objectStoreNames.contains('bookmark')) return [];
-          const bookmarks = await done(db.transaction('bookmark').objectStore('bookmark').getAll());
-          return bookmarks
+        const result = await withDb(async (db) => {
+          const hasBookmark = db.objectStoreNames.contains('bookmark');
+          const hasData = db.objectStoreNames.contains('data');
+          if (!hasBookmark && !hasData) return { books: [], known: [] };
+          const stores = [hasBookmark && 'bookmark', hasData && 'data'].filter(Boolean);
+          const transaction = db.transaction(stores, 'readonly');
+          const [bookmarks, knownBooks] = await Promise.all([
+            hasBookmark ? done(transaction.objectStore('bookmark').getAll()) : Promise.resolve([]),
+            hasData ? readKnownBooks(transaction.objectStore('data')) : Promise.resolve([]),
+          ]);
+          const parsed = bookmarks
             .map((bookmark) => ({
               id: bookmark.dataId,
               progress: toFraction(bookmark.progress),
               characters: Number.isFinite(bookmark.exploredCharCount) ? Math.max(0, bookmark.exploredCharCount) : null,
             }))
             .filter((book) => typeof book.id === 'number' && book.progress !== null);
+          return { books: parsed, known: knownBooks };
         });
+        books = result.books;
+        known = result.known;
       } catch (error) {
         // No database yet: no progress.
       }
-      post({ type: 'library.progress', books });
+      post({ type: 'library.progress', books, known });
     });
   }
 
-  function open({ ttuId }) {
-    navigate({ path: `/b?id=${Number(ttuId)}` });
+  function prewarm({ ttuId }) {
+    const id = Number(ttuId);
+    if (!Number.isFinite(id) || id <= 0) return;
+    window.__honmaniPrewarmId = id;
+    window.dispatchEvent(new CustomEvent('honmani-prewarm', { detail: { ttuId: id } }));
   }
 
-  function navigate({ path }) {
+  function open({ ttuId }) {
+    navigate({ path: `/b?id=${Number(ttuId)}`, replace: location.pathname === '/b' });
+  }
+
+  function navigate({ path, replace = false }) {
     // Only paths on the reader's own origin.
     if (typeof path !== 'string' || !path.startsWith('/') || path.startsWith('//')) return;
     // Browsers read a backslash as a slash, so "/\host" is protocol-relative: check what it resolves to.
@@ -388,6 +435,7 @@
     }
     const link = document.createElement('a');
     link.href = target;
+    if (replace) link.setAttribute('data-sveltekit-replacestate', '');
     link.hidden = true;
     root.appendChild(link);
     link.click();
@@ -396,5 +444,5 @@
 
   watchDataWrites();
   watchImportErrors();
-  window.honmaniLibrary = Object.freeze({ ensure, remove, resetProgress, bookmark, setBookmark, progress, open, navigate });
+  window.honmaniLibrary = Object.freeze({ ensure, remove, resetProgress, bookmark, setBookmark, progress, prewarm, open, navigate });
 })();

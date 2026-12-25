@@ -393,6 +393,10 @@ class LibraryViewModel(
     private val searchTerms = combine(query, readings) { query, readings -> query to readings }
     private val addMutex = Mutex()
     private val adder = BookAdder(dao, importer, ttu, readerTakesNewBooks)
+
+    /** Latest books by id from [BookDao.observeAll], so [open] avoids an extra SQLite round-trip. */
+    @Volatile
+    private var entitiesById: Map<Long, BookEntity> = emptyMap()
     private val _syncQuestion = MutableStateFlow<Pair<SyncQuestion, CompletableDeferred<Boolean>>?>(null)
 
     /** Progress sync asks where to continue the book being opened; answered with [answerSync]. */
@@ -571,6 +575,7 @@ class LibraryViewModel(
         // The hidden shelf closes when its last book is unhidden or removed.
         viewModelScope.launch {
             dao.observeAll().collect { books ->
+                entitiesById = books.associateBy { it.id }
                 if (shelf.value.hidden && books.none { it.hidden }) shelf.value = shelf.value.copy(hidden = false)
             }
         }
@@ -1099,14 +1104,18 @@ class LibraryViewModel(
         openJob = viewModelScope.launch {
             var opened = false
             try {
-                val book = dao.find(id) ?: return@launch
+                val book = entitiesById[id] ?: dao.find(id) ?: return@launch
                 stage?.show(book)
                 val known = book.ttuId?.let { ttuId -> book.ttuTitle?.let { TtuBook(ttuId, it) } }
-                val ttuBook = try {
-                    adder.ensureInReader(book, known)
-                } catch (_: TtuLibraryException) {
-                    _notices.send(LibraryNotice.ReaderFailed(book.title, book.id))
-                    return@launch
+                val ttuBook = if (known != null && ttu.isKnown(known)) {
+                    known
+                } else {
+                    try {
+                        adder.ensureInReader(book, known)
+                    } catch (_: TtuLibraryException) {
+                        _notices.send(LibraryNotice.ReaderFailed(book.title, book.id))
+                        return@launch
+                    }
                 }
                 if (ttuBook != known) adder.link(book, ttuBook)
                 syncPosition(book, ttuBook.id, ::askSync)
@@ -1467,14 +1476,16 @@ class LibraryViewModel(
                         // book when Honmani was installed again). It keeps the time it was read,
                         // so the sync below still takes the server's position if that is newer.
                         val restored = container.restoredBooks
-                        withContext(Dispatchers.IO) { restored.takePosition(book.contentHash) }?.let { position ->
-                            try {
-                                val (characters, _) = ttu.bookmark(ttuId)
-                                if (characters == null || characters < position.characters) {
-                                    ttu.setBookmark(ttuId, position.characters, position.progress.toDouble(), position.savedAt)
+                        if (restored.hasPositions()) {
+                            withContext(Dispatchers.IO) { restored.takePosition(book.contentHash) }?.let { position ->
+                                try {
+                                    val (characters, _) = ttu.bookmark(ttuId)
+                                    if (characters == null || characters < position.characters) {
+                                        ttu.setBookmark(ttuId, position.characters, position.progress.toDouble(), position.savedAt)
+                                    }
+                                } catch (_: TtuLibraryException) {
+                                    withContext(Dispatchers.IO) { restored.setPosition(book.contentHash, position) }
                                 }
-                            } catch (_: TtuLibraryException) {
-                                withContext(Dispatchers.IO) { restored.setPosition(book.contentHash, position) }
                             }
                         }
                         // Sync is a bonus: the book opens where it was if the reader page can't answer.

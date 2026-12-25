@@ -10,6 +10,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -19,6 +20,7 @@ class TtuLibraryTest {
     private class FakePage : TtuPage {
         val scripts = mutableListOf<String>()
         val loads = mutableListOf<String>()
+        val invalidations = mutableListOf<Pair<Long?, Boolean>>()
 
         override fun evaluate(script: String) {
             scripts += script
@@ -26,6 +28,10 @@ class TtuLibraryTest {
 
         override fun load(path: String) {
             loads += path
+        }
+
+        override fun onBookInvalidated(ttuId: Long?, unload: Boolean) {
+            invalidations += ttuId to unload
         }
 
         fun lastArguments() = Json.parseToJsonElement(
@@ -287,5 +293,51 @@ class TtuLibraryTest {
         library.attach(page)
         library.onMessage(LibraryMessage.ThemeChanged)
         assertTrue(page.scripts.last().contains("honmaniReaderSettings.reload()"))
+    }
+
+    @Test
+    fun knownBooks_tracksProgressReportsAndRemovals() = runTest {
+        val book = TtuBook(5, "人間失格")
+        assertFalse(library.isKnown(book))
+
+        library.attach(page)
+        library.onMessage(LibraryMessage.Progress(emptyList(), known = listOf(book)))
+        assertTrue(library.isKnown(book))
+        assertFalse(library.isKnown(TtuBook(5, "other")))
+
+        val removal = async { library.remove(5) }
+        runCurrent()
+        assertFalse(library.isKnown(book))
+        library.onMessage(LibraryMessage.Removed(page.lastRequestId()))
+        removal.await()
+    }
+
+    @Test
+    fun prewarm_runsOnAttachWhenRequestedBeforePageIsReady() {
+        library.prewarm(9)
+        assertTrue(page.scripts.isEmpty())
+
+        library.attach(page)
+        assertEquals("window.honmaniLibrary && honmaniLibrary.prewarm({\"ttuId\":9});", page.scripts.single())
+    }
+
+    @Test
+    fun mutations_invalidateParkedBookAndUpdateKnownBookIds() = runTest {
+        library.attach(page)
+        library.onMessage(LibraryMessage.Progress(emptyList(), known = listOf(TtuBook(7, "猫"))))
+        assertEquals(setOf(7L), library.knownBookIds.value)
+
+        val setBm = async { library.setBookmark(7, 100, 0.2) }
+        runCurrent()
+        assertEquals(listOf(7L to false), page.invalidations)
+        library.onMessage(LibraryMessage.BookmarkSet(page.lastRequestId()))
+        setBm.await()
+
+        val remove = async { library.remove(7) }
+        runCurrent()
+        assertEquals(setOf<Long>(), library.knownBookIds.value)
+        assertEquals(listOf(7L to false, 7L to true), page.invalidations)
+        library.onMessage(LibraryMessage.Removed(page.lastRequestId()))
+        remove.await()
     }
 }

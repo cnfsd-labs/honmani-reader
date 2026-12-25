@@ -2,8 +2,10 @@ package app.honmani.reader.data.backup
 
 import java.io.IOException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -55,5 +57,21 @@ class RestoredBooksTest {
         } finally {
             folder.root.setWritable(true)
         }
+    }
+
+    @Test
+    fun preloadAndHasPositionsReflectPendingRestoredPositions() {
+        val file = folder.root.resolve("restored-books.json")
+        val restored = RestoredBooks(file)
+        assertTrue(restored.hasPositions())
+
+        restored.preload()
+        assertFalse(restored.hasPositions())
+
+        restored.setPosition("a", RestoredPosition(100, 0.1f))
+        assertTrue(restored.hasPositions())
+
+        assertEquals(RestoredPosition(100, 0.1f), restored.takePosition("a"))
+        assertFalse(restored.hasPositions())
     }
 }

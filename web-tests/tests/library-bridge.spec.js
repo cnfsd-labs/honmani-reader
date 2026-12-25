@@ -1164,3 +1164,73 @@ test('setBookmark does not emit a reader.position event through reading-activity
   const positions = await page.evaluate(() => window.__messages.filter((m) => m.type === 'reader.position'));
   expect(positions).toEqual([]);
 });
+
+test('progress reports known books and re-importing a book invalidates cached content', async ({ page }) => {
+  await setUp(page);
+  await page.addInitScript({ path: path.join(ASSETS, 'book-shown.js') });
+  await page.goto(`${server.url}/manage`);
+  const book = await ensure(page, 'edition-a.epub');
+  const readProgress = async () => {
+    const before = await page.evaluate(() => window.__messages.length);
+    await page.evaluate(() => window.honmaniLibrary.progress());
+    const handle = await page.waitForFunction(
+      (from) => window.__messages.slice(from).find((m) => m.type === 'library.progress'),
+      before,
+      { timeout: 5_000 },
+    );
+    return handle.jsonValue();
+  };
+  const prog = await readProgress();
+  expect(prog.known).toEqual(expect.arrayContaining([{ id: book.id, title: book.title }]));
+
+  await page.evaluate((id) => window.honmaniLibrary.prewarm({ ttuId: id }), book.id);
+  await page.goto(`${server.url}/b?id=${book.id}`);
+  await expect(page.locator('.book-content')).toContainText('初版の本文です。', { timeout: 5_000 });
+
+  // Removing and importing a different edition at a new id must show the new text, not stale cache.
+  await page.goto(`${server.url}/manage`);
+  await call(page, 'remove', { ttuId: book.id });
+  const afterRemove = await readProgress();
+  expect(afterRemove.known.find((k) => k.id === book.id)).toBeUndefined();
+  const bookB = await ensure(page, 'edition-b.epub');
+  await page.goto(`${server.url}/b?id=${bookB.id}`);
+  await expect(page.locator('.book-content')).toContainText('改訂版の本文です。', { timeout: 5_000 });
+});
+
+test('direct book-to-book navigation and importing while on a book page both work cleanly', async ({ page }) => {
+  await setUp(page);
+  await page.addInitScript({ path: path.join(ASSETS, 'book-shown.js') });
+  await page.goto(`${server.url}/manage`);
+  const a = await ensure(page, 'neko.epub');
+  const b = await ensure(page, 'long.epub');
+
+  await page.evaluate((id) => window.honmaniLibrary.open({ ttuId: id }), a.id);
+  await expect(page.locator('.book-content')).toContainText('吾輩は猫である。名前はまだ無い。', { timeout: 5_000 });
+
+  // Switch directly from /b?id=a to /b?id=b without returning to /manage, and verify
+  // bookShown(b) fires only after b's own text is in .book-content (never on a's stale DOM).
+  await page.evaluate(() => {
+    const orig = window.honmani.postMessage;
+    window.__shownText = {};
+    window.honmani.postMessage = (raw) => {
+      const parsed = JSON.parse(raw);
+      if (parsed.type === 'bookShown') {
+        window.__shownText[parsed.id] = document.querySelector('.book-content')?.textContent ?? '';
+      }
+      return orig(raw);
+    };
+  });
+  const beforeShown = await page.evaluate(() => window.__messages.filter((m) => m.type === 'bookShown').length);
+  await page.evaluate((id) => window.honmaniLibrary.open({ ttuId: id }), b.id);
+  await expect(page.locator('.book-content')).toContainText('第1段落', { timeout: 5_000 });
+  await expect.poll(async () =>
+    page.evaluate(([from, id]) => window.__messages.filter((m) => m.type === 'bookShown').slice(from).some((m) => m.id === id), [beforeShown, b.id]),
+  ).toBe(true);
+  expect(await page.evaluate((id) => window.__shownText[id], b.id)).toContain('第1段落');
+
+  // Importing a new book while parked on /b navigates to /manage and succeeds.
+  const c = await ensure(page, 'edition-a.epub');
+  expect(c.id).toBeGreaterThan(0);
+  await page.evaluate((id) => window.honmaniLibrary.open({ ttuId: id }), c.id);
+  await expect(page.locator('.book-content')).toContainText('初版の本文です。', { timeout: 5_000 });
+});
