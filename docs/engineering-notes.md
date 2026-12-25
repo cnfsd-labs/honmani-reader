@@ -48,6 +48,14 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
   the pickers and expect/actual. A screen used by both is tested from `:app`, so what its tests need is `public`.
 - **Rotation while a book loads:** ttu loses the place if the page changes size while it lays the book out, so `ReaderWebView` holds the
   screen's orientation until the book is shown and `keep-position.js` has noted its place.
+- **Opening a book fast:** the book left last stays laid out in the hidden WebView ("parked", `ParkedBookState`), and at the library the one
+  under "Continue reading" is laid out in advance, so opening either only uncovers it. A parked book must be silent and count as nothing:
+  `honmaniLibrary.park` stops timers, wake lock, marks and overlays (`honmani:park`), and every new injected script with a timer or a
+  message must check `window.__honmaniParked`. What changes a book or its settings calls `TtuPage.onBookInvalidated`, so it is loaded
+  anew. Leaving saves only a page turn not saved yet (`__honmaniUnsavedTurn`): saving always gave an old place a new time, which
+  progress sync takes for the newest. A reload at the library loads the book list, never the parked book's address.
+- **Patch 0008** splits a book into chapters without parsing it when their character counts are stored (localStorage
+  `honmani-sec-counts-v1`, by id and `lastBookModified`). Raise that `v1` whenever counting or the import changes, or places shift.
 - **Reader settings:** ttu's localStorage is the only store (Honmani's own as `honmani*` keys); theme
   follows the system until the reader picks one (`honmaniAutoTheme`).
 - **Motion and sounds.** Animations use the springs in `ui/theme/Motion.kt` and run only when

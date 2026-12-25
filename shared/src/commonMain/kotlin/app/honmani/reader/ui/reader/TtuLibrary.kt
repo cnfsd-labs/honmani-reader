@@ -33,6 +33,9 @@ interface TtuPage {
     /** Opens [ttuId], reusing a parked reader page when ready. */
     fun openBook(ttuId: Long) = evaluate("window.honmaniLibrary && honmaniLibrary.open({\"ttuId\":$ttuId});")
 
+    /** Loads the page again, so ttu reads its settings anew: the open book, or the book list while the library is shown. */
+    fun reload() = evaluate("window.honmaniReaderSettings ? honmaniReaderSettings.reload() : location.reload();")
+
     /** Called when [ttuId] (or null for all books) changed, was reset, or the page reloaded. */
     fun onBookInvalidated(ttuId: Long?, unload: Boolean = false) {}
 }
@@ -291,7 +294,7 @@ class TtuLibrary(
         if (path != null) {
             current.load(path)
         } else {
-            current.evaluate("window.honmaniReaderSettings ? honmaniReaderSettings.reload() : location.reload();")
+            current.reload()
         }
     }
 

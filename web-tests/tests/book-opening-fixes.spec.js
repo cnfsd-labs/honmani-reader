@@ -508,3 +508,97 @@ test('Bug 8: deferred updateLastRead does not resurrect a deleted book or overwr
   expect(after.lastBookModified).toBe(newerModified);
   expect(after.elementHtml).toContain('新しい版');
 });
+
+// --- Leaving a book: only an unsaved page turn is saved ---
+
+/** ttu's stored reading position of book [id], or null. */
+async function readBookmark(page, id) {
+  return page.evaluate((id) => new Promise((resolve, reject) => {
+    const req = indexedDB.open('books');
+    req.onsuccess = () => {
+      const db = req.result;
+      const getReq = db.transaction('bookmark').objectStore('bookmark').get(id);
+      getReq.onsuccess = () => { db.close(); resolve(getReq.result || null); };
+      getReq.onerror = () => { db.close(); reject(getReq.error); };
+    };
+    req.onerror = () => reject(req.error);
+  }), id);
+}
+
+for (const viewMode of ['paginated', 'continuous']) {
+  test(`A book looked at without turning a page keeps its position and its time (${viewMode})`, async ({ page }) => {
+    const epub = {
+      name: 'looked-at.epub',
+      mimeType: 'application/epub+zip',
+      buffer: buildEpub({
+        title: '覗いた本',
+        paragraphs: Array.from({ length: 60 }, (_, i) => `段落${i + 1}。吾輩は猫である。名前はまだ無い。`),
+      }),
+    };
+    await setUp(page, { viewMode, writingMode: 'horizontal-tb' });
+    await importBook(page, epub, '覗いた本');
+    const id = await openByTitle(page, '覗いた本');
+    // As synced from another phone: a place inside a page, read some time ago.
+    await page.evaluate((id) => window.honmaniLibrary.setBookmark({
+      requestId: 1, ttuId: id, characters: 333, progress: 0.3, modified: 1_700_000_000_000,
+    }), id);
+    await expect.poll(async () => (await readBookmark(page, id))?.exploredCharCount).toBe(333);
+    await page.reload();
+    await expect(page.locator('div.fixed.inset-0.text-7xl')).toHaveCount(0, { timeout: 5_000 });
+    await page.waitForTimeout(500);
+    const before = await readBookmark(page, id);
+    expect(before.lastBookmarkModified).toBe(1_700_000_000_000);
+
+    await page.evaluate(() => window.honmaniLibrary.park({ parked: true, flush: true }));
+    await page.waitForTimeout(500);
+    expect(await readBookmark(page, id)).toEqual(before);
+  });
+}
+
+test('A book opened straight from a parked one starts with a page of its own', async ({ page }) => {
+  const other = {
+    name: 'other.epub',
+    mimeType: 'application/epub+zip',
+    buffer: buildEpub({ title: '別の本', paragraphs: ['別の本の文です。'] }),
+  };
+  await setUp(page, { viewMode: 'paginated', writingMode: 'horizontal-tb' });
+  await importBook(page, other, '別の本');
+  const second = await openByTitle(page, '別の本');
+  await importBook(page, multiChapterEpub, '三章の本');
+  const first = await openByTitle(page, '三章の本');
+  await page.evaluate(() => {
+    window.__oldReader = document.querySelector('.book-content');
+    window.__messages.length = 0;
+    window.honmaniLibrary.park({ parked: true, flush: true });
+  });
+  await page.evaluate((id) => {
+    window.honmaniLibrary.park({ parked: false });
+    window.honmaniLibrary.open({ ttuId: id });
+  }, second);
+  await expect(page.locator('.book-content')).toHaveCount(1);
+  await expect(page.locator('.book-content')).toContainText('別の本の文です。');
+  expect(await page.evaluate(() => window.__oldReader.isConnected)).toBe(false);
+  await expect.poll(() => page.evaluate(() => window.__messages.filter((m) => m.type === 'bookShown')))
+    .toEqual([{ type: 'bookShown', id: second }]);
+  // The parked book was not opened again on the way: it has no newer reading record.
+  await page.waitForTimeout(1100);
+  expect((await readBookRecord(page, second)).lastBookOpen)
+    .toBeGreaterThan((await readBookRecord(page, first)).lastBookOpen);
+});
+
+test('An import never closes a book being read, but makes a parked one go', async ({ page }) => {
+  await setUp(page, { viewMode: 'paginated', writingMode: 'horizontal-tb' });
+  await importBook(page, multiChapterEpub, '三章の本');
+  const id = await openByTitle(page, '三章の本');
+  await page.route('**/new.epub', (route) => route.fulfill({
+    body: buildEpub({ title: '新しい本', paragraphs: ['新しい本の文です。'] }),
+  }));
+  const ensure = () => page.evaluate(() => window.honmaniLibrary.ensure({ requestId: 7, url: '/new.epub', fileName: 'new.epub' }));
+  await ensure();
+  await page.waitForTimeout(700);
+  expect(new URL(page.url()).searchParams.get('id')).toBe(String(id));
+  await page.evaluate(() => window.honmaniLibrary.park({ parked: true, flush: true }));
+  await ensure();
+  await page.waitForURL(/\/manage/);
+  await expect.poll(() => page.evaluate(() => window.__messages.some((m) => m.type === 'library.ready')), { timeout: 5_000 }).toBe(true);
+});

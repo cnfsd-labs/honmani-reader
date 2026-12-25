@@ -58,8 +58,9 @@ class MainActivity : ComponentActivity() {
         // new versions of installed dictionaries (offered in Dictionaries, not installed), and
         // grading books that have no difficulty yet. Started after the first frame draws and off
         // the main thread so startup background work does not contend with frame 1 on SQLite or CPU.
-        if (container.claimStartWork()) {
-            runAfterFirstDraw(window.decorView) {
+        runAfterFirstDraw(window.decorView) {
+            // Claimed only now: an activity gone before its first frame leaves the work to the next one.
+            if (container.claimStartWork()) {
                 container.applicationScope.launch {
                     container.opdsAutoImport.start()
                     container.dictionaryUpdateChecker.start()

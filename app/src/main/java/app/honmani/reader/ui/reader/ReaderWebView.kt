@@ -599,6 +599,7 @@ fun ReaderWebView(
                             )
                         }
                     },
+                    atLibrary = { atLibrary },
                     onPathChanged = { path, bookId ->
                         // Background pre-open of a parked book: keep the library shown and quiet.
                         if (parked.isBackgroundPreopenRoute(atLibrary, bookId)) {
@@ -729,6 +730,7 @@ private fun createReaderWebView(
     onPageReloaded: () -> Unit,
     onOpenBook: (WebView, Long) -> Unit,
     onBookInvalidated: (WebView, Long?, Boolean) -> Unit,
+    atLibrary: () -> Boolean,
     onPathChanged: (path: String, ttuBookId: Long?) -> Unit,
     onShowFileChooser: (ValueCallback<Array<Uri>>, allowsMultiple: Boolean) -> Unit,
     onRenderProcessGone: () -> Unit,
@@ -770,6 +772,7 @@ private fun createReaderWebView(
             onPageReloaded,
             onOpenBook,
             onBookInvalidated,
+            atLibrary,
             onPathChanged,
             onRenderProcessGone,
             sentenceEnds,
@@ -900,6 +903,7 @@ private class ReaderWebViewClient(
     private val onPageReloaded: () -> Unit,
     private val onOpenBook: (WebView, Long) -> Unit,
     private val onBookInvalidated: (WebView, Long?, Boolean) -> Unit,
+    private val atLibrary: () -> Boolean,
     private val onPathChanged: (path: String, ttuBookId: Long?) -> Unit,
     private val onRenderProcessGone: () -> Unit,
     private val sentenceEnds: () -> String,
@@ -920,6 +924,9 @@ private class ReaderWebViewClient(
                 override fun evaluate(script: String) = onMainThread { view.evaluateJavascript(script, null) }
 
                 override fun load(path: String) = onMainThread { view.loadUrl(READER_ORIGIN + path) }
+
+                // Reloaded where it is, a parked book would come up as if the reader had opened it.
+                override fun reload() = if (atLibrary()) onMainThread { view.loadUrl(START_URL) } else super.reload()
 
                 override fun openBook(ttuId: Long) = onMainThread { onOpenBook(view, ttuId) }
 

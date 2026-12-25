@@ -30,6 +30,7 @@ import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -40,6 +41,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.job
@@ -340,6 +343,29 @@ class LibraryViewModelTest {
         assertEquals(ensuresBefore, page.commands.count { it.first == "ensure" })
         assertEquals("/b?id=${book.ttuId}", page.loads.single())
         assertEquals(42L, eventually { dao.find(book.id)?.lastOpenedAt })
+    }
+
+    /** The library while the reader's skill is still being worked out: it never comes here. */
+    private fun libraryWaitingForSkill(sort: LibrarySort) = LibraryViewModel(
+        dao = dao,
+        importer = importer,
+        ttu = ttu,
+        openFile = { null },
+        now = { 42L },
+        sortName = flowOf(sort.name),
+        skill = flow { awaitCancellation() },
+    )
+
+    @Test
+    fun theShelfShowsBeforeTheSkillIsKnown_unlessItsOrderNeedsIt() = runBlocking {
+        viewModel.add(listOf(pick("neko.epub", TestBooks.epub())))
+        eventually { dao.books.value.singleOrNull() }
+
+        val recent = libraryWaitingForSkill(LibrarySort.RECENT)
+        assertEquals(1, withTimeout(5_000) { recent.uiState.first { it.books != null } }.books!!.size)
+        // Books in another order first would jump once the skill is there.
+        val bestFit = libraryWaitingForSkill(LibrarySort.BEST_FIT)
+        assertNull(withTimeoutOrNull(500) { bestFit.uiState.first { it.books != null } })
     }
 
     /** A window that shows the reader itself, as on the desktop. */

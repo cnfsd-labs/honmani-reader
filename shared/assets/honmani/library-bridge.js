@@ -202,7 +202,9 @@
     } finally {
       clearTimeout(fetchTimer);
     }
-    if (!document.querySelector(IMPORT_INPUT)) {
+    // The import needs ttu's book list. A parked book nobody sees makes room for it; one being
+    // read never does (the import then fails after a while, as without a book list).
+    if (window.__honmaniParked && !document.querySelector(IMPORT_INPUT)) {
       navigate({ path: '/manage' });
     }
     const input = await waitForElement(IMPORT_INPUT, INPUT_WAIT_MS);

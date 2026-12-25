@@ -579,9 +579,10 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
     }
 
     // Reader settings the app itself acts on (volume buttons, long-press lookup), kept in ttu's
-    // storage, read once the WebView mounts and again after the reader settings close.
+    // storage: read when the page is there, again when a book opens (the first time may have
+    // failed) and after the reader settings close.
     var settingsVersion by remember { mutableStateOf(0) }
-    val appSettings by produceState(ReaderSettings(), mountWebView, overlays.readerSettings, settingsVersion) {
+    val appSettings by produceState(ReaderSettings(), mountWebView, atLibrary, overlays.readerSettings, settingsVersion) {
         if (!mountWebView || overlays.readerSettings) return@produceState
         value = try {
             ReaderSettings.fromStorage(viewModel.ttuLibrary.readSettings()).also {
@@ -740,22 +741,18 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
             val countedTap by viewModel.countedTap.collectAsStateWithLifecycle()
             // Keep LookupPanel's Surface, header, and LazyColumn item slots warm while reading
             // (starting shortly after the book is shown so it never competes with book opening).
-            // Retaining the last displayed state while hidden avoids tearing down LazyColumn items
-            // on dismiss and lets the next tap recycle those LayoutNodes immediately.
+            // Hidden it holds no word, so the same word tapped again starts folded and at the top.
             var panelWarmed by remember { mutableStateOf(false) }
-            var retainedState by remember { mutableStateOf<LookupPanelState?>(null) }
-            if (state != null) retainedState = state
             LaunchedEffect(atLibrary, bookShown) {
                 if (atLibrary) {
                     panelWarmed = false
-                    retainedState = null
                 } else if (bookShown && !panelWarmed) {
                     delay(150)
                     panelWarmed = true
                 }
             }
             if (!atLibrary && (state != null || panelWarmed)) {
-                val panelState = state ?: retainedState ?: WARM_PANEL_STATE
+                val panelState = state ?: WARM_PANEL_STATE
                 // The frame after this state was first composed: it has been drawn (for the log).
                 LaunchedEffect(state) {
                     if (state != null) {

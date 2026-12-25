@@ -45,6 +45,20 @@ class TtuLibraryTest {
     private val page = FakePage()
 
     @Test
+    fun reload_isLeftToThePage_whichKnowsWhetherABookIsShown() {
+        var reloads = 0
+        library.attach(object : TtuPage {
+            override fun evaluate(script: String) = Unit
+            override fun load(path: String) = Unit
+            override fun reload() {
+                reloads++
+            }
+        })
+        library.reload()
+        assertEquals(1, reloads)
+    }
+
+    @Test
     fun ensure_sendsTheBookAndReturnsTtusAnswer() = runTest {
         library.attach(page)
         val result = async { library.ensure(TtuBook(3, "猫"), "/honmani-books/a.epub", "猫.epub") }

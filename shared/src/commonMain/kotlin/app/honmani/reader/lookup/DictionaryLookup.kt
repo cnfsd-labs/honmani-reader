@@ -301,51 +301,16 @@ class DictionaryLookup(
                     termDao.findByExpressionAndReading(chunk, readingChunk)
                 }
             }.filter { it.dictionaryId in dictionaries }.distinctBy { it.id }
-            val classesByWord = HashMap<Pair<String, String>, Int>()
-            for (term in terms) {
-                val dictionary = dictionaries[term.dictionaryId] ?: continue
-                val classes = WordClass.fromRules(term.rules)
-                if (classes == 0) continue
-                val word = term.expression to term.reading
-                classesByWord[word] = (classesByWord[word] ?: 0) or classes
-                val existing = firstClasses[word]
-                if (existing == null) {
-                    firstClasses[word] = dictionary to classes
-                    continue
-                }
-                val (first, firstGiven) = existing
-                val byOrder = dictionaryOrder.compare(dictionary, first)
-                if (byOrder < 0) firstClasses[word] = dictionary to classes
-                if (byOrder == 0) firstClasses[word] = first to (firstGiven or classes)
-            }
-            return terms.mapNotNull { term ->
-                val dictionary = dictionaries[term.dictionaryId] ?: return@mapNotNull null
-                val termClasses = WordClass.fromRules(term.rules)
-                    .takeIf { it != 0 }
-                    ?: classesByWord[term.expression to term.reading]?.takeUnless {
-                        term.expression.all(JapaneseText::isKana) && namesWordClasses(dictionary)
-                    }
-                    // ました and でした when tapped themselves, not 増した or 弟子.
-                    ?: if (term.expression in POLITE_AUXILIARIES) WordClass.V5 else 0
-                val matches = (candidatesByText[term.expression].orEmpty().map { it to true }) +
-                    (candidatesByText[term.reading].orEmpty().map { it to false })
-                matches
-                    .filter { (candidate, _) -> candidate.deinflection.fits(termClasses) }
-                    .maxWithOrNull(
-                        compareBy<Pair<Candidate, Boolean>> { !cutsNextWord(it.first.source, base) }.then(matchOrder),
-                    )
-                    ?.let { (candidate, matchedExpression) ->
-                        LookupEntry(
-                            term = term,
-                            dictionary = dictionary,
-                            source = candidate.source,
-                            inflections = candidate.deinflection.inflections,
-                            matchedExpression = matchedExpression,
-                            matchesFurigana = readingPrefix(candidate.source)?.let { prefix ->
-                                Furigana.agrees(prefix, term.reading.ifEmpty { term.expression })
-                            } ?: false,
-                        )
-                    }
+            val byId = terms.associateBy { it.id }
+            return matchRuleKeyTerms(terms.map(::ruleKey), candidatesByText, base).map { key ->
+                LookupEntry(
+                    term = byId.getValue(key.term.id),
+                    dictionary = key.dictionary,
+                    source = key.source,
+                    inflections = key.inflections,
+                    matchedExpression = key.matchedExpression,
+                    matchesFurigana = key.matchesFurigana,
+                )
             }
         }
 
@@ -832,6 +797,9 @@ class DictionaryLookup(
             }
         }
     }
+
+    private fun ruleKey(term: TermEntity) =
+        TermRuleKey(term.id, term.dictionaryId, term.expression, term.reading, term.rules)
 
     /** Number of leading kana characters at the start of [text]. */
     private fun leadingKanaLength(text: String): Int {

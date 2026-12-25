@@ -22,12 +22,18 @@ Subject: [PATCH] Speed up book opening, section formatting, and chapter restore
   and dispatch ttu:book-ready once the spinner is removed.
 - Preload the /b route code and pre-prepare the likely next book when
   idle on /manage, and count UTF-16 code points without allocating arrays.
+- Give every book a page of its own in the /b layout, so going straight from
+  one book to another keeps no state of the first, and flush on parking only
+  a page turn that ttu has not saved yet.
 
 diff -ruN a/apps/web/src/lib/components/book-reader/book-reader-continuous/book-reader-continuous.svelte b/apps/web/src/lib/components/book-reader/book-reader-continuous/book-reader-continuous.svelte
---- a/apps/web/src/lib/components/book-reader/book-reader-continuous/book-reader-continuous.svelte	2026-12-25 01:36:06.693798799 +0100
-+++ b/apps/web/src/lib/components/book-reader/book-reader-continuous/book-reader-continuous.svelte	2026-12-25 03:48:15.582625713 +0100
-@@ -40,7 +40,7 @@
+--- a/apps/web/src/lib/components/book-reader/book-reader-continuous/book-reader-continuous.svelte	2026-12-25 05:28:25.424899942 +0100
++++ b/apps/web/src/lib/components/book-reader/book-reader-continuous/book-reader-continuous.svelte	2026-12-25 05:28:32.330335796 +0100
+@@ -38,9 +38,10 @@
+     switchMap,
+     take,
      takeUntil,
++    tap,
      timer
    } from 'rxjs';
 -  import { createEventDispatcher, onDestroy, onMount } from 'svelte';
@@ -35,18 +41,32 @@ diff -ruN a/apps/web/src/lib/components/book-reader/book-reader-continuous/book-
    import Fa from 'svelte-fa';
    import type { AutoScroller, BookmarkManager, PageManager } from '../types';
    import { AutoScrollerContinuous } from './auto-scroller-continuous';
-@@ -452,7 +452,9 @@
+@@ -449,10 +450,22 @@
+         })
+         .finally(() => {
+           if (autoBookmark) {
++            // As in the paginated reader: scrolled to, but not saved yet.
++            (window as any).__honmaniUnsavedTurn = false;
              fromEvent(window, 'scroll')
-               .pipe(skip(1), debounceTime(autoBookmarkTime * 1000), takeUntil(destroy$))
+-              .pipe(skip(1), debounceTime(autoBookmarkTime * 1000), takeUntil(destroy$))
++              .pipe(
++                skip(1),
++                tap(() => {
++                  if (!(window as any).__honmaniParked) (window as any).__honmaniUnsavedTurn = true;
++                }),
++                debounceTime(autoBookmarkTime * 1000),
++                takeUntil(destroy$)
++              )
                .subscribe(() => {
 -                dispatch('bookmark');
 +                if (!(window as any).__honmaniParked) {
++                  (window as any).__honmaniUnsavedTurn = false;
 +                  dispatch('bookmark');
 +                }
                });
            }
  
-@@ -498,6 +500,11 @@
+@@ -498,6 +511,11 @@
      }
      contentReadyEvent = {};
      allowDisplay = true;
@@ -59,8 +79,8 @@ diff -ruN a/apps/web/src/lib/components/book-reader/book-reader-continuous/book-
  
    function updateSectionProgress() {
 diff -ruN a/apps/web/src/lib/components/book-reader/book-reader-paginated/book-reader-paginated.svelte b/apps/web/src/lib/components/book-reader/book-reader-paginated/book-reader-paginated.svelte
---- a/apps/web/src/lib/components/book-reader/book-reader-paginated/book-reader-paginated.svelte	2026-12-25 01:36:06.652012503 +0100
-+++ b/apps/web/src/lib/components/book-reader/book-reader-paginated/book-reader-paginated.svelte	2026-12-25 03:48:15.566625840 +0100
+--- a/apps/web/src/lib/components/book-reader/book-reader-paginated/book-reader-paginated.svelte	2026-12-25 05:28:25.428899915 +0100
++++ b/apps/web/src/lib/components/book-reader/book-reader-paginated/book-reader-paginated.svelte	2026-12-25 05:28:25.557876611 +0100
 @@ -16,6 +16,7 @@
      userFonts$
    } from '$lib/data/store';
@@ -273,16 +293,26 @@ diff -ruN a/apps/web/src/lib/components/book-reader/book-reader-paginated/book-r
      document.removeEventListener('ttu-action', handleAction, false);
  
      document.body.classList.remove(cssClassOverflowHidden);
-@@ -431,7 +523,7 @@
+@@ -428,10 +520,17 @@
+   });
+ 
+   if (autoBookmark) {
++    // Turned to, but not saved yet: saved when the reader leaves the book before that (see
++    // honmani:park-flush).
++    (window as any).__honmaniUnsavedTurn = false;
++    pageChange$.pipe(takeUntil(destroy$)).subscribe((isUser) => {
++      if (isUser) (window as any).__honmaniUnsavedTurn = true;
++    });
      pageChange$
        .pipe(debounceTime(autoBookmarkTime * 1000), takeUntil(destroy$))
        .subscribe((isUser) => {
 -        if (isUser) {
 +        if (isUser && !(window as any).__honmaniParked) {
++          (window as any).__honmaniUnsavedTurn = false;
            dispatch('bookmark');
          }
        });
-@@ -442,18 +534,12 @@
+@@ -442,18 +541,12 @@
    });
  
    currentSection$.pipe(takeUntil(destroy$)).subscribe((html) => {
@@ -306,7 +336,7 @@ diff -ruN a/apps/web/src/lib/components/book-reader/book-reader-paginated/book-r
    });
  
    iffBrowser(() => fromEvent<WheelEvent>(document.body, 'wheel', { passive: true }))
-@@ -492,11 +578,12 @@
+@@ -492,11 +585,12 @@
    }
  
    function onHtmlLoad() {
@@ -321,7 +351,7 @@ diff -ruN a/apps/web/src/lib/components/book-reader/book-reader-paginated/book-r
  
      calculator = new SectionCharacterStatsCalculator(
        scrollEl,
-@@ -507,8 +594,12 @@
+@@ -507,8 +601,12 @@
        () => gap,
        verticalMode,
        scrollEl,
@@ -335,7 +365,7 @@ diff -ruN a/apps/web/src/lib/components/book-reader/book-reader-paginated/book-r
      exploredCharCount = 0;
      previousIntendedCount = 0;
      bookCharCount = calculator.charCount;
-@@ -554,15 +645,27 @@
+@@ -554,15 +652,27 @@
  
      if (scrollWhenReady) {
        scrollWhenReady = false;
@@ -368,7 +398,7 @@ diff -ruN a/apps/web/src/lib/components/book-reader/book-reader-paginated/book-r
    }
  
    function updateBookmarkScreen(data: BooksDbBookmarkData | undefined) {
-@@ -664,9 +767,20 @@
+@@ -664,9 +774,20 @@
    }
  
    nextChapter$.pipe(takeUntil(destroy$)).subscribe((chapterId) => {
@@ -393,8 +423,8 @@ diff -ruN a/apps/web/src/lib/components/book-reader/book-reader-paginated/book-r
      if (nextSectionIndex > -1) {
        sectionIndex$.next(nextSectionIndex);
 diff -ruN a/apps/web/src/lib/components/book-reader/book-reader-paginated/page-manager-paginated.ts b/apps/web/src/lib/components/book-reader/book-reader-paginated/page-manager-paginated.ts
---- a/apps/web/src/lib/components/book-reader/book-reader-paginated/page-manager-paginated.ts	2026-12-25 01:36:06.680344695 +0100
-+++ b/apps/web/src/lib/components/book-reader/book-reader-paginated/page-manager-paginated.ts	2026-12-25 01:37:09.861306890 +0100
+--- a/apps/web/src/lib/components/book-reader/book-reader-paginated/page-manager-paginated.ts	2026-09-10 04:44:22.000000000 +0200
++++ b/apps/web/src/lib/components/book-reader/book-reader-paginated/page-manager-paginated.ts	2026-12-25 05:28:25.518581070 +0100
 @@ -20,7 +20,7 @@
    constructor(
      private contentEl: HTMLElement,
@@ -405,8 +435,8 @@ diff -ruN a/apps/web/src/lib/components/book-reader/book-reader-paginated/page-m
      private virtualScrollPos$: BehaviorSubject<number>,
      private width: number,
 diff -ruN a/apps/web/src/lib/components/book-reader/book-reader-paginated/section-character-stats-calculator.ts b/apps/web/src/lib/components/book-reader/book-reader-paginated/section-character-stats-calculator.ts
---- a/apps/web/src/lib/components/book-reader/book-reader-paginated/section-character-stats-calculator.ts	2026-12-25 01:36:06.666222886 +0100
-+++ b/apps/web/src/lib/components/book-reader/book-reader-paginated/section-character-stats-calculator.ts	2026-12-25 01:37:09.835307092 +0100
+--- a/apps/web/src/lib/components/book-reader/book-reader-paginated/section-character-stats-calculator.ts	2026-12-25 05:28:25.429556649 +0100
++++ b/apps/web/src/lib/components/book-reader/book-reader-paginated/section-character-stats-calculator.ts	2026-12-25 05:28:25.518675182 +0100
 @@ -30,8 +30,14 @@
      private getPageGap: () => number,
      public verticalMode: boolean,
@@ -424,8 +454,8 @@ diff -ruN a/apps/web/src/lib/components/book-reader/book-reader-paginated/sectio
        const paragraphs = getParagraphNodes(section);
        return paragraphs.reduce((acc, cur) => acc + getCharacterCount(cur), 0);
 diff -ruN a/apps/web/src/lib/components/book-reader/book-reader.svelte b/apps/web/src/lib/components/book-reader/book-reader.svelte
---- a/apps/web/src/lib/components/book-reader/book-reader.svelte	2026-12-25 01:36:06.637726175 +0100
-+++ b/apps/web/src/lib/components/book-reader/book-reader.svelte	2026-12-25 03:48:15.526626157 +0100
+--- a/apps/web/src/lib/components/book-reader/book-reader.svelte	2026-09-10 04:44:22.000000000 +0200
++++ b/apps/web/src/lib/components/book-reader/book-reader.svelte	2026-12-25 05:28:25.518796109 +0100
 @@ -2,7 +2,7 @@
    import {
      animationFrameScheduler,
@@ -545,8 +575,8 @@ diff -ruN a/apps/web/src/lib/components/book-reader/book-reader.svelte b/apps/we
        height={$contentViewportHeight$ ?? 0}
        {verticalMode}
 diff -ruN a/apps/web/src/lib/data/database/books-db/database.service.ts b/apps/web/src/lib/data/database/books-db/database.service.ts
---- a/apps/web/src/lib/data/database/books-db/database.service.ts	2026-12-25 01:36:06.737316642 +0100
-+++ b/apps/web/src/lib/data/database/books-db/database.service.ts	2026-12-25 01:37:50.214995909 +0100
+--- a/apps/web/src/lib/data/database/books-db/database.service.ts	2026-09-10 04:44:22.000000000 +0200
++++ b/apps/web/src/lib/data/database/books-db/database.service.ts	2026-12-25 05:28:25.518953803 +0100
 @@ -47,6 +47,7 @@
  import pLimit from 'p-limit';
  import { replicationProgress$ } from '$lib/functions/replication/replication-progress';
@@ -572,8 +602,8 @@ diff -ruN a/apps/web/src/lib/data/database/books-db/database.service.ts b/apps/w
        if (shouldDeleteLastItem) {
          this.lastItemChanged$.next();
 diff -ruN a/apps/web/src/lib/data/storage/handler/browser-handler.ts b/apps/web/src/lib/data/storage/handler/browser-handler.ts
---- a/apps/web/src/lib/data/storage/handler/browser-handler.ts	2026-12-25 03:57:39.126354407 +0100
-+++ b/apps/web/src/lib/data/storage/handler/browser-handler.ts	2026-12-25 03:57:50.297270809 +0100
+--- a/apps/web/src/lib/data/storage/handler/browser-handler.ts	2026-09-10 04:44:22.000000000 +0200
++++ b/apps/web/src/lib/data/storage/handler/browser-handler.ts	2026-12-25 05:28:25.519103200 +0100
 @@ -110,6 +110,29 @@
      this.addBookCard(this.currentContext.title, { characters, lastBookModified, lastBookOpen });
    }
@@ -606,7 +636,7 @@ diff -ruN a/apps/web/src/lib/data/storage/handler/browser-handler.ts b/apps/web/
        BaseStorageHandler.reportProgress();
 diff -ruN a/apps/web/src/lib/functions/book-data-loader/book-cache.ts b/apps/web/src/lib/functions/book-data-loader/book-cache.ts
 --- a/apps/web/src/lib/functions/book-data-loader/book-cache.ts	1970-01-01 01:00:00.000000000 +0100
-+++ b/apps/web/src/lib/functions/book-data-loader/book-cache.ts	2026-12-25 03:48:15.494626411 +0100
++++ b/apps/web/src/lib/functions/book-data-loader/book-cache.ts	2026-12-25 05:28:25.519343193 +0100
 @@ -0,0 +1,641 @@
 +/**
 + * @license BSD-3-Clause
@@ -1250,8 +1280,8 @@ diff -ruN a/apps/web/src/lib/functions/book-data-loader/book-cache.ts b/apps/web
 +  return prepared;
 +}
 diff -ruN a/apps/web/src/lib/functions/book-data-loader/load-book-data.ts b/apps/web/src/lib/functions/book-data-loader/load-book-data.ts
---- a/apps/web/src/lib/functions/book-data-loader/load-book-data.ts	2026-12-25 01:36:06.622799352 +0100
-+++ b/apps/web/src/lib/functions/book-data-loader/load-book-data.ts	2026-12-25 03:48:15.509626292 +0100
+--- a/apps/web/src/lib/functions/book-data-loader/load-book-data.ts	2026-09-10 04:44:22.000000000 +0200
++++ b/apps/web/src/lib/functions/book-data-loader/load-book-data.ts	2026-12-25 05:28:25.519475645 +0100
 @@ -4,11 +4,21 @@
   * All rights reserved.
   */
@@ -1314,8 +1344,8 @@ diff -ruN a/apps/web/src/lib/functions/book-data-loader/load-book-data.ts b/apps
 +  });
  }
 diff -ruN a/apps/web/src/lib/functions/get-character-count.ts b/apps/web/src/lib/functions/get-character-count.ts
---- a/apps/web/src/lib/functions/get-character-count.ts	2026-12-25 01:36:06.593799577 +0100
-+++ b/apps/web/src/lib/functions/get-character-count.ts	2026-12-25 01:37:09.775307559 +0100
+--- a/apps/web/src/lib/functions/get-character-count.ts	2026-09-10 04:44:22.000000000 +0200
++++ b/apps/web/src/lib/functions/get-character-count.ts	2026-12-25 05:28:25.519548946 +0100
 @@ -23,5 +23,14 @@
   * Reference: https://dmitripavlutin.com/what-every-javascript-developer-should-know-about-unicode/#length-and-surrogate-pairs
   */
@@ -1332,9 +1362,22 @@ diff -ruN a/apps/web/src/lib/functions/get-character-count.ts b/apps/web/src/lib
 +  }
 +  return count;
  }
+diff -ruN a/apps/web/src/routes/b/+layout.svelte b/apps/web/src/routes/b/+layout.svelte
+--- a/apps/web/src/routes/b/+layout.svelte	1970-01-01 01:00:00.000000000 +0100
++++ b/apps/web/src/routes/b/+layout.svelte	2026-12-25 05:28:25.530899230 +0100
+@@ -0,0 +1,9 @@
++<script lang="ts">
++  import { page } from '$app/stores';
++</script>
++
++<!-- One reader page per book: going straight from one book to another must not keep the first
++     one's tracker, custom reading point or stored position. -->
++{#key $page.url.searchParams.get('id')}
++  <slot />
++{/key}
 diff -ruN a/apps/web/src/routes/b/+page.svelte b/apps/web/src/routes/b/+page.svelte
---- a/apps/web/src/routes/b/+page.svelte	2026-12-25 01:36:06.707798690 +0100
-+++ b/apps/web/src/routes/b/+page.svelte	2026-12-25 03:57:50.334270533 +0100
+--- a/apps/web/src/routes/b/+page.svelte	2026-09-10 04:44:22.000000000 +0200
++++ b/apps/web/src/routes/b/+page.svelte	2026-12-25 05:28:25.557639453 +0100
 @@ -13,8 +13,10 @@
      shareReplay,
      skip,
@@ -1354,7 +1397,7 @@ diff -ruN a/apps/web/src/routes/b/+page.svelte b/apps/web/src/routes/b/+page.sve
    import { formatPageTitle } from '$lib/functions/format-page-title';
    import { iffBrowser } from '$lib/functions/rxjs/iff-browser';
    import {
-@@ -192,6 +195,17 @@
+@@ -192,6 +195,18 @@
    let bookmarkManager: BookmarkManager | undefined;
    let pageManager: PageManager | undefined;
    let bookmarkData: Promise<BooksDbBookmarkData | undefined> = Promise.resolve(undefined);
@@ -1369,10 +1412,11 @@ diff -ruN a/apps/web/src/routes/b/+page.svelte b/apps/web/src/routes/b/+page.sve
 +    startDayHours: number;
 +  } | null = null;
 +  const parkStop$ = new Subject<void>();
++  let pageDestroyed = false;
    let customReadingPointTop = -2;
    let customReadingPointLeft = -2;
    let customReadingPoint = $verticalMode$
-@@ -243,6 +257,8 @@
+@@ -243,8 +258,14 @@
  
    const rawBookData$ = bookId$.pipe(
      switchMap(async (id) => {
@@ -1380,8 +1424,14 @@ diff -ruN a/apps/web/src/routes/b/+page.svelte b/apps/web/src/routes/b/+page.sve
 +      resolvedBookmark = undefined;
        let bookData: BooksDbBookData | undefined;
  
++      // Another book gets a page of its own (+layout.svelte): the old one doesn't load it too.
++      await tick();
++      if (pageDestroyed) return bookData;
++
        try {
-@@ -258,7 +274,16 @@
+         localStorageHandler = getStorageHandler(
+           window,
+@@ -258,7 +279,16 @@
          );
  
          localStorageHandler.startContext({ id, title: '' });
@@ -1399,7 +1449,7 @@ diff -ruN a/apps/web/src/routes/b/+page.svelte b/apps/web/src/routes/b/+page.sve
  
          if (!bookData) {
            return bookData;
-@@ -278,22 +303,49 @@
+@@ -278,22 +308,49 @@
            externalStorageHandler = await getStorageHandlerByName($syncTarget$);
          }
  
@@ -1407,6 +1457,11 @@ diff -ruN a/apps/web/src/routes/b/+page.svelte b/apps/web/src/routes/b/+page.sve
 -
 -        await localStorageHandler.updateLastRead(bookData);
 -        await syncDownData(externalStorageHandler, currentContext);
+-
+-        if (!$statisticsEnabled$) {
+-          const wasNew = (
+-            await database.setFirstBookRead(currentContext.title, $startDayHoursForTracker$)
+-          )[1];
 +        const isPreopen = (window as any).__honmaniPreopenId === id;
 +        pendingOpenMeta = null;
 +        clearTimeout(deferredMetaTimer);
@@ -1430,11 +1485,6 @@ diff -ruN a/apps/web/src/routes/b/+page.svelte b/apps/web/src/routes/b/+page.sve
 +              await database.setFirstBookRead(currentContext.title, $startDayHoursForTracker$)
 +            )[1];
  
--        if (!$statisticsEnabled$) {
--          const wasNew = (
--            await database.setFirstBookRead(currentContext.title, $startDayHoursForTracker$)
--          )[1];
--
 -          if (wasNew) {
 -            scheduleReplication(StorageDataType.STATISTICS);
 +            if (wasNew) {
@@ -1462,7 +1512,7 @@ diff -ruN a/apps/web/src/routes/b/+page.svelte b/apps/web/src/routes/b/+page.sve
  
          if (bookData.language) {
            document.documentElement.lang = bookData.language;
-@@ -349,7 +401,7 @@
+@@ -349,7 +406,7 @@
    const initBookmarkData$ = rawBookData$.pipe(
      tap((rawBookData) => {
        if (!rawBookData) return;
@@ -1471,7 +1521,7 @@ diff -ruN a/apps/web/src/routes/b/+page.svelte b/apps/web/src/routes/b/+page.sve
      }),
      reduceToEmptyString()
    );
-@@ -481,7 +533,9 @@
+@@ -481,7 +538,9 @@
    const autoStartTracker$ = iffBrowser(() =>
      $statisticsEnabled$ && $trackerAutostartTime$ > 0 ? fromEvent(document, PAGE_CHANGE) : NEVER
    ).pipe(
@@ -1481,7 +1531,7 @@ diff -ruN a/apps/web/src/routes/b/+page.svelte b/apps/web/src/routes/b/+page.sve
      take(1),
      tap(() => {
        wasTrackerPaused = false;
-@@ -552,7 +606,95 @@
+@@ -552,7 +611,99 @@
      document.dispatchEvent(new CustomEvent(SKIPKEYLISTENER, { detail: $skipKeyDownListener$ }));
    }
  
@@ -1521,6 +1571,10 @@ diff -ruN a/apps/web/src/routes/b/+page.svelte b/apps/web/src/routes/b/+page.sve
 +
 +  function onHonmaniParkFlush() {
 +    const id = getBookIdSync();
++    // Only what the reader turned to and ttu has not saved yet: a book merely looked at keeps
++    // its position and its time, or progress sync would take them for newer than another phone's.
++    if (!(window as any).__honmaniUnsavedTurn) return;
++    (window as any).__honmaniUnsavedTurn = false;
 +    if ($manualBookmark$ || !bookmarkManager || !id) return;
 +    const currentCount = isPaginated
 +      ? bookmarkManager.formatBookmarkDataByRange(id, customReadingPointRange).exploredCharCount
@@ -1578,10 +1632,11 @@ diff -ruN a/apps/web/src/routes/b/+page.svelte b/apps/web/src/routes/b/+page.sve
  
    function handleAction({ detail }: any) {
      if (!detail.type) {
-@@ -576,8 +718,17 @@
+@@ -576,8 +727,18 @@
    /** Experimental Code - May be removed any time without warning */
  
    onDestroy(() => {
++    pageDestroyed = true;
 +    clearTimeout(deferredMetaTimer);
 +    deferredMetaTimer = undefined;
 +    deferredMetaBookId = undefined;
@@ -1596,7 +1651,7 @@ diff -ruN a/apps/web/src/routes/b/+page.svelte b/apps/web/src/routes/b/+page.sve
        document.documentElement.lang = 'ja';
      }
  
-@@ -816,7 +967,7 @@
+@@ -816,7 +977,7 @@
          bookCompleted = true;
  
          merge(fromEvent(document, 'pointerup'), timer(10000))
@@ -1605,7 +1660,7 @@ diff -ruN a/apps/web/src/routes/b/+page.svelte b/apps/web/src/routes/b/+page.sve
            .subscribe(() => {
              bookCompleted = false;
            });
-@@ -1548,8 +1699,9 @@
+@@ -1548,8 +1709,9 @@
      }
  
      merge(fromEvent(document, PAGE_CHANGE), timerAmount ? timer(timerAmount) : NEVER)
@@ -1616,7 +1671,7 @@ diff -ruN a/apps/web/src/routes/b/+page.svelte b/apps/web/src/routes/b/+page.sve
          wasTrackerPaused = false;
          $isTrackerPaused$ = false;
        });
-@@ -1689,9 +1841,17 @@
+@@ -1689,9 +1851,17 @@
        }}
      />
    {/if}
@@ -1637,7 +1692,7 @@ diff -ruN a/apps/web/src/routes/b/+page.svelte b/apps/web/src/routes/b/+page.sve
      width={$containerViewportWidth$ ?? 0}
      height={$containerViewportHeight$ ?? 0}
      {fontFeatureSettings}
-@@ -1739,7 +1899,10 @@
+@@ -1739,7 +1909,10 @@
      bind:showCustomReadingPoint
      on:bookmark={bookmarkPage}
      on:trackerPause={() => pauseTracker(true)}
@@ -1650,8 +1705,8 @@ diff -ruN a/apps/web/src/routes/b/+page.svelte b/apps/web/src/routes/b/+page.sve
    {$setBackgroundColor$ ?? ''}
    {$setWritingMode$ ?? ''}
 diff -ruN a/apps/web/src/routes/manage/+page.svelte b/apps/web/src/routes/manage/+page.svelte
---- a/apps/web/src/routes/manage/+page.svelte	2026-12-25 01:36:06.723094691 +0100
-+++ b/apps/web/src/routes/manage/+page.svelte	2026-12-25 01:38:13.343827347 +0100
+--- a/apps/web/src/routes/manage/+page.svelte	2026-09-10 04:44:22.000000000 +0200
++++ b/apps/web/src/routes/manage/+page.svelte	2026-12-25 05:28:25.520053119 +0100
 @@ -1,5 +1,5 @@
  <script lang="ts">
 -  import { goto } from '$app/navigation';

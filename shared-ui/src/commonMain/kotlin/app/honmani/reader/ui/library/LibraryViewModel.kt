@@ -76,6 +76,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
@@ -254,6 +255,9 @@ data class PendingPdfOcr(
     val sourceHash: String,
     val pageCount: Int,
 )
+
+/** The reader's skill; not [known] while it is still being worked out. */
+private data class SkillNow(val skill: Int?, val known: Boolean)
 
 /** The books, in [sort] order as [books], and what their order depends on. */
 private data class Ordering(
@@ -500,15 +504,22 @@ class LibraryViewModel(
         combine(
             // Each change to any book (progress while reading, a grade) maps and sorts them all:
             // off the main thread. The search below stays on it: the search field shows its query.
-            // Start skill with null so the book shelf displays as soon as the book rows load,
-            // without waiting ~800 ms for SkillTracker to compute vocabulary knowledge.
-            combine(dao.observeAll(), grades, sortName, skill.onStart { emit(null) }, dismissedContinue) { entities, grades, sortName, skill, dismissed ->
+            // Working out the skill takes most of a second: the shelf shows without it, unless its
+            // order depends on it (the books would jump around).
+            combine(
+                dao.observeAll(),
+                grades,
+                sortName,
+                skill.map { SkillNow(it, known = true) }.onStart { emit(SkillNow(null, known = false)) },
+                dismissedContinue,
+            ) { entities, grades, sortName, (skill, known), dismissed ->
                 val sort = LibrarySort.fromName(sortName)
+                if (sort == LibrarySort.BEST_FIT && !known) return@combine null
                 val books = sort.apply(entities.map(::toLibraryBook), skill) { book ->
                     grades[book.contentHash]?.difficulty?.score?.takeIf { it > 0 }
                 }
                 Ordering(entities, books, sort, skill, dismissed)
-            }.flowOn(Dispatchers.Default),
+            }.filterNotNull().flowOn(Dispatchers.Default),
             combine(adding, shownBatch) { adding, batch -> adding to batch },
             opening,
             combine(shelf, folderList, foldersOpen) { shelf, folders, open -> Triple(shelf, folders, open) },
