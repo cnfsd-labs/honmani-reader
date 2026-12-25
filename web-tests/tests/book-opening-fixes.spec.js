@@ -566,6 +566,8 @@ test('A book opened straight from a parked one starts with a page of its own', a
   const second = await openByTitle(page, '別の本');
   await importBook(page, multiChapterEpub, '三章の本');
   const first = await openByTitle(page, '三章の本');
+  // Its own message may come a frame after the spinner is gone.
+  await expect.poll(() => page.evaluate((id) => window.__messages.some((m) => m.type === 'bookShown' && m.id === id), first)).toBe(true);
   await page.evaluate(() => {
     window.__oldReader = document.querySelector('.book-content');
     window.__messages.length = 0;
