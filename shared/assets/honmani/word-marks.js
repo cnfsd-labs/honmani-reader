@@ -420,6 +420,7 @@
 
   function send() {
     timer = 0;
+    if (window.__honmaniParked) return;
     const app = window.honmani;
     if (!app || (queue.size === 0 && pieces.length === 0)) return;
     if (!wanted()) {
@@ -459,7 +460,7 @@
 
   function ask(id) {
     queue.add(id);
-    if (!timer) timer = setTimeout(send, BATCH_DELAY_MS);
+    if (!timer && !window.__honmaniParked) timer = setTimeout(send, BATCH_DELAY_MS);
   }
 
   /**
@@ -787,6 +788,16 @@
 
   listen();
   window.addEventListener('honmani-looked-up', onLookedUp);
+  window.addEventListener('honmani:park', (event) => {
+    const parked = Boolean(event.detail && event.detail.parked);
+    if (parked) {
+      settle();
+      clearTimeout(timer);
+      timer = 0;
+    } else if ((queue.size > 0 || pieces.length > 0) && !timer) {
+      timer = setTimeout(send, BATCH_DELAY_MS);
+    }
+  });
   const check = () => {
     listen();
     start();

@@ -1421,6 +1421,15 @@
   }, true);
   window.addEventListener('scroll', redrawOverlay, true);
   window.addEventListener('resize', redrawOverlay);
+  window.addEventListener('honmani:park', (event) => {
+    if (!(event.detail && event.detail.parked)) return;
+    tapStart = null;
+    pinch = null;
+    cancelHold();
+    cancelMouseDrag();
+    cancelHoverLookup(true);
+    clearHighlight();
+  });
 
   function capSentence(text, maxLength = MAX_SENTENCE_LENGTH) {
     if (text.length <= maxLength) return text;

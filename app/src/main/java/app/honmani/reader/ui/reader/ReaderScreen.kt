@@ -633,6 +633,9 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
                     savedPosition = ttuId to characters
                     tracker.onPage(ttuId, characters, progress)
                     container.progressSync.onPosition(ttuId, characters)
+                    // A late bookmark save from a page turned right before pressing Back arrives
+                    // after LaunchedEffect(atLibrary) already flushed: flush it immediately.
+                    if (atLibrary) container.progressSync.flush()
                 },
                 onOpenSettings = {
                     viewModel.dismiss()

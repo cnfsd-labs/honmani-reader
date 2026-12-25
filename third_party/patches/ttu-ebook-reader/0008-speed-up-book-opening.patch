@@ -2,16 +2,20 @@ From: Honmani <noreply@honmani.invalid>
 Subject: [PATCH] Speed up book opening, section formatting, and chapter restore
 
 - Load bookmark in parallel with book data and defer updateLastRead and
-  setFirstBookRead (which rewrite the full multi-MB book record to IDB)
-  until after the book has rendered on screen.
+  setFirstBookRead (atomically checking id + lastBookModified so a deleted or
+  updated book is never overwritten or resurrected, and skipping both during
+  background pre-open until the user actually opens the book).
 - Split top-level chapter <div> sections in JS without parsing the whole
-  book into Blink DOM when cached section counts match, and format/serialize
-  each chapter lazily only when displayed (skipping DOM work completely for
-  text-only chapters).
+  book into Blink DOM when cached section counts match, format/serialize each
+  chapter lazily only when displayed, and search raw section HTML for chapter
+  jumps, internal links (including HTML-escaped ids), and ttu-action selectors.
 - Keep a bounded 2-book / 12 MB in-memory LRU cache (cleared on hide and
   book mutations), key <BookReader> by book id, and tag the container with
   data-honmani-book-id so direct /b?id=X -> /b?id=Y navigations unmount the
   old book cleanly and never report the old book's DOM as ready.
+- Handle honmani:park and honmani:park-flush so a parked book flushes pending
+  bookmarks, stops auto-scroll/wake-lock/statistics timers, and closes open
+  overlays while keeping the page ready for instant reuse.
 - Open directly on the bookmarked section without rendering section 0
   first, remove artificial animation-frame waits (2x spinner delay,
   mount-time computedStyle debounce, and rAF before initial layout),
@@ -21,7 +25,7 @@ Subject: [PATCH] Speed up book opening, section formatting, and chapter restore
 
 diff -ruN a/apps/web/src/lib/components/book-reader/book-reader-continuous/book-reader-continuous.svelte b/apps/web/src/lib/components/book-reader/book-reader-continuous/book-reader-continuous.svelte
 --- a/apps/web/src/lib/components/book-reader/book-reader-continuous/book-reader-continuous.svelte	2026-12-25 01:36:06.693798799 +0100
-+++ b/apps/web/src/lib/components/book-reader/book-reader-continuous/book-reader-continuous.svelte	2026-12-25 01:37:50.324995107 +0100
++++ b/apps/web/src/lib/components/book-reader/book-reader-continuous/book-reader-continuous.svelte	2026-12-25 03:48:15.582625713 +0100
 @@ -40,7 +40,7 @@
      takeUntil,
      timer
@@ -31,7 +35,18 @@ diff -ruN a/apps/web/src/lib/components/book-reader/book-reader-continuous/book-
    import Fa from 'svelte-fa';
    import type { AutoScroller, BookmarkManager, PageManager } from '../types';
    import { AutoScrollerContinuous } from './auto-scroller-continuous';
-@@ -498,6 +498,11 @@
+@@ -452,7 +452,9 @@
+             fromEvent(window, 'scroll')
+               .pipe(skip(1), debounceTime(autoBookmarkTime * 1000), takeUntil(destroy$))
+               .subscribe(() => {
+-                dispatch('bookmark');
++                if (!(window as any).__honmaniParked) {
++                  dispatch('bookmark');
++                }
+               });
+           }
+ 
+@@ -498,6 +500,11 @@
      }
      contentReadyEvent = {};
      allowDisplay = true;
@@ -45,7 +60,7 @@ diff -ruN a/apps/web/src/lib/components/book-reader/book-reader-continuous/book-
    function updateSectionProgress() {
 diff -ruN a/apps/web/src/lib/components/book-reader/book-reader-paginated/book-reader-paginated.svelte b/apps/web/src/lib/components/book-reader/book-reader-paginated/book-reader-paginated.svelte
 --- a/apps/web/src/lib/components/book-reader/book-reader-paginated/book-reader-paginated.svelte	2026-12-25 01:36:06.652012503 +0100
-+++ b/apps/web/src/lib/components/book-reader/book-reader-paginated/book-reader-paginated.svelte	2026-12-25 02:09:41.082520393 +0100
++++ b/apps/web/src/lib/components/book-reader/book-reader-paginated/book-reader-paginated.svelte	2026-12-25 03:48:15.566625840 +0100
 @@ -16,6 +16,7 @@
      userFonts$
    } from '$lib/data/store';
@@ -54,7 +69,7 @@ diff -ruN a/apps/web/src/lib/components/book-reader/book-reader-paginated/book-r
    import { clearRange, createRange, pulseElement } from '$lib/functions/range-util';
    import { iffBrowser } from '$lib/functions/rxjs/iff-browser';
    import { getExternalTargetElement, isMobile$ } from '$lib/functions/utils';
-@@ -41,10 +42,18 @@
+@@ -41,10 +42,20 @@
    import { BookmarkManagerPaginated } from './bookmark-manager-paginated';
    import { PageManagerPaginated } from './page-manager-paginated';
    import { SectionCharacterStatsCalculator } from './section-character-stats-calculator';
@@ -65,6 +80,8 @@ diff -ruN a/apps/web/src/lib/components/book-reader/book-reader-paginated/book-r
  
 +  export let getSectionHtml: ((index: number) => string) | undefined = undefined;
 +
++  export let getRawSectionHtml: ((index: number) => string) | undefined = undefined;
++
 +  export let sectionIds: string[] | undefined = undefined;
 +
 +  export let sectionAccCharCounts: number[] | undefined = undefined;
@@ -74,11 +91,13 @@ diff -ruN a/apps/web/src/lib/components/book-reader/book-reader-paginated/book-r
    export let width: number;
  
    export let height: number;
-@@ -133,6 +142,14 @@
+@@ -133,6 +144,16 @@
  
    let sections: Element[] = [];
  
 +  let activeSectionGetter: ((index: number) => string) | undefined;
++
++  let activeRawSectionGetter: ((index: number) => string) | undefined;
 +
 +  let activeSectionIds: string[] = [];
 +
@@ -89,7 +108,7 @@ diff -ruN a/apps/web/src/lib/components/book-reader/book-reader-paginated/book-r
    let concretePageManager: PageManagerPaginated | undefined;
  
    let concreteBookmarkManager: BookmarkManagerPaginated | undefined;
-@@ -143,6 +160,8 @@
+@@ -143,6 +164,8 @@
  
    let displayedHtml = '';
  
@@ -98,7 +117,7 @@ diff -ruN a/apps/web/src/lib/components/book-reader/book-reader-paginated/book-r
    let skipFirstHtmlLoad = true;
  
    let previousIntendedCount = 0;
-@@ -175,7 +194,13 @@
+@@ -175,7 +198,13 @@
  
    const sectionReady$ = new Subject<SectionCharacterStatsCalculator>();
  
@@ -113,7 +132,7 @@ diff -ruN a/apps/web/src/lib/components/book-reader/book-reader-paginated/book-r
  
    const cssClassOverflowHidden = 'overflow-hidden';
  
-@@ -195,26 +220,43 @@
+@@ -195,26 +224,45 @@
    $: columnCount = verticalMode ? 1 : pageColumns || Math.ceil(width / 1000);
  
    $: {
@@ -132,6 +151,7 @@ diff -ruN a/apps/web/src/lib/components/book-reader/book-reader-paginated/book-r
 +      if (getSectionHtml && sectionIds) {
 +        sections = [];
 +        activeSectionGetter = getSectionHtml;
++        activeRawSectionGetter = getRawSectionHtml || getSectionHtml;
 +        activeSectionIds = sectionIds;
 +        activeSectionAccCharCounts = sectionAccCharCounts;
 +      } else {
@@ -139,6 +159,7 @@ diff -ruN a/apps/web/src/lib/components/book-reader/book-reader-paginated/book-r
 +        tempContainer.innerHTML = htmlContent;
 +        sections = Array.from(tempContainer.children);
 +        activeSectionGetter = undefined;
++        activeRawSectionGetter = undefined;
 +        activeSectionIds = sections.map((section) => section.id || '');
 +        activeSectionAccCharCounts = undefined;
 +      }
@@ -164,7 +185,7 @@ diff -ruN a/apps/web/src/lib/components/book-reader/book-reader-paginated/book-r
          sectionIndex$,
          virtualScrollPos$,
          width,
-@@ -231,8 +273,10 @@
+@@ -231,8 +279,10 @@
    $: {
      if (calculator && width && height && !loadingState) {
        const c = calculator;
@@ -177,7 +198,7 @@ diff -ruN a/apps/web/src/lib/components/book-reader/book-reader-paginated/book-r
        });
      }
    }
-@@ -240,9 +284,9 @@
+@@ -240,9 +290,9 @@
    $: {
      if (calculator && !loadingState) {
        const sectionIndex = sectionIndex$.getValue();
@@ -189,25 +210,62 @@ diff -ruN a/apps/web/src/lib/components/book-reader/book-reader-paginated/book-r
  
        sectionRenderComplete$.next(sectionIndex);
      }
-@@ -338,8 +382,15 @@
+@@ -335,11 +385,52 @@
+     }
+   }
+ 
++  function escapeHtmlAttr(value: string) {
++    return value
++      .replaceAll('&', '&amp;')
++      .replaceAll('"', '&quot;')
++      .replaceAll("'", '&#39;')
++      .replaceAll('<', '&lt;')
++      .replaceAll('>', '&gt;');
++  }
++
++  function rawSectionMayContainId(raw: string, id: string, escapedId: string) {
++    if (!id) return false;
++    return raw.includes(id) || raw.includes(escapedId) || (raw.includes('&#') && /\bid\s*=/i.test(raw));
++  }
++
++  function escapeIdSelector(id: string) {
++    const escaped =
++      typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
++        ? CSS.escape(id)
++        : id.replace(/["\\]/g, '\\$&');
++    return `[id="${escaped}"]`;
++  }
++
++  function createSectionWrapper(index: number) {
++    const wrapper = document.createElement('div');
++    wrapper.id = activeSectionIds[index] || '';
++    wrapper.innerHTML = activeRawSectionGetter ? activeRawSectionGetter(index) : '';
++    return wrapper;
++  }
++
    function getTargetSection(selector: string) {
      let targetSection = -1;
++    const simpleId = /^#([^\s>+~.:[#]+)$/.exec(selector)?.[1];
++    const escapedSimpleId = simpleId ? escapeHtmlAttr(simpleId) : '';
  
 -    for (let index = 0, { length } = sections; index < length; index += 1) {
 -      const element = getExternalTargetElement(sections[index], selector);
-+    for (let index = 0, { length } = activeSectionHtmls; index < length; index += 1) {
++    for (let index = 0, { length } = activeSectionIds; index < length; index += 1) {
 +      let sectionEl = sections[index];
 +      if (!sectionEl) {
-+        const wrapper = document.createElement('div');
-+        wrapper.id = activeSectionIds[index] || '';
-+        wrapper.innerHTML = activeSectionHtmls[index];
-+        sectionEl = wrapper;
++        if (simpleId && activeSectionIds[index] !== simpleId) {
++          const raw = activeRawSectionGetter ? activeRawSectionGetter(index) : '';
++          if (!rawSectionMayContainId(raw, simpleId, escapedSimpleId)) {
++            continue;
++          }
++        }
++        sectionEl = createSectionWrapper(index);
 +      }
 +      const element = getExternalTargetElement(sectionEl, selector);
  
        if (element) {
          targetSection = index;
-@@ -371,6 +422,7 @@
+@@ -371,6 +462,7 @@
    /** Experimental Code - May be removed or changed any time without warning */
  
    onDestroy(() => {
@@ -215,7 +273,16 @@ diff -ruN a/apps/web/src/lib/components/book-reader/book-reader-paginated/book-r
      document.removeEventListener('ttu-action', handleAction, false);
  
      document.body.classList.remove(cssClassOverflowHidden);
-@@ -442,18 +494,12 @@
+@@ -431,7 +523,7 @@
+     pageChange$
+       .pipe(debounceTime(autoBookmarkTime * 1000), takeUntil(destroy$))
+       .subscribe((isUser) => {
+-        if (isUser) {
++        if (isUser && !(window as any).__honmaniParked) {
+           dispatch('bookmark');
+         }
+       });
+@@ -442,18 +534,12 @@
    });
  
    currentSection$.pipe(takeUntil(destroy$)).subscribe((html) => {
@@ -239,7 +306,7 @@ diff -ruN a/apps/web/src/lib/components/book-reader/book-reader-paginated/book-r
    });
  
    iffBrowser(() => fromEvent<WheelEvent>(document.body, 'wheel', { passive: true }))
-@@ -492,11 +538,12 @@
+@@ -492,11 +578,12 @@
    }
  
    function onHtmlLoad() {
@@ -254,7 +321,7 @@ diff -ruN a/apps/web/src/lib/components/book-reader/book-reader-paginated/book-r
  
      calculator = new SectionCharacterStatsCalculator(
        scrollEl,
-@@ -507,8 +554,12 @@
+@@ -507,8 +594,12 @@
        () => gap,
        verticalMode,
        scrollEl,
@@ -268,7 +335,7 @@ diff -ruN a/apps/web/src/lib/components/book-reader/book-reader-paginated/book-r
      exploredCharCount = 0;
      previousIntendedCount = 0;
      bookCharCount = calculator.charCount;
-@@ -554,15 +605,27 @@
+@@ -554,15 +645,27 @@
  
      if (scrollWhenReady) {
        scrollWhenReady = false;
@@ -301,18 +368,30 @@ diff -ruN a/apps/web/src/lib/components/book-reader/book-reader-paginated/book-r
    }
  
    function updateBookmarkScreen(data: BooksDbBookmarkData | undefined) {
-@@ -664,8 +727,9 @@
+@@ -664,9 +767,20 @@
    }
  
    nextChapter$.pipe(takeUntil(destroy$)).subscribe((chapterId) => {
 -    const nextSectionIndex = sections.findIndex(
 -      (section) => section.id === chapterId || section.querySelector(`[id="${chapterId}"]`)
-+    const idAttr = `id="${chapterId}"`;
-+    const nextSectionIndex = activeSectionIds.findIndex(
-+      (id, index) => id === chapterId || (activeSectionHtmls[index]?.includes(idAttr) ?? false)
-     );
+-    );
++    const escapedId = escapeHtmlAttr(chapterId);
++    const idSelector = escapeIdSelector(chapterId);
++    const nextSectionIndex = activeSectionIds.findIndex((id, index) => {
++      if (id === chapterId) return true;
++      const sectionEl = sections[index];
++      if (sectionEl) {
++        return sectionEl.querySelector(idSelector) !== null;
++      }
++      const raw = activeRawSectionGetter ? activeRawSectionGetter(index) : '';
++      if (!rawSectionMayContainId(raw, chapterId, escapedId)) {
++        return false;
++      }
++      return createSectionWrapper(index).querySelector(idSelector) !== null;
++    });
  
      if (nextSectionIndex > -1) {
+       sectionIndex$.next(nextSectionIndex);
 diff -ruN a/apps/web/src/lib/components/book-reader/book-reader-paginated/page-manager-paginated.ts b/apps/web/src/lib/components/book-reader/book-reader-paginated/page-manager-paginated.ts
 --- a/apps/web/src/lib/components/book-reader/book-reader-paginated/page-manager-paginated.ts	2026-12-25 01:36:06.680344695 +0100
 +++ b/apps/web/src/lib/components/book-reader/book-reader-paginated/page-manager-paginated.ts	2026-12-25 01:37:09.861306890 +0100
@@ -346,7 +425,7 @@ diff -ruN a/apps/web/src/lib/components/book-reader/book-reader-paginated/sectio
        return paragraphs.reduce((acc, cur) => acc + getCharacterCount(cur), 0);
 diff -ruN a/apps/web/src/lib/components/book-reader/book-reader.svelte b/apps/web/src/lib/components/book-reader/book-reader.svelte
 --- a/apps/web/src/lib/components/book-reader/book-reader.svelte	2026-12-25 01:36:06.637726175 +0100
-+++ b/apps/web/src/lib/components/book-reader/book-reader.svelte	2026-12-25 02:10:26.085215164 +0100
++++ b/apps/web/src/lib/components/book-reader/book-reader.svelte	2026-12-25 03:48:15.526626157 +0100
 @@ -2,7 +2,7 @@
    import {
      animationFrameScheduler,
@@ -366,11 +445,18 @@ diff -ruN a/apps/web/src/lib/components/book-reader/book-reader.svelte b/apps/we
    } from 'rxjs';
    import BookReaderContinuous from '$lib/components/book-reader/book-reader-continuous/book-reader-continuous.svelte';
    import { pxReader } from '$lib/components/book-reader/css-classes';
-@@ -34,6 +35,14 @@
+@@ -30,10 +31,20 @@
+   import type { AutoScroller, BookmarkManager, PageManager } from './types';
+   import BookReaderPaginated from './book-reader-paginated/book-reader-paginated.svelte';
+   import { enableReaderWakeLock$, enableTapEdgeToFlip$ } from '$lib/data/store';
+-  import { onDestroy } from 'svelte';
++  import { onDestroy, onMount } from 'svelte';
  
    export let htmlContent: string;
  
 +  export let getSectionHtml: ((index: number) => string) | undefined = undefined;
++
++  export let getRawSectionHtml: ((index: number) => string) | undefined = undefined;
 +
 +  export let sectionIds: string[] | undefined = undefined;
 +
@@ -381,7 +467,50 @@ diff -ruN a/apps/web/src/lib/components/book-reader/book-reader.svelte b/apps/we
    export let width: number;
  
    export let height: number;
-@@ -153,11 +162,20 @@
+@@ -128,6 +139,10 @@
+ 
+   let wakeLock: WakeLockSentinel | undefined;
+ 
++  let wakeLockTimer: number | undefined;
++
++  let isParked = Boolean(typeof window !== 'undefined' && (window as any).__honmaniParked);
++
+   let visibilityState: DocumentVisibilityState;
+ 
+   const mutationObserver: MutationObserver = new MutationObserver(handleMutation);
+@@ -143,21 +158,50 @@
+       ? firstDimensionMargin * 2
+       : 0;
+ 
+-  $: if ($enableReaderWakeLock$ && visibilityState === 'visible') {
+-    setTimeout(requestWakeLock, 500);
++  $: if ($enableReaderWakeLock$ && visibilityState === 'visible' && !isParked) {
++    clearTimeout(wakeLockTimer);
++    wakeLockTimer = window.setTimeout(requestWakeLock, 500);
++  } else {
++    clearTimeout(wakeLockTimer);
+   }
+ 
++  function onHonmaniPark(ev: Event) {
++    const parked = Boolean((ev as CustomEvent<{ parked?: boolean }>).detail?.parked);
++    isParked = parked;
++    if (parked) {
++      clearTimeout(wakeLockTimer);
++      releaseWakeLock();
++    }
++  }
++
++  onMount(() => {
++    window.addEventListener('honmani:park', onHonmaniPark);
++  });
++
+   onDestroy(() => {
++    if (typeof window !== 'undefined') {
++      window.removeEventListener('honmani:park', onHonmaniPark);
++    }
++    clearTimeout(wakeLockTimer);
+     mutationObserver.disconnect();
+ 
      releaseWakeLock();
    });
  
@@ -403,11 +532,12 @@ diff -ruN a/apps/web/src/lib/components/book-reader/book-reader.svelte b/apps/we
      map(([el]) => getComputedStyle(el)),
      shareReplay({ refCount: true, bufferSize: 1 })
    );
-@@ -331,6 +349,10 @@
+@@ -331,6 +375,11 @@
    {:else}
      <BookReaderPaginated
        {htmlContent}
 +      {getSectionHtml}
++      {getRawSectionHtml}
 +      {sectionIds}
 +      {sectionAccCharCounts}
 +      {initialBookmark}
@@ -441,10 +571,43 @@ diff -ruN a/apps/web/src/lib/data/database/books-db/database.service.ts b/apps/w
  
        if (shouldDeleteLastItem) {
          this.lastItemChanged$.next();
+diff -ruN a/apps/web/src/lib/data/storage/handler/browser-handler.ts b/apps/web/src/lib/data/storage/handler/browser-handler.ts
+--- a/apps/web/src/lib/data/storage/handler/browser-handler.ts	2026-12-25 03:57:39.126354407 +0100
++++ b/apps/web/src/lib/data/storage/handler/browser-handler.ts	2026-12-25 03:57:50.297270809 +0100
+@@ -110,6 +110,29 @@
+     this.addBookCard(this.currentContext.title, { characters, lastBookModified, lastBookOpen });
+   }
+ 
++  /**
++   * Atomically updates lastBookOpen only if the record still exists with the expected
++   * lastBookModified, so a deferred write cannot resurrect a removed book or overwrite a newer one.
++   */
++  async updateLastReadIfUnchanged(bookId: number, expectedModified: number, openTime: number) {
++    const db = await database.db;
++    const tx = db.transaction('data', 'readwrite');
++    const current = await tx.store.get(bookId);
++    if (!current || current.lastBookModified !== expectedModified) {
++      await tx.done;
++      return false;
++    }
++    current.lastBookOpen = openTime;
++    await tx.store.put(current);
++    await tx.done;
++
++    const filename = BaseStorageHandler.getBookFileName(current);
++    const { characters, lastBookModified, lastBookOpen } =
++      BaseStorageHandler.getBookMetadata(filename);
++    this.addBookCard(current.title, { characters, lastBookModified, lastBookOpen });
++    return true;
++  }
++
+   async getFilenameForRecentCheck(fileIdentifier: string) {
+     if (this.saveBehavior === ReplicationSaveBehavior.Overwrite) {
+       BaseStorageHandler.reportProgress();
 diff -ruN a/apps/web/src/lib/functions/book-data-loader/book-cache.ts b/apps/web/src/lib/functions/book-data-loader/book-cache.ts
 --- a/apps/web/src/lib/functions/book-data-loader/book-cache.ts	1970-01-01 01:00:00.000000000 +0100
-+++ b/apps/web/src/lib/functions/book-data-loader/book-cache.ts	2026-12-25 02:10:20.217254956 +0100
-@@ -0,0 +1,612 @@
++++ b/apps/web/src/lib/functions/book-data-loader/book-cache.ts	2026-12-25 03:48:15.494626411 +0100
+@@ -0,0 +1,641 @@
 +/**
 + * @license BSD-3-Clause
 + * Copyright (c) 2026, ッツ Reader Authors
@@ -471,6 +634,7 @@ diff -ruN a/apps/web/src/lib/functions/book-data-loader/book-cache.ts b/apps/web
 +  styleSheet: string;
 +  htmlContent: string;
 +  getSectionHtml?: (index: number) => string;
++  getRawSectionHtml?: (index: number) => string;
 +  sectionIds?: string[];
 +  sectionAccCharCounts?: number[];
 +  objectUrls: string[];
@@ -942,6 +1106,7 @@ diff -ruN a/apps/web/src/lib/functions/book-data-loader/book-cache.ts b/apps/web
 +
 +  let htmlContent = '';
 +  let getSectionHtml: ((index: number) => string) | undefined;
++  let getRawSectionHtml: ((index: number) => string) | undefined;
 +  let sectionIds: string[] | undefined;
 +  let sectionAccCharCounts: number[] | undefined;
 +
@@ -953,6 +1118,8 @@ diff -ruN a/apps/web/src/lib/functions/book-data-loader/book-cache.ts b/apps/web
 +      // entire book into Blink DOM and format each chapter lazily only when displayed.
 +      sectionIds = rawParts.map((part) => part.id);
 +      sectionAccCharCounts = storedCounts;
++      getRawSectionHtml = (index: number) =>
++        index >= 0 && index < rawParts.length ? rawParts[index].innerHtml : '';
 +      const formattedCache = new Array<string | undefined>(rawParts.length);
 +      let afterTocIndex: number | undefined;
 +      getSectionHtml = (index: number) => {
@@ -975,13 +1142,6 @@ diff -ruN a/apps/web/src/lib/functions/book-data-loader/book-cache.ts b/apps/web
 +      const element = doc.createElement('div');
 +      element.innerHTML = elementHtml;
 +
-+      const hasImg = elementHtml.indexOf('<img') !== -1 || elementHtml.indexOf('<IMG') !== -1;
-+      const hasSvg = elementHtml.indexOf('<svg') !== -1 || elementHtml.indexOf('<SVG') !== -1;
-+      if (hasImg) addImageContainerClass(element);
-+      if (hasSvg) removeSvgDimensions(element);
-+      if (hasImg || hasSvg) addSpoilerTags(element, doc, blurMode);
-+      if (elementHtml.indexOf('placeholder-br') !== -1) removeOldBrTagSolution(element);
-+
 +      const children = Array.from(element.children);
 +      sectionIds = children.map((child) => child.id || '');
 +      if (storedCounts && storedCounts.length === children.length) {
@@ -997,17 +1157,48 @@ diff -ruN a/apps/web/src/lib/functions/book-data-loader/book-cache.ts b/apps/web
 +        });
 +        writeStoredSectionCounts(bookData.id, bookData.lastBookModified, sectionAccCharCounts);
 +      }
-+      // Serialize each section lazily on first visit instead of serializing every chapter upfront.
-+      const serialized = new Array<string | undefined>(children.length);
-+      getSectionHtml = (index: number) => {
-+        if (index < 0 || index >= children.length) return '';
-+        let html = serialized[index];
-+        if (html === undefined) {
-+          html = children[index].innerHTML;
-+          serialized[index] = html;
-+        }
-+        return html;
-+      };
++
++      if (rawParts && rawParts.length === children.length) {
++        // Compute TOC boundary from the parsed DOM once, then release the detached DOM tree and
++        // format/search sections lazily from rawParts just like the fast path.
++        const foundToc =
++          blurMode === BlurMode.AFTER_TOC
++            ? children.findIndex((child) => child.getElementsByTagName('a').length > 1) + 1
++            : 0;
++        const afterTocIndex = foundToc > 0 && foundToc < rawParts.length ? foundToc : 0;
++        getRawSectionHtml = (index: number) =>
++          index >= 0 && index < rawParts.length ? rawParts[index].innerHtml : '';
++        const formattedCache = new Array<string | undefined>(rawParts.length);
++        getSectionHtml = (index: number) => {
++          if (index < 0 || index >= rawParts.length) return '';
++          const cachedHtml = formattedCache[index];
++          if (cachedHtml !== undefined) return cachedHtml;
++          const applySpoilers = blurMode !== BlurMode.AFTER_TOC || index >= afterTocIndex;
++          const html = formatSingleSection(rawParts[index].innerHtml, applySpoilers, doc);
++          formattedCache[index] = html;
++          return html;
++        };
++      } else {
++        const hasImg = elementHtml.indexOf('<img') !== -1 || elementHtml.indexOf('<IMG') !== -1;
++        const hasSvg = elementHtml.indexOf('<svg') !== -1 || elementHtml.indexOf('<SVG') !== -1;
++        if (hasImg) addImageContainerClass(element);
++        if (hasSvg) removeSvgDimensions(element);
++        if (hasImg || hasSvg) addSpoilerTags(element, doc, blurMode);
++        if (elementHtml.indexOf('placeholder-br') !== -1) removeOldBrTagSolution(element);
++
++        // Serialize each section lazily on first visit instead of serializing every chapter upfront.
++        const serialized = new Array<string | undefined>(children.length);
++        getSectionHtml = (index: number) => {
++          if (index < 0 || index >= children.length) return '';
++          let html = serialized[index];
++          if (html === undefined) {
++            html = children[index].innerHTML;
++            serialized[index] = html;
++          }
++          return html;
++        };
++        getRawSectionHtml = getSectionHtml;
++      }
 +    }
 +  } else {
 +    const element = doc.createElement('div');
@@ -1035,6 +1226,7 @@ diff -ruN a/apps/web/src/lib/functions/book-data-loader/book-cache.ts b/apps/web
 +    styleSheet,
 +    htmlContent,
 +    getSectionHtml,
++    getRawSectionHtml,
 +    sectionIds,
 +    sectionAccCharCounts,
 +    objectUrls,
@@ -1059,8 +1251,8 @@ diff -ruN a/apps/web/src/lib/functions/book-data-loader/book-cache.ts b/apps/web
 +}
 diff -ruN a/apps/web/src/lib/functions/book-data-loader/load-book-data.ts b/apps/web/src/lib/functions/book-data-loader/load-book-data.ts
 --- a/apps/web/src/lib/functions/book-data-loader/load-book-data.ts	2026-12-25 01:36:06.622799352 +0100
-+++ b/apps/web/src/lib/functions/book-data-loader/load-book-data.ts	2026-12-25 02:09:41.042520665 +0100
-@@ -4,11 +4,20 @@
++++ b/apps/web/src/lib/functions/book-data-loader/load-book-data.ts	2026-12-25 03:48:15.509626292 +0100
+@@ -4,11 +4,21 @@
   * All rights reserved.
   */
  
@@ -1078,13 +1270,14 @@ diff -ruN a/apps/web/src/lib/functions/book-data-loader/load-book-data.ts b/apps
 +  htmlContent: string;
 +  styleSheet: string;
 +  getSectionHtml?: (index: number) => string;
++  getRawSectionHtml?: (index: number) => string;
 +  sectionIds?: string[];
 +  sectionAccCharCounts?: number[];
 +};
  
  export default function loadBookData(
    bookData: BooksDbBookData,
-@@ -17,10 +26,28 @@
+@@ -17,10 +27,29 @@
    isPaginated: boolean,
    blurMode: BlurMode
  ) {
@@ -1108,6 +1301,7 @@ diff -ruN a/apps/web/src/lib/functions/book-data-loader/load-book-data.ts b/apps
 +      htmlContent: prepared.htmlContent,
 +      styleSheet: prepared.styleSheet,
 +      getSectionHtml: prepared.getSectionHtml,
++      getRawSectionHtml: prepared.getRawSectionHtml,
 +      sectionIds: prepared.sectionIds,
 +      sectionAccCharCounts: prepared.sectionAccCharCounts
 +    });
@@ -1140,8 +1334,19 @@ diff -ruN a/apps/web/src/lib/functions/get-character-count.ts b/apps/web/src/lib
  }
 diff -ruN a/apps/web/src/routes/b/+page.svelte b/apps/web/src/routes/b/+page.svelte
 --- a/apps/web/src/routes/b/+page.svelte	2026-12-25 01:36:06.707798690 +0100
-+++ b/apps/web/src/routes/b/+page.svelte	2026-12-25 02:26:18.514733223 +0100
-@@ -146,6 +146,7 @@
++++ b/apps/web/src/routes/b/+page.svelte	2026-12-25 03:57:50.334270533 +0100
+@@ -13,8 +13,10 @@
+     shareReplay,
+     skip,
+     startWith,
++    Subject,
+     switchMap,
+     take,
++    takeUntil,
+     takeWhile,
+     tap,
+     timer
+@@ -146,6 +148,7 @@
    import { availableThemes } from '$lib/data/theme-option';
    import { ViewMode } from '$lib/data/view-mode';
    import loadBookData from '$lib/functions/book-data-loader/load-book-data';
@@ -1149,16 +1354,25 @@ diff -ruN a/apps/web/src/routes/b/+page.svelte b/apps/web/src/routes/b/+page.sve
    import { formatPageTitle } from '$lib/functions/format-page-title';
    import { iffBrowser } from '$lib/functions/rxjs/iff-browser';
    import {
-@@ -192,6 +193,8 @@
+@@ -192,6 +195,17 @@
    let bookmarkManager: BookmarkManager | undefined;
    let pageManager: PageManager | undefined;
    let bookmarkData: Promise<BooksDbBookmarkData | undefined> = Promise.resolve(undefined);
 +  let resolvedBookmark: BooksDbBookmarkData | undefined;
 +  let deferredMetaTimer: number | undefined;
++  let deferredMetaBookId: number | undefined;
++  let pendingOpenMeta: {
++    id: number;
++    title: string;
++    lastBookModified: number;
++    statsEnabled: boolean;
++    startDayHours: number;
++  } | null = null;
++  const parkStop$ = new Subject<void>();
    let customReadingPointTop = -2;
    let customReadingPointLeft = -2;
    let customReadingPoint = $verticalMode$
-@@ -243,6 +246,8 @@
+@@ -243,6 +257,8 @@
  
    const rawBookData$ = bookId$.pipe(
      switchMap(async (id) => {
@@ -1167,7 +1381,7 @@ diff -ruN a/apps/web/src/routes/b/+page.svelte b/apps/web/src/routes/b/+page.sve
        let bookData: BooksDbBookData | undefined;
  
        try {
-@@ -258,7 +263,16 @@
+@@ -258,7 +274,16 @@
          );
  
          localStorageHandler.startContext({ id, title: '' });
@@ -1185,18 +1399,29 @@ diff -ruN a/apps/web/src/routes/b/+page.svelte b/apps/web/src/routes/b/+page.sve
  
          if (!bookData) {
            return bookData;
-@@ -280,20 +294,36 @@
+@@ -278,22 +303,49 @@
+           externalStorageHandler = await getStorageHandlerByName($syncTarget$);
+         }
  
-         bookData.lastBookOpen = new Date().getTime();
- 
+-        bookData.lastBookOpen = new Date().getTime();
+-
 -        await localStorageHandler.updateLastRead(bookData);
 -        await syncDownData(externalStorageHandler, currentContext);
--
--        if (!$statisticsEnabled$) {
--          const wasNew = (
--            await database.setFirstBookRead(currentContext.title, $startDayHoursForTracker$)
--          )[1];
-+        if (externalStorageHandler) {
++        const isPreopen = (window as any).__honmaniPreopenId === id;
++        pendingOpenMeta = null;
++        clearTimeout(deferredMetaTimer);
++        deferredMetaBookId = undefined;
++
++        if (isPreopen) {
++          pendingOpenMeta = {
++            id: bookData.id,
++            title: currentContext.title,
++            lastBookModified: bookData.lastBookModified,
++            statsEnabled: $statisticsEnabled$,
++            startDayHours: $startDayHoursForTracker$
++          };
++        } else if (externalStorageHandler) {
++          bookData.lastBookOpen = new Date().getTime();
 +          await localStorageHandler.updateLastRead(bookData);
 +          await syncDownData(externalStorageHandler, currentContext);
 +
@@ -1205,6 +1430,11 @@ diff -ruN a/apps/web/src/routes/b/+page.svelte b/apps/web/src/routes/b/+page.sve
 +              await database.setFirstBookRead(currentContext.title, $startDayHoursForTracker$)
 +            )[1];
  
+-        if (!$statisticsEnabled$) {
+-          const wasNew = (
+-            await database.setFirstBookRead(currentContext.title, $startDayHoursForTracker$)
+-          )[1];
+-
 -          if (wasNew) {
 -            scheduleReplication(StorageDataType.STATISTICS);
 +            if (wasNew) {
@@ -1216,24 +1446,23 @@ diff -ruN a/apps/web/src/routes/b/+page.svelte b/apps/web/src/routes/b/+page.sve
 -        bookData = await saveExternalLastRead(externalStorageHandler, bookData);
 +          bookData = await saveExternalLastRead(externalStorageHandler, bookData);
 +        } else {
-+          // Defer IndexedDB metadata writes until after the book has rendered on screen:
-+          // updateLastRead rewrites the entire multi-MB book record to IDB.
-+          const bookSnapshot = bookData;
-+          const statsEnabled = $statisticsEnabled$;
-+          const startDayHours = $startDayHoursForTracker$;
-+          const handlerSnapshot = localStorageHandler;
-+          clearTimeout(deferredMetaTimer);
-+          deferredMetaTimer = window.setTimeout(() => {
-+            handlerSnapshot.updateLastRead(bookSnapshot).catch(() => {});
-+            if (!statsEnabled) {
-+              database.setFirstBookRead(currentContext.title, startDayHours).catch(() => {});
-+            }
-+          }, 800);
++          const openTime = new Date().getTime();
++          bookData.lastBookOpen = openTime;
++          scheduleDeferredOpenMeta(
++            {
++              id: bookData.id,
++              title: currentContext.title,
++              lastBookModified: bookData.lastBookModified,
++              statsEnabled: $statisticsEnabled$,
++              startDayHours: $startDayHoursForTracker$
++            },
++            openTime
++          );
 +        }
  
          if (bookData.language) {
            document.documentElement.lang = bookData.language;
-@@ -349,7 +379,7 @@
+@@ -349,7 +401,7 @@
    const initBookmarkData$ = rawBookData$.pipe(
      tap((rawBookData) => {
        if (!rawBookData) return;
@@ -1242,15 +1471,152 @@ diff -ruN a/apps/web/src/routes/b/+page.svelte b/apps/web/src/routes/b/+page.sve
      }),
      reduceToEmptyString()
    );
-@@ -576,6 +606,7 @@
+@@ -481,7 +533,9 @@
+   const autoStartTracker$ = iffBrowser(() =>
+     $statisticsEnabled$ && $trackerAutostartTime$ > 0 ? fromEvent(document, PAGE_CHANGE) : NEVER
+   ).pipe(
++    filter(() => !(window as any).__honmaniParked),
+     debounceTime($trackerAutostartTime$ * 1000),
++    filter(() => !(window as any).__honmaniParked),
+     take(1),
+     tap(() => {
+       wasTrackerPaused = false;
+@@ -552,7 +606,95 @@
+     document.dispatchEvent(new CustomEvent(SKIPKEYLISTENER, { detail: $skipKeyDownListener$ }));
+   }
+ 
+-  onMount(() => document.addEventListener('ttu-action', handleAction, false));
++  function scheduleDeferredOpenMeta(
++    meta: {
++      id: number;
++      title: string;
++      lastBookModified: number;
++      statsEnabled: boolean;
++      startDayHours: number;
++    },
++    openTime: number
++  ) {
++    // Defer IndexedDB metadata writes until after the book has rendered on screen:
++    // updateLastRead rewrites the entire multi-MB book record to IDB.
++    const handlerSnapshot = localStorageHandler;
++    clearTimeout(deferredMetaTimer);
++    deferredMetaBookId = meta.id;
++    deferredMetaTimer = window.setTimeout(async () => {
++      deferredMetaTimer = undefined;
++      deferredMetaBookId = undefined;
++      try {
++        const updated = await handlerSnapshot.updateLastReadIfUnchanged(
++          meta.id,
++          meta.lastBookModified,
++          openTime
++        );
++        if (updated && !meta.statsEnabled) {
++          await database.setFirstBookRead(meta.title, meta.startDayHours);
++        }
++      } catch {
++        // Ignore IDB errors on deferred metadata update.
++      }
++    }, 800);
++  }
++
++  function onHonmaniParkFlush() {
++    const id = getBookIdSync();
++    if ($manualBookmark$ || !bookmarkManager || !id) return;
++    const currentCount = isPaginated
++      ? bookmarkManager.formatBookmarkDataByRange(id, customReadingPointRange).exploredCharCount
++      : bookmarkManager.formatBookmarkData(id, customReadingPointScrollOffset).exploredCharCount;
++    if (currentCount !== storedExploredCharacter) {
++      (window as any).__honmaniPendingBookmarkSave = bookmarkPage().catch(() => {});
++    }
++  }
++
++  function onHonmaniPark(ev: Event) {
++    const detail = (ev as CustomEvent<{ parked?: boolean; flush?: boolean }>).detail || {};
++    if (detail.parked) {
++      parkStop$.next();
++      autoScroller?.off();
++      wasTrackerPaused = true;
++      isTrackerPaused$.next(true);
++      isTrackerMenuOpen$.next(false);
++      if (detail.flush && $statisticsEnabled$ && trackerElm) {
++        trackerElm.flushUpdates(true).catch(() => {});
++      }
++      tocIsOpen$.next(false);
++      showHeader = false;
++      showReaderImageGallery = false;
++      dialogManager.dialogs$.next([]);
++      showCustomReadingPoint = false;
++      isSelectingCustomReadingPoint = false;
++      document.body.classList.remove('cursor-crosshair');
++      bookCompleted = false;
++      skipKeyDownListener$.next(false);
++    } else if (pendingOpenMeta && pendingOpenMeta.id === getBookIdSync()) {
++      const meta = pendingOpenMeta;
++      pendingOpenMeta = null;
++      scheduleDeferredOpenMeta(meta, new Date().getTime());
++    }
++  }
++
++  function onHonmaniBookInvalidated(ev: Event) {
++    const invalidId = (ev as CustomEvent<{ ttuId?: number }>).detail?.ttuId;
++    if (invalidId === undefined || invalidId === deferredMetaBookId) {
++      clearTimeout(deferredMetaTimer);
++      deferredMetaTimer = undefined;
++      deferredMetaBookId = undefined;
++    }
++    if (invalidId === undefined || invalidId === pendingOpenMeta?.id) {
++      pendingOpenMeta = null;
++    }
++  }
++
++  onMount(() => {
++    document.addEventListener('ttu-action', handleAction, false);
++    window.addEventListener('honmani:park-flush', onHonmaniParkFlush);
++    window.addEventListener('honmani:park', onHonmaniPark);
++    window.addEventListener('honmani-book-invalidated', onHonmaniBookInvalidated);
++  });
+ 
+   function handleAction({ detail }: any) {
+     if (!detail.type) {
+@@ -576,8 +718,17 @@
    /** Experimental Code - May be removed any time without warning */
  
    onDestroy(() => {
 +    clearTimeout(deferredMetaTimer);
++    deferredMetaTimer = undefined;
++    deferredMetaBookId = undefined;
++    pendingOpenMeta = null;
++    parkStop$.next();
++    parkStop$.complete();
      if (browser) {
        document.removeEventListener('ttu-action', handleAction, false);
++      window.removeEventListener('honmani:park-flush', onHonmaniParkFlush);
++      window.removeEventListener('honmani:park', onHonmaniPark);
++      window.removeEventListener('honmani-book-invalidated', onHonmaniBookInvalidated);
        document.documentElement.lang = 'ja';
-@@ -1689,9 +1720,16 @@
+     }
+ 
+@@ -816,7 +967,7 @@
+         bookCompleted = true;
+ 
+         merge(fromEvent(document, 'pointerup'), timer(10000))
+-          .pipe(take(1))
++          .pipe(takeUntil(parkStop$), take(1))
+           .subscribe(() => {
+             bookCompleted = false;
+           });
+@@ -1548,8 +1699,9 @@
+     }
+ 
+     merge(fromEvent(document, PAGE_CHANGE), timerAmount ? timer(timerAmount) : NEVER)
+-      .pipe(debounceTime(200), take(1))
++      .pipe(debounceTime(200), takeUntil(parkStop$), take(1))
+       .subscribe(() => {
++        if ((window as any).__honmaniParked) return;
+         wasTrackerPaused = false;
+         $isTrackerPaused$ = false;
+       });
+@@ -1689,9 +1841,17 @@
        }}
      />
    {/if}
@@ -1264,13 +1630,14 @@ diff -ruN a/apps/web/src/routes/b/+page.svelte b/apps/web/src/routes/b/+page.sve
 +        <BookReader
 +        htmlContent={$bookData$.htmlContent}
 +        getSectionHtml={$bookData$.getSectionHtml}
++        getRawSectionHtml={$bookData$.getRawSectionHtml}
 +        sectionIds={$bookData$.sectionIds}
 +        sectionAccCharCounts={$bookData$.sectionAccCharCounts}
 +        initialBookmark={resolvedBookmark}
      width={$containerViewportWidth$ ?? 0}
      height={$containerViewportHeight$ ?? 0}
      {fontFeatureSettings}
-@@ -1739,7 +1777,10 @@
+@@ -1739,7 +1899,10 @@
      bind:showCustomReadingPoint
      on:bookmark={bookmarkPage}
      on:trackerPause={() => pauseTracker(true)}

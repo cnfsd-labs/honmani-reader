@@ -40,14 +40,48 @@
     if (window.honmani) window.honmani.postMessage(JSON.stringify(message));
   }
 
+  let pendingBookmarkWrites = 0;
+  let bookmarkWriteWaiters = [];
+
+  function finishBookmarkWrite() {
+    pendingBookmarkWrites = Math.max(0, pendingBookmarkWrites - 1);
+    if (pendingBookmarkWrites === 0 && bookmarkWriteWaiters.length > 0) {
+      const waiters = bookmarkWriteWaiters;
+      bookmarkWriteWaiters = [];
+      for (const resolve of waiters) resolve();
+    }
+  }
+
+  window.honmaniAwaitBookmarkWrites = () =>
+    pendingBookmarkWrites === 0
+      ? Promise.resolve()
+      : new Promise((resolve) => bookmarkWriteWaiters.push(resolve));
+
   for (const method of ['put', 'add']) {
     const original = IDBObjectStore.prototype[method];
     IDBObjectStore.prototype[method] = function (value, ...rest) {
       const ignored = (window.__honmaniIgnoreBookmarkSaves || 0) > 0;
+      const fromActive = !window.__honmaniParked || Boolean(window.__honmaniFlushingPark);
       const request = original.call(this, value, ...rest);
       if (this.name === 'bookmark' && !ignored) {
+        pendingBookmarkWrites++;
+        let done = false;
+        const release = () => {
+          if (done) return;
+          done = true;
+          finishBookmarkWrite();
+        };
+        const tx = this.transaction;
+        if (tx) {
+          tx.addEventListener('complete', release, { once: true });
+          tx.addEventListener('abort', release, { once: true });
+          tx.addEventListener('error', release, { once: true });
+        } else {
+          request.addEventListener('success', release, { once: true });
+          request.addEventListener('error', release, { once: true });
+        }
         request.addEventListener('success', () => {
-          if ((window.__honmaniIgnoreBookmarkSaves || 0) > 0) return;
+          if ((window.__honmaniIgnoreBookmarkSaves || 0) > 0 || !fromActive) return;
           onBookmarkSaved(value);
         });
       }

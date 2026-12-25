@@ -73,6 +73,9 @@ class TtuLibrary(
     @Volatile
     private var prewarmId: Long? = null
 
+    @Volatile
+    private var lastWrittenFonts: Map<String, String>? = null
+
     /** The page needs a reload for a new theme once the running command has its answer. */
     @Volatile
     private var themeReload = false
@@ -128,7 +131,12 @@ class TtuLibrary(
             put("titleSuffix", titleSuffix)
         }
         return when (reply) {
-            is LibraryMessage.Ready -> TtuBook(reply.id, reply.title)
+            is LibraryMessage.Ready -> {
+                if (reply.imported || known == null || reply.id != known.id || reply.title != known.title) {
+                    page.value?.onBookInvalidated(reply.id, unload = false)
+                }
+                TtuBook(reply.id, reply.title)
+            }
             is LibraryMessage.Failed -> throw TtuLibraryException(reply.message)
             else -> throw TtuLibraryException("Unexpected reply")
         }
@@ -243,6 +251,7 @@ class TtuLibrary(
 
     /** Stores reader settings for ttu; they apply after [reload]. Does nothing without a page. */
     fun writeSettings(values: Map<String, String>) {
+        if (values.isNotEmpty()) page.value?.onBookInvalidated(null, unload = false)
         val json = Json.encodeToString(buildJsonObject { put("settings", buildJsonObject { values.forEach { (key, value) -> put(key, value) } }) })
         page.value?.evaluate("window.honmaniReaderSettings && honmaniReaderSettings.write($json);")
     }
@@ -252,6 +261,11 @@ class TtuLibrary(
      * after [reload]. Does nothing without a page.
      */
     fun writeFonts(fonts: Map<String, String>) {
+        val previous = lastWrittenFonts
+        lastWrittenFonts = fonts
+        if (previous != null && previous != fonts) {
+            page.value?.onBookInvalidated(null, unload = false)
+        }
         val list = buildJsonArray {
             fonts.forEach { (family, fileName) ->
                 add(buildJsonObject {

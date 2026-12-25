@@ -340,4 +340,26 @@ class TtuLibraryTest {
         library.onMessage(LibraryMessage.Removed(page.lastRequestId()))
         remove.await()
     }
+
+    @Test
+    fun settingsFontsAndReimport_invalidateParkedBook() = runTest {
+        library.attach(page)
+
+        // Direct writeSettings (e.g. progress toggle or backup restore) invalidates parked books.
+        library.writeSettings(mapOf("showPercentage" to "true"))
+        assertEquals(listOf(null to false), page.invalidations)
+
+        // First writeFonts records baseline without invalidating; a real change invalidates.
+        library.writeFonts(mapOf("Klee One" to "KleeOne.ttf"))
+        assertEquals(listOf(null to false), page.invalidations)
+        library.writeFonts(mapOf("Klee One" to "KleeOne.ttf", "Shippori" to "Shippori.ttf"))
+        assertEquals(listOf(null to false, null to false), page.invalidations)
+
+        // Re-importing a converted book under the same id invalidates that parked book.
+        val reimport = async { library.ensure(TtuBook(7, "猫"), "/honmani-books/a.epub", "猫.epub") }
+        runCurrent()
+        library.onMessage(LibraryMessage.Ready(page.lastRequestId(), 7, "猫", imported = true))
+        reimport.await()
+        assertEquals(listOf(null to false, null to false, 7L to false), page.invalidations)
+    }
 }

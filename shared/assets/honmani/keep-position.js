@@ -94,8 +94,9 @@
   /** Called when the user may have moved on: turned a page, scrolled, tapped. */
   function rememberLater() {
     clearTimeout(rememberTimer);
+    if (window.__honmaniParked) return;
     rememberTimer = setTimeout(() => {
-      if (resizing || restoring) return;
+      if (resizing || restoring || window.__honmaniParked) return;
       // Keep the anchor while it is on screen, so that a tap or a restore never moves it back.
       if (anchor && charOnScreen(anchor)) return;
       anchor = firstCharOnScreen();
@@ -206,7 +207,7 @@
   }
 
   function onResize() {
-    if (!document.querySelector(BOOK_ROOT_SELECTOR)) return;
+    if (window.__honmaniParked || !document.querySelector(BOOK_ROOT_SELECTOR)) return;
     // Capture the visible page only when we have no valid anchor yet (e.g. opened a book without turning a page).
     // Never overwrite a connected anchor here: by the time resize fires the browser has already reflowed.
     if (!resizing && !restoring && (!anchor || !anchor.node.isConnected)) {
@@ -277,4 +278,20 @@
   }
   window.addEventListener('resize', onResize);
   if (window.visualViewport) window.visualViewport.addEventListener('resize', onResize);
+  window.addEventListener('honmani:park', (event) => {
+    const parked = Boolean(event.detail && event.detail.parked);
+    if (parked) {
+      clearTimeout(rememberTimer);
+      clearTimeout(settleTimer);
+      clearTimeout(quickTimer);
+      restoreToken++;
+      restoring = false;
+      resizing = false;
+      lookedUp = null;
+      beforeLookup = null;
+    } else {
+      const current = firstCharOnScreen();
+      if (current) anchor = current;
+    }
+  });
 })();

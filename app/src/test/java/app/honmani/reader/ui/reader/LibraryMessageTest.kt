@@ -12,6 +12,10 @@ class LibraryMessageTest {
             LibraryMessage.parse("""{"type":"library.ready","requestId":3,"id":7,"title":"吾輩は猫である"}"""),
         )
         assertEquals(
+            LibraryMessage.Ready(requestId = 3, id = 7, title = "吾輩は猫である", imported = true),
+            LibraryMessage.parse("""{"type":"library.ready","requestId":3,"id":7,"title":"吾輩は猫である","imported":true}"""),
+        )
+        assertEquals(
             LibraryMessage.Failed(requestId = 4, message = "Error importing x"),
             LibraryMessage.parse("""{"type":"library.failed","requestId":4,"message":"Error importing x"}"""),
         )

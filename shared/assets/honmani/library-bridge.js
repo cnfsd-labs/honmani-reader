@@ -251,7 +251,7 @@
           typeof titleSuffix === 'string' ? titleSuffix : '',
         );
         window.dispatchEvent(new CustomEvent('honmani-book-invalidated', { detail: { ttuId: id } }));
-        post({ type: 'library.ready', requestId, id, title });
+        post({ type: 'library.ready', requestId, id, title, imported: true });
       } catch (error) {
         post({ type: 'library.failed', requestId, message: String((error && error.message) || error) });
       }
@@ -373,6 +373,20 @@
 
   function progress() {
     enqueue(async () => {
+      if (window.__honmaniPendingBookmarkSave) {
+        try {
+          await window.__honmaniPendingBookmarkSave;
+        } catch (error) {
+          // Ignore flush errors; still read whatever bookmarks exist.
+        }
+      }
+      if (typeof window.honmaniAwaitBookmarkWrites === 'function') {
+        try {
+          await window.honmaniAwaitBookmarkWrites();
+        } catch (error) {
+          // Ignore write-drain errors.
+        }
+      }
       let books = [];
       let known = [];
       try {
@@ -415,6 +429,56 @@
     navigate({ path: `/b?id=${Number(ttuId)}`, replace: location.pathname === '/b' });
   }
 
+  function preopen({ ttuId }) {
+    const id = Number(ttuId);
+    if (!Number.isFinite(id) || id <= 0) return;
+    window.__honmaniParked = true;
+    window.__honmaniPreopenId = id;
+    open({ ttuId: id });
+  }
+
+  function park({ parked, flush = false } = {}) {
+    const isParked = Boolean(parked);
+    if (isParked) {
+      // Flush user-triggered end-of-book and pending bookmark saves before marking the page
+      // parked so they count as part of the book just left (never as pre-open activity).
+      if (flush) {
+        window.__honmaniPendingBookmarkSave = null;
+        window.__honmaniFlushingPark = (window.__honmaniFlushingPark || 0) + 1;
+        let pendingSave = null;
+        try {
+          window.dispatchEvent(new CustomEvent('honmani:park-flush'));
+          pendingSave = window.__honmaniPendingBookmarkSave;
+        } finally {
+          if (pendingSave && typeof pendingSave.finally === 'function') {
+            pendingSave.finally(() => {
+              window.__honmaniFlushingPark = Math.max(0, (window.__honmaniFlushingPark || 1) - 1);
+            });
+          } else {
+            window.__honmaniFlushingPark = Math.max(0, (window.__honmaniFlushingPark || 1) - 1);
+          }
+        }
+      }
+      window.__honmaniParked = true;
+      const selection = window.getSelection && window.getSelection();
+      if (selection) selection.removeAllRanges();
+      if (window.honmaniReadAloud && typeof window.honmaniReadAloud.stop === 'function') {
+        window.honmaniReadAloud.stop();
+      }
+      if (window.honmaniAudiobook && typeof window.honmaniAudiobook.clear === 'function') {
+        window.honmaniAudiobook.clear();
+      }
+      if (window.honmaniFollow && typeof window.honmaniFollow.clear === 'function') {
+        window.honmaniFollow.clear();
+      }
+      window.dispatchEvent(new CustomEvent('honmani:park', { detail: { parked: true, flush: Boolean(flush) } }));
+    } else {
+      window.__honmaniParked = false;
+      window.__honmaniPreopenId = null;
+      window.dispatchEvent(new CustomEvent('honmani:park', { detail: { parked: false, flush: false } }));
+    }
+  }
+
   function navigate({ path, replace = false }) {
     // Only paths on the reader's own origin.
     if (typeof path !== 'string' || !path.startsWith('/') || path.startsWith('//')) return;
@@ -444,5 +508,5 @@
 
   watchDataWrites();
   watchImportErrors();
-  window.honmaniLibrary = Object.freeze({ ensure, remove, resetProgress, bookmark, setBookmark, progress, prewarm, open, navigate });
+  window.honmaniLibrary = Object.freeze({ ensure, remove, resetProgress, bookmark, setBookmark, progress, prewarm, preopen, park, open, navigate });
 })();

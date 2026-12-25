@@ -80,9 +80,13 @@
   }
 
   function post(message) {
-    // Android's ReaderWebView waits for WebView.postVisualStateCallback before uncovering,
-    // so the message goes out immediately once layout and on-screen checks pass.
-    if (window.honmani) window.honmani.postMessage(JSON.stringify(message));
+    // Android's ReaderWebView sets __honmaniVisualStateCallback and waits for
+    // WebView.postVisualStateCallback before uncovering; other hosts (desktop) wait one frame.
+    const send = () => {
+      if (window.honmani) window.honmani.postMessage(JSON.stringify(message));
+    };
+    if (window.__honmaniVisualStateCallback) send();
+    else requestAnimationFrame(send);
   }
 
   function checkSettings() {

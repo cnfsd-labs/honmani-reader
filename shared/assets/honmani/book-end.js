@@ -147,6 +147,7 @@
   window.honmaniBookEnd = { moreAfter };
 
   function check() {
+    if (window.__honmaniParked) return;
     const id = bookId();
     if (id === null || id === reported) return;
     const root = document.querySelector(BOOK_ROOT_SELECTOR);
@@ -157,6 +158,7 @@
 
   function checkLater() {
     clearTimeout(timer);
+    if (window.__honmaniParked) return;
     timer = setTimeout(check, CHECK_MS);
   }
 
@@ -177,5 +179,19 @@
     window.addEventListener(type, checkLater, { capture: true, passive: true });
   }
   window.addEventListener('resize', checkLater);
-  window.addEventListener('load', () => setTimeout(check, 1500));
+  window.addEventListener('load', () => {
+    if (!window.__honmaniParked) setTimeout(check, 1500);
+  });
+  window.addEventListener('honmani:park-flush', () => {
+    clearTimeout(timer);
+    if (!window.__honmaniParked) check();
+  });
+  window.addEventListener('honmani:park', (event) => {
+    const parked = Boolean(event.detail && event.detail.parked);
+    if (parked) {
+      clearTimeout(timer);
+    } else {
+      checkLater();
+    }
+  });
 })();

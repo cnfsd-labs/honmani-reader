@@ -207,6 +207,12 @@
     }
   }
 
+  window.addEventListener('honmani:park', (event) => {
+    if (!(event.detail && event.detail.parked)) return;
+    clearTimeout(markTimer);
+    if (hasHighlightApi()) CSS.highlights.delete(HIGHLIGHT_NAME);
+  });
+
   markPending();
   window.honmaniSearch = Object.freeze({ reload, markOnScreen });
 })();

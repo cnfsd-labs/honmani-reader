@@ -11,7 +11,12 @@ sealed interface LibraryMessage {
         val requestId: Long
     }
 
-    data class Ready(override val requestId: Long, val id: Long, val title: String) : Reply
+    data class Ready(
+        override val requestId: Long,
+        val id: Long,
+        val title: String,
+        val imported: Boolean = false,
+    ) : Reply
 
     data class Failed(override val requestId: Long, val message: String) : Reply
 
@@ -61,7 +66,7 @@ sealed interface LibraryMessage {
                     val id = envelope.id ?: return null
                     val title = envelope.title ?: return null
                     if (id <= 0 || title.isEmpty() || title.length > MAX_TITLE_LENGTH) return null
-                    Ready(envelope.requestId ?: return null, id, title)
+                    Ready(envelope.requestId ?: return null, id, title, envelope.imported)
                 }
                 "library.failed" -> Failed(
                     envelope.requestId ?: return null,
@@ -113,6 +118,7 @@ private data class LibraryEnvelope(
     val settings: Map<String, String?> = emptyMap(),
     val characters: Long? = null,
     val modified: Long? = null,
+    val imported: Boolean = false,
 )
 
 @Serializable
