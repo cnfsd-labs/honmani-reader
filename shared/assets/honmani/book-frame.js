@@ -70,15 +70,15 @@
       bar.id = BAR_ID;
       barElement = bar;
       bar.setAttribute('aria-hidden', 'true');
-      bar.style.cssText = `position: fixed; bottom: 0; height: ${BAR_HEIGHT_PX}px; z-index: 2147483647;
+      // Animate scaleX on the compositor thread instead of width (which forces layout every frame).
+      bar.style.cssText = `position: fixed; bottom: 0; left: 0; right: 0; width: 100%; height: ${BAR_HEIGHT_PX}px; z-index: 2147483647;
         pointer-events: none; background-color: var(--honmani-accent, #888888);
-        border-radius: ${BAR_HEIGHT_PX}px; transition: width 150ms ease-out;`;
+        border-radius: ${BAR_HEIGHT_PX}px; transition: transform 150ms ease-out; will-change: transform;`;
     }
     if (bar.parentNode !== document.body) document.body.appendChild(bar);
     const vertical = getComputedStyle(document.documentElement).writingMode.startsWith('vertical-rl');
-    bar.style.left = vertical ? '' : '0';
-    bar.style.right = vertical ? '0' : '';
-    bar.style.width = `${(progress * 100).toFixed(3)}%`;
+    bar.style.transformOrigin = vertical ? 'right center' : 'left center';
+    bar.style.transform = `scaleX(${progress.toFixed(5)})`;
   }
 
   function onBookmark(value) {

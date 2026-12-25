@@ -65,6 +65,8 @@
   /** Paragraphs this far from the page (in pages) are asked about before they show. */
   const AHEAD = '100%';
   const FADE_MS = 250;
+  /** Minimum interval between fade style rewrites (~30 fps) to avoid full-book restyles at 90 Hz. */
+  const FADE_STEP_MS = 32;
   const MAX_BATCH_TEXT = 6_000;
   /** Longer paragraphs go in pieces (piecesOf), which end after one of PIECE_ENDS where they can. */
   const MAX_BLOCK_TEXT = 4_000;
@@ -263,6 +265,7 @@
       return;
     }
     fadeStart = performance.now();
+    let lastWrite = fadeStart;
     writeStyle(0);
     const step = (now) => {
       const fade = (now - fadeStart) / FADE_MS;
@@ -270,7 +273,10 @@
         settle();
         return;
       }
-      writeStyle(fade, false);
+      if (now - lastWrite >= FADE_STEP_MS) {
+        lastWrite = now;
+        writeStyle(fade, false);
+      }
       fadeFrame = requestAnimationFrame(step);
     };
     fadeFrame = requestAnimationFrame(step);

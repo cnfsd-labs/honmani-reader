@@ -80,6 +80,9 @@ android {
         compose = true
     }
 
+    // Group startup-prof.txt classes into classes.dex so cold start touches fewer dex pages.
+    experimentalProperties["android.experimental.r8.dex-startup-optimization"] = true
+
     androidResources {
         // The default pattern also drops directories starting with "_", which removes ttu's
         // _app/ (all of its JavaScript and CSS). Same list without that entry.

@@ -36,6 +36,7 @@ class MainActivity : ComponentActivity() {
 
     private var lastNightMode = Configuration.UI_MODE_NIGHT_UNDEFINED
     private lateinit var platformActions: AndroidPlatformActions
+    private var firstStartPending = true
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -105,10 +106,19 @@ class MainActivity : ComponentActivity() {
         // A day that changed while the app was in the background gives "every day" a new colour.
         val container = (application as HonmaniApplication).container
         container.appearanceSettings.refreshRandomAccent(container.dayClock.today().toEpochDay(), newLaunch = false)
-        // Whatever the reader's other phones wrote into the sync folder (if turned on) comes in.
-        (application as HonmaniApplication).container.syncWithFolder()
-        // An audiobook job Android would not start in the background goes on now, not after its backoff.
-        container.resumeAudiobooks()
+        // Whatever the reader's other phones wrote into the sync folder (if turned on) comes in,
+        // and any audiobook job Android held back resumes. On the activity's first start, defer
+        // past frame 1 so WorkManager init and folder sync never contend with the first draw.
+        val startBackgroundWork = {
+            container.syncWithFolder()
+            container.resumeAudiobooks()
+        }
+        if (firstStartPending) {
+            firstStartPending = false
+            runAfterFirstDraw(window.decorView, startBackgroundWork)
+        } else {
+            startBackgroundWork()
+        }
     }
 
     override fun onStop() {
