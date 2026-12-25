@@ -1229,6 +1229,7 @@ test('direct book-to-book navigation and importing while on a book page both wor
   expect(await page.evaluate((id) => window.__shownText[id], b.id)).toContain('第1段落');
 
   // Importing a new book while parked on /b navigates to /manage and succeeds.
+  await page.evaluate(() => window.honmaniLibrary.park({ parked: true }));
   const c = await ensure(page, 'edition-a.epub');
   expect(c.id).toBeGreaterThan(0);
   await page.evaluate((id) => window.honmaniLibrary.open({ ttuId: id }), c.id);
