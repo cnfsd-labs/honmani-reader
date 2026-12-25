@@ -5,6 +5,8 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
 import android.view.KeyEvent
+import android.view.View
+import android.view.ViewTreeObserver
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -22,6 +24,7 @@ import app.honmani.reader.ui.reader.LocalExampleSentences
 import app.honmani.reader.ui.search.SearchRequests
 import app.honmani.reader.ui.theme.HonmaniTheme
 import app.honmani.reader.widget.HonmaniWidget
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -43,13 +46,16 @@ class MainActivity : ComponentActivity() {
         val appearance = container.appearanceSettings
         // A new start of the app (not a rotation) may pick a new random accent, before the first frame.
         if (savedInstanceState == null) appearance.refreshRandomAccent(container.dayClock.today().toEpochDay(), newLaunch = true)
+        // Warm the decoupled manga store off the main thread in parallel with Compose setup so
+        // frame 1 never blocks on manga-library.json and OpenablePlaces never flashes empty.
+        container.applicationScope.launch(Dispatchers.IO) { container.mangaLibraryStore }
         // Once per process (not on rotation, but also after Android killed the app in the background
         // and recreates it with saved state): new books from catalogues with automatic import,
         // new versions of installed dictionaries (offered in Dictionaries, not installed), and
-        // grading books that have no difficulty yet. Started after the first frame and off the main
-        // thread so startup background work does not contend with frame 1 on SQLite or CPU.
+        // grading books that have no difficulty yet. Started after the first frame draws and off
+        // the main thread so startup background work does not contend with frame 1 on SQLite or CPU.
         if (container.claimStartWork()) {
-            window.decorView.post {
+            runAfterFirstDraw(window.decorView) {
                 container.applicationScope.launch {
                     container.opdsAutoImport.start()
                     container.dictionaryUpdateChecker.start()
@@ -64,9 +70,9 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) {
             container.openedBooks.receive(intent)
             container.searchRequests.receive(intent)
-            // Calls into the system's shortcut service: after the first frame and off the main thread.
+            // Calls into the system's shortcut service: after the first frame draws and off the main thread.
             val app = applicationContext
-            window.decorView.post {
+            runAfterFirstDraw(window.decorView) {
                 container.applicationScope.launch {
                     addSearchShortcut(app)
                     addReviewShortcut(app)
@@ -151,6 +157,25 @@ class MainActivity : ComponentActivity() {
         container.openedBooks.receive(intent)
         container.searchRequests.receive(intent)
     }
+}
+
+/** Runs [action] on the main looper strictly after [view] completes its first draw pass. */
+private fun runAfterFirstDraw(view: View, action: () -> Unit) {
+    val listener = object : ViewTreeObserver.OnDrawListener {
+        private var fired = false
+
+        override fun onDraw() {
+            if (fired) return
+            fired = true
+            view.post {
+                if (view.viewTreeObserver.isAlive) {
+                    view.viewTreeObserver.removeOnDrawListener(this)
+                }
+                action()
+            }
+        }
+    }
+    view.viewTreeObserver.addOnDrawListener(listener)
 }
 
 /** "Search" in the launcher's menu of the app icon: Words with the search field focused. */

@@ -50,6 +50,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -62,8 +63,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.honmani.reader.HonmaniApplication
 import app.honmani.reader.audio.UiSound
 import app.honmani.reader.data.ai.AiSentenceContext
+import app.honmani.reader.data.library.BookEntity
 import app.honmani.reader.data.library.BookText
-import app.honmani.reader.data.manga.MangaLibrarySnapshot
 import app.honmani.reader.data.settings.ReaderSettings
 import app.honmani.reader.data.stats.ReadingStats
 import app.honmani.reader.data.stats.StatsPeriod
@@ -125,14 +126,12 @@ import app.honmani.reader.ui.theme.CollectSounds
 import app.honmani.reader.ui.words.OpenablePlaces
 import app.honmani.reader.widget.HonmaniWidget
 import kotlin.coroutines.cancellation.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.stringResource
 
@@ -519,13 +518,10 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
     // (collecting them while reading recomposed ReaderWithTabs on every page-turn progress write).
     val reviewScope by container.reviewScope.collectAsStateWithLifecycle()
     val observeLibraryLists = atLibrary || overlays.reviewShown
-    val reviewBooks by produceState(emptyList<app.honmani.reader.data.library.BookEntity>(), container, observeLibraryLists) {
+    val reviewBooks by produceState(emptyList<BookEntity>(), container, observeLibraryLists) {
         if (observeLibraryLists) container.bookDao.observeAll().collect { value = it }
     }
-    // MangaLibraryStore loads manga-library.json in init: open it off the main thread so frame 1 stays free of disk I/O.
-    val mangaLibrary by produceState(MangaLibrarySnapshot(), container) {
-        withContext(Dispatchers.IO) { container.mangaLibraryStore }.state.collect { value = it }
-    }
+    val mangaLibrary by container.mangaLibraryStore.state.collectAsStateWithLifecycle()
     val openable = remember(reviewBooks, mangaLibrary) {
         OpenablePlaces(reviewBooks.mapTo(HashSet()) { it.id }, OpenablePlaces.mangaChapters(mangaLibrary))
     }
@@ -597,11 +593,11 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
     var readAloudBarHeight by remember { mutableStateOf(0.dp) }
     val bookBottom = if (readAloudBarShown || audiobookBarShown) readAloudBarHeight else 0.dp
 
-    val configuration = LocalConfiguration.current
     val density = LocalDensity.current
-    val layoutMode = if (configuration.screenWidthDp >= 840) LayoutMode.Expanded else LayoutMode.Compact
+    val windowSize = LocalWindowInfo.current.containerSize
+    val layoutMode = if (with(density) { windowSize.width.toDp() } >= 840.dp) LayoutMode.Expanded else LayoutMode.Compact
     var readerHeightPx by remember { mutableIntStateOf(0) }
-    val readerAvailableHeight = if (readerHeightPx > 0) with(density) { readerHeightPx.toDp() } else configuration.screenHeightDp.dp
+    val readerAvailableHeight = with(density) { (if (readerHeightPx > 0) readerHeightPx else windowSize.height).toDp() }
     CompositionLocalProvider(LocalLayoutMode provides layoutMode) {
         Box(modifier = Modifier.fillMaxSize()) {
         Box(

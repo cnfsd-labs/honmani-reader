@@ -80,6 +80,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -495,7 +496,9 @@ class LibraryViewModel(
         combine(
             // Each change to any book (progress while reading, a grade) maps and sorts them all:
             // off the main thread. The search below stays on it: the search field shows its query.
-            combine(dao.observeAll(), grades, sortName, skill, dismissedContinue) { entities, grades, sortName, skill, dismissed ->
+            // Start skill with null so the book shelf displays as soon as the book rows load,
+            // without waiting ~800 ms for SkillTracker to compute vocabulary knowledge.
+            combine(dao.observeAll(), grades, sortName, skill.onStart { emit(null) }, dismissedContinue) { entities, grades, sortName, skill, dismissed ->
                 val sort = LibrarySort.fromName(sortName)
                 val books = sort.apply(entities.map(::toLibraryBook), skill) { book ->
                     grades[book.contentHash]?.difficulty?.score?.takeIf { it > 0 }

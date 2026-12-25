@@ -29,8 +29,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.honmani.reader.AppContainer
 import app.honmani.reader.data.library.BookEntity
@@ -110,9 +110,9 @@ internal fun HomeTabs(
         overlays.ankiSettingsShown = false
     }
     val counts = mapOf(HomeTab.WORDS to reviewDue)
-    val configuration = LocalConfiguration.current
+    val windowSize = LocalWindowInfo.current.containerSize
     // In landscape (wider than tall) the tabs go at the side and the screens get no bottom bar.
-    val atTheSide = configuration.screenWidthDp > configuration.screenHeightDp
+    val atTheSide = windowSize.width > windowSize.height
     Box(modifier = Modifier.fillMaxSize()) {
         val motionOn = LocalMotionEnabled.current
         val firstTab = remember { booleanArrayOf(true) }

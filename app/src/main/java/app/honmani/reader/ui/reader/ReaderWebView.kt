@@ -63,6 +63,7 @@ import app.honmani.reader.sharedui.platform.Messages
 import app.honmani.reader.ui.theme.Haptic
 import app.honmani.reader.ui.theme.ViewHaptics
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.coroutines.resume
@@ -123,11 +124,11 @@ fun isReaderWebViewSupported(): Boolean =
 internal object DocumentStartScripts {
     @Volatile
     private var cached: List<String>? = null
-    private val loading = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val loading = AtomicBoolean(false)
 
     fun preloadAsync(assets: AssetManager) {
         if (cached != null || !loading.compareAndSet(false, true)) return
-        kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
+        CoroutineScope(Dispatchers.IO).launch {
             runCatching { load(assets) }
         }
     }
