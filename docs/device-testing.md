@@ -468,6 +468,9 @@ adb shell bmgr enable false
   only when a daily goal is set and counts goal days ("goal streak"). A milestone or level-up shows a
   banner at the top of the Library once (swipe it away; not again on the next start; nothing on the first
   run after install). Words in Learning show one progress bar, also on collapsed rows.
+- The library's tab is named after its side (本 Books, 漫 Manga), also seen from Words. Settings -> Appearance -> Own
+  colour for manga (off by default): that side, manga series and chapters take the second colour with a short fade; a
+  book opened from Progress shows the books' colour, and its word marks never change.
 - Settings -> Appearance -> Sounds (off by default): short tones for review answers, session end and
   milestones on the media stream (ringer silent or vibrate does not mute them), never while read aloud,
   an audiobook or other media plays.

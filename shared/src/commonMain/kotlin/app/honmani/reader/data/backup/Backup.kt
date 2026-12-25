@@ -630,6 +630,7 @@ class Backup(
          */
         private val STRING_CHECKS: Map<String, (String) -> Boolean> = mapOf(
             AppearanceSettings.KEY_ACCENT to names(Accent.entries),
+            AppearanceSettings.KEY_MANGA_ACCENT to names(Accent.entries),
             AppearanceSettings.KEY_ACCENT_RANDOM to names(AccentRandom.entries),
             AppearanceSettings.KEY_LIBRARY_SORT to names(LibrarySort.entries),
             AppearanceSettings.KEY_WORDS_SORT_LEARNING to names(WordSort.entries),
@@ -654,6 +655,9 @@ class Backup(
             AppearanceSettings.KEY_ACCENT to BackupValue.STRING,
             AppearanceSettings.KEY_ACCENT_RANDOM to BackupValue.STRING,
             AppearanceSettings.KEY_CUSTOM_HUE to BackupValue.FLOAT,
+            AppearanceSettings.KEY_MANGA_ACCENT_ON to BackupValue.BOOLEAN,
+            AppearanceSettings.KEY_MANGA_ACCENT to BackupValue.STRING,
+            AppearanceSettings.KEY_MANGA_CUSTOM_HUE to BackupValue.FLOAT,
             AppearanceSettings.KEY_SHOW_DIFFICULTY to BackupValue.BOOLEAN,
             AppearanceSettings.KEY_LIBRARY_SORT to BackupValue.STRING,
             AppearanceSettings.KEY_WORDS_SORT_LEARNING to BackupValue.STRING,

@@ -110,7 +110,9 @@ import app.honmani.reader.ui.review.ReviewScopeChoice
 import app.honmani.reader.ui.review.ReviewScreen
 import app.honmani.reader.ui.settings.ReaderSettingsScreen
 import app.honmani.reader.ui.settings.SettingsScreen
-import app.honmani.reader.ui.theme.HonmaniTheme
+import app.honmani.reader.ui.theme.HonmaniAppTheme
+import app.honmani.reader.ui.theme.LocalBookColors
+import app.honmani.reader.ui.theme.ReadingEffect
 import app.honmani.reader.ui.theme.ja
 import app.honmani.reader.ui.words.OpenablePlaces
 import app.honmani.reader.ui.words.WordPlace
@@ -174,17 +176,7 @@ fun SharedHonmaniApp(
     /** A word to look up over what is on screen; cleared when the lookup closes. */
     dictionaryRequest: MutableState<DictionaryRequest?> = mutableStateOf(null),
 ) {
-    val accent by container.appearanceSettings.accent.collectAsState()
-    val customHue by container.appearanceSettings.customHue.collectAsState()
-    val eInk by container.appearanceSettings.eInk.collectAsState()
-    val animations by container.appearanceSettings.animations.collectAsState()
-
-    HonmaniTheme(
-        accent = accent,
-        customHue = customHue,
-        eInk = eInk,
-        animations = animations,
-    ) {
+    HonmaniAppTheme(container) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val layoutMode = if (maxWidth >= 700.dp || actions.isDesktop) {
                 LayoutMode.Expanded
@@ -266,7 +258,7 @@ private fun SharedHonmaniShell(
     val pageMessages = remember { MutableSharedFlow<String>(extraBufferCapacity = 64) }
     // Bumped at every reset of the word marks: the page has forgotten what it asked before.
     val marksGeneration = remember { AtomicInteger() }
-    val markColor = "#%06X".format(MaterialTheme.colorScheme.primary.toArgb() and 0xFFFFFF)
+    val markColor = "#%06X".format(LocalBookColors.current.primary.toArgb() and 0xFFFFFF)
     val highlights = remember(container) {
         HighlightEditor(container.highlightDao, container.highlightSettings, scope) { container.uiSounds.play(UiSound.MARK) }
     }
@@ -289,6 +281,7 @@ private fun SharedHonmaniShell(
         mangaRoute == null &&
         !reviewOpen
 
+    ReadingEffect(container, manga = if (mangaRoute != null) true else if (openEpub != null) false else null)
     LaunchedEffect(readerVisible, openEpub?.ttuId) {
         container.readingTracker.setVisible(readerVisible)
         container.readingTracker.setBook(if (readerVisible) openEpub?.ttuId else null)
@@ -791,6 +784,7 @@ private fun SharedHonmaniShell(
 
                     else -> {
                         val counts = mapOf(HomeTab.WORDS to dueToday.size)
+                        val mangaShelf by container.mangaShelfSettings.open.collectAsState()
                         fun selectTab(tab: HomeTab) {
                             // The open tab again: on to its next page, as on the phone.
                             if (tab == selectedTab && tab == HomeTab.LIBRARY) libraryTaps++
@@ -866,7 +860,7 @@ private fun SharedHonmaniShell(
 
                         if (layoutMode == LayoutMode.Expanded) {
                             Row(modifier = Modifier.fillMaxSize()) {
-                                HomeNavigationRail(selected = selectedTab, onSelect = ::selectTab, counts = counts)
+                                HomeNavigationRail(selected = selectedTab, onSelect = ::selectTab, manga = mangaShelf, counts = counts)
                                 Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
                                     tabContent(Modifier.fillMaxSize())
                                 }
@@ -874,7 +868,7 @@ private fun SharedHonmaniShell(
                         } else {
                             Scaffold(
                                 bottomBar = {
-                                    HomeNavigationBar(selected = selectedTab, onSelect = ::selectTab, counts = counts)
+                                    HomeNavigationBar(selected = selectedTab, onSelect = ::selectTab, manga = mangaShelf, counts = counts)
                                 },
                             ) { padding ->
                                 tabContent(Modifier.fillMaxSize().padding(padding))

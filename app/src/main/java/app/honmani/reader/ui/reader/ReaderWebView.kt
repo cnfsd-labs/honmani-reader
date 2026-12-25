@@ -30,7 +30,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -62,6 +61,7 @@ import app.honmani.reader.diagnostics.ReaderDiagnostics
 import app.honmani.reader.platform.HonmaniLog
 import app.honmani.reader.sharedui.platform.Messages
 import app.honmani.reader.ui.theme.Haptic
+import app.honmani.reader.ui.theme.LocalBookColors
 import app.honmani.reader.ui.theme.ViewHaptics
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
@@ -190,7 +190,7 @@ fun ReaderWebView(
     closeRequests: Flow<Unit> = emptyFlow(),
     /** The book page's background colour (ARGB) changed, for the bars around the reader. */
     onBackground: (Int) -> Unit = {},
-    highlightColor: Color = MaterialTheme.colorScheme.primary,
+    highlightColor: Color = LocalBookColors.current.primary,
     /** The words to mark in each paragraph (`word-marks.js`); null: none can be found. */
     marks: suspend (texts: List<String>, mode: WordMarksMode, knownWords: Boolean, sentences: Boolean, dueMarks: Boolean, isStale: () -> Boolean) -> List<List<WordMark>>? =
         { _, _, _, _, _, _ -> null },
@@ -354,9 +354,9 @@ fun ReaderWebView(
         onDispose { activity?.volumePageTurn = null }
     }
 
-    // ttu's settings use the app's accent colour for selected options.
-    val accent = MaterialTheme.colorScheme.primary
-    val onAccent = MaterialTheme.colorScheme.onPrimary
+    // ttu's settings use the books' accent colour for selected options.
+    val accent = LocalBookColors.current.primary
+    val onAccent = LocalBookColors.current.onPrimary
     LaunchedEffect(accent, onAccent) {
         ttuLibrary.setAccent(accent.toHex(), onAccent.toHex())
     }

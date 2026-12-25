@@ -53,16 +53,24 @@ object RandomAccent {
     /**
      * The next accent, or null when none is due. Every launch is due on a new start of the app
      * ([newLaunch]), every day when the day of the last pick ([lastDay], null if never) is not
-     * [today]. Never the [current] colour again; [roll] gives a number below its argument.
+     * [today]. Never the [current] colour again, nor [avoid]; [roll] gives a number below its argument.
      */
-    fun next(mode: AccentRandom, current: Accent, lastDay: Long?, today: Long, newLaunch: Boolean, roll: (Int) -> Int): Accent? {
+    fun next(
+        mode: AccentRandom,
+        current: Accent,
+        lastDay: Long?,
+        today: Long,
+        newLaunch: Boolean,
+        roll: (Int) -> Int,
+        avoid: Accent? = null,
+    ): Accent? {
         val due = when (mode) {
             AccentRandom.OFF -> false
             AccentRandom.DAILY -> lastDay != today
             AccentRandom.LAUNCH -> newLaunch
         }
         if (!due) return null
-        val options = CHOICES.filter { it != current }
+        val options = CHOICES.filter { it != current && it != avoid }
         return options[roll(options.size)]
     }
 }
@@ -88,6 +96,35 @@ fun customAccentColor(hue: Float): Long {
     return (0xFFL shl 24) or (channel(r) shl 16) or (channel(g) shl 8) or channel(b)
 }
 
+/** The named colour that differs most from [accent] (from [customHue] when it is the custom one): manga's first own colour. */
+fun contrastingAccent(accent: Accent, customHue: Float): Accent {
+    val hue = when (accent) {
+        Accent.CUSTOM -> customHue
+        else -> hueOf(accent.color ?: return Accent.ORANGE)
+    }
+    // Slate is nearly grey: its hue says little.
+    return RandomAccent.CHOICES.filter { it != Accent.SLATE }.maxBy { choice ->
+        val apart = kotlin.math.abs(hueOf(choice.color!!) - hue) % 360f
+        minOf(apart, 360f - apart)
+    }
+}
+
+/** The hue of an ARGB [color] in degrees. */
+private fun hueOf(color: Long): Float {
+    val r = (color shr 16 and 0xFF) / 255f
+    val g = (color shr 8 and 0xFF) / 255f
+    val b = (color and 0xFF) / 255f
+    val max = maxOf(r, g, b)
+    val span = max - minOf(r, g, b)
+    if (span == 0f) return 0f
+    val sixth = when (max) {
+        r -> (g - b) / span
+        g -> (b - r) / span + 2f
+        else -> (r - g) / span + 4f
+    }
+    return (sixth * 60f + 360f) % 360f
+}
+
 private const val CUSTOM_SATURATION = 0.8f
 private const val CUSTOM_LIGHTNESS = 0.62f
 
@@ -108,10 +145,25 @@ class AppearanceSettings(
     /** Whether the accent changes by itself, and how often. */
     val randomAccent: StateFlow<AccentRandom> = _randomAccent.asStateFlow()
 
-    private val _customHue = MutableStateFlow(storedCustomHue())
+    private val _customHue = MutableStateFlow(storedHue(KEY_CUSTOM_HUE))
 
     /** The hue (0–360°) of [Accent.CUSTOM]. */
     val customHue: StateFlow<Float> = _customHue.asStateFlow()
+
+    private val _mangaAccentOn = MutableStateFlow(preferences.getBoolean(KEY_MANGA_ACCENT_ON, false))
+
+    /** Whether manga has an accent of its own ([mangaAccent]); off by default. */
+    val mangaAccentOn: StateFlow<Boolean> = _mangaAccentOn.asStateFlow()
+
+    private val _mangaAccent = MutableStateFlow(storedMangaAccent())
+
+    /** Manga's accent, used while [mangaAccentOn]. The random accent never changes it. */
+    val mangaAccent: StateFlow<Accent> = _mangaAccent.asStateFlow()
+
+    private val _mangaCustomHue = MutableStateFlow(storedHue(KEY_MANGA_CUSTOM_HUE))
+
+    /** The hue (0–360°) of [mangaAccent] when it is [Accent.CUSTOM]. */
+    val mangaCustomHue: StateFlow<Float> = _mangaCustomHue.asStateFlow()
 
     private val _showDifficulty = MutableStateFlow(preferences.getBoolean(KEY_SHOW_DIFFICULTY, true))
 
@@ -181,7 +233,7 @@ class AppearanceSettings(
     /** Picks a new accent if the mode says one is due ([RandomAccent.next]); [today] is the day by `DayClock`. */
     fun refreshRandomAccent(today: Long, newLaunch: Boolean, roll: (Int) -> Int = Random::nextInt) {
         val lastDay = if (devicePreferences.contains(KEY_ACCENT_RANDOM_DAY)) devicePreferences.getLong(KEY_ACCENT_RANDOM_DAY, 0L) else null
-        val next = RandomAccent.next(_randomAccent.value, _accent.value, lastDay, today, newLaunch, roll) ?: return
+        val next = RandomAccent.next(_randomAccent.value, _accent.value, lastDay, today, newLaunch, roll, avoid = _mangaAccent.value.takeIf { _mangaAccentOn.value }) ?: return
         _accent.value = next
         preferences.edit { putString(KEY_ACCENT, next.name) }
         devicePreferences.edit { putLong(KEY_ACCENT_RANDOM_DAY, today) }
@@ -190,6 +242,23 @@ class AppearanceSettings(
     fun setCustomHue(hue: Float) {
         _customHue.value = hue.coerceIn(0f, 360f)
         preferences.edit { putFloat(KEY_CUSTOM_HUE, _customHue.value) }
+    }
+
+    /** The first time, manga gets the named colour that differs most from the books' one. */
+    fun setMangaAccentOn(on: Boolean) {
+        if (on && !preferences.contains(KEY_MANGA_ACCENT)) setMangaAccent(contrastingAccent(_accent.value, _customHue.value))
+        _mangaAccentOn.value = on
+        preferences.edit { putBoolean(KEY_MANGA_ACCENT_ON, on) }
+    }
+
+    fun setMangaAccent(accent: Accent) {
+        _mangaAccent.value = accent
+        preferences.edit { putString(KEY_MANGA_ACCENT, accent.name) }
+    }
+
+    fun setMangaCustomHue(hue: Float) {
+        _mangaCustomHue.value = hue.coerceIn(0f, 360f)
+        preferences.edit { putFloat(KEY_MANGA_CUSTOM_HUE, _mangaCustomHue.value) }
     }
 
     private val _librarySort = MutableStateFlow(preferences.getString(KEY_LIBRARY_SORT, null))
@@ -297,9 +366,13 @@ class AppearanceSettings(
             LOOKUP_TEXT_DEFAULT
         }
 
+    private fun storedMangaAccent(): Accent =
+        Accent.entries.firstOrNull { it.name == preferences.getString(KEY_MANGA_ACCENT, null) }
+            ?: contrastingAccent(_accent.value, _customHue.value)
+
     /** The stored hue within 0..360; a damaged value (NaN, out of range) falls back to the default. */
-    private fun storedCustomHue(): Float =
-        preferences.getFloat(KEY_CUSTOM_HUE, DEFAULT_CUSTOM_HUE).takeIf { it.isFinite() && it in 0f..360f } ?: DEFAULT_CUSTOM_HUE
+    private fun storedHue(key: String): Float =
+        preferences.getFloat(key, DEFAULT_CUSTOM_HUE).takeIf { it.isFinite() && it in 0f..360f } ?: DEFAULT_CUSTOM_HUE
 
     /** Reads the stored values again (a backup was restored). */
     fun reload() {
@@ -308,7 +381,10 @@ class AppearanceSettings(
         _showBookCount.value = preferences.getBoolean(KEY_SHOW_BOOK_COUNT, true)
         _accent.value = Accent.fromName(preferences.getString(KEY_ACCENT, null))
         _randomAccent.value = AccentRandom.fromName(preferences.getString(KEY_ACCENT_RANDOM, null))
-        _customHue.value = storedCustomHue()
+        _customHue.value = storedHue(KEY_CUSTOM_HUE)
+        _mangaAccentOn.value = preferences.getBoolean(KEY_MANGA_ACCENT_ON, false)
+        _mangaAccent.value = storedMangaAccent()
+        _mangaCustomHue.value = storedHue(KEY_MANGA_CUSTOM_HUE)
         _showDifficulty.value = preferences.getBoolean(KEY_SHOW_DIFFICULTY, true)
         _librarySort.value = preferences.getString(KEY_LIBRARY_SORT, null)
         _showPreviousSentence.value = preferences.getBoolean(KEY_SHOW_PREVIOUS_SENTENCE, false)
@@ -340,6 +416,9 @@ class AppearanceSettings(
         const val KEY_WORDS_SORT_LEARNING = "words_sort_learning"
         const val KEY_WORDS_SORT_KNOWN = "words_sort_known"
         const val KEY_CUSTOM_HUE = "accent_custom_hue"
+        const val KEY_MANGA_ACCENT_ON = "manga_accent_on"
+        const val KEY_MANGA_ACCENT = "manga_accent"
+        const val KEY_MANGA_CUSTOM_HUE = "manga_accent_custom_hue"
 
         const val LOOKUP_TEXT_MIN = 85
         const val LOOKUP_TEXT_MAX = 150

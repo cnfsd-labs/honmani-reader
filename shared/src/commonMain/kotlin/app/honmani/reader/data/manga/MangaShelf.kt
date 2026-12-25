@@ -127,6 +127,11 @@ class MangaShelfSettings(private val store: KeyValueStore) {
     /** Whether the library shows manga instead of books. */
     val open: StateFlow<Boolean> = _open.asStateFlow()
 
+    private val _reading = MutableStateFlow<Boolean?>(null)
+
+    /** What is being read, true for manga and false for a book; null at home. Not stored. */
+    val reading: StateFlow<Boolean?> = _reading.asStateFlow()
+
     private val _sort = MutableStateFlow(
         MangaSort.entries.firstOrNull { it.name == store.getString(KEY_SORT, null) } ?: MangaSort.RECENT,
     )
@@ -154,6 +159,10 @@ class MangaShelfSettings(private val store: KeyValueStore) {
         if (_open.value == open) return
         store.edit { putBoolean(KEY_OPEN, open) }
         _open.value = open
+    }
+
+    fun setReading(manga: Boolean?) {
+        _reading.value = manga
     }
 
     fun setSort(sort: MangaSort) {

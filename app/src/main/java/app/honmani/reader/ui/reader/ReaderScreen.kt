@@ -124,6 +124,7 @@ import app.honmani.reader.ui.settings.syncFailureReason
 import app.honmani.reader.ui.theme.CollectHaptics
 import app.honmani.reader.ui.theme.CollectSounds
 import app.honmani.reader.ui.words.OpenablePlaces
+import app.honmani.reader.ui.theme.ReadingEffect
 import app.honmani.reader.widget.HonmaniWidget
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -203,6 +204,14 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
     val anki = rememberAnkiAccess()
     val ankiEnabled = rememberAnkiEnabled()
     val container = remember { (context.applicationContext as HonmaniApplication).container }
+    ReadingEffect(
+        container,
+        manga = when {
+            mangaSeriesId != null || mangaViewerSeriesId != null -> true
+            atLibrary -> null
+            else -> false
+        },
+    )
     // Reading time counts while a book is on screen and the app is in front.
     val tracker = remember { container.readingTracker }
     val showPreviousSentence by container.appearanceSettings.showPreviousSentence.collectAsStateWithLifecycle()

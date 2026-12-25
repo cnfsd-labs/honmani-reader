@@ -59,6 +59,9 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
   The page is measured at once, so before its layout is final: `measureAgainOnceSettled` must stay, or places are off by a paragraph.
 - **Reader settings:** ttu's localStorage is the only store (Honmani's own as `honmani*` keys); theme
   follows the system until the reader picks one (`honmaniAutoTheme`).
+- **Manga's own accent** (off by default): `HonmaniAppTheme` shows it while manga is read or the library was left on its manga
+  side. The book page takes its colours from `LocalBookColors`, never the theme's. The fade
+  is a picture of the old screen: fading the colours themselves composed everything at each step (30-40 ms a frame).
 - **Motion and sounds.** Animations use the springs in `ui/theme/Motion.kt` and run only when
   `LocalMotionEnabled` (Appearance "Animations" switch on, not E-ink, Android animator scale above 0): new animations must check it.
   Interface sounds are self-made sine tones (`scripts/sounds`, listed in `AboutScreen`), played by

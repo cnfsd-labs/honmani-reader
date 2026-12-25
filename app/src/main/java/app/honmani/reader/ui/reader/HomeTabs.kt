@@ -110,6 +110,7 @@ internal fun HomeTabs(
         overlays.ankiSettingsShown = false
     }
     val counts = mapOf(HomeTab.WORDS to reviewDue)
+    val mangaShelf by container.mangaShelfSettings.open.collectAsStateWithLifecycle()
     val windowSize = LocalWindowInfo.current.containerSize
     // In landscape (wider than tall) the tabs go at the side and the screens get no bottom bar.
     val atTheSide = windowSize.width > windowSize.height
@@ -117,12 +118,12 @@ internal fun HomeTabs(
         val motionOn = LocalMotionEnabled.current
         val firstTab = remember { booleanArrayOf(true) }
         val bottomBar = @Composable {
-            if (!atTheSide) HomeNavigationBar(selected = tab, onSelect = onSelectTab, counts = counts)
+            if (!atTheSide) HomeNavigationBar(selected = tab, onSelect = onSelectTab, manga = mangaShelf, counts = counts)
             // With the tabs at the side: what a screen pins above the bar stays clear of the system's.
             else Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
         }
         Row(modifier = Modifier.fillMaxSize()) {
-            if (atTheSide) HomeNavigationRail(selected = tab, onSelect = onSelectTab, counts = counts)
+            if (atTheSide) HomeNavigationRail(selected = tab, onSelect = onSelectTab, manga = mangaShelf, counts = counts)
             Box(
                 modifier = Modifier
                     .weight(1f)

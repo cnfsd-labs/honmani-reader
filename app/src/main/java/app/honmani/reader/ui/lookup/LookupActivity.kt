@@ -7,9 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
 import androidx.core.content.IntentCompat
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.honmani.reader.AndroidPlatformActions
 import app.honmani.reader.HonmaniApplication
 import app.honmani.reader.MainActivity
@@ -19,7 +17,7 @@ import app.honmani.reader.sharedui.platform.textOf
 import app.honmani.reader.ui.anki.AnkiProblemDialog
 import app.honmani.reader.ui.reader.LocalExampleSentences
 import app.honmani.reader.ui.search.SearchRequests
-import app.honmani.reader.ui.theme.HonmaniTheme
+import app.honmani.reader.ui.theme.HonmaniAppTheme
 
 /**
  * Looks up words outside a book, over whatever was on screen: text selected in another app
@@ -37,14 +35,9 @@ class LookupActivity : ComponentActivity() {
         }
         val text = textOf(intent)
         val container = (application as HonmaniApplication).container
-        val appearance = container.appearanceSettings
         val actions = AndroidPlatformActions(this)
         setContent {
-            val accent by appearance.accent.collectAsStateWithLifecycle()
-            val customHue by appearance.customHue.collectAsStateWithLifecycle()
-            val eInk by appearance.eInk.collectAsStateWithLifecycle()
-            val animations by appearance.animations.collectAsStateWithLifecycle()
-            HonmaniTheme(accent = accent, customHue = customHue, eInk = eInk, animations = animations) {
+            HonmaniAppTheme(container) {
                 CompositionLocalProvider(
                     LocalExampleSentences provides container.exampleSentences,
                     LocalHonmaniContainer provides container,

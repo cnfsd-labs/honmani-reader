@@ -122,6 +122,7 @@ import app.honmani.reader.sharedui.resources.search_words_network
 import app.honmani.reader.sharedui.resources.search_words_new_per_day
 import app.honmani.reader.sharedui.resources.search_words_ocr_models
 import app.honmani.reader.sharedui.resources.search_words_page_turns
+import app.honmani.reader.sharedui.resources.search_words_manga_accent
 import app.honmani.reader.sharedui.resources.search_words_pitch
 import app.honmani.reader.sharedui.resources.search_words_progress_sync
 import app.honmani.reader.sharedui.resources.search_words_random_accent
@@ -140,6 +141,8 @@ import app.honmani.reader.sharedui.resources.sentence_speed
 import app.honmani.reader.sharedui.resources.sentence_speed_details
 import app.honmani.reader.sharedui.resources.settings_accent
 import app.honmani.reader.sharedui.resources.settings_accent_random
+import app.honmani.reader.sharedui.resources.settings_manga_accent
+import app.honmani.reader.sharedui.resources.settings_manga_accent_details
 import app.honmani.reader.sharedui.resources.settings_accent_random_details
 import app.honmani.reader.sharedui.resources.settings_ai_explain_summary
 import app.honmani.reader.sharedui.resources.settings_ai_explain_title
@@ -223,6 +226,7 @@ enum class SettingsRow(val page: SettingsPage) {
 
     // Appearance
     ACCENT(SettingsPage.APPEARANCE),
+    MANGA_ACCENT(SettingsPage.APPEARANCE),
     RANDOM_ACCENT(SettingsPage.APPEARANCE),
     SOUNDS(SettingsPage.APPEARANCE),
     ANIMATIONS(SettingsPage.APPEARANCE),
@@ -398,6 +402,10 @@ enum class SettingsEntry(
 
     // Appearance
     ACCENT(SettingsPage.APPEARANCE, Res.string.settings_accent, row = SettingsRow.ACCENT, keywords = Res.string.search_words_accent),
+    MANGA_ACCENT(
+        SettingsPage.APPEARANCE, Res.string.settings_manga_accent, Res.string.settings_manga_accent_details,
+        SettingsRow.MANGA_ACCENT, Res.string.search_words_manga_accent,
+    ),
     RANDOM_ACCENT(
         SettingsPage.APPEARANCE, Res.string.settings_accent_random, Res.string.settings_accent_random_details,
         SettingsRow.RANDOM_ACCENT, Res.string.search_words_random_accent,

@@ -1,6 +1,9 @@
 package app.honmani.reader.ui.theme
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -9,10 +12,24 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.unit.dp
@@ -20,9 +37,18 @@ import app.honmani.reader.data.settings.Accent
 import app.honmani.reader.data.settings.customAccentColor
 import app.honmani.reader.sharedui.platform.platformDynamicColorScheme
 import app.honmani.reader.sharedui.platform.rememberPlatformAnimatorScale
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Whether E-ink mode is active: monochrome palette, no gradients, still indicators. */
 val LocalEInk = staticCompositionLocalOf { false }
+
+/**
+ * The books' colours, also while the app shows manga's own: the book page keeps them, as a book may wait behind
+ * the library and its marks would all be redrawn.
+ */
+val LocalBookColors = staticCompositionLocalOf<ColorScheme> { error("No HonmaniTheme") }
 
 private val JAPANESE_LOCALE = LocaleList("ja-JP")
 
@@ -42,28 +68,111 @@ fun HonmaniTheme(
     accent: Accent = Accent.DEFAULT,
     customHue: Float = 0f,
     darkTheme: Boolean = isSystemInDarkTheme(),
+    /** Manga's own accent and its custom hue, or null when it shares [accent]. */
+    mangaAccent: Pair<Accent, Float>? = null,
+    /** Whether manga is on screen: its accent shows, if it has one. */
+    manga: Boolean = false,
+    /** Whether that change fades; not when a book opens, which must not wait for it. */
+    fadeAccent: Boolean = true,
     eInk: Boolean = false,
     animations: Boolean = true,
     content: @Composable () -> Unit,
 ) {
-    val color = if (accent == Accent.CUSTOM) customAccentColor(customHue) else accent.color
-    val dynamicScheme = if (!eInk && color == null) platformDynamicColorScheme(darkTheme) else null
-    val colorScheme = when {
-        eInk -> eInkColorScheme(darkTheme)
-        color != null -> accentColorScheme(Color(color), darkTheme)
-        dynamicScheme != null -> dynamicScheme
-        else -> accentColorScheme(Color(Accent.DEFAULT.color!!), darkTheme)
-    }
+    val books = colorSchemeOf(accent, customHue, darkTheme, eInk)
     val animationsOn = motionEnabled(eInk, rememberPlatformAnimatorScale(), animations)
+    // A picture of the screen in its old colours fades out over the new ones: fading the colours themselves
+    // composed the whole screen anew at every step and dropped frames.
+    val mangaTarget = manga && mangaAccent != null
+    var mangaColors by remember { mutableStateOf(mangaTarget) }
+    val fade = remember { ScreenFade() }
+    val layer = rememberGraphicsLayer()
+    val currentFades by rememberUpdatedState(fadeAccent && animationsOn)
+    LaunchedEffect(mangaTarget) {
+        if (mangaTarget == mangaColors) return@LaunchedEffect
+        try {
+            if (currentFades) fade.capture(layer)
+            mangaColors = mangaTarget
+            fade.fadeOut()
+        } finally {
+            fade.clear()
+        }
+    }
+    val colorScheme = if (mangaColors && mangaAccent != null) {
+        colorSchemeOf(mangaAccent.first, mangaAccent.second, darkTheme, eInk)
+    } else {
+        books
+    }
     CompositionLocalProvider(
         LocalMotionEnabled provides animationsOn,
         LocalEInk provides eInk,
+        LocalBookColors provides books,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
             shapes = HonmaniShapes,
-            content = content,
-        )
+        ) {
+            Box(modifier = Modifier.drawWithContent { with(fade) { drawFading(layer) } }, propagateMinConstraints = true) { content() }
+        }
+    }
+}
+
+@Composable
+private fun colorSchemeOf(accent: Accent, customHue: Float, darkTheme: Boolean, eInk: Boolean): ColorScheme {
+    val color = if (accent == Accent.CUSTOM) customAccentColor(customHue) else accent.color
+    val dynamicScheme = if (!eInk && color == null) platformDynamicColorScheme(darkTheme) else null
+    return dynamicScheme ?: remember(color, darkTheme, eInk) {
+        if (eInk) eInkColorScheme(darkTheme) else accentColorScheme(Color(color ?: Accent.DEFAULT.color!!), darkTheme)
+    }
+}
+
+/** The screen as it was, drawn over the new one while it fades out. */
+private class ScreenFade {
+    private var capturing by mutableStateOf(false)
+    private var recorded: CompletableDeferred<Unit>? = null
+    private var picture by mutableStateOf<ImageBitmap?>(null)
+    private val alpha = Animatable(1f)
+
+    suspend fun capture(layer: GraphicsLayer) {
+        val done = CompletableDeferred<Unit>()
+        recorded = done
+        capturing = true
+        picture = try {
+            // Nothing is drawn while the app is in the background: then the colours just change.
+            withTimeoutOrNull(CAPTURE_TIMEOUT_MS) {
+                done.await()
+                layer.toImageBitmap()
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        } finally {
+            capturing = false
+        }
+        alpha.snapTo(1f)
+    }
+
+    suspend fun fadeOut() {
+        if (picture == null) return
+        // The first frame in the new colours takes longest: the fade starts after it.
+        withFrameNanos {}
+        withFrameNanos {}
+        alpha.animateTo(0f, tween(ACCENT_FADE_MS))
+    }
+
+    fun clear() {
+        picture = null
+    }
+
+    fun ContentDrawScope.drawFading(layer: GraphicsLayer) {
+        if (capturing && size.minDimension >= 1f) {
+            layer.record { this@drawFading.drawContent() }
+            drawLayer(layer)
+            recorded?.complete(Unit)
+        } else {
+            drawContent()
+        }
+        picture?.let { drawImage(it, alpha = alpha.value) }
     }
 }
 
@@ -268,5 +377,9 @@ fun darkenForWhiteText(accent: Color): Color {
     }
     return color
 }
+
+private const val ACCENT_FADE_MS = 250
+
+private const val CAPTURE_TIMEOUT_MS = 300L
 
 private const val MIN_TEXT_CONTRAST = 4.5f

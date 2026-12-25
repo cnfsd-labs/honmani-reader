@@ -458,6 +458,7 @@ private fun SettingsRowContent(
         SettingsRow.AI_EXPLAIN -> AiExplainSettingsRow(onClick = { onOpenPage(SettingsPage.AI_EXPLAIN) })
         SettingsRow.SAMPLE_BOOKS -> SettingsActionRow(SettingsEntry.SAMPLE_BOOKS, onClick = onShowSamples)
         SettingsRow.ACCENT -> AccentSection()
+        SettingsRow.MANGA_ACCENT -> MangaAccentSection()
         SettingsRow.RANDOM_ACCENT -> RandomAccentSection()
         SettingsRow.SOUNDS -> SoundsSection()
         SettingsRow.ANIMATIONS -> AnimationsSection()
@@ -754,6 +755,23 @@ private fun AccentSection() {
         headlineContent = { Text(stringResource(SettingsEntry.ACCENT.title)) },
         supportingContent = { AccentPicker(accent, appearance::setAccent, customHue, appearance::setCustomHue) },
     )
+}
+
+/** Settings → Appearance: manga's own accent colour (off by default), its colours below the switch while it is on. */
+@Composable
+private fun MangaAccentSection() {
+    val appearance = LocalHonmaniContainer.current.appearanceSettings
+    val on by appearance.mangaAccentOn.collectAsStateWithLifecycle()
+    val accent by appearance.mangaAccent.collectAsStateWithLifecycle()
+    val customHue by appearance.mangaCustomHue.collectAsStateWithLifecycle()
+    Column {
+        SettingsSwitchRow(SettingsEntry.MANGA_ACCENT, checked = on, onCheckedChange = appearance::setMangaAccentOn)
+        if (on) {
+            Box(modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
+                AccentPicker(accent, appearance::setMangaAccent, customHue, appearance::setMangaCustomHue)
+            }
+        }
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)

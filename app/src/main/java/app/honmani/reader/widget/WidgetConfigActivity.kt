@@ -11,13 +11,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.honmani.reader.HonmaniApplication
 import app.honmani.reader.R
-import app.honmani.reader.ui.theme.HonmaniTheme
+import app.honmani.reader.ui.theme.HonmaniAppTheme
 
 /**
  * Shown by the launcher as the widget is placed: asks whether it should also refresh every hour.
@@ -34,13 +32,8 @@ class WidgetConfigActivity : ComponentActivity() {
         // OK from the start: backing out of the question still adds the widget.
         setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))
         val container = (application as HonmaniApplication).container
-        val appearance = container.appearanceSettings
         setContent {
-            val accent by appearance.accent.collectAsStateWithLifecycle()
-            val customHue by appearance.customHue.collectAsStateWithLifecycle()
-            val eInk by appearance.eInk.collectAsStateWithLifecycle()
-            val animations by appearance.animations.collectAsStateWithLifecycle()
-            HonmaniTheme(accent = accent, customHue = customHue, eInk = eInk, animations = animations) {
+            HonmaniAppTheme(container) {
                 AlertDialog(
                     onDismissRequest = { answer(null) },
                     title = { Text(stringResource(R.string.widget_config_title)) },

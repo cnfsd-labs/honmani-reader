@@ -70,6 +70,47 @@ class AppearanceSettingsTest {
     }
 
     @Test
+    fun mangaSharesTheAccentUntilSwitchedOn_andStartsWithAContrastingOne() {
+        val settings = AppearanceSettings(preferences(), device())
+        assertEquals(false, settings.mangaAccentOn.value)
+        settings.setAccent(Accent.BLUE)
+        settings.setMangaAccentOn(true)
+        val first = settings.mangaAccent.value
+        assertEquals(contrastingAccent(Accent.BLUE, 0f), first)
+        // Fixed from then on: another colour for books leaves manga's alone.
+        settings.setAccent(Accent.ORANGE)
+        settings.setMangaCustomHue(42f)
+        val again = AppearanceSettings(preferences(), device())
+        assertEquals(true, again.mangaAccentOn.value)
+        assertEquals(first, again.mangaAccent.value)
+        assertEquals(42f, again.mangaCustomHue.value, 0f)
+        // Off and on again keeps the colour the reader chose.
+        again.setMangaAccent(Accent.GREEN)
+        again.setMangaAccentOn(false)
+        again.setMangaAccentOn(true)
+        assertEquals(Accent.GREEN, again.mangaAccent.value)
+    }
+
+    @Test
+    fun theContrastingAccentIsFarAwayOnTheColourCircle() {
+        assertEquals(Accent.AMBER, contrastingAccent(Accent.PURPLE, 0f))
+        for (accent in Accent.entries) assertNotEquals(accent, contrastingAccent(accent, 120f))
+    }
+
+    @Test
+    fun theRandomAccentLeavesMangasAloneAndNeverTakesIt() {
+        val settings = AppearanceSettings(preferences(), device())
+        settings.setMangaAccentOn(true)
+        settings.setMangaAccent(Accent.TEAL)
+        settings.setRandomAccent(AccentRandom.LAUNCH, today = 100) { 0 }
+        repeat(40) { roll ->
+            settings.refreshRandomAccent(today = 100, newLaunch = true) { roll % it }
+            assertNotEquals(Accent.TEAL, settings.accent.value)
+            assertEquals(Accent.TEAL, settings.mangaAccent.value)
+        }
+    }
+
+    @Test
     fun defaultsToPurple() {
         assertEquals(Accent.PURPLE, AppearanceSettings(preferences(), device()).accent.value)
     }

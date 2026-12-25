@@ -11,18 +11,16 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.platform.LocalPlatformActions
 import app.honmani.reader.ui.HonmaniApp
 import app.honmani.reader.ui.anki.AnkiProblemDialog
 import app.honmani.reader.ui.reader.LocalExampleSentences
 import app.honmani.reader.ui.search.SearchRequests
-import app.honmani.reader.ui.theme.HonmaniTheme
+import app.honmani.reader.ui.theme.HonmaniAppTheme
 import app.honmani.reader.widget.HonmaniWidget
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -85,11 +83,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         setContent {
-            val accent by appearance.accent.collectAsStateWithLifecycle()
-            val customHue by appearance.customHue.collectAsStateWithLifecycle()
-            val eInk by appearance.eInk.collectAsStateWithLifecycle()
-            val animations by appearance.animations.collectAsStateWithLifecycle()
-            HonmaniTheme(accent = accent, customHue = customHue, eInk = eInk, animations = animations) {
+            HonmaniAppTheme(container) {
                 CompositionLocalProvider(
                     LocalExampleSentences provides container.exampleSentences,
                     LocalHonmaniContainer provides container,

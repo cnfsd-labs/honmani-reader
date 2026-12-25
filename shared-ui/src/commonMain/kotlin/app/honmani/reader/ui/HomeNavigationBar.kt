@@ -30,7 +30,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.sharedui.resources.Res
-import app.honmani.reader.sharedui.resources.nav_library
+import app.honmani.reader.sharedui.resources.library_shelf_books
+import app.honmani.reader.sharedui.resources.library_shelf_manga
 import app.honmani.reader.sharedui.resources.nav_progress
 import app.honmani.reader.sharedui.resources.nav_settings
 import app.honmani.reader.sharedui.resources.nav_words
@@ -48,19 +49,20 @@ enum class HomeTab(
     val label: StringResource,
     val vector: ImageVector? = null,
     /**
-     * A kanji drawn as the icon: 本 (book) for the library, 語 (from 単語, word) for words, 進
+     * A kanji drawn as the icon: 本 (book) for the library (漫, from 漫画, on its manga side), 語 (from 単語, word) for words, 進
      * (from 進歩, progress) for progress.
      */
     val glyph: String? = null,
 ) {
-    LIBRARY(Res.string.nav_library, glyph = "本"),
+    LIBRARY(Res.string.library_shelf_books, glyph = "本"),
     WORDS(Res.string.nav_words, glyph = "語"),
     PROGRESS(Res.string.nav_progress, glyph = "進"),
     SETTINGS(Res.string.nav_settings, vector = Icons.Filled.Settings),
 }
 
 @Composable
-private fun HomeTab.TabIcon() {
+private fun HomeTab.TabIcon(manga: Boolean) {
+    val glyph = if (this == HomeTab.LIBRARY && manga) MANGA_GLYPH else glyph
     if (glyph != null) {
         // Icon-sized whatever the font size, like the drawn icons beside it.
         val size = with(LocalDensity.current) { GLYPH_SIZE.toSp() }
@@ -101,8 +103,8 @@ private fun TabBadge(dot: Boolean, count: Int) {
  * badge's) semantics when it has a label.
  */
 @Composable
-private fun TabLabel(tab: HomeTab, count: Int) {
-    val label = stringResource(tab.label)
+private fun TabLabel(tab: HomeTab, count: Int, manga: Boolean) {
+    val label = stringResource(if (tab == HomeTab.LIBRARY && manga) Res.string.library_shelf_manga else tab.label)
     val description = if (count > 0) "$label, ${pluralStringResource(Res.plurals.review_nav_badge, count, count)}" else null
     // Four labels share the bar's width: past 130% text size they broke mid-word ("Progre/ss"), so the
     // labels stop growing there (the icons and every other text keep following the system size).
@@ -120,10 +122,17 @@ private fun TabLabel(tab: HomeTab, count: Int) {
 /**
  * [badges]: tabs with something new, marked with a dot (dictionary updates don't count: they
  * show quietly on the Dictionaries page). [counts]: a
- * dot on a tab with a count above 0, announced with the number.
+ * dot on a tab with a count above 0, announced with the number. The library's tab is named after the side it
+ * opens on: [manga] or books.
  */
 @Composable
-fun HomeNavigationBar(selected: HomeTab, onSelect: (HomeTab) -> Unit, badges: Set<HomeTab> = emptySet(), counts: Map<HomeTab, Int> = emptyMap()) {
+fun HomeNavigationBar(
+    selected: HomeTab,
+    onSelect: (HomeTab) -> Unit,
+    manga: Boolean,
+    badges: Set<HomeTab> = emptySet(),
+    counts: Map<HomeTab, Int> = emptyMap(),
+) {
     NavigationBar {
         // A little inset at both ends, so the outer labels don't sit at the screen edge.
         Spacer(modifier = Modifier.width(EDGE_INSET))
@@ -133,10 +142,10 @@ fun HomeNavigationBar(selected: HomeTab, onSelect: (HomeTab) -> Unit, badges: Se
                 onClick = { onSelect(tab) },
                 icon = {
                     BadgedBox(badge = { TabBadge(tab in badges, counts[tab] ?: 0) }) {
-                        tab.TabIcon()
+                        tab.TabIcon(manga)
                     }
                 },
-                label = { TabLabel(tab, counts[tab] ?: 0) },
+                label = { TabLabel(tab, counts[tab] ?: 0, manga) },
             )
         }
         Spacer(modifier = Modifier.width(EDGE_INSET))
@@ -148,7 +157,13 @@ fun HomeNavigationBar(selected: HomeTab, onSelect: (HomeTab) -> Unit, badges: Se
  * there. Centred top to bottom, so the thumb reaches every tab.
  */
 @Composable
-fun HomeNavigationRail(selected: HomeTab, onSelect: (HomeTab) -> Unit, badges: Set<HomeTab> = emptySet(), counts: Map<HomeTab, Int> = emptyMap()) {
+fun HomeNavigationRail(
+    selected: HomeTab,
+    onSelect: (HomeTab) -> Unit,
+    manga: Boolean,
+    badges: Set<HomeTab> = emptySet(),
+    counts: Map<HomeTab, Int> = emptyMap(),
+) {
     NavigationRail {
         Spacer(modifier = Modifier.weight(1f))
         for (tab in HomeTab.entries) {
@@ -157,10 +172,10 @@ fun HomeNavigationRail(selected: HomeTab, onSelect: (HomeTab) -> Unit, badges: S
                 onClick = { onSelect(tab) },
                 icon = {
                     BadgedBox(badge = { TabBadge(tab in badges, counts[tab] ?: 0) }) {
-                        tab.TabIcon()
+                        tab.TabIcon(manga)
                     }
                 },
-                label = { TabLabel(tab, counts[tab] ?: 0) },
+                label = { TabLabel(tab, counts[tab] ?: 0, manga) },
             )
         }
         Spacer(modifier = Modifier.weight(1f))
@@ -170,5 +185,7 @@ fun HomeNavigationRail(selected: HomeTab, onSelect: (HomeTab) -> Unit, badges: S
 private const val LABEL_MAX_FONT_SCALE = 1.3f
 
 private val EDGE_INSET = 16.dp
+
+private const val MANGA_GLYPH = "漫"
 
 private val GLYPH_SIZE = 21.dp

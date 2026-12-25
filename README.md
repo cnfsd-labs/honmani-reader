@@ -77,7 +77,7 @@ conjugated: 食べさせられなかった leads straight to 食べる.
 - Your own book server (OPDS, such as Calibre-Web): browse, search, download; "Japanese books" at the top
   of its start page lists only those. A folder on the phone: add
   it once, or watch it (Settings → Books and sync) and its new books join when the library opens
-- Accent colours, or a random one every day or every launch (Settings → Appearance)
+- Accent colours, a second one for manga, or a random one every day or every launch (Settings → Appearance)
 - A home-screen widget: continue reading (cover, title, % read; a tap opens the book), cards to review (a tap
   opens the review) and today's reading goal. It updates when you use Honmani; placing it asks whether
   it should also update every hour (Settings → Goal and time, off by default)
