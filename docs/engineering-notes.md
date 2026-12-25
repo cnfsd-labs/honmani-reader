@@ -56,6 +56,7 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
   progress sync takes for the newest. A reload at the library loads the book list, never the parked book's address.
 - **Patch 0008** splits a book into chapters without parsing it when their character counts are stored (localStorage
   `honmani-sec-counts-v1`, by id and `lastBookModified`). Raise that `v1` whenever counting or the import changes, or places shift.
+  The page is measured at once, so before its layout is final: `measureAgainOnceSettled` must stay, or places are off by a paragraph.
 - **Reader settings:** ttu's localStorage is the only store (Honmani's own as `honmani*` keys); theme
   follows the system until the reader picks one (`honmaniAutoTheme`).
 - **Motion and sounds.** Animations use the springs in `ui/theme/Motion.kt` and run only when

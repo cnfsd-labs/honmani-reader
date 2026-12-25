@@ -604,3 +604,67 @@ test('An import never closes a book being read, but makes a parked one go', asyn
   await page.waitForURL(/\/manage/);
   await expect.poll(() => page.evaluate(() => window.__messages.some((m) => m.type === 'library.ready')), { timeout: 5_000 }).toBe(true);
 });
+
+for (const writingMode of ['vertical-rl', 'horizontal-tb']) {
+  test(`A layout that settles just after the book is shown still gives the right counts and page (${writingMode})`, async ({ page }) => {
+    await setUp(page, { viewMode: 'paginated', writingMode, fontFamilyGroupOne: 'IPAGothic', fontFamilyGroupTwo: 'IPAGothic' });
+    // The text grows in the same frame the reader measured it in ('late'), or before it ('early').
+    await page.addInitScript(() => {
+      const grow = () => {
+        const style = document.createElement('style');
+        style.textContent = '.book-content p { margin: 23px !important; }';
+        document.head.append(style);
+      };
+      const when = sessionStorage.getItem('grow');
+      if (when === 'late') document.addEventListener('ttu:book-ready', grow, { once: true });
+      if (when === 'early') document.addEventListener('DOMContentLoaded', grow, { once: true });
+    });
+    const paragraphs = Array.from({ length: 60 }, (_, i) => `第${i + 1}段落。吾輩は猫である。名前はまだ無い。どこで生れたかとんと見当がつかぬ。`);
+    await importBook(page, { ...multiChapterEpub, name: 'settle.epub', buffer: buildEpub({ title: '落ち着く本', paragraphs }) }, '落ち着く本');
+    const id = await openByTitle(page, '落ち着く本');
+    const count = async () => Number((await page.getByText(/^\s*\d+ \/ \d+/).first().textContent()).match(/\d+/)[0]);
+    const reopen = async (when) => {
+      await page.evaluate((when) => sessionStorage.setItem('grow', when), when);
+      await page.goto(`${server.url}/b?id=${id}`);
+      await expect(page.locator('div.fixed.inset-0.text-7xl')).toHaveCount(0, { timeout: 5_000 });
+      await page.waitForTimeout(300);
+    };
+    const readOn = async () => {
+      const counts = [];
+      for (let turn = 0; turn < 4; turn++) {
+        await page.keyboard.press(writingMode === 'vertical-rl' ? 'ArrowLeft' : 'ArrowRight');
+        await page.waitForTimeout(60);
+        counts.push(await count());
+      }
+      return counts;
+    };
+    const setBookmark = (exploredCharCount) => page.evaluate(({ id, exploredCharCount }) => new Promise((resolve, reject) => {
+      const request = indexedDB.open('books');
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const transaction = request.result.transaction('bookmark', 'readwrite');
+        transaction.objectStore('bookmark').put({ dataId: id, exploredCharCount, progress: 0, lastBookmarkModified: Date.now() });
+        transaction.oncomplete = () => { request.result.close(); resolve(undefined); };
+      };
+    }), { id, exploredCharCount });
+    const scrolled = () => page.evaluate(() => {
+      const el = document.querySelector('.book-content');
+      return [el.scrollLeft, el.scrollTop, el.firstElementChild.style.transform];
+    });
+
+    await setBookmark(0);
+    await reopen('early');
+    const expected = await readOn();
+    await setBookmark(0);
+    await reopen('late');
+    expect(await readOn()).toEqual(expected);
+
+    await setBookmark(expected[3]);
+    await reopen('early');
+    const expectedPage = await scrolled();
+    await setBookmark(expected[3]);
+    await reopen('late');
+    expect(await count()).toBe(expected[3]);
+    expect(await scrolled()).toEqual(expectedPage);
+  });
+}
