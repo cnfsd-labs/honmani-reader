@@ -18,10 +18,12 @@ import androidx.work.WorkManager
 import app.honmani.reader.data.ocr.RgbImage
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * WorkManager-backed [MangaOcrScheduler] running optional full-chapter OCR in a foreground
@@ -30,8 +32,9 @@ import kotlinx.coroutines.launch
 class WorkManagerMangaOcrScheduler(
     context: Context,
     scope: CoroutineScope,
-    private val workManager: WorkManager = WorkManager.getInstance(context),
+    workManagerProvider: () -> WorkManager = { WorkManager.getInstance(context) },
 ) : MangaOcrScheduler {
+    private val workManager: WorkManager by lazy(workManagerProvider)
 
     private data class ActiveMeta(
         val seriesId: String,
@@ -62,7 +65,8 @@ class WorkManagerMangaOcrScheduler(
 
     init {
         scope.launch {
-            workManager.getWorkInfosForUniqueWorkFlow(UNIQUE_WORK_NAME).collect { infos ->
+            val manager = withContext(Dispatchers.IO) { workManager }
+            manager.getWorkInfosForUniqueWorkFlow(UNIQUE_WORK_NAME).collect { infos ->
                 synchronized(this@WorkManagerMangaOcrScheduler) {
                     val awaited = awaitedWorkId
                     // Still about the job before the one just handed over.

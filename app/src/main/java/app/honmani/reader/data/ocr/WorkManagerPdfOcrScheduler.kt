@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * WorkManager-backed [PdfOcrScheduler] so scanned PDF -> EPUB OCR jobs survive backgrounding and
@@ -30,8 +31,9 @@ import kotlinx.coroutines.launch
 class WorkManagerPdfOcrScheduler(
     context: Context,
     scope: CoroutineScope,
-    private val workManager: WorkManager = WorkManager.getInstance(context),
+    workManagerProvider: () -> WorkManager = { WorkManager.getInstance(context) },
 ) : PdfOcrScheduler {
+    private val workManager: WorkManager by lazy(workManagerProvider)
 
     private data class JobMeta(
         val jobId: String,
@@ -53,7 +55,8 @@ class WorkManagerPdfOcrScheduler(
     init {
         scope.launch {
             var swept = false
-            workManager.getWorkInfosByTagFlow(TAG).collect { infos ->
+            val manager = withContext(Dispatchers.IO) { workManager }
+            manager.getWorkInfosByTagFlow(TAG).collect { infos ->
                 if (!swept) {
                     swept = true
                     val toCome = infos.filter { !it.state.isFinished }.mapNotNull { it.jobId() }

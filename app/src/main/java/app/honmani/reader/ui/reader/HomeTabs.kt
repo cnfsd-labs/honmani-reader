@@ -5,7 +5,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -30,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.honmani.reader.AppContainer
@@ -110,9 +110,10 @@ internal fun HomeTabs(
         overlays.ankiSettingsShown = false
     }
     val counts = mapOf(HomeTab.WORDS to reviewDue)
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        // In landscape (wider than tall) the tabs go at the side and the screens get no bottom bar.
-        val atTheSide = maxWidth > maxHeight
+    val configuration = LocalConfiguration.current
+    // In landscape (wider than tall) the tabs go at the side and the screens get no bottom bar.
+    val atTheSide = configuration.screenWidthDp > configuration.screenHeightDp
+    Box(modifier = Modifier.fillMaxSize()) {
         val motionOn = LocalMotionEnabled.current
         val firstTab = remember { booleanArrayOf(true) }
         val bottomBar = @Composable {

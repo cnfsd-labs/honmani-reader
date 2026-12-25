@@ -3,6 +3,7 @@ package app.honmani.reader
 import android.app.Application
 import androidx.work.Configuration
 import app.honmani.reader.diagnostics.CrashLog
+import app.honmani.reader.ui.reader.DocumentStartScripts
 
 /**
  * WorkManager starts on demand ([Configuration.Provider], its start-up initializer removed in the
@@ -24,5 +25,8 @@ class HonmaniApplication : Application(), Configuration.Provider {
         // instead of the main thread waiting for the disk then.
         getSharedPreferences(AppContainer.SETTINGS, MODE_PRIVATE)
         getSharedPreferences(AppContainer.DEVICE_SETTINGS, MODE_PRIVATE)
+        // Read the injected WebView scripts off the main thread so mounting the WebView after the
+        // first frame does not perform 24 synchronous asset reads on the UI thread.
+        DocumentStartScripts.preloadAsync(assets)
     }
 }

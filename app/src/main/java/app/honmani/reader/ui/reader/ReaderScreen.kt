@@ -8,7 +8,6 @@ import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -31,6 +30,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -45,8 +45,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
@@ -61,6 +63,7 @@ import app.honmani.reader.HonmaniApplication
 import app.honmani.reader.audio.UiSound
 import app.honmani.reader.data.ai.AiSentenceContext
 import app.honmani.reader.data.library.BookText
+import app.honmani.reader.data.manga.MangaLibrarySnapshot
 import app.honmani.reader.data.settings.ReaderSettings
 import app.honmani.reader.data.stats.ReadingStats
 import app.honmani.reader.data.stats.StatsPeriod
@@ -122,12 +125,14 @@ import app.honmani.reader.ui.theme.CollectSounds
 import app.honmani.reader.ui.words.OpenablePlaces
 import app.honmani.reader.widget.HonmaniWidget
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.stringResource
 
@@ -141,10 +146,17 @@ import org.jetbrains.compose.resources.stringResource
 fun ReaderScreen(
     viewModel: ReaderViewModel = viewModel(factory = ReaderViewModel.factory(LocalHonmaniContainer.current)),
 ) {
-    val supported = remember { isReaderWebViewSupported() }
+    // Checking WebView support calls WebViewFactory.getProvider() (~25 ms on cold start), and
+    // mounting the hidden WebView behind the library initializes Chromium (~135 ms). Defer both
+    // until after the first frame so the library draws immediately on cold start.
+    var webViewSupported by remember { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(Unit) {
+        withFrameNanos {}
+        webViewSupported = isReaderWebViewSupported()
+    }
 
     Surface(modifier = Modifier.fillMaxSize()) {
-        if (!supported) {
+        if (webViewSupported == false) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -155,13 +167,13 @@ fun ReaderScreen(
                 Text(stringResource(Res.string.reader_webview_unsupported))
             }
         } else {
-            ReaderWithTabs(viewModel)
+            ReaderWithTabs(viewModel, mountWebView = webViewSupported == true)
         }
     }
 }
 
 @Composable
-private fun ReaderWithTabs(viewModel: ReaderViewModel) {
+private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
     val panel by viewModel.panel.collectAsStateWithLifecycle()
     var atLibrary by remember { mutableStateOf(true) }
     // Keeps the tabs' saved state (Words page, scroll positions) while a book is open, so Back returns to it.
@@ -503,9 +515,17 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
         }
     }
     // Words due, for the badge on the Words tab, and the new words a session would start.
+    // Books are only needed by the library tabs and ReviewScreen, not while reading in the WebView
+    // (collecting them while reading recomposed ReaderWithTabs on every page-turn progress write).
     val reviewScope by container.reviewScope.collectAsStateWithLifecycle()
-    val reviewBooks by remember(container) { container.bookDao.observeAll() }.collectAsStateWithLifecycle(emptyList())
-    val mangaLibrary by container.mangaLibraryStore.state.collectAsStateWithLifecycle()
+    val observeLibraryLists = atLibrary || overlays.reviewShown
+    val reviewBooks by produceState(emptyList<app.honmani.reader.data.library.BookEntity>(), container, observeLibraryLists) {
+        if (observeLibraryLists) container.bookDao.observeAll().collect { value = it }
+    }
+    // MangaLibraryStore loads manga-library.json in init: open it off the main thread so frame 1 stays free of disk I/O.
+    val mangaLibrary by produceState(MangaLibrarySnapshot(), container) {
+        withContext(Dispatchers.IO) { container.mangaLibraryStore }.state.collect { value = it }
+    }
     val openable = remember(reviewBooks, mangaLibrary) {
         OpenablePlaces(reviewBooks.mapTo(HashSet()) { it.id }, OpenablePlaces.mangaChapters(mangaLibrary))
     }
@@ -577,12 +597,20 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
     var readAloudBarHeight by remember { mutableStateOf(0.dp) }
     val bookBottom = if (readAloudBarShown || audiobookBarShown) readAloudBarHeight else 0.dp
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val layoutMode = if (maxWidth >= 840.dp) LayoutMode.Expanded else LayoutMode.Compact
-        CompositionLocalProvider(LocalLayoutMode provides layoutMode) {
+    val configuration = LocalConfiguration.current
+    val density = LocalDensity.current
+    val layoutMode = if (configuration.screenWidthDp >= 840) LayoutMode.Expanded else LayoutMode.Compact
+    var readerHeightPx by remember { mutableIntStateOf(0) }
+    val readerAvailableHeight = if (readerHeightPx > 0) with(density) { readerHeightPx.toDp() } else configuration.screenHeightDp.dp
+    CompositionLocalProvider(LocalLayoutMode provides layoutMode) {
         Box(modifier = Modifier.fillMaxSize()) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize().then(frame?.let { Modifier.background(it) } ?: Modifier)) {
-            ReaderWebView(
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .onSizeChanged { readerHeightPx = it.height }
+                .then(frame?.let { Modifier.background(it) } ?: Modifier),
+        ) {
+            if (mountWebView) ReaderWebView(
                 onLookup = viewModel::onTap,
                 onDismiss = viewModel::dismiss,
                 highlight = viewModel.highlight,
@@ -779,7 +807,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
                         } else {
                             null
                         },
-                        availableHeight = maxHeight,
+                        availableHeight = readerAvailableHeight,
                         modifier = Modifier.align(Alignment.BottomCenter),
                     )
                 }
@@ -1133,7 +1161,6 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel) {
         // Above the home screen's navigation bar.
         if (atLibrary && !mangaOpen) {
             SwipeableSnackbarHost(sessionSnackbar, modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 80.dp))
-        }
         }
         }
     }

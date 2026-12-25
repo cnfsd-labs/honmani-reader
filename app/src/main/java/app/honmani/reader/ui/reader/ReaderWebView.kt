@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.pm.ActivityInfo
 import android.content.Intent
 import android.content.pm.ApplicationInfo
+import android.content.res.AssetManager
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Rect
@@ -114,6 +115,33 @@ private const val PLACE_NOTED_MS = 1_200L
 fun isReaderWebViewSupported(): Boolean =
     WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT) &&
         WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)
+
+/**
+ * Reads the injected document-start scripts once off the main thread ([preloadAsync]) so mounting
+ * the reader WebView after the first frame does not perform synchronous APK asset I/O on UI thread.
+ */
+internal object DocumentStartScripts {
+    @Volatile
+    private var cached: List<String>? = null
+    private val loading = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    fun preloadAsync(assets: AssetManager) {
+        if (cached != null || !loading.compareAndSet(false, true)) return
+        kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
+            runCatching { load(assets) }
+        }
+    }
+
+    fun get(assets: AssetManager): List<String> = cached ?: load(assets)
+
+    @Synchronized
+    private fun load(assets: AssetManager): List<String> {
+        cached?.let { return it }
+        return ReaderPolicy.DOCUMENT_START_SCRIPTS.map { script ->
+            assets.open(script).bufferedReader().use { it.readText() }
+        }.also { cached = it }
+    }
+}
 
 /**
  * ッツ Ebook Reader in a WebView. Taps on book text arrive in [onLookup], taps on the book away
@@ -616,8 +644,7 @@ private fun createReaderWebView(
         // RequiresFeature check satisfied.
         val allowedOrigins = setOf(READER_ORIGIN)
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-            for (script in ReaderPolicy.DOCUMENT_START_SCRIPTS) {
-                val source = context.assets.open(script).bufferedReader().use { it.readText() }
+            for (source in DocumentStartScripts.get(context.assets)) {
                 WebViewCompat.addDocumentStartJavaScript(this, source, allowedOrigins)
             }
         }

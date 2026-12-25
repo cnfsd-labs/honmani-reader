@@ -28,8 +28,12 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.util.UUID
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 
 class DictionaryImportWorker(
     context: Context,
@@ -303,7 +307,7 @@ class DictionaryImportWorker(
  * [DictionaryImporter] runs them one at a time.
  */
 class WorkManagerDictionaryImportScheduler(private val context: Context) : DictionaryImportScheduler {
-    private val workManager = WorkManager.getInstance(context)
+    private val workManager: WorkManager by lazy { WorkManager.getInstance(context) }
 
     override fun cancel(id: String) {
         val uuid = runCatching { UUID.fromString(id) }.getOrNull() ?: return
@@ -328,37 +332,41 @@ class WorkManagerDictionaryImportScheduler(private val context: Context) : Dicti
         workManager.enqueue(request)
     }
 
-    override val imports: Flow<List<ImportStatus>> =
-        workManager.getWorkInfosByTagFlow(TAG).map { infos ->
-            infos.mapNotNull { info ->
-                val id = info.id.toString()
-                val dictionaryId = info.tags.firstOrNull { it.startsWith(DICTIONARY_TAG) }?.removePrefix(DICTIONARY_TAG)
-                val replaces = info.tags.firstOrNull { it.startsWith(UPDATE_TAG) }?.removePrefix(UPDATE_TAG)?.toLongOrNull()
-                when (info.state) {
-                    WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED -> ImportStatus.Queued(id, replaces, dictionaryId)
-                    WorkInfo.State.RUNNING -> ImportStatus.Running(
-                        id = id,
-                        progress = DictionaryImportWorker.progressOf(info.progress),
-                        download = DictionaryImportWorker.downloadOf(info.progress),
-                        replaces = replaces,
-                        dictionaryId = dictionaryId,
-                    )
-                    WorkInfo.State.FAILED -> {
-                        val (error, detail) = DictionaryImportWorker.errorOf(info.outputData)
-                        ImportStatus.Failed(id, error, detail, dictionaryId, DictionaryImportWorker.reasonOf(info.outputData), replaces)
+    override val imports: Flow<List<ImportStatus>> = flow {
+        val manager = withContext(Dispatchers.IO) { workManager }
+        emitAll(
+            manager.getWorkInfosByTagFlow(TAG).map { infos ->
+                infos.mapNotNull { info ->
+                    val id = info.id.toString()
+                    val dictionaryId = info.tags.firstOrNull { it.startsWith(DICTIONARY_TAG) }?.removePrefix(DICTIONARY_TAG)
+                    val replaces = info.tags.firstOrNull { it.startsWith(UPDATE_TAG) }?.removePrefix(UPDATE_TAG)?.toLongOrNull()
+                    when (info.state) {
+                        WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED -> ImportStatus.Queued(id, replaces, dictionaryId)
+                        WorkInfo.State.RUNNING -> ImportStatus.Running(
+                            id = id,
+                            progress = DictionaryImportWorker.progressOf(info.progress),
+                            download = DictionaryImportWorker.downloadOf(info.progress),
+                            replaces = replaces,
+                            dictionaryId = dictionaryId,
+                        )
+                        WorkInfo.State.FAILED -> {
+                            val (error, detail) = DictionaryImportWorker.errorOf(info.outputData)
+                            ImportStatus.Failed(id, error, detail, dictionaryId, DictionaryImportWorker.reasonOf(info.outputData), replaces)
+                        }
+                        // Kept (not shown) so a cancelled catalog download is offered again.
+                        WorkInfo.State.CANCELLED -> ImportStatus.Failed(
+                            id,
+                            ImportError.CANCELLED,
+                            null,
+                            dictionaryId,
+                            replaces = replaces,
+                        )
+                        WorkInfo.State.SUCCEEDED -> null
                     }
-                    // Kept (not shown) so a cancelled catalog download is offered again.
-                    WorkInfo.State.CANCELLED -> ImportStatus.Failed(
-                        id,
-                        ImportError.CANCELLED,
-                        null,
-                        dictionaryId,
-                        replaces = replaces,
-                    )
-                    WorkInfo.State.SUCCEEDED -> null
                 }
-            }
-        }
+            },
+        )
+    }
 
     override fun download(dictionary: CatalogDictionary) {
         val request = OneTimeWorkRequestBuilder<DictionaryImportWorker>()

@@ -46,28 +46,31 @@ class MainActivity : ComponentActivity() {
         // Once per process (not on rotation, but also after Android killed the app in the background
         // and recreates it with saved state): new books from catalogues with automatic import,
         // new versions of installed dictionaries (offered in Dictionaries, not installed), and
-        // grading books that have no difficulty yet. Started off the main thread: setting it up
-        // builds the database, registers the network watch and asks whether the network is
-        // metered, all before the first frame otherwise.
+        // grading books that have no difficulty yet. Started after the first frame and off the main
+        // thread so startup background work does not contend with frame 1 on SQLite or CPU.
         if (container.claimStartWork()) {
-            container.applicationScope.launch {
-                container.opdsAutoImport.start()
-                container.dictionaryUpdateChecker.start()
-                container.startGrading()
-                container.startGlossIndex()
-                container.checkAutoBackupOffer()
-                container.sweepLeftovers()
+            window.decorView.post {
+                container.applicationScope.launch {
+                    container.opdsAutoImport.start()
+                    container.dictionaryUpdateChecker.start()
+                    container.startGrading()
+                    container.startGlossIndex()
+                    container.checkAutoBackupOffer()
+                    container.sweepLeftovers()
+                }
             }
         }
         // The launch intent and shortcuts only on a new start: a recreated activity got its intent already.
         if (savedInstanceState == null) {
             container.openedBooks.receive(intent)
             container.searchRequests.receive(intent)
-            // Calls into the system's shortcut service: off the main thread, not before the first frame.
+            // Calls into the system's shortcut service: after the first frame and off the main thread.
             val app = applicationContext
-            container.applicationScope.launch {
-                addSearchShortcut(app)
-                addReviewShortcut(app)
+            window.decorView.post {
+                container.applicationScope.launch {
+                    addSearchShortcut(app)
+                    addReviewShortcut(app)
+                }
             }
         }
         setContent {
