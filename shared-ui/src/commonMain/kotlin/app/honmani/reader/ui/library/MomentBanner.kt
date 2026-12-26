@@ -16,12 +16,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
@@ -38,11 +35,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.honmani.reader.data.stats.Milestone
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_dismiss
+import app.honmani.reader.ui.progress.MilestoneStamp
 import app.honmani.reader.ui.theme.LocalMotionEnabled
 import app.honmani.reader.ui.theme.motionBounce
 import app.honmani.reader.ui.theme.motionTween
@@ -59,6 +59,8 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun MomentBanner(
     text: String?,
+    /** The milestone whose stamp is set beside [text], as if stamped just now. */
+    milestone: Milestone?,
     actionLabel: String,
     onOpen: () -> Unit,
     onDismiss: () -> Unit,
@@ -68,12 +70,14 @@ fun MomentBanner(
     val dismissLabel = stringResource(Res.string.action_dismiss)
     // The text stays while the banner slides out; a fresh id resets swipe state whenever a banner appears.
     var lastText by remember { mutableStateOf(text.orEmpty()) }
+    var lastMilestone by remember { mutableStateOf(milestone) }
     var wasVisible by remember { mutableStateOf(false) }
     var bannerId by remember { mutableIntStateOf(0) }
     val currentOnDismiss by rememberUpdatedState(onDismiss)
     if (text != null) {
         if (!wasVisible || text != lastText) bannerId++
         lastText = text
+        lastMilestone = milestone
         wasVisible = true
     } else {
         wasVisible = false
@@ -124,12 +128,7 @@ fun MomentBanner(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
                     ) {
-                        Icon(
-                            Icons.Filled.Star,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(24.dp),
-                        )
+                        lastMilestone?.let { MilestoneStamp(it, fresh = true, modifier = Modifier.clearAndSetSemantics {}.size(52.dp)) }
                         Text(
                             lastText,
                             style = MaterialTheme.typography.titleMedium,

@@ -76,6 +76,7 @@ import app.honmani.reader.data.library.BookFormat
 import app.honmani.reader.data.library.FolderResult
 import app.honmani.reader.data.ocr.PdfOcrJobState
 import app.honmani.reader.data.opds.AutoImportStatus
+import app.honmani.reader.data.stats.Milestone
 import app.honmani.reader.readaloud.AudiobookExportResult
 import app.honmani.reader.sharedui.manga.MangaShelfScreen
 import app.honmani.reader.sharedui.ocr.PdfOcrConfirmSheet
@@ -416,6 +417,7 @@ fun LibraryScreen(
     // The banner shown now (null: none) and what became of it: a tap opens Progress, a swipe or the
     // timeout only hides it. Either way it counts as seen, but leaving the library first keeps it for next time.
     var banner by remember { mutableStateOf<String?>(null) }
+    var bannerMilestone by remember { mutableStateOf<Milestone?>(null) }
     var bannerOpened by remember { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(milestoneText) {
         if (milestoneText == null) {
@@ -429,6 +431,7 @@ fun LibraryScreen(
             }
             val showingMilestones = milestones
             bannerOpened = null
+            bannerMilestone = showingMilestones.maxByOrNull { it.goal }
             banner = milestoneText
             val opened = withTimeoutOrNull(BANNER_MS) { snapshotFlow { bannerOpened }.first { it != null } }
             banner = null
@@ -555,6 +558,8 @@ fun LibraryScreen(
         }
         MomentBanner(
             text = banner,
+            // Of several, the one that took the most.
+            milestone = bannerMilestone,
             actionLabel = viewProgress,
             onOpen = { bannerOpened = true },
             onDismiss = { if (bannerOpened == null) bannerOpened = false },

@@ -88,6 +88,7 @@ import app.honmani.reader.sharedui.resources.review_page_settings
 import app.honmani.reader.sharedui.resources.review_pick_book
 import app.honmani.reader.sharedui.resources.review_start
 import app.honmani.reader.sharedui.resources.review_start_description
+import app.honmani.reader.ui.CardArt
 import app.honmani.reader.ui.PullDownSheet
 import app.honmani.reader.ui.review.ReadNext
 import app.honmani.reader.ui.review.ReviewScopeChoice
@@ -212,10 +213,10 @@ fun ReviewPage(
                         textAlign = TextAlign.Center,
                     )
                 }
-                ReviewPageMode.Nothing -> Message(Res.string.review_page_nothing_title, Res.string.review_page_nothing_body)
-                ReviewPageMode.Ahead -> Message(Res.string.review_page_ahead_title, Res.string.review_page_ahead_body)
-                ReviewPageMode.NoStarred -> Message(Res.string.review_page_no_starred_title, Res.string.review_page_no_starred_body)
-                ReviewPageMode.NoWords -> Message(Res.string.review_page_no_words_title, Res.string.review_page_no_words_body)
+                ReviewPageMode.Nothing -> Message("済", Res.string.review_page_nothing_title, Res.string.review_page_nothing_body)
+                ReviewPageMode.Ahead -> Message("先", Res.string.review_page_ahead_title, Res.string.review_page_ahead_body)
+                ReviewPageMode.NoStarred -> Message("星", Res.string.review_page_no_starred_title, Res.string.review_page_no_starred_body)
+                ReviewPageMode.NoWords -> Message("語", Res.string.review_page_no_words_title, Res.string.review_page_no_words_body)
             }
             if (readNext != null && state.mode in EMPTY_MODES) {
                 Spacer(Modifier.height(8.dp))
@@ -400,7 +401,8 @@ internal fun BookPickerDialog(
 private val EMPTY_MODES = setOf(ReviewPageMode.Nothing, ReviewPageMode.NoStarred, ReviewPageMode.NoWords)
 
 @Composable
-private fun Message(title: StringResource, body: StringResource) {
+private fun Message(kanji: String, title: StringResource, body: StringResource) {
+    CardArt(kanji)
     Text(stringResource(title), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
     Text(
         stringResource(body),

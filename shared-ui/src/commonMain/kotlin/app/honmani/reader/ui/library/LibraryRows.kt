@@ -1,7 +1,6 @@
 package app.honmani.reader.ui.library
 
 import app.honmani.reader.ui.theme.MotionLinearProgress
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -23,17 +22,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -48,9 +40,9 @@ import app.honmani.reader.sharedui.resources.library_exporting
 import app.honmani.reader.sharedui.resources.library_exporting_start
 import app.honmani.reader.sharedui.resources.library_folder_importing
 import app.honmani.reader.sharedui.resources.library_folder_searching
+import app.honmani.reader.ui.EmptyArt
 import app.honmani.reader.ui.ProgressBar
 import app.honmani.reader.ui.theme.LocalEInk
-import app.honmani.reader.ui.theme.motionBounce
 import org.jetbrains.compose.resources.stringResource
 
 /** Progress of a folder import or the library export, with a way to stop it. */
@@ -126,9 +118,7 @@ internal fun EmptyLibrary(onAdd: () -> Unit, onFreeBooks: () -> Unit, onSample: 
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // A stitched cover tilts into place, as the first book to come; left out at large font sizes,
-        // where the buttons need the room.
-        if (LocalDensity.current.fontScale <= 1.3f) EmptyShelfCover()
+        EmptyShelfCover()
         Text(
             text = stringResource(Res.string.library_empty_title),
             style = MaterialTheme.typography.titleLarge,
@@ -153,29 +143,20 @@ internal fun EmptyLibrary(onAdd: () -> Unit, onFreeBooks: () -> Unit, onSample: 
     }
 }
 
-/** A book-shaped invitation above the empty library's title: it drops in with a little bounce. */
+/** The first book to come, as a stitched cover. */
 @Composable
 private fun EmptyShelfCover() {
-    var arrived by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { arrived = true }
-    val settle by animateFloatAsState(if (arrived) 1f else 0f, motionBounce(), label = "first cover")
     val shape = RoundedCornerShape(10.dp)
     val eInk = LocalEInk.current
-    PlaceholderCover(
-        title = "はじめての本", // "a first book": decoration, not UI text
-        modifier = Modifier
-            .padding(bottom = 24.dp)
-            .width(96.dp)
-            .aspectRatio(2f / 3f)
-            .graphicsLayer {
-                rotationZ = -4f - 10f * (1f - settle)
-                val scale = 0.85f + 0.15f * settle
-                scaleX = scale
-                scaleY = scale
-                alpha = settle.coerceIn(0f, 1f)
-            }
-            .then(if (eInk) Modifier else Modifier.shadow(3.dp, shape))
-            .clip(shape)
-            .then(if (eInk) Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape) else Modifier),
-    )
+    EmptyArt {
+        PlaceholderCover(
+            title = "はじめての本", // "a first book": decoration, not UI text
+            modifier = Modifier
+                .width(96.dp)
+                .aspectRatio(2f / 3f)
+                .then(if (eInk) Modifier else Modifier.shadow(3.dp, shape))
+                .clip(shape)
+                .then(if (eInk) Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape) else Modifier),
+        )
+    }
 }

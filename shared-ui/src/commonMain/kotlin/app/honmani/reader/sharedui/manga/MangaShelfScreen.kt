@@ -134,6 +134,7 @@ import app.honmani.reader.sharedui.resources.manga_sort_unread
 import app.honmani.reader.sharedui.resources.sort_easiest
 import app.honmani.reader.sharedui.resources.sort_hardest
 import app.honmani.reader.sharedui.resources.sort_title
+import app.honmani.reader.ui.MangaArt
 import app.honmani.reader.ui.DifficultyBadge
 import app.honmani.reader.ui.SwipeableSnackbarHost
 import app.honmani.reader.ui.library.ActionTooltip
@@ -692,6 +693,7 @@ private fun EmptyShelf(
         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(32.dp),
     ) {
+        MangaArt()
         Text(stringResource(Res.string.manga_empty_title), style = MaterialTheme.typography.titleLarge)
         Text(
             text = stringResource(if (hasFolders) Res.string.manga_empty_folders_message else Res.string.manga_empty_message),

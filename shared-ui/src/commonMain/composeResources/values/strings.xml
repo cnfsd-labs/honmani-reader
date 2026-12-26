@@ -1610,7 +1610,7 @@
     <string name="progress_level_title">Level</string>
     <string name="progress_level_how">Your level grows with every character you read and never goes down. A new title comes every 5 levels; it is just a name, nothing is locked.</string>
     <string name="progress_level_next_title">Next title: %1$s, at level %2$d.</string>
-    <string name="progress_milestones_how">Milestones are dated from your reading; words learned and Anki cards from the day Honmani first saw them.</string>
+    <string name="progress_milestones_how">Each stamp says its goal in kanji: 十万字 is 100,000 characters. Milestones are dated from your reading; words learned and Anki cards from the day Honmani first saw them.</string>
     <string name="progress_kind_characters">Characters read</string>
     <string name="progress_kind_hours">Hours of reading</string>
     <string name="progress_kind_books">Books finished</string>

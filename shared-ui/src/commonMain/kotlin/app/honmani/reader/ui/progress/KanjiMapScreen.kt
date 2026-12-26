@@ -122,30 +122,12 @@ fun KanjiMapEntry() {
                 Text(stringResource(Res.string.kanji_map_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            StateBar(current)
+            KanjiSky(current)
             Text(
                 stringResource(Res.string.kanji_map_count, number(current.met.toLong()), number(current.total.toLong()), number(current.known.toLong())),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-        }
-    }
-}
-
-/** Known, learning and met as one bar of all everyday kanji. */
-@Composable
-private fun StateBar(map: KanjiMap) {
-    val counts = remember(map) { map.groups.filter { it.grade != null }.flatMap { it.kanji }.groupingBy { it.state }.eachCount() }
-    // The track shows through where nothing was met yet: a card and an unseen kanji share a colour.
-    Surface(shape = RoundedCornerShape(5.dp), color = MaterialTheme.colorScheme.surfaceContainerHighest, modifier = Modifier.fillMaxWidth()) {
-        Row(modifier = Modifier.clearAndSetSemantics {}) {
-            for (state in KanjiState.entries.reversed()) {
-                val count = counts[state] ?: continue
-                val look = lookOf(state)
-                Surface(color = if (state == KanjiState.UNSEEN) Color.Transparent else look.fill, border = look.border, modifier = Modifier.weight(count.toFloat())) {
-                    Box(Modifier.fillMaxWidth().padding(5.dp))
-                }
-            }
         }
     }
 }

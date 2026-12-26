@@ -172,6 +172,8 @@ import org.jetbrains.compose.resources.stringResource
 fun StatisticsContent(
     modifier: Modifier = Modifier,
     onOpenLibrary: () -> Unit = {},
+    /** The reading calendar and the records, shown with all time. */
+    calendar: @Composable () -> Unit = {},
     viewModel: StatisticsViewModel = viewModel(factory = StatisticsViewModel.factory(LocalHonmaniContainer.current)),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -253,6 +255,7 @@ fun StatisticsContent(
                     val shortDate = remember(locale) {
                         localizedDateFormat(locale, "MMMd")
                     }
+                    calendar()
                     SpeedTrend(summary.speedTrend, shortDate)
                     LookupTrend(current.lookupTrend, shortDate)
                     val dateFormat = remember { mediumDateFormat() }

@@ -488,7 +488,7 @@ adb shell bmgr enable false
 - Settings -> Appearance -> Animations (on by default): off, E-ink mode or Android's animations off stop
   tab fades, panel slides, card moves and growing progress bars (the screens still change); on brings
   them back at once.
-- Progress -> Milestones: the calendar fits the width, arrows step through older weeks, a swipe on it
+- Progress -> Statistics -> All time: the calendar fits the width, arrows step through older weeks, a swipe on it
   turns the page. Level and milestones each have their own info text.
 - Progress -> Overview -> Reading summary (bottom card; never opens by itself): Month shows this month,
   the left arrow earlier months, the right arrow is off at the current period; Year likewise. Figures
