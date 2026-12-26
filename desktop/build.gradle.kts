@@ -31,6 +31,8 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.jb.lifecycle.runtime.compose)
+    testImplementation(libs.jb.lifecycle.viewmodel.compose)
 }
 
 compose.desktop {
@@ -68,4 +70,22 @@ tasks.register<JavaExec>("smokeTest") {
         layout.buildDirectory.file("compose/binaries/main/app/Honmani/Honmani.exe").get().asFile.path,
         layout.buildDirectory.dir("smoke").get().asFile.path,
     )
+}
+
+// The interface sounds are the Android app's (scripts/sounds).
+tasks.processResources {
+    from("../app/src/main/res/raw") {
+        include("ui_*.wav")
+        into("sounds")
+    }
+}
+
+// The class path of the picture tool (scripts/look), which runs without Gradle once compiled.
+tasks.register("lookClasspath") {
+    dependsOn("testClasses")
+    val classpath = sourceSets["test"].runtimeClasspath
+    val file = layout.buildDirectory.file("look-classpath.txt")
+    inputs.files(classpath)
+    outputs.file(file)
+    doLast { file.get().asFile.writeText(classpath.asPath) }
 }
