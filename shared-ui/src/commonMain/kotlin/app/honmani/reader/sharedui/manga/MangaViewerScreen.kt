@@ -141,6 +141,7 @@ import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_back
 import app.honmani.reader.sharedui.resources.action_dismiss
 import app.honmani.reader.sharedui.resources.action_more_options
+import app.honmani.reader.sharedui.resources.ic_ambience
 import app.honmani.reader.sharedui.resources.ic_bubble
 import app.honmani.reader.sharedui.resources.ic_bubble_outline
 import app.honmani.reader.sharedui.resources.manga_bubble_frames
@@ -164,6 +165,9 @@ import app.honmani.reader.sharedui.resources.manga_region_empty
 import app.honmani.reader.sharedui.resources.manga_region_failed
 import app.honmani.reader.sharedui.resources.manga_scan_visible
 import app.honmani.reader.sharedui.resources.manga_scan_visible_running
+import app.honmani.reader.sharedui.resources.settings_ambience
+import app.honmani.reader.ui.settings.AmbienceDialog
+import app.honmani.reader.ui.settings.AmbienceWhileReading
 import app.honmani.reader.ui.settings.OcrModelsSettingsScreen
 import app.honmani.reader.ui.theme.Haptic
 import app.honmani.reader.ui.theme.LocalEInk
@@ -227,6 +231,10 @@ fun MangaViewerScreen(
     val motionEnabled = LocalMotionEnabled.current
     val eInk = LocalEInk.current
     val scope = rememberCoroutineScope()
+
+    AmbienceWhileReading()
+    var choosingAmbience by remember { mutableStateOf(false) }
+    if (choosingAmbience) AmbienceDialog(onDismiss = { choosingAmbience = false })
 
     val store = container.mangaLibraryStore
     val snapshot by store.state.collectAsState()
@@ -1249,6 +1257,14 @@ fun MangaViewerScreen(
                                 onClick = {
                                     showModeMenu = false
                                     showBubbleOutlines = !showBubbleOutlines
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(Res.string.settings_ambience)) },
+                                leadingIcon = { Icon(painterResource(Res.drawable.ic_ambience), contentDescription = null) },
+                                onClick = {
+                                    showModeMenu = false
+                                    choosingAmbience = true
                                 },
                             )
                             HorizontalDivider()

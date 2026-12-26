@@ -38,6 +38,9 @@ data class WordMark(val start: Int, val length: Int, val kind: Kind) {
 
         /** A word whose review card is due today: its own tint, instead of the [LEARNING] one. */
         DUE,
+
+        /** A [LEARNING] word that is nearly known ([WordKnowledge.isFamiliar]): a fainter tint, so marks fade as words are learned. */
+        FAMILIAR,
     }
 }
 
@@ -90,7 +93,8 @@ object WordMarks {
                 if (formDue) {
                     marks += WordMark(token.start, form.length, WordMark.Kind.DUE)
                 } else if (tint) {
-                    marks += WordMark(token.start, form.length, WordMark.Kind.LEARNING)
+                    val familiar = keys.ifEmpty { setOf(token.key) }.all(knowledge::isFamiliar)
+                    marks += WordMark(token.start, form.length, if (familiar) WordMark.Kind.FAMILIAR else WordMark.Kind.LEARNING)
                 }
                 formEnd = token.start + form.length
                 continue
@@ -101,7 +105,8 @@ object WordMarks {
             if (knowledge.isIgnored(token.key)) continue
             val kind = when {
                 isDue(token.key, due, knowledge) -> WordMark.Kind.DUE
-                tint && knowledge.isLearning(token.key) -> WordMark.Kind.LEARNING
+                tint && knowledge.isLearning(token.key) ->
+                    if (knowledge.isFamiliar(token.key)) WordMark.Kind.FAMILIAR else WordMark.Kind.LEARNING
                 tint && mode == WordMarksMode.NEW && knowledge.isNew(token.key) -> WordMark.Kind.NEW
                 else -> null
             }

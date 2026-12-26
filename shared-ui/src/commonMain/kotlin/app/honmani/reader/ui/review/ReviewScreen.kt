@@ -158,6 +158,8 @@ import app.honmani.reader.sharedui.resources.review_done_held_back
 import app.honmani.reader.sharedui.resources.review_done_known_words
 import app.honmani.reader.sharedui.resources.review_done_known_words_more
 import app.honmani.reader.sharedui.resources.review_done_limit_reached
+import app.honmani.reader.sharedui.resources.review_done_missed
+import app.honmani.reader.sharedui.resources.review_done_missed_more
 import app.honmani.reader.sharedui.resources.review_done_now_known
 import app.honmani.reader.sharedui.resources.review_done_remembered
 import app.honmani.reader.sharedui.resources.review_done_time
@@ -205,6 +207,7 @@ import app.honmani.reader.ui.reader.FuriganaDialog
 import app.honmani.reader.ui.reader.Headword
 import app.honmani.reader.ui.reader.LookupPanel
 import app.honmani.reader.ui.reader.ReaderViewModel
+import app.honmani.reader.ui.reader.WordPitch
 import app.honmani.reader.ui.stats.duration as statsDuration
 import app.honmani.reader.ui.theme.CollectHaptics
 import app.honmani.reader.ui.theme.Haptic
@@ -801,9 +804,13 @@ private fun CardFace(
                     if (sentence != null) {
                         // The word on its own, the largest thing on the back, its reading over the kanji.
                         Headword(remember(card) { Furigana.shown(card.expression, card.reading, card.furigana) }, large = true)
+                        if (revealed) WordPitch(card.expression, card.reading, MaterialTheme.typography.titleMedium)
                         Spacer(Modifier.height(10.dp))
                     } else if (reading != null) {
-                        Text(reading, style = MaterialTheme.typography.headlineSmall.ja(), textAlign = TextAlign.Center)
+                        val style = MaterialTheme.typography.headlineSmall
+                        WordPitch(card.expression, card.reading, style) {
+                            Text(reading, style = style.ja(), textAlign = TextAlign.Center)
+                        }
                         Spacer(Modifier.height(10.dp))
                     }
                     Text(
@@ -1195,6 +1202,10 @@ private fun Finished(
                 textAlign = TextAlign.Center,
             )
         }
+        if (state.missed.isNotEmpty()) {
+            Spacer(Modifier.height(20.dp))
+            Missed(state.missed)
+        }
         if (state.heldBack > 0) {
             Spacer(Modifier.height(20.dp))
             HeldBack(state.heldBack, onReviewMore)
@@ -1249,6 +1260,49 @@ private fun Figure(value: String, label: String) {
     }
 }
 
+/** The words forgotten in the session, once more with reading and meaning: the ones a second look helps most. */
+@Composable
+private fun Missed(words: List<MissedWord>) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(16.dp)) {
+            Text(
+                stringResource(Res.string.review_done_missed),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.semantics { heading() },
+            )
+            for (word in words.take(MISSED_SHOWN)) {
+                Column(modifier = Modifier.semantics(mergeDescendants = true) {}) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(word.expression, style = MaterialTheme.typography.titleMedium.ja(), modifier = Modifier.alignByBaseline())
+                        if (word.reading.isNotBlank() && word.reading != word.expression) {
+                            Text(
+                                word.reading,
+                                style = MaterialTheme.typography.bodyMedium.ja(),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.alignByBaseline(),
+                            )
+                        }
+                    }
+                    Text(word.gloss, style = MaterialTheme.typography.bodyMedium.ja(), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            val more = words.size - MISSED_SHOWN
+            if (more > 0) {
+                Text(
+                    pluralStringResource(Res.plurals.review_done_missed_more, more, more),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
 /** What the daily limit kept back today, gently, with a short extra session for whoever wants it. */
 @Composable
 private fun HeldBack(count: Int, onReviewMore: () -> Unit) {
@@ -1297,6 +1351,7 @@ private const val ENTER_SCALE = 0.96f
 private const val BURST_MS = 900
 private const val BURST_DOTS = 24
 private const val KNOWN_WORDS_SHOWN = 12
+private const val MISSED_SHOWN = 8
 private val FIGURE_WIDTH = 88.dp
 private val CHECK_SIZE = 72.dp
 private val BURST_AREA = 200.dp

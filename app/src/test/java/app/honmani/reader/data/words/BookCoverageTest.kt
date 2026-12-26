@@ -38,6 +38,19 @@ class BookCoverageTest {
     }
 
     @Test
+    fun theWordsUsedMostRaiseWhatIsKnown() {
+        // Thirty words, the first twenty used nine times each, the rest once: 190 uses.
+        val long = BookWords(
+            keys = List(30) { "語$it" },
+            ranks = IntArray(30) { 1_000 + it },
+            positions = List(30) { ShortArray(if (it < 20) 9 else 1) },
+        )
+        assertEquals(180f / 190, BookCoverage.of(long, WordKnowledge.EMPTY)!!.withTop!!, 0.001f)
+        // A handful of new words needs no first list.
+        assertNull(BookCoverage.of(book, WordKnowledge.EMPTY)!!.withTop)
+    }
+
+    @Test
     fun everyWordKnownOrLearningLeavesNothingNew() {
         val state = knowledge(known = setOf("猫", "鼬"), learning = setOf("行く"))
 

@@ -17,7 +17,7 @@ private fun SwitchSection(entry: SettingsEntry, value: StateFlow<Boolean>, onCha
     SettingsSwitchRow(entry, checked = on, onCheckedChange = onChange)
 }
 
-/** Settings → Reading: "Keep playing with the screen off" for read aloud and audiobooks (on by default). */
+/** Settings → Reading: "Read aloud with the screen off" for read aloud and audiobooks (on by default). */
 @Composable
 fun KeepPlayingSection() {
     val settings = LocalHonmaniContainer.current.readAloudSettings

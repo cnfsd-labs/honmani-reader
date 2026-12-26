@@ -271,6 +271,28 @@ interface WordDao : TombstoneWriter {
     )
     suspend fun latestLookup(wordId: Long): WordLookupEntity?
 
+    /** The word containing [kanji] that was looked up first of all; null if none ever was. */
+    @Query(
+        "SELECT * FROM word WHERE instr(expression, :kanji) > 0 AND ignored = 0 AND lookup_count > 0 AND first_looked_up_at > 0 " +
+            "ORDER BY first_looked_up_at, id LIMIT 1",
+    )
+    suspend fun firstLookedUpWith(kanji: String): WordEntity?
+
+    /** The words looked up in a book at [from] or later, the latest first. */
+    @Query(
+        "SELECT word.* FROM word JOIN word_lookup ON word_lookup.word_id = word.id " +
+            "WHERE word_lookup.book_id = :bookId AND word_lookup.looked_up_at >= :from AND word.ignored = 0 " +
+            "GROUP BY word.id ORDER BY MAX(word_lookup.looked_up_at) DESC, word.id DESC LIMIT :limit",
+    )
+    suspend fun lastWordsOf(bookId: Long, from: Long, limit: Int): List<WordEntity>
+
+    /** The sentence of a book's latest lookup at [from] or later that has one. */
+    @Query(
+        "SELECT sentence FROM word_lookup WHERE book_id = :bookId AND looked_up_at >= :from AND sentence <> '' " +
+            "ORDER BY looked_up_at DESC, id DESC LIMIT 1",
+    )
+    suspend fun lastSentenceOf(bookId: Long, from: Long): String?
+
     /** Keeps the [keep] latest lookups of a word. */
     @Query(
         "DELETE FROM word_lookup WHERE word_id = :wordId AND id NOT IN " +

@@ -129,6 +129,8 @@ internal fun LookupGroupItem(
     onShowKanji: (String) -> Unit = {},
     /** The reader's furigana correction of this word (see [FuriganaOverride]); empty if none. */
     furigana: String = "",
+    /** The sentence the word was tapped in, for "met before" ([MetBefore]); null shows none. */
+    metIn: String? = null,
 ) {
     val folded = detail == Detail.FOLDED
     val motion = LocalMotionEnabled.current
@@ -244,6 +246,7 @@ internal fun LookupGroupItem(
             brief && hidden -> DetailLink(stringResource(Res.string.lookup_show_more)) { onDetail(Detail.FULL) }
             detail == Detail.FULL -> DetailLink(stringResource(Res.string.lookup_show_less)) { onDetail(Detail.BRIEF) }
         }
+        if (metIn != null) MetBefore(group.expression, group.reading, metIn)
         ExamplesRow(group.expression, group.reading, onLookupWord)
     }
 }

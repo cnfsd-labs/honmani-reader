@@ -22,6 +22,9 @@ object WordProgress {
     const val KNOWN = 9
     const val LOOKUP_COST = 3
 
+    /** From here on a word being learned is familiar: more than halfway to [KNOWN]. */
+    const val FAMILIAR = 5
+
     fun percent(steps: Int): Int = (steps * 100.0 / KNOWN).roundToInt()
 
     /**

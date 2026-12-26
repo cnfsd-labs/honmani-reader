@@ -28,6 +28,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -49,6 +50,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.honmani.reader.lookup.Frequency
 import app.honmani.reader.lookup.Furigana
 import app.honmani.reader.lookup.LookupGroup
@@ -56,6 +58,7 @@ import app.honmani.reader.lookup.LookupGroups
 import app.honmani.reader.lookup.PitchAccent
 import app.honmani.reader.lookup.PitchMora
 import app.honmani.reader.lookup.RubySegment
+import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.lookup_frequency_badge
 import app.honmani.reader.sharedui.resources.lookup_frequency_count_explained
@@ -376,6 +379,27 @@ private fun PitchHeadword(word: String, pattern: List<PitchMora>) {
             MaterialTheme.typography.headlineSmall.ja(),
         )
     }
+}
+
+/**
+ * A word's reading with its accent, looked up here: for the back of a review card. [fallback] is
+ * shown while there is none (no pitch dictionary, the setting off, an unknown word).
+ */
+@Composable
+internal fun WordPitch(expression: String, reading: String, style: TextStyle, fallback: @Composable () -> Unit = {}) {
+    val container = LocalHonmaniContainer.current
+    val wanted by container.appearanceSettings.showPitch.collectAsStateWithLifecycle()
+    val kana = reading.ifEmpty { expression }
+    val pattern by produceState(emptyList<PitchMora>(), expression, kana, wanted) {
+        value = if (!wanted) {
+            emptyList()
+        } else {
+            container.dictionaryLookup.pitches(expression, kana).firstNotNullOfOrNull { step ->
+                PitchAccent.pattern(kana, step).takeIf { it.isNotEmpty() }
+            }.orEmpty()
+        }
+    }
+    if (pattern.isEmpty()) fallback() else PitchReading(pattern, style = style)
 }
 
 /** Kana with a line above the high morae and a step down after the downstep. */

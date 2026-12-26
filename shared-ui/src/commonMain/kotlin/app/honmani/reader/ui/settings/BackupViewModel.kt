@@ -185,6 +185,7 @@ class BackupViewModel(
         container.readingTimeSettings.reload()
         container.readAloudSettings.reload()
         container.highlightSettings.reload()
+        container.ambienceSettings.reload()
         container.ankiSettings.reload()
         container.reviewSettings.reload()
         container.daySettings.reload()

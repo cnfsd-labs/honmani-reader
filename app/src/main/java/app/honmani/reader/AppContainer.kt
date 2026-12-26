@@ -14,6 +14,8 @@ import app.honmani.reader.anki.AnkiDroid
 import app.honmani.reader.anki.DuckingFocus
 import app.honmani.reader.anki.PhoneVoice
 import app.honmani.reader.anki.WordAudio
+import app.honmani.reader.audio.AmbienceOutput
+import app.honmani.reader.audio.AndroidAmbienceOutput
 import app.honmani.reader.audio.UiSounds
 import app.honmani.reader.data.HonmaniDatabase
 import app.honmani.reader.data.backup.ContentFolderTarget
@@ -179,7 +181,9 @@ class AppContainer(context: Context) : HonmaniContainer() {
      * The lookup panel's listen button: the card voice, or the phone's when card audio is off;
      * its read-aloud button for the sentence always uses the phone's voice.
      */
-    override val uiSounds: UiSounds by lazy { UiSounds(appContext, appearanceSettings.sounds, wordAudio) }
+    override val uiSounds: UiSounds by lazy { UiSounds(appContext, appearanceSettings.sounds, wordAudio, ambiencePlaying = { ambience.playing }) }
+
+    override fun openAmbienceOutput(): AmbienceOutput? = AndroidAmbienceOutput.open()
 
     override val wordAudio: WordAudio by lazy {
         WordAudio(

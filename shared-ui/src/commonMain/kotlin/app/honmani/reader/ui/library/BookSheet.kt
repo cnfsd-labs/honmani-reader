@@ -65,6 +65,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.honmani.reader.data.difficulty.GradingState
 import app.honmani.reader.data.library.FolderResult
+import app.honmani.reader.data.words.BookCoverage
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_hide_book
@@ -92,6 +93,7 @@ import app.honmani.reader.sharedui.resources.book_hidden
 import app.honmani.reader.sharedui.resources.book_known_words
 import app.honmani.reader.sharedui.resources.book_new_words
 import app.honmani.reader.sharedui.resources.book_new_words_choose
+import app.honmani.reader.sharedui.resources.book_new_words_gain
 import app.honmani.reader.sharedui.resources.book_new_words_unknown
 import app.honmani.reader.sharedui.resources.book_nothing_counted
 import app.honmani.reader.sharedui.resources.book_of_characters
@@ -499,7 +501,8 @@ private fun DifficultyCard(
                 )
                 ProgressBar(progress = { coverage.known.toFloat() }, modifier = Modifier.fillMaxWidth())
             }
-            onLearn?.let { NewWordsRow(stats.coverage?.newWords, it) }
+            stats.coverage?.road?.let { BookRoadChart(it, stats.progress, showNote = expanded) }
+            onLearn?.let { NewWordsRow(stats.coverage, it) }
             if (expanded) {
                 Text(
                     text = stringResource(
@@ -656,7 +659,10 @@ private fun Fact(label: String, value: String, modifier: Modifier = Modifier, de
 
 /** What to learn first: the count of the book's new words, opening the list to choose from. */
 @Composable
-private fun NewWordsRow(count: Int?, onClick: () -> Unit) {
+private fun NewWordsRow(coverage: BookCoverage?, onClick: () -> Unit) {
+    val count = coverage?.newWords
+    // What the first list is worth: "Known words 25% → 44%", if it is worth a percent.
+    val gain = coverage?.withTop?.let { (coverage.known * 100).toInt() to (it * 100).toInt() }?.takeIf { (now, then) -> then > now }
     val eInk = LocalEInk.current
     Surface(
         onClick = onClick,
@@ -679,7 +685,14 @@ private fun NewWordsRow(count: Int?, onClick: () -> Unit) {
                     },
                     style = MaterialTheme.typography.titleSmall,
                 )
-                Text(stringResource(Res.string.book_new_words_choose), style = MaterialTheme.typography.bodySmall)
+                Text(
+                    if (gain != null) {
+                        stringResource(Res.string.book_new_words_gain, BookCoverage.TOP, gain.first, gain.second)
+                    } else {
+                        stringResource(Res.string.book_new_words_choose)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
         }

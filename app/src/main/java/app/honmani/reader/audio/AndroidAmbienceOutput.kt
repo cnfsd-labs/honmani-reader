@@ -1,0 +1,42 @@
+package app.honmani.reader.audio
+
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
+
+/**
+ * The background sound on the phone: media volume, and no audio focus, so the reader's own music or
+ * podcast is neither paused nor made quieter by it.
+ */
+class AndroidAmbienceOutput private constructor(private val track: AudioTrack) : AmbienceOutput {
+    override fun write(samples: ShortArray): Boolean = track.write(samples, 0, samples.size) >= 0
+
+    override fun close() = track.release()
+
+    companion object {
+        /** A quarter of a second ahead, so a busy moment leaves no gap. */
+        private const val BUFFER_BYTES = AmbienceSound.RATE
+
+        fun open(): AmbienceOutput? {
+            val smallest = AudioTrack.getMinBufferSize(AmbienceSound.RATE, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT)
+            if (smallest <= 0) return null
+            val track = AudioTrack.Builder()
+                .setAudioAttributes(
+                    AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build(),
+                )
+                .setAudioFormat(
+                    AudioFormat.Builder().setSampleRate(AmbienceSound.RATE).setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT).build(),
+                )
+                .setTransferMode(AudioTrack.MODE_STREAM)
+                .setBufferSizeInBytes(maxOf(smallest, BUFFER_BYTES))
+                .build()
+            if (track.state != AudioTrack.STATE_INITIALIZED) {
+                track.release()
+                return null
+            }
+            track.play()
+            return AndroidAmbienceOutput(track)
+        }
+    }
+}

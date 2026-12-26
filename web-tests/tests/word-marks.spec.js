@@ -70,6 +70,18 @@ test('a word due for review gets its own tint', async ({ page }) => {
   expect(css).toMatch(/::highlight\(honmani-due\) \{ background-color: rgba\(/);
 });
 
+test('a nearly known word gets a fainter tint than one just met', async ({ page }) => {
+  await openBook(page, '<p style="font-size: 32px">彼は東京に住む。</p>');
+  await answer(page, [[2, 2, 5], [5, 2, 0]]);
+  const marked = (name) => page.evaluate((name) => [...(CSS.highlights.get(name) ?? [])].map((range) => range.toString()), name);
+  await expect.poll(() => marked('honmani-familiar')).toEqual(['東京']);
+  await expect.poll(() => marked('honmani-learning')).toEqual(['住む']);
+  const css = await page.evaluate(() => document.getElementById('honmani-marks-style').textContent);
+  const alpha = (name) => Number(new RegExp(`${name}\\) \\{ background-color: rgba\\([^)]*, ([\\d.]+)\\)`).exec(css)[1]);
+  expect(alpha('honmani-familiar')).toBeGreaterThan(0);
+  expect(alpha('honmani-familiar')).toBeLessThan(alpha('honmani-learning'));
+});
+
 // Amber, unless the accent is near amber (the default yellow): then blue.
 for (const [name, background, color, accent, red] of [
   ['light', '#ffffff', '#000000', '#ffc400', 60],

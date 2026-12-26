@@ -40,6 +40,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,9 +55,12 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.audiobook_menu_paired_short
 import app.honmani.reader.sharedui.resources.book_time_left
+import app.honmani.reader.sharedui.resources.ic_ambience
 import app.honmani.reader.sharedui.resources.ic_audiobook
 import app.honmani.reader.sharedui.resources.ic_bookmark
 import app.honmani.reader.sharedui.resources.ic_bookmark_add
@@ -66,9 +70,8 @@ import app.honmani.reader.sharedui.resources.ic_listen
 import app.honmani.reader.sharedui.resources.ic_pronunciations
 import app.honmani.reader.sharedui.resources.ic_tune
 import app.honmani.reader.sharedui.resources.ic_visible
-import app.honmani.reader.sharedui.resources.reader_menu_audiobook
 import app.honmani.reader.sharedui.resources.reader_menu_add_bookmark
-import app.honmani.reader.sharedui.resources.reader_menu_remove_bookmark
+import app.honmani.reader.sharedui.resources.reader_menu_audiobook
 import app.honmani.reader.sharedui.resources.reader_menu_bookmarks
 import app.honmani.reader.sharedui.resources.reader_menu_close_book
 import app.honmani.reader.sharedui.resources.reader_menu_contents
@@ -78,6 +81,7 @@ import app.honmani.reader.sharedui.resources.reader_menu_progress_details
 import app.honmani.reader.sharedui.resources.reader_menu_pronunciations
 import app.honmani.reader.sharedui.resources.reader_menu_pronunciations_count
 import app.honmani.reader.sharedui.resources.reader_menu_read_aloud
+import app.honmani.reader.sharedui.resources.reader_menu_remove_bookmark
 import app.honmani.reader.sharedui.resources.reader_menu_search_short
 import app.honmani.reader.sharedui.resources.reader_menu_settings
 import app.honmani.reader.sharedui.resources.reader_menu_slider
@@ -89,9 +93,12 @@ import app.honmani.reader.sharedui.resources.session_stats_lookups
 import app.honmani.reader.sharedui.resources.session_stats_seconds
 import app.honmani.reader.sharedui.resources.session_stats_speed
 import app.honmani.reader.sharedui.resources.session_stats_title
+import app.honmani.reader.sharedui.resources.settings_ambience
 import app.honmani.reader.sharedui.resources.sync_now
 import app.honmani.reader.ui.InfoAction
 import app.honmani.reader.ui.PullDownSheet
+import app.honmani.reader.ui.settings.AmbienceDialog
+import app.honmani.reader.ui.settings.label
 import app.honmani.reader.ui.stats.duration
 import app.honmani.reader.ui.theme.Haptic
 import app.honmani.reader.ui.theme.LocalEInk
@@ -146,6 +153,8 @@ fun ReaderMenuSheet(
     onSetShowProgress: (Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    var choosingAmbience by rememberSaveable { mutableStateOf(false) }
+    if (choosingAmbience) AmbienceDialog(onDismiss = { choosingAmbience = false })
     PullDownSheet(onDismiss = onDismiss) {
         val colors = ListItemDefaults.colors(containerColor = Color.Transparent)
         Column(modifier = Modifier.navigationBarsPadding().verticalScroll(rememberScrollState(), overscrollEffect = null).padding(bottom = 8.dp)) {
@@ -202,6 +211,14 @@ fun ReaderMenuSheet(
                 modifier = Modifier.clickable(role = Role.Button, onClick = onSessionWords),
             )
             HorizontalDivider()
+            val ambience by LocalHonmaniContainer.current.ambienceSettings.scene.collectAsStateWithLifecycle()
+            ListItem(
+                leadingContent = { Icon(painterResource(Res.drawable.ic_ambience), contentDescription = null) },
+                headlineContent = { Text(stringResource(Res.string.settings_ambience)) },
+                supportingContent = { Text(stringResource(ambience.label)) },
+                colors = colors,
+                modifier = Modifier.clickable(role = Role.Button) { choosingAmbience = true },
+            )
             ListItem(
                 leadingContent = { Icon(painterResource(Res.drawable.ic_pronunciations), contentDescription = null) },
                 headlineContent = { Text(stringResource(Res.string.reader_menu_pronunciations)) },

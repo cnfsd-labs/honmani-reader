@@ -8,22 +8,39 @@ import app.honmani.reader.data.difficulty.BookWords
  * text, and how many distinct words are neither known nor in Learning. Not an estimate: a new
  * reader knows 0%, and words in Learning are not known yet.
  */
-data class BookCoverage(val known: Float, val newWords: Int) {
+data class BookCoverage(
+    val known: Float,
+    val newWords: Int,
+    /** What [known] becomes once the [TOP] new words the book uses most are known; null when it has fewer. */
+    val withTop: Float? = null,
+    /** Where the book is hard; null for a short text, or where nobody asked. */
+    val road: BookRoad? = null,
+) {
     companion object {
+        /** A first list to learn: an evening or two. */
+        const val TOP = 20
+
         fun of(words: BookWords, knowledge: WordKnowledge): BookCoverage? {
             var all = 0L
             var known = 0L
             var newWords = 0
+            val newUses = ArrayList<Int>()
             for (i in 0 until words.size) {
                 val uses = words.positions[i].size
                 val key = words.keys[i]
                 // Ignored words (names, wrong splits) count neither as known nor as text to know.
                 if (knowledge.isIgnored(key)) continue
                 all += uses
-                if (knowledge.isKnown(key)) known += uses else if (!knowledge.isLearning(key)) newWords++
+                if (knowledge.isKnown(key)) {
+                    known += uses
+                } else if (!knowledge.isLearning(key)) {
+                    newWords++
+                    newUses += uses
+                }
             }
             if (all == 0L) return null
-            return BookCoverage(known.toFloat() / all, newWords)
+            val withTop = if (newWords < TOP) null else (known + newUses.sortedDescending().take(TOP).sum()).toFloat() / all
+            return BookCoverage(known.toFloat() / all, newWords, withTop)
         }
     }
 }

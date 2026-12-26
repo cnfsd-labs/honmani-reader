@@ -37,6 +37,8 @@ class BackupSettingKeysTest {
                 "ui_animations" to "boolean",
                 "lookup_panel_animation" to "boolean",
                 "highlight_extent" to "string",
+                "ambience_scene" to "string",
+                "ambience_volume" to "int",
                 "read_aloud_rate" to "float",
                 "keep_playing_screen_off" to "boolean",
                 "review_new_per_day" to "int",

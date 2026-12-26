@@ -90,6 +90,7 @@ internal fun ReaderBookSheets(
         val shareTitle = stringResource(Res.string.highlight_share)
         HighlightsSheet(
             highlights = current.highlights,
+            book = current.book,
             here = overlays.listPlace,
             onOpen = { highlight ->
                 overlays.highlightsShown = false

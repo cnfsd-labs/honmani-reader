@@ -22,6 +22,8 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -52,6 +54,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.data.library.BOOKMARK_NAME_MAX
+import app.honmani.reader.data.library.BookEntity
 import app.honmani.reader.data.library.BookmarkEntity
 import app.honmani.reader.data.library.HighlightEntity
 import app.honmani.reader.sharedui.resources.Res
@@ -65,6 +68,8 @@ import app.honmani.reader.sharedui.resources.bookmark_go_there
 import app.honmani.reader.sharedui.resources.bookmark_name_label
 import app.honmani.reader.sharedui.resources.bookmark_rename
 import app.honmani.reader.sharedui.resources.bookmark_rename_title
+import app.honmani.reader.sharedui.resources.highlight_as_picture
+import app.honmani.reader.sharedui.resources.highlight_as_text
 import app.honmani.reader.sharedui.resources.highlight_copy
 import app.honmani.reader.sharedui.resources.highlight_copy_all
 import app.honmani.reader.sharedui.resources.highlight_delete
@@ -202,7 +207,11 @@ fun HighlightList(
     /** The reading position: the list starts scrolled to the highlight last passed. */
     here: Long? = null,
     copies: Boolean = false,
+    /** The book, for the picture of a passage ([QuoteDialog]). */
+    book: BookEntity? = null,
 ) {
+    // By id, so the picture stays open over a rotation.
+    var picturedId by rememberSaveable { mutableStateOf<Long?>(null) }
     // Item 0 is "Share all", which stays in view when the reader has passed no highlight yet.
     val listState = rememberLazyListState(
         initialFirstVisibleItemIndex = BookPlace.lastPassed(highlights.map { it.start }, here)?.plus(1) ?: 0,
@@ -259,8 +268,27 @@ fun HighlightList(
                         supportingContent = { Text(stringResource(Res.string.book_search_position, highlight.percent)) },
                         trailingContent = {
                             Row {
-                                IconButton(onClick = { share(listOf(highlight)) }) {
-                                    Icon(shareIcon, contentDescription = stringResource(if (copies) Res.string.highlight_copy else Res.string.highlight_share))
+                                var choosing by remember { mutableStateOf(false) }
+                                Box {
+                                    IconButton(onClick = { choosing = true }) {
+                                        Icon(Icons.Filled.Share, contentDescription = stringResource(Res.string.highlight_share))
+                                    }
+                                    DropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }) {
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(if (copies) Res.string.highlight_copy else Res.string.highlight_as_text)) },
+                                            onClick = {
+                                                choosing = false
+                                                share(listOf(highlight))
+                                            },
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(Res.string.highlight_as_picture)) },
+                                            onClick = {
+                                                choosing = false
+                                                picturedId = highlight.id
+                                            },
+                                        )
+                                    }
                                 }
                                 IconButton(onClick = {
                                     onDelete(highlight)
@@ -286,4 +314,5 @@ fun HighlightList(
         }
         SnackbarHost(snackbar, modifier = Modifier.align(Alignment.BottomCenter))
     }
+    picturedId?.let { id -> highlights.find { it.id == id } }?.let { QuoteDialog(it.text, book, onDismiss = { picturedId = null }) }
 }

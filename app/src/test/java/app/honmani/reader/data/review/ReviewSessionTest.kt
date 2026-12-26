@@ -206,6 +206,10 @@ class ReviewSessionTest {
         assertEquals(first, session.current!!.word.id)
         assertEquals(setOf(a, b), setOf(first, second))
         assertEquals(1, session.forgotten)
+        // Forgotten twice, it is still one word to look at again.
+        session.answer(Grade.AGAIN)
+        assertEquals(listOf(first), session.missed.map { it.id })
+        session.undo()
         assertEquals(1, session.remembered)
     }
 
@@ -223,6 +227,7 @@ class ReviewSessionTest {
         assertEquals(id, session.current!!.word.id)
         assertEquals(1, session.remaining)
         assertEquals(0, session.forgotten)
+        assertEquals(emptyList<WordEntity>(), session.missed)
         assertFalse(session.canUndo)
         assertFalse(session.undo())
         // The grading's log row is gone with it.

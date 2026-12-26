@@ -59,6 +59,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -113,6 +114,9 @@ import app.honmani.reader.sharedui.resources.settings_dictionaries_installed
 import app.honmani.reader.sharedui.resources.settings_dictionaries_none
 import app.honmani.reader.sharedui.resources.settings_flashcards_summary
 import app.honmani.reader.sharedui.resources.settings_goal_summary
+import app.honmani.reader.sharedui.resources.settings_heading_books
+import app.honmani.reader.sharedui.resources.settings_heading_lookup
+import app.honmani.reader.sharedui.resources.settings_heading_open_book
 import app.honmani.reader.sharedui.resources.settings_help_summary
 import app.honmani.reader.sharedui.resources.settings_manga_folders_add
 import app.honmani.reader.sharedui.resources.settings_manga_ocr_cache_size
@@ -327,6 +331,8 @@ private fun SettingsContent(
             ) {
                 if (page != SettingsPage.MAIN) {
                     items(rows, key = { it.name }) { row ->
+                        // Part of its first row, so a search result still scrolls to the right one.
+                        headingOver(row)?.let { RowsHeading(it) }
                         SettingsRowContent(
                             row = row,
                             version = version,
@@ -434,6 +440,24 @@ private fun SettingsContent(
     }
 }
 
+/** The heading that begins with [row]; only the Reading page is long enough to need some. */
+private fun headingOver(row: SettingsRow): StringResource? = when (row) {
+    SettingsRow.READER -> Res.string.settings_heading_open_book
+    SettingsRow.PREVIOUS_SENTENCE -> Res.string.settings_heading_lookup
+    SettingsRow.SAMPLE_BOOKS -> Res.string.settings_heading_books
+    else -> null
+}
+
+@Composable
+private fun RowsHeading(title: StringResource) {
+    Text(
+        stringResource(title),
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp).semantics { heading() },
+    )
+}
+
 /** What a [SettingsRow] shows. The `when` has no `else`: a new row cannot be added to the index without being drawn. */
 @Composable
 private fun SettingsRowContent(
@@ -450,6 +474,7 @@ private fun SettingsRowContent(
     when (row) {
         SettingsRow.READER -> SettingsActionRow(SettingsEntry.READER, onClick = onOpenReaderSettings)
         SettingsRow.KEEP_PLAYING -> KeepPlayingSection()
+        SettingsRow.AMBIENCE -> AmbienceSection()
         SettingsRow.PREVIOUS_SENTENCE -> PreviousSentenceSection()
         SettingsRow.LOOKUP_TEXT_SIZE -> LookupTextSizeSection()
         SettingsRow.LOOKUP_ANIMATION -> LookupAnimationSection()

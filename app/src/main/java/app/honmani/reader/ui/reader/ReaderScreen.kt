@@ -118,13 +118,14 @@ import app.honmani.reader.ui.library.readNext
 import app.honmani.reader.ui.onboarding.OnboardingScreen
 import app.honmani.reader.ui.review.ReadNext
 import app.honmani.reader.ui.review.ReviewScreen
+import app.honmani.reader.ui.settings.AmbienceWhileReading
 import app.honmani.reader.ui.settings.AutoBackupOffer
 import app.honmani.reader.ui.settings.ReaderSettingsScreen
 import app.honmani.reader.ui.settings.syncFailureReason
 import app.honmani.reader.ui.theme.CollectHaptics
 import app.honmani.reader.ui.theme.CollectSounds
-import app.honmani.reader.ui.words.OpenablePlaces
 import app.honmani.reader.ui.theme.ReadingEffect
+import app.honmani.reader.ui.words.OpenablePlaces
 import app.honmani.reader.widget.HonmaniWidget
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -212,6 +213,8 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
             else -> false
         },
     )
+    // The manga viewer plays its own.
+    AmbienceWhileReading(!atLibrary && mangaSeriesId == null && mangaViewerSeriesId == null)
     // Reading time counts while a book is on screen and the app is in front.
     val tracker = remember { container.readingTracker }
     val showPreviousSentence by container.appearanceSettings.showPreviousSentence.collectAsStateWithLifecycle()
@@ -223,7 +226,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP) {
-                // With "Keep playing with the screen off" the voice goes on (PlaybackService).
+                // With "Read aloud with the screen off" the voice goes on (PlaybackService).
                 if (BackgroundPlayback.pauseWhenStopped(container.readAloudSettings.keepPlaying.value)) {
                     audio.readAloud.appStopped()
                     audio.audiobook.controller.appStopped()
@@ -862,6 +865,13 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
                     )
                 }
             }
+            WelcomeBackCard(
+                bookId = current.book?.id,
+                shown = !atLibrary && bookShown,
+                position = savedPosition?.takeIf { it.first == current.ttuId }?.second,
+                hidden = panel != null || appOverlay,
+                modifier = Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = bookBottom),
+            )
             val viewing = picture
             if (viewing != null && !atLibrary) {
                 PictureViewer(viewing, onClose = { picture = null })

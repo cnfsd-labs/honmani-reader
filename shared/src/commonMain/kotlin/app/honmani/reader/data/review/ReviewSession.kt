@@ -65,6 +65,9 @@ class ReviewSession(
     /** Words this session moved from Learning to Known (by a pass or "Mark as learned"), in order. */
     val newlyKnown: List<String> get() = actions.filter { it.wasLearning }.map { it.item.word.expression }.distinct()
 
+    /** Words forgotten at least once in this session (not taken back), in order. */
+    val missed: List<WordEntity> get() = actions.filter { it.grade == Grade.AGAIN }.map { it.item.word }.distinctBy { it.id }
+
     private var startedAt = now()
 
     /** The estimated time on this session's answers that stand ([ReviewStats.sessionTime]), milliseconds. */

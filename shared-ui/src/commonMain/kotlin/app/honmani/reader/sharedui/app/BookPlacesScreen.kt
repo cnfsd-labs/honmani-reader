@@ -150,6 +150,7 @@ internal fun BookPlacesScreen(
                         onUndoDelete = { scope.launch { container.highlightDao.put(it) } },
                         onShare = { actions.copyToClipboard(HighlightShareText.all(it, book.title)) },
                         copies = true,
+                        book = book,
                         emptyText = stringResource(Res.string.book_places_highlights_empty),
                         modifier = Modifier.fillMaxSize(),
                         here = here,

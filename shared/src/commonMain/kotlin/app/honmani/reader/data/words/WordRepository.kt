@@ -1,10 +1,11 @@
 package app.honmani.reader.data.words
 
-import app.honmani.reader.platform.inWriteTransaction
 import app.honmani.reader.data.HonmaniDatabase
 import app.honmani.reader.data.review.ReadDayEntity
 import app.honmani.reader.data.review.ReviewCardEntity
 import app.honmani.reader.lookup.FuriganaOverride
+import app.honmani.reader.platform.inWriteTransaction
+import java.time.LocalDate
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -127,6 +128,19 @@ class WordRepository(
     /** The latest sentences a word was looked up in, newest first. */
     suspend fun latestLookups(wordId: Long): List<WordLookupEntity> =
         dao.observeLookups(wordId, KEPT_LOOKUPS).first()
+
+    /** The last time the word was looked up while reading another sentence than [sentence]; null if it never was. */
+    suspend fun metBefore(expression: String, reading: String, sentence: String): EarlierMeeting? =
+        dao.find(expression, reading)?.let { EarlierMeeting.of(latestLookups(it.id), sentence) }
+
+    /** The first word with [kanji] in it that was ever looked up; null if there was none. */
+    suspend fun firstLookedUpWith(kanji: String): WordEntity? = dao.firstLookedUpWith(kanji)
+
+    /** What to recall of book [bookId], read on [readOn] (ascending), when it is opened [today]. */
+    suspend fun welcomeBack(bookId: Long, readOn: List<LocalDate>, today: LocalDate, startOf: (LocalDate) -> Long): WelcomeBack? {
+        val from = startOf(readOn.lastOrNull() ?: return null)
+        return WelcomeBack.of(readOn, today, dao.lastSentenceOf(bookId, from).orEmpty(), dao.lastWordsOf(bookId, from, WelcomeBack.MAX_WORDS))
+    }
 
     suspend fun setAnkiNote(id: Long, noteId: Long?) = dao.setAnkiNote(id, noteId)
 

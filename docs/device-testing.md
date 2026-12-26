@@ -133,11 +133,14 @@ Format: do -> expect. Run what a change touches; the Release pass for every rele
   them at once.
 - Optional: hide furigana over known words (once the settings close; lookup brings it back); tint sentences with
   exactly one unknown word.
+- A word's tint gets lighter once it is halfway to Known by reading; looked up again it is strong again.
 - **Mark words due for review** (on): due-today card -> amber tint (blue if the accent is amber/yellow;
   WebView draws no underlines in highlights). Off -> Learning tint; answered -> Learning tint.
 - **Book sheet** of a graded book: "Known words N%" and "M new words": N counts only Known
   (new user 0 %), Learning is neither. Mark Known -> N rises; "Choose what to learn first" lists the
   M, most used first. Difficulty and cover badge unchanged.
+- **The road ahead** (sheet of a graded book over ~1,200 words): hills where rarer unknown words are, the part read filled, a post at the
+  reading point; open the card's details for what it means. New words row: "Know the 20 most used: 25% → 43% known".
 - Book sheet at the largest font: the action tiles (Mark as finished, Reset, Hide, Remove) wrap to two
   per row, labels whole; TalkBack reads each tile once by its label.
 
@@ -171,8 +174,8 @@ Format: do -> expect. Run what a change touches; the Release pass for every rele
 ## Review
 
 - Look up words in a book; next day the Review tab (first in Words; Words always opens on it) shows
-  "Review · n" and an icon badge. Page: small stats on top, chips and a large Start low down. With no
-  words yet: "No words yet", no Start button or chips; a Stats button opens Progress. Button answers,
+  "Review · n" and an icon badge. Page: a stack of cards with today's number, one chip (what to review), a
+  large Start and "Review settings". With no words yet: "No words yet", no Start button or chip. Button answers,
   swiping past the commit point, the end of a session, panel review/Mark as learned/Anki results,
   long-press selection extension, panel close threshold, and milestones give predefined haptics
   (system touch feedback, logged under `Honmani.haptic`) and, with Sounds on (see Appearance below), a
@@ -222,6 +225,9 @@ Format: do -> expect. Run what a change touches; the Release pass for every rele
   or Read aloud playing goes out as a second row per day and book, "Interactive Reading w/ Audio" (10101);
   Statistics shows the total "of it with audio" under the time.
 
+- Back of a card: the reading with its pitch accent (pitch dictionary installed, "Pitch accent" on). End of a session: "Worth another look"
+  lists the words forgotten.
+
 ## Search in the book
 
 Reader menu -> Search in book: a repeated word -> matches in bold with surroundings and place (%), in
@@ -247,7 +253,7 @@ aloud, on a page with furigana.
 - Tap a word: pauses while the panel is open, resumes from the sentence start on close; the panel's word
   audio never plays over the voice.
 - Another player or unplugging headphones pauses it for good; the screen stays on only while reading.
-- Screen off or Home (Settings -> Reading -> "Keep playing with the screen off", on by default): speech goes
+- Screen off or Home (Settings -> Reading -> "Read aloud with the screen off", on by default): speech goes
   on, pages turn (also across a chapter), a notification and the lock screen show play/pause and stop; on
   Android 13+ the notification permission is asked when read aloud starts. Back to the library or closing
   the app ends it and the notification. Switch off: screen off or Home pauses.
@@ -337,6 +343,8 @@ paged/continuous; with/without furigana:
 - TalkBack on the colours: each is a radio button ("Yellow" ...), the current one read as selected.
 - Reader menu -> Highlights: passage, colour dot, place; tap jumps ("Back to where you were"), bin
   removes (Undo). Removing the book removes them. Backup/restore on a fresh install keeps them.
+- Share on a highlight -> "As text" or "As a picture": the passage set vertically (brackets, long dash and small kana turned right), three
+  papers (cream, night, the cover's colour); Share picture -> preview shows the same card.
 - Selection lookup off: none can be made; existing ones drawn, listed, removable. TXT offers no Highlight.
 - E-ink: four solid light greys (220, 200, 180, 160); word mark translucent black over them; lookup mark
   and search hit solid, cover it. Word mark, lookup mark, search hit never hide the text.
@@ -474,6 +482,9 @@ adb shell bmgr enable false
 - Settings -> Appearance -> Sounds (off by default): short tones for review answers, session end and
   milestones on the media stream (ringer silent or vibrate does not mute them), never while read aloud,
   an audiobook or other media plays.
+- Settings -> Reading -> Background sound (also in the reader menu and a manga's ⋮): starts within a second, stops on Home, screen off,
+  or back in the library; softer while read aloud speaks; interface sounds still play over it.
+- A book last read 3+ days ago with a lookup that day opens with "Welcome back" (last sentence, last words): goes with a tap or the next page.
 - Settings -> Appearance -> Animations (on by default): off, E-ink mode or Android's animations off stop
   tab fades, panel slides, card moves and growing progress bars (the screens still change); on brings
   them back at once.

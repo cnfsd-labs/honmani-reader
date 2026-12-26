@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.asStateFlow
 data class NowPlaying(val title: String, val playing: Boolean)
 
 /**
- * Read aloud and the audiobook with the screen off. With "Keep playing with the screen off" (on by
+ * Read aloud and the audiobook with the screen off. With "Read aloud with the screen off" (on by
  * default) the reader's voice goes on when the app leaves the screen, and [PlaybackService] (a
  * media playback foreground service) keeps the app running, with a notification and lock-screen
  * controls, for as long as there is something playing or paused. Off, the voice pauses when the app

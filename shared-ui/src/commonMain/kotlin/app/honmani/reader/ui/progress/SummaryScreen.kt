@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.TextAutoSize
@@ -34,6 +35,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -94,6 +96,8 @@ import app.honmani.reader.ui.theme.LocalEInk
 import app.honmani.reader.ui.theme.ja
 import java.io.File
 import java.time.LocalDate
+import java.time.Month
+import java.time.format.TextStyle
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -242,7 +246,7 @@ private fun SummaryCard(summary: ReadingSummary) {
                 modifier = Modifier.padding(top = 20.dp),
             )
             Text(characters(summary.characters), style = MaterialTheme.typography.titleMedium, color = soft)
-            if (summary.seconds > 0) Course(summary)
+            if (summary.seconds > 0) Course(summary, soft)
             val tiles = buildList {
                 add(number(summary.booksFinished.toLong()) to stringResource(Res.string.summary_books))
                 add(pluralStringResource(Res.plurals.summary_streak_days, summary.bestStreak, summary.bestStreak) to stringResource(Res.string.summary_streak))
@@ -254,7 +258,10 @@ private fun SummaryCard(summary: ReadingSummary) {
                     summary.levelAfter.toString()
                 }
                 add(level to stringResource(Res.string.summary_level))
-                if (summary.busiestDay != null) add(duration(summary.busiestSeconds) to stringResource(Res.string.summary_busiest))
+                summary.busiestDay?.let { day ->
+                    val format = localizedDateFormat(LocalLocale.current.platformLocale, "MMMd")
+                    add(duration(summary.busiestSeconds) to stringResource(Res.string.summary_busiest, day.format(format)))
+                }
             }
             Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(top = 24.dp)) {
                 for (row in tiles.chunked(2)) {
@@ -275,9 +282,17 @@ private fun SummaryCard(summary: ReadingSummary) {
     }
 }
 
+/** The label under each of [count] bars: some days of a month, the initials of a year's months; empty for the others. */
+fun courseLabels(period: SummaryPeriod, count: Int, locale: Locale): List<String> = List(count) { index ->
+    when (period.span) {
+        SummarySpan.MONTH -> (index + 1).takeIf { it == 1 || it == count || (it % 5 == 0 && count - it > 2) }?.toString().orEmpty()
+        SummarySpan.YEAR -> Month.of(index + 1).getDisplayName(TextStyle.NARROW_STANDALONE, locale)
+    }
+}
+
 /** The period's reading as bars, one per day (month) or month (year); the busiest one bright. */
 @Composable
-private fun Course(summary: ReadingSummary) {
+private fun Course(summary: ReadingSummary, soft: Color) {
     val most = summary.course.maxOrNull()?.takeIf { it > 0 } ?: return
     val base = LocalContentColor.current
     val eInk = LocalEInk.current
@@ -293,6 +308,23 @@ private fun Course(summary: ReadingSummary) {
                 size = Size(width, height),
                 cornerRadius = CornerRadius(minOf(width / 2, 4.dp.toPx())),
                 alpha = if (eInk || seconds == most) 1f else if (seconds == 0L) 0.25f else 0.55f,
+            )
+        }
+    }
+    // Which days or months the bars are, in line with them.
+    val locale = LocalLocale.current.platformLocale
+    val names = remember(summary.period, locale) { courseLabels(summary.period, summary.course.size, locale) }
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp).clearAndSetSemantics {}) {
+        for (name in names) {
+            Text(
+                name,
+                style = MaterialTheme.typography.labelSmall,
+                color = soft,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                softWrap = false,
+                // Wider than its bar: a number may reach over the bars without one beside it.
+                modifier = Modifier.weight(1f).wrapContentWidth(unbounded = true),
             )
         }
     }

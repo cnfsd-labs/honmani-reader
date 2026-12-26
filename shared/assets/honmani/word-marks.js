@@ -1,7 +1,8 @@
 /*
  * Word marks, injected at document start into the ッツ Ebook Reader (ttu) WebView: on the book
  * page, words the reader is learning (looked up, not known yet) and, if chosen, words probably
- * new to them get a tint. localStorage "honmaniWordMarks" (Honmani's reader settings) is "off",
+ * new to them get a tint, fainter once a word is nearly known: the marks fade as words are
+ * learned. localStorage "honmaniWordMarks" (Honmani's reader settings) is "off",
  * "learning" (the default) or "new" (learning and new words).
  *
  * localStorage "honmaniHideKnownFurigana" = "1" (off by default) hides the furigana over words the
@@ -30,7 +31,8 @@
  * and the app answers on the same object:
  *
  *   { type: 'marks', requestId, color: '#rrggbb', blocks: [{ id, marks: [[start, length, kind]] }] }
- *     kind 0: learning, 1: new, 2: known, 3: a sentence with one unknown word and 4: a word due for review (the last three only when asked for); start and length in UTF-16 units of the block's text; color:
+ *     kind 0: learning, 1: new, 2: known, 3: a sentence with one unknown word, 4: a word due for review (these three only
+ *     when asked for) and 5: learning and nearly known; start and length in UTF-16 units of the block's text; color:
  *     the app's accent, for the learning words' tint
  *   { type: 'marks.reset' }   the reader's words changed: paragraphs are asked about again
  *
@@ -57,11 +59,12 @@
   const KNOWN = 2;
   const SENTENCE = 3;
   const DUE = 4;
+  const FAMILIAR = 5;
   const BOOK_ROOT_SELECTOR = '.book-content';
   const { isSkipped, isGaiji, textData } = window.honmaniText;
-  const NAMES = ['honmani-learning', 'honmani-new', 'honmani-known-furigana', 'honmani-one-unknown', 'honmani-due'];
+  const NAMES = ['honmani-learning', 'honmani-new', 'honmani-known-furigana', 'honmani-one-unknown', 'honmani-due', 'honmani-familiar'];
   /** New marks, while they fade in; then they move to NAMES (the known words' furigana does not fade). */
-  const FRESH_NAMES = ['honmani-learning-fresh', 'honmani-new-fresh', 'honmani-known-furigana-fresh', 'honmani-one-unknown-fresh', 'honmani-due-fresh'];
+  const FRESH_NAMES = ['honmani-learning-fresh', 'honmani-new-fresh', 'honmani-known-furigana-fresh', 'honmani-one-unknown-fresh', 'honmani-due-fresh', 'honmani-familiar-fresh'];
   /** Paragraphs this far from the page (in pages) are asked about before they show. */
   const AHEAD = '100%';
   const FADE_MS = 250;
@@ -185,11 +188,13 @@
     const alpha = Math.min(1, Math.max(0, fade));
     // Faint tints vanish on a dark page at low screen brightness (AMOLED), so dark pages get more.
     if (measure) dark = darkPage();
-    const learning = dark ? 0.45 : 0.28;
-    const fresh = dark ? 0.45 : 0.2;
+    const learning = dark ? 0.38 : 0.26;
+    const familiar = dark ? 0.2 : 0.13;
+    const fresh = dark ? 0.38 : 0.2;
     const tints = (names, share) =>
       `::highlight(${names[0]}) { background-color: rgba(${rgb}, ${(learning * share).toFixed(3)}); }\n` +
-      `::highlight(${names[1]}) { background-color: rgba(128, 128, 128, ${(fresh * share).toFixed(3)}); }\n`;
+      `::highlight(${names[1]}) { background-color: rgba(128, 128, 128, ${(fresh * share).toFixed(3)}); }\n` +
+      `::highlight(${names[FAMILIAR]}) { background-color: rgba(${rgb}, ${(familiar * share).toFixed(3)}); }\n`;
     // Green, as no word tint is (the accent varies, the new words are grey); dark pages get more
     // for the same reason as above.
     const sentence = dark ? 0.3 : 0.16;
@@ -753,13 +758,15 @@
     const marks = shown.get(id) || new Map();
     // A Known word stays Known when looked up again.
     if (marks.has(`${start}:${length}:${KNOWN}`)) return;
-    const asNew = marks.get(`${start}:${length}:1`);
-    if (asNew) {
-      for (const range of asNew.ranges) {
-        highlights[1].delete(range);
-        fresh[1].delete(range);
+    // The full Learning tint takes the place of a new or nearly known word's.
+    for (const kind of [1, FAMILIAR]) {
+      const old = marks.get(`${start}:${length}:${kind}`);
+      if (!old) continue;
+      for (const range of old.ranges) {
+        highlights[kind].delete(range);
+        fresh[kind].delete(range);
       }
-      marks.delete(`${start}:${length}:1`);
+      marks.delete(`${start}:${length}:${kind}`);
     }
     const key = `${start}:${length}:0`;
     if (!marks.has(key)) {

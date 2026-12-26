@@ -101,6 +101,16 @@
         <item quantity="other">%1$d× in this book, all forms</item>
     </plurals>
     <string name="lookup_book_count_search">Search the book for this word</string>
+    <!-- Under the sentence a word was looked up in before: %1$s a date, %2$s a book's title. -->
+    <!-- Over a book that is opened again after days. -->
+    <string name="welcome_back">Welcome back</string>
+    <plurals name="welcome_back_days">
+        <item quantity="one">Last read %1$d day ago</item>
+        <item quantity="other">Last read %1$d days ago</item>
+    </plurals>
+    <string name="welcome_back_words">Words you looked up last</string>
+    <string name="lookup_met_before">Met before on %1$s</string>
+    <string name="lookup_met_before_in">Met before on %1$s in %2$s</string>
     <string name="lookup_examples_expanded">Expanded</string>
     <string name="lookup_examples_collapsed">Collapsed</string>
     <string name="settings_lookup_text_size">Lookup text size: %1$d%</string>
@@ -155,7 +165,7 @@
     <string name="about_fonts">Reader fonts</string>
     <string name="about_fonts_details">%1$s · SIL Open Font License 1.1</string>
     <string name="about_sounds">Interface sounds</string>
-    <string name="about_sounds_details">Made for Honmani: computed koto strings, a singing bowl and a tap on wood (scripts/sounds in the source code) · GPL-3.0-or-later like the app</string>
+    <string name="about_sounds_details">Made for Honmani: computed koto strings, a singing bowl and a tap on wood (scripts/sounds in the source code), and background sounds computed as they play · GPL-3.0-or-later like the app</string>
     <string name="about_aozora">Free books catalogue (optional)</string>
     <string name="about_aozora_details">Aozora Bunko (aozora.gr.jp): works are public domain; the work list is CC BY 4.0</string>
     <string name="about_aozora_difficulty">Difficulty of the free books</string>
@@ -400,6 +410,7 @@
     <string name="search_words_random_accent">color theme daily</string>
     <string name="search_words_animations">motion transitions reduce</string>
     <string name="search_words_sounds">audio volume mute silent</string>
+    <string name="search_words_ambience">ambience ambient noise rain water stream river garden crickets insects fire relax focus white noise music</string>
     <string name="search_words_keep_playing">background lock screen notification audiobook tts speech</string>
     <string name="search_words_examples">tatoeba sentences download</string>
     <string name="search_words_pitch">accent pitch drop downstep</string>
@@ -734,6 +745,14 @@
     <string name="highlight_list_empty">No highlights yet. Select text with a long press, then pick a colour in the lookup panel.</string>
     <string name="highlight_delete">Delete highlight</string>
     <string name="highlight_share">Share highlight</string>
+    <string name="highlight_as_text">As text</string>
+    <string name="highlight_as_picture">As a picture</string>
+    <!-- The screen that shows a highlighted passage as a picture to share, and its three looks. -->
+    <string name="quote_title">Quote picture</string>
+    <string name="quote_share">Share picture</string>
+    <string name="quote_paper">Paper</string>
+    <string name="quote_night">Night</string>
+    <string name="quote_cloth">Cover colour</string>
     <string name="highlight_share_all">Share all</string>
     <string name="highlight_copy">Copy highlight</string>
     <string name="highlight_copy_all">Copy all</string>
@@ -1064,7 +1083,24 @@
     <string name="delete_dictionary_title">Delete “%1$s”?</string>
     <string name="delete_dictionary_message">Its entries are removed from lookups. You can import it again later.</string>
 
-    <string name="settings_keep_playing">Keep playing with the screen off</string>
+    <!-- Headings on Settings → Reading. -->
+    <string name="settings_heading_open_book">While reading</string>
+    <string name="settings_heading_lookup">Looking up words</string>
+    <string name="settings_heading_books">Something to read</string>
+    <string name="settings_ambience">Background sound</string>
+    <string name="settings_ambience_details">A quiet sound while a book or manga is open. It gets softer while something is read aloud.</string>
+    <string name="ambience_off">Off</string>
+    <string name="ambience_rain">Rain</string>
+    <string name="ambience_stream">Stream</string>
+    <!-- A Japanese garden: trickling water and a bamboo spout knocking on stone now and then. -->
+    <string name="ambience_garden">Garden</string>
+    <!-- Crickets on a summer night. -->
+    <string name="ambience_night">Crickets</string>
+    <string name="ambience_fire">Fireplace</string>
+    <string name="ambience_volume">Volume</string>
+    <string name="ambience_volume_value">%1$d percent</string>
+    <string name="ambience_close">Done</string>
+    <string name="settings_keep_playing">Read aloud with the screen off</string>
     <string name="settings_keep_playing_details">Read aloud and audiobooks go on when the screen turns off or you switch apps, with controls in a notification and on the lock screen. Off, they pause.</string>
     <string name="settings_widget_hourly">Refresh the widget every hour</string>
     <string name="settings_widget_hourly_details">The home-screen widget also updates once an hour, not only when you use Honmani. Only while a widget is placed.</string>
@@ -1233,7 +1269,7 @@
     <string name="action_lookup_word">Look up</string>
     <string name="action_more_options">More options</string>
     <string name="words_search_hint">Search saved words</string>
-    <string name="search_hint">Search dictionaries</string>
+    <string name="search_hint">Japanese, romaji or English</string>
     <string name="search_empty_hint">Type Japanese, romaji or English, or tap 部 to find a kanji by its parts.</string>
     <string name="radical_search">Search by radical</string>
     <string name="radical_reset">Reset</string>
@@ -1359,6 +1395,11 @@
         <item quantity="one">Review %1$d more</item>
         <item quantity="other">Review %1$d more</item>
     </plurals>
+    <string name="review_done_missed">Worth another look</string>
+    <plurals name="review_done_missed_more">
+        <item quantity="one">and %1$d more</item>
+        <item quantity="other">and %1$d more</item>
+    </plurals>
     <string name="review_done_close">Close</string>
     <string name="review_continue_reading">Continue reading %1$s</string>
     <string name="review_go_to_library">Go to Library</string>
@@ -1445,7 +1486,8 @@
     <string name="summary_streak">Best streak</string>
     <string name="summary_level">Reading level</string>
     <string name="summary_level_change">%1$d → %2$d</string>
-    <string name="summary_busiest">Busiest day</string>
+    <!-- %1$s a day such as "Dec 25". -->
+    <string name="summary_busiest">Busiest day, %1$s</string>
     <string name="summary_footer">Read with Honmani</string>
     <plurals name="progress_calendar">
         <item quantity="one">%1$d day of reading in the last year</item>
@@ -1498,12 +1540,14 @@
     <string name="kanji_map_secondary">Secondary school</string>
     <string name="kanji_map_others">Beyond the everyday kanji</string>
     <string name="kanji_map_words">Your words with it</string>
+    <!-- %1$s a date, %2$s the word it was in. -->
+    <string name="kanji_first_met">First looked up on %1$s in %2$s</string>
     <string name="kanji_map_no_words">You have not met it in a book yet.</string>
     <string name="progress_empty">Nothing read yet. Your level and milestones grow as you read.</string>
     <string name="progress_level">Level %1$d</string>
     <string name="level_title_1">New Reader</string>
     <string name="level_title_5">Page Turner</string>
-    <string name="level_title_10">First Book</string>
+    <string name="level_title_10">Story Explorer</string>
     <string name="level_title_15">Regular Reader</string>
     <string name="level_title_20">Bookworm</string>
     <string name="level_title_25">Story Lover</string>
@@ -1709,6 +1753,15 @@
         <item quantity="other">%1$s new words</item>
     </plurals>
     <string name="book_new_words_unknown">New words</string>
+    <!-- %1$d is 20; the others are percentages. -->
+    <string name="book_new_words_gain">Know the %1$d most used: %2$d% → %3$d% known</string>
+    <!-- A small picture of where in the book the hard parts are, drawn as mountains. -->
+    <string name="book_road">The road ahead</string>
+    <string name="book_road_even">An even road: no part is much harder than the rest.</string>
+    <string name="book_road_hard_start">The start is the hard part. It gets easier.</string>
+    <string name="book_road_over_it">The hardest part is behind you.</string>
+    <string name="book_road_steepest">Hardest around %1$d%</string>
+    <string name="book_road_note">The higher the hill, the more uncommon words you do not know yet.</string>
     <string name="book_new_words_choose">Choose what to learn first</string>
     <string name="prepare_top">Top %1$d</string>
     <plurals name="prepare_button">

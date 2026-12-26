@@ -728,6 +728,12 @@ class DictionaryLookup(
         }.toMap()
     }
 
+    /** The word's pitch accents (see [WordMeta.pitches]); empty without a pitch dictionary that has it. */
+    suspend fun pitches(expression: String, reading: String): List<Int> {
+        val dictionaries = dictionaryDao.enabledReady().associateBy { it.id }
+        return metaOfWords(listOf(expression to reading), dictionaries).values.firstOrNull()?.pitches.orEmpty()
+    }
+
     /** Frequency and pitch of each word among [entries], from the enabled meta dictionaries. */
     private suspend fun meta(
         entries: List<LookupEntry>,

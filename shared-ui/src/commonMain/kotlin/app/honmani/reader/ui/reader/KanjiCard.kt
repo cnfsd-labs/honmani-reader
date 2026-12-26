@@ -172,7 +172,7 @@ private fun KanjiReadings(label: String, readings: List<AnnotatedString>) {
                     if (i > 0) append("、")
                     append(reading)
                 }
-                if (!all) withStyle(moreStyle) { append("  $more") }
+                if (!all) withStyle(moreStyle) { append("  ${more.replace(' ', NO_BREAK)}") }
             },
             style = MaterialTheme.typography.bodyLarge.ja(),
             modifier = Modifier.alignByBaseline().then(if (all) Modifier else Modifier.clickable(role = Role.Button) { all = true }),
@@ -181,3 +181,4 @@ private fun KanjiReadings(label: String, readings: List<AnnotatedString>) {
 }
 
 private const val SHOWN_READINGS = 5
+private const val NO_BREAK = '\u00A0'

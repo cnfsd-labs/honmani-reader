@@ -75,6 +75,17 @@ class WordKnowledgeTrackerTest {
     private fun store() = WordProgressStore(File(Files.createTempDirectory("progress").toFile(), "progress.json"))
 
     @Test
+    fun aWordMoreThanHalfwayKnownIsFamiliar() = runBlocking {
+        // Read twelve times, looked up twice: six steps of nine.
+        val nearly = tracker(listOf(word("よくわかった。", 2, 5).copy(lookupCount = 2)), store()).knowledge.first()
+        assertEquals(setOf("分かる"), nearly.learning)
+        assertEquals(setOf("分かる"), nearly.familiar)
+        // Three times: three steps.
+        val barely = tracker(listOf(word("よくわかった。", 2, 5).copy(lookupCount = 3)), store()).knowledge.first()
+        assertEquals(emptySet<String>(), barely.familiar)
+    }
+
+    @Test
     fun aWordLookedUpInKanaIsAlsoReadAsItsReading() = runBlocking {
         // Looked up where the book wrote わかった: the twelve reads of both spellings count.
         val words = listOf(word("よくわかった。", 2, 5))

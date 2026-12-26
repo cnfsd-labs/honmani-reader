@@ -87,6 +87,8 @@ data class ReviewUiState(
     val done: Int = 0,
     /** Words this session moved to Known, in order. */
     val newlyKnown: List<String> = emptyList(),
+    /** Words forgotten at least once in this session, in order. */
+    val missed: List<MissedWord> = emptyList(),
     /** Estimated time on this session's answers, milliseconds. */
     val millis: Long = 0,
     /** Once finished: due cards the daily limit keeps for later (0 under a chip or without a limit). */
@@ -98,6 +100,9 @@ data class ReviewUiState(
     val progress: Float
         get() = sessionProgress(done, remaining)
 }
+
+/** A word forgotten in the session, for its end ("Worth another look"). */
+data class MissedWord(val expression: String, val reading: String, val gloss: String)
 
 /** [done] steps over [done] plus [remaining] cards; 0 for an empty session. Only grows as cards are answered. */
 fun sessionProgress(done: Int, remaining: Int): Float =
@@ -459,6 +464,9 @@ class ReviewViewModel(
                 remembered = active.remembered,
                 done = active.done,
                 newlyKnown = active.newlyKnown,
+                missed = active.missed.map { word ->
+                    MissedWord(word.expression, FuriganaOverride.reading(word.expression, word.reading, word.furigana), word.gloss)
+                },
                 millis = active.millis,
                 heldBack = heldBack,
                 tomorrow = tomorrow,

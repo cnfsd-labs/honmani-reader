@@ -67,8 +67,16 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
   Interface sounds are self-made (computed koto strings, bowl and wood: `scripts/sounds`, listed in `AboutScreen`; the desktop build takes the same files), played by
   `UiSounds`, never while read aloud or audio plays; the Appearance "Sounds" switch (off by default) gates them; they use the media stream (the
   sonification stream is muted by ringer silent/vibrate); haptics follow the system setting.
+- **Background sound** (off by default; rain, stream, garden, crickets, fire): computed while it plays (`AmbienceSound`), no files and no loop to
+  hear. `AmbiencePlayer` plays only while a book or manga is on screen and the app in front, fades, and gets softer under read aloud.
+  A new scene must pass `AmbienceTest` (loudness -42 to -26 dB, no clicks, endless).
+- **What a word's mark says:** its tint fades as reading takes it from new over learning and familiar (`WordProgress.FAMILIAR`) to known,
+  so a known page is a clean page. "Met before" in the lookup shows the last *other* sentence of a word (`EarlierMeeting`).
+- **The road ahead** (`BookRoad`) counts only words beyond the most common ones: common words not known yet are everywhere alike and would flatten it.
+- **Welcome back** (`WelcomeBack`) shows once, over a book last read 3 or more days ago in which something was looked up that day; Android only
+  (the desktop's WebView2 cannot have Compose drawn over it).
 - **Keep playing:** read aloud and the audiobook go on with the screen off or the app in the background
-  (owner's call 2026-11-20: user-started playback, so the switch "Keep playing with the screen off" is on
+  (owner's call 2026-11-20: user-started playback, so the switch "Read aloud with the screen off" is on
   by default, an exception to no background work). `PlaybackService` (mediaPlayback foreground service,
   framework `MediaSession`, no media3) only shows and controls what the reader screen plays
   (`PlaybackHub`); leaving the book for the library or closing the app ends it. Off = pause on ON_STOP.

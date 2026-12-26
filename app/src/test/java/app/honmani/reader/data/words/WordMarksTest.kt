@@ -39,6 +39,24 @@ class WordMarksTest {
     }
 
     @Test
+    fun aNearlyKnownWordIsMarkedFainter() {
+        val nearly = WordKnowledge(read = emptyMap(), progress = emptyMap(), learning = setOf("食べる", "猫"), familiar = setOf("食べる"))
+        assertEquals(
+            listOf(WordMark.Kind.LEARNING, WordMark.Kind.FAMILIAR),
+            WordMarks.of("猫を食べる", segmenter, nearly, WordMarksMode.LEARNING).map { it.kind },
+        )
+    }
+
+    @Test
+    fun aNearlyKnownWordIsMarkedFainterAsItWasWrittenToo() {
+        val nearly = WordKnowledge(
+            read = emptyMap(), progress = emptyMap(), learning = setOf("猫"), familiar = setOf("猫"),
+            learningForms = setOf("ねこ"), learningFormKeys = mapOf("ねこ" to setOf("猫")),
+        )
+        assertEquals(listOf(WordMark(0, 2, WordMark.Kind.FAMILIAR)), WordMarks.of("ねこ", segmenter, nearly, WordMarksMode.LEARNING))
+    }
+
+    @Test
     fun newWordsAreThoseNeverRead_namesLeftOut() {
         // 鼬, は, と and を are unread, however common; 猫 was read; メロス is no dictionary word.
         assertEquals(

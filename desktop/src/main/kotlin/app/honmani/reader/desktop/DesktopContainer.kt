@@ -2,6 +2,7 @@ package app.honmani.reader.desktop
 
 import app.honmani.reader.anki.AnkiApi
 import app.honmani.reader.anki.AnkiConnect
+import app.honmani.reader.audio.AmbienceOutput
 import app.honmani.reader.data.HonmaniDatabase
 import app.honmani.reader.data.backup.FileFolderTarget
 import app.honmani.reader.data.backup.FolderFile
@@ -145,6 +146,8 @@ class DesktopContainer(
             scope = applicationScope,
         )
     }
+
+    override fun openAmbienceOutput(): AmbienceOutput? = DesktopAmbienceOutput.open()
 
     override val dictionaryDownloadDir: File get() = File(cacheDir, "dictionaries")
 

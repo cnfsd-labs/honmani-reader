@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import app.honmani.reader.data.library.BookEntity
 import app.honmani.reader.data.library.HighlightEntity
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.highlight_list_empty
@@ -24,6 +25,7 @@ fun HighlightsSheet(
     onBack: (() -> Unit)? = null,
     /** The reading position: the list starts scrolled to the highlight last passed. */
     here: Long? = null,
+    book: BookEntity? = null,
 ) {
     PullDownSheet(onDismiss = onDismiss, properties = menuReturnSheetProperties(onBack)) {
         MenuReturnBack(onBack)
@@ -32,6 +34,7 @@ fun HighlightsSheet(
             emptyText = stringResource(Res.string.highlight_list_empty),
             modifier = Modifier.navigationBarsPadding(),
             here = here,
+            book = book,
         )
     }
 }

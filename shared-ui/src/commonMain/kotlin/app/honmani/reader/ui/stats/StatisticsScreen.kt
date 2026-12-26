@@ -42,6 +42,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
@@ -55,6 +56,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -519,6 +521,8 @@ private fun comparison(summary: PeriodSummary): String? {
     val percent = ((now - before) * 100.0 / before).roundToInt()
     return when {
         percent > 0 -> stringResource(Res.string.stats_faster, percent, span)
+        // Harder books read slower: against the very first weeks that says nothing about the reader.
+        percent < 0 && summary.period == StatsPeriod.ALL -> null
         percent < 0 -> stringResource(Res.string.stats_slower, -percent, span)
         else -> stringResource(Res.string.stats_same_speed, span)
     }
@@ -707,7 +711,7 @@ private fun BarChart(title: String, bars: List<DayTotal>, label: @Composable (Da
                 drawLine(baseline, Offset(0f, size.height), Offset(size.width, size.height), strokeWidth = 1.dp.toPx())
             }
             // The bars say nothing about which day or week they are: the labels do, and the line below the totals.
-            AxisLabels(bars, axis)
+            AxisLabels(bars, axis, selected)
             val summary = barSummary(bars)
             val highest = summary.highest
             val totals = listOfNotNull(
@@ -728,17 +732,19 @@ private sealed interface ChartAxis {
 
 /** The labels under a bar chart, in line with its bars. Hidden from a screen reader: the chart says its values. */
 @Composable
-private fun AxisLabels(bars: List<DayTotal>, axis: ChartAxis) {
+private fun AxisLabels(bars: List<DayTotal>, axis: ChartAxis, selected: Int) {
     val style = MaterialTheme.typography.labelSmall
     val color = MaterialTheme.colorScheme.onSurfaceVariant
     when (axis) {
         is ChartAxis.EveryBar -> Row(modifier = Modifier.fillMaxWidth().clearAndSetSemantics {}) {
-            for (bar in bars) {
+            bars.forEachIndexed { index, bar ->
                 // One line that shrinks at a large font rather than wrapping a day name.
                 Text(
                     axis.label(bar),
                     style = style,
-                    color = color,
+                    // The day the line above the chart tells of.
+                    color = if (index == selected) MaterialTheme.colorScheme.primary else color,
+                    fontWeight = if (index == selected) FontWeight.Bold else null,
                     maxLines = 1,
                     textAlign = TextAlign.Center,
                     autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = style.fontSize),
@@ -874,9 +880,12 @@ private fun SpeedTrend(weeks: List<WeekSpeed>, shortDate: DateTimeFormatter) {
                 var previousIndex = -2
                 for ((index, value) in measured) {
                     val here = point(index, value.charactersPerHour!!.toFloat())
-                    // Consecutive weeks are joined; a gap stays a gap.
+                    // Consecutive weeks are joined; over weeks without reading the line is only hinted at.
                     if (previous != null && index == previousIndex + 1) {
                         drawLine(color, previous, here, strokeWidth = 2.dp.toPx())
+                    } else if (previous != null) {
+                        val dashes = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 5.dp.toPx()))
+                        drawLine(color.copy(alpha = 0.5f), previous, here, strokeWidth = 1.5.dp.toPx(), pathEffect = dashes)
                     }
                     previous = here
                     previousIndex = index

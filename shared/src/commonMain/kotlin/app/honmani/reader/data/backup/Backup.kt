@@ -4,16 +4,26 @@ import app.honmani.reader.anki.AnkiSettings
 import app.honmani.reader.anki.CardAudio
 import app.honmani.reader.anki.CardStyle
 import app.honmani.reader.anki.SentenceSpeed
+import app.honmani.reader.audio.AmbienceScene
 import app.honmani.reader.data.HonmaniDatabase
 import app.honmani.reader.data.difficulty.StoredDifficulty
+import app.honmani.reader.data.library.BOOKMARK_NAME_MAX
 import app.honmani.reader.data.library.BookEntity
-import app.honmani.reader.data.merge.TombstoneEntity
+import app.honmani.reader.data.library.BookSource
+import app.honmani.reader.data.library.BookmarkEntity
 import app.honmani.reader.data.library.FOLDER_NAME_MAX
 import app.honmani.reader.data.library.FolderEntity
-import app.honmani.reader.data.library.BookSource
+import app.honmani.reader.data.library.HIGHLIGHT_COLORS
+import app.honmani.reader.data.library.HIGHLIGHT_TEXT_MAX
+import app.honmani.reader.data.library.HighlightEntity
+import app.honmani.reader.data.library.LibrarySort
+import app.honmani.reader.data.library.PRONUNCIATION_READING_MAX
+import app.honmani.reader.data.library.PRONUNCIATION_TEXT_MAX
+import app.honmani.reader.data.library.PronunciationEntity
 import app.honmani.reader.data.library.RemovedBookEntity
 import app.honmani.reader.data.manga.MangaLibraryStore
 import app.honmani.reader.data.manga.isMangaStatsBookId
+import app.honmani.reader.data.merge.TombstoneEntity
 import app.honmani.reader.data.opds.OpdsCatalogEntity
 import app.honmani.reader.data.review.ReadDayEntity
 import app.honmani.reader.data.review.ReviewCardEntity
@@ -21,6 +31,7 @@ import app.honmani.reader.data.review.ReviewLogEntity
 import app.honmani.reader.data.review.ReviewState
 import app.honmani.reader.data.settings.Accent
 import app.honmani.reader.data.settings.AccentRandom
+import app.honmani.reader.data.settings.AmbienceSettings
 import app.honmani.reader.data.settings.AppearanceSettings
 import app.honmani.reader.data.settings.DaySettings
 import app.honmani.reader.data.settings.DownloadSettings
@@ -31,16 +42,6 @@ import app.honmani.reader.data.settings.ReadingTimeSettings
 import app.honmani.reader.data.settings.ReviewAutoPlay
 import app.honmani.reader.data.settings.ReviewAutoPlayContent
 import app.honmani.reader.data.settings.ReviewSettings
-import app.honmani.reader.data.library.LibrarySort
-import app.honmani.reader.data.words.WordSort
-import app.honmani.reader.data.library.BOOKMARK_NAME_MAX
-import app.honmani.reader.data.library.BookmarkEntity
-import app.honmani.reader.data.library.HIGHLIGHT_COLORS
-import app.honmani.reader.data.library.HIGHLIGHT_TEXT_MAX
-import app.honmani.reader.data.library.HighlightEntity
-import app.honmani.reader.data.library.PRONUNCIATION_READING_MAX
-import app.honmani.reader.data.library.PRONUNCIATION_TEXT_MAX
-import app.honmani.reader.data.library.PronunciationEntity
 import app.honmani.reader.data.stats.FinishedBookEntity
 import app.honmani.reader.data.stats.MilestoneStore
 import app.honmani.reader.data.stats.ReadingDayEntity
@@ -55,6 +56,7 @@ import app.honmani.reader.data.words.WordEntity
 import app.honmani.reader.data.words.WordLookupEntity
 import app.honmani.reader.data.words.WordProgressStore
 import app.honmani.reader.data.words.WordRepository
+import app.honmani.reader.data.words.WordSort
 import app.honmani.reader.data.words.WordStatus
 import app.honmani.reader.data.words.WordStep
 import app.honmani.reader.lookup.FuriganaOverride
@@ -633,6 +635,7 @@ class Backup(
             AppearanceSettings.KEY_MANGA_ACCENT to names(Accent.entries),
             AppearanceSettings.KEY_ACCENT_RANDOM to names(AccentRandom.entries),
             AppearanceSettings.KEY_LIBRARY_SORT to names(LibrarySort.entries),
+            AmbienceSettings.KEY_SCENE to names(AmbienceScene.entries),
             AppearanceSettings.KEY_WORDS_SORT_LEARNING to names(WordSort.entries),
             AppearanceSettings.KEY_WORDS_SORT_KNOWN to names(WordSort.entries),
             ReviewSettings.KEY_AUTO_PLAY to names(ReviewAutoPlay.entries),
@@ -672,6 +675,8 @@ class Backup(
             AppearanceSettings.KEY_ANIMATIONS to BackupValue.BOOLEAN,
             AppearanceSettings.KEY_LOOKUP_ANIMATION to BackupValue.BOOLEAN,
             HighlightSettings.KEY_EXTENT to BackupValue.STRING,
+            AmbienceSettings.KEY_SCENE to BackupValue.STRING,
+            AmbienceSettings.KEY_VOLUME to BackupValue.INT,
             ReadAloudSettings.KEY_RATE to BackupValue.FLOAT,
             ReadAloudSettings.KEY_KEEP_PLAYING to BackupValue.BOOLEAN,
             ReviewSettings.KEY_NEW_PER_DAY to BackupValue.INT,

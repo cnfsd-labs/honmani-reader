@@ -100,6 +100,7 @@ import app.honmani.reader.sharedui.resources.lookup_open_dictionaries
 import app.honmani.reader.sharedui.resources.lookup_panel_collapse
 import app.honmani.reader.sharedui.resources.lookup_panel_expand
 import app.honmani.reader.ui.onboarding.noDictionariesText
+import app.honmani.reader.ui.progress.OwnKanjiWords
 import app.honmani.reader.ui.theme.HapticThreshold
 import app.honmani.reader.ui.theme.LocalEInk
 import app.honmani.reader.ui.theme.LocalMotionEnabled
@@ -620,6 +621,7 @@ fun LookupPanel(
                                     kanji = state.kanji,
                                     onShowKanji = onShowKanji,
                                     furigana = state.furigana[WordRepository.key(group.expression, group.reading)].orEmpty(),
+                                    metIn = state.tap.sentence.takeIf { i == 0 && state.previous == null },
                                 )
                             }
                             if (aiExplain != null && state.previous == null) {
@@ -631,8 +633,7 @@ fun LookupPanel(
                         is LookupPanelState.Kanji -> {
                             val kanjiScroll = rememberScrollState()
                             LaunchedEffect(state.kanji) { kanjiScroll.scrollTo(0) }
-                            KanjiCard(
-                                kanji = state.kanji,
+                            Column(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .pointerInput(kanjiScroll) {
@@ -644,7 +645,10 @@ fun LookupPanel(
                                     .nestedScroll(listConnection)
                                     .verticalScroll(kanjiScroll)
                                     .padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
-                            )
+                            ) {
+                                KanjiCard(state.kanji)
+                                OwnKanjiWords(state.kanji.character, onLookupWord, Modifier.padding(top = 16.dp))
+                            }
                         }
                         is LookupPanelState.NothingFound -> Column(modifier = Modifier.fillMaxSize()) {
                             if (showsNothingFound(state.tap, highlightBar = highlight != null)) {

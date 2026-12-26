@@ -1,11 +1,5 @@
 package app.honmani.reader.desktop
 
-import java.util.concurrent.atomic.AtomicBoolean
-import javax.swing.JOptionPane
-import javax.swing.SwingUtilities
-import app.honmani.reader.sharedui.platform.textOf
-import app.honmani.reader.sharedui.resources.Res
-import app.honmani.reader.sharedui.resources.desktop_still_running
 import androidx.compose.foundation.draganddrop.dragAndDropTarget
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,6 +26,10 @@ import app.honmani.reader.sharedui.manga.MangaSeriesScreen
 import app.honmani.reader.sharedui.manga.MangaViewerScreen
 import app.honmani.reader.sharedui.platform.BackHandlers
 import app.honmani.reader.sharedui.platform.decodeImageBitmap
+import app.honmani.reader.sharedui.platform.textOf
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.desktop_still_running
+import app.honmani.reader.ui.settings.AmbienceWhileReading
 import java.awt.Dimension
 import java.awt.Frame
 import java.awt.image.BufferedImage
@@ -39,8 +37,11 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import javax.imageio.ImageIO
+import javax.swing.JOptionPane
+import javax.swing.SwingUtilities
 import javax.swing.UIManager
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.debounce
@@ -152,6 +153,7 @@ fun main() {
                     container = container,
                     actions = actions,
                     readerSlot = { visible, modifier, onBridgeMessage, onRegisterEval, onRegisterAwaitShown, pageMessages ->
+                        AmbienceWhileReading(visible)
                         DesktopReaderWebView(
                             visible = visible,
                             modifier = modifier,

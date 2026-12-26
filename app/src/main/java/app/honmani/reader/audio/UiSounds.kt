@@ -35,6 +35,8 @@ class UiSounds(
     context: Context,
     private val enabled: StateFlow<Boolean>,
     private val wordAudio: WordAudio,
+    /** The background sound is on: it counts as music to Android, but the short sounds may play over it. */
+    private val ambiencePlaying: () -> Boolean = { false },
 ) : UiSoundPlayer {
     private val appContext = context.applicationContext
     private val audio = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -62,7 +64,7 @@ class UiSounds(
         if (id in loaded) active.play(id, 1f, 1f, 1, 0, 1f) else waiting = id
     }
 
-    private fun allowed(on: Boolean) = UiSoundRule.maySound(on, readerSpeaking, wordAudio.playing, audio.isMusicActive)
+    private fun allowed(on: Boolean) = UiSoundRule.maySound(on, readerSpeaking, wordAudio.playing, audio.isMusicActive && !ambiencePlaying())
 
     private fun create(): SoundPool {
         val created = SoundPool.Builder()

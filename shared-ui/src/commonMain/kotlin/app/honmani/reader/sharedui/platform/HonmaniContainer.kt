@@ -1,7 +1,5 @@
 package app.honmani.reader.sharedui.platform
 
-import java.util.concurrent.CopyOnWriteArraySet
-import app.honmani.reader.data.ai.AiVisionException
 import app.honmani.reader.anki.AnkiApi
 import app.honmani.reader.anki.AnkiExporter
 import app.honmani.reader.anki.AnkiSettings
@@ -9,10 +7,13 @@ import app.honmani.reader.anki.AnkiSync
 import app.honmani.reader.anki.CardVoice
 import app.honmani.reader.anki.WordAudioPlayer
 import app.honmani.reader.anki.WordDetails
+import app.honmani.reader.audio.AmbienceOutput
+import app.honmani.reader.audio.AmbiencePlayer
 import app.honmani.reader.audio.UiSoundPlayer
 import app.honmani.reader.data.HonmaniDatabase
 import app.honmani.reader.data.ai.AiResult
 import app.honmani.reader.data.ai.AiSettings
+import app.honmani.reader.data.ai.AiVisionException
 import app.honmani.reader.data.ai.GeminiClient
 import app.honmani.reader.data.backup.AutoBackup
 import app.honmani.reader.data.backup.Backup
@@ -53,22 +54,18 @@ import app.honmani.reader.data.library.HighlightDao
 import app.honmani.reader.data.library.LibraryExporter
 import app.honmani.reader.data.library.PronunciationDao
 import app.honmani.reader.data.library.WatchedFolder
+import app.honmani.reader.data.manga.AniListCovers
+import app.honmani.reader.data.manga.MangaCoverFinder
+import app.honmani.reader.data.manga.MangaGrader
 import app.honmani.reader.data.manga.MangaLibraryStore
 import app.honmani.reader.data.manga.MangaOcrCache
 import app.honmani.reader.data.manga.MangaOcrModelStore
 import app.honmani.reader.data.manga.MangaOcrScheduler
 import app.honmani.reader.data.manga.MangaPageOcrService
-import app.honmani.reader.data.manga.MangaGrader
-import app.honmani.reader.data.manga.AniListCovers
-import app.honmani.reader.data.manga.MangaCoverFinder
 import app.honmani.reader.data.manga.MangaReadAhead
-import app.honmani.reader.sharedui.manga.deleteOnlineCovers
-import app.honmani.reader.sharedui.manga.writeOnlineCover
 import app.honmani.reader.data.manga.MangaShelf
 import app.honmani.reader.data.manga.MangaShelfSettings
 import app.honmani.reader.data.manga.TachibkSync
-import app.honmani.reader.sharedui.manga.MangaFolders
-import app.honmani.reader.sharedui.manga.startChapterOcr
 import app.honmani.reader.data.net.LoginGate
 import app.honmani.reader.data.ocr.OcrModelCatalog
 import app.honmani.reader.data.ocr.OcrModelStore
@@ -88,6 +85,7 @@ import app.honmani.reader.data.review.Relevance
 import app.honmani.reader.data.review.ReviewFilter
 import app.honmani.reader.data.review.ReviewRepository
 import app.honmani.reader.data.review.ReviewScope
+import app.honmani.reader.data.settings.AmbienceSettings
 import app.honmani.reader.data.settings.AppearanceSettings
 import app.honmani.reader.data.settings.DaySettings
 import app.honmani.reader.data.settings.DownloadSettings
@@ -122,8 +120,10 @@ import app.honmani.reader.data.sync.UnsentPositions
 import app.honmani.reader.data.time.DayClock
 import app.honmani.reader.data.words.Ahead
 import app.honmani.reader.data.words.BookCoverage
+import app.honmani.reader.data.words.BookRoad
 import app.honmani.reader.data.words.ChapterAhead
 import app.honmani.reader.data.words.ChapterLengths
+import app.honmani.reader.data.words.KanjiMap
 import app.honmani.reader.data.words.KnownBatchRepository
 import app.honmani.reader.data.words.LookedUpWord
 import app.honmani.reader.data.words.LookupOrigin
@@ -132,8 +132,8 @@ import app.honmani.reader.data.words.ReadStretchStore
 import app.honmani.reader.data.words.ReadStretches
 import app.honmani.reader.data.words.SpellingVariants
 import app.honmani.reader.data.words.UnknownWords
+import app.honmani.reader.data.words.WelcomeBack
 import app.honmani.reader.data.words.WordDao
-import app.honmani.reader.data.words.KanjiMap
 import app.honmani.reader.data.words.WordKnowledge
 import app.honmani.reader.data.words.WordKnowledgeTracker
 import app.honmani.reader.data.words.WordMarker
@@ -152,6 +152,10 @@ import app.honmani.reader.platform.HonmaniLog
 import app.honmani.reader.platform.KeyValueStore
 import app.honmani.reader.platform.inWriteTransaction
 import app.honmani.reader.readaloud.LibraryAudiobooks
+import app.honmani.reader.sharedui.manga.MangaFolders
+import app.honmani.reader.sharedui.manga.deleteOnlineCovers
+import app.honmani.reader.sharedui.manga.startChapterOcr
+import app.honmani.reader.sharedui.manga.writeOnlineCover
 import app.honmani.reader.sharedui.ocr.ModelDownload
 import app.honmani.reader.ui.library.PickedFile
 import app.honmani.reader.ui.reader.TtuLibrary
@@ -160,7 +164,9 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.time.LocalDate
 import java.util.UUID
+import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
@@ -278,6 +284,15 @@ abstract class HonmaniContainer {
     abstract val deviceVoice: CardVoice
     abstract val wordAudio: WordAudioPlayer
     abstract val uiSounds: UiSoundPlayer
+
+    /** The background sound while reading (off by default). */
+    val ambienceSettings: AmbienceSettings by lazy { AmbienceSettings(settingsStore) }
+    val ambience: AmbiencePlayer by lazy {
+        AmbiencePlayer(ambienceSettings, open = ::openAmbienceOutput, speaking = { uiSounds.readerSpeaking || wordAudio.playing })
+    }
+
+    /** The device's sound output for [ambience]; null: none. */
+    protected abstract fun openAmbienceOutput(): AmbienceOutput?
 
     /** Audio of a sentence in a book's audiobook, for cards; null: the voice speaks. */
     open suspend fun sentenceClip(bookId: Long?, bookTitle: String?, sentence: String): File? = null
@@ -874,9 +889,15 @@ abstract class HonmaniContainer {
             .shareIn(applicationScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
     }
 
+    /** For a book opened again after days (see [WelcomeBack]); null when there is nothing to recall. */
+    suspend fun welcomeBack(bookId: Long): WelcomeBack? {
+        val readOn = readingDao.observeBook(bookId).first().filter { it.seconds > 0 }.map { LocalDate.parse(it.day) }
+        return wordRepository.welcomeBack(bookId, readOn, dayClock.today(), dayClock::start)
+    }
+
     /** How much of a graded book's words the reader knows now (see [BookCoverage]); null if it isn't graded. */
     fun bookCoverage(contentHash: String): Flow<BookCoverage?> =
-        bookWordsFlow(contentHash) { words, knowledge -> BookCoverage.of(words, knowledge) }
+        bookWordsFlow(contentHash) { words, knowledge -> BookCoverage.of(words, knowledge)?.copy(road = BookRoad.of(words, knowledge)) }
 
     /** The graded book's words the reader neither knows nor is learning, most used first (see [UnknownWords]). */
     fun unknownWords(contentHash: String): Flow<UnknownWords?> =

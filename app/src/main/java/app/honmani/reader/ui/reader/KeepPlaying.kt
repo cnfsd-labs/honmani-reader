@@ -20,7 +20,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
- * "Keep playing with the screen off": tells [PlaybackService] what the reader's voice does and
+ * "Read aloud with the screen off": tells [PlaybackService] what the reader's voice does and
  * takes its buttons. The controllers' own flows are followed, not the screen's state, which stops
  * updating while the app is in the background. The first playback asks for the notification
  * permission (Android 13+), once while the activity lives (the reader screen stays composed from

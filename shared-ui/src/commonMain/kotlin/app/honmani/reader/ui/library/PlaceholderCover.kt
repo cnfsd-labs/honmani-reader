@@ -239,6 +239,9 @@ object CoverTitle {
         return glyphs.map { it.toString() }
     }
 
+    /** How the character [glyph] is set in a vertical column. */
+    fun verticalForm(glyph: String): String = glyph.singleOrNull()?.let { VERTICAL_FORMS[it] }?.toString() ?: glyph
+
     private fun attachesToPrevious(codePoint: Int): Boolean = when (Character.getType(codePoint)) {
         Character.NON_SPACING_MARK.toInt(), Character.ENCLOSING_MARK.toInt(), Character.COMBINING_SPACING_MARK.toInt() -> true
         else -> codePoint in 0xFE00..0xFE0F || codePoint in 0xE0100..0xE01EF || codePoint == ZERO_WIDTH_JOINER

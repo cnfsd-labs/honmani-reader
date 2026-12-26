@@ -727,7 +727,7 @@ test('word marks are stronger on a dark page, so they show at low screen brightn
   await page.evaluate(() => (document.body.style.backgroundColor = 'rgb(255, 255, 255)'));
   await answer(request.requestId);
   await expect.poll(tints).toEqual([
-    '::highlight(honmani-learning) { background-color: rgba(233, 30, 99, 0.280); }',
+    '::highlight(honmani-learning) { background-color: rgba(233, 30, 99, 0.260); }',
     '::highlight(honmani-new) { background-color: rgba(128, 128, 128, 0.200); }',
   ]);
 
@@ -739,8 +739,8 @@ test('word marks are stronger on a dark page, so they show at low screen brightn
   const again = (await markRequests(page)).slice(before).find((m) => m.blocks.some((b) => b.id === block.id));
   await answer(again.requestId);
   await expect.poll(tints).toEqual([
-    '::highlight(honmani-learning) { background-color: rgba(233, 30, 99, 0.450); }',
-    '::highlight(honmani-new) { background-color: rgba(128, 128, 128, 0.450); }',
+    '::highlight(honmani-learning) { background-color: rgba(233, 30, 99, 0.380); }',
+    '::highlight(honmani-new) { background-color: rgba(128, 128, 128, 0.380); }',
   ]);
 });
 

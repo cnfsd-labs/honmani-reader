@@ -34,6 +34,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -64,6 +65,7 @@ import app.honmani.reader.data.words.KanjiGroup
 import app.honmani.reader.data.words.KanjiMap
 import app.honmani.reader.data.words.KanjiState
 import app.honmani.reader.data.words.MappedKanji
+import app.honmani.reader.data.words.WordEntity
 import app.honmani.reader.lookup.Furigana
 import app.honmani.reader.lookup.KanjiInfo
 import app.honmani.reader.lookup.LookupGroup
@@ -72,6 +74,7 @@ import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.platform.LocalPlatformActions
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_back
+import app.honmani.reader.sharedui.resources.kanji_first_met
 import app.honmani.reader.sharedui.resources.kanji_grade
 import app.honmani.reader.sharedui.resources.kanji_map_count
 import app.honmani.reader.sharedui.resources.kanji_map_group_count
@@ -86,6 +89,7 @@ import app.honmani.reader.sharedui.resources.kanji_map_unseen
 import app.honmani.reader.sharedui.resources.kanji_map_words
 import app.honmani.reader.ui.HonmaniTopAppBar
 import app.honmani.reader.ui.PullDownSheet
+import app.honmani.reader.ui.mediumDateFormat
 import app.honmani.reader.ui.reader.Headword
 import app.honmani.reader.ui.reader.KanjiCard
 import app.honmani.reader.ui.stats.number
@@ -94,6 +98,7 @@ import app.honmani.reader.ui.theme.ja
 import app.honmani.reader.ui.words.ReadWordDetails
 import app.honmani.reader.ui.words.selectedChipColors
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -291,6 +296,55 @@ private fun Cell(kanji: MappedKanji, onClick: () -> Unit) {
     }
 }
 
+/** How far the reader is with the kanji, and where it began: the first word with it that was looked up. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun KanjiStory(kanji: MappedKanji, modifier: Modifier = Modifier) {
+    val words = LocalHonmaniContainer.current.wordRepository
+    val first by produceState<WordEntity?>(null, kanji.character) { value = words.firstLookedUpWith(kanji.character) }
+    val look = lookOf(kanji.state)
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+        modifier = modifier,
+    ) {
+        Surface(color = look.fill, contentColor = look.text, border = look.border, shape = RoundedCornerShape(8.dp)) {
+            Text(stringResource(nameOf(kanji.state)), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+        }
+        first?.let {
+            val day = LocalHonmaniContainer.current.dayClock.date(it.firstLookedUpAt)
+            Text(
+                stringResource(Res.string.kanji_first_met, day.format(mediumDateFormat()), it.expression),
+                style = MaterialTheme.typography.bodySmall.ja(),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** In the lookup panel: the reader's own words with the kanji, to tap; nothing for one not met yet. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun OwnKanjiWords(character: String, onLookupWord: (String) -> Unit, modifier: Modifier = Modifier) {
+    val container = LocalHonmaniContainer.current
+    val own by produceState<MappedKanji?>(null, character) {
+        value = container.kanjiMap.first().groups.firstNotNullOfOrNull { group -> group.kanji.find { it.character == character } }
+    }
+    val kanji = own?.takeIf { it.state != KanjiState.UNSEEN } ?: return
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = modifier) {
+        KanjiStory(kanji)
+        if (kanji.words.isNotEmpty()) {
+            Text(stringResource(Res.string.kanji_map_words), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (word in kanji.words) {
+                    SuggestionChip(onClick = { onLookupWord(word) }, label = { Text(word, style = MaterialTheme.typography.titleMedium.ja()) })
+                }
+            }
+        }
+    }
+}
+
 /** What the kanji means and how it is read, and the reader's own words with it, each with its reading and meaning. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -309,7 +363,8 @@ private fun KanjiSheet(kanji: MappedKanji, onDismiss: () -> Unit) {
     }
     PullDownSheet(onDismiss = onDismiss) {
         Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
-            info?.let { KanjiCard(it, Modifier.padding(horizontal = 24.dp).padding(bottom = 16.dp)) }
+            info?.let { KanjiCard(it, Modifier.padding(horizontal = 24.dp).padding(bottom = 12.dp)) }
+            KanjiStory(kanji, Modifier.padding(horizontal = 24.dp).padding(bottom = 16.dp))
             Text(
                 stringResource(if (kanji.words.isEmpty()) Res.string.kanji_map_no_words else Res.string.kanji_map_words),
                 style = MaterialTheme.typography.labelLarge,

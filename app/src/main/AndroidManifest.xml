@@ -16,7 +16,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
-    <!-- Read aloud and the audiobook go on with the screen off ("Keep playing with the screen off",
+    <!-- Read aloud and the audiobook go on with the screen off ("Read aloud with the screen off",
          PlaybackService). Needs a foreground service declaration in the Play Console. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <!-- Keeps the CPU awake during brief silent gaps (such as chapter turns) while read aloud is playing. -->

@@ -59,6 +59,8 @@ class WordKnowledge(
     val ignored: Set<String> = emptySet(),
     /** Dictionary forms of the learning words that produced each form in [learningForms]. */
     val learningFormKeys: Map<String, Set<String>> = emptyMap(),
+    /** Those of [learning] the reader is more than halfway to knowing ([WordProgress.FAMILIAR]). */
+    val familiar: Set<String> = emptySet(),
 ) {
     /** Whether [key], or another spelling of it, is ignored. */
     fun isIgnored(key: String): Boolean = ignored.isNotEmpty() && (key in ignored || variants.of(key).any { it in ignored })
@@ -68,6 +70,9 @@ class WordKnowledge(
 
     /** Whether [key], or another spelling of it, was looked up and is not known yet. */
     fun isLearning(key: String): Boolean = key in learning || variants.of(key).any { it in learning }
+
+    /** Whether the learning word [key], in any spelling, is more than halfway known. */
+    fun isFamiliar(key: String): Boolean = familiar.isNotEmpty() && (key in familiar || variants.of(key).any { it in familiar })
 
     /**
      * Whether the reader knows the word [key], in any spelling: looked up and learned, or met in
@@ -317,7 +322,10 @@ class WordKnowledgeTracker(
             formKeys.getOrPut(surface) { HashSet() } += word.expression
         }
         val known = words.filter { !it.ignored && (updated[it.id]?.steps ?: 0) >= WordProgress.KNOWN }.mapTo(HashSet()) { it.expression }
-        return WordKnowledge(read, shown, learning, shares, forms, spellings, known, ignored, formKeys)
+        // Saved under two readings, one of them still new: not familiar yet.
+        val (familiarWords, newerWords) = notKnown.partition { (updated[it.id]?.steps ?: 0) >= WordProgress.FAMILIAR }
+        val familiar = familiarWords.mapTo(HashSet()) { it.expression } - newerWords.mapTo(HashSet()) { it.expression }
+        return WordKnowledge(read, shown, learning, shares, forms, spellings, known, ignored, formKeys, familiar)
     }
 
     /**
