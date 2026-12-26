@@ -1029,6 +1029,7 @@ private fun LibraryContent(
                                 onOpen = { if (selecting) toggle(book.id) else onOpen(book.id) },
                                 onLongPress = { if (selecting) toggle(book.id) else detailsFor = book.id },
                                 difficulty = difficulty(book),
+                                skill = uiState.skill,
                             )
                         }
                         if (showHiddenLink) {

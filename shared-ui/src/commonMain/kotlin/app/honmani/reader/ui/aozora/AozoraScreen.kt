@@ -313,6 +313,7 @@ private fun Browser(
                             DifficultyBadge(
                                 difficulty,
                                 description = stringResource(Res.string.aozora_difficulty, difficulty),
+                                skill = state.skill,
                             )
                         }
                     },

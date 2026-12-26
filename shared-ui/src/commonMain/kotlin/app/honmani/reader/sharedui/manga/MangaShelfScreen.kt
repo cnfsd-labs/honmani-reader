@@ -134,8 +134,8 @@ import app.honmani.reader.sharedui.resources.manga_sort_unread
 import app.honmani.reader.sharedui.resources.sort_easiest
 import app.honmani.reader.sharedui.resources.sort_hardest
 import app.honmani.reader.sharedui.resources.sort_title
-import app.honmani.reader.ui.MangaArt
 import app.honmani.reader.ui.DifficultyBadge
+import app.honmani.reader.ui.MangaArt
 import app.honmani.reader.ui.SwipeableSnackbarHost
 import app.honmani.reader.ui.library.ActionTooltip
 import app.honmani.reader.ui.library.BookTitle
@@ -161,6 +161,8 @@ import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
@@ -217,6 +219,7 @@ fun MangaShelfScreen(
     val gridState = rememberLazyGridState()
     val addFolder = rememberMangaFolderAdder()
 
+    val skill by remember { container.skillTracker.estimate.map { it.current }.distinctUntilChanged() }.collectAsStateWithLifecycle(null)
     fun difficulty(seriesId: String): Int? = grades[seriesId]?.difficulty?.score?.takeIf { it > 0 }
     val entries = remember(library) { MangaShelf.entries(library) }
     val onDevice = remember(entries) { entries.filter { it.onDevice } }
@@ -437,6 +440,7 @@ fun MangaShelfScreen(
                                 entry = entry,
                                 dataDir = dataDir,
                                 difficulty = if (showDifficulty) difficulty(entry.series.seriesId) else null,
+                                skill = skill,
                                 // As with books: a tap reads on. With everything read, the chapters to choose from.
                                 onOpen = {
                                     val id = entry.series.seriesId
@@ -581,6 +585,7 @@ private fun MangaCard(
     entry: MangaShelfEntry,
     dataDir: File,
     difficulty: Int?,
+    skill: Int?,
     onOpen: () -> Unit,
     onDetails: () -> Unit,
     modifier: Modifier = Modifier,
@@ -600,7 +605,7 @@ private fun MangaCard(
     ) {
         Box(Modifier.pressScale(interactions)) {
             MangaCover(entry.series, dataDir, shadow = true)
-            if (difficulty != null) DifficultyBadge(difficulty, modifier = Modifier.align(Alignment.TopStart).padding(4.dp))
+            if (difficulty != null) DifficultyBadge(difficulty, skill = skill, modifier = Modifier.align(Alignment.TopStart).padding(4.dp))
             if (entry.read > 0 && entry.read < entry.known) CoverProgress(entry.read.toFloat() / entry.known, Modifier.align(Alignment.BottomCenter))
             if (entry.status == MangaSeriesStatus.FINISHED) {
                 Icon(

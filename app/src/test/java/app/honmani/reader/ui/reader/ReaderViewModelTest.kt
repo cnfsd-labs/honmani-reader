@@ -83,7 +83,7 @@ class ReaderViewModelTest {
             id = expression.hashCode().toLong(),
             dictionaryId = 1,
             expression = expression,
-            reading = expression,
+            reading = READINGS[expression] ?: expression,
             definitionTags = null,
             rules = "v1",
             score = 0.0,
@@ -268,7 +268,7 @@ class ReaderViewModelTest {
 
         val panel = model.panel.value as LookupPanelState.Results
         assertEquals("犬", panel.groups.single().expression)
-        assertEquals(setOf(WordRepository.key("犬", "犬")), panel.starred)
+        assertEquals(setOf(WordRepository.key("犬", "いぬ")), panel.starred)
         assertEquals(emptySet<String>(), panel.learned)
     }
 
@@ -340,9 +340,9 @@ class ReaderViewModelTest {
         assertEquals("食べる", first.groups.single().expression)
         assertEquals(emptySet<String>(), first.inAnki)
 
-        anki.complete(setOf(WordRepository.key("食べる", "食べる")))
+        anki.complete(setOf(WordRepository.key("食べる", "たべる")))
         val filled = model.panel.value as LookupPanelState.Results
-        assertEquals(setOf(WordRepository.key("食べる", "食べる")), filled.inAnki)
+        assertEquals(setOf(WordRepository.key("食べる", "たべる")), filled.inAnki)
         assertEquals(setOf("食"), filled.kanji.keys)
     }
 
@@ -426,7 +426,7 @@ class ReaderViewModelTest {
         repeat = false
         model.onTap(tap("食べました。"))
         model.dontCount()
-        saving.complete(LookupUndo(WordUndo(1, WordRepository.key("食べる", "食べる"), null, 1, 1, emptyList()), null, null))
+        saving.complete(LookupUndo(WordUndo(1, WordRepository.key("食べる", "たべる"), null, 1, 1, emptyList()), null, null))
         assertEquals(1, undone.size)
     }
 
@@ -444,15 +444,15 @@ class ReaderViewModelTest {
         model.onTap(tap("食べました。"))
         val group = (model.panel.value as LookupPanelState.Results).groups.single()
         // The word list says it is starred already.
-        assertEquals(setOf(WordRepository.key("食べる", "食べる")), (model.panel.value as LookupPanelState.Results).starred)
+        assertEquals(setOf(WordRepository.key("食べる", "たべる")), (model.panel.value as LookupPanelState.Results).starred)
 
         model.setStarred(group, false)
 
         assertEquals(emptySet<String>(), (model.panel.value as LookupPanelState.Results).starred)
-        assertEquals(listOf(Triple("食べる", "食べる", false)), stars)
+        assertEquals(listOf(Triple("食べる", "たべる", false)), stars)
         model.setStarred(group, true)
-        assertEquals(setOf(WordRepository.key("食べる", "食べる")), (model.panel.value as LookupPanelState.Results).starred)
-        assertEquals(Triple("食べる", "食べる", true), stars.last())
+        assertEquals(setOf(WordRepository.key("食べる", "たべる")), (model.panel.value as LookupPanelState.Results).starred)
+        assertEquals(Triple("食べる", "たべる", true), stars.last())
     }
 
     @Test
@@ -584,7 +584,7 @@ class ReaderViewModelTest {
             listOf(
                 LookedUpWord(
                     expression = "食べる",
-                    reading = "食べる",
+                    reading = "たべる",
                     gloss = "to eat",
                     surface = "食べました",
                     sentence = "猫が食べました。",
@@ -705,7 +705,7 @@ class ReaderViewModelTest {
         assertEquals("食べる", word.expression)
         assertEquals("食べる", word.surface)
         assertEquals(LookupOrigin.SEARCH, word.origin)
-        assertEquals(setOf(WordRepository.key("食べる", "食べる")), (search.panel.value as LookupPanelState.Results).saved)
+        assertEquals(setOf(WordRepository.key("食べる", "たべる")), (search.panel.value as LookupPanelState.Results).saved)
     }
 
     @Test
@@ -804,7 +804,7 @@ class ReaderViewModelTest {
         )
         model.onTap(tap("食べました。"))
         val group = (model.panel.value as LookupPanelState.Results).groups.single()
-        val key = WordRepository.key("食べる", "食べる")
+        val key = WordRepository.key("食べる", "たべる")
 
         model.setStarred(group, true)
         model.setStarred(group, false)
@@ -825,7 +825,7 @@ class ReaderViewModelTest {
         )
         model.onTap(tap("食べました。"))
         val group = (model.panel.value as LookupPanelState.Results).groups.single()
-        val key = WordRepository.key("食べる", "食べる")
+        val key = WordRepository.key("食べる", "たべる")
         assertTrue(key in (model.panel.value as LookupPanelState.Results).ignored)
 
         model.setIgnored(group, false)
@@ -886,8 +886,8 @@ class ReaderViewModelTest {
         model.markLearned(other)
 
         assertEquals(listOf("record 食べ物", "learned 食べ物"), steps)
-        assertTrue(WordRepository.key("食べ物", "食べ物") in (model.panel.value as LookupPanelState.Results).learned)
-        assertEquals(PanelChange.Learned("食べ物", "食べ物"), model.changes.first())
+        assertTrue(WordRepository.key("食べ物", "たべもの") in (model.panel.value as LookupPanelState.Results).learned)
+        assertEquals(PanelChange.Learned("食べ物", "たべもの"), model.changes.first())
         // Once known, the menu offers it no more: a second tap on it changes nothing.
         model.markLearned(other)
         assertEquals(2, steps.size)
@@ -903,7 +903,7 @@ class ReaderViewModelTest {
 
         model.onTap(tap("食べる"))
 
-        assertEquals(setOf(WordRepository.key("食べ物", "食べ物")), (model.panel.value as LookupPanelState.Results).learned)
+        assertEquals(setOf(WordRepository.key("食べ物", "たべもの")), (model.panel.value as LookupPanelState.Results).learned)
     }
 
     @Test
@@ -932,13 +932,13 @@ class ReaderViewModelTest {
         )
         model.onTap(tap("食べる"))
         val other = (model.panel.value as LookupPanelState.Results).groups[1]
-        val key = WordRepository.key("食べ物", "食べ物")
+        val key = WordRepository.key("食べ物", "たべもの")
         model.markLearned(other)
         val change = model.changes.first()
 
         model.undo(change)
 
-        assertEquals(listOf("learned 食べ物", "learning 食べ物 食べ物"), steps)
+        assertEquals(listOf("learned 食べ物", "learning 食べ物 たべもの"), steps)
         assertFalse(key in (model.panel.value as LookupPanelState.Results).learned)
         // The menu offers it again.
         model.markLearned(other)
@@ -996,7 +996,7 @@ class ReaderViewModelTest {
         model.onTap(tap("食べる"))
         steps.clear()
         val other = (model.panel.value as LookupPanelState.Results).groups[1]
-        val key = WordRepository.key("食べ物", "食べ物")
+        val key = WordRepository.key("食べ物", "たべもの")
         model.markLearned(other)
 
         model.undo(model.changes.first())
@@ -1010,9 +1010,9 @@ class ReaderViewModelTest {
 
     @Test
     fun removeFromWords_deletesTheWord_andUndoPutsItBackAsItWas() = runTest {
-        val key = WordRepository.key("食べる", "食べる")
+        val key = WordRepository.key("食べる", "たべる")
         val saved = mutableSetOf(key)
-        val word = WordEntity(id = 7, expression = "食べる", reading = "食べる", gloss = "eat", starred = true,
+        val word = WordEntity(id = 7, expression = "食べる", reading = "たべる", gloss = "eat", starred = true,
             lookupCount = 2, firstLookedUpAt = 1, lastLookedUpAt = 2, rankKey = 0.0, lastSentence = "", lastSurfaceStart = 0, lastSurfaceEnd = 0,
         )
         val deleted = DeletedWord(word, emptyList())
@@ -1198,7 +1198,7 @@ class ReaderViewModelTest {
         assertFalse(model.highlight.value!!.learning)
 
         // Already-ignored word does not mark Learning.
-        ignoredKeys = setOf(WordRepository.key("猫", "猫"))
+        ignoredKeys = setOf(WordRepository.key("猫", "ねこ"))
         model.onTap(tap("猫"))
         assertFalse(model.highlight.value!!.learning)
     }
@@ -1228,7 +1228,7 @@ class ReaderViewModelTest {
     @Test
     fun openingReferencedWordBeforeEnrichmentFinishes_stillPopulatesRootMarks() = runTest {
         val ankiReady = CompletableDeferred<Set<String>>()
-        val catKey = WordRepository.key("猫", "猫")
+        val catKey = WordRepository.key("猫", "ねこ")
         val model = ReaderViewModel(
             lookup = { text, _ -> LookupResult(listOf(entry(text, text))) },
             compute = Dispatchers.Unconfined,
@@ -1252,7 +1252,7 @@ class ReaderViewModelTest {
     fun rootEnrichmentLandingWhileReferencedWordIsLoading_isPreservedOnBack() = runTest {
         val rootAnkiReady = CompletableDeferred<Set<String>>()
         val refAnkiReady = CompletableDeferred<Set<String>>()
-        val catKey = WordRepository.key("猫", "猫")
+        val catKey = WordRepository.key("猫", "ねこ")
         val model = ReaderViewModel(
             lookup = { text, _ -> LookupResult(listOf(entry(text, text))) },
             compute = Dispatchers.Unconfined,
@@ -1326,3 +1326,5 @@ class ReaderViewModelTest {
         }
     }
 }
+
+private val READINGS = mapOf("猫" to "ねこ", "食べ物" to "たべもの", "犬" to "いぬ", "食べる" to "たべる")

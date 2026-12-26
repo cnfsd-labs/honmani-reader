@@ -760,8 +760,16 @@ fun MangaViewerScreen(
     // Continuous mode only: scrolls by a share of the window's height.
     var scrollByWindow by remember(readingMode) { mutableStateOf<((Float) -> Unit)?>(null) }
 
+    /** The panel over the page goes with a tap beside it, as over a book; one docked beside the page stays. */
+    fun closePanel(): Boolean {
+        if (layoutMode == LayoutMode.Expanded || activeLookup == null) return false
+        activeLookup = null
+        return true
+    }
+
     fun turnPage(direction: PageTurnDirection) {
         markActivity()
+        closePanel()
         if (pageCount <= 0) return
         val target = MangaViewerState.targetStepForTurn(
             mode = readingMode,
@@ -793,6 +801,7 @@ fun MangaViewerScreen(
     fun handleTapZone(normalizedX: Float) {
         markActivity()
         takeFocus()
+        if (closePanel()) return
         when {
             normalizedX < 0.25f -> {
                 val dir = if (MangaViewerState.isRtlHorizontal(readingMode)) {
@@ -1103,7 +1112,7 @@ fun MangaViewerScreen(
                                 invertHorizontalTurn = false,
                                 onBubbleTap = { page, bubble, character -> onBubbleTap(page, bubble, character) },
                                 onRegionSelected = { page, box -> scanBoxRegion(page, box) },
-                                onTapZone = { hudVisible = !hudVisible },
+                                onTapZone = { if (!closePanel()) hudVisible = !hudVisible },
                                 onTurnPage = { step -> turnPage(step) },
                             )
                         }
@@ -1176,7 +1185,7 @@ fun MangaViewerScreen(
                                     onDoubleTap = { at, width -> stripZoom.doubleTap(stripZoom.inWindow(pageIdx, at, width), scope, motionEnabled) },
                                     onToggleHud = {
                                         markActivity()
-                                        hudVisible = !hudVisible
+                                        if (!closePanel()) hudVisible = !hudVisible
                                     },
                                 )
                             }

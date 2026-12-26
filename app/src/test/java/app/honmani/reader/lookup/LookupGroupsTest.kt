@@ -120,6 +120,15 @@ class LookupGroupsTest {
     }
 
     @Test
+    fun kanjiRepeatedAsTheReadingIsNone() {
+        val groups = LookupGroups.from(
+            LookupResult(listOf(entry(jmdict, "正面衝突", "しょうめんしょうとつ", "head-on collision"), entry(jmdict, "正面衝突", "正面衝突", "正面からぶつかること"))),
+        )
+
+        assertEquals(listOf("正面衝突" to "しょうめんしょうとつ"), groups.map { it.expression to it.reading })
+    }
+
+    @Test
     fun splitSensesAreNumbered_theSpellingListIsLeftOut_andWordClassesBecomeTags() {
         fun term(tags: String, glossary: String) = TermEntity(
             id = nextId++, dictionaryId = 1, expression = "あっさり", reading = "あっさり", definitionTags = tags,

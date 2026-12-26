@@ -76,6 +76,7 @@ internal fun BookCard(
     /** Opens book details (or toggles selection while selecting). */
     onLongPress: () -> Unit,
     difficulty: Int? = null,
+    skill: Int? = null,
     /** Whether books are being selected: a tap then selects instead of opening. */
     selecting: Boolean = false,
     selected: Boolean = false,
@@ -171,6 +172,7 @@ internal fun BookCard(
                 // In the corner that holds neither a cover's seal nor the finished one, above the progress bar.
                 DifficultyBadge(
                     difficulty,
+                    skill = skill,
                     modifier = Modifier.align(Alignment.BottomStart).padding(start = 5.dp, bottom = if (inProgressPercent != null) 18.dp else 5.dp),
                 )
             }

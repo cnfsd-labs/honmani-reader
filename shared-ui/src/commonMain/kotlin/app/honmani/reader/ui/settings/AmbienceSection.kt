@@ -52,7 +52,6 @@ import app.honmani.reader.sharedui.resources.ambience_rain
 import app.honmani.reader.sharedui.resources.ambience_sea
 import app.honmani.reader.sharedui.resources.ambience_stream
 import app.honmani.reader.sharedui.resources.ambience_timer
-import app.honmani.reader.sharedui.resources.ambience_timer_minutes
 import app.honmani.reader.sharedui.resources.ambience_timer_off
 import app.honmani.reader.sharedui.resources.ambience_volume
 import app.honmani.reader.sharedui.resources.ambience_volume_value
@@ -186,7 +185,7 @@ private fun TimerChoice(enabled: Boolean) {
                     selected = timer?.minutes == minutes,
                     enabled = enabled,
                     onClick = { player.stopAfter(minutes) },
-                    label = { Text(if (minutes == null) stringResource(Res.string.ambience_timer_off) else stringResource(Res.string.ambience_timer_minutes, minutes)) },
+                    label = { Text(if (minutes == null) stringResource(Res.string.ambience_timer_off) else minutes.toString()) },
                 )
             }
         }

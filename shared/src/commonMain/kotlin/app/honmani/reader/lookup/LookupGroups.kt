@@ -72,9 +72,9 @@ object LookupGroups {
     fun from(result: LookupResult, maxGroups: Int = 30): List<LookupGroup> {
         val readings = HashMap<String, String>()
         result.entries.forEach { entry ->
-            if (entry.term.reading.isNotEmpty()) readings.putIfAbsent(entry.term.expression, entry.term.reading)
+            ownReading(entry.term).takeIf { it.isNotEmpty() }?.let { readings.putIfAbsent(entry.term.expression, it) }
         }
-        fun readingOf(term: TermEntity) = term.reading.ifEmpty { readings[term.expression].orEmpty() }
+        fun readingOf(term: TermEntity) = ownReading(term).ifEmpty { readings[term.expression].orEmpty() }
         val groups = result.entries
             .groupBy { it.term.expression to readingOf(it.term) }
             .entries
@@ -125,6 +125,10 @@ object LookupGroups {
         }
         return merged
     }
+
+    /** The reading [term] gives; none if a dictionary only repeats the kanji there (Wiktionary: 正面衝突 "read" 正面衝突). */
+    private fun ownReading(term: TermEntity): String =
+        term.reading.takeUnless { it == term.expression && JapaneseText.kanjiIn(it).isNotEmpty() }.orEmpty()
 
     /**
      * One entry for readings with the same meanings: a later group of the same written form

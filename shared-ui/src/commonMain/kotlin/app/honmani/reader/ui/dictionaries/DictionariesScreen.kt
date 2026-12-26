@@ -567,8 +567,8 @@ private fun DictionaryRow(
     val name = DictionaryCatalog.nameOf(dictionary.title)
     val age = when {
         DictionaryCatalog.dateOf(dictionary.revision) != null -> stringResource(Res.string.dictionary_from, revisionText(dictionary.revision))
-        // One that was added from a file: its version may matter to who made it.
-        name == dictionary.title && dictionary.revision.isNotBlank() -> stringResource(Res.string.dictionary_version, dictionary.revision)
+        // One that was added from a file: its version may matter to who made it; a word without a number is none.
+        name == dictionary.title && dictionary.revision.any(Char::isDigit) -> stringResource(Res.string.dictionary_version, dictionary.revision)
         else -> null
     }
     ListItem(

@@ -129,7 +129,7 @@
     <string name="settings_sounds">Sounds</string>
     <string name="settings_sounds_details">Soft sounds for bookmarks, saved words, reviews, and milestones, at media volume.</string>
     <string name="settings_cover_difficulty">Difficulty on covers</string>
-    <string name="settings_cover_difficulty_details">Each book's difficulty (1–100) in a corner of its cover</string>
+    <string name="settings_cover_difficulty_details">Each book's difficulty (1–100) in a corner of its cover, in colour when the book fits your skill</string>
     <string name="settings_reader">Reader settings</string>
     <string name="settings_reader_details">Font, size, colours, vertical or horizontal text, page turning</string>
     <string name="settings_diagnostics_details">Prepares the reader's log and the last crash for you to share, for reporting a problem</string>
@@ -779,6 +779,8 @@
         <item quantity="other">%1$d words</item>
     </plurals>
     <string name="session_empty">No words looked up yet. Tap a word while reading and it shows up here. A new session starts after a pause of half an hour.</string>
+    <!-- After leaving a book: "Read for 18 min · 1,203 characters". -->
+    <string name="session_read">Read for %1$s · %2$s</string>
     <string name="session_open">Words from this session</string>
     <string name="session_stats_title">This session</string>
     <string name="session_stats_seconds">%1$d s</string>
@@ -1109,9 +1111,8 @@
     <string name="ambience_rain">Rain</string>
     <string name="ambience_stream">Stream</string>
     <string name="ambience_sea">Sea</string>
-    <string name="ambience_timer">Fade out after</string>
+    <string name="ambience_timer">Fade out after (minutes)</string>
     <string name="ambience_timer_off">Never</string>
-    <string name="ambience_timer_minutes">%1$d min</string>
     <string name="ambience_volume">Volume</string>
     <string name="ambience_volume_value">%1$d percent</string>
     <string name="ambience_close">Done</string>

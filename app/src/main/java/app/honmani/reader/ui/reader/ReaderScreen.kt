@@ -101,6 +101,7 @@ import app.honmani.reader.sharedui.resources.reader_menu_hint
 import app.honmani.reader.sharedui.resources.reader_webview_unsupported
 import app.honmani.reader.sharedui.resources.session_left_book
 import app.honmani.reader.sharedui.resources.session_left_book_action
+import app.honmani.reader.sharedui.resources.session_read
 import app.honmani.reader.sharedui.resources.stats_characters
 import app.honmani.reader.sharedui.resources.sync_back_to
 import app.honmani.reader.sharedui.resources.sync_continued
@@ -370,19 +371,19 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
         val start = session.start
         val inSession = if (start == null) 0 else words.lookupCount(start).first()
         val thisVisit = words.lookupCount(openedAt).first()
-        val read = lastBook?.let(tracker::sessionSnapshot)?.takeIf { it.seconds - secondsAtOpen >= ReadingSession.WORTH_SAYING_SECONDS }
+        val read = lastBook?.let(tracker::sessionSnapshot)
+            ?.takeIf { it.seconds - secondsAtOpen >= ReadingSession.WORTH_SAYING_SECONDS && it.characters > 0 }
             // A finished book's card says it.
             ?.takeIf { library.finishCard.value == null }
-        val facts = listOfNotNull(
-            read?.let { durationOf(it.seconds) },
-            read?.takeIf { it.characters > 0 }?.let { pluralOf(Res.plurals.stats_characters, it.characters.toInt(), number(it.characters)) },
-        )
+        val readText = read?.let {
+            textOf(Res.string.session_read, durationOf(it.seconds), pluralOf(Res.plurals.stats_characters, it.characters.toInt(), number(it.characters)))
+        }
         if (!ReadingSession.offersReview(start, inSession, thisVisit, offeredSession)) {
-            if (facts.isNotEmpty()) sessionSnackbar.showSnackbar(facts.joinToString(" · "), withDismissAction = true, duration = SnackbarDuration.Short)
+            if (readText != null) sessionSnackbar.showSnackbar(readText, withDismissAction = true, duration = SnackbarDuration.Short)
             return@LaunchedEffect
         }
         offeredSession = start
-        val message = (facts + pluralOf(Res.plurals.session_left_book, session.words.size, session.words.size)).joinToString(" · ")
+        val message = listOfNotNull(readText, pluralOf(Res.plurals.session_left_book, session.words.size, session.words.size)).joinToString(" · ")
         val result = sessionSnackbar.showSnackbar(
             message, textOf(Res.string.session_left_book_action), withDismissAction = true, duration = SnackbarDuration.Long,
         )
