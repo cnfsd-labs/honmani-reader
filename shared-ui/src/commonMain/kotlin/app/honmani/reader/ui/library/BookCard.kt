@@ -1,7 +1,6 @@
 package app.honmani.reader.ui.library
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.LocalIndication
@@ -26,7 +25,6 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -135,60 +133,8 @@ internal fun BookCard(
                         .border(3.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(10.dp)),
                 )
             }
-            // Inset progress pill + % badge at the bottom of the cover, clear of the 10 dp corner curves.
-            if (inProgressPercent != null) {
-                Column(
-                    horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .padding(horizontal = 7.dp, vertical = 7.dp),
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = if (eInk) 1f else 0.85f),
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                        border = if (eInk) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null,
-                    ) {
-                        Text(
-                            text = "$inProgressPercent%",
-                            style = MaterialTheme.typography.labelSmall,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Clip,
-                            modifier = Modifier
-                                .padding(horizontal = 5.dp, vertical = 1.dp)
-                                .clearAndSetSemantics {},
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(7.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surface.copy(alpha = if (eInk) 1f else 0.85f))
-                            .then(if (eInk) Modifier.border(1.dp, MaterialTheme.colorScheme.outline, CircleShape) else Modifier)
-                            .padding(1.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (eInk) {
-                                    MaterialTheme.colorScheme.surface
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.92f)
-                                },
-                            ),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(book.progress.coerceIn(0.08f, 1f))
-                                .height(5.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary),
-                        )
-                    }
-                }
-            }
+            // The bar alone: the percentage stands beside the author, off the artwork.
+            if (inProgressPercent != null) CoverProgress(book.progress, Modifier.align(Alignment.BottomCenter))
             if (selected) {
                 // A tint and an outline over the whole cover (crisp border only on E-ink), and a check in its middle.
                 val shape = RoundedCornerShape(10.dp)
@@ -252,15 +198,57 @@ internal fun BookCard(
                 }
             }
         }
-        book.author?.let {
-            Text(
-                text = it,
-                style = MaterialTheme.typography.bodySmall.ja(),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+        if (book.author != null || inProgressPercent != null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = book.author.orEmpty(),
+                    style = MaterialTheme.typography.bodySmall.ja(),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                if (inProgressPercent != null) {
+                    Text(
+                        text = stringResource(Res.string.library_progress, inProgressPercent),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        softWrap = false,
+                        // The card's state says it already.
+                        modifier = Modifier.clearAndSetSemantics {},
+                    )
+                }
+            }
         }
+    }
+}
+
+/** How far a book or series is read, as a thin bar over the foot of its cover, clear of the rounded corners. */
+@Composable
+internal fun CoverProgress(progress: Float, modifier: Modifier = Modifier) {
+    val eInk = LocalEInk.current
+    Box(
+        modifier = modifier
+            .padding(7.dp)
+            .fillMaxWidth()
+            .height(7.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = if (eInk) 1f else 0.85f))
+            .then(if (eInk) Modifier.border(1.dp, MaterialTheme.colorScheme.outline, CircleShape) else Modifier)
+            .padding(1.dp)
+            .clip(CircleShape)
+            .background(
+                if (eInk) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.92f),
+            ),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(progress.coerceIn(0.08f, 1f))
+                .height(5.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primary),
+        )
     }
 }
 

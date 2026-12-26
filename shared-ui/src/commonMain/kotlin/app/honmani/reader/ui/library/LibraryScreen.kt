@@ -1,19 +1,5 @@
 package app.honmani.reader.ui.library
 
-import app.honmani.reader.sharedui.resources.manga_scan_done
-import app.honmani.reader.sharedui.resources.manga_scan_unreadable
-import app.honmani.reader.sharedui.resources.manga_scan_failed
-import app.honmani.reader.ui.PageTabRow
-import org.jetbrains.compose.resources.getPluralString
-import org.jetbrains.compose.resources.getString
-import app.honmani.reader.sharedui.resources.library_refreshing
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import app.honmani.reader.ui.theme.motionScrollToPage
-import app.honmani.reader.ui.settings.OcrModelsSettingsScreen
-import app.honmani.reader.ui.nextPageInCycle
-import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.pager.PagerDefaults
-import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -41,6 +27,9 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
@@ -55,6 +44,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -71,6 +61,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -111,10 +103,14 @@ import app.honmani.reader.sharedui.resources.library_adding
 import app.honmani.reader.sharedui.resources.library_auto_imported
 import app.honmani.reader.sharedui.resources.library_auto_importing
 import app.honmani.reader.sharedui.resources.library_dictionaries_failed
+import app.honmani.reader.sharedui.resources.library_refreshing
 import app.honmani.reader.sharedui.resources.library_shelf_books
 import app.honmani.reader.sharedui.resources.library_shelf_manga
 import app.honmani.reader.sharedui.resources.library_show_added
 import app.honmani.reader.sharedui.resources.library_show_all
+import app.honmani.reader.sharedui.resources.manga_scan_done
+import app.honmani.reader.sharedui.resources.manga_scan_failed
+import app.honmani.reader.sharedui.resources.manga_scan_unreadable
 import app.honmani.reader.sharedui.resources.milestone_reached
 import app.honmani.reader.sharedui.resources.milestones_reached
 import app.honmani.reader.sharedui.resources.onboarding_retry
@@ -128,9 +124,11 @@ import app.honmani.reader.sharedui.resources.reset_progress_message
 import app.honmani.reader.sharedui.resources.reset_progress_title
 import app.honmani.reader.sharedui.resources.shared_text_title
 import app.honmani.reader.sharedui.resources.words_search_clear
+import app.honmani.reader.ui.PageTabRow
 import app.honmani.reader.ui.SwipeableSnackbarHost
 import app.honmani.reader.ui.aozora.AozoraScreen
 import app.honmani.reader.ui.dictionaries.DictionariesViewModel
+import app.honmani.reader.ui.nextPageInCycle
 import app.honmani.reader.ui.onboarding.StarterPackState
 import app.honmani.reader.ui.onboarding.messageRes
 import app.honmani.reader.ui.opds.CatalogBrowser
@@ -139,17 +137,21 @@ import app.honmani.reader.ui.opds.OpdsViewModel
 import app.honmani.reader.ui.progress.ProgressViewModel
 import app.honmani.reader.ui.progress.milestoneTitle
 import app.honmani.reader.ui.rememberWithNotifications
+import app.honmani.reader.ui.settings.OcrModelsSettingsScreen
 import app.honmani.reader.ui.theme.Haptic
 import app.honmani.reader.ui.theme.LocalEInk
 import app.honmani.reader.ui.theme.LocalMotionEnabled
 import app.honmani.reader.ui.theme.MotionSpinner
 import app.honmani.reader.ui.theme.motionEffects
+import app.honmani.reader.ui.theme.motionScrollToPage
 import app.honmani.reader.ui.theme.motionSpatial
 import app.honmani.reader.ui.theme.rememberHaptics
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import org.jetbrains.compose.resources.getPluralString
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -769,9 +771,12 @@ private fun LibraryContent(
     PlatformBackHandler(enabled = selecting) { selected = emptySet() }
 
     LaunchedEffect(searching) { onSearching(searching) }
+    // The bubble makes room while the reader looks through the shelf.
+    val tuck = rememberTuckAway(with(LocalDensity.current) { 24.dp.toPx() })
+    LaunchedEffect(uiState.filter, uiState.folderId, uiState.sort, uiState.showHidden, uiState.continueBook?.id) { tuck.show() }
 
     Scaffold(
-        modifier = modifier,
+        modifier = modifier.nestedScroll(tuck),
         // No top bar: everything is within thumb reach at the bottom.
         bottomBar = {
             // While searching the tabs are gone, so the field keeps clear of the system's own bar.
@@ -803,6 +808,7 @@ private fun LibraryContent(
                         visible = uiState.continueBook != null && !searching && !selecting,
                         enter = if (motion) fadeIn(motionEffects()) + expandVertically(motionSpatial()) else EnterTransition.None,
                         exit = if (motion) fadeOut(motionEffects()) + shrinkVertically(motionSpatial()) else ExitTransition.None,
+                        modifier = Modifier.tucksAway(tuck.tucked),
                     ) {
                         lastContinue[0]?.let { book ->
                             val listening = uiState.continueListening

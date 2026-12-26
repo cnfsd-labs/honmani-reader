@@ -6,8 +6,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -24,7 +27,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -41,11 +43,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.sharedui.resources.Res
@@ -60,8 +66,9 @@ import app.honmani.reader.sharedui.resources.ic_listen
 import app.honmani.reader.sharedui.resources.ic_pronunciations
 import app.honmani.reader.sharedui.resources.ic_tune
 import app.honmani.reader.sharedui.resources.ic_visible
-import app.honmani.reader.sharedui.resources.reader_menu_add_bookmark
 import app.honmani.reader.sharedui.resources.reader_menu_audiobook
+import app.honmani.reader.sharedui.resources.reader_menu_add_bookmark
+import app.honmani.reader.sharedui.resources.reader_menu_remove_bookmark
 import app.honmani.reader.sharedui.resources.reader_menu_bookmarks
 import app.honmani.reader.sharedui.resources.reader_menu_close_book
 import app.honmani.reader.sharedui.resources.reader_menu_contents
@@ -71,8 +78,7 @@ import app.honmani.reader.sharedui.resources.reader_menu_progress_details
 import app.honmani.reader.sharedui.resources.reader_menu_pronunciations
 import app.honmani.reader.sharedui.resources.reader_menu_pronunciations_count
 import app.honmani.reader.sharedui.resources.reader_menu_read_aloud
-import app.honmani.reader.sharedui.resources.reader_menu_remove_bookmark
-import app.honmani.reader.sharedui.resources.reader_menu_search
+import app.honmani.reader.sharedui.resources.reader_menu_search_short
 import app.honmani.reader.sharedui.resources.reader_menu_settings
 import app.honmani.reader.sharedui.resources.reader_menu_slider
 import app.honmani.reader.sharedui.resources.reader_menu_slider_label
@@ -92,9 +98,11 @@ import app.honmani.reader.ui.theme.LocalEInk
 import app.honmani.reader.ui.theme.ja
 import app.honmani.reader.ui.theme.rememberHaptics
 import java.text.NumberFormat
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.vectorResource
 
 /**
  * The reader's bottom menu, opened by a tap on the footer of the page or a long swipe up anywhere on it (`reader-menu.js`): the
@@ -154,33 +162,27 @@ fun ReaderMenuSheet(
             }
             PlaceSlider(place, textAt, onJump)
             session?.let { SessionStatsCard(it, onClick = if (it.lookups > 0) onSessionWords else null) }
-            val bookmarkColors = if (place != null) {
-                colors
-            } else {
-                ListItemDefaults.colors(
-                    containerColor = Color.Transparent,
-                    headlineColor = MaterialTheme.colorScheme.onSurface.copy(alpha = DISABLED_ALPHA),
-                    leadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = DISABLED_ALPHA),
-                )
+            // What is wanted most often, within one reach of the thumb; the list below holds the rest.
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).height(IntrinsicSize.Max),
+            ) {
+                val tile = Modifier.weight(1f).fillMaxHeight()
+                MenuTile(Icons.Filled.Menu, Res.string.reader_menu_contents, onContents, tile)
+                MenuTile(Icons.Filled.Search, Res.string.reader_menu_search_short, onSearch, tile)
+                if (bookmarkHere != null) {
+                    MenuTile(vectorResource(Res.drawable.ic_bookmark_remove), Res.string.reader_menu_remove_bookmark, onRemoveBookmark, tile)
+                } else {
+                    MenuTile(vectorResource(Res.drawable.ic_bookmark_add), Res.string.reader_menu_add_bookmark, onAddBookmark, tile, enabled = place != null)
+                }
+                MenuTile(vectorResource(Res.drawable.ic_listen), Res.string.reader_menu_read_aloud, onReadAloud, tile)
             }
-            if (bookmarkHere != null) {
-                ListItem(
-                    leadingContent = { Icon(painterResource(Res.drawable.ic_bookmark_remove), contentDescription = null) },
-                    headlineContent = { Text(stringResource(Res.string.reader_menu_remove_bookmark)) },
-                    supportingContent = {
-                        Text(bookmarkHere, style = LocalTextStyle.current.ja(), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    },
-                    colors = colors,
-                    modifier = Modifier.clickable(role = Role.Button, onClick = onRemoveBookmark),
-                )
-            } else {
-                ListItem(
-                    leadingContent = { Icon(painterResource(Res.drawable.ic_bookmark_add), contentDescription = null) },
-                    headlineContent = { Text(stringResource(Res.string.reader_menu_add_bookmark)) },
-                    colors = bookmarkColors,
-                    modifier = Modifier.clickable(enabled = place != null, role = Role.Button, onClick = onAddBookmark),
-                )
-            }
+            ListItem(
+                leadingContent = { Icon(painterResource(Res.drawable.ic_tune), contentDescription = null) },
+                headlineContent = { Text(stringResource(Res.string.reader_menu_settings)) },
+                colors = colors,
+                modifier = Modifier.clickable(role = Role.Button, onClick = onSettings),
+            )
             ListItem(
                 leadingContent = { Icon(painterResource(Res.drawable.ic_bookmark), contentDescription = null) },
                 headlineContent = { Text(stringResource(Res.string.reader_menu_bookmarks)) },
@@ -193,25 +195,13 @@ fun ReaderMenuSheet(
                 colors = colors,
                 modifier = Modifier.clickable(role = Role.Button, onClick = onHighlights),
             )
+            ListItem(
+                leadingContent = { Icon(Icons.AutoMirrored.Filled.List, contentDescription = null) },
+                headlineContent = { Text(stringResource(Res.string.session_open)) },
+                colors = colors,
+                modifier = Modifier.clickable(role = Role.Button, onClick = onSessionWords),
+            )
             HorizontalDivider()
-            ListItem(
-                leadingContent = { Icon(Icons.Filled.Menu, contentDescription = null) },
-                headlineContent = { Text(stringResource(Res.string.reader_menu_contents)) },
-                colors = colors,
-                modifier = Modifier.clickable(role = Role.Button, onClick = onContents),
-            )
-            ListItem(
-                leadingContent = { Icon(Icons.Filled.Search, contentDescription = null) },
-                headlineContent = { Text(stringResource(Res.string.reader_menu_search)) },
-                colors = colors,
-                modifier = Modifier.clickable(role = Role.Button, onClick = onSearch),
-            )
-            ListItem(
-                leadingContent = { Icon(painterResource(Res.drawable.ic_listen), contentDescription = null) },
-                headlineContent = { Text(stringResource(Res.string.reader_menu_read_aloud)) },
-                colors = colors,
-                modifier = Modifier.clickable(role = Role.Button, onClick = onReadAloud),
-            )
             ListItem(
                 leadingContent = { Icon(painterResource(Res.drawable.ic_pronunciations), contentDescription = null) },
                 headlineContent = { Text(stringResource(Res.string.reader_menu_pronunciations)) },
@@ -235,18 +225,6 @@ fun ReaderMenuSheet(
                 modifier = Modifier.clickable(role = Role.Button, onClick = onAudiobook),
             )
             ListItem(
-                leadingContent = { Icon(painterResource(Res.drawable.ic_tune), contentDescription = null) },
-                headlineContent = { Text(stringResource(Res.string.reader_menu_settings)) },
-                colors = colors,
-                modifier = Modifier.clickable(role = Role.Button, onClick = onSettings),
-            )
-            ListItem(
-                leadingContent = { Icon(Icons.AutoMirrored.Filled.List, contentDescription = null) },
-                headlineContent = { Text(stringResource(Res.string.session_open)) },
-                colors = colors,
-                modifier = Modifier.clickable(role = Role.Button, onClick = onSessionWords),
-            )
-            ListItem(
                 leadingContent = { Icon(painterResource(Res.drawable.ic_visible), contentDescription = null) },
                 headlineContent = { Text(stringResource(Res.string.reader_menu_progress)) },
                 trailingContent = {
@@ -268,6 +246,29 @@ fun ReaderMenuSheet(
                 colors = colors,
                 modifier = Modifier.clickable(role = Role.Button, onClick = onCloseBook),
             )
+        }
+    }
+}
+
+/** One of the menu's quick actions: an icon over its name. */
+@Composable
+private fun MenuTile(icon: ImageVector, label: StringResource, onClick: () -> Unit, modifier: Modifier, enabled: Boolean = true) {
+    val eInk = LocalEInk.current
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(16.dp),
+        color = if (eInk) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainerHigh,
+        border = if (eInk) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null,
+        modifier = modifier.semantics { role = Role.Button },
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 12.dp).alpha(if (enabled) 1f else DISABLED_ALPHA),
+        ) {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Text(stringResource(label), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }

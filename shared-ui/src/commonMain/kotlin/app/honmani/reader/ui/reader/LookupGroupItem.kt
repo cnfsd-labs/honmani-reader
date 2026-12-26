@@ -221,10 +221,10 @@ internal fun LookupGroupItem(
         }
         if (onLearn != null) LearnButton(saved, onLearn, onRemove)
         val brief = detail == Detail.BRIEF
-        // Grammar ("te-form · teiru") and dictionary names only in the full view.
-        if (!brief) InflectionLabels(group)
+        // Grammar ("te-form · teiru") is often why a word was tapped, so it always shows.
+        InflectionLabels(group)
         val sections = if (brief) group.sections.take(1) else group.sections
-        var hidden = brief && (group.sections.size > 1 || LookupGroups.visibleInflections(group.inflections).isNotEmpty())
+        var hidden = brief && group.sections.size > 1
         sections.forEach { section ->
             val lines = if (detail == Detail.BRIEF) LookupGroups.brief(section.lines) else section.lines
             val senses = if (detail == Detail.BRIEF) section.senses.take(LookupGroups.BRIEF_SENSES) else section.senses

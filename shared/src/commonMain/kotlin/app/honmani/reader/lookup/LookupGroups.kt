@@ -51,7 +51,7 @@ data class LookupGroup(
     val frequencies: List<Frequency> = emptyList(),
     /** Pitch accent downsteps of [reading] in morae (0: none); empty if unknown. */
     val pitches: List<Int> = emptyList(),
-    /** Further readings of the word with the same meanings, merged into this entry. */
+    /** Further readings of the word with the same meanings, or of a kana word its kanji spelling (する: 為る), merged into this entry. */
     val otherReadings: List<String> = emptyList(),
     /**
      * Usually written in kana: a dictionary tags it `uk` (JMdict) or a frequency list ranks its
@@ -130,13 +130,19 @@ object LookupGroups {
      * One entry for readings with the same meanings: a later group of the same written form
      * joins an earlier one when every dictionary that lists it gives the same senses for both
      * (JMdict splits 盗人 into ぬすびと, ぬすっと and ぬすと with one set of meanings). Labels
-     * that differ (one reading "dated") are not compared; the earlier group's are kept.
+     * that differ (one reading "dated") are not compared; the earlier group's are kept. A kana word's
+     * kanji spelling joins it the same way (する and 為る); two kanji spellings stay two words.
      */
     fun mergeReadings(groups: List<LookupGroup>): List<LookupGroup> {
         val merged = mutableListOf<LookupGroup>()
         for (group in groups) {
-            val into = merged.indexOfFirst { it.expression == group.expression && sameMeanings(it, group) }
-            if (into < 0 || group.reading.isEmpty()) {
+            val spelling = merged.indexOfFirst { isKanaOf(it, group) && sameMeanings(it, group) }
+            if (spelling >= 0) {
+                merged[spelling] = merged[spelling].let { it.copy(otherReadings = it.otherReadings + group.expression) }
+                continue
+            }
+            val into = merged.indexOfFirst { it.expression == group.expression && group.reading.isNotEmpty() && it.reading.isNotEmpty() && sameMeanings(it, group) }
+            if (into < 0) {
                 merged += group
             } else {
                 val target = merged[into]
@@ -146,9 +152,13 @@ object LookupGroups {
         return merged
     }
 
+    /** [group] is written in kana and [other] is the same word in kanji. */
+    private fun isKanaOf(group: LookupGroup, other: LookupGroup): Boolean =
+        group.expression.all(Furigana::isKana) && other.reading == group.expression && other.expression != group.expression
+
     /** Every section of [other] is also in [group], with the same senses. */
     private fun sameMeanings(group: LookupGroup, other: LookupGroup): Boolean =
-        other.sections.isNotEmpty() && group.reading.isNotEmpty() && other.sections.all { section ->
+        other.sections.isNotEmpty() && other.sections.all { section ->
             val match = group.sections.firstOrNull { it.dictionaryTitle == section.dictionaryTitle }
             match != null && match.senses.isNotEmpty() && match.senses == section.senses
         }

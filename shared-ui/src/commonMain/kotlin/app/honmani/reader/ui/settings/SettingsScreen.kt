@@ -29,7 +29,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
@@ -68,10 +67,10 @@ import app.honmani.reader.data.opds.OpdsCatalog
 import app.honmani.reader.data.settings.Accent
 import app.honmani.reader.data.settings.customAccentColor
 import app.honmani.reader.sharedui.ai.AiSettingsSection
-import app.honmani.reader.sharedui.ocr.OcrModelsCard
 import app.honmani.reader.sharedui.manga.MangaFolderRow
 import app.honmani.reader.sharedui.manga.MangaOnlineCoversSwitch
 import app.honmani.reader.sharedui.manga.rememberMangaFolderAdder
+import app.honmani.reader.sharedui.ocr.OcrModelsCard
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.platform.LocalPlatformActions
 import app.honmani.reader.sharedui.platform.PlatformBackHandler
@@ -98,7 +97,9 @@ import app.honmani.reader.sharedui.resources.dictionaries_title
 import app.honmani.reader.sharedui.resources.ic_add_card
 import app.honmani.reader.sharedui.resources.ic_cloud
 import app.honmani.reader.sharedui.resources.ic_export
-import app.honmani.reader.sharedui.resources.ic_reading
+import app.honmani.reader.sharedui.resources.ic_open_book
+import app.honmani.reader.sharedui.resources.ic_palette
+import app.honmani.reader.sharedui.resources.ic_translate
 import app.honmani.reader.sharedui.resources.ic_tune
 import app.honmani.reader.sharedui.resources.sample_books_hint
 import app.honmani.reader.sharedui.resources.settings_about_details
@@ -359,7 +360,7 @@ private fun SettingsContent(
                 }
                 item {
                     GroupRow(
-                        icon = { Icon(painterResource(Res.drawable.ic_reading), contentDescription = null) },
+                        icon = { Icon(painterResource(Res.drawable.ic_open_book), contentDescription = null) },
                         title = Res.string.settings_section_reading,
                         summary = { Text(stringResource(Res.string.settings_reading_summary)) },
                         onClick = { onOpenPage(SettingsPage.READING) },
@@ -367,7 +368,7 @@ private fun SettingsContent(
                 }
                 item {
                     GroupRow(
-                        icon = { Icon(painterResource(Res.drawable.ic_tune), contentDescription = null) },
+                        icon = { Icon(painterResource(Res.drawable.ic_palette), contentDescription = null) },
                         title = Res.string.settings_section_appearance,
                         summary = { Text(stringResource(Res.string.settings_appearance_summary)) },
                         onClick = { onOpenPage(SettingsPage.APPEARANCE) },
@@ -375,7 +376,7 @@ private fun SettingsContent(
                 }
                 item {
                     GroupRow(
-                        icon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                        icon = { Icon(painterResource(Res.drawable.ic_translate), contentDescription = null) },
                         title = Res.string.dictionaries_title,
                         summary = {
                             // Updates show only on the Dictionaries page: no dot or nudge here.

@@ -16,7 +16,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -37,6 +40,7 @@ import app.honmani.reader.sharedui.resources.kanji_jouyou
 import app.honmani.reader.sharedui.resources.kanji_kunyomi
 import app.honmani.reader.sharedui.resources.kanji_names
 import app.honmani.reader.sharedui.resources.kanji_onyomi
+import app.honmani.reader.sharedui.resources.kanji_readings_more
 import app.honmani.reader.sharedui.resources.kanji_strokes
 import app.honmani.reader.sharedui.resources.lookup_kanji_title
 import app.honmani.reader.sharedui.resources.lookup_show_kanji
@@ -115,11 +119,11 @@ internal fun KanjiCard(kanji: KanjiInfo, modifier: Modifier = Modifier) {
                 }
             }
         }
-        KanjiReadings(stringResource(Res.string.kanji_onyomi), kanji.onyomi.map { AnnotatedString(it) })
+        KanjiReadings(stringResource(Res.string.kanji_onyomi), KanjiInfo.tidy(kanji.onyomi).map { AnnotatedString(it) })
         val okurigana = SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)
         KanjiReadings(
             stringResource(Res.string.kanji_kunyomi),
-            kanji.kunyomi.map { reading ->
+            KanjiInfo.tidy(kanji.kunyomi).map { reading ->
                 // "た.べる": the kanji reads た, べる is written after it in kana.
                 buildAnnotatedString {
                     val dot = reading.indexOf('.')
@@ -149,6 +153,10 @@ internal fun KanjiCard(kanji: KanjiInfo, modifier: Modifier = Modifier) {
 @Composable
 private fun KanjiReadings(label: String, readings: List<AnnotatedString>) {
     if (readings.isEmpty()) return
+    // 上 and 生 have a dozen: the usual ones first, the rest on a tap.
+    var all by remember(readings) { mutableStateOf(readings.size <= SHOWN_READINGS + 1) }
+    val more = stringResource(Res.string.kanji_readings_more, readings.size - SHOWN_READINGS)
+    val moreStyle = SpanStyle(color = MaterialTheme.colorScheme.primary, fontSize = MaterialTheme.typography.labelLarge.fontSize)
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
             text = label,
@@ -160,13 +168,16 @@ private fun KanjiReadings(label: String, readings: List<AnnotatedString>) {
         )
         Text(
             text = buildAnnotatedString {
-                readings.forEachIndexed { i, reading ->
+                (if (all) readings else readings.take(SHOWN_READINGS)).forEachIndexed { i, reading ->
                     if (i > 0) append("、")
                     append(reading)
                 }
+                if (!all) withStyle(moreStyle) { append("  $more") }
             },
             style = MaterialTheme.typography.bodyLarge.ja(),
-            modifier = Modifier.alignByBaseline(),
+            modifier = Modifier.alignByBaseline().then(if (all) Modifier else Modifier.clickable(role = Role.Button) { all = true }),
         )
     }
 }
+
+private const val SHOWN_READINGS = 5

@@ -9,6 +9,7 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -27,6 +28,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.action_add_all_to_anki
+import app.honmani.reader.sharedui.resources.action_check_against_anki
 import app.honmani.reader.sharedui.resources.action_more_options
 import app.honmani.reader.sharedui.resources.export_csv
 import app.honmani.reader.sharedui.resources.export_csv_detail
@@ -69,6 +72,11 @@ internal fun WordsMenu(
     onExportCsv: () -> Unit,
     exportEnabled: Boolean,
     ankiEnabled: Boolean = true,
+    /** Makes a card of every Learning word that has none ([notInAnki] of them); null while it can't. */
+    onAddAllToAnki: (() -> Unit)? = null,
+    notInAnki: Int = 0,
+    /** Asks Anki whether the cards marked here are still there; null while it can't. */
+    onCheckAnki: (() -> Unit)? = null,
     onOpenDictionaries: (() -> Unit)? = null,
     /** Opens the list's order menu. */
     onSort: (() -> Unit)? = null,
@@ -160,6 +168,34 @@ internal fun WordsMenu(
                     .padding(horizontal = 8.dp)
                     .clip(RoundedCornerShape(16.dp)),
             )
+            if (ankiEnabled) {
+                HorizontalDivider()
+                if (onAddAllToAnki != null) DropdownMenuItem(
+                    text = { Text(stringResource(Res.string.action_add_all_to_anki, notInAnki), style = MaterialTheme.typography.bodyLarge) },
+                    leadingIcon = { Icon(painterResource(Res.drawable.ic_add_card), contentDescription = null) },
+                    colors = MenuDefaults.itemColors(leadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant),
+                    onClick = {
+                        open = false
+                        onAddAllToAnki()
+                    },
+                    modifier = Modifier
+                        .padding(horizontal = 8.dp)
+                        .clip(RoundedCornerShape(16.dp)),
+                )
+                DropdownMenuItem(
+                    enabled = onCheckAnki != null,
+                    text = { Text(stringResource(Res.string.action_check_against_anki), style = MaterialTheme.typography.bodyLarge) },
+                    leadingIcon = { Icon(Icons.Filled.Refresh, contentDescription = null) },
+                    colors = MenuDefaults.itemColors(leadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant),
+                    onClick = {
+                        open = false
+                        onCheckAnki?.invoke()
+                    },
+                    modifier = Modifier
+                        .padding(horizontal = 8.dp)
+                        .clip(RoundedCornerShape(16.dp)),
+                )
+            }
             HorizontalDivider()
             Text(
                 text = stringResource(Res.string.words_export),

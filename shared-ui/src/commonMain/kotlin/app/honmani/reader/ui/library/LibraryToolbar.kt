@@ -383,9 +383,7 @@ internal fun <T> SortMenuButton(
                 } else {
                     IconButtonDefaults.filledTonalIconButtonColors()
                 },
-                modifier = Modifier
-                    .size(48.dp)
-                    .semantics { if (changed) stateDescription = orderName },
+                modifier = Modifier.semantics { if (changed) stateDescription = orderName },
             ) {
                 Icon(painter = painterResource(Res.drawable.ic_sort), contentDescription = stringResource(Res.string.action_sort))
             }

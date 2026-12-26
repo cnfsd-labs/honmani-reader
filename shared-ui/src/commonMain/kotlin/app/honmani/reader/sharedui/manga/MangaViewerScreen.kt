@@ -8,58 +8,12 @@
  */
 package app.honmani.reader.sharedui.manga
 
-import app.honmani.reader.ui.theme.MotionSpinner
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.runtime.mutableStateSetOf
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleResumeEffect
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.repeatOnLifecycle
-import app.honmani.reader.sharedui.resources.action_back
-import app.honmani.reader.sharedui.resources.action_dismiss
-import app.honmani.reader.sharedui.resources.manga_bubbles
-import app.honmani.reader.sharedui.resources.manga_chapter_empty
-import app.honmani.reader.sharedui.resources.manga_chapter_open_failed
-import app.honmani.reader.sharedui.resources.manga_chapter_unknown
-import app.honmani.reader.sharedui.resources.manga_detecting_text
-import app.honmani.reader.sharedui.resources.manga_draw_box
-import app.honmani.reader.sharedui.resources.manga_draw_box_exit
-import app.honmani.reader.sharedui.resources.manga_draw_box_hint
-import app.honmani.reader.sharedui.resources.manga_next_chapter
-import app.honmani.reader.sharedui.resources.manga_no_text_recognition
-import app.honmani.reader.sharedui.resources.manga_opening_chapter
-import app.honmani.reader.sharedui.resources.manga_page_ocr_failed
-import app.honmani.reader.sharedui.resources.manga_page_of
-import app.honmani.reader.sharedui.resources.manga_previous_chapter
-import app.honmani.reader.sharedui.resources.manga_region_empty
-import app.honmani.reader.sharedui.resources.manga_region_failed
-import app.honmani.reader.sharedui.resources.manga_scan_visible
-import app.honmani.reader.sharedui.resources.manga_scan_visible_running
-import kotlinx.coroutines.ensureActive
-import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.pluralStringResource
-import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.coroutines.flow.first
-import androidx.compose.runtime.snapshotFlow
-import app.honmani.reader.ui.theme.rememberHaptics
-import app.honmani.reader.ui.theme.Haptic
-import org.jetbrains.compose.resources.painterResource
-import app.honmani.reader.ui.library.ActionTooltip
-import app.honmani.reader.sharedui.resources.manga_bubble_frames
-import app.honmani.reader.sharedui.resources.ic_bubble_outline
-import app.honmani.reader.sharedui.resources.ic_bubble
-import androidx.compose.material3.IconToggleButton
-import org.jetbrains.compose.resources.stringResource
-import app.honmani.reader.ui.settings.OcrModelsSettingsScreen
-import app.honmani.reader.sharedui.resources.manga_models_hint
-import app.honmani.reader.sharedui.resources.manga_models_get
-import app.honmani.reader.sharedui.resources.Res
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -93,11 +47,13 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -117,12 +73,14 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -147,11 +105,18 @@ import androidx.compose.ui.input.pointer.isAltPressed
 import androidx.compose.ui.input.pointer.isCtrlPressed
 import androidx.compose.ui.input.pointer.isMetaPressed
 import androidx.compose.ui.input.pointer.isShiftPressed
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import app.honmani.reader.data.manga.MangaBox
 import app.honmani.reader.data.manga.MangaBubble
 import app.honmani.reader.data.manga.MangaLibraryStore
@@ -169,19 +134,56 @@ import app.honmani.reader.sharedui.platform.LayoutMode
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.platform.LocalLayoutMode
 import app.honmani.reader.sharedui.platform.LocalPlatformActions
-import app.honmani.reader.ui.theme.LocalEInk
-import app.honmani.reader.ui.theme.LocalMotionEnabled
 import app.honmani.reader.sharedui.platform.MangaLookupRequest
 import app.honmani.reader.sharedui.platform.PlatformBackHandler
 import app.honmani.reader.sharedui.platform.decodeImageBitmap
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.action_back
+import app.honmani.reader.sharedui.resources.action_dismiss
+import app.honmani.reader.sharedui.resources.action_more_options
+import app.honmani.reader.sharedui.resources.ic_bubble
+import app.honmani.reader.sharedui.resources.ic_bubble_outline
+import app.honmani.reader.sharedui.resources.manga_bubble_frames
+import app.honmani.reader.sharedui.resources.manga_chapter_empty
+import app.honmani.reader.sharedui.resources.manga_chapter_open_failed
+import app.honmani.reader.sharedui.resources.manga_chapter_unknown
+import app.honmani.reader.sharedui.resources.manga_detecting_text
+import app.honmani.reader.sharedui.resources.manga_draw_box
+import app.honmani.reader.sharedui.resources.manga_draw_box_exit
+import app.honmani.reader.sharedui.resources.manga_draw_box_hint
+import app.honmani.reader.sharedui.resources.manga_models_get
+import app.honmani.reader.sharedui.resources.manga_models_hint
+import app.honmani.reader.sharedui.resources.manga_next_chapter
+import app.honmani.reader.sharedui.resources.manga_no_text_recognition
+import app.honmani.reader.sharedui.resources.manga_opening_chapter
+import app.honmani.reader.sharedui.resources.manga_page_ocr_failed
+import app.honmani.reader.sharedui.resources.manga_page_of
+import app.honmani.reader.sharedui.resources.manga_previous_chapter
+import app.honmani.reader.sharedui.resources.manga_reading_direction
+import app.honmani.reader.sharedui.resources.manga_region_empty
+import app.honmani.reader.sharedui.resources.manga_region_failed
+import app.honmani.reader.sharedui.resources.manga_scan_visible
+import app.honmani.reader.sharedui.resources.manga_scan_visible_running
+import app.honmani.reader.ui.settings.OcrModelsSettingsScreen
+import app.honmani.reader.ui.theme.Haptic
+import app.honmani.reader.ui.theme.LocalEInk
+import app.honmani.reader.ui.theme.LocalMotionEnabled
+import app.honmani.reader.ui.theme.MotionSpinner
+import app.honmani.reader.ui.theme.rememberHaptics
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 
 private const val VIEWER_TAG = "Honmani.manga.viewer"
 private const val STATS_IDLE_MS = 5 * 60_000L
@@ -1213,57 +1215,54 @@ fun MangaViewerScreen(
                         )
                     }
 
-                    // Bubble outlines toggle
-                    val outlinesLabel = stringResource(Res.string.manga_bubble_frames)
-                    ActionTooltip(outlinesLabel) {
-                        IconToggleButton(checked = showBubbleOutlines, onCheckedChange = { showBubbleOutlines = it }) {
-                            Icon(
-                                // Filled as well as coloured, so it can be told apart on E-ink.
-                                painter = painterResource(if (showBubbleOutlines) Res.drawable.ic_bubble else Res.drawable.ic_bubble_outline),
-                                contentDescription = outlinesLabel,
-                                tint = if (showBubbleOutlines) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
-                    }
-
-                    // Draw-box OCR toggle
-                    val drawLabel = stringResource(Res.string.manga_draw_box)
-                    ActionTooltip(drawLabel) {
-                        IconToggleButton(checked = drawBoxMode, onCheckedChange = { drawBoxMode = it }) {
-                            Icon(
-                                imageVector = Icons.Filled.Edit,
-                                contentDescription = drawLabel,
-                                tint = if (drawBoxMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
-                    }
-
-                    // 5 reading modes selector
-                    Box(modifier = Modifier.padding(end = 4.dp)) {
-                        TextButton(onClick = { showModeMenu = true }) {
-                            Text(
-                                text = stringResource(MangaViewerState.readingModeShortLabel(readingMode)),
-                                style = MaterialTheme.typography.labelMedium,
-                            )
+                    // Direction, frames and drawing a box, each by its name: as bare icons nobody knew them.
+                    Box {
+                        IconButton(onClick = { showModeMenu = true }) {
+                            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(Res.string.action_more_options))
                         }
                         DropdownMenu(
                             expanded = showModeMenu,
                             onDismissRequest = { showModeMenu = false },
+                            shape = RoundedCornerShape(24.dp),
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                         ) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(Res.string.manga_draw_box)) },
+                                leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
+                                trailingIcon = if (drawBoxMode) ({ MenuCheck() }) else null,
+                                modifier = Modifier.semantics { selected = drawBoxMode },
+                                onClick = {
+                                    showModeMenu = false
+                                    drawBoxMode = !drawBoxMode
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(Res.string.manga_bubble_frames)) },
+                                leadingIcon = {
+                                    Icon(
+                                        painterResource(if (showBubbleOutlines) Res.drawable.ic_bubble else Res.drawable.ic_bubble_outline),
+                                        contentDescription = null,
+                                    )
+                                },
+                                trailingIcon = if (showBubbleOutlines) ({ MenuCheck() }) else null,
+                                modifier = Modifier.semantics { selected = showBubbleOutlines },
+                                onClick = {
+                                    showModeMenu = false
+                                    showBubbleOutlines = !showBubbleOutlines
+                                },
+                            )
+                            HorizontalDivider()
+                            Text(
+                                stringResource(Res.string.manga_reading_direction),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            )
                             for (mode in MangaReadingMode.entries) {
                                 DropdownMenuItem(
                                     text = { Text(stringResource(MangaViewerState.readingModeLabel(mode))) },
-                                    trailingIcon = if (readingMode == mode) {
-                                        {
-                                            Icon(
-                                                imageVector = Icons.Filled.Check,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(18.dp),
-                                            )
-                                        }
-                                    } else {
-                                        null
-                                    },
+                                    trailingIcon = if (readingMode == mode) ({ MenuCheck() }) else null,
+                                    modifier = Modifier.semantics { selected = readingMode == mode },
                                     onClick = {
                                         showModeMenu = false
                                         // Writes the whole library file.
@@ -1529,15 +1528,10 @@ fun MangaViewerScreen(
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        val pageOcr = ocrByPage[currentPageIndex]
+                        // Only what is not as it should be: a page whose text is ready says so by being tappable.
                         Text(
                             text = when {
-                                pageOcr != null -> pluralStringResource(
-                                    Res.plurals.manga_bubbles,
-                                    pageOcr.bubbles.size,
-                                    pageOcr.bubbles.size,
-                                    stringResource(MangaViewerState.ocrSourceLabel(pageOcr.source)),
-                                )
+                                ocrByPage[currentPageIndex] != null -> ""
                                 currentPageIndex in failedPages -> stringResource(Res.string.manga_page_ocr_failed)
                                 mangaOcrInstalled -> stringResource(Res.string.manga_detecting_text)
                                 else -> stringResource(Res.string.manga_no_text_recognition)
@@ -1658,4 +1652,10 @@ private fun rememberPageBitmap(loader: MangaPageLoader, pageIndex: Int): PageBit
         value = PageBitmap(bitmap, failed = bitmap == null)
     }
     return loaded
+}
+
+/** The tick of what is on or chosen in the menu. */
+@Composable
+private fun MenuCheck() {
+    Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp))
 }

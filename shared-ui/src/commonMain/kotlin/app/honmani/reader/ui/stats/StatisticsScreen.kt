@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.TextAutoSize
@@ -218,7 +219,14 @@ fun StatisticsContent(
                 Button(onClick = onOpenLibrary) { Text(stringResource(Res.string.stats_open_library)) }
             }
             Headline(summary, onInfo = { explaining = true })
-            Tiles(current)
+            if (summary.period == StatsPeriod.TODAY && summary.seconds == 0L && summary.anyReading) {
+                // Nothing to count yet today: the way to change that instead of a page of zeros.
+                Button(onClick = onOpenLibrary, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                    Text(stringResource(Res.string.stats_open_library))
+                }
+            } else {
+                Tiles(current)
+            }
             when (summary.period) {
                 StatsPeriod.TODAY -> BooksToday(summary.books.filter { (_, total) -> total.worthShowing }, current.titles)
                 StatsPeriod.WEEK -> {
@@ -250,7 +258,8 @@ fun StatisticsContent(
                     )
                 }
             }
-            ExportSection(onCsv = { viewModel.exportCsv { csv -> actions.saveFile(csvFileName, "text/csv") { it.write(csv.toByteArray()) } } }, onRefold = { refoldDialog = true })
+            // It covers all reading, so it stands with all time.
+            if (summary.period == StatsPeriod.ALL) ExportSection(onCsv = { viewModel.exportCsv { csv -> actions.saveFile(csvFileName, "text/csv") { it.write(csv.toByteArray()) } } }, onRefold = { refoldDialog = true })
         }
     }
 }
@@ -797,9 +806,10 @@ private fun SpeedTrend(weeks: List<WeekSpeed>, shortDate: DateTimeFormatter) {
             // Some room above and below, so a flat line sits in the middle.
             val low = values.min() * 0.9f
             val high = (values.max() * 1.1f).coerceAtLeast(low + 1f)
-            Canvas(
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              Canvas(
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .weight(1f)
                     .height(120.dp)
                     .semantics {
                         contentDescription = description
@@ -875,6 +885,16 @@ private fun SpeedTrend(weeks: List<WeekSpeed>, shortDate: DateTimeFormatter) {
                     val here = point(index, value.charactersPerHour!!.toFloat())
                     drawCircle(color, radius = if (index == shown) 5.dp.toPx() else 3.dp.toPx(), center = here)
                 }
+              }
+              // The scale: the line starts at its lowest week, not at zero.
+              Column(
+                verticalArrangement = Arrangement.SpaceBetween,
+                horizontalAlignment = Alignment.End,
+                modifier = Modifier.height(120.dp).padding(start = 8.dp).clearAndSetSemantics {},
+              ) {
+                Text(number(high.toLong()), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(number(low.toLong()), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+              }
             }
             val labelStyle = MaterialTheme.typography.labelSmall
             Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth().clearAndSetSemantics {}) {

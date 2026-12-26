@@ -19,7 +19,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
@@ -28,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.ui.theme.ja
@@ -70,7 +73,7 @@ internal fun PlaceholderCover(title: String, modifier: Modifier = Modifier) {
             ) {
                 if (withText) {
                     // Columns run from right to left.
-                    Row(horizontalArrangement = Arrangement.spacedBy(glyph * 0.12f)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(glyph * 0.12f), modifier = Modifier.shrinksToFit()) {
                         for (column in columns.asReversed()) {
                             Text(
                                 text = CoverTitle.glyphs(column).joinToString("\n"),
@@ -102,6 +105,23 @@ internal fun PlaceholderCover(title: String, modifier: Modifier = Modifier) {
                 } else {
                     Box(Modifier.size(width * 0.66f, height * 0.3f))
                 }
+            }
+        }
+    }
+}
+
+/** Drawn smaller when it is taller than the slip: some fonts (on the desktop) set their lines wider than asked. */
+private fun Modifier.shrinksToFit() = layout { measurable, constraints ->
+    val content = measurable.measure(constraints.copy(maxHeight = Constraints.Infinity))
+    val scale = min(1f, constraints.maxHeight.toFloat() / content.height.coerceAtLeast(1))
+    layout(content.width, min(content.height, constraints.maxHeight)) {
+        if (scale == 1f) {
+            content.place(0, 0)
+        } else {
+            content.placeWithLayer(0, 0) {
+                scaleX = scale
+                scaleY = scale
+                transformOrigin = TransformOrigin(0.5f, 0f)
             }
         }
     }

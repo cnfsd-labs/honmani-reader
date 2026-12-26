@@ -516,7 +516,7 @@
     </plurals>
     <string name="words_delete_many_text">They are removed with everything saved about them. You can undo this right after.</string>
     <string name="words_read_no_entry">Your dictionaries have no entry for this word.</string>
-    <string name="word_progress">%1$d%</string>
+    <string name="word_progress">%1$d% known</string>
     <plurals name="word_read_times">
         <item quantity="one">read %1$d time</item>
         <item quantity="other">read %1$d times</item>
@@ -532,6 +532,7 @@
     <string name="action_unstar_word">Remove star</string>
     <string name="word_starred">Starred</string>
     <string name="word_due">Due for review</string>
+    <string name="word_due_short">Due</string>
     <string name="action_ignore_word">Ignore word</string>
     <string name="action_unignore_word">Stop ignoring</string>
     <string name="ignored_words_open">Ignored words</string>
@@ -628,6 +629,7 @@
     <string name="reader_menu_hint">Swipe up or tap the bottom edge for the reader menu</string>
     <string name="reader_menu_settings">Reader settings</string>
     <string name="reader_menu_search">Search in book</string>
+    <string name="reader_menu_search_short">Search</string>
     <string name="reader_menu_read_aloud">Read aloud</string>
     <string name="reader_menu_pronunciations">Pronunciations</string>
     <plurals name="reader_menu_pronunciations_count">
@@ -1038,10 +1040,10 @@
     <string name="reader_webview_unsupported">The reader needs a newer Android System WebView. Update it from Google Play and try again.</string>
 
     <string name="dictionaries_title">Dictionaries</string>
-    <string name="dictionaries_empty">No dictionary installed yet. Download one above, or import a Yomitan dictionary (.zip) from your files.</string>
-    <string name="dictionaries_details">Version %1$s · %2$s terms</string>
-    <string name="dictionaries_details_meta">Version %1$s · %2$s words (frequency and pitch accent)</string>
-    <string name="dictionaries_details_kanji">Version %1$s · %2$s kanji</string>
+    <string name="dictionaries_empty">No dictionary installed yet. Download one below, or import a Yomitan dictionary (.zip) from your files.</string>
+    <string name="dictionaries_details">%2$s terms · version %1$s</string>
+    <string name="dictionaries_details_meta">%2$s words, how common or how they are stressed · version %1$s</string>
+    <string name="dictionaries_details_kanji">%2$s kanji · version %1$s</string>
     <string name="dictionary_update_available">New version: %1$s</string>
     <string name="dictionary_updating">Updating…</string>
     <string name="dictionary_menu">Options for %1$s</string>
@@ -1053,6 +1055,7 @@
     <string name="updates_checking">Checking…</string>
     <string name="updates_none">Up to date</string>
     <string name="action_import_dictionary">Import file</string>
+    <string name="import_dictionary_details">A Yomitan dictionary (.zip) you already have</string>
     <string name="action_dismiss">Dismiss</string>
     <string name="action_cancel">Cancel</string>
     <string name="action_ok">OK</string>
@@ -1242,6 +1245,7 @@
     </plurals>
     <string name="radical_description">Radical %1$s, %2$s</string>
     <string name="search_history">Recent searches</string>
+    <string name="search_recent_words">Looked up while reading</string>
     <string name="search_history_clear">Clear</string>
     <string name="search_history_cleared">Recent searches cleared</string>
     <string name="search_history_remove">Remove %1$s from recent searches</string>
@@ -1254,10 +1258,6 @@
     <string name="lookup_in_words_options">Show options for this saved word</string>
     <!-- Review: flashcards from the words to learn -->
     <string name="review_title">Review</string>
-    <plurals name="review_card_new">
-        <item quantity="one">%1$d new word to start</item>
-        <item quantity="other">%1$d new words to start</item>
-    </plurals>
     <string name="words_tab_dictionary">Dictionary</string>
     <string name="words_tab_review_due">Review · %1$d</string>
     <string name="words_search_open">Search saved words</string>
@@ -1277,9 +1277,17 @@
     <string name="how_starred_body">A star puts a word at the top of the list and lets you review just the starred words. Use it for words you really want to remember.</string>
     <string name="how_ignored_title">Ignored words</string>
     <string name="how_ignored_body">Ignore a name or a wrong split and it gets no marks in books and is left out of counts and review. Lookups still work. You can bring an ignored word back from the menu, under Ignored words.</string>
-    <plurals name="review_page_due">
-        <item quantity="one">card due today</item>
-        <item quantity="other">cards due today</item>
+    <plurals name="review_page_cards">
+        <item quantity="one">card today</item>
+        <item quantity="other">cards today</item>
+    </plurals>
+    <plurals name="review_page_reviews">
+        <item quantity="one">%1$d review</item>
+        <item quantity="other">%1$d reviews</item>
+    </plurals>
+    <plurals name="review_page_new">
+        <item quantity="one">%1$d new word</item>
+        <item quantity="other">%1$d new words</item>
     </plurals>
     <string name="review_page_nothing_title">All caught up</string>
     <string name="review_page_nothing_body">Nothing to review today. Words you look up while reading join the review by themselves.</string>
@@ -1288,17 +1296,16 @@
     <string name="review_page_no_starred_title">No starred words</string>
     <string name="review_page_no_starred_body">None of the words you are learning is starred. Star a word in your Words list or in the lookup panel, then come back.</string>
     <string name="review_page_settings">Review settings</string>
-    <string name="review_page_stats">Progress</string>
     <string name="review_page_no_words_title">No words yet</string>
     <string name="review_page_no_words_body">Words you tap while reading show up here, and you can practise them in a review.</string>
     <string name="review_start">Start</string>
     <string name="review_start_description">Start the review: %1$d due, %2$d new</string>
-    <string name="review_chip_due">Due</string>
+    <string name="review_chip_due">Reviews and new words</string>
     <string name="review_chip_due_only">Reviews only</string>
-    <string name="review_chip_this_book">This book</string>
-    <string name="review_chip_a_book">A book…</string>
-    <string name="review_chip_starred">Starred</string>
-    <string name="review_chip_all_learning">All learning</string>
+    <string name="review_chip_this_book">The book you are reading</string>
+    <string name="review_chip_a_book">Another book…</string>
+    <string name="review_chip_starred">Starred words</string>
+    <string name="review_chip_all_learning">All words you are learning</string>
     <string name="review_pick_book">Words of which book?</string>
     <plurals name="review_nav_badge">
         <item quantity="one">%1$d word due for review</item>
@@ -1455,7 +1462,9 @@
     <string name="progress_calendar_older">Older weeks</string>
     <string name="progress_calendar_newer">Newer weeks</string>
     <string name="progress_calendar_range">%1$s – %2$s</string>
-    <string name="progress_calendar_legend">Lighter: a few minutes; darker: up to an hour or more.</string>
+    <string name="progress_calendar_less">Less</string>
+    <string name="progress_calendar_more">More</string>
+    <string name="progress_calendar_legend">From no reading to an hour or more a day</string>
     <string name="progress_skill">Skill</string>
     <string name="skill_value">Skill %1$d</string>
     <string name="skill_based_on">Based on %1$s of reading in books with a difficulty.</string>
@@ -1469,7 +1478,7 @@
     <string name="skill_road_description">%1$d on a scale of 100, %2$s</string>
     <string name="skill_measuring">Still measuring: your skill shows after %2$d minutes of reading in books with a difficulty (%1$d so far).</string>
     <string name="skill_parts">Vocabulary %1$d (about %2$s words), fluency %3$d.</string>
-    <string name="skill_vocabulary_waiting">Your vocabulary joins in after %1$s characters in books with a difficulty (%2$s so far).</string>
+    <string name="skill_vocabulary_waiting">An estimate from your reading speed so far. Your vocabulary counts too after %1$s characters in books with a difficulty: %2$s read.</string>
     <plurals name="skill_trend">
         <item quantity="one">Reading fluency over the last week</item>
         <item quantity="other">Reading fluency over the last %1$d weeks</item>
@@ -1477,6 +1486,7 @@
     <string name="skill_trend_description">From %1$d to %2$d, lowest %3$d, highest %4$d</string>
     <string name="skill_fitting">Books that fit you</string>
     <string name="skill_how">Skill is on the same scale as book difficulty and has two parts. Fluency comes from how fast you read books of known difficulty: a book of difficulty 50 read at 8,000 characters an hour counts as 50, twice as fast as 60; recent weeks count more, and reading a book again doesn't count (you remember it). Speed depends on your screen and settings, so compare it only with itself. Vocabulary comes from the words on the pages you have read in those books (pages flicked past or skipped don't count): words you looked up and haven't marked as learned count as unknown, all others as known. It is an estimate, a little high when you skip lookups.</string>
+    <string name="kanji_readings_more">+%1$d more</string>
     <string name="kanji_map_title">Kanji map</string>
     <!-- Of the everyday kanji: met so far, all, known. -->
     <string name="kanji_map_count">%1$s of %2$s everyday kanji met, %3$s known</string>
@@ -1519,12 +1529,13 @@
     </plurals>
     <string name="progress_level_pace_note">The “about” line is an estimate from your last 14 days of reading.</string>
     <string name="progress_recap_title">Last 7 days</string>
+    <string name="progress_recap_compared">compared with the 7 days before</string>
     <string name="progress_recap_time">Time read</string>
     <string name="progress_recap_characters">Characters read</string>
     <string name="progress_recap_days">Days read</string>
-    <string name="progress_recap_more">%1$s more than the 7 days before</string>
-    <string name="progress_recap_less">%1$s less than the 7 days before</string>
-    <string name="progress_recap_same">Same as the 7 days before</string>
+    <string name="progress_recap_more">%1$s more</string>
+    <string name="progress_recap_less">%1$s less</string>
+    <string name="progress_recap_same">The same</string>
     <string name="progress_recap_nothing">Nothing read in the last 7 days.</string>
     <string name="progress_records_title">Personal records</string>
     <string name="progress_record_streak">Longest streak</string>
@@ -1533,24 +1544,20 @@
     <string name="progress_record_now">Going now</string>
     <string name="progress_record_today">Today</string>
     <string name="progress_record_range">%1$s – %2$s</string>
-    <string name="progress_reviews_today">Reviews today</string>
+    <string name="progress_reviews">Reviews</string>
+    <string name="progress_reviews_today">today</string>
     <plurals name="progress_reviews_new">
         <item quantity="one">%1$d new word</item>
         <item quantity="other">%1$d new words</item>
     </plurals>
-    <string name="progress_reviews_time">Review time today</string>
-    <string name="progress_reviews_time_note">An estimate from the pace of your answers</string>
-    <string name="progress_retention">Retention</string>
+    <string name="progress_retention">remembered in the last 30 days</string>
     <string name="progress_retention_value">%1$d%</string>
-    <plurals name="progress_retention_note">
-        <item quantity="one">%1$d repeat review in the last 30 days</item>
-        <item quantity="other">%1$d repeat reviews in the last 30 days</item>
-    </plurals>
     <string name="progress_retention_none">Not enough reviews yet</string>
-    <string name="progress_words_in_review">Words in review</string>
+    <string name="progress_words_in_review">words in review</string>
     <string name="progress_next">Next milestones</string>
     <string name="progress_milestones">Milestones</string>
     <string name="progress_of_goal">%1$s of %2$s</string>
+    <string name="progress_of_goal_best">Best so far: %1$s of %2$s</string>
     <string name="progress_level_title">Level</string>
     <string name="progress_level_how">Your level grows with every character you read and never goes down. A new title comes every 5 levels; it is just a name, nothing is locked.</string>
     <string name="progress_level_next_title">Next title: %1$s, at level %2$d.</string>
@@ -2240,6 +2247,7 @@
     <string name="manga_ocr_pages">OCR %1$d/%2$d</string>
     <string name="manga_ocr_some">OCR started</string>
     <string name="manga_ocr_page_progress">Recognising text: page %1$d of %2$d</string>
+    <string name="manga_reading_direction">Reading direction</string>
     <string name="manga_mode_rtl">Right to left</string>
     <string name="manga_mode_ltr">Left to right</string>
     <string name="manga_mode_spread">Two pages, right to left</string>
@@ -2268,10 +2276,6 @@
     <string name="manga_scan_visible_running">Reading…</string>
     <string name="manga_next_chapter">Next chapter</string>
     <string name="manga_previous_chapter">Previous chapter</string>
-    <plurals name="manga_bubbles">
-        <item quantity="one">%1$d bubble · %2$s</item>
-        <item quantity="other">%1$d bubbles · %2$s</item>
-    </plurals>
     <string name="manga_detecting_text">Looking for text…</string>
     <string name="manga_page_unreadable">This page can't be shown. The picture may be damaged or no longer there.</string>
     <string name="manga_page_ocr_failed">Text not recognised</string>

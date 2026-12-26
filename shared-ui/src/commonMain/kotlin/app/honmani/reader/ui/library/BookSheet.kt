@@ -279,10 +279,13 @@ fun BookSheet(
     if (showUnknown) UnknownWordsSheet(book.contentHash, viewModel, onDismiss = { showUnknown = false })
 }
 
-/** Reading time left (or for the whole book) at the reader's recent speed, as text; null without one. */
+/**
+ * Reading time left (or for the whole book), as text: at the speed this book is read once that is known
+ * well enough, else at the reader's recent speed; null without one.
+ */
 @Composable
 private fun timeToRead(stats: BookStatistics, book: LibraryBook): String? {
-    val speed = stats.readerSpeed ?: return null
+    val speed = stats.reading.charactersPerHour?.takeIf { stats.reading.seconds >= OWN_SPEED_SECONDS } ?: stats.readerSpeed ?: return null
     val characters = stats.difficulty?.characters?.takeIf { it > 0 } ?: return null
     val reading = book.status == ReadingStatus.READING
     if (!reading && book.status != ReadingStatus.NOT_STARTED) return null
@@ -293,6 +296,9 @@ private fun timeToRead(stats: BookStatistics, book: LibraryBook): String? {
         duration((characters * share * 3_600 / speed).toLong().coerceAtLeast(60)),
     )
 }
+
+/** From ten minutes in a book its own speed says more than the reader's in general. */
+private const val OWN_SPEED_SECONDS = 600
 
 /**
  * The cover, large, on a soft wash of its own colour, beside the title, author, status and

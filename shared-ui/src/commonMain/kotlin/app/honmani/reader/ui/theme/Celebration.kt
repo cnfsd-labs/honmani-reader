@@ -3,15 +3,17 @@ package app.honmani.reader.ui.theme
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -87,17 +89,19 @@ fun rememberCelebration(start: Boolean, durationMs: Int = PETALS_MS): () -> Floa
 
 /**
  * Petals that burst from [from] (a share of this element's size), slow down and drift to the
- * ground, drawn over the element and beyond its edges. [progress] 0 and 1 draw nothing.
+ * ground, drawn over the element ([behind]: under what is in it) and beyond its edges. [progress] 0
+ * and 1 draw nothing.
  */
 @Composable
-fun Modifier.petals(progress: () -> Float, reach: Dp, count: Int = 36, size: Dp = 6.dp, from: Offset = Offset(0.5f, 0.5f)): Modifier {
+fun Modifier.petals(progress: () -> Float, reach: Dp, count: Int = 36, size: Dp = 6.dp, from: Offset = Offset(0.5f, 0.5f), behind: Boolean = false): Modifier {
     if (!LocalMotionEnabled.current) return this
     val colors = celebrationColors()
     val petals = remember(count) { Random(PETAL_SEED).let { random -> List(count) { Petal(random) } } }
     return drawWithContent {
-        drawContent()
+        if (!behind) drawContent()
         val t = progress()
         if (t > 0f && t < 1f) drawPetals(petals, t, Offset(this.size.width * from.x, this.size.height * from.y), reach.toPx(), size.toPx(), colors)
+        if (behind) drawContent()
     }
 }
 
@@ -134,18 +138,20 @@ fun CelebrationDialog(onDismiss: () -> Unit, start: Boolean = true, content: @Co
                 .fillMaxSize()
                 // The dialog fills the screen for the petals, so the space beside the card is part of it.
                 .pointerInput(onDismiss) { detectTapGestures { onDismiss() } }
-                .petals(rememberCelebration(start), reach = 320.dp, count = 64, size = 7.dp, from = Offset(0.5f, 0.4f))
                 .safeDrawingPadding()
                 .padding(24.dp),
         ) {
-            Surface(
-                shape = MaterialTheme.shapes.extraLarge,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            Box(
                 modifier = Modifier
                     .widthIn(max = 400.dp)
                     // Taps on the card itself don't close it.
-                    .pointerInput(Unit) { detectTapGestures {} },
-            ) { content() }
+                    .pointerInput(Unit) { detectTapGestures {} }
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.extraLarge)
+                    // Over the card but under its words and buttons, which stay readable.
+                    .petals(rememberCelebration(start), reach = 320.dp, count = 64, size = 7.dp, from = Offset(0.5f, 0.3f), behind = true),
+            ) {
+                CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface, content = content)
+            }
         }
     }
 }

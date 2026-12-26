@@ -94,6 +94,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -114,6 +115,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
@@ -125,6 +127,7 @@ import app.honmani.reader.audio.UiSound
 import app.honmani.reader.data.review.ReviewSentence
 import app.honmani.reader.data.words.MangaPlace
 import app.honmani.reader.data.words.WordRepository
+import app.honmani.reader.lookup.Furigana
 import app.honmani.reader.lookup.FuriganaOverride
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.platform.LocalPlatformActions
@@ -199,6 +202,7 @@ import app.honmani.reader.ui.anki.showVoiceProblem
 import app.honmani.reader.ui.dismissOnTap
 import app.honmani.reader.ui.keepTaps
 import app.honmani.reader.ui.reader.FuriganaDialog
+import app.honmani.reader.ui.reader.Headword
 import app.honmani.reader.ui.reader.LookupPanel
 import app.honmani.reader.ui.reader.ReaderViewModel
 import app.honmani.reader.ui.stats.duration as statsDuration
@@ -740,6 +744,8 @@ private fun CardFace(
                 val leaveAlpha = 1f - ((leaveProgress.value - 0.5f) * 2f).coerceIn(0f, 1f)
                 alpha = appear * leaveAlpha
             }
+        // What the card has inside its padding.
+        val roomHeight = maxHeight - CARD_PADDING * 2
         val cardBody: @Composable () -> Unit = {
             Column(
                 modifier = Modifier
@@ -753,32 +759,30 @@ private fun CardFace(
                             Modifier
                         },
                     )
-                    .padding(20.dp),
+                    .padding(CARD_PADDING),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
             ) {
-              // The answer appears under the front with a fade and a small rise; the height eases with it.
-              Column(
-                modifier = if (leave == null) Modifier.animateContentSize(motionTween(REVEAL_MS)) else Modifier,
-                horizontalAlignment = Alignment.CenterHorizontally,
-              ) {
-                if (card.isNew) {
-                    Text(
-                        stringResource(Res.string.review_new_label),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                }
-                if (sentence != null) {
-                    Text(
-                        marked(sentence),
-                        style = MaterialTheme.typography.headlineSmall.ja(),
-                        textAlign = if (sentence.text.length > LONG_SENTENCE_CHARS) TextAlign.Start else TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                } else {
-                    Text(card.expression, style = MaterialTheme.typography.displaySmall.ja(), textAlign = TextAlign.Center)
+              // The front keeps its place when the answer comes: the eye stays on the sentence.
+              FrontAndBack(minHeight = roomHeight) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                    if (card.isNew) {
+                        Text(
+                            stringResource(Res.string.review_new_label),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    if (sentence != null) {
+                        Text(
+                            marked(sentence),
+                            style = MaterialTheme.typography.headlineSmall.ja(),
+                            textAlign = if (sentence.text.length > LONG_SENTENCE_CHARS) TextAlign.Start else TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    } else {
+                        Text(card.expression, style = MaterialTheme.typography.displaySmall.ja(), textAlign = TextAlign.Center)
+                    }
                 }
                 AnimatedVisibility(
                     visible = revealed,
@@ -794,22 +798,17 @@ private fun CardFace(
                     HorizontalDivider()
                     Spacer(Modifier.height(16.dp))
                     val reading = card.shownReading.takeIf { it.isNotEmpty() && it != card.expression }
-                    val heading = when {
-                        sentence != null && reading != null -> "${card.expression} · $reading"
-                        sentence != null -> card.expression
-                        else -> reading
-                    }
-                    if (heading != null) {
-                        Text(
-                            heading,
-                            style = MaterialTheme.typography.titleLarge.ja(),
-                            textAlign = TextAlign.Center,
-                        )
-                        Spacer(Modifier.height(8.dp))
+                    if (sentence != null) {
+                        // The word on its own, the largest thing on the back, its reading over the kanji.
+                        Headword(remember(card) { Furigana.shown(card.expression, card.reading, card.furigana) }, large = true)
+                        Spacer(Modifier.height(10.dp))
+                    } else if (reading != null) {
+                        Text(reading, style = MaterialTheme.typography.headlineSmall.ja(), textAlign = TextAlign.Center)
+                        Spacer(Modifier.height(10.dp))
                     }
                     Text(
                         card.gloss.ifBlank { stringResource(Res.string.review_no_meaning) },
-                        style = MaterialTheme.typography.bodyLarge.ja(),
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Normal).ja(),
                         textAlign = TextAlign.Center,
                     )
                     if (card.note.isNotEmpty()) {
@@ -904,6 +903,36 @@ private fun CardFace(
         }
     }
 }
+
+private val CARD_PADDING = 20.dp
+
+/**
+ * The front in the upper part of the card and the back below it. The front moves up only when the back
+ * needs the room; both together may be taller than [minHeight] (the card then scrolls).
+ */
+@Composable
+private fun FrontAndBack(minHeight: Dp, content: @Composable () -> Unit) {
+    Layout(content = content) { measurables, constraints ->
+        val placeables = measurables.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
+        val front = placeables.first()
+        val back = placeables.drop(1)
+        val backHeight = back.sumOf { it.height }
+        val room = minHeight.roundToPx()
+        val height = maxOf(room, front.height + backHeight)
+        val top = minOf(((room - front.height) * FRONT_BIAS).toInt(), height - front.height - backHeight).coerceAtLeast(0)
+        layout(constraints.maxWidth, height) {
+            front.place((constraints.maxWidth - front.width) / 2, top)
+            var y = top + front.height
+            for (part in back) {
+                part.place((constraints.maxWidth - part.width) / 2, y)
+                y += part.height
+            }
+        }
+    }
+}
+
+/** Where the front stands in the room left over: a little above the middle, as the back comes below it. */
+private const val FRONT_BIAS = 0.3f
 
 /** The sentence with the looked-up word set apart. */
 @Composable

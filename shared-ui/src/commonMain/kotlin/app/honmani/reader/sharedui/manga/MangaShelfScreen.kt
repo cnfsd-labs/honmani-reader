@@ -8,9 +8,6 @@
  */
 package app.honmani.reader.sharedui.manga
 
-import app.honmani.reader.ui.library.rememberCover
-import app.honmani.reader.ui.theme.MotionLinearProgress
-import kotlinx.coroutines.CoroutineScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -79,7 +76,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -105,7 +104,6 @@ import app.honmani.reader.sharedui.resources.action_search
 import app.honmani.reader.sharedui.resources.library_continue_reading
 import app.honmani.reader.sharedui.resources.library_filter_finished
 import app.honmani.reader.sharedui.resources.library_selection_details
-import app.honmani.reader.sharedui.resources.manga_show_all
 import app.honmani.reader.sharedui.resources.manga_add
 import app.honmani.reader.sharedui.resources.manga_add_folder
 import app.honmani.reader.sharedui.resources.manga_add_folder_details
@@ -128,6 +126,7 @@ import app.honmani.reader.sharedui.resources.manga_read_count
 import app.honmani.reader.sharedui.resources.manga_refresh
 import app.honmani.reader.sharedui.resources.manga_scanning
 import app.honmani.reader.sharedui.resources.manga_search_hint
+import app.honmani.reader.sharedui.resources.manga_show_all
 import app.honmani.reader.sharedui.resources.manga_sort_recent
 import app.honmani.reader.sharedui.resources.manga_sort_unread
 import app.honmani.reader.sharedui.resources.sort_easiest
@@ -139,19 +138,25 @@ import app.honmani.reader.ui.library.ActionTooltip
 import app.honmani.reader.ui.library.BookTitle
 import app.honmani.reader.ui.library.ContinueBubble
 import app.honmani.reader.ui.library.CoverColumns
+import app.honmani.reader.ui.library.CoverProgress
 import app.honmani.reader.ui.library.PlaceholderCover
 import app.honmani.reader.ui.library.ReadingStatus
 import app.honmani.reader.ui.library.SortMenuButton
 import app.honmani.reader.ui.library.StatusFilters
 import app.honmani.reader.ui.library.ToolbarSearchField
+import app.honmani.reader.ui.library.rememberCover
+import app.honmani.reader.ui.library.rememberTuckAway
+import app.honmani.reader.ui.library.tucksAway
 import app.honmani.reader.ui.onSecondaryClick
 import app.honmani.reader.ui.theme.LocalEInk
 import app.honmani.reader.ui.theme.LocalMotionEnabled
+import app.honmani.reader.ui.theme.MotionLinearProgress
 import app.honmani.reader.ui.theme.motionEffects
 import app.honmani.reader.ui.theme.motionSpatial
 import app.honmani.reader.ui.theme.pressScale
 import java.io.File
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -273,8 +278,12 @@ fun MangaShelfScreen(
         entry?.let { store.nextChapterToContinue(it.series.seriesId)?.let { chapter -> it to chapter } }
     }?.takeIf { (entry, chapter) -> dismissedContinue != "${entry.series.seriesId}/${chapter.canonicalChapterKey}" }
 
+    // The bubble makes room while the reader looks through the shelf.
+    val tuck = rememberTuckAway(with(LocalDensity.current) { 24.dp.toPx() })
+    LaunchedEffect(onDevice, next?.first?.series?.seriesId) { tuck.show() }
+
     Scaffold(
-        modifier = modifier,
+        modifier = modifier.nestedScroll(tuck),
         bottomBar = {
             // While searching the tabs are gone, so the field keeps clear of the system's own bar.
             Column(modifier = Modifier.imePadding().then(if (searching) Modifier.navigationBarsPadding() else Modifier)) {
@@ -292,6 +301,7 @@ fun MangaShelfScreen(
                         visible = next != null && !searching,
                         enter = if (motion) fadeIn(motionEffects()) + expandVertically(motionSpatial()) else EnterTransition.None,
                         exit = if (motion) fadeOut(motionEffects()) + shrinkVertically(motionSpatial()) else ExitTransition.None,
+                        modifier = Modifier.tucksAway(tuck.tucked),
                     ) {
                         lastNext[0]?.let { (entry, chapter) ->
                             val series = entry.series
@@ -579,6 +589,7 @@ private fun MangaCard(
         Box(Modifier.pressScale(interactions)) {
             MangaCover(entry.series, dataDir, shadow = true)
             if (difficulty != null) DifficultyBadge(difficulty, modifier = Modifier.align(Alignment.TopStart).padding(4.dp))
+            if (entry.read > 0 && entry.read < entry.known) CoverProgress(entry.read.toFloat() / entry.known, Modifier.align(Alignment.BottomCenter))
             if (entry.status == MangaSeriesStatus.FINISHED) {
                 Icon(
                     imageVector = Icons.Filled.CheckCircle,

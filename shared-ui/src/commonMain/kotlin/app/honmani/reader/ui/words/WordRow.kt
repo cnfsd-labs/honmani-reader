@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -72,6 +73,7 @@ import app.honmani.reader.sharedui.resources.lookup_examples_expanded
 import app.honmani.reader.sharedui.resources.review_open_in_book
 import app.honmani.reader.sharedui.resources.review_open_in_manga
 import app.honmani.reader.sharedui.resources.word_due
+import app.honmani.reader.sharedui.resources.word_due_short
 import app.honmani.reader.sharedui.resources.word_in_anki
 import app.honmani.reader.sharedui.resources.word_not_selected
 import app.honmani.reader.sharedui.resources.word_note_line
@@ -163,31 +165,25 @@ internal fun ReadWordRow(expression: String, reads: Int, details: ReadWordDetail
     }
 }
 
-/** Progress towards known ([WordProgress.shown]): a short bar and the percentage. */
+/** Progress towards known ([WordProgress.shown]): a short bar and "72% known". */
 @Composable
 private fun WordProgressBar(progress: Float) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.padding(top = 6.dp),
-    ) {
-        ProgressBar(
-            progress = { progress },
-            modifier = Modifier.width(96.dp),
-            growIn = false,
-        )
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        ProgressBar(progress = { progress }, modifier = Modifier.width(40.dp), growIn = false)
         Text(
             text = stringResource(Res.string.word_progress, WordProgress.shownPercent(progress)),
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.primary,
+            maxLines = 1,
+            softWrap = false,
         )
     }
 }
 
 /**
  * One saved word. Collapsed: the word, its reading and one line of the first meaning, with a star
- * if starred and a dot if due for review, and a line of how often, when and where it was looked
- * up. A tap opens the rest (sentences, progress) and the row of actions. While words are being
+ * if starred and "Due" if it waits for review, and a line of how often, when and where it was looked
+ * up, with how well it is known. A tap opens the rest (sentences, progress) and the row of actions. While words are being
  * picked ([selecting]) a tap picks or unpicks instead, and a long press starts picking.
  */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
@@ -301,12 +297,15 @@ internal fun WordRow(
                 }
                 if (due) {
                     val description = stringResource(Res.string.word_due)
-                    Box(
+                    Text(
+                        stringResource(Res.string.word_due_short),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier
                             .padding(start = 8.dp)
-                            .size(8.dp)
-                            .background(highlight, CircleShape)
-                            .semantics { contentDescription = description },
+                            .background(MaterialTheme.colorScheme.primaryContainer, CircleShape)
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                            .clearAndSetSemantics { contentDescription = description },
                     )
                 }
             }
@@ -320,17 +319,24 @@ internal fun WordRow(
             }
             // How often, when and where it was met, without opening the row; the sentences below name the books.
             val meta = details(word, now, withBook = !(expanded && lookups.isNotEmpty()), savedDate = savedDate)
-            if (meta.isNotEmpty()) {
-                Text(
-                    text = meta,
-                    style = MaterialTheme.typography.labelSmall.ja(),
-                    color = muted,
-                    maxLines = if (expanded) Int.MAX_VALUE else 1,
-                    overflow = TextOverflow.Ellipsis,
+            val known = if (steps != null || memory != null) WordProgress.shown(steps ?: 0, memory) else null
+            if (meta.isNotEmpty() || known != null) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.padding(top = 2.dp),
-                )
+                ) {
+                    Text(
+                        text = meta,
+                        style = MaterialTheme.typography.labelSmall.ja(),
+                        color = muted,
+                        maxLines = if (expanded) Int.MAX_VALUE else 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (known != null) WordProgressBar(known)
+                }
             }
-            if (steps != null || memory != null) WordProgressBar(WordProgress.shown(steps ?: 0, memory))
         }
         if (expanded) {
             Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {

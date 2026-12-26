@@ -31,7 +31,8 @@ fun DifficultyBadge(
         shape = RoundedCornerShape(8.dp),
         color = if (eInk) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
         contentColor = MaterialTheme.colorScheme.onSurface,
-        border = if (eInk) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null,
+        // An edge of its own: over a cover as light or dark as the theme the badge would melt into it.
+        border = BorderStroke(1.dp, if (eInk) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
         modifier = modifier,
     ) {
         Text(

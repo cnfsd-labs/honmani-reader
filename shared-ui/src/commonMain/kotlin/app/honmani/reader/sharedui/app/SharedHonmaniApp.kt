@@ -826,7 +826,6 @@ private fun SharedHonmaniShell(
                                         onOpenDictionaries = ::showDictionaries,
                                         onOpenLibrary = { selectedTab = HomeTab.LIBRARY },
                                         onStartReview = { reviewOpen = true },
-                                        onShowStats = { selectedTab = HomeTab.PROGRESS },
                                         openable = openable,
                                         onOpenPlace = { place ->
                                             when (place) {
@@ -932,7 +931,6 @@ private fun WordsTab(
     onOpenDictionaries: () -> Unit,
     onOpenLibrary: () -> Unit,
     onStartReview: () -> Unit,
-    onShowStats: () -> Unit,
     openable: OpenablePlaces,
     onOpenPlace: (WordPlace) -> Unit,
 ) {
@@ -947,7 +945,6 @@ private fun WordsTab(
         reviewNew = newWords,
         dueIds = remember(dueToday) { dueToday.mapTo(HashSet()) { it.id } },
         onStartReview = onStartReview,
-        onShowStats = onShowStats,
         readNext = readNext,
         onReadNext = onReadNext,
         reviewChoice = ReviewScopeChoice(scope, books.filter { !it.hidden }) { container.reviewScope.value = it },

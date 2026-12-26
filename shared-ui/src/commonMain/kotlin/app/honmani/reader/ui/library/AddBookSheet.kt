@@ -129,6 +129,15 @@ fun AddBookSheet(
                     },
                 )
             }
+            ListItem(
+                leadingContent = { Icon(Icons.Filled.Add, contentDescription = null) },
+                headlineContent = { Text(stringResource(Res.string.catalog_add_title)) },
+                supportingContent = { Text(stringResource(Res.string.add_book_catalog_details)) },
+                colors = colors,
+                modifier = Modifier.clickable(role = Role.Button, onClick = onAddCatalog),
+            )
+            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+            // Not ways to add a book, so below the line.
             if (onRefresh != null) {
                 ListItem(
                     leadingContent = { Icon(Icons.Filled.Refresh, contentDescription = null) },
@@ -138,14 +147,6 @@ fun AddBookSheet(
                     modifier = Modifier.clickable(role = Role.Button, onClick = onRefresh),
                 )
             }
-            ListItem(
-                leadingContent = { Icon(Icons.Filled.Add, contentDescription = null) },
-                headlineContent = { Text(stringResource(Res.string.catalog_add_title)) },
-                supportingContent = { Text(stringResource(Res.string.add_book_catalog_details)) },
-                colors = colors,
-                modifier = Modifier.clickable(role = Role.Button, onClick = onAddCatalog),
-            )
-            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
             ListItem(
                 leadingContent = { Icon(painterResource(Res.drawable.ic_export), contentDescription = null) },
                 headlineContent = { Text(stringResource(Res.string.library_export)) },

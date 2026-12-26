@@ -2,6 +2,7 @@ package app.honmani.reader.ui.progress
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -24,6 +25,7 @@ import app.honmani.reader.data.stats.Trend
 import app.honmani.reader.data.stats.WeekRecap
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.progress_recap_characters
+import app.honmani.reader.sharedui.resources.progress_recap_compared
 import app.honmani.reader.sharedui.resources.progress_recap_days
 import app.honmani.reader.sharedui.resources.progress_recap_less
 import app.honmani.reader.sharedui.resources.progress_recap_more
@@ -43,6 +45,7 @@ import app.honmani.reader.sharedui.resources.stats_days_of_week
 import app.honmani.reader.ui.mediumDateFormat
 import app.honmani.reader.ui.stats.characters
 import app.honmani.reader.ui.stats.duration
+import app.honmani.reader.ui.stats.number
 import kotlin.math.abs
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -58,42 +61,49 @@ fun RecapCard(recap: WeekRecap) {
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth().padding(20.dp)) {
-            Text(
-                stringResource(Res.string.progress_recap_title),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.semantics { heading() },
-            )
+            val compare = recap.hasEarlier
+            FlowRow(itemVerticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    stringResource(Res.string.progress_recap_title),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.semantics { heading() },
+                )
+                // Said once here, so each line needs only its arrow and number.
+                if (compare) {
+                    Text(
+                        stringResource(Res.string.progress_recap_compared),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             if (recap.seconds == 0L && recap.characters == 0L) {
                 Text(stringResource(Res.string.progress_recap_nothing), style = MaterialTheme.typography.bodyMedium)
             }
-            val compare = recap.hasEarlier
             InsightRow(
                 label = stringResource(Res.string.progress_recap_time),
                 value = duration(recap.seconds),
                 trend = recap.timeTrend.takeIf { compare },
-                change = { changeText(recap.timeTrend, duration(abs(recap.secondsChange))) },
+                amount = duration(abs(recap.secondsChange)),
             )
             InsightRow(
                 label = stringResource(Res.string.progress_recap_characters),
                 value = characters(recap.characters),
                 trend = recap.charactersTrend.takeIf { compare },
-                change = { changeText(recap.charactersTrend, characters(abs(recap.charactersChange))) },
+                amount = number(abs(recap.charactersChange)),
             )
             InsightRow(
                 label = stringResource(Res.string.progress_recap_days),
                 value = stringResource(Res.string.stats_days_of_week, recap.daysRead),
                 trend = recap.daysTrend.takeIf { compare },
-                change = {
-                    val days = abs(recap.daysChange)
-                    changeText(recap.daysTrend, pluralStringResource(Res.plurals.stats_days, days, days))
-                },
+                amount = number(abs(recap.daysChange).toLong()),
             )
         }
     }
 }
 
-/** "3 h more than the 7 days before"; [amount] is the size of the change, without a sign. */
+/** "3 h more"; [amount] is the size of the change, without a sign. */
 @Composable
 private fun changeText(trend: Trend, amount: String): String = when (trend) {
     Trend.UP -> stringResource(Res.string.progress_recap_more, amount)
@@ -101,24 +111,30 @@ private fun changeText(trend: Trend, amount: String): String = when (trend) {
     Trend.SAME -> stringResource(Res.string.progress_recap_same)
 }
 
-/** A label and its value on one line, the change (if any) under them; one stop for a screen reader, without the arrow. */
+/** A label, how it changed ("▲ 1 h 2 min") and its value on one line; one stop for a screen reader, in words. */
 @Composable
-private fun InsightRow(label: String, value: String, trend: Trend?, change: @Composable () -> String) {
-    val changeLine = if (trend != null) change() else null
-    val arrow = when (trend) {
-        Trend.UP -> "▲ "
-        Trend.DOWN -> "▼ "
-        else -> ""
+private fun InsightRow(label: String, value: String, trend: Trend?, amount: String) {
+    val description = listOfNotNull(label, value, trend?.let { changeText(it, amount) }).joinToString(", ")
+    val change = when (trend) {
+        Trend.UP -> "▲ $amount"
+        Trend.DOWN -> "▼ $amount"
+        Trend.SAME -> "="
+        null -> null
     }
-    val description = listOfNotNull(label, value, changeLine).joinToString(", ")
-    Column(modifier = Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = description }) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-            Text(value, style = MaterialTheme.typography.titleMedium)
+    FlowRow(
+        itemVerticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = description },
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+        if (change != null) {
+            Text(
+                change,
+                style = MaterialTheme.typography.labelMedium,
+                color = if (trend == Trend.UP) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
-        if (changeLine != null) {
-            Text(arrow + changeLine, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+        Text(value, style = MaterialTheme.typography.titleMedium)
     }
 }
 

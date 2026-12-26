@@ -78,10 +78,13 @@ internal fun Headword(
     segments: List<RubySegment>,
     tappable: Set<String> = emptySet(),
     onKanji: (String) -> Unit = {},
+    /** A size up: the answer of a review card. */
+    large: Boolean = false,
 ) {
     // Every segment reserves the ruby line, so kana and kanji share one baseline.
-    val rubyStyle = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal, lineHeight = 14.sp).ja()
-    val headwordStyle = MaterialTheme.typography.headlineSmall.ja()
+    val rubyStyle = (if (large) MaterialTheme.typography.titleSmall else MaterialTheme.typography.labelMedium.copy(lineHeight = 14.sp))
+        .copy(fontWeight = FontWeight.Normal).ja()
+    val headwordStyle = (if (large) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.headlineSmall).ja()
     val hasTappable = tappable.isNotEmpty()
     val showKanji = if (hasTappable) stringResource(Res.string.lookup_show_kanji) else ""
     val currentOnKanji by rememberUpdatedState(onKanji)

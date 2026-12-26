@@ -43,6 +43,12 @@ data class KanjiInfo(
     }
 
     companion object {
+        /**
+         * [readings] as a reader wants them: without the dashes that mark prefixes and suffixes (うわ-, -うえ),
+         * each once, in the dictionary's order (the usual ones first).
+         */
+        fun tidy(readings: List<String>): List<String> = readings.map { it.trim('-') }.filter { it.isNotEmpty() }.distinct()
+
         /** Reads a stored [KanjiEntity]; tolerant of what an imported dictionary left out. */
         fun from(entity: KanjiEntity, dictionary: DictionaryEntity): KanjiInfo {
             val meanings = runCatching { Json.parseToJsonElement(entity.meanings) as? JsonArray }.getOrNull()

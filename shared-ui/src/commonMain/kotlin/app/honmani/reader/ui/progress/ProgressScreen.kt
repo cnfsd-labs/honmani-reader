@@ -12,10 +12,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -57,6 +55,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLocale
@@ -64,9 +63,12 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -79,6 +81,7 @@ import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.platform.PlatformBackHandler
 import app.honmani.reader.sharedui.platform.localizedDateFormat
 import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.library_progress
 import app.honmani.reader.sharedui.resources.milestone_anki
 import app.honmani.reader.sharedui.resources.milestone_books
 import app.honmani.reader.sharedui.resources.milestone_characters
@@ -88,7 +91,9 @@ import app.honmani.reader.sharedui.resources.milestone_speed
 import app.honmani.reader.sharedui.resources.milestone_words
 import app.honmani.reader.sharedui.resources.progress_calendar
 import app.honmani.reader.sharedui.resources.progress_calendar_legend
+import app.honmani.reader.sharedui.resources.progress_calendar_less
 import app.honmani.reader.sharedui.resources.progress_calendar_minutes
+import app.honmani.reader.sharedui.resources.progress_calendar_more
 import app.honmani.reader.sharedui.resources.progress_calendar_newer
 import app.honmani.reader.sharedui.resources.progress_calendar_older
 import app.honmani.reader.sharedui.resources.progress_calendar_range
@@ -110,16 +115,15 @@ import app.honmani.reader.sharedui.resources.progress_milestones
 import app.honmani.reader.sharedui.resources.progress_milestones_how
 import app.honmani.reader.sharedui.resources.progress_next
 import app.honmani.reader.sharedui.resources.progress_of_goal
+import app.honmani.reader.sharedui.resources.progress_of_goal_best
 import app.honmani.reader.sharedui.resources.progress_overview
 import app.honmani.reader.sharedui.resources.progress_pace
 import app.honmani.reader.sharedui.resources.progress_reached_on
 import app.honmani.reader.sharedui.resources.progress_retention
 import app.honmani.reader.sharedui.resources.progress_retention_none
-import app.honmani.reader.sharedui.resources.progress_retention_note
 import app.honmani.reader.sharedui.resources.progress_retention_value
+import app.honmani.reader.sharedui.resources.progress_reviews
 import app.honmani.reader.sharedui.resources.progress_reviews_new
-import app.honmani.reader.sharedui.resources.progress_reviews_time
-import app.honmani.reader.sharedui.resources.progress_reviews_time_note
 import app.honmani.reader.sharedui.resources.progress_reviews_today
 import app.honmani.reader.sharedui.resources.progress_to_next
 import app.honmani.reader.sharedui.resources.progress_words_in_review
@@ -134,7 +138,6 @@ import app.honmani.reader.ui.ProgressBar
 import app.honmani.reader.ui.mediumDateFormat
 import app.honmani.reader.ui.nextPageInCycle
 import app.honmani.reader.ui.stats.NO_VALUE
-import app.honmani.reader.ui.stats.StatTile
 import app.honmani.reader.ui.stats.StatisticsContent
 import app.honmani.reader.ui.stats.characters
 import app.honmani.reader.ui.stats.duration
@@ -232,7 +235,7 @@ private fun ProgressContent(
         if (current.anyReading && current.recap.any) RecapCard(current.recap)
         SkillSection(current, onOpenBook)
         KanjiMapEntry()
-        if (current.reviews.any) ReviewTiles(current.reviews)
+        if (current.reviews.any) ReviewCard(current.reviews)
         SummaryEntry()
     }
 }
@@ -344,43 +347,44 @@ private fun LevelCard(state: ProgressUiState) {
     }
 }
 
-/** Reviews today, the time they took, retention over the last 30 days and the words in review. */
+/** The review in one card: cards answered today, how many were remembered over the last 30 days, and the words in review. */
 @Composable
-fun ReviewTiles(reviews: ReviewSummary, compact: Boolean = false) {
-    Row(horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp), modifier = Modifier.height(IntrinsicSize.Min)) {
-        StatTile(
-            label = stringResource(Res.string.progress_reviews_today),
-            value = number(reviews.today.toLong()),
-            detail = pluralStringResource(Res.plurals.progress_reviews_new, reviews.newToday, reviews.newToday),
-            compact = compact,
-            modifier = Modifier.weight(1f).fillMaxHeight(),
-        )
-        StatTile(
-            label = stringResource(Res.string.progress_reviews_time),
-            value = duration(reviews.todayMillis / 1000),
-            detail = stringResource(Res.string.progress_reviews_time_note),
-            compact = compact,
-            modifier = Modifier.weight(1f).fillMaxHeight(),
-        )
+fun ReviewCard(reviews: ReviewSummary) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), modifier = Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(20.dp)) {
+            Text(
+                stringResource(Res.string.progress_reviews),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.semantics { heading() },
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                ReviewFigure(number(reviews.today.toLong()), stringResource(Res.string.progress_reviews_today), Modifier.weight(1f))
+                ReviewFigure(
+                    reviews.retention?.let { stringResource(Res.string.progress_retention_value, Math.round(it * 100).toInt()) } ?: NO_VALUE,
+                    stringResource(Res.string.progress_retention),
+                    Modifier.weight(1f),
+                )
+                ReviewFigure(number(reviews.inReview.toLong()), stringResource(Res.string.progress_words_in_review), Modifier.weight(1f))
+            }
+            val note = when {
+                reviews.today > 0 -> listOf(
+                    pluralStringResource(Res.plurals.progress_reviews_new, reviews.newToday, reviews.newToday),
+                    duration(reviews.todayMillis / 1000),
+                ).joinToString(" · ")
+                reviews.retention == null -> stringResource(Res.string.progress_retention_none)
+                else -> null
+            }
+            if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp), modifier = Modifier.height(IntrinsicSize.Min)) {
-        StatTile(
-            label = stringResource(Res.string.progress_retention),
-            value = reviews.retention?.let { stringResource(Res.string.progress_retention_value, Math.round(it * 100).toInt()) } ?: NO_VALUE,
-            detail = if (reviews.retention != null) {
-                pluralStringResource(Res.plurals.progress_retention_note, reviews.retentionReviews, reviews.retentionReviews)
-            } else {
-                stringResource(Res.string.progress_retention_none)
-            },
-            compact = compact,
-            modifier = Modifier.weight(1f).fillMaxHeight(),
-        )
-        StatTile(
-            label = stringResource(Res.string.progress_words_in_review),
-            value = number(reviews.inReview.toLong()),
-            compact = compact,
-            modifier = Modifier.weight(1f).fillMaxHeight(),
-        )
+}
+
+@Composable
+private fun ReviewFigure(value: String, label: String, modifier: Modifier) {
+    Column(modifier = modifier.semantics(mergeDescendants = true) {}) {
+        Text(value, style = MaterialTheme.typography.headlineSmall)
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -404,7 +408,12 @@ private fun NextMilestones(next: List<Milestone>) {
                     Text(milestoneTitle(milestone), style = MaterialTheme.typography.bodyLarge)
                     ProgressBar(progress = { milestone.fraction }, modifier = Modifier.fillMaxWidth())
                     Text(
-                        stringResource(Res.string.progress_of_goal, number(milestone.current), number(milestone.goal)),
+                        stringResource(
+                            // The best two weeks count, not the current speed.
+                            if (milestone.kind == MilestoneKind.SPEED) Res.string.progress_of_goal_best else Res.string.progress_of_goal,
+                            number(milestone.current),
+                            number(milestone.goal),
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -420,6 +429,9 @@ private fun NextMilestones(next: List<Milestone>) {
  */
 @Composable
 private fun AllMilestones(milestones: List<Milestone>, recentSince: LocalDate) {
+    // Month and year: a full date is cut off on a narrow tile. TalkBack says the day.
+    val locale = LocalLocale.current.platformLocale
+    val monthFormat = remember(locale) { localizedDateFormat(locale, "MMMyyyy") }
     val dateFormat = remember { mediumDateFormat() }
     var explaining by rememberSaveable { mutableStateOf(false) }
     if (explaining) {
@@ -450,6 +462,7 @@ private fun AllMilestones(milestones: List<Milestone>, recentSince: LocalDate) {
                                     MilestoneTile(
                                         milestone,
                                         dateFormat,
+                                        monthFormat,
                                         recent = milestone.reachedOn?.let { it >= recentSince } == true,
                                         modifier = Modifier.weight(1f),
                                     )
@@ -466,7 +479,7 @@ private fun AllMilestones(milestones: List<Milestone>, recentSince: LocalDate) {
 }
 
 @Composable
-private fun MilestoneTile(milestone: Milestone, dateFormat: DateTimeFormatter, recent: Boolean, modifier: Modifier = Modifier) {
+private fun MilestoneTile(milestone: Milestone, dateFormat: DateTimeFormatter, monthFormat: DateTimeFormatter, recent: Boolean, modifier: Modifier = Modifier) {
     val date = milestone.reachedOn?.format(dateFormat)
     val title = milestoneTitle(milestone)
     val description = date?.let { "$title, ${stringResource(Res.string.progress_reached_on, it)}" } ?: title
@@ -497,7 +510,13 @@ private fun MilestoneTile(milestone: Milestone, dateFormat: DateTimeFormatter, r
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(date ?: "–", style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // How far along an open goal is, instead of an empty line.
+            Text(
+                milestone.reachedOn?.format(monthFormat) ?: stringResource(Res.string.library_progress, (milestone.fraction * 100).toInt().coerceIn(0, 99)),
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
@@ -531,7 +550,7 @@ private fun Modifier.recentGlow(color: Color): Modifier {
 }
 
 /**
- * Reading days of the last year, a column per week (Monday on top), darker the longer the day's
+ * Reading days of the last year, a column per week (Monday on top), stronger the longer the day's
  * reading. As many weeks as fit the width are shown (no sideways scrolling: that would block the
  * page swipe); the arrows step to older and newer weeks.
  */
@@ -539,8 +558,13 @@ private fun Modifier.recentGlow(color: Color): Modifier {
 private fun ReadingCalendar(calendar: Map<LocalDate, Long>, today: LocalDate) {
     val thisMonday = today.with(DayOfWeek.MONDAY)
     val firstMonday = thisMonday.minusWeeks(CALENDAR_WEEKS - 1L)
-    val empty = MaterialTheme.colorScheme.surfaceContainerHighest
-    val fill = MaterialTheme.colorScheme.primary
+    val look = CalendarLook(
+        empty = MaterialTheme.colorScheme.surfaceContainerHighest,
+        fill = MaterialTheme.colorScheme.primary,
+        surface = MaterialTheme.colorScheme.surface,
+        outline = MaterialTheme.colorScheme.outlineVariant,
+        eInk = LocalEInk.current,
+    )
     val days = calendar.count { (day, seconds) -> day >= firstMonday && seconds >= 60 }
     // How many weeks the newest shown week is from this one.
     var newerBy by rememberSaveable { mutableIntStateOf(0) }
@@ -587,68 +611,101 @@ private fun ReadingCalendar(calendar: Map<LocalDate, Long>, today: LocalDate) {
                     val shownMinutes = shownDays.sumOf { calendar[it] ?: 0L } / 60
                     val minutesText = pluralStringResource(Res.plurals.progress_calendar_minutes, shownMinutes.toInt(), shownMinutes)
                     val summary = pluralStringResource(Res.plurals.progress_calendar_summary, shownDays.size, readDays, shownDays.size, minutesText)
-                    val eInk = LocalEInk.current
-                    val surface = MaterialTheme.colorScheme.surface
-                    val outline = MaterialTheme.colorScheme.outlineVariant
+                    MonthLabels(shownFirst, weeks, today, cellDp + GAP)
                     Canvas(modifier = Modifier.fillMaxWidth().height((cellDp + GAP) * 7 - GAP).semantics { contentDescription = summary }) {
                         val cell = cellDp.toPx()
                         val step = (cellDp + GAP).toPx()
-                        val corner = CornerRadius(2.dp.toPx())
                         for (week in 0 until weeks) {
                             for (weekday in 0 until 7) {
                                 val day = shownFirst.plusDays(week * 7L + weekday)
                                 if (day > today) continue
                                 val minutes = (calendar[day] ?: 0L) / 60
                                 val origin = Offset(week * step, weekday * step)
-                                if (eInk) {
-                                    if (minutes < 1) {
-                                        drawRoundRect(surface, topLeft = origin, size = Size(cell, cell), cornerRadius = corner)
-                                        drawRoundRect(outline, topLeft = origin, size = Size(cell, cell), cornerRadius = corner, style = Stroke(1.dp.toPx()))
-                                    } else {
-                                        val fraction = when {
-                                            minutes < 15 -> 0.42f
-                                            minutes < 30 -> 0.65f
-                                            minutes < 60 -> 0.82f
-                                            else -> 1f
-                                        }
-                                        if (fraction < 1f) {
-                                            drawRoundRect(surface, topLeft = origin, size = Size(cell, cell), cornerRadius = corner)
-                                            drawRoundRect(fill, topLeft = origin, size = Size(cell, cell), cornerRadius = corner, style = Stroke(1.dp.toPx()))
-                                            val inner = cell * fraction
-                                            val pad = (cell - inner) / 2f
-                                            drawRoundRect(fill, topLeft = Offset(origin.x + pad, origin.y + pad), size = Size(inner, inner), cornerRadius = CornerRadius(1.dp.toPx()))
-                                        } else {
-                                            drawRoundRect(fill, topLeft = origin, size = Size(cell, cell), cornerRadius = corner)
-                                        }
-                                    }
-                                } else {
-                                    val color = when {
-                                        minutes < 1 -> empty
-                                        minutes < 15 -> fill.copy(alpha = 0.35f)
-                                        minutes < 30 -> fill.copy(alpha = 0.55f)
-                                        minutes < 60 -> fill.copy(alpha = 0.75f)
-                                        else -> fill
-                                    }
-                                    drawRoundRect(
-                                        color = color,
-                                        topLeft = origin,
-                                        size = Size(cell, cell),
-                                        cornerRadius = corner,
-                                    )
-                                }
+                                drawDay(minutes, origin, cell, look)
                             }
                         }
                     }
                 }
             }
-            Text(
-                stringResource(Res.string.progress_calendar_legend),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            val legend = stringResource(Res.string.progress_calendar_legend)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
+                modifier = Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = legend },
+            ) {
+                Text(stringResource(Res.string.progress_calendar_less), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Canvas(Modifier.size((MIN_CELL + GAP) * LEGEND_MINUTES.size - GAP, MIN_CELL)) {
+                    LEGEND_MINUTES.forEachIndexed { i, minutes -> drawDay(minutes, Offset(i * (MIN_CELL + GAP).toPx(), 0f), MIN_CELL.toPx(), look) }
+                }
+                Text(stringResource(Res.string.progress_calendar_more), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }
+
+private class CalendarLook(val empty: Color, val fill: Color, val surface: Color, val outline: Color, val eInk: Boolean)
+
+/** One day's square: stronger the longer the reading; on E-ink a square that fills its frame. */
+private fun DrawScope.drawDay(minutes: Long, origin: Offset, cell: Float, look: CalendarLook) {
+    val corner = CornerRadius(2.dp.toPx())
+    val size = Size(cell, cell)
+    if (!look.eInk) {
+        val color = when {
+            minutes < 1 -> look.empty
+            minutes < 15 -> look.fill.copy(alpha = 0.35f)
+            minutes < 30 -> look.fill.copy(alpha = 0.55f)
+            minutes < 60 -> look.fill.copy(alpha = 0.75f)
+            else -> look.fill
+        }
+        drawRoundRect(color, topLeft = origin, size = size, cornerRadius = corner)
+        return
+    }
+    val fraction = when {
+        minutes < 1 -> 0f
+        minutes < 15 -> 0.42f
+        minutes < 30 -> 0.65f
+        minutes < 60 -> 0.82f
+        else -> 1f
+    }
+    if (fraction == 1f) {
+        drawRoundRect(look.fill, topLeft = origin, size = size, cornerRadius = corner)
+        return
+    }
+    drawRoundRect(look.surface, topLeft = origin, size = size, cornerRadius = corner)
+    drawRoundRect(if (fraction == 0f) look.outline else look.fill, topLeft = origin, size = size, cornerRadius = corner, style = Stroke(1.dp.toPx()))
+    val inner = cell * fraction
+    val pad = (cell - inner) / 2f
+    if (fraction > 0f) {
+        drawRoundRect(look.fill, topLeft = Offset(origin.x + pad, origin.y + pad), size = Size(inner, inner), cornerRadius = CornerRadius(1.dp.toPx()))
+    }
+}
+
+/** The months' short names over the week each one starts in; a name that would run into the one before is left out. */
+@Composable
+private fun MonthLabels(first: LocalDate, weeks: Int, today: LocalDate, step: Dp) {
+    val locale = LocalLocale.current.platformLocale
+    val format = remember(locale) { localizedDateFormat(locale, "MMM") }
+    val measurer = rememberTextMeasurer()
+    val style = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val height = with(LocalDensity.current) { style.lineHeight.toDp() }
+    Canvas(Modifier.fillMaxWidth().height(height)) {
+        var free = 0f
+        for (week in 0 until weeks) {
+            val monday = first.plusWeeks(week.toLong())
+            // The month whose first day is in this week.
+            val start = monday.plusDays(6).withDayOfMonth(1)
+            if (start < monday || start > today) continue
+            val label = measurer.measure(start.format(format), style)
+            val x = week * step.toPx()
+            if (x < free || x + label.size.width > size.width) continue
+            drawText(label, topLeft = Offset(x, 0f))
+            free = x + label.size.width + 6.dp.toPx()
+        }
+    }
+}
+
+/** A day of each strength, for the legend. */
+private val LEGEND_MINUTES = listOf(0L, 5L, 20L, 40L, 90L)
 
 /** How much of the calendar fits a width. */
 object CalendarWindow {

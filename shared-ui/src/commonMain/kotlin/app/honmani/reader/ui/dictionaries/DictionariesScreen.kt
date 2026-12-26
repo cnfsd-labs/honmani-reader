@@ -1,6 +1,6 @@
 package app.honmani.reader.ui.dictionaries
 
-import app.honmani.reader.ui.theme.MotionLinearProgress
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,7 +23,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -44,7 +43,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -59,10 +58,10 @@ import app.honmani.reader.data.dictionary.ImportError
 import app.honmani.reader.data.dictionary.ImportStatus
 import app.honmani.reader.sharedui.platform.FileKind
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
+import app.honmani.reader.sharedui.platform.LocalPlatformActions
 import app.honmani.reader.sharedui.platform.PlatformBackHandler
 import app.honmani.reader.sharedui.platform.rememberFilePicker
 import app.honmani.reader.sharedui.platform.textOf
-import app.honmani.reader.sharedui.platform.LocalPlatformActions
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_cancel
 import app.honmani.reader.sharedui.resources.action_check_updates
@@ -108,6 +107,7 @@ import app.honmani.reader.sharedui.resources.dictionary_updating
 import app.honmani.reader.sharedui.resources.download_cancel_description
 import app.honmani.reader.sharedui.resources.download_progress
 import app.honmani.reader.sharedui.resources.download_running
+import app.honmani.reader.sharedui.resources.import_dictionary_details
 import app.honmani.reader.sharedui.resources.import_failed
 import app.honmani.reader.sharedui.resources.import_failed_already_installed
 import app.honmani.reader.sharedui.resources.import_failed_incomplete_release
@@ -125,6 +125,7 @@ import app.honmani.reader.ui.HonmaniTopAppBar
 import app.honmani.reader.ui.ProgressBar
 import app.honmani.reader.ui.onboarding.messageRes
 import app.honmani.reader.ui.rememberWithNotifications
+import app.honmani.reader.ui.theme.MotionLinearProgress
 import app.honmani.reader.ui.theme.MotionSpinner
 import app.honmani.reader.ui.theme.ja
 import java.text.NumberFormat
@@ -202,16 +203,6 @@ private fun DictionariesContent(
         topBar = {
             HonmaniTopAppBar(title = stringResource(Res.string.dictionaries_title), onBack = onBack)
         },
-        floatingActionButton = {
-            // The label didn't reach TalkBack from the text slot (the 7 Pro's accessibility tree
-            // showed a nameless button): the icon names the button and the text stays visual.
-            val importLabel = stringResource(Res.string.action_import_dictionary)
-            ExtendedFloatingActionButton(
-                onClick = onImport,
-                icon = { Icon(Icons.Filled.Add, contentDescription = importLabel) },
-                text = { Text(importLabel, modifier = Modifier.clearAndSetSemantics {}) },
-            )
-        },
     ) { padding ->
         val modifier = Modifier
             .fillMaxSize()
@@ -223,8 +214,7 @@ private fun DictionariesContent(
             is DictionariesUiState.Loaded -> LazyColumn(
                 state = listState,
                 modifier = modifier,
-                // Room for the floating button below the last row.
-                contentPadding = PaddingValues(bottom = 88.dp),
+                contentPadding = PaddingValues(bottom = 16.dp),
             ) {
                 items(uiState.imports, key = { "import-${it.id}" }) { status ->
                     ImportStatusCard(status, onDismissFailures, onCancel)
@@ -239,16 +229,6 @@ private fun DictionariesContent(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                    }
-                }
-                if (uiState.catalog.any { it.state != CatalogItem.State.INSTALLED }) {
-                    val installed = uiState.catalog.filter { it.state == CatalogItem.State.INSTALLED }.mapTo(HashSet()) { it.dictionary.id }
-                    item(key = "catalog-title") { SectionTitle(stringResource(Res.string.catalog_title)) }
-                    items(
-                        uiState.catalog.filter { it.state != CatalogItem.State.INSTALLED },
-                        key = { "catalog-${it.dictionary.id}" },
-                    ) { item ->
-                        CatalogRow(item, installed, onDownload = { onDownload(item.dictionary) })
                     }
                 }
                 if (uiState.dictionaries.isNotEmpty()) {
@@ -290,6 +270,24 @@ private fun DictionariesContent(
                             modifier = Modifier.padding(24.dp),
                         )
                     }
+                }
+                item(key = "catalog-title") { SectionTitle(stringResource(Res.string.catalog_title)) }
+                if (uiState.catalog.any { it.state != CatalogItem.State.INSTALLED }) {
+                    val installed = uiState.catalog.filter { it.state == CatalogItem.State.INSTALLED }.mapTo(HashSet()) { it.dictionary.id }
+                    items(
+                        uiState.catalog.filter { it.state != CatalogItem.State.INSTALLED },
+                        key = { "catalog-${it.dictionary.id}" },
+                    ) { item ->
+                        CatalogRow(item, installed, onDownload = { onDownload(item.dictionary) })
+                    }
+                }
+                item(key = "import-file") {
+                    ListItem(
+                        leadingContent = { Icon(Icons.Filled.Add, contentDescription = null) },
+                        headlineContent = { Text(stringResource(Res.string.action_import_dictionary)) },
+                        supportingContent = { Text(stringResource(Res.string.import_dictionary_details)) },
+                        modifier = Modifier.clickable(role = Role.Button, onClick = onImport),
+                    )
                 }
             }
         }

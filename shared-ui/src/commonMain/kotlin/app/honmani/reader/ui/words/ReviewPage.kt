@@ -8,11 +8,13 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,25 +27,34 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -54,7 +65,6 @@ import app.honmani.reader.data.review.ReviewScope
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_cancel
 import app.honmani.reader.sharedui.resources.library_empty_sample
-import app.honmani.reader.sharedui.resources.review_card_new
 import app.honmani.reader.sharedui.resources.review_chip_a_book
 import app.honmani.reader.sharedui.resources.review_chip_all_learning
 import app.honmani.reader.sharedui.resources.review_chip_due
@@ -65,15 +75,16 @@ import app.honmani.reader.sharedui.resources.review_continue_reading
 import app.honmani.reader.sharedui.resources.review_go_to_library
 import app.honmani.reader.sharedui.resources.review_page_ahead_body
 import app.honmani.reader.sharedui.resources.review_page_ahead_title
-import app.honmani.reader.sharedui.resources.review_page_due
+import app.honmani.reader.sharedui.resources.review_page_cards
+import app.honmani.reader.sharedui.resources.review_page_new
 import app.honmani.reader.sharedui.resources.review_page_no_starred_body
 import app.honmani.reader.sharedui.resources.review_page_no_starred_title
 import app.honmani.reader.sharedui.resources.review_page_no_words_body
 import app.honmani.reader.sharedui.resources.review_page_no_words_title
 import app.honmani.reader.sharedui.resources.review_page_nothing_body
 import app.honmani.reader.sharedui.resources.review_page_nothing_title
+import app.honmani.reader.sharedui.resources.review_page_reviews
 import app.honmani.reader.sharedui.resources.review_page_settings
-import app.honmani.reader.sharedui.resources.review_page_stats
 import app.honmani.reader.sharedui.resources.review_pick_book
 import app.honmani.reader.sharedui.resources.review_start
 import app.honmani.reader.sharedui.resources.review_start_description
@@ -81,6 +92,7 @@ import app.honmani.reader.ui.PullDownSheet
 import app.honmani.reader.ui.review.ReadNext
 import app.honmani.reader.ui.review.ReviewScopeChoice
 import app.honmani.reader.ui.settings.ReviewSettingsSection
+import app.honmani.reader.ui.theme.LocalEInk
 import app.honmani.reader.ui.theme.LocalMotionEnabled
 import app.honmani.reader.ui.theme.motionEffects
 import app.honmani.reader.ui.theme.motionSpatial
@@ -127,8 +139,8 @@ fun reviewPageState(
 }
 
 /**
- * The Review page of Words: how many cards are due and how many new words wait, Start, what to
- * work on, the review's settings and a way to the statistics. Start opens the review screen.
+ * The Review page of Words: the cards waiting (due ones and new words) as a stack, what to work on,
+ * Start and the review's settings. Start, or a tap on the stack, opens the review screen.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -141,8 +153,6 @@ fun ReviewPage(
     modifier: Modifier = Modifier,
     /** False while no word is saved: the page then explains where words come from. */
     hasWords: Boolean = true,
-    /** The Stats button: on to the Progress tab. */
-    onShowStats: () -> Unit = {},
     /** Offered under the message when there is nothing to review: back to reading. */
     readNext: ReadNext? = null,
     onReadNext: (ReadNext) -> Unit = {},
@@ -173,12 +183,9 @@ fun ReviewPage(
                     val motion = LocalMotionEnabled.current
                     val slideSpec = motionSpatial<IntOffset>()
                     val fadeSpec = motionEffects<Float>()
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
+                    CardStack(cards = due + newShown, onClick = onStart) {
                         AnimatedContent(
-                            targetState = due,
+                            targetState = due + newShown,
                             transitionSpec = {
                                 if (!motion) {
                                     EnterTransition.None togetherWith ExitTransition.None using null
@@ -188,17 +195,22 @@ fun ReviewPage(
                                         (fadeOut(fadeSpec) + slideOutVertically(slideSpec) { if (up) -it / 2 else it / 2 })
                                 }
                             },
-                            label = "due count",
+                            label = "card count",
                         ) { count ->
-                            Text(count.toString(), style = MaterialTheme.typography.displayMedium, color = MaterialTheme.colorScheme.primary)
+                            Text(count.toString(), style = MaterialTheme.typography.displayLarge, color = MaterialTheme.colorScheme.primary)
                         }
-                        Text(pluralStringResource(Res.plurals.review_page_due, due), style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            pluralStringResource(Res.plurals.review_card_new, newShown, newShown),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        Text(pluralStringResource(Res.plurals.review_page_cards, due + newShown), style = MaterialTheme.typography.titleMedium)
                     }
+                    // What the number is made of: the session counts both.
+                    Text(
+                        listOfNotNull(
+                            pluralStringResource(Res.plurals.review_page_reviews, due, due).takeIf { due > 0 },
+                            pluralStringResource(Res.plurals.review_page_new, newShown, newShown).takeIf { newShown > 0 },
+                        ).joinToString(" · "),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
                 }
                 ReviewPageMode.Nothing -> Message(Res.string.review_page_nothing_title, Res.string.review_page_nothing_body)
                 ReviewPageMode.Ahead -> Message(Res.string.review_page_ahead_title, Res.string.review_page_ahead_body)
@@ -221,36 +233,7 @@ fun ReviewPage(
                 }
             }
             Spacer(Modifier.weight(1f))
-            if (state.mode != ReviewPageMode.NoWords) FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                @Composable
-                fun chip(scope: ReviewScope, label: String, onClick: () -> Unit = { choice.onChange(scope) }) {
-                    val selected = choice.scope == scope
-                    FilterChip(
-                        selected = selected,
-                        onClick = onClick,
-                        label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 160.dp)) },
-                        // A tick as well as the tint: a selected chip stands out in every theme.
-                        leadingIcon = if (selected) {
-                            { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
-                        } else {
-                            null
-                        },
-                        colors = selectedChipColors(),
-                    )
-                }
-                chip(ReviewScope.Due, stringResource(Res.string.review_chip_due))
-                chip(ReviewScope.DueOnly, stringResource(Res.string.review_chip_due_only))
-                chip(ReviewScope.ThisBook, stringResource(Res.string.review_chip_this_book))
-                val book = choice.scope as? ReviewScope.Book
-                if (choice.books.isNotEmpty() || book != null) {
-                    chip(book ?: ReviewScope.Book(-1, ""), book?.title ?: stringResource(Res.string.review_chip_a_book)) { pickBook = true }
-                }
-                chip(ReviewScope.Starred, stringResource(Res.string.review_chip_starred))
-                chip(ReviewScope.AllLearning, stringResource(Res.string.review_chip_all_learning))
-            }
+            if (state.mode != ReviewPageMode.NoWords) ScopePicker(choice, onPickBook = { pickBook = true })
             if (state.mode != ReviewPageMode.NoWords) Button(
                 onClick = onStart,
                 enabled = state.canStart,
@@ -259,13 +242,7 @@ fun ReviewPage(
                     .heightIn(min = 64.dp)
                     .then(if (startDescription != null) Modifier.semantics { contentDescription = startDescription } else Modifier),
             ) { Text(stringResource(Res.string.review_start), style = MaterialTheme.typography.titleLarge) }
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                TextButton(onClick = { settings = true }) { Text(stringResource(Res.string.review_page_settings)) }
-                TextButton(onClick = onShowStats) { Text(stringResource(Res.string.review_page_stats)) }
-            }
+            TextButton(onClick = { settings = true }) { Text(stringResource(Res.string.review_page_settings)) }
         }
     }
     if (settings) {
@@ -290,6 +267,93 @@ fun ReviewPage(
             },
             onDismiss = { pickBook = false },
         )
+    }
+}
+
+/** The waiting cards as a small stack, as thick as there are cards; a tap starts. */
+@Composable
+private fun CardStack(cards: Int, onClick: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    val shape = RoundedCornerShape(24.dp)
+    val eInk = LocalEInk.current
+    val colors = MaterialTheme.colorScheme
+    val border = if (eInk) BorderStroke(1.dp, colors.outline) else null
+    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 16.dp)) {
+        // The cards behind show at the corners only; one card alone has none.
+        if (cards > 2) Surface(shape = shape, color = colors.surfaceContainer, border = border, modifier = Modifier.size(STACK_WIDTH, STACK_HEIGHT).rotate(7f)) {}
+        if (cards > 1) Surface(shape = shape, color = colors.surfaceContainerHigh, border = border, modifier = Modifier.size(STACK_WIDTH, STACK_HEIGHT).rotate(-4f)) {}
+        Surface(
+            onClick = onClick,
+            shape = shape,
+            color = colors.surfaceContainerHighest,
+            border = border,
+            shadowElevation = if (eInk) 0.dp else 6.dp,
+            // The Start button says the same with its counts.
+            modifier = Modifier.widthIn(min = STACK_WIDTH).heightIn(min = STACK_HEIGHT).clearAndSetSemantics {},
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+                modifier = Modifier.heightIn(min = STACK_HEIGHT).widthIn(min = STACK_WIDTH).padding(16.dp),
+                content = content,
+            )
+        }
+    }
+}
+
+private val STACK_WIDTH = 176.dp
+private val STACK_HEIGHT = 216.dp
+
+/** What to work on: the chosen group of words as one chip, the others in its menu. */
+@Composable
+private fun ScopePicker(choice: ReviewScopeChoice, onPickBook: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val book = choice.scope as? ReviewScope.Book
+    val label = when (val scope = choice.scope) {
+        ReviewScope.Due -> stringResource(Res.string.review_chip_due)
+        ReviewScope.DueOnly -> stringResource(Res.string.review_chip_due_only)
+        ReviewScope.ThisBook -> stringResource(Res.string.review_chip_this_book)
+        ReviewScope.Starred -> stringResource(Res.string.review_chip_starred)
+        ReviewScope.AllLearning -> stringResource(Res.string.review_chip_all_learning)
+        is ReviewScope.Book -> scope.title
+    }
+    Box {
+        FilterChip(
+            // Tinted while it is not the usual review: a choice is never invisible.
+            selected = choice.scope != ReviewScope.Due,
+            onClick = { open = true },
+            label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 220.dp)) },
+            trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null, modifier = Modifier.size(18.dp)) },
+        )
+        DropdownMenu(
+            expanded = open,
+            onDismissRequest = { open = false },
+            shape = RoundedCornerShape(24.dp),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ) {
+            @Composable
+            fun item(label: StringResource, chosen: Boolean, onClick: () -> Unit) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(label), style = MaterialTheme.typography.bodyLarge) },
+                    leadingIcon = {
+                        if (chosen) Icon(Icons.Filled.Check, contentDescription = null) else Spacer(Modifier.size(24.dp))
+                    },
+                    onClick = {
+                        open = false
+                        onClick()
+                    },
+                    modifier = Modifier.semantics { selected = chosen },
+                )
+            }
+
+            @Composable
+            fun scope(scope: ReviewScope, label: StringResource) = item(label, choice.scope == scope) { choice.onChange(scope) }
+            scope(ReviewScope.Due, Res.string.review_chip_due)
+            scope(ReviewScope.DueOnly, Res.string.review_chip_due_only)
+            scope(ReviewScope.ThisBook, Res.string.review_chip_this_book)
+            if (choice.books.isNotEmpty() || book != null) item(Res.string.review_chip_a_book, book != null, onPickBook)
+            scope(ReviewScope.Starred, Res.string.review_chip_starred)
+            scope(ReviewScope.AllLearning, Res.string.review_chip_all_learning)
+        }
     }
 }
 

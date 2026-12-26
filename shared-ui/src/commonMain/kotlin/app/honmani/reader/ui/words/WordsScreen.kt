@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -34,7 +33,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -87,9 +85,7 @@ import app.honmani.reader.sharedui.platform.rememberSavePicker
 import app.honmani.reader.sharedui.platform.textOf
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_add
-import app.honmani.reader.sharedui.resources.action_add_all_to_anki
 import app.honmani.reader.sharedui.resources.action_cancel
-import app.honmani.reader.sharedui.resources.action_check_against_anki
 import app.honmani.reader.sharedui.resources.action_delete
 import app.honmani.reader.sharedui.resources.action_undo
 import app.honmani.reader.sharedui.resources.anki_add_all_text
@@ -193,7 +189,6 @@ fun WordsScreen(
     dueIds: Set<Long> = emptySet(),
     onStartReview: () -> Unit = {},
     /** The Review page's Stats button. */
-    onShowStats: () -> Unit = {},
     /** What the Review page offers when there is nothing to review; null: nothing. */
     readNext: ReadNext? = null,
     onReadNext: (ReadNext) -> Unit = {},
@@ -371,8 +366,8 @@ fun WordsScreen(
         topBar = {
             PageTabRow(
                 labels = WordsPage.entries.map { page ->
-                    if (page == WordsPage.REVIEW && reviewDue > 0) {
-                        stringResource(Res.string.words_tab_review_due, reviewDue)
+                    if (page == WordsPage.REVIEW && reviewDue + reviewNew > 0) {
+                        stringResource(Res.string.words_tab_review_due, reviewDue + reviewNew)
                     } else {
                         stringResource(page.label)
                     }
@@ -447,7 +442,6 @@ fun WordsScreen(
                     choice = reviewChoice,
                     // Unknown until both lists are loaded: no flash of the empty page.
                     hasWords = uiState.learning?.isEmpty() != true || uiState.known?.isEmpty() != true,
-                    onShowStats = onShowStats,
                     readNext = readNext,
                     onReadNext = onReadNext,
                 )
@@ -457,6 +451,12 @@ fun WordsScreen(
                     results = searchResults,
                     words = searchWords,
                     history = history,
+                    recentWords = remember(uiState.learning, uiState.known) {
+                        (uiState.learning.orEmpty() + uiState.known.orEmpty())
+                            .filter { it.lookupCount > 0 }
+                            .sortedByDescending { it.lastLookedUpAt }
+                            .take(RECENT_WORDS)
+                    },
                     focusRequester = focus,
                     onQuery = search::setQuery,
                     onSearch = {
@@ -726,6 +726,10 @@ private fun WordsContent(
                 onExportPackage = onExportPackage,
                 onExportCsv = onExportCsv,
                 ankiEnabled = ankiEnabled,
+                // Null while there is nothing to add or Anki is at work.
+                onAddAllToAnki = onAddAllToAnki.takeIf { filter == WordFilter.LEARNING && uiState.ankiProgress == null && uiState.notInAnki > 0 },
+                notInAnki = uiState.notInAnki,
+                onCheckAnki = onCheckAnki.takeIf { !uiState.checkingAnki && uiState.ankiProgress == null },
                 onOpenDictionaries = onOpenDictionaries,
                 exportEnabled = !shown.isNullOrEmpty() && uiState.ankiProgress == null,
             )
@@ -803,8 +807,6 @@ private fun WordsContent(
             onDelete = onDelete,
             onIgnore = onIgnore,
             onAddToAnki = onAddToAnki,
-            onAddAllToAnki = onAddAllToAnki,
-            onCheckAnki = onCheckAnki,
             offerKnown = offerKnown,
             ankiEnabled = ankiEnabled,
             onOfferKnown = onOfferKnown,
@@ -850,8 +852,6 @@ private fun WordList(
     onDelete: (id: Long) -> Unit,
     onIgnore: (WordEntity) -> Unit = {},
     onAddToAnki: (WordEntity, WordLookupEntity?) -> Unit,
-    onAddAllToAnki: () -> Unit,
-    onCheckAnki: () -> Unit = {},
     offerKnown: Boolean = false,
     ankiEnabled: Boolean = true,
     onOfferKnown: () -> Unit = {},
@@ -878,26 +878,6 @@ private fun WordList(
         )
         else -> LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 8.dp), modifier = Modifier.fillMaxSize()) {
             val isEmpty = words.isEmpty() && knownByReading.isEmpty()
-            if (!isEmpty && filter == WordFilter.LEARNING && ankiEnabled) {
-                item(key = "ankiActions") {
-                    // Wraps below the first button on a narrow screen or with large text.
-                    FlowRow(
-                        verticalArrangement = Arrangement.Center,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                    ) {
-                        if (uiState.ankiProgress == null && uiState.notInAnki > 0) {
-                            // No icon: with it the two buttons don't fit on one row of a phone.
-                            FilledTonalButton(onClick = onAddAllToAnki) {
-                                Text(stringResource(Res.string.action_add_all_to_anki, uiState.notInAnki))
-                            }
-                        }
-                        TextButton(
-                            onClick = onCheckAnki,
-                            enabled = !uiState.checkingAnki && uiState.ankiProgress == null,
-                        ) { Text(stringResource(Res.string.action_check_against_anki)) }
-                    }
-                }
-            }
             if (filter == WordFilter.LEARNING && uiState.query.isBlank() && uiState.book == null && offerKnown) {
                 item(key = "offerKnown") {
                     // Fades out when closed; still in E-ink mode. Settings > Anki and Words ⋮ keep the action.
@@ -1056,3 +1036,6 @@ internal fun showAwayOutcome(messages: Messages, outcome: AnkiOutcome) {
         else -> Unit
     }
 }
+
+/** Words looked up last, on the empty Dictionary page. */
+private const val RECENT_WORDS = 12

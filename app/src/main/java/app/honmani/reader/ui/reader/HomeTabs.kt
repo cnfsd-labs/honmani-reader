@@ -179,7 +179,6 @@ internal fun HomeTabs(
                         reviewNew = reviewNew,
                         dueIds = dueToday.mapTo(HashSet()) { it.id },
                         onStartReview = { overlays.reviewShown = true },
-                        onShowStats = { tab = HomeTab.PROGRESS },
                         readNext = libraryState.readNext(),
                         onReadNext = { next ->
                             when (next) {

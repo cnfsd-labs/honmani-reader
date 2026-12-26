@@ -80,6 +80,26 @@ class LookupGroupsTest {
     }
 
     @Test
+    fun aKanaWordTakesInItsKanjiSpellingWithTheSameMeanings_butKanjiSpellingsStayApart() {
+        val groups = LookupGroups.from(
+            LookupResult(
+                listOf(
+                    entry(jmdict, "する", "", "to do"),
+                    entry(jmdict, "為る", "する", "to do"),
+                    entry(jmdict, "擦る", "する", "to rub"),
+                    entry(jmdict, "分かる", "わかる", "to understand"),
+                    entry(jmdict, "判る", "わかる", "to understand"),
+                ),
+            ),
+        )
+
+        assertEquals(
+            listOf("する" to listOf("為る"), "擦る" to emptyList(), "分かる" to emptyList(), "判る" to emptyList()),
+            groups.map { it.expression to it.otherReadings },
+        )
+    }
+
+    @Test
     fun entriesWithoutAReadingJoinTheSameWordFromAnotherDictionary_inDictionaryOrder() {
         // Moved to the top of the Dictionaries screen.
         val wiktionary = DictionaryEntity(

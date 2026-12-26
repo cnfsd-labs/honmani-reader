@@ -1,6 +1,7 @@
 package app.honmani.reader.ui.progress
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,10 +14,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -25,13 +30,15 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -41,12 +48,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -55,7 +64,10 @@ import app.honmani.reader.data.words.KanjiGroup
 import app.honmani.reader.data.words.KanjiMap
 import app.honmani.reader.data.words.KanjiState
 import app.honmani.reader.data.words.MappedKanji
+import app.honmani.reader.lookup.Furigana
 import app.honmani.reader.lookup.KanjiInfo
+import app.honmani.reader.lookup.LookupGroup
+import app.honmani.reader.lookup.LookupGroups
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.platform.LocalPlatformActions
 import app.honmani.reader.sharedui.resources.Res
@@ -74,10 +86,15 @@ import app.honmani.reader.sharedui.resources.kanji_map_unseen
 import app.honmani.reader.sharedui.resources.kanji_map_words
 import app.honmani.reader.ui.HonmaniTopAppBar
 import app.honmani.reader.ui.PullDownSheet
+import app.honmani.reader.ui.reader.Headword
 import app.honmani.reader.ui.reader.KanjiCard
 import app.honmani.reader.ui.stats.number
 import app.honmani.reader.ui.theme.LocalEInk
 import app.honmani.reader.ui.theme.ja
+import app.honmani.reader.ui.words.ReadWordDetails
+import app.honmani.reader.ui.words.selectedChipColors
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -144,8 +161,9 @@ private fun lookOf(state: KanjiState): Look {
     return when (state) {
         KanjiState.KNOWN -> Look(colors.primary, colors.onPrimary, null)
         KanjiState.LEARNING -> Look(colors.primary.copy(alpha = 0.45f), colors.onSurface, null)
-        KanjiState.MET -> Look(colors.primary.copy(alpha = 0.18f), colors.onSurface, null)
-        KanjiState.UNSEEN -> Look(colors.surfaceContainer, colors.outline, null)
+        // An edge as well: on black the faint fill alone looked like a kanji never met.
+        KanjiState.MET -> Look(colors.primary.copy(alpha = 0.16f), colors.onSurface, BorderStroke(1.dp, colors.primary.copy(alpha = 0.5f)))
+        KanjiState.UNSEEN -> Look(colors.surfaceContainerLow, colors.outline, null)
     }
 }
 
@@ -178,12 +196,19 @@ private fun KanjiMapDialog(map: KanjiMap, onDismiss: () -> Unit) {
                 )
             },
         ) { padding ->
+          val grid = rememberLazyGridState()
+          // Where each group's title is in the grid, after the head.
+          val starts = remember(map) { map.groups.runningFold(1) { at, group -> at + 1 + group.kanji.size }.dropLast(1) }
+          val current by remember(starts) { derivedStateOf { starts.indexOfLast { it <= grid.firstVisibleItemIndex }.coerceAtLeast(0) } }
+          Column(modifier = Modifier.padding(padding)) {
+            GroupChips(map.groups, current, onGroup = { grid.requestScrollToItem(starts[it]) })
             LazyVerticalGrid(
+                state = grid,
                 columns = GridCells.Adaptive(44.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
                 contentPadding = PaddingValues(16.dp),
-                modifier = Modifier.padding(padding).fillMaxSize(),
+                modifier = Modifier.fillMaxSize(),
             ) {
                 item(span = { GridItemSpan(maxLineSpan) }, key = "head") {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(bottom = 8.dp)) {
@@ -212,9 +237,22 @@ private fun KanjiMapDialog(map: KanjiMap, onDismiss: () -> Unit) {
                     items(group.kanji, key = { it.character }, contentType = { "kanji" }) { kanji -> Cell(kanji, onClick = { shown = kanji.character }) }
                 }
             }
+          }
         }
         val kanji = shown?.let { character -> remember(map, character) { map.groups.firstNotNullOfOrNull { group -> group.kanji.find { it.character == character } } } }
         if (kanji != null) KanjiSheet(kanji, onDismiss = { shown = null })
+    }
+}
+
+/** The school years to jump to; the one on screen is marked. */
+@Composable
+private fun GroupChips(groups: List<KanjiGroup>, current: Int, onGroup: (Int) -> Unit) {
+    val row = rememberLazyListState()
+    LaunchedEffect(current) { row.animateScrollToItem((current - 1).coerceAtLeast(0)) }
+    LazyRow(state = row, horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = 16.dp)) {
+        itemsIndexed(groups) { index, group ->
+            FilterChip(selected = index == current, onClick = { onGroup(index) }, label = { Text(nameOf(group)) }, colors = selectedChipColors())
+        }
     }
 }
 
@@ -253,27 +291,47 @@ private fun Cell(kanji: MappedKanji, onClick: () -> Unit) {
     }
 }
 
-/** What the kanji means and how it is read, and the reader's own words with it. */
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+/** What the kanji means and how it is read, and the reader's own words with it, each with its reading and meaning. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun KanjiSheet(kanji: MappedKanji, onDismiss: () -> Unit) {
     val container = LocalHonmaniContainer.current
     val actions = LocalPlatformActions.current
     val info by produceState<KanjiInfo?>(null, kanji.character) { value = container.dictionaryLookup.kanji(kanji.character)[kanji.character] }
+    // The words come at once, their readings and meanings as they are looked up.
+    val entries by produceState(emptyMap<String, LookupGroup>(), kanji.words) {
+        withContext(Dispatchers.Default) {
+            for (word in kanji.words) {
+                val entry = ReadWordDetails.entryFor(word, LookupGroups.from(container.dictionaryLookup.lookup(word))) ?: continue
+                value = value + (word to entry)
+            }
+        }
+    }
     PullDownSheet(onDismiss = onDismiss) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
-        ) {
-            info?.let { KanjiCard(it) }
-            if (kanji.words.isEmpty()) {
-                Text(stringResource(Res.string.kanji_map_no_words), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            } else {
-                Text(stringResource(Res.string.kanji_map_words), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (word in kanji.words) {
-                        SuggestionChip(onClick = { actions.openInDictionary(word) }, label = { Text(word, style = MaterialTheme.typography.bodyLarge.ja()) })
-                    }
+        Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+            info?.let { KanjiCard(it, Modifier.padding(horizontal = 24.dp).padding(bottom = 16.dp)) }
+            Text(
+                stringResource(if (kanji.words.isEmpty()) Res.string.kanji_map_no_words else Res.string.kanji_map_words),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
+            )
+            for (word in kanji.words) {
+                val entry = entries[word]
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(role = Role.Button) { actions.openInDictionary(word) }
+                        .padding(horizontal = 24.dp, vertical = 8.dp),
+                ) {
+                    Headword(remember(word, entry) { Furigana.segments(word, entry?.reading.orEmpty()) })
+                    Text(
+                        entry?.sections?.firstOrNull()?.senses?.firstOrNull()?.glosses?.joinToString("; ").orEmpty(),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
         }

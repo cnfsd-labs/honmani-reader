@@ -65,6 +65,7 @@ import app.honmani.reader.sharedui.resources.search_history_clear
 import app.honmani.reader.sharedui.resources.search_history_remove
 import app.honmani.reader.sharedui.resources.search_in_your_words
 import app.honmani.reader.sharedui.resources.search_nothing_found
+import app.honmani.reader.sharedui.resources.search_recent_words
 import app.honmani.reader.sharedui.resources.words_search_clear
 import app.honmani.reader.ui.onboarding.noDictionariesText
 import app.honmani.reader.ui.text.rememberTypedText
@@ -161,7 +162,7 @@ fun SearchField(
 
 /**
  * Above the field while searching: the dictionaries' words, then the saved words that match
- * ([words], "In your words"); with an empty field, the last searches.
+ * ([words], "In your words"); with an empty field, the last searches and the words looked up last.
  */
 @Composable
 fun SearchContent(
@@ -169,6 +170,8 @@ fun SearchContent(
     results: SearchResults,
     words: List<WordEntity>,
     history: List<String>,
+    /** The words looked up last in books, shown while the field is empty. */
+    recentWords: List<WordEntity> = emptyList(),
     onOpenGroup: (LookupGroup) -> Unit,
     onOpenWord: (WordEntity) -> Unit,
     onHistory: (String) -> Unit,
@@ -197,11 +200,11 @@ fun SearchContent(
             return@LazyColumn
         }
         if (query.isBlank()) {
-            if (history.isEmpty()) {
+            if (history.isEmpty() && recentWords.isEmpty()) {
                 item(key = "hint") {
                     Message(stringResource(Res.string.search_empty_hint))
                 }
-            } else {
+            } else if (history.isNotEmpty()) {
                 item(key = "history") {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 16.dp, end = 8.dp)) {
                         SectionTitle(stringResource(Res.string.search_history), Modifier.weight(1f))
@@ -231,6 +234,14 @@ fun SearchContent(
                             )
                         }
                     }
+                }
+            }
+            if (recentWords.isNotEmpty()) {
+                item(key = "recent words") {
+                    SectionTitle(stringResource(Res.string.search_recent_words), Modifier.padding(horizontal = 16.dp))
+                }
+                items(recentWords, key = { "r:${it.id}" }) { word ->
+                    ResultRow(word.expression, FuriganaOverride.reading(word.expression, word.reading, word.furigana), word.gloss) { onOpenWord(word) }
                 }
             }
             return@LazyColumn
