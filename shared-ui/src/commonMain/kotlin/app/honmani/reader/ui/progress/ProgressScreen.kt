@@ -222,21 +222,37 @@ private fun ProgressContent(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val current = state ?: return
-    Column(
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-    ) {
-        LevelCard(current, readNext, onReadNext)
-        GoalCard(current.goal)
-        if (current.anyReading && current.recap.any) RecapCard(current.recap, onShowStatistics)
-        HighlightCard(onOpenPlace)
-        SkillSection(current, onOpenBook)
-        KanjiMapEntry()
-        if (current.reviews.any) ReviewCard(current.reviews)
-        SummaryEntry()
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val page = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp)
+        val cards = Arrangement.spacedBy(12.dp)
+        if (maxWidth < TWO_COLUMNS) {
+            Column(verticalArrangement = cards, modifier = page) {
+                LevelCard(current, readNext, onReadNext)
+                GoalCard(current.goal)
+                if (current.anyReading && current.recap.any) RecapCard(current.recap, onShowStatistics)
+                HighlightCard(onOpenPlace)
+                SkillSection(current, onOpenBook)
+                KanjiMapEntry()
+                if (current.reviews.any) ReviewCard(current.reviews)
+                SummaryEntry()
+            }
+        } else {
+            // A window or a tablet on its side: how far the reader is on the left, what the reading brought on the right.
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = page) {
+                Column(verticalArrangement = cards, modifier = Modifier.weight(1f)) {
+                    LevelCard(current, readNext, onReadNext)
+                    GoalCard(current.goal)
+                    if (current.anyReading && current.recap.any) RecapCard(current.recap, onShowStatistics)
+                    if (current.reviews.any) ReviewCard(current.reviews)
+                    SummaryEntry()
+                }
+                Column(verticalArrangement = cards, modifier = Modifier.weight(1f)) {
+                    SkillSection(current, onOpenBook)
+                    KanjiMapEntry()
+                    HighlightCard(onOpenPlace)
+                }
+            }
+        }
     }
 }
 
@@ -757,6 +773,9 @@ object CalendarWindow {
     fun weeks(width: Float, minCell: Float, gap: Float, max: Int): Int =
         ((width + gap) / (minCell + gap)).toInt().coerceIn(4, max)
 }
+
+/** From this width on the overview has two columns. */
+private val TWO_COLUMNS = 760.dp
 
 private const val RECENT_DAYS = 6L
 private const val CALENDAR_WEEKS = 53

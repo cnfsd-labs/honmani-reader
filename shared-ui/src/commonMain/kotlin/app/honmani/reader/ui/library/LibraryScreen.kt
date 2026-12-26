@@ -1271,12 +1271,16 @@ private val SelectionSaver = Saver<Set<Long>, LongArray>(save = { it.toLongArray
 /** At least three covers side by side, even with a large display size; more where they fit. */
 internal object CoverColumns : GridCells {
     override fun Density.calculateCrossAxisCellSizes(availableSize: Int, spacing: Int): List<Int> {
-        val count = maxOf(3, (availableSize + spacing) / (COVER_MIN_WIDTH.roundToPx() + spacing))
+        // A window or tablet has the room for covers whose titles can be read.
+        val least = if (availableSize.toDp() >= WIDE_SHELF) COVER_WIDE_WIDTH else COVER_MIN_WIDTH
+        val count = maxOf(3, (availableSize + spacing) / (least.roundToPx() + spacing))
         return with(GridCells.Fixed(count)) { calculateCrossAxisCellSizes(availableSize, spacing) }
     }
 }
 
 private val COVER_MIN_WIDTH = 96.dp
+private val COVER_WIDE_WIDTH = 128.dp
+private val WIDE_SHELF = 700.dp
 
 /** How long a book that "Show" brought into view stays marked. */
 private const val HIGHLIGHT_MS = 2_500L

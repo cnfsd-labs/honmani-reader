@@ -51,7 +51,7 @@ internal fun HighlightCard(onOpenPlace: (bookId: Long, position: Long) -> Unit) 
         )
         Box(
             Modifier
-                .widthIn(max = 480.dp)
+                .widthIn(max = 640.dp)
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
                 .clickable(role = Role.Button, onClickLabel = stringResource(Res.string.review_open_in_book)) { onOpenPlace(book.id, highlight.start) },

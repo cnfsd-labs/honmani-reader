@@ -71,7 +71,7 @@ import kotlinx.coroutines.withContext
  * comes from this phone's database; nothing goes over the network.
  */
 class HonmaniWidget : GlanceAppWidget() {
-    override val sizeMode = SizeMode.Responsive(setOf(SMALL, LARGE))
+    override val sizeMode = SizeMode.Responsive(setOf(SMALL, TALL, LARGE))
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         // A running session (about 45 s) is only recomposed by later updates, never started
@@ -88,6 +88,10 @@ class HonmaniWidget : GlanceAppWidget() {
 
     companion object {
         val SMALL = DpSize(110.dp, 110.dp)
+
+        /** Two columns wide on a phone, two rows high: no room for the cover, but for the bar and a tile. */
+        val TALL = DpSize(110.dp, 150.dp)
+
         // A 3x2 widget is about 250x180 dp on common launchers (less on some): the large layout
         // fits from 2 rows, the small one stays for 1-row and narrow widgets.
         // Height: padding 16 + book 72 (cover, or three text lines) + 6 + one row of due and goal
@@ -182,7 +186,8 @@ private fun Content(model: WidgetModel, cover: Bitmap?) {
         modifier = GlanceModifier.fillMaxSize().background(GlanceTheme.colors.widgetBackground).cornerRadius(16.dp)
             .padding(horizontal = 12.dp, vertical = 8.dp).clickable(openApp),
     ) {
-        BookPart(model.book, if (large) cover else null, large)
+        val tall = LocalSize.current.height >= HonmaniWidget.TALL.height
+        BookPart(model.book, if (large) cover else null, roomy = tall)
         if (large) {
             Spacer(GlanceModifier.height(6.dp))
             Row(modifier = GlanceModifier.fillMaxWidth()) {
@@ -190,6 +195,10 @@ private fun Content(model: WidgetModel, cover: Bitmap?) {
                 Spacer(GlanceModifier.width(8.dp))
                 GoalPart(model.goal, GlanceModifier.defaultWeight())
             }
+        } else if (tall) {
+            Spacer(GlanceModifier.defaultWeight())
+            DuePart(model.due, GlanceModifier.fillMaxWidth(), maxLines = 2, tile = true)
+            Spacer(GlanceModifier.height(4.dp))
         } else {
             DuePart(model.due, GlanceModifier.fillMaxWidth(), maxLines = 1)
         }
@@ -197,7 +206,7 @@ private fun Content(model: WidgetModel, cover: Bitmap?) {
 }
 
 @Composable
-private fun BookPart(book: WidgetBook?, cover: Bitmap?, large: Boolean) {
+private fun BookPart(book: WidgetBook?, cover: Bitmap?, roomy: Boolean) {
     val context = LocalContext.current
     if (book == null) {
         Text(context.getString(R.string.widget_no_book), style = bodyStyle(), maxLines = 2)
@@ -226,9 +235,9 @@ private fun BookPart(book: WidgetBook?, cover: Bitmap?, large: Boolean) {
             Text(
                 book.title,
                 style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Medium),
-                maxLines = if (large) 2 else 1,
+                maxLines = if (roomy) 2 else 1,
             )
-            if (!large) {
+            if (!roomy) {
                 Text(context.getString(R.string.widget_percent_read, book.percent), style = bodyStyle(), maxLines = 1)
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = GlanceModifier.fillMaxWidth().padding(top = 2.dp)) {

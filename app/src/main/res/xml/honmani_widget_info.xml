@@ -4,6 +4,7 @@
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_description"
     android:initialLayout="@layout/glance_default_loading_layout"
+    android:previewImage="@drawable/widget_preview_reading"
     android:previewLayout="@layout/widget_preview"
     android:configure="app.honmani.reader.widget.WidgetConfigActivity"
     android:minWidth="110dp"
