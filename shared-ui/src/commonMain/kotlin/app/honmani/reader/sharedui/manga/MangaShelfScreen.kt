@@ -95,7 +95,9 @@ import app.honmani.reader.data.manga.MangaShelf
 import app.honmani.reader.data.manga.MangaShelfEntry
 import app.honmani.reader.data.manga.MangaSort
 import app.honmani.reader.platform.HonmaniLog
+import app.honmani.reader.sharedui.platform.LayoutMode
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
+import app.honmani.reader.sharedui.platform.LocalLayoutMode
 import app.honmani.reader.sharedui.platform.LocalPlatformActions
 import app.honmani.reader.sharedui.platform.PickedPlatformFile
 import app.honmani.reader.sharedui.platform.PlatformBackHandler
@@ -151,6 +153,7 @@ import app.honmani.reader.ui.library.rememberCover
 import app.honmani.reader.ui.library.rememberTuckAway
 import app.honmani.reader.ui.library.tucksAway
 import app.honmani.reader.ui.onSecondaryClick
+import app.honmani.reader.ui.shownWhilePointed
 import app.honmani.reader.ui.theme.LocalEInk
 import app.honmani.reader.ui.theme.LocalMotionEnabled
 import app.honmani.reader.ui.theme.MotionLinearProgress
@@ -288,8 +291,55 @@ fun MangaShelfScreen(
     val tuck = rememberTuckAway(with(LocalDensity.current) { 24.dp.toPx() })
     LaunchedEffect(onDevice, next?.first?.series?.seriesId) { tuck.show() }
 
+    // As in the library: on top in a wide window.
+    val onTop = LocalLayoutMode.current == LayoutMode.Expanded
+    val toolbar: @Composable () -> Unit = {
+        if (searching) {
+            ToolbarSearchField(query, stringResource(Res.string.manga_search_hint), onSearch = { query = it }, onEndSearch = ::endSearch)
+        } else if (entries.isNotEmpty()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+            ) {
+                Box(modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
+                    if (gone) {
+                        FilterChip(
+                            selected = true,
+                            onClick = { gone = false },
+                            label = { Text(stringResource(Res.string.manga_not_on_device_title)) },
+                            trailingIcon = { Icon(Icons.Filled.Close, contentDescription = stringResource(Res.string.action_close), modifier = Modifier.size(18.dp)) },
+                        )
+                    } else {
+                        val counts = remember(onDevice) { onDevice.groupingBy { it.status.reading() }.eachCount() }
+                        StatusFilters(filter, counts) { filter = it }
+                    }
+                }
+                SortMenuButton(
+                    entries = MangaSort.entries,
+                    chosen = sort,
+                    changed = sort != MangaSort.RECENT,
+                    label = { sortName(it) },
+                    onSort = settings::setSort,
+                )
+                ActionTooltip(stringResource(Res.string.action_search)) {
+                    FilledTonalIconButton(
+                        onClick = {
+                            searching = true
+                            filter = null
+                        },
+                    ) { Icon(Icons.Filled.Search, contentDescription = stringResource(Res.string.action_search)) }
+                }
+                ActionTooltip(stringResource(Res.string.manga_add)) {
+                    FilledTonalIconButton(onClick = { adding = true }) {
+                        Icon(Icons.Filled.Add, contentDescription = stringResource(Res.string.manga_add))
+                    }
+                }
+            }
+        }
+    }
     Scaffold(
         modifier = modifier.nestedScroll(tuck),
+        topBar = { if (onTop) toolbar() },
         bottomBar = {
             // While searching the tabs are gone, so the field keeps clear of the system's own bar.
             Column(modifier = Modifier.imePadding().then(if (searching) Modifier.navigationBarsPadding() else Modifier)) {
@@ -321,48 +371,7 @@ fun MangaShelfScreen(
                             )
                         }
                     }
-                    if (searching) {
-                        ToolbarSearchField(query, stringResource(Res.string.manga_search_hint), onSearch = { query = it }, onEndSearch = ::endSearch)
-                    } else if (entries.isNotEmpty()) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-                        ) {
-                            Box(modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
-                                if (gone) {
-                                    FilterChip(
-                                        selected = true,
-                                        onClick = { gone = false },
-                                        label = { Text(stringResource(Res.string.manga_not_on_device_title)) },
-                                        trailingIcon = { Icon(Icons.Filled.Close, contentDescription = stringResource(Res.string.action_close), modifier = Modifier.size(18.dp)) },
-                                    )
-                                } else {
-                                    val counts = remember(onDevice) { onDevice.groupingBy { it.status.reading() }.eachCount() }
-                                    StatusFilters(filter, counts) { filter = it }
-                                }
-                            }
-                            SortMenuButton(
-                                entries = MangaSort.entries,
-                                chosen = sort,
-                                changed = sort != MangaSort.RECENT,
-                                label = { sortName(it) },
-                                onSort = settings::setSort,
-                            )
-                            ActionTooltip(stringResource(Res.string.action_search)) {
-                                FilledTonalIconButton(
-                                    onClick = {
-                                        searching = true
-                                        filter = null
-                                    },
-                                ) { Icon(Icons.Filled.Search, contentDescription = stringResource(Res.string.action_search)) }
-                            }
-                            ActionTooltip(stringResource(Res.string.manga_add)) {
-                                FilledTonalIconButton(onClick = { adding = true }) {
-                                    Icon(Icons.Filled.Add, contentDescription = stringResource(Res.string.manga_add))
-                                }
-                            }
-                        }
-                    }
+                    if (!onTop) toolbar()
                 }
             }
         },
@@ -605,8 +614,16 @@ private fun MangaCard(
     ) {
         Box(Modifier.pressScale(interactions)) {
             MangaCover(entry.series, dataDir, shadow = true)
-            if (difficulty != null) DifficultyBadge(difficulty, skill = skill, modifier = Modifier.align(Alignment.TopStart).padding(4.dp))
-            if (entry.read > 0 && entry.read < entry.known) CoverProgress(entry.read.toFloat() / entry.known, Modifier.align(Alignment.BottomCenter))
+            val inProgress = entry.read > 0 && entry.read < entry.known
+            if (difficulty != null) {
+                // In the same corner as on a book, above the progress bar.
+                DifficultyBadge(
+                    difficulty,
+                    skill = skill,
+                    modifier = Modifier.align(Alignment.BottomStart).padding(start = 5.dp, bottom = if (inProgress) 18.dp else 5.dp),
+                )
+            }
+            if (inProgress) CoverProgress(entry.read.toFloat() / entry.known, Modifier.align(Alignment.BottomCenter))
             if (entry.status == MangaSeriesStatus.FINISHED) {
                 Icon(
                     imageVector = Icons.Filled.CheckCircle,
@@ -625,7 +642,7 @@ private fun MangaCard(
             )
             // With a mouse nobody thinks of a long press.
             if (LocalPlatformActions.current.isDesktop) {
-                IconButton(onClick = onDetails, modifier = Modifier.padding(top = 2.dp).size(28.dp)) {
+                IconButton(onClick = onDetails, modifier = Modifier.padding(top = 2.dp).size(28.dp).shownWhilePointed(interactions)) {
                     Icon(Icons.Filled.MoreVert, contentDescription = stringResource(Res.string.library_selection_details))
                 }
             }

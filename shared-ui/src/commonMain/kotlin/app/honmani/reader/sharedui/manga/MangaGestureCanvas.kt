@@ -813,20 +813,22 @@ internal fun MangaGestureCanvas(
                             containerSize = containerSize,
                         )
                         if (vpRect.width <= 1f || vpRect.height <= 1f) continue
+                        // The box ends at the text: the outline of the chosen one keeps clear of the characters.
+                        val outline = if (isSelected) vpRect.inflate(SELECTED_ROOM.toPx()) else vpRect
                         val fill = if (isSelected) selectedFillColor else bubbleFillColor
                         val stroke = if (isSelected) selectedStrokeColor else bubbleStrokeColor
                         if (fill != Color.Transparent) {
                             drawRoundRect(
                                 color = fill,
-                                topLeft = vpRect.topLeft,
-                                size = vpRect.size,
+                                topLeft = outline.topLeft,
+                                size = outline.size,
                                 cornerRadius = corner,
                             )
                         }
                         drawRoundRect(
                             color = stroke,
-                            topLeft = vpRect.topLeft,
-                            size = vpRect.size,
+                            topLeft = outline.topLeft,
+                            size = outline.size,
                             cornerRadius = corner,
                             style = Stroke(width = if (isSelected) selectedStrokePx else strokePx),
                         )
@@ -872,6 +874,9 @@ internal fun MangaGestureCanvas(
         }
     }
 }
+
+/** How far the outline of the chosen bubble stands off its text. */
+internal val SELECTED_ROOM = 5.dp
 
 private data class BubbleHit(val layout: PageLayoutRect, val bubble: MangaBubble, val character: Int?)
 

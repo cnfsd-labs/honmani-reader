@@ -107,7 +107,8 @@ internal fun KanjiCard(kanji: KanjiInfo, modifier: Modifier = Modifier) {
                         null -> null
                     },
                     kanji.frequency?.let { stringResource(Res.string.kanji_frequency, it) },
-                    LookupGroups.shortTitle(kanji.dictionaryTitle),
+                    // The usual one (credited in About) needs no naming.
+                    LookupGroups.shortTitle(kanji.dictionaryTitle).takeUnless { it.startsWith("KANJIDIC", ignoreCase = true) },
                 )
                 Text(
                     text = facts.joinToString(" · "),

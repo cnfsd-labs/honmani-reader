@@ -42,6 +42,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -116,6 +117,7 @@ import app.honmani.reader.ui.reader.Detail
 import app.honmani.reader.ui.reader.HighlightBar
 import app.honmani.reader.ui.reader.LookupGroupItem
 import app.honmani.reader.ui.reader.TapLookup
+import app.honmani.reader.ui.reader.underWord
 import app.honmani.reader.ui.theme.LocalEInk
 import app.honmani.reader.ui.theme.MotionSpinner
 import app.honmani.reader.ui.theme.ja
@@ -177,6 +179,9 @@ private data class LookupStackEntry(
     /** Where [text] starts in the request's sentence; only the first entry comes from there. */
     val sentenceOffset: Int = 0,
 )
+
+/** Buttons of what holds the panel, drawn in its first row (the manga viewer's "read again" and Close). */
+internal val LocalPanelActions = compositionLocalOf<(@Composable () -> Unit)?> { null }
 
 /** Whether the looked-up text is worth a title: not while it is only the end (or all) of the sentence shown below it. */
 internal fun titleAddsToSentence(query: String, sentence: String, nested: Boolean): Boolean =
@@ -355,7 +360,37 @@ fun SharedLookupPanel(
             // Top bar: Back (nested), query title, optional reread, Close. The title is left out while it would only
             // repeat the sentence below it, and the whole bar where nothing else is in it.
             val titleShown = titleAddsToSentence(currentQuery.text, request.sentence, nested = stack.size > 1)
-            if (!embedded || titleShown) Row(
+            val actions = LocalPanelActions.current
+            // With the host's buttons in the first row, the sentence stands beside them and stays there.
+            val sentenceOnTop = actions != null && stack.size == 1 && request.sentence.isNotBlank()
+            val sentenceCard: @Composable () -> Unit = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (showPrevSentence && request.previousSentence.isNotBlank()) {
+                        Text(
+                            text = request.previousSentence,
+                            style = MaterialTheme.typography.bodySmall.ja(),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    SentenceContextCard(
+                        sentence = request.sentence,
+                        highlightStart = sentenceOffset,
+                        highlightLength = if (loading) 0 else groups.firstOrNull()?.source?.length ?: 0,
+                        // Not ::lookUpInSentence: the one of a newer request counts as equal, and the old one would stay.
+                        onTapSentence = { offset -> lookUpInSentence(offset) },
+                        onSpeakSentence = { container.speakSentence(request.sentence) },
+                    )
+                }
+            }
+            if (sentenceOnTop) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 12.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.weight(1f)) { sentenceCard() }
+                    actions()
+                }
+            } else if (!embedded || titleShown || actions != null) Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 8.dp, vertical = 4.dp),
@@ -394,6 +429,7 @@ fun SharedLookupPanel(
                         Text(stringResource(if (rereading) Res.string.manga_reread_running else Res.string.manga_reread))
                     }
                 }
+                actions?.invoke()
                 if (!embedded) {
                     IconButton(onClick = onClose) {
                         Icon(Icons.Default.Close, contentDescription = stringResource(Res.string.action_close))
@@ -401,10 +437,10 @@ fun SharedLookupPanel(
                 }
             }
 
-            if (!embedded || titleShown) HorizontalDivider()
+            if (!sentenceOnTop && (!embedded || titleShown)) HorizontalDivider()
 
             if (stack.size == 1) highlights?.let { editor ->
-                editor.controls(highlightTap)?.let {
+                editor.controls(highlightTap)?.takeUnless { it.underWord && !loading && groups.isNotEmpty() }?.let {
                     Spacer(Modifier.height(8.dp))
                     HighlightBar(it)
                 }
@@ -430,26 +466,8 @@ fun SharedLookupPanel(
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                if (stack.size == 1 && request.sentence.isNotBlank()) {
-                    item(key = "sentence_context") {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            if (showPrevSentence && request.previousSentence.isNotBlank()) {
-                                Text(
-                                    text = request.previousSentence,
-                                    style = MaterialTheme.typography.bodySmall.ja(),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            SentenceContextCard(
-                                sentence = request.sentence,
-                                highlightStart = sentenceOffset,
-                                highlightLength = if (loading) 0 else groups.firstOrNull()?.source?.length ?: 0,
-                                // Not ::lookUpInSentence: the one of a newer request counts as equal, and the old one would stay.
-                                onTapSentence = { offset -> lookUpInSentence(offset) },
-                                onSpeakSentence = { container.speakSentence(request.sentence) },
-                            )
-                        }
-                    }
+                if (!sentenceOnTop && stack.size == 1 && request.sentence.isNotBlank()) {
+                    item(key = "sentence_context") { sentenceCard() }
                 }
 
                 val res = result
@@ -614,6 +632,9 @@ fun SharedLookupPanel(
                             },
                             onLookupJapanese = { query -> pushNested(query) },
                         )
+                        if (index == 0 && stack.size == 1) {
+                            highlights?.controls(highlightTap)?.takeIf { it.underWord }?.let { HighlightBar(it, inset = 0.dp) }
+                        }
                     }
                 }
 

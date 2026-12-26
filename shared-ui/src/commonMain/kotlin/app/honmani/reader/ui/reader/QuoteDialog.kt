@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -177,9 +178,12 @@ private fun Swatch(look: QuoteLook, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** The passage as a page. [ratio]: its width by its height; [signed]: with the app's seal, for a picture that leaves the app. */
+/**
+ * The passage as a page. [ratio]: its width by its height; [signed]: with the app's seal, for a picture that leaves
+ * the app; [small]: one of several beside each other.
+ */
 @Composable
-internal fun QuoteCard(text: String, title: String?, look: QuoteLook, ratio: Float = CARD_RATIO, signed: Boolean = true) {
+internal fun QuoteCard(text: String, title: String?, look: QuoteLook, ratio: Float = CARD_RATIO, signed: Boolean = true, small: Boolean = false) {
     val measurer = rememberTextMeasurer(cacheSize = 256)
     val soft = look.ink.copy(alpha = 0.72f)
     Column(
@@ -191,12 +195,12 @@ internal fun QuoteCard(text: String, title: String?, look: QuoteLook, ratio: Flo
                 drawFibres(look.ink)
                 drawContent()
             }
-            .padding(start = 28.dp, end = 28.dp, top = 32.dp, bottom = 22.dp),
+            .padding(if (small) PaddingValues(start = 18.dp, end = 18.dp, top = 20.dp, bottom = 16.dp) else PaddingValues(start = 28.dp, end = 28.dp, top = 32.dp, bottom = 22.dp)),
     ) {
         BoxWithConstraints(contentAlignment = Alignment.Center, modifier = Modifier.weight(1f).fillMaxWidth()) {
             if (CoverTitle.isVertical(text)) {
-                val page = remember(text, maxWidth, maxHeight) {
-                    VerticalText.fit(text, maxWidth.value, maxHeight.value, SIZES)
+                val page = remember(text, maxWidth, maxHeight, small) {
+                    VerticalText.fit(text, maxWidth.value, maxHeight.value, if (small) SMALL_SIZES else SIZES)
                 }
                 val style = TextStyle(
                     color = look.ink,
@@ -207,7 +211,7 @@ internal fun QuoteCard(text: String, title: String?, look: QuoteLook, ratio: Flo
             } else {
                 Text(
                     text,
-                    style = MaterialTheme.typography.headlineSmall.copy(fontFamily = FontFamily.Serif, color = look.ink),
+                    style = (if (small) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.headlineSmall).copy(fontFamily = FontFamily.Serif, color = look.ink),
                     maxLines = 12,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -216,12 +220,12 @@ internal fun QuoteCard(text: String, title: String?, look: QuoteLook, ratio: Flo
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.padding(top = 20.dp).fillMaxWidth(),
+            modifier = Modifier.padding(top = if (small) 8.dp else 20.dp).fillMaxWidth(),
         ) {
             Text(
                 title?.trim()?.takeIf { it.isNotEmpty() }?.let { if (CoverTitle.isVertical(it)) "『$it』" else it }.orEmpty(),
-                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Serif, color = soft).ja(),
-                maxLines = 2,
+                style = (if (small) MaterialTheme.typography.labelSmall else MaterialTheme.typography.bodyMedium).copy(fontFamily = FontFamily.Serif, color = soft).ja(),
+                maxLines = if (small) 1 else 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
@@ -293,4 +297,5 @@ private const val CARD_RATIO = 4f / 5f
 private val SEAL = Color(0xFFB83A2E)
 
 /** Character sizes of the passage, in dp: as large as it fits. */
+private val SMALL_SIZES = listOf(20f, 18f, 16f, 14.5f, 13f, 12f, 11f)
 private val SIZES = listOf(34f, 30f, 27f, 24f, 22f, 20f, 18f, 16f, 14.5f, 13f, 12f, 11f, 10f)

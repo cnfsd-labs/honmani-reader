@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -35,6 +34,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -58,10 +58,12 @@ import app.honmani.reader.sharedui.platform.LayoutMode
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.platform.LocalLayoutMode
 import app.honmani.reader.sharedui.platform.MangaLookupRequest
+import app.honmani.reader.sharedui.reader.LocalPanelActions
 import app.honmani.reader.sharedui.reader.LookupPaneSizing
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_close
 import app.honmani.reader.sharedui.resources.action_more_options
+import app.honmani.reader.sharedui.resources.manga_read_by
 import app.honmani.reader.sharedui.resources.manga_reread
 import app.honmani.reader.sharedui.resources.manga_reread_empty
 import app.honmani.reader.sharedui.resources.manga_reread_failed
@@ -145,24 +147,65 @@ internal fun MangaBubbleSheet(
         }
     }
 
-    val sheetContent: @Composable () -> Unit = {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            // Compact header bar with engine badge, "Re-read bubble" menu, and close button.
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
+    // "Read again" and Close, in the panel's own first row beside the bubble's sentence.
+    val actions: @Composable () -> Unit = {
+        Box {
+            IconButton(onClick = { menuExpanded = true }, enabled = !rereading) {
+                Icon(Icons.Filled.MoreVert, contentDescription = stringResource(Res.string.action_more_options))
+            }
+            DropdownMenu(
+                expanded = menuExpanded,
+                onDismissRequest = { menuExpanded = false },
+                shape = RoundedCornerShape(24.dp),
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             ) {
                 Text(
-                    text = stringResource(MangaViewerState.ocrSourceLabel(engine)),
-                    style = MaterialTheme.typography.labelMedium,
+                    stringResource(Res.string.manga_read_by, stringResource(MangaViewerState.ocrSourceLabel(engine))),
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 8.dp),
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
                 )
+                Text(
+                    stringResource(Res.string.manga_reread),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(Res.string.manga_reread_wider)) },
+                    onClick = { triggerReread(MangaOcrSource.LOCAL_MANGA_OCR) },
+                )
+                if (ndlInstalled) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(Res.string.manga_reread_with, stringResource(Res.string.manga_source_ndlocr))) },
+                        onClick = { triggerReread(MangaOcrSource.LOCAL_NDL_OCR) },
+                    )
+                }
+                if (aiConfigured) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(Res.string.manga_reread_with, stringResource(Res.string.manga_source_ai))) },
+                        onClick = { triggerReread(MangaOcrSource.AI_VISION) },
+                    )
+                }
+            }
+        }
 
-                if (rereading) {
+        IconButton(onClick = onClose) {
+            Icon(
+                imageVector = Icons.Filled.Close,
+                contentDescription = stringResource(Res.string.action_close),
+            )
+        }
+    }
+
+    val sheetContent: @Composable () -> Unit = {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            if (rereading) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp),
+                ) {
                     if (motionEnabled) {
                         MotionSpinner(
                             modifier = Modifier.size(16.dp),
@@ -175,50 +218,6 @@ internal fun MangaBubbleSheet(
                         color = MaterialTheme.colorScheme.primary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                    )
-                }
-
-                Spacer(Modifier.weight(1f))
-
-                Box {
-                    IconButton(onClick = { menuExpanded = true }, enabled = !rereading) {
-                        Icon(Icons.Filled.MoreVert, contentDescription = stringResource(Res.string.action_more_options))
-                    }
-                    DropdownMenu(
-                        expanded = menuExpanded,
-                        onDismissRequest = { menuExpanded = false },
-                        shape = RoundedCornerShape(24.dp),
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    ) {
-                        Text(
-                            stringResource(Res.string.manga_reread),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(Res.string.manga_reread_wider)) },
-                            onClick = { triggerReread(MangaOcrSource.LOCAL_MANGA_OCR) },
-                        )
-                        if (ndlInstalled) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(Res.string.manga_reread_with, stringResource(Res.string.manga_source_ndlocr))) },
-                                onClick = { triggerReread(MangaOcrSource.LOCAL_NDL_OCR) },
-                            )
-                        }
-                        if (aiConfigured) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(Res.string.manga_reread_with, stringResource(Res.string.manga_source_ai))) },
-                                onClick = { triggerReread(MangaOcrSource.AI_VISION) },
-                            )
-                        }
-                    }
-                }
-
-                IconButton(onClick = onClose) {
-                    Icon(
-                        imageVector = Icons.Filled.Close,
-                        contentDescription = stringResource(Res.string.action_close),
                     )
                 }
             }
@@ -242,7 +241,7 @@ internal fun MangaBubbleSheet(
                     .fillMaxWidth()
                     .weight(1f, fill = layoutMode == LayoutMode.Expanded),
             ) {
-                lookupSlot(request, onClose)
+                CompositionLocalProvider(LocalPanelActions provides actions) { lookupSlot(request, onClose) }
             }
         }
     }

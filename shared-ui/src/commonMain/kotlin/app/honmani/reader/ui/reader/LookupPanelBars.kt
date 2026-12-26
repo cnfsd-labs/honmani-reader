@@ -16,6 +16,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -43,6 +44,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.sharedui.platform.LocalPlatformActions
 import app.honmani.reader.sharedui.platform.rememberMessages
@@ -56,7 +58,6 @@ import app.honmani.reader.sharedui.resources.action_unignore_word
 import app.honmani.reader.sharedui.resources.action_unstar_word
 import app.honmani.reader.sharedui.resources.furigana_correct
 import app.honmani.reader.sharedui.resources.highlight_add
-import app.honmani.reader.sharedui.resources.highlight_change
 import app.honmani.reader.sharedui.resources.highlight_extent_paragraph
 import app.honmani.reader.sharedui.resources.highlight_extent_selection
 import app.honmani.reader.sharedui.resources.highlight_extent_sentence
@@ -91,10 +92,13 @@ data class HighlightControls(
     val onExtentChosen: (HighlightExtent) -> Unit = {},
 )
 
-/** A label, the four colours and (for a highlight that exists) "Remove highlight". */
+/** Whether the colours stand under the first word: who taps a word inside a highlight mostly wants its meaning. */
+internal val HighlightControls.underWord: Boolean get() = current != null
+
+/** The four colours in one row, with a label for a new highlight and a bin for one that exists. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun HighlightBar(controls: HighlightControls) {
+internal fun HighlightBar(controls: HighlightControls, inset: Dp = 20.dp) {
     val names = HIGHLIGHT_NAMES.map { stringResource(it) }
     // What a new highlight covers: the reader's last choice if offered, else a sentence unless the page found none.
     var extent by remember(controls.extents.keys) {
@@ -102,7 +106,7 @@ internal fun HighlightBar(controls: HighlightControls) {
     }
     if (controls.extents.size > 1) {
         FlowRow(
-            modifier = Modifier.padding(start = 20.dp, end = 12.dp),
+            modifier = Modifier.padding(start = inset, end = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             for (option in controls.extents.keys) {
@@ -132,19 +136,22 @@ internal fun HighlightBar(controls: HighlightControls) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = 20.dp, end = 20.dp),
+            modifier = Modifier.padding(horizontal = inset),
         )
     }
     FlowRow(
-        modifier = Modifier.padding(start = 20.dp, end = 12.dp),
+        modifier = Modifier.padding(start = inset, end = 12.dp),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = stringResource(if (controls.current == null) Res.string.highlight_add else Res.string.highlight_change),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(end = 4.dp),
-        )
+        // A highlight that exists speaks for itself: its colour is ticked.
+        if (controls.current == null) {
+            Text(
+                text = stringResource(Res.string.highlight_add),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(end = 4.dp),
+            )
+        }
         HIGHLIGHT_SWATCHES.forEachIndexed { index, color ->
             // 48 dp to touch, a smaller dot to look at.
             Box(
@@ -180,7 +187,13 @@ internal fun HighlightBar(controls: HighlightControls) {
             }
         }
         if (controls.onRemove != null) {
-            TextButton(onClick = controls.onRemove) { Text(stringResource(Res.string.highlight_remove)) }
+            IconButton(onClick = controls.onRemove) {
+                Icon(
+                    Icons.Filled.Delete,
+                    contentDescription = stringResource(Res.string.highlight_remove),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }

@@ -17,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -40,13 +41,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_close
-import app.honmani.reader.sharedui.resources.summary_share
 import app.honmani.reader.sharedui.resources.finish_card_lookups
 import app.honmani.reader.sharedui.resources.finish_card_next
 import app.honmani.reader.sharedui.resources.finish_card_open
+import app.honmani.reader.sharedui.resources.finish_card_stuck
 import app.honmani.reader.sharedui.resources.finish_card_time
 import app.honmani.reader.sharedui.resources.finish_card_title
 import app.honmani.reader.sharedui.resources.finish_card_words
+import app.honmani.reader.sharedui.resources.summary_share
 import app.honmani.reader.ui.progress.SEAL_PAPER
 import app.honmani.reader.ui.progress.SealStamp
 import app.honmani.reader.ui.rememberSharePicture
@@ -74,7 +76,7 @@ data class FinishCard(
 )
 
 /** What the end card tells about the book: time read, lookups made and words saved in it. */
-data class FinishFacts(val seconds: Long = 0, val lookups: Int = 0, val words: Int = 0)
+data class FinishFacts(val seconds: Long = 0, val lookups: Int = 0, val words: Int = 0, val stuck: List<String> = emptyList())
 
 object NextBook {
     /**
@@ -158,11 +160,27 @@ fun FinishCardDialog(card: FinishCard, facts: FinishFacts, onOpenNext: () -> Uni
                     Fact(number(facts.lookups.toLong()), pluralStringResource(Res.plurals.finish_card_lookups, facts.lookups), fact)
                     Fact(number(facts.words.toLong()), pluralStringResource(Res.plurals.finish_card_words, facts.words), fact)
                 }
+                if (facts.stuck.isNotEmpty()) {
+                    Text(
+                        stringResource(Res.string.finish_card_stuck),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(top = 16.dp),
+                    )
+                    Text(
+                        facts.stuck.joinToString("　"),
+                        style = MaterialTheme.typography.titleMedium.ja(),
+                        color = MaterialTheme.colorScheme.primary,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
             }
             card.next?.let { NextBookRow(it, onOpenNext) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
                 TextButton(onClick = { picture.share("book") }) { Text(stringResource(Res.string.summary_share)) }
-                TextButton(onClick = onClose) { Text(stringResource(Res.string.action_close)) }
+                Button(onClick = onClose) { Text(stringResource(Res.string.action_close)) }
             }
         }
     }

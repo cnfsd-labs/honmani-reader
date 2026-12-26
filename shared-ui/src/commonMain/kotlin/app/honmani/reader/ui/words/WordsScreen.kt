@@ -28,7 +28,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
@@ -135,6 +134,7 @@ import app.honmani.reader.sharedui.resources.words_tab_dictionary
 import app.honmani.reader.sharedui.resources.words_tab_review_due
 import app.honmani.reader.ui.PageTabRow
 import app.honmani.reader.ui.ProgressBar
+import app.honmani.reader.ui.ShowOpened
 import app.honmani.reader.ui.anki.KnownFromAnkiDialogs
 import app.honmani.reader.ui.anki.label
 import app.honmani.reader.ui.anki.rememberAnkiAccess
@@ -165,6 +165,7 @@ import app.honmani.reader.ui.theme.motionScrollToPage
 import app.honmani.reader.ui.theme.motionSpatial
 import app.honmani.reader.ui.theme.motionSpring
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
@@ -206,6 +207,8 @@ fun WordsScreen(
     searchPanel: ReaderViewModel = viewModel(key = "search", factory = ReaderViewModel.searchFactory(LocalHonmaniContainer.current)),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val reviewRepository = LocalHonmaniContainer.current.reviewRepository
+    val reviewPace by remember(reviewRepository) { reviewRepository.observeSummary().map { it.millisPerCard } }.collectAsStateWithLifecycle(null)
     val snackbarHostState = remember { SnackbarHostState() }
 
     // Each change gets a snackbar with an undo; the next waits until it is gone. One still showing when
@@ -440,6 +443,7 @@ fun WordsScreen(
                     starredLearning = uiState.learning.orEmpty().count { it.starred },
                     onStart = onStartReview,
                     choice = reviewChoice,
+                    millisPerCard = reviewPace,
                     // Unknown until both lists are loaded: no flash of the empty page.
                     hasWords = uiState.learning?.isEmpty() != true || uiState.known?.isEmpty() != true,
                     readNext = readNext,
@@ -452,10 +456,7 @@ fun WordsScreen(
                     words = searchWords,
                     history = history,
                     recentWords = remember(uiState.learning, uiState.known) {
-                        (uiState.learning.orEmpty() + uiState.known.orEmpty())
-                            .filter { it.lookupCount > 0 }
-                            .sortedByDescending { it.lastLookedUpAt }
-                            .take(RECENT_WORDS)
+                        recentlyLookedUp(uiState.learning.orEmpty() + uiState.known.orEmpty())
                     },
                     focusRequester = focus,
                     onQuery = search::setQuery,
@@ -693,11 +694,6 @@ private fun WordsContent(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             },
-                            leadingIcon = if (selected) {
-                                { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
-                            } else {
-                                null
-                            },
                             colors = selectedChipColors(),
                         )
                     }
@@ -864,6 +860,7 @@ private fun WordList(
     // The empty Known list offers the way to fill it without reading: tell Honmani what is known already.
     var showKnown by rememberSaveable { mutableStateOf(false) }
     if (showKnown) KnownWordsSheet(onDismiss = { showKnown = false }, onOpenDictionaries = onOpenDictionaries)
+    ShowOpened(listState, uiState.expanded)
     when {
         words == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             MotionSpinner()
@@ -1037,5 +1034,3 @@ internal fun showAwayOutcome(messages: Messages, outcome: AnkiOutcome) {
     }
 }
 
-/** Words looked up last, on the empty Dictionary page. */
-private const val RECENT_WORDS = 12

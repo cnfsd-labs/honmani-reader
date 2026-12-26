@@ -455,7 +455,7 @@ private fun headingOver(row: SettingsRow): StringResource? = when (row) {
 }
 
 @Composable
-private fun RowsHeading(title: StringResource) {
+internal fun RowsHeading(title: StringResource) {
     Text(
         stringResource(title),
         style = MaterialTheme.typography.titleSmall,
@@ -478,7 +478,7 @@ private fun SettingsRowContent(
     onShowSamples: () -> Unit,
 ) {
     when (row) {
-        SettingsRow.READER -> SettingsActionRow(SettingsEntry.READER, onClick = onOpenReaderSettings)
+        SettingsRow.READER -> SettingsActionRow(SettingsEntry.READER, onClick = onOpenReaderSettings, opensPage = true)
         SettingsRow.KEEP_PLAYING -> KeepPlayingSection()
         SettingsRow.AMBIENCE -> AmbienceSection()
         SettingsRow.PREVIOUS_SENTENCE -> PreviousSentenceSection()

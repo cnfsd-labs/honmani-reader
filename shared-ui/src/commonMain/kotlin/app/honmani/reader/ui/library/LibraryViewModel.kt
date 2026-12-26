@@ -1466,7 +1466,10 @@ class LibraryViewModel(
                             container.readingDao.observeBook(id),
                             container.wordRepository.bookLookupCount(id),
                             container.wordRepository.bookWordCount(id),
-                        ) { days, lookups, words -> FinishFacts(ReadingStats.book(days).seconds, lookups, words) }
+                            combine(container.wordRepository.bookWordIds(id), container.wordKnowledge) { ids, knowledge ->
+                                WordsThatStuck.of(ids.mapNotNull { container.wordRepository.find(it) }, knowledge.progress)
+                            }.onStart { emit(emptyList()) },
+                        ) { days, lookups, words, stuck -> FinishFacts(ReadingStats.book(days).seconds, lookups, words, stuck) }
                     },
                     forgetStatistics = { bookId, hash ->
                         container.readingDao.deleteBook(bookId)

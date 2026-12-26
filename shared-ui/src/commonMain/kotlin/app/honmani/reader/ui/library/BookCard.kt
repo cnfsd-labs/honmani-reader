@@ -58,6 +58,7 @@ import app.honmani.reader.ui.onSecondaryClick
 import app.honmani.reader.ui.progress.SEAL_PAPER
 import app.honmani.reader.ui.progress.SealStamp
 import app.honmani.reader.ui.reader.BookPlace
+import app.honmani.reader.ui.shownWhilePointed
 import app.honmani.reader.ui.theme.LocalEInk
 import app.honmani.reader.ui.theme.MotionSpinner
 import app.honmani.reader.ui.theme.ja
@@ -205,7 +206,7 @@ internal fun BookCard(
             )
             // With a mouse nobody thinks of a long press.
             if (LocalPlatformActions.current.isDesktop && !selecting) {
-                IconButton(onClick = onLongPress, modifier = Modifier.padding(top = 2.dp).size(28.dp)) {
+                IconButton(onClick = onLongPress, modifier = Modifier.padding(top = 2.dp).size(28.dp).shownWhilePointed(interactions)) {
                     Icon(Icons.Filled.MoreVert, contentDescription = stringResource(Res.string.library_selection_details))
                 }
             }

@@ -252,7 +252,8 @@ private fun GroupChips(groups: List<KanjiGroup>, current: Int, onGroup: (Int) ->
 private fun Legend(state: KanjiState) {
     val look = lookOf(state)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Surface(color = look.fill, border = look.border, shape = RoundedCornerShape(4.dp), modifier = Modifier.size(14.dp)) {}
+        // Beside a word the faintest one needs an edge to be seen; in the map the neighbours give it one.
+        Surface(color = look.fill, border = look.border ?: BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), shape = RoundedCornerShape(4.dp), modifier = Modifier.size(14.dp)) {}
         Text(stringResource(nameOf(state)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

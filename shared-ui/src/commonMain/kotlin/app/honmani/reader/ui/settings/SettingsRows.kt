@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
@@ -105,8 +106,13 @@ fun SettingsSwitchRow(
 
 /** A row that opens something: [entry]'s title and details, the whole row a button. */
 @Composable
-fun SettingsActionRow(entry: SettingsEntry, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun SettingsActionRow(entry: SettingsEntry, onClick: () -> Unit, modifier: Modifier = Modifier, opensPage: Boolean = false) {
     ListItem(
+        trailingContent = if (opensPage) {
+            { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) }
+        } else {
+            null
+        },
         headlineContent = { Text(stringResource(entry.title)) },
         supportingContent = if (entry.summary != null) {
             { Text(stringResource(entry.summary)) }

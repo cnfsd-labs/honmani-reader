@@ -76,6 +76,7 @@ import app.honmani.reader.sharedui.resources.review_go_to_library
 import app.honmani.reader.sharedui.resources.review_page_ahead_body
 import app.honmani.reader.sharedui.resources.review_page_ahead_title
 import app.honmani.reader.sharedui.resources.review_page_cards
+import app.honmani.reader.sharedui.resources.review_page_minutes
 import app.honmani.reader.sharedui.resources.review_page_new
 import app.honmani.reader.sharedui.resources.review_page_no_starred_body
 import app.honmani.reader.sharedui.resources.review_page_no_starred_title
@@ -120,6 +121,10 @@ enum class ReviewPageMode {
     NoWords,
 }
 
+/** The minutes [cards] take at [millisPerCard], at least one; null without a pace. */
+fun reviewMinutes(cards: Int, millisPerCard: Long?): Int? =
+    millisPerCard?.let { ((cards * it + 30_000) / 60_000).toInt().coerceAtLeast(1) }
+
 class ReviewPageState(val mode: ReviewPageMode, val canStart: Boolean)
 
 /**
@@ -153,6 +158,8 @@ fun ReviewPage(
     onStart: () -> Unit,
     choice: ReviewScopeChoice,
     modifier: Modifier = Modifier,
+    /** What one card takes this reader; null while too little was reviewed to say. */
+    millisPerCard: Long? = null,
     /** False while no word is saved: the page then explains where words come from. */
     hasWords: Boolean = true,
     /** Offered under the message when there is nothing to review: back to reading. */
@@ -208,6 +215,7 @@ fun ReviewPage(
                         listOfNotNull(
                             pluralStringResource(Res.plurals.review_page_reviews, due, due).takeIf { due > 0 },
                             pluralStringResource(Res.plurals.review_page_new, newShown, newShown).takeIf { newShown > 0 },
+                            reviewMinutes(due + newShown, millisPerCard)?.let { stringResource(Res.string.review_page_minutes, it) },
                         ).joinToString(" · "),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

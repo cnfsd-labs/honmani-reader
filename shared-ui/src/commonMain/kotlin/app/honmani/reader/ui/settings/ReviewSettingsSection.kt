@@ -31,6 +31,10 @@ import app.honmani.reader.sharedui.resources.review_settings_auto_play_word
 import app.honmani.reader.sharedui.resources.review_settings_days
 import app.honmani.reader.sharedui.resources.review_settings_front_sentence
 import app.honmani.reader.sharedui.resources.review_settings_front_word
+import app.honmani.reader.sharedui.resources.review_settings_heading_answers
+import app.honmani.reader.sharedui.resources.review_settings_heading_card
+import app.honmani.reader.sharedui.resources.review_settings_heading_day
+import app.honmani.reader.sharedui.resources.review_settings_heading_sound
 import app.honmani.reader.sharedui.resources.review_settings_no_limit
 import org.jetbrains.compose.resources.stringResource
 
@@ -50,6 +54,7 @@ fun ReviewSettingsSection(inSheet: Boolean = false) {
     val reviewInPanel by settings.reviewInPanel.collectAsStateWithLifecycle()
     val mangaPicture by settings.mangaPicture.collectAsStateWithLifecycle()
     val swipeBeforeReveal by settings.swipeBeforeReveal.collectAsStateWithLifecycle()
+    RowsHeading(Res.string.review_settings_heading_day)
     SettingsTextRow(SettingsEntry.NEW_PER_DAY, colors = itemColors)
     Chips {
         // A value restored from a backup that isn't a preset is shown as one more chip.
@@ -77,6 +82,7 @@ fun ReviewSettingsSection(inSheet: Boolean = false) {
             )
         }
     }
+    RowsHeading(Res.string.review_settings_heading_card)
     SettingsTextRow(SettingsEntry.CARD_FRONT, colors = itemColors)
     Chips {
         FilterChip(
@@ -91,6 +97,7 @@ fun ReviewSettingsSection(inSheet: Boolean = false) {
         )
     }
     SettingsSwitchRow(SettingsEntry.MANGA_PICTURE, checked = mangaPicture, onCheckedChange = settings::setMangaPicture, colors = itemColors)
+    RowsHeading(Res.string.review_settings_heading_sound)
     SettingsSwitchRow(SettingsEntry.SPEAKERS, checked = speakers, onCheckedChange = settings::setSpeakers, colors = itemColors)
     SettingsTextRow(SettingsEntry.AUTO_PLAY, colors = itemColors, info = Res.string.review_settings_auto_play_details)
     Chips {
@@ -125,6 +132,7 @@ fun ReviewSettingsSection(inSheet: Boolean = false) {
             )
         }
     }
+    RowsHeading(Res.string.review_settings_heading_answers)
     SettingsTextRow(SettingsEntry.KNOWN_AFTER, colors = itemColors)
     Chips {
         for (choice in ReviewSettings.KNOWN_AFTER_CHOICES) {

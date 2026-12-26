@@ -21,6 +21,7 @@
     <string name="widget_no_book">Open a book in Honmani to continue it from here.</string>
     <string name="widget_percent">%1$d%%</string>
     <string name="widget_percent_read">%1$d%% read</string>
+    <string name="widget_to_review">to review</string>
     <string name="widget_no_cards_due">Nothing to review</string>
     <plurals name="widget_cards_due">
         <item quantity="one">%1$d card to review</item>

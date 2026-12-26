@@ -3,6 +3,7 @@ package app.honmani.reader.ui.words
 import app.honmani.reader.data.review.ReviewScope
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -54,5 +55,12 @@ class ReviewPageStateTest {
             assertEquals(ReviewPageMode.NoWords, state.mode)
             assertFalse(state.canStart)
         }
+    }
+
+    @Test
+    fun theTimeIsRoundedAndNeverNothing() {
+        assertNull(reviewMinutes(68, null))
+        assertEquals(1, reviewMinutes(2, 5_000))
+        assertEquals(9, reviewMinutes(68, 8_000))
     }
 }

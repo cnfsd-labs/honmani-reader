@@ -103,4 +103,13 @@ class ReviewStatsTest {
         // An answer before the start (a clock change) counts the fixed share, never a negative time.
         assertEquals(ReviewStats.FIRST_MS, ReviewStats.sessionTime(start, listOf(start - 5_000)))
     }
+
+    @Test
+    fun aPaceNeedsSomeReviews() {
+        val few = (0 until ReviewStats.PACE_MIN_REVIEWS - 1).map { log(dayStart + it * 6_000L) }
+        assertNull(ReviewStats.summary(few, 1, true, 0, now, zone).millisPerCard)
+        // Ten seconds for the first, six for each of the nineteen after it.
+        val enough = few + log(dayStart + few.size * 6_000L)
+        assertEquals((10_000L + 19 * 6_000L) / 20, ReviewStats.summary(enough, 1, true, 0, now, zone).millisPerCard)
+    }
 }

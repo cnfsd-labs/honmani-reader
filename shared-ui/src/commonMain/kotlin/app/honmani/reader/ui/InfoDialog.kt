@@ -4,10 +4,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -19,6 +20,7 @@ import androidx.compose.ui.Modifier
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_ok
 import app.honmani.reader.sharedui.resources.info_description
+import app.honmani.reader.ui.theme.LocalEInk
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -28,7 +30,11 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun InfoButton(topic: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     IconButton(onClick = onClick, modifier = modifier) {
-        Icon(Icons.Filled.Info, contentDescription = stringResource(Res.string.info_description, topic))
+        Icon(
+            Icons.Outlined.Info,
+            contentDescription = stringResource(Res.string.info_description, topic),
+            tint = LocalContentColor.current.copy(alpha = if (LocalEInk.current) 1f else 0.7f),
+        )
     }
 }
 

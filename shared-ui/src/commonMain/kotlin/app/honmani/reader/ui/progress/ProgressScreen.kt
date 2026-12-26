@@ -149,6 +149,7 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
+import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
@@ -172,6 +173,8 @@ fun ProgressTab(
     onReadNext: (ReadNext) -> Unit = {},
     /** Opens a book at a place in it. */
     onOpenPlace: (bookId: Long, position: Long) -> Unit = { id, _ -> onOpenBook(id) },
+    /** Starts the review. */
+    onReview: () -> Unit = {},
 ) {
     val pager = rememberPagerState { ProgressSection.entries.size }
     val scope = rememberCoroutineScope()
@@ -201,7 +204,7 @@ fun ProgressTab(
                 .fillMaxSize(),
         ) { page ->
             when (ProgressSection.entries[page]) {
-                ProgressSection.OVERVIEW -> ProgressContent(onOpenBook = onOpenBook, readNext = readNext, onReadNext = onReadNext, onOpenPlace = onOpenPlace, onShowStatistics = { scope.launch { pager.motionScrollToPage(ProgressSection.STATISTICS.ordinal, motion) } })
+                ProgressSection.OVERVIEW -> ProgressContent(onOpenBook = onOpenBook, readNext = readNext, onReadNext = onReadNext, onOpenPlace = onOpenPlace, onReview = onReview, onShowStatistics = { scope.launch { pager.motionScrollToPage(ProgressSection.STATISTICS.ordinal, motion) } })
                 ProgressSection.MILESTONES -> MilestonesContent()
                 ProgressSection.STATISTICS -> StatisticsContent(readNext = readNext, onReadNext = onReadNext, calendar = { CalendarAndRecords() })
             }
@@ -217,6 +220,7 @@ private fun ProgressContent(
     readNext: ReadNext? = null,
     onReadNext: (ReadNext) -> Unit = {},
     onOpenPlace: (Long, Long) -> Unit = { _, _ -> },
+    onReview: () -> Unit = {},
     onShowStatistics: () -> Unit = {},
     viewModel: ProgressViewModel = viewModel(factory = ProgressViewModel.factory(LocalHonmaniContainer.current)),
 ) {
@@ -230,11 +234,11 @@ private fun ProgressContent(
                 LevelCard(current, readNext, onReadNext)
                 GoalCard(current.goal)
                 if (current.anyReading && current.recap.any) RecapCard(current.recap, onShowStatistics)
-                HighlightCard(onOpenPlace)
-                SkillSection(current, onOpenBook)
+                if (current.skillKnown) SkillSection(current, onOpenBook)
                 KanjiMapEntry()
-                if (current.reviews.any) ReviewCard(current.reviews)
-                SummaryEntry()
+                HighlightCard(onOpenPlace)
+                if (current.reviews.any) ReviewCard(current.reviews, onReview)
+                if (current.anyReading) SummaryEntry()
             }
         } else {
             // A window or a tablet on its side: how far the reader is on the left, what the reading brought on the right.
@@ -243,11 +247,11 @@ private fun ProgressContent(
                     LevelCard(current, readNext, onReadNext)
                     GoalCard(current.goal)
                     if (current.anyReading && current.recap.any) RecapCard(current.recap, onShowStatistics)
-                    if (current.reviews.any) ReviewCard(current.reviews)
-                    SummaryEntry()
+                    if (current.reviews.any) ReviewCard(current.reviews, onReview)
+                    if (current.anyReading) SummaryEntry()
                 }
                 Column(verticalArrangement = cards, modifier = Modifier.weight(1f)) {
-                    SkillSection(current, onOpenBook)
+                    if (current.skillKnown) SkillSection(current, onOpenBook)
                     KanjiMapEntry()
                     HighlightCard(onOpenPlace)
                 }
@@ -297,7 +301,11 @@ private fun MilestonesContent(
     ) {
         var shown by rememberSaveable { mutableStateOf<String?>(null) }
         current.milestones.firstOrNull { it.id == shown }?.let { StampDialog(it, onDismiss = { shown = null }) }
-        current.next.firstOrNull()?.let { NextMilestone(it, onClick = { shown = it.id }) }
+        var explaining by rememberSaveable { mutableStateOf(false) }
+        if (explaining) {
+            InfoDialog(stringResource(Res.string.progress_milestones), stringResource(Res.string.progress_milestones_how), onDismiss = { explaining = false })
+        }
+        current.next.firstOrNull()?.let { NextMilestone(it, onClick = { shown = it.id }, onExplain = { explaining = true }) }
         AllMilestones(current.milestones, onShow = { shown = it.id }, recentSince = current.today.minusDays(RECENT_DAYS))
     }
 }
@@ -387,15 +395,18 @@ private fun LevelCard(state: ProgressUiState, readNext: ReadNext?, onReadNext: (
 
 /** The review in one card: cards answered today, how many were remembered over the last 30 days, and the words in review. */
 @Composable
-fun ReviewCard(reviews: ReviewSummary) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), modifier = Modifier.fillMaxWidth()) {
+fun ReviewCard(reviews: ReviewSummary, onReview: () -> Unit) {
+    Card(onClick = onReview, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), modifier = Modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(20.dp)) {
-            Text(
-                stringResource(Res.string.progress_reviews),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.semantics { heading() },
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(Res.string.progress_reviews),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f).semantics { heading() },
+                )
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 ReviewFigure(number(reviews.today.toLong()), stringResource(Res.string.progress_reviews_today), Modifier.weight(1f))
                 ReviewFigure(
@@ -428,9 +439,9 @@ private fun ReviewFigure(value: String, label: String, modifier: Modifier) {
 
 /** The closest goal: the empty place for its stamp, and how far along it is. */
 @Composable
-private fun NextMilestone(milestone: Milestone, onClick: () -> Unit) {
+private fun NextMilestone(milestone: Milestone, onClick: () -> Unit, onExplain: () -> Unit) {
     Card(onClick = onClick, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), modifier = Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp), modifier = Modifier.padding(20.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp), modifier = Modifier.padding(start = 20.dp, top = 20.dp, bottom = 20.dp, end = 8.dp)) {
             MilestoneStamp(milestone, fresh = false, modifier = Modifier.size(84.dp).clearAndSetSemantics {})
             Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.weight(1f)) {
                 Text(
@@ -441,6 +452,7 @@ private fun NextMilestone(milestone: Milestone, onClick: () -> Unit) {
                 Text(milestoneTitle(milestone), style = MaterialTheme.typography.titleMedium)
                 Text(howFar(milestone), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            InfoButton(stringResource(Res.string.progress_milestones), onClick = onExplain)
         }
     }
 }
@@ -499,20 +511,7 @@ private fun AllMilestones(milestones: List<Milestone>, onShow: (Milestone) -> Un
     val locale = LocalLocale.current.platformLocale
     val monthFormat = remember(locale) { localizedDateFormat(locale, "MMMyyyy") }
     val dateFormat = remember { mediumDateFormat() }
-    var explaining by rememberSaveable { mutableStateOf(false) }
-    if (explaining) {
-        InfoDialog(stringResource(Res.string.progress_milestones), stringResource(Res.string.progress_milestones_how), onDismiss = { explaining = false })
-    }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                stringResource(Res.string.progress_milestones),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f).semantics { heading() },
-            )
-            InfoButton(stringResource(Res.string.progress_milestones), onClick = { explaining = true })
-        }
         BoxWithConstraints {
             // As many tiles in a row as fit a goal and a short date, also with large text.
             val minTile = MIN_TILE_WIDTH * LocalDensity.current.fontScale.coerceAtLeast(1f)
@@ -737,9 +736,14 @@ private fun MonthLabels(first: LocalDate, weeks: Int, today: LocalDate, step: Dp
         var free = 0f
         for (week in 0 until weeks) {
             val monday = first.plusWeeks(week.toLong())
-            // The month whose first day is in this week.
+            // The month whose first day is in this week; the first column names the one it stands in.
             val start = monday.plusDays(6).withDayOfMonth(1)
-            if (start < monday || start > today) continue
+            if ((start < monday && week > 0) || start > today) continue
+            // The next name is due too soon for this one to fit before it.
+            if (week == 0 && start < monday) {
+                val next = ChronoUnit.WEEKS.between(monday, start.plusMonths(1)) * step.toPx()
+                if (measurer.measure(start.format(format), style).size.width + 6.dp.toPx() > next) continue
+            }
             val label = measurer.measure(start.format(format), style)
             val x = week * step.toPx()
             if (x < free || x + label.size.width > size.width) continue

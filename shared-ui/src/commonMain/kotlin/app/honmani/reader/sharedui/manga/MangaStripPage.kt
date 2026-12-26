@@ -289,10 +289,11 @@ internal fun ContinuousVerticalPageItem(
                     val w = bubble.box.width * size.width
                     val h = bubble.box.height * size.height
                     if (w <= 1f || h <= 1f) continue
+                    val outline = Rect(Offset(left, top), Size(w, h)).inflate(if (isSelected) SELECTED_ROOM.toPx() else 0f)
                     drawRoundRect(
                         color = if (isSelected) selectedStrokeColor else bubbleStrokeColor,
-                        topLeft = Offset(left, top),
-                        size = Size(w, h),
+                        topLeft = outline.topLeft,
+                        size = outline.size,
                         cornerRadius = corner,
                         style = Stroke(width = if (isSelected) 2.5.dp.toPx() else strokePx),
                     )

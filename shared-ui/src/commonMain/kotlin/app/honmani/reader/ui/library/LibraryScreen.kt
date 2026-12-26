@@ -82,7 +82,9 @@ import app.honmani.reader.sharedui.manga.MangaShelfScreen
 import app.honmani.reader.sharedui.ocr.PdfOcrConfirmSheet
 import app.honmani.reader.sharedui.ocr.PdfOcrProgressCard
 import app.honmani.reader.sharedui.platform.FileKind
+import app.honmani.reader.sharedui.platform.LayoutMode
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
+import app.honmani.reader.sharedui.platform.LocalLayoutMode
 import app.honmani.reader.sharedui.platform.PlatformBackHandler
 import app.honmani.reader.sharedui.platform.rememberClipboardText
 import app.honmani.reader.sharedui.platform.rememberFilesPicker
@@ -787,9 +789,112 @@ private fun LibraryContent(
     val tuck = rememberTuckAway(with(LocalDensity.current) { 24.dp.toPx() })
     LaunchedEffect(uiState.filter, uiState.folderId, uiState.sort, uiState.showHidden, uiState.continueBook?.id) { tuck.show() }
 
+    // A wide window has room above the shelf, and a mouse no thumb: there the row stands on top.
+    val onTop = LocalLayoutMode.current == LayoutMode.Expanded
+    val folderRow: @Composable () -> Unit = {
+        // Only once there is a folder: without one the library looks as it always did.
+        // Closed, the chosen folder still shows as one small chip: a filter is never invisible.
+        // Animate only this row (never the whole bottom bar) so the toolbar stays anchored below.
+        val foldersShown = uiState.totalBooks > 0 && uiState.folders.isNotEmpty() && !uiState.showHidden && !selecting
+        val activeFolder = uiState.folders.firstOrNull { it.id == uiState.folderId }
+        val folderRowVisible = foldersShown && (uiState.foldersOpen || activeFolder != null)
+        val lastFolderBarOpen = remember { BooleanArray(1) }
+        val lastActiveFolder = remember { arrayOfNulls<LibraryFolder>(1) }
+        if (folderRowVisible) {
+            lastFolderBarOpen[0] = uiState.foldersOpen
+            lastActiveFolder[0] = activeFolder
+        }
+        AnimatedVisibility(
+            visible = folderRowVisible,
+            enter = if (motion) fadeIn(motionEffects()) + expandVertically(motionSpatial()) else EnterTransition.None,
+            exit = if (motion) fadeOut(motionEffects()) + shrinkVertically(motionSpatial()) else ExitTransition.None,
+        ) {
+            if (lastFolderBarOpen[0]) {
+                FolderBar(
+                    folders = uiState.folders,
+                    chosen = uiState.folderId,
+                    allCount = uiState.totalBooks - uiState.hiddenCount,
+                    onChoose = onSelectFolder,
+                    onRename = { renamingFolder = it },
+                    onDelete = { deletingFolder = it },
+                    onNew = { creatingFolder = true },
+                )
+            } else {
+                lastActiveFolder[0]?.let { folder ->
+                    ActiveFolderChip(
+                        name = folder.name,
+                        onClear = { onSelectFolder(null) },
+                        onRename = { renamingFolder = folder },
+                        onDelete = { deletingFolder = folder },
+                    )
+                }
+            }
+        }
+    }
+    val toolbar: @Composable () -> Unit = {
+        if (selecting) {
+            SelectionBar(
+                count = selected.size,
+                hiddenShelf = uiState.showHidden,
+                onClear = { selected = emptySet() },
+                onSelectAll = { selected = books.orEmpty().mapTo(LinkedHashSet()) { it.id } },
+                allSelected = books.orEmpty().all { it.id in selected },
+                onSetHidden = {
+                    onSetBooksHidden(selected, !uiState.showHidden)
+                    selected = emptySet()
+                },
+                onFolder = { pickingFolderForSelection = true },
+                onMarkFinished = {
+                    onMarkBooksFinished(selected)
+                    selected = emptySet()
+                },
+                onRemove = {
+                    val single = selected.singleOrNull()
+                    if (single != null) {
+                        pendingRemove = books?.firstOrNull { it.id == single }
+                    } else {
+                        pendingRemoveMany = selected
+                    }
+                },
+                onDetails = selected.singleOrNull()?.let { id ->
+                    {
+                        detailsFor = id
+                        selected = emptySet()
+                    }
+                },
+            )
+        } else if (uiState.totalBooks > 0) {
+            LibraryToolbar(
+                uiState = uiState,
+                searching = searching,
+                onStartSearch = {
+                    searching = true
+                    if (!uiState.showHidden) onFilter(null)
+                },
+                onEndSearch = {
+                    searching = false
+                    onSearch("")
+                },
+                onSearch = onSearch,
+                onFilter = onFilter,
+                onShowHidden = onShowHidden,
+                onAdd = onAdd,
+                onSort = onSort,
+                onToggleFolders = { onSetFoldersOpen(!uiState.foldersOpen) },
+            )
+        }
+    }
     Scaffold(
         modifier = modifier.nestedScroll(tuck),
-        // No top bar: everything is within thumb reach at the bottom.
+        // On a phone nothing is on top: everything is within thumb reach at the bottom.
+        topBar = {
+            if (onTop) {
+                Column {
+                    toolbar()
+                    folderRow()
+                }
+            }
+        },
         bottomBar = {
             // While searching the tabs are gone, so the field keeps clear of the system's own bar.
             Column(modifier = Modifier.imePadding().then(if (searching) Modifier.navigationBarsPadding() else Modifier)) {
@@ -832,94 +937,9 @@ private fun LibraryContent(
                             )
                         }
                     }
-                    // Only once there is a folder: without one the library looks as it always did.
-                    // Closed, the chosen folder still shows as one small chip: a filter is never invisible.
-                    // Animate only this row (never the whole bottom bar) so the toolbar stays anchored below.
-                    val foldersShown = uiState.totalBooks > 0 && uiState.folders.isNotEmpty() && !uiState.showHidden && !selecting
-                    val activeFolder = uiState.folders.firstOrNull { it.id == uiState.folderId }
-                    val folderRowVisible = foldersShown && (uiState.foldersOpen || activeFolder != null)
-                    val lastFolderBarOpen = remember { BooleanArray(1) }
-                    val lastActiveFolder = remember { arrayOfNulls<LibraryFolder>(1) }
-                    if (folderRowVisible) {
-                        lastFolderBarOpen[0] = uiState.foldersOpen
-                        lastActiveFolder[0] = activeFolder
-                    }
-                    AnimatedVisibility(
-                        visible = folderRowVisible,
-                        enter = if (motion) fadeIn(motionEffects()) + expandVertically(motionSpatial()) else EnterTransition.None,
-                        exit = if (motion) fadeOut(motionEffects()) + shrinkVertically(motionSpatial()) else ExitTransition.None,
-                    ) {
-                        if (lastFolderBarOpen[0]) {
-                            FolderBar(
-                                folders = uiState.folders,
-                                chosen = uiState.folderId,
-                                allCount = uiState.totalBooks - uiState.hiddenCount,
-                                onChoose = onSelectFolder,
-                                onRename = { renamingFolder = it },
-                                onDelete = { deletingFolder = it },
-                                onNew = { creatingFolder = true },
-                            )
-                        } else {
-                            lastActiveFolder[0]?.let { folder ->
-                                ActiveFolderChip(
-                                    name = folder.name,
-                                    onClear = { onSelectFolder(null) },
-                                    onRename = { renamingFolder = folder },
-                                    onDelete = { deletingFolder = folder },
-                                )
-                            }
-                        }
-                    }
-                    if (selecting) {
-                        SelectionBar(
-                            count = selected.size,
-                            hiddenShelf = uiState.showHidden,
-                            onClear = { selected = emptySet() },
-                            onSelectAll = { selected = books.orEmpty().mapTo(LinkedHashSet()) { it.id } },
-                            allSelected = books.orEmpty().all { it.id in selected },
-                            onSetHidden = {
-                                onSetBooksHidden(selected, !uiState.showHidden)
-                                selected = emptySet()
-                            },
-                            onFolder = { pickingFolderForSelection = true },
-                            onMarkFinished = {
-                                onMarkBooksFinished(selected)
-                                selected = emptySet()
-                            },
-                            onRemove = {
-                                val single = selected.singleOrNull()
-                                if (single != null) {
-                                    pendingRemove = books?.firstOrNull { it.id == single }
-                                } else {
-                                    pendingRemoveMany = selected
-                                }
-                            },
-                            onDetails = selected.singleOrNull()?.let { id ->
-                                {
-                                    detailsFor = id
-                                    selected = emptySet()
-                                }
-                            },
-                        )
-                    } else if (uiState.totalBooks > 0) {
-                        LibraryToolbar(
-                            uiState = uiState,
-                            searching = searching,
-                            onStartSearch = {
-                                searching = true
-                                if (!uiState.showHidden) onFilter(null)
-                            },
-                            onEndSearch = {
-                                searching = false
-                                onSearch("")
-                            },
-                            onSearch = onSearch,
-                            onFilter = onFilter,
-                            onShowHidden = onShowHidden,
-                            onAdd = onAdd,
-                            onSort = onSort,
-                            onToggleFolders = { onSetFoldersOpen(!uiState.foldersOpen) },
-                        )
+                    if (!onTop) {
+                        folderRow()
+                        toolbar()
                     }
                 }
             }

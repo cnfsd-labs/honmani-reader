@@ -17,11 +17,16 @@ data class ReviewSummary(
     val inReview: Int = 0,
     /** Any review ever made or card introduced: the tiles are hidden before that. */
     val any: Boolean = false,
+    /** What one card takes this reader, milliseconds; null before [ReviewStats.PACE_MIN_REVIEWS]. */
+    val millisPerCard: Long? = null,
 )
 
 /** Review statistics from the log. Pure, so the numbers can be tested without a database. */
 object ReviewStats {
     const val RETENTION_DAYS = 30
+
+    /** So many reviews make a pace. */
+    const val PACE_MIN_REVIEWS = 20
 
     /**
      * The log has no durations, so the time is estimated from the answers: each review costs the
@@ -85,6 +90,7 @@ object ReviewStats {
             retentionReviews = retention?.second ?: 0,
             inReview = cardsInReview,
             any = logs.isNotEmpty() || anyCard,
+            millisPerCard = if (logs.size < PACE_MIN_REVIEWS) null else timeSpent(logs, Long.MIN_VALUE) / logs.size,
         )
     }
 }

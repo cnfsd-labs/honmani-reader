@@ -67,7 +67,10 @@ data class ProgressUiState(
     val reviews: ReviewSummary = ReviewSummary(),
     /** Today against the daily reading goal; null while the goal is off. */
     val goal: GoalProgress? = null,
-)
+) {
+    /** Before the first page read there is no skill to show, only an empty card. */
+    val skillKnown: Boolean get() = anyReading || skill.current != null || fitting.isNotEmpty()
+}
 
 private data class Library(
     val books: List<BookEntity>,

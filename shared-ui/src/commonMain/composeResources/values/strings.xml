@@ -179,7 +179,7 @@
     <string name="sample_books_hint">Easiest first. A tap adds the book to your library and opens it.</string>
 
     <string name="library_empty_title">No books yet</string>
-    <string name="library_empty_message">Start with the sample book, or add an EPUB or a text file. Tap any word to look it up.</string>
+    <string name="library_empty_message">Start with the sample book, or add an EPUB or a text file.</string>
     <string name="action_add_book">Add book</string>
     <string name="library_opening">Opening…</string>
     <string name="library_adding">Adding %1$s…</string>
@@ -230,7 +230,7 @@
     <string name="paste_text_add">Add</string>
     <string name="add_book_aozora">Free books (Aozora Bunko)</string>
     <string name="add_book_aozora_details">Search 17,000 Japanese books in the public domain</string>
-    <string name="library_empty_dictionaries">Tapping a word needs a dictionary. It takes a minute.</string>
+    <string name="library_empty_dictionaries">With a dictionary, a tap on any word shows its meaning. Free, and it takes a minute.</string>
     <string name="library_empty_dictionaries_get">Get dictionaries</string>
     <string name="library_empty_dictionaries_loading">The dictionaries are still downloading.</string>
     <string name="library_empty_aozora">Free classics from Aozora Bunko</string>
@@ -738,7 +738,6 @@
     <string name="bookmark_go_there">Go to this place</string>
     <string name="reader_menu_highlights">Highlights</string>
     <string name="highlight_add">Highlight</string>
-    <string name="highlight_change">Colour</string>
     <string name="highlight_extent_selection">Selection</string>
     <string name="highlight_extent_sentence">Sentence</string>
     <string name="highlight_extent_paragraph">Paragraph</string>
@@ -1083,7 +1082,7 @@
     <string name="dictionary_menu">Options for %1$s</string>
     <string name="action_move_up">Move up</string>
     <string name="action_move_down">Move down</string>
-    <string name="dictionaries_order_hint">Lookups show the dictionaries in this order.</string>
+    <string name="dictionaries_order_hint">Meanings are shown in this order. Pitch accents and word frequencies appear beside the word.</string>
     <string name="action_update">Update</string>
     <string name="action_check_updates">Check for updates</string>
     <string name="updates_checking">Checking…</string>
@@ -1450,6 +1449,11 @@
     <string name="review_settings_reviews_per_day_details">Most due cards a day, most overdue first; the rest wait.</string>
     <string name="review_settings_no_limit">No limit</string>
     <string name="review_settings_front">Front of a card</string>
+    <string name="review_settings_heading_day">A day</string>
+    <string name="review_settings_heading_card">The card</string>
+    <string name="review_settings_heading_sound">Listening</string>
+    <string name="review_settings_heading_answers">Answering</string>
+    <string name="review_page_minutes">about %1$d min</string>
     <string name="review_settings_front_sentence">Sentence with the word marked</string>
     <string name="review_settings_front_word">The word alone</string>
     <string name="review_settings_speakers">Audio buttons on cards</string>
@@ -1486,6 +1490,8 @@
     <string name="lookup_open_dictionaries">Dictionaries</string>
     <!-- Progress: reading level and milestones -->
     <string name="progress_overview">Overview</string>
+    <string name="highlights_all">All %1$d</string>
+    <string name="highlights_title">Highlights</string>
     <string name="progress_highlight">From your highlights</string>
     <string name="summary_entry_title">Reading summary</string>
     <string name="summary_entry_text">Your month or year in reading, as a picture to share</string>
@@ -1587,7 +1593,7 @@
     <string name="level_title_90">Living Library</string>
     <string name="level_title_95">Grand Bibliophile</string>
     <string name="level_title_100">Honmani Legend</string>
-    <string name="progress_to_next">%1$s to level %2$d</string>
+    <string name="progress_to_next">%1$s characters to level %2$d</string>
     <plurals name="progress_pace">
         <item quantity="one">About %1$d day at your recent pace</item>
         <item quantity="other">About %1$d days at your recent pace</item>
@@ -1659,6 +1665,7 @@
     <string name="milestone_anki">First Anki card</string>
     <string name="milestone_speed">%1$s characters/hour over 2 weeks</string>
     <string name="milestone_reached">Milestone: %1$s</string>
+    <string name="finish_card_stuck">Words that stuck</string>
     <string name="finish_card_title">Book finished</string>
     <!-- Below the number each of these is about. -->
     <string name="finish_card_time">reading</string>
@@ -2339,6 +2346,7 @@
     <string name="manga_mode_spread_short">Spread</string>
     <string name="manga_mode_continuous_short">Continuous</string>
     <string name="manga_mode_snap_short">Downwards</string>
+    <string name="manga_read_by">Text read with %1$s</string>
     <string name="manga_source_mokuro">Mokuro</string>
     <string name="manga_source_manga_ocr">Manga OCR</string>
     <string name="manga_source_ndlocr">NDLOCR-Lite</string>

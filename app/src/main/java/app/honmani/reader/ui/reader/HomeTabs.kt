@@ -217,6 +217,7 @@ internal fun HomeTabs(
                             overlays.openAt = bookId to position
                             library.open(bookId)
                         },
+                        onReview = { overlays.reviewShown = true },
                     )
                     HomeTab.SETTINGS -> SettingsScreen(
                         bottomBar = tabBar,

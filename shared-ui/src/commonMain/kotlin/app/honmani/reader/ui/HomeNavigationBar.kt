@@ -2,6 +2,7 @@ package app.honmani.reader.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
@@ -29,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import app.honmani.reader.sharedui.platform.LocalPlatformActions
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.library_shelf_books
 import app.honmani.reader.sharedui.resources.library_shelf_manga
@@ -165,7 +167,8 @@ fun HomeNavigationRail(
     counts: Map<HomeTab, Int> = emptyMap(),
 ) {
     NavigationRail {
-        Spacer(modifier = Modifier.weight(1f))
+        // In the middle for the thumbs that hold a tablet; on top, beside the page's own tabs, for a mouse.
+        if (LocalPlatformActions.current.isDesktop) Spacer(Modifier.height(4.dp)) else Spacer(modifier = Modifier.weight(1f))
         for (tab in HomeTab.entries) {
             NavigationRailItem(
                 selected = tab == selected,

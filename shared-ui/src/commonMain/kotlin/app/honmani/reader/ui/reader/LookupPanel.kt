@@ -494,7 +494,8 @@ fun LookupPanel(
                         }
                     }
                 }
-                if (highlight != null && (state as? LookupPanelState.Results)?.previous == null) HighlightBar(highlight)
+                val highlightUnderWord = highlight?.takeIf { it.underWord && state is LookupPanelState.Results && state.previous == null && state.groups.isNotEmpty() }
+                if (highlight != null && highlightUnderWord == null && (state as? LookupPanelState.Results)?.previous == null) HighlightBar(highlight)
                 if (previousSentence.isNotBlank() && state is LookupPanelState.Results && state.previous == null) {
                     Text(
                         text = previousSentence,
@@ -623,6 +624,7 @@ fun LookupPanel(
                                     furigana = state.furigana[WordRepository.key(group.expression, group.reading)].orEmpty(),
                                     metIn = state.tap.sentence.takeIf { i == 0 && state.previous == null },
                                 )
+                                if (i == 0 && highlightUnderWord != null) HighlightBar(highlightUnderWord, inset = 0.dp)
                             }
                             if (aiExplain != null && state.previous == null) {
                                 item(key = "ai-explain") {

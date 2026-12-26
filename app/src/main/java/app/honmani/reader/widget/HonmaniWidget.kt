@@ -43,6 +43,8 @@ import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
+import androidx.glance.semantics.contentDescription
+import androidx.glance.semantics.semantics
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
@@ -268,16 +270,30 @@ private fun DuePart(due: Int, modifier: GlanceModifier, maxLines: Int, tile: Boo
     }
     // At least 48 dp high: a tap target, the text centred in it.
     val shape = if (tile) modifier.tile(if (due > 0) GlanceTheme.colors.primaryContainer else GlanceTheme.colors.secondaryContainer) else modifier
-    Box(modifier = shape.height(TAP_HEIGHT).clickable(review), contentAlignment = Alignment.CenterStart) {
+    Box(modifier = shape.height(TAP_HEIGHT).clickable(review).semantics { contentDescription = text }, contentAlignment = Alignment.CenterStart) {
+        if (tile && due > 0) {
+            // The number is what a glance is for.
+            Column {
+                Text(
+                    due.toString(),
+                    style = TextStyle(color = GlanceTheme.colors.onPrimaryContainer, fontSize = 20.sp, fontWeight = FontWeight.Bold),
+                    maxLines = 1,
+                )
+                Text(
+                    context.getString(R.string.widget_to_review),
+                    style = TextStyle(color = GlanceTheme.colors.onPrimaryContainer, fontSize = 12.sp),
+                    maxLines = 1,
+                )
+            }
+            return@Box
+        }
         Text(
             text,
             style = TextStyle(
-                color = when {
-                    !tile -> GlanceTheme.colors.onSurface
-                    due > 0 -> GlanceTheme.colors.onPrimaryContainer
-                    else -> GlanceTheme.colors.onSecondaryContainer
-                },
-                fontSize = if (tile) 13.sp else 14.sp, fontWeight = FontWeight.Medium),
+                color = if (tile) GlanceTheme.colors.onSecondaryContainer else GlanceTheme.colors.onSurface,
+                fontSize = if (tile) 13.sp else 14.sp,
+                fontWeight = FontWeight.Medium,
+            ),
             maxLines = maxLines,
         )
     }

@@ -842,6 +842,7 @@ private fun SharedHonmaniShell(
                                         readNext = readNext,
                                         onReadNext = onReadNext,
                                         onOpenPlace = { id, position -> openBookById(id, position) },
+                                        onReview = { reviewOpen = true },
                                     )
                                     HomeTab.SETTINGS -> SettingsScreen(
                                         bottomBar = {},

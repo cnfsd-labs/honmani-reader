@@ -725,7 +725,7 @@ private fun BarChart(title: String, bars: List<DayTotal>, label: @Composable (Da
             val highest = summary.highest
             val totals = listOfNotNull(
                 stringResource(Res.string.stats_chart_total, duration(summary.totalSeconds)),
-                highest?.let { stringResource(Res.string.stats_chart_highest, label(it), duration(it.seconds)) },
+                highest?.takeIf { it != bars.getOrNull(selected) }?.let { stringResource(Res.string.stats_chart_highest, label(it), duration(it.seconds)) },
             ).joinToString(" \u00B7 ")
             Text(totals, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

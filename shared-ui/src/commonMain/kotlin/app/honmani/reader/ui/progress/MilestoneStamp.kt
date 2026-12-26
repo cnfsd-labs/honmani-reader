@@ -106,6 +106,8 @@ internal fun SealStamp(
         paper == null && colors.surface.luminance() < 0.5f -> INK_ON_DARK
         else -> INK_ON_LIGHT
     }
+    // Cut out of the ink, a dark card would show through black: there the paper comes in cream.
+    val cut = if (!eInk && ink == INK_ON_DARK) SEAL_PAPER to BlendMode.SrcOver else Color.Black to BlendMode.Clear
     val measurer = rememberTextMeasurer()
     val style = sealStyle()
     // By hand: no stamp sits quite straight, and each in its own way.
@@ -139,8 +141,8 @@ internal fun SealStamp(
             val edge = outline(round)
             drawPath(edge, ink)
             // A fine line inside the edge, as carved.
-            withTransform({ scale(0.90f, 0.90f) }) { drawPath(edge, Color.Black, style = Stroke(1.1.dp.toPx()), blendMode = BlendMode.Clear) }
-            characters(columns, round, measurer, style, Color.Black, BlendMode.Clear)
+            withTransform({ scale(0.90f, 0.90f) }) { drawPath(edge, cut.first, style = Stroke(1.1.dp.toPx()), blendMode = cut.second) }
+            characters(columns, round, measurer, style, cut.first, cut.second)
             if (!eInk) wear(Random(seed))
         }
     }
@@ -214,7 +216,7 @@ private val ROUND = setOf(MilestoneKind.CHARACTERS, MilestoneKind.DAYS, Mileston
 // Vermilion seal paste, brighter on black.
 /** Under a seal on a picture. */
 internal val SEAL_PAPER = Color(0xFFFBF6EA)
-private val INK_ON_DARK = Color(0xFFE5583F)
+private val INK_ON_DARK = Color(0xFFD5452D)
 private val INK_ON_LIGHT = Color(0xFFC8361E)
 private const val STRETCH = 1.3f
 private const val SPECKS = 26
