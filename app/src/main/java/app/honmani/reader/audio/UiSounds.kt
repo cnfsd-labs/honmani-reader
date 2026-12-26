@@ -15,6 +15,7 @@ private val UiSound.resource: Int
         UiSound.FORGOT -> R.raw.ui_forgot
         UiSound.SESSION_DONE -> R.raw.ui_session_done
         UiSound.MILESTONE -> R.raw.ui_milestone
+        UiSound.LEVEL_UP -> R.raw.ui_level_up
         UiSound.MARK -> R.raw.ui_mark
         UiSound.CONFIRM -> R.raw.ui_confirm
     }

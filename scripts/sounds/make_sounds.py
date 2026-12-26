@@ -1,26 +1,84 @@
 #!/usr/bin/env python3
-"""Makes Honmani's six soft interface sounds (app/src/main/res/raw/ui_*.wav).
+"""Makes Honmani's soft interface sounds (app/src/main/res/raw/ui_*.wav, desktop/src/main/resources/sounds).
 
-Own work, no samples: sine tones with a fast attack and an exponential decay, 16-bit mono WAV.
-Usage: python3 -I scripts/sounds/make_sounds.py [output directory]
+Own work, no samples: everything is computed. Plucked strings after Karplus and Strong (1983), tuned
+like a koto (the miyako-bushi scale on D), a small singing bowl from decaying sine partials, and a
+wooden tap. 16-bit mono WAV. Usage: python3 -I scripts/sounds/make_sounds.py [output directory]
 """
 import math
+import random
 import struct
 import sys
 import wave
 
 RATE = 22050
 
+# The koto's scale, in semitones from D: D, E flat, G, A, B flat.
+SCALE = (0, 1, 5, 7, 8)
+D4 = 293.66
 
-def tone(freq, length, gain, partials=((1.0, 1.0),), decay=7.0, attack=0.006):
-    """One note: [(frequency multiple, level)] partials, [attack] s in, e^-decay*t/length out."""
-    samples = []
-    for i in range(int(RATE * length)):
+
+def note(step, base=D4):
+    """The [step]th string of the scale above [base]; negative steps go below."""
+    octave, index = divmod(step, len(SCALE))
+    return base * 2 ** (octave + SCALE[index] / 12)
+
+
+def pluck(freq, length, gain, brightness=0.5, damping=0.996, seed=1):
+    """A plucked string: a burst of noise going round a delay line that dulls it a little each time."""
+    rng = random.Random(seed)
+    # The two-point average delays by half a sample; the all-pass filter makes up the fraction, for the exact pitch.
+    exact = RATE / freq - 0.5
+    size = int(exact)
+    fraction = exact - size
+    allpass = (1 - fraction) / (1 + fraction)
+    line = [rng.uniform(-1, 1) for _ in range(size)]
+    # A softer plectrum: the noise is smoothed before it starts.
+    for _ in range(int((1 - brightness) * 8)):
+        line = [(line[i] + line[i - 1]) / 2 for i in range(size)]
+    mean = sum(line) / size
+    peak = max(abs(v - mean) for v in line)
+    line = [(v - mean) / peak for v in line]
+    count = int(RATE * length)
+    out = []
+    at = 0
+    last_in = last_out = previous = 0.0
+    for i in range(count):
+        value = line[at]
+        average = damping * (value + previous) / 2
+        previous = value
+        tuned = allpass * average + last_in - allpass * last_out
+        last_in, last_out = average, tuned
+        line[at] = tuned
+        at = (at + 1) % size
+        attack = min(1.0, i / (RATE * 0.002))
+        release = min(1.0, (count - i) / (RATE * 0.06))
+        out.append(gain * attack * release * value)
+    return out
+
+
+def bowl(freq, length, gain):
+    """A small singing bowl: a few partials, each a slightly detuned pair that beats, the high ones gone first."""
+    partials = ((1.0, 1.0, 1.0), (2.71, 0.42, 1.9), (5.15, 0.16, 3.4), (8.2, 0.05, 6.0))
+    out = []
+    count = int(RATE * length)
+    for i in range(count):
         t = i / RATE
-        envelope = min(1.0, t / attack) * math.exp(-decay * t / length)
-        value = sum(level * math.sin(2 * math.pi * freq * mult * t) for mult, level in partials)
-        samples.append(gain * envelope * value)
-    return samples
+        value = 0.0
+        for multiple, level, speed in partials:
+            f = freq * multiple
+            value += level * math.exp(-3.2 * speed * t / length) * (math.sin(2 * math.pi * f * t) + 0.5 * math.sin(2 * math.pi * (f + 1.7) * t)) / 1.5
+        out.append(gain * min(1.0, t / 0.004) * min(1.0, (count - i) / (RATE * 0.1)) * value)
+    return out
+
+
+def wood(freq, gain):
+    """A tap on wood: two short, quickly dying partials."""
+    out = []
+    for i in range(int(RATE * 0.09)):
+        t = i / RATE
+        out.append(gain * min(1.0, t / 0.0015) * (math.sin(2 * math.pi * freq * t) * math.exp(-55 * t) + 0.4 * math.sin(2 * math.pi * freq * 2.6 * t) * math.exp(-110 * t)))
+    return out
 
 
 def mix(*notes):
@@ -44,27 +102,22 @@ def save(path, samples):
 
 
 def main(out):
-    soft = ((1.0, 1.0), (2.0, 0.15))
-    # Got it: two rising notes.
-    save(f"{out}/ui_got_it.wav", mix((0.0, tone(659.25, 0.16, 0.35, soft)), (0.09, tone(880.0, 0.24, 0.35, soft))))
-    # Forgot: one low, quieter, falling note; no jingle.
-    save(f"{out}/ui_forgot.wav", mix((0.0, tone(392.0, 0.18, 0.22, soft)), (0.07, tone(329.63, 0.26, 0.2, soft))))
-    # Session finished: a rising arpeggio.
-    notes = [(i * 0.1, tone(f, 0.45 - i * 0.04, 0.3, soft)) for i, f in enumerate((523.25, 659.25, 783.99, 1046.5))]
-    save(f"{out}/ui_session_done.wav", mix(*notes))
-    # Milestone: a bell, a note with inharmonic overtones and a long decay.
-    bell = ((1.0, 1.0), (2.76, 0.35), (5.4, 0.12))
-    save(f"{out}/ui_milestone.wav", mix((0.0, tone(784.0, 0.9, 0.3, bell, decay=5.0))))
-    # Mark (bookmark, highlight): one short warm tap.
-    save(f"{out}/ui_mark.wav", tone(587.33, 0.09, 0.24, soft, decay=11.0, attack=0.003))
-    # Confirm (star, mark learned, add to Anki): a soft, quick rising pop.
-    save(
-        f"{out}/ui_confirm.wav",
-        mix(
-            (0.0, tone(783.99, 0.08, 0.22, soft, decay=10.0, attack=0.004)),
-            (0.045, tone(1046.5, 0.13, 0.24, soft, decay=9.0, attack=0.004)),
-        ),
-    )
+    # Got it: two rising strings, short: it sounds dozens of times in a session.
+    save(f"{out}/ui_got_it.wav", mix((0.0, pluck(note(3), 0.22, 0.28, 0.4, 0.994)), (0.08, pluck(note(5), 0.4, 0.34, 0.45, 0.996))))
+    # Forgot: one low, dull string; no reproach.
+    save(f"{out}/ui_forgot.wav", pluck(note(-2), 0.4, 0.3, 0.1, 0.982))
+    # Session finished: up the scale to the octave and let ring.
+    climb = [(i * 0.085, pluck(note(s), 0.9, 0.24 + 0.02 * i, 0.5, 0.996, seed=i + 1)) for i, s in enumerate((0, 2, 3, 5, 7))]
+    save(f"{out}/ui_session_done.wav", mix(*climb))
+    # Milestone, a finished book: the bowl.
+    save(f"{out}/ui_milestone.wav", bowl(587.33, 2.2, 0.32))
+    # Level up: a glissando over the strings (a koto's sararin) into the bowl.
+    run = [(i * 0.055 + 0.0012 * i * i, pluck(note(i), 1.0, 0.15 + 0.012 * i, 0.55, 0.996, seed=i + 1)) for i in range(11)]
+    save(f"{out}/ui_level_up.wav", mix(*run, (0.72, bowl(587.33, 2.2, 0.26)), (0.74, pluck(note(10), 1.4, 0.2, 0.5, 0.997))))
+    # Mark (bookmark, highlight): a tap on wood.
+    save(f"{out}/ui_mark.wav", wood(740.0, 0.3))
+    # Confirm (star, mark learned, add to Anki): one light, high string.
+    save(f"{out}/ui_confirm.wav", pluck(note(8), 0.45, 0.34, 0.5, 0.998))
 
 
 if __name__ == "__main__":

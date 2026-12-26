@@ -1,7 +1,7 @@
 package app.honmani.reader.audio
 
 /** The short interface sounds (Settings → Appearance → Sounds). */
-enum class UiSound { GOT_IT, FORGOT, SESSION_DONE, MILESTONE, MARK, CONFIRM }
+enum class UiSound { GOT_IT, FORGOT, SESSION_DONE, MILESTONE, LEVEL_UP, MARK, CONFIRM }
 
 /** Plays [UiSound]s while they are switched on and nothing else is heard. */
 interface UiSoundPlayer {
