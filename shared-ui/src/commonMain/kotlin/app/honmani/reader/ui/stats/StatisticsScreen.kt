@@ -220,7 +220,7 @@ fun StatisticsContent(
             Headline(summary, onInfo = { explaining = true })
             Tiles(current)
             when (summary.period) {
-                StatsPeriod.TODAY -> BooksToday(summary.books, current.titles)
+                StatsPeriod.TODAY -> BooksToday(summary.books.filter { (_, total) -> total.worthShowing }, current.titles)
                 StatsPeriod.WEEK -> {
                     // The order of day and month is the language's, not a fixed European one.
                     val locale = LocalLocale.current.platformLocale
@@ -546,6 +546,9 @@ fun StatTile(label: String, value: String, modifier: Modifier = Modifier, detail
         }
     }
 }
+
+/** A book only glanced into (under a minute, nothing read) is no reading of today. */
+internal val DayTotal.worthShowing: Boolean get() = seconds >= 60 || characters > 0
 
 /** Today's reading per book. */
 @Composable

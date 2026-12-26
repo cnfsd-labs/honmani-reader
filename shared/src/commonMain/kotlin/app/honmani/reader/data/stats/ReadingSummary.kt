@@ -59,6 +59,8 @@ data class ReadingSummary(
     /** The day with the most time read, and that time; null without reading. */
     val busiestDay: LocalDate?,
     val busiestSeconds: Long,
+    /** Seconds read on each day of a month, or in each month of a year. */
+    val course: List<Long> = emptyList(),
 ) {
     val anyReading: Boolean get() = seconds > 0 || characters > 0 || booksFinished > 0 || newWords > 0 || wordsLearned > 0
 }
@@ -96,8 +98,14 @@ object ReadingSummaries {
             levelAfter = Progression.level(before + characters).level,
             busiestDay = busiest?.day,
             busiestSeconds = busiest?.seconds ?: 0,
+            course = course(period, inPeriod.values),
         )
     }
+
+    private fun course(period: SummaryPeriod, days: Collection<DayTotal>): List<Long> = when (period.span) {
+        SummarySpan.MONTH -> LongArray(period.start.lengthOfMonth()).also { bars -> days.forEach { bars[it.day.dayOfMonth - 1] += it.seconds } }
+        SummarySpan.YEAR -> LongArray(12).also { bars -> days.forEach { bars[it.day.monthValue - 1] += it.seconds } }
+    }.toList()
 
     /** The longest run of consecutive [days]. */
     fun bestStreak(days: List<LocalDate>): Int {

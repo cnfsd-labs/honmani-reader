@@ -64,7 +64,7 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
   is a picture of the old screen: fading the colours themselves composed everything at each step (30-40 ms a frame).
 - **Motion and sounds.** Animations use the springs in `ui/theme/Motion.kt` and run only when
   `LocalMotionEnabled` (Appearance "Animations" switch on, not E-ink, Android animator scale above 0): new animations must check it.
-  Interface sounds are self-made sine tones (`scripts/sounds`, listed in `AboutScreen`), played by
+  Interface sounds are self-made (computed koto strings, bowl and wood: `scripts/sounds`, listed in `AboutScreen`; the desktop build takes the same files), played by
   `UiSounds`, never while read aloud or audio plays; the Appearance "Sounds" switch (off by default) gates them; they use the media stream (the
   sonification stream is muted by ringer silent/vibrate); haptics follow the system setting.
 - **Keep playing:** read aloud and the audiobook go on with the screen off or the app in the background

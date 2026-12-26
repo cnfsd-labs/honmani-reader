@@ -54,6 +54,18 @@ class ReadingSummaryTest {
     }
 
     @Test
+    fun theCourseHasABarForEveryDayOfAMonthAndEveryMonthOfAYear() {
+        val rows = listOf(row("2026-10-31", 600, 1), row("2026-11-01", 60, 1), row("2026-11-01", 30, 1, book = 2), row("2026-11-30", 90, 1))
+        fun course(period: SummaryPeriod) = ReadingSummaries.summarize(period, rows, emptyList(), newWords = 0, topLookup = null).course
+        val month = course(november)
+        assertEquals(30, month.size)
+        assertEquals(mapOf(0 to 90L, 29 to 90L), month.withIndex().filter { it.value > 0 }.associate { it.index to it.value })
+        val year = course(november.withSpan(SummarySpan.YEAR, LocalDate.of(2026, 11, 30)))
+        assertEquals(12, year.size)
+        assertEquals(listOf(600L, 180L), year.subList(9, 11))
+    }
+
+    @Test
     fun theLevelBeforeCountsEverythingReadEarlier() {
         // Level 2 begins at 2,000 characters, level 3 at 8,000.
         val summary = ReadingSummaries.summarize(

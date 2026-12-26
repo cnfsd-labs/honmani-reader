@@ -1,6 +1,5 @@
 package app.honmani.reader.ui.progress
 
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -27,7 +26,6 @@ import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
@@ -59,7 +57,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLocale
@@ -71,7 +68,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.honmani.reader.data.review.ReviewSummary
@@ -79,7 +75,6 @@ import app.honmani.reader.data.stats.LevelTitles
 import app.honmani.reader.data.stats.Milestone
 import app.honmani.reader.data.stats.MilestoneKind
 import app.honmani.reader.data.stats.Progression
-import app.honmani.reader.data.stats.ReadingLevel
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.platform.PlatformBackHandler
 import app.honmani.reader.sharedui.platform.localizedDateFormat
@@ -107,7 +102,6 @@ import app.honmani.reader.sharedui.resources.progress_kind_days
 import app.honmani.reader.sharedui.resources.progress_kind_hours
 import app.honmani.reader.sharedui.resources.progress_kind_speed
 import app.honmani.reader.sharedui.resources.progress_kind_words
-import app.honmani.reader.sharedui.resources.progress_level
 import app.honmani.reader.sharedui.resources.progress_level_how
 import app.honmani.reader.sharedui.resources.progress_level_next_title
 import app.honmani.reader.sharedui.resources.progress_level_pace_note
@@ -149,7 +143,6 @@ import app.honmani.reader.ui.theme.LocalEInk
 import app.honmani.reader.ui.theme.LocalMotionEnabled
 import app.honmani.reader.ui.theme.motionScrollToPage
 import app.honmani.reader.ui.theme.motionSpatial
-import app.honmani.reader.ui.theme.motionTween
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -238,6 +231,7 @@ private fun ProgressContent(
         GoalCard(current.goal)
         if (current.anyReading && current.recap.any) RecapCard(current.recap)
         SkillSection(current, onOpenBook)
+        KanjiMapEntry()
         if (current.reviews.any) ReviewTiles(current.reviews)
         SummaryEntry()
     }
@@ -389,66 +383,6 @@ fun ReviewTiles(reviews: ReviewSummary, compact: Boolean = false) {
         )
     }
 }
-
-@Composable
-private fun LevelRing(level: ReadingLevel) {
-    val eInk = LocalEInk.current
-    val track = if (eInk) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.15f)
-    val trackBorder = MaterialTheme.colorScheme.outline
-    val fill = MaterialTheme.colorScheme.primary
-    // Sweeps in from empty when the card first appears; the number sits still.
-    val motion = LocalMotionEnabled.current
-    val sweep = remember { Animatable(if (motion) 0f else level.fraction) }
-    val spec = motionTween<Float>(RING_SWEEP_MS)
-    LaunchedEffect(level.fraction) { sweep.animateTo(level.fraction, spec) }
-    val description = stringResource(Res.string.progress_level, level.level)
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier.size(144.dp).clearAndSetSemantics { contentDescription = description },
-    ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val stroke = 12.dp.toPx()
-            val inset = stroke / 2
-            val arcSize = Size(size.width - stroke, size.height - stroke)
-            val topLeft = Offset(inset, inset)
-            drawArc(track, 0f, 360f, useCenter = false, topLeft = topLeft, size = arcSize, style = Stroke(stroke))
-            if (eInk) {
-                drawArc(trackBorder, 0f, 360f, useCenter = false, topLeft = Offset.Zero, size = size, style = Stroke(1.dp.toPx()))
-                drawArc(
-                    trackBorder,
-                    0f,
-                    360f,
-                    useCenter = false,
-                    topLeft = Offset(stroke, stroke),
-                    size = Size(size.width - stroke * 2, size.height - stroke * 2),
-                    style = Stroke(1.dp.toPx()),
-                )
-            }
-            val shown = sweep.value
-            if (shown > 0f) {
-                drawArc(
-                    fill,
-                    startAngle = -90f,
-                    sweepAngle = 360f * shown,
-                    useCenter = false,
-                    topLeft = topLeft,
-                    size = arcSize,
-                    style = Stroke(stroke, cap = StrokeCap.Round),
-                )
-            }
-        }
-        Text(
-            "${level.level}",
-            style = MaterialTheme.typography.displayMedium,
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
-            maxLines = 1,
-            autoSize = TextAutoSize.StepBased(minFontSize = 20.sp, maxFontSize = MaterialTheme.typography.displayMedium.fontSize),
-            modifier = Modifier.padding(horizontal = 20.dp),
-        )
-    }
-}
-
-private const val RING_SWEEP_MS = 900
 
 /** The closest goals, each with how far along it is. */
 @Composable

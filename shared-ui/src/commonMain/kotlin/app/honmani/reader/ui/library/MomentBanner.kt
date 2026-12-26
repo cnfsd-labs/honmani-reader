@@ -36,6 +36,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
@@ -45,6 +46,8 @@ import app.honmani.reader.sharedui.resources.action_dismiss
 import app.honmani.reader.ui.theme.LocalMotionEnabled
 import app.honmani.reader.ui.theme.motionBounce
 import app.honmani.reader.ui.theme.motionTween
+import app.honmani.reader.ui.theme.petals
+import app.honmani.reader.ui.theme.rememberCelebration
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -97,7 +100,8 @@ fun MomentBanner(
                 backgroundContent = {},
                 modifier = Modifier
                     .windowInsetsPadding(WindowInsets.statusBars)
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .petals(rememberCelebration(start = true), reach = 180.dp, count = 28, from = Offset(0.08f, 0.5f)),
             ) {
                 Card(
                     shape = RoundedCornerShape(20.dp),

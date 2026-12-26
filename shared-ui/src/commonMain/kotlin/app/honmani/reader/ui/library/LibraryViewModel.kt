@@ -455,7 +455,7 @@ class LibraryViewModel(
         val next = NextBook.choose(dao.observeAll().first().map(::toLibraryBook), id, skill.first()) {
             graded[it.contentHash]?.difficulty?.score?.takeIf { score -> score > 0 }
         }
-        _finishCard.value = FinishCard(book.id, book.title, next, marked, previousFinishedAt)
+        _finishCard.value = FinishCard(book.id, book.title, next, marked, previousFinishedAt, toLibraryBook(book))
         savedState[SHOWN_CARD] = longArrayOf(book.id, if (marked) 1 else 0, previousFinishedAt ?: -1)
     }
 

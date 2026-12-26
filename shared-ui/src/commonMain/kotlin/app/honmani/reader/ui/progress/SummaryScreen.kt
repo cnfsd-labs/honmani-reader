@@ -1,21 +1,30 @@
 package app.honmani.reader.ui.progress
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
@@ -28,14 +37,22 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -43,6 +60,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.honmani.reader.data.stats.ReadingSummary
 import app.honmani.reader.data.stats.SummaryPeriod
 import app.honmani.reader.data.stats.SummarySpan
+import app.honmani.reader.data.stats.TopLookup
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.platform.LocalPlatformActions
 import app.honmani.reader.sharedui.platform.localizedDateFormat
@@ -50,8 +68,6 @@ import app.honmani.reader.sharedui.platform.toPng
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.summary_books
 import app.honmani.reader.sharedui.resources.summary_busiest
-import app.honmani.reader.sharedui.resources.summary_busiest_value
-import app.honmani.reader.sharedui.resources.summary_characters
 import app.honmani.reader.sharedui.resources.summary_close
 import app.honmani.reader.sharedui.resources.summary_footer
 import app.honmani.reader.sharedui.resources.summary_level
@@ -66,7 +82,6 @@ import app.honmani.reader.sharedui.resources.summary_share
 import app.honmani.reader.sharedui.resources.summary_share_failed
 import app.honmani.reader.sharedui.resources.summary_streak
 import app.honmani.reader.sharedui.resources.summary_streak_days
-import app.honmani.reader.sharedui.resources.summary_time
 import app.honmani.reader.sharedui.resources.summary_title
 import app.honmani.reader.sharedui.resources.summary_top_word
 import app.honmani.reader.sharedui.resources.summary_words_learned
@@ -75,17 +90,15 @@ import app.honmani.reader.ui.HonmaniTopAppBar
 import app.honmani.reader.ui.stats.characters
 import app.honmani.reader.ui.stats.duration
 import app.honmani.reader.ui.stats.number
+import app.honmani.reader.ui.theme.LocalEInk
 import app.honmani.reader.ui.theme.ja
 import java.io.File
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -172,8 +185,9 @@ fun SummaryDialog(
                 if (current != null && current.period == period) {
                     // What the share button sends: recorded into a layer as it is drawn.
                     Surface(
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        shape = MaterialTheme.shapes.large,
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        shape = MaterialTheme.shapes.extraLarge,
                         modifier = Modifier
                             .fillMaxWidth()
                             .drawWithContent {
@@ -206,64 +220,117 @@ fun monthName(day: LocalDate, locale: Locale): String =
 /** The figures of [summary]; also the picture that is shared, so it names the period and the app. */
 @Composable
 private fun SummaryCard(summary: ReadingSummary) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(20.dp)) {
-        Text(stringResource(Res.string.summary_title), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-        Text(periodName(summary.period), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-        HorizontalDivider()
+    val eInk = LocalEInk.current
+    val accent = MaterialTheme.colorScheme.primary
+    val soft = LocalContentColor.current.copy(alpha = if (eInk) 1f else 0.8f)
+    // A glow of the accent from the top corner, as if light fell on the page.
+    val light = if (eInk) Modifier else Modifier.drawBehind {
+        drawRect(Brush.radialGradient(listOf(accent.copy(alpha = 0.45f), Color.Transparent), center = Offset(size.width, 0f), radius = size.width))
+    }
+    Column(modifier = light.padding(24.dp)) {
+        Text(stringResource(Res.string.summary_title), style = MaterialTheme.typography.labelLarge, color = soft)
+        Text(periodName(summary.period), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
         if (!summary.anyReading) {
-            Text(stringResource(Res.string.summary_nothing), style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(Res.string.summary_nothing), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 12.dp))
         } else {
-            Figure(Res.string.summary_time, duration(summary.seconds))
-            Figure(Res.string.summary_characters, characters(summary.characters))
-            Figure(Res.string.summary_books, number(summary.booksFinished.toLong()))
-            Figure(Res.string.summary_new_words, number(summary.newWords.toLong()))
-            Figure(Res.string.summary_words_learned, number(summary.wordsLearned.toLong()))
-            summary.topLookup?.let { top ->
-                val word = if (top.reading.isEmpty() || top.reading == top.expression) top.expression else "${top.expression}【${top.reading}】"
-                Figure(Res.string.summary_top_word, pluralStringResource(Res.plurals.summary_lookups, top.count, word, top.count))
-            }
-            if (summary.bestStreak > 0) {
-                Figure(Res.string.summary_streak, pluralStringResource(Res.plurals.summary_streak_days, summary.bestStreak, summary.bestStreak))
-            }
-            Figure(
-                Res.string.summary_level,
-                if (summary.levelAfter != summary.levelBefore) {
+            Text(
+                duration(summary.seconds),
+                style = MaterialTheme.typography.displayMedium,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                autoSize = TextAutoSize.StepBased(minFontSize = 24.sp, maxFontSize = MaterialTheme.typography.displayMedium.fontSize),
+                modifier = Modifier.padding(top = 20.dp),
+            )
+            Text(characters(summary.characters), style = MaterialTheme.typography.titleMedium, color = soft)
+            if (summary.seconds > 0) Course(summary)
+            val tiles = buildList {
+                add(number(summary.booksFinished.toLong()) to stringResource(Res.string.summary_books))
+                add(pluralStringResource(Res.plurals.summary_streak_days, summary.bestStreak, summary.bestStreak) to stringResource(Res.string.summary_streak))
+                add(number(summary.newWords.toLong()) to stringResource(Res.string.summary_new_words))
+                add(number(summary.wordsLearned.toLong()) to stringResource(Res.string.summary_words_learned))
+                val level = if (summary.levelAfter != summary.levelBefore) {
                     stringResource(Res.string.summary_level_change, summary.levelBefore, summary.levelAfter)
                 } else {
                     summary.levelAfter.toString()
-                },
-            )
-            summary.busiestDay?.let { day ->
-                Figure(
-                    Res.string.summary_busiest,
-                    stringResource(Res.string.summary_busiest_value, day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)), duration(summary.busiestSeconds)),
-                )
+                }
+                add(level to stringResource(Res.string.summary_level))
+                if (summary.busiestDay != null) add(duration(summary.busiestSeconds) to stringResource(Res.string.summary_busiest))
             }
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(top = 24.dp)) {
+                for (row in tiles.chunked(2)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        for ((value, label) in row) Figure(value, label, soft, Modifier.weight(1f))
+                        if (row.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+            summary.topLookup?.let { TopWord(it, soft) }
         }
-        HorizontalDivider()
-        Text(stringResource(Res.string.summary_footer), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 24.dp)) {
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(28.dp).background(accent, CircleShape).clearAndSetSemantics {}) {
+                Text("本", style = MaterialTheme.typography.labelLarge.ja(), color = MaterialTheme.colorScheme.onPrimary)
+            }
+            Text(stringResource(Res.string.summary_footer), style = MaterialTheme.typography.labelLarge, color = soft)
+        }
+    }
+}
+
+/** The period's reading as bars, one per day (month) or month (year); the busiest one bright. */
+@Composable
+private fun Course(summary: ReadingSummary) {
+    val most = summary.course.maxOrNull()?.takeIf { it > 0 } ?: return
+    val base = LocalContentColor.current
+    val eInk = LocalEInk.current
+    Canvas(Modifier.fillMaxWidth().padding(top = 20.dp).height(72.dp).clearAndSetSemantics {}) {
+        val gap = if (summary.course.size > 12) 3.dp.toPx() else 8.dp.toPx()
+        val width = (size.width - gap * (summary.course.size - 1)) / summary.course.size
+        val rest = 3.dp.toPx()
+        summary.course.forEachIndexed { index, seconds ->
+            val height = if (seconds == 0L) rest else maxOf(size.height * seconds / most, rest * 2)
+            drawRoundRect(
+                color = base,
+                topLeft = Offset(index * (width + gap), size.height - height),
+                size = Size(width, height),
+                cornerRadius = CornerRadius(minOf(width / 2, 4.dp.toPx())),
+                alpha = if (eInk || seconds == most) 1f else if (seconds == 0L) 0.25f else 0.55f,
+            )
+        }
     }
 }
 
 @Composable
-private fun Figure(label: StringResource, value: String) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
+private fun Figure(value: String, label: String, soft: Color, modifier: Modifier) {
+    Column(modifier = modifier.semantics(mergeDescendants = true) {}) {
+        Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = soft)
+    }
+}
+
+/** The word looked up most, as large as it deserves. */
+@Composable
+private fun TopWord(top: TopLookup, soft: Color) {
+    Surface(
+        color = LocalContentColor.current.copy(alpha = if (LocalEInk.current) 0f else 0.1f),
+        contentColor = LocalContentColor.current,
+        border = if (LocalEInk.current) BorderStroke(1.dp, LocalContentColor.current) else null,
+        shape = MaterialTheme.shapes.large,
+        modifier = Modifier.padding(top = 24.dp).fillMaxWidth(),
     ) {
-        Text(
-            stringResource(label),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            value,
-            style = MaterialTheme.typography.titleMedium.ja(),
-            fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.End,
-            modifier = Modifier.weight(1f, fill = false),
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier.padding(16.dp).semantics(mergeDescendants = true) {},
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f, fill = false)) {
+                if (top.reading.isNotEmpty() && top.reading != top.expression) {
+                    Text(top.reading, style = MaterialTheme.typography.labelMedium.ja(), color = soft)
+                }
+                Text(top.expression, style = MaterialTheme.typography.headlineMedium.ja(), fontWeight = FontWeight.SemiBold)
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(stringResource(Res.string.summary_top_word), style = MaterialTheme.typography.bodyMedium, color = soft)
+                Text(pluralStringResource(Res.plurals.summary_lookups, top.count, top.count), style = MaterialTheme.typography.titleMedium)
+            }
+        }
     }
 }

@@ -79,6 +79,18 @@ class DifficultyTest {
         assertEquals(DifficultyBand.N2, DifficultyBand.of(Difficulty.score(0.2884, 0.7417, 19.09, 0.8170)))
     }
 
+    /** The skill road: the bands follow each other without a gap, and one step past a band's top is the next band. */
+    @Test
+    fun theBandsMakeOneRoad() {
+        assertEquals(0, DifficultyBand.entries.first().lowest)
+        for (band in DifficultyBand.entries) {
+            val next = band.next ?: continue
+            assertEquals(band.highest, next.lowest)
+            assertEquals(next, DifficultyBand.of(band.highest + 1))
+        }
+        assertEquals(null, DifficultyBand.BEYOND_N1.next)
+    }
+
     @Test
     fun bandsFollowNativelysJlptLevels() {
         assertEquals(DifficultyBand.N5, DifficultyBand.of(1))

@@ -703,6 +703,18 @@ class DictionaryLookup(
             }
     }
 
+    /** The jōyō kanji with their school grade ([KanjiInfo.grade]), by grade and how common they are; empty without a kanji dictionary. */
+    suspend fun everydayKanji(): List<Pair<String, Int>> {
+        val dao = kanjiDao ?: return emptyList()
+        for (dictionary in dictionaryDao.enabledReady().filter { it.kanjiCount > 0 }.sortedWith(dictionaryOrder)) {
+            val kanji = dao.graded(dictionary.id).map { KanjiInfo.from(it, dictionary) }
+                .filter { it.level == KanjiInfo.Level.SCHOOL || it.level == KanjiInfo.Level.JOUYOU }
+            if (kanji.isEmpty()) continue
+            return kanji.sortedWith(compareBy({ it.grade }, { it.frequency ?: Int.MAX_VALUE })).map { it.character to it.grade!! }
+        }
+        return emptyList()
+    }
+
     /**
      * How common each of [words] (written form and reading) is according to the first enabled
      * frequency dictionary, by [metaKey]; words it has no entry for are left out, and so is

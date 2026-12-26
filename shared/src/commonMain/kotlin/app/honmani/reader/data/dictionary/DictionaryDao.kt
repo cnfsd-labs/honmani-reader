@@ -229,6 +229,10 @@ interface KanjiDao {
     @Query("SELECT * FROM kanji WHERE character IN (:characters)")
     suspend fun find(characters: List<String>): List<KanjiEntity>
 
+    /** The kanji a dictionary gives a school grade: the jōyō and name kanji, of the 13,000 in KANJIDIC. */
+    @Query("SELECT * FROM kanji WHERE dictionary_id = :dictionaryId AND stats LIKE '%\"grade\"%'")
+    suspend fun graded(dictionaryId: Long): List<KanjiEntity>
+
     @Query("SELECT * FROM kanji WHERE dictionary_id = :dictionaryId ORDER BY id")
     suspend fun allForDictionary(dictionaryId: Long): List<KanjiEntity>
 }

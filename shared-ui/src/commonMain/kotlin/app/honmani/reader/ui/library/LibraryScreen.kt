@@ -84,7 +84,6 @@ import app.honmani.reader.data.library.BookFormat
 import app.honmani.reader.data.library.FolderResult
 import app.honmani.reader.data.ocr.PdfOcrJobState
 import app.honmani.reader.data.opds.AutoImportStatus
-import app.honmani.reader.data.stats.LevelTitles
 import app.honmani.reader.readaloud.AudiobookExportResult
 import app.honmani.reader.sharedui.manga.MangaShelfScreen
 import app.honmani.reader.sharedui.ocr.PdfOcrConfirmSheet
@@ -108,8 +107,6 @@ import app.honmani.reader.sharedui.resources.books_removed
 import app.honmani.reader.sharedui.resources.folder_create
 import app.honmani.reader.sharedui.resources.folder_new_title
 import app.honmani.reader.sharedui.resources.folder_rename
-import app.honmani.reader.sharedui.resources.level_reached
-import app.honmani.reader.sharedui.resources.level_reached_title
 import app.honmani.reader.sharedui.resources.library_adding
 import app.honmani.reader.sharedui.resources.library_auto_imported
 import app.honmani.reader.sharedui.resources.library_auto_importing
@@ -393,41 +390,47 @@ fun LibraryScreen(
             if (milestoneText == null) uiSounds.play(UiSound.MILESTONE)
         }
     }
-    // A level reached since the last one announced: after the milestones, so one banner at a time.
+    // A level reached since the last one announced: after the milestones and a finished book, one at a time.
     val levelMoment by progress.levelMoment.collectAsStateWithLifecycle()
-    val levelText = levelMoment?.takeIf { !freeBooks && browsing == null && milestoneText == null }?.let {
-        if (it.newTitle) {
-            stringResource(Res.string.level_reached_title, it.level, stringResource(LevelTitles.titleFor(it.level)))
-        } else {
-            stringResource(Res.string.level_reached, it.level)
-        }
+    val progressState by progress.uiState.collectAsStateWithLifecycle()
+    val reachedLevel = levelMoment
+    val currentLevel = progressState?.level
+    val libraryShown = !freeBooks && !ocrModels && browsing == null
+    if (libraryShown && milestones.isEmpty() && finishCard == null && reachedLevel != null && currentLevel != null) {
+        LevelUpDialog(
+            moment = reachedLevel,
+            level = currentLevel,
+            onReached = {
+                haptics.perform(Haptic.Confirm)
+                uiSounds.play(UiSound.LEVEL_UP)
+            },
+            onShowProgress = {
+                progress.levelCelebrated(reachedLevel.level)
+                onShowProgress()
+            },
+            onDismiss = { progress.levelCelebrated(reachedLevel.level) },
+        )
     }
     // The banner shown now (null: none) and what became of it: a tap opens Progress, a swipe or the
     // timeout only hides it. Either way it counts as seen, but leaving the library first keeps it for next time.
     var banner by remember { mutableStateOf<String?>(null) }
     var bannerOpened by remember { mutableStateOf<Boolean?>(null) }
-    val bannerText = milestoneText ?: levelText
-    LaunchedEffect(bannerText) {
-        if (bannerText == null) {
+    LaunchedEffect(milestoneText) {
+        if (milestoneText == null) {
             banner = null
         } else {
-            val momentKey = if (milestoneText != null) {
-                "m:" + milestones.joinToString(",") { it.id }
-            } else {
-                "l:${levelMoment?.level}"
-            }
+            val momentKey = "m:" + milestones.joinToString(",") { it.id }
             if (momentKey !in buzzedMoments) {
                 buzzedMoments = buzzedMoments + momentKey
                 haptics.perform(Haptic.Confirm)
                 uiSounds.play(UiSound.MILESTONE)
             }
             val showingMilestones = milestones
-            val showingLevel = levelMoment
             bannerOpened = null
-            banner = bannerText
+            banner = milestoneText
             val opened = withTimeoutOrNull(BANNER_MS) { snapshotFlow { bannerOpened }.first { it != null } }
             banner = null
-            if (milestoneText != null) progress.shown(showingMilestones) else showingLevel?.let { progress.levelCelebrated(it.level) }
+            progress.shown(showingMilestones)
             if (opened == true) onShowProgress()
         }
     }

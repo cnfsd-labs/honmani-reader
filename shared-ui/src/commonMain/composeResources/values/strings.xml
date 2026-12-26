@@ -155,7 +155,7 @@
     <string name="about_fonts">Reader fonts</string>
     <string name="about_fonts_details">%1$s · SIL Open Font License 1.1</string>
     <string name="about_sounds">Interface sounds</string>
-    <string name="about_sounds_details">Made for Honmani from plain sine tones (scripts/sounds in the source code) · GPL-3.0-or-later like the app</string>
+    <string name="about_sounds_details">Made for Honmani: computed koto strings, a singing bowl and a tap on wood (scripts/sounds in the source code) · GPL-3.0-or-later like the app</string>
     <string name="about_aozora">Free books catalogue (optional)</string>
     <string name="about_aozora_details">Aozora Bunko (aozora.gr.jp): works are public domain; the work list is CC BY 4.0</string>
     <string name="about_aozora_difficulty">Difficulty of the free books</string>
@@ -1431,8 +1431,6 @@
     <string name="summary_previous">Previous period</string>
     <string name="summary_next">Next period</string>
     <string name="summary_nothing">No reading in this period.</string>
-    <string name="summary_time">Time read</string>
-    <string name="summary_characters">Characters read</string>
     <string name="summary_books">Books finished</string>
     <string name="summary_new_words">New words looked up</string>
     <string name="summary_words_learned">Words learned</string>
@@ -1441,7 +1439,6 @@
     <string name="summary_level">Reading level</string>
     <string name="summary_level_change">%1$d → %2$d</string>
     <string name="summary_busiest">Busiest day</string>
-    <string name="summary_busiest_value">%1$s, %2$s</string>
     <string name="summary_footer">Read with Honmani</string>
     <plurals name="progress_calendar">
         <item quantity="one">%1$d day of reading in the last year</item>
@@ -1461,9 +1458,17 @@
     <string name="progress_calendar_legend">Lighter: a few minutes; darker: up to an hour or more.</string>
     <string name="progress_skill">Skill</string>
     <string name="skill_value">Skill %1$d</string>
-    <string name="skill_based_on">Based on %1$s of reading in books with a difficulty</string>
+    <string name="skill_based_on">Based on %1$s of reading in books with a difficulty.</string>
+    <string name="skill_short">Vocabulary %1$d · Fluency %2$d</string>
+    <plurals name="skill_to_next">
+        <item quantity="one">%1$d point to %2$s</item>
+        <item quantity="other">%1$d points to %2$s</item>
+    </plurals>
+    <!-- The last stop of the road from N5 on: harder than JLPT N1. -->
+    <string name="skill_road_native">Native</string>
+    <string name="skill_road_description">%1$d on a scale of 100, %2$s</string>
     <string name="skill_measuring">Still measuring: your skill shows after %2$d minutes of reading in books with a difficulty (%1$d so far).</string>
-    <string name="skill_parts">Vocabulary %1$d (about %2$s words) · Fluency %3$d</string>
+    <string name="skill_parts">Vocabulary %1$d (about %2$s words), fluency %3$d.</string>
     <string name="skill_vocabulary_waiting">Your vocabulary joins in after %1$s characters in books with a difficulty (%2$s so far).</string>
     <plurals name="skill_trend">
         <item quantity="one">Reading fluency over the last week</item>
@@ -1472,6 +1477,18 @@
     <string name="skill_trend_description">From %1$d to %2$d, lowest %3$d, highest %4$d</string>
     <string name="skill_fitting">Books that fit you</string>
     <string name="skill_how">Skill is on the same scale as book difficulty and has two parts. Fluency comes from how fast you read books of known difficulty: a book of difficulty 50 read at 8,000 characters an hour counts as 50, twice as fast as 60; recent weeks count more, and reading a book again doesn't count (you remember it). Speed depends on your screen and settings, so compare it only with itself. Vocabulary comes from the words on the pages you have read in those books (pages flicked past or skipped don't count): words you looked up and haven't marked as learned count as unknown, all others as known. It is an estimate, a little high when you skip lookups.</string>
+    <string name="kanji_map_title">Kanji map</string>
+    <!-- Of the everyday kanji: met so far, all, known. -->
+    <string name="kanji_map_count">%1$s of %2$s everyday kanji met, %3$s known</string>
+    <string name="kanji_map_group_count">%1$d of %2$d</string>
+    <string name="kanji_map_known">Known</string>
+    <string name="kanji_map_learning">Learning</string>
+    <string name="kanji_map_met">Met</string>
+    <string name="kanji_map_unseen">Not met yet</string>
+    <string name="kanji_map_secondary">Secondary school</string>
+    <string name="kanji_map_others">Beyond the everyday kanji</string>
+    <string name="kanji_map_words">Your words with it</string>
+    <string name="kanji_map_no_words">You have not met it in a book yet.</string>
     <string name="progress_empty">Nothing read yet. Your level and milestones grow as you read.</string>
     <string name="progress_level">Level %1$d</string>
     <string name="level_title_1">New Reader</string>
@@ -1571,16 +1588,17 @@
     <string name="milestone_speed">%1$s characters/hour over 2 weeks</string>
     <string name="milestone_reached">Milestone: %1$s</string>
     <string name="finish_card_title">Book finished</string>
-    <string name="finish_card_time">Reading time: %1$s</string>
+    <!-- Below the number each of these is about. -->
+    <string name="finish_card_time">reading</string>
     <plurals name="finish_card_lookups">
-        <item quantity="one">%1$s lookup</item>
-        <item quantity="other">%1$s lookups</item>
+        <item quantity="one">lookup</item>
+        <item quantity="other">lookups</item>
     </plurals>
     <plurals name="finish_card_words">
-        <item quantity="one">%1$s word saved</item>
-        <item quantity="other">%1$s words saved</item>
+        <item quantity="one">word saved</item>
+        <item quantity="other">words saved</item>
     </plurals>
-    <string name="finish_card_next">Next up: %1$s</string>
+    <string name="finish_card_next">Next up</string>
     <string name="finish_card_open">Open</string>
     <string name="marked_finished">Marked “%1$s” as finished</string>
     <plurals name="marked_finished_books">
@@ -1596,8 +1614,10 @@
         <item quantity="other">%1$d new milestones</item>
     </plurals>
     <string name="action_view_progress">View</string>
-    <string name="level_reached">Level %1$d</string>
-    <string name="level_reached_title">Level %1$d \u00b7 %2$s</string>
+    <string name="level_up_title">Level %1$d reached</string>
+    <string name="level_up_new_title">New title: %1$s</string>
+    <string name="level_up_progress">Progress</string>
+    <string name="level_up_continue">Continue</string>
     <!-- Reading statistics -->
     <string name="stats_title">Statistics</string>
     <string name="stats_empty">Nothing counted yet. Reading time and characters are counted from now on while you read.</string>
@@ -1647,8 +1667,8 @@
         <item quantity="other">%1$d days</item>
     </plurals>
     <plurals name="summary_lookups">
-        <item quantity="one">%1$s (%2$d lookup)</item>
-        <item quantity="other">%1$s (%2$d lookups)</item>
+        <item quantity="one">%1$d lookup</item>
+        <item quantity="other">%1$d lookups</item>
     </plurals>
     <plurals name="stats_characters">
         <item quantity="one">%1$s character</item>

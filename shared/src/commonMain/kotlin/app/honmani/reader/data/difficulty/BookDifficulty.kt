@@ -95,6 +95,12 @@ enum class DifficultyBand(val highest: Int) {
     BEYOND_N1(100),
     ;
 
+    /** The score the band begins after; 0 for the first. */
+    val lowest: Int get() = if (ordinal == 0) 0 else entries[ordinal - 1].highest
+
+    /** The band after this one; null for the last. */
+    val next: DifficultyBand? get() = entries.getOrNull(ordinal + 1)
+
     companion object {
         fun of(score: Int): DifficultyBand = entries.first { score.coerceIn(1, 100) <= it.highest }
     }

@@ -39,6 +39,7 @@ import app.honmani.reader.sharedui.resources.skill_fitting
 import app.honmani.reader.sharedui.resources.skill_how
 import app.honmani.reader.sharedui.resources.skill_measuring
 import app.honmani.reader.sharedui.resources.skill_parts
+import app.honmani.reader.sharedui.resources.skill_short
 import app.honmani.reader.sharedui.resources.skill_trend
 import app.honmani.reader.sharedui.resources.skill_trend_description
 import app.honmani.reader.sharedui.resources.skill_value
@@ -57,15 +58,31 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun SkillSection(state: ProgressUiState, onOpenBook: (Long) -> Unit) {
     SkillCard(state.skill)
-    if (state.skill.trend.any { it.skill != null }) SkillTrend(state.skill.trend)
+    // One or two points are no course yet.
+    if (state.skill.trend.count { it.skill != null } >= MIN_TREND_WEEKS) SkillTrend(state.skill.trend)
     if (state.fitting.isNotEmpty()) FittingBooks(state.fitting, onOpenBook)
 }
 
 @Composable
 private fun SkillCard(skill: SkillEstimate) {
     var explaining by rememberSaveable { mutableStateOf(false) }
+    val value = skill.current
     if (explaining) {
-        InfoDialog(stringResource(Res.string.progress_skill), stringResource(Res.string.skill_how), onDismiss = { explaining = false })
+        val vocabulary = skill.vocabulary
+        val fluency = skill.fluency
+        val details = listOfNotNull(
+            if (vocabulary != null && fluency != null) {
+                stringResource(Res.string.skill_parts, vocabulary.score, number(vocabulary.estimate.words.toLong()), fluency)
+            } else {
+                null
+            },
+            if (value != null) stringResource(Res.string.skill_based_on, duration(skill.gradedSeconds)) else null,
+        ).joinToString(" ")
+        InfoDialog(
+            stringResource(Res.string.progress_skill),
+            listOf(details, stringResource(Res.string.skill_how)).filter { it.isNotEmpty() }.joinToString("\n\n"),
+            onDismiss = { explaining = false },
+        )
     }
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
         Column(
@@ -74,53 +91,38 @@ private fun SkillCard(skill: SkillEstimate) {
                 .fillMaxWidth()
                 .padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 20.dp),
         ) {
-            val value = skill.current
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    if (value != null) stringResource(Res.string.skill_value, value) else stringResource(Res.string.progress_skill),
+                    style = if (value != null) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleMedium,
+                    color = if (value != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+                InfoButton(stringResource(Res.string.progress_skill), onClick = { explaining = true })
+            }
             if (value != null) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        stringResource(Res.string.skill_value, value),
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.weight(1f),
-                    )
-                    InfoButton(stringResource(Res.string.progress_skill), onClick = { explaining = true })
-                }
                 Text(difficultyBand(value), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(end = 12.dp))
+                SkillRoad(value, Modifier.fillMaxWidth().padding(end = 12.dp, top = 14.dp))
                 val vocabulary = skill.vocabulary
                 val fluency = skill.fluency
-                if (vocabulary != null && fluency != null) {
-                    Text(
-                        stringResource(Res.string.skill_parts, vocabulary.score, number(vocabulary.estimate.words.toLong()), fluency),
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.padding(end = 12.dp),
+                val note = when {
+                    vocabulary != null && fluency != null -> stringResource(Res.string.skill_short, vocabulary.score, fluency)
+                    skill.gradedCharacters < Skill.VOCABULARY_MIN_CHARACTERS -> stringResource(
+                        Res.string.skill_vocabulary_waiting,
+                        number(Skill.VOCABULARY_MIN_CHARACTERS),
+                        number(skill.gradedCharacters),
                     )
-                } else if (skill.gradedCharacters < Skill.VOCABULARY_MIN_CHARACTERS) {
+                    else -> null
+                }
+                note?.let {
                     Text(
-                        stringResource(
-                            Res.string.skill_vocabulary_waiting,
-                            number(Skill.VOCABULARY_MIN_CHARACTERS),
-                            number(skill.gradedCharacters),
-                        ),
+                        it,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(end = 12.dp),
                     )
                 }
-                Text(
-                    stringResource(Res.string.skill_based_on, duration(skill.gradedSeconds)),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(end = 12.dp),
-                )
             } else {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        stringResource(Res.string.progress_skill),
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.weight(1f),
-                    )
-                    InfoButton(stringResource(Res.string.progress_skill), onClick = { explaining = true })
-                }
                 Text(
                     stringResource(
                         Res.string.skill_measuring,
@@ -197,6 +199,8 @@ private fun SkillTrend(trend: List<SkillPoint>) {
         }
     }
 }
+
+private const val MIN_TREND_WEEKS = 3
 
 @Composable
 private fun FittingBooks(books: List<FittingBook>, onOpen: (Long) -> Unit) {

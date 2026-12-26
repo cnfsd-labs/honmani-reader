@@ -133,6 +133,7 @@ import app.honmani.reader.data.words.ReadStretches
 import app.honmani.reader.data.words.SpellingVariants
 import app.honmani.reader.data.words.UnknownWords
 import app.honmani.reader.data.words.WordDao
+import app.honmani.reader.data.words.KanjiMap
 import app.honmani.reader.data.words.WordKnowledge
 import app.honmani.reader.data.words.WordKnowledgeTracker
 import app.honmani.reader.data.words.WordMarker
@@ -860,6 +861,17 @@ abstract class HonmaniContainer {
             store = wordProgressStore,
             variants = { spellingVariants() },
         ).knowledge.shareIn(applicationScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
+    }
+
+    /** The everyday kanji and how far the reader is with each (see [KanjiMap]); empty without a kanji dictionary. */
+    val kanjiMap: Flow<KanjiMap> by lazy {
+        val grades = dictionaryRepository.dictionaries
+            .map { all -> all.map { listOf(it.id, it.enabled, it.priority, it.status) } }
+            .distinctUntilChanged()
+            .map { dictionaryLookup.everydayKanji() }
+        combine(grades, wordKnowledge, KanjiMap::of)
+            .flowOn(Dispatchers.Default)
+            .shareIn(applicationScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
     }
 
     /** How much of a graded book's words the reader knows now (see [BookCoverage]); null if it isn't graded. */

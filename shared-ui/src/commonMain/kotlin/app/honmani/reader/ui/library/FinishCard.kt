@@ -1,17 +1,28 @@
 package app.honmani.reader.ui.library
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -20,9 +31,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_close
@@ -34,6 +50,8 @@ import app.honmani.reader.sharedui.resources.finish_card_title
 import app.honmani.reader.sharedui.resources.finish_card_words
 import app.honmani.reader.ui.stats.duration
 import app.honmani.reader.ui.stats.number
+import app.honmani.reader.ui.theme.CelebrationDialog
+import app.honmani.reader.ui.theme.ja
 import app.honmani.reader.ui.theme.motionBounce
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -48,6 +66,8 @@ data class FinishCard(
     val next: LibraryBook?,
     val marked: Boolean,
     val previousFinishedAt: Long? = null,
+    /** The finished book, for its cover. */
+    val book: LibraryBook? = null,
 )
 
 /** What the end card tells about the book: time read, lookups made and words saved in it. */
@@ -69,56 +89,105 @@ object NextBook {
     }
 }
 
+/** The finished book's cover amid petals, what reading it took, and the next book one tap away. */
 @Composable
 fun FinishCardDialog(card: FinishCard, facts: FinishFacts, onOpenNext: () -> Unit, onClose: () -> Unit) {
-    // The check pops in with a little bounce (it is simply there when animations are off).
+    // The cover pops in with a little bounce (it is simply there when animations are off).
     var arrived by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { arrived = true }
-    val pop by animateFloatAsState(if (arrived) 1f else 0f, motionBounce(), label = "finish check")
-    AlertDialog(
-        onDismissRequest = onClose,
-        icon = {
-            Icon(
-                Icons.Filled.CheckCircle,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier
-                    .size(40.dp)
-                    .graphicsLayer {
-                        scaleX = pop
-                        scaleY = pop
-                    },
-            )
-        },
-        title = { Text(stringResource(Res.string.finish_card_title)) },
-        text = {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-                modifier = Modifier.verticalScroll(rememberScrollState()),
+    val pop by animateFloatAsState(if (arrived) 1f else 0.6f, motionBounce(), label = "finished cover")
+    CelebrationDialog(onDismiss = onClose) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, top = 28.dp, bottom = 16.dp),
+        ) {
+            Box(
+                modifier = Modifier.width(116.dp).graphicsLayer {
+                    scaleX = pop
+                    scaleY = pop
+                },
             ) {
-                Text(card.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text(stringResource(Res.string.finish_card_time, duration(facts.seconds)))
-                Text(pluralStringResource(Res.plurals.finish_card_lookups, facts.lookups, number(facts.lookups.toLong())))
-                Text(pluralStringResource(Res.plurals.finish_card_words, facts.words, number(facts.words.toLong())))
-                card.next?.let { next ->
-                    Text(
-                        stringResource(Res.string.finish_card_next, next.title),
-                        modifier = Modifier.padding(top = 12.dp),
-                    )
-                }
+                card.book?.let { Cover(it, elevation = 6.dp) }
+                Icon(
+                    Icons.Filled.CheckCircle,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = if (card.book == null) {
+                        Modifier.align(Alignment.Center).size(56.dp)
+                    } else {
+                        Modifier
+                            .align(Alignment.BottomEnd)
+                            .offset(12.dp, 12.dp)
+                            .size(40.dp)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape)
+                    },
+                )
             }
-        },
-        confirmButton = {
-            if (card.next != null) {
-                TextButton(onClick = onOpenNext) { Text(stringResource(Res.string.finish_card_open)) }
-            } else {
-                TextButton(onClick = onClose) { Text(stringResource(Res.string.action_close)) }
+            Text(
+                stringResource(Res.string.finish_card_title),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 24.dp).semantics { heading() },
+            )
+            Text(
+                card.title,
+                style = MaterialTheme.typography.titleMedium.ja(),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(top = 20.dp).fillMaxWidth().height(IntrinsicSize.Min),
+            ) {
+                val fact = Modifier.weight(1f).fillMaxHeight()
+                Fact(duration(facts.seconds), stringResource(Res.string.finish_card_time), fact)
+                Fact(number(facts.lookups.toLong()), pluralStringResource(Res.plurals.finish_card_lookups, facts.lookups), fact)
+                Fact(number(facts.words.toLong()), pluralStringResource(Res.plurals.finish_card_words, facts.words), fact)
             }
-        },
-        dismissButton = if (card.next != null) {
-            { TextButton(onClick = onClose) { Text(stringResource(Res.string.action_close)) } }
-        } else {
-            null
-        },
-    )
+            card.next?.let { NextBookRow(it, onOpenNext) }
+            TextButton(onClick = onClose, modifier = Modifier.padding(top = 8.dp)) { Text(stringResource(Res.string.action_close)) }
+        }
+    }
+}
+
+@Composable
+private fun Fact(value: String, label: String, modifier: Modifier) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = modifier.semantics(mergeDescendants = true) {}) {
+        Text(value, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.Center)
+        Text(
+            label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/** The suggested next book; the whole row opens it. */
+@Composable
+private fun NextBookRow(next: LibraryBook, onOpen: () -> Unit) {
+    Surface(
+        onClick = onOpen,
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        modifier = Modifier.padding(top = 20.dp).fillMaxWidth(),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(12.dp),
+        ) {
+            Box(Modifier.width(36.dp)) { Cover(next, corner = 4.dp) }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(stringResource(Res.string.finish_card_next), style = MaterialTheme.typography.labelMedium)
+                BookTitle(next.title, style = MaterialTheme.typography.titleMedium, maxLines = 2)
+            }
+            Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(Res.string.finish_card_open))
+        }
+    }
 }

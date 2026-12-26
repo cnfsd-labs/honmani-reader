@@ -1008,7 +1008,8 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
             val sessionLookups by produceState(0, current.ttuId, sessionSince) {
                 value = if (sessionSince != null) container.wordRepository.lookupCount(sessionSince).first() else 0
             }
-            val session = sessionSnapshot?.let {
+            // Nothing to tell in the first minute.
+            val session = sessionSnapshot?.takeIf { it.seconds >= 60 }?.let {
                 MenuSessionStats(it.seconds, it.characters, it.charactersPerHour, sessionLookups)
             }
             ReaderMenuSheet(
