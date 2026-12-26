@@ -18,7 +18,7 @@ class WordsThatStuckTest {
         fun step(steps: Int) = WordStep(steps, reads = 9, lookups = 1, learned = false)
         val progress = mapOf(
             1L to step(WordProgress.FAMILIAR), 2L to step(WordProgress.KNOWN), 3L to step(WordProgress.KNOWN),
-            4L to step(WordProgress.KNOWN), 5L to step(WordProgress.KNOWN),
+            4L to step(WordProgress.KNOWN), 5L to step(WordProgress.KNOWN), 6L to step(2),
         )
         assertEquals(listOf("帽子屋", "子狐", "手袋"), WordsThatStuck.of(words, progress))
         assertEquals(emptyList<String>(), WordsThatStuck.of(words, emptyMap()))

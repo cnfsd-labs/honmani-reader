@@ -338,13 +338,15 @@ paged/continuous; with/without furigana:
   。！？ or a line break and keeps a closing 」; a paragraph can span pages; furigana is no part of either and is not coloured.
 - A new highlight replaces overlapping ones (any colour); Undo brings them back.
 - Reopen, change font size, rotate -> same text highlighted.
-- Tap inside one: lookup opens with the colours (current ticked) and "Remove highlight"; another colour
-  changes it; Remove deletes (Undo).
+- Tap inside one: the word's meaning comes first, under it the colours (current ticked) and a bin in one row; another colour
+  changes it; the bin deletes (Undo). Nothing found: the colours stand alone.
 - TalkBack on the colours: each is a radio button ("Yellow" ...), the current one read as selected.
 - Reader menu -> Highlights: passage, colour dot, place; tap jumps ("Back to where you were"), bin
   removes (Undo). Removing the book removes them. Backup/restore on a fresh install keeps them.
 - Share on a highlight -> "As text" or "As a picture": the passage set vertically (brackets, long dash and small kana turned right), three
   papers (cream, night, the cover's colour); Share picture -> preview shows the same card.
+- Progress -> "From your highlights" -> "All N" (from two on): small pages of every book, newest first; a colour chip shows only
+  that colour, a second tap all; a tap opens the book there.
 - Selection lookup off: none can be made; existing ones drawn, listed, removable. TXT offers no Highlight.
 - E-ink: four solid light greys (220, 200, 180, 160); word mark translucent black over them; lookup mark
   and search hit solid, cover it. Word mark, lookup mark, search hit never hide the text.

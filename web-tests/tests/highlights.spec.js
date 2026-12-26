@@ -414,7 +414,7 @@ test.describe('e-ink', () => {
     const light = await greys(page);
     expect(light[0]).toBe('rgba(255, 213, 0, 0.28)');
     await page.evaluate(() => (document.body.style.backgroundColor = '#000'));
-    await expect.poll(async () => (await greys(page))[0]).toBe('rgba(255, 213, 0, 0.45)');
+    await expect.poll(async () => (await greys(page))[0]).toBe('rgba(255, 213, 0, 0.36)');
   });
 });
 

@@ -395,8 +395,8 @@ private class WindowsSmokeTest(private val exe: File, private val out: File) {
         const val FIRST_BOOKMARK_Y = 180
 
         const val RAIL_X = 40
-        const val LIBRARY_Y = 265
-        const val SETTINGS_Y = 445
+        const val LIBRARY_Y = 66
+        const val SETTINGS_Y = 246
         const val READING_Y = 135
         const val READER_SETTINGS_Y = 125
     }

@@ -242,7 +242,7 @@
       styleElement = style;
       parent.appendChild(style);
     }
-    const alpha = darkPage() ? 0.45 : 0.28;
+    const alpha = darkPage() ? 0.36 : 0.28;
     const css = NAMES.map((name, i) => `::highlight(${name}) { background-color: rgba(${RGB[i]}, ${alpha}); }`).join('\n');
     if (style.textContent !== css) style.textContent = css;
   }

@@ -88,6 +88,9 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
 - **The lookup panel over manga** (and on the desktop) draws words with the book panel's `LookupGroupItem`; the page slides up while the panel
   would cover the bubble (`MangaGestureMath.shiftAbovePanel`).
 - **Background sound's timer** lives in `AmbiencePlayer` only, never in the settings: tonight's timer must not silence tomorrow's book.
+- **Colours of a highlight stand under the first word** (`HighlightControls.underWord`): a tap inside one is mostly a question about the word.
+  For a new highlight they stand on top, as that is what the long press was for.
+- **Wide windows** (`LayoutMode.Expanded`): the shelf's buttons stand on top, tabs keep a normal width; on a phone everything is in thumb reach.
 - **Pictures to share** go through `SharePicture`: what is on screen is recorded as it is drawn.
 - **Keep playing:** read aloud and the audiobook go on with the screen off or the app in the background
   (owner's call 2026-11-20: user-started playback, so the switch "Read aloud with the screen off" is on

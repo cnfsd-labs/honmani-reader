@@ -44,8 +44,8 @@ conjugated: 食べさせられなかった leads straight to 食べる.
   "Back to where you were" returns. Bookmarks are in the backup
 - Highlights in four colours (EPUB): long press a word, choose what to mark (selection, sentence, or paragraph; a sentence
   at first, then the one you chose last) and a colour in the lookup panel; a new highlight replaces any it overlaps. They
-  show in every theme; a tap on one offers its colours and "Remove highlight" (Undo); the reader menu
-  lists them and jumps to one. In the backup. Making them needs "Look up selected text" (existing ones
+  show in every theme; a tap on one shows the word's meaning, then its colours and a bin (Undo); the reader menu
+  lists them and jumps to one; Progress shows all of all books as small pages. In the backup. Making them needs "Look up selected text" (existing ones
   stay when it is off)
 - Readings, definitions, word frequency, pitch accent and kanji details for every tap; tap a Japanese
   word inside a definition or example sentence to look it up in turn (Back steps out, nothing counted);
