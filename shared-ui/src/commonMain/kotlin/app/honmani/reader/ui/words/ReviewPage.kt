@@ -91,6 +91,7 @@ import app.honmani.reader.sharedui.resources.review_start_description
 import app.honmani.reader.ui.CardArt
 import app.honmani.reader.ui.PullDownSheet
 import app.honmani.reader.ui.review.ReadNext
+import app.honmani.reader.ui.review.ReadNextButton
 import app.honmani.reader.ui.review.ReviewScopeChoice
 import app.honmani.reader.ui.settings.ReviewSettingsSection
 import app.honmani.reader.ui.theme.LocalEInk
@@ -220,18 +221,7 @@ fun ReviewPage(
             }
             if (readNext != null && state.mode in EMPTY_MODES) {
                 Spacer(Modifier.height(8.dp))
-                Button(onClick = { onReadNext(readNext) }) {
-                    Text(
-                        when (readNext) {
-                            is ReadNext.Continue -> stringResource(Res.string.review_continue_reading, readNext.title)
-                            ReadNext.Sample -> stringResource(Res.string.library_empty_sample)
-                            ReadNext.Library -> stringResource(Res.string.review_go_to_library)
-                        },
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center,
-                    )
-                }
+                ReadNextButton(readNext, onReadNext)
             }
             Spacer(Modifier.weight(1f))
             if (state.mode != ReviewPageMode.NoWords) ScopePicker(choice, onPickBook = { pickBook = true })

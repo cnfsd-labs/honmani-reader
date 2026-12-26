@@ -25,13 +25,16 @@ object ReviewSentences {
      */
     fun pick(word: WordEntity, lookups: List<WordLookupEntity>, reviews: Int): ReviewSentence? {
         val found = lookups
-            .map { ReviewSentence(it.sentence, it.surfaceStart, it.surfaceEnd, it.bookId, it.bookTitle, it.position, it.manga) }
+            .map(::of)
             .filter(::usable)
             .distinctBy { it.text }
         if (found.isNotEmpty()) return found[reviews.coerceAtLeast(0) % found.size]
         val latest = ReviewSentence(word.lastSentence, word.lastSurfaceStart, word.lastSurfaceEnd, null, word.lastBookTitle)
         return latest.takeIf(::usable)
     }
+
+    fun of(lookup: WordLookupEntity) =
+        ReviewSentence(lookup.sentence, lookup.surfaceStart, lookup.surfaceEnd, lookup.bookId, lookup.bookTitle, lookup.position, lookup.manga)
 
     private fun usable(sentence: ReviewSentence) =
         sentence.text.isNotBlank() && sentence.start >= 0 && sentence.end > sentence.start && sentence.end <= sentence.text.length

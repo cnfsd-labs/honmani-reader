@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -90,22 +91,22 @@ fun rememberCelebration(start: Boolean, durationMs: Int = PETALS_MS): () -> Floa
 /**
  * Petals that burst from [from] (a share of this element's size), slow down and drift to the
  * ground, drawn over the element ([behind]: under what is in it) and beyond its edges. [progress] 0
- * and 1 draw nothing.
+ * and 1 draw nothing. In this element from [faintBelow] of its height down, where its words are, they are faint.
  */
 @Composable
-fun Modifier.petals(progress: () -> Float, reach: Dp, count: Int = 36, size: Dp = 6.dp, from: Offset = Offset(0.5f, 0.5f), behind: Boolean = false): Modifier {
+fun Modifier.petals(progress: () -> Float, reach: Dp, count: Int = 36, size: Dp = 6.dp, from: Offset = Offset(0.5f, 0.5f), behind: Boolean = false, faintBelow: Float = 1f): Modifier {
     if (!LocalMotionEnabled.current) return this
     val colors = celebrationColors()
     val petals = remember(count) { Random(PETAL_SEED).let { random -> List(count) { Petal(random) } } }
     return drawWithContent {
         if (!behind) drawContent()
         val t = progress()
-        if (t > 0f && t < 1f) drawPetals(petals, t, Offset(this.size.width * from.x, this.size.height * from.y), reach.toPx(), size.toPx(), colors)
+        if (t > 0f && t < 1f) drawPetals(petals, t, Offset(this.size.width * from.x, this.size.height * from.y), reach.toPx(), size.toPx(), colors, words = Rect(0f, this.size.height * faintBelow, this.size.width, this.size.height))
         if (behind) drawContent()
     }
 }
 
-private fun DrawScope.drawPetals(petals: List<Petal>, t: Float, origin: Offset, reach: Float, size: Float, colors: List<Color>) {
+private fun DrawScope.drawPetals(petals: List<Petal>, t: Float, origin: Offset, reach: Float, size: Float, colors: List<Color>, words: Rect) {
     // Out fast and slowing down (air), falling ever quicker to a steady drift.
     val out = 1f - exp(-5f * t)
     val fall = reach * 0.9f * t * t
@@ -120,7 +121,7 @@ private fun DrawScope.drawPetals(petals: List<Petal>, t: Float, origin: Offset, 
             // Turning over in the air: seen from the side it is narrow.
             scale(size * petal.size * (0.35f + 0.65f * abs(cos(petal.sway + petal.flutter * t))), size * petal.size, Offset.Zero)
         }) {
-            drawPath(PETAL, colors[petal.colour % colors.size], alpha = alpha)
+            drawPath(PETAL, colors[petal.colour % colors.size], alpha = if (words.contains(Offset(x, y))) alpha * 0.16f else alpha)
         }
     }
 }
@@ -148,7 +149,7 @@ fun CelebrationDialog(onDismiss: () -> Unit, start: Boolean = true, content: @Co
                     .pointerInput(Unit) { detectTapGestures {} }
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.extraLarge)
                     // Over the card but under its words and buttons, which stay readable.
-                    .petals(rememberCelebration(start), reach = 320.dp, count = 64, size = 7.dp, from = Offset(0.5f, 0.3f), behind = true),
+                    .petals(rememberCelebration(start), reach = 320.dp, count = 64, size = 7.dp, from = Offset(0.5f, 0.3f), behind = true, faintBelow = 0.42f),
             ) {
                 CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface, content = content)
             }

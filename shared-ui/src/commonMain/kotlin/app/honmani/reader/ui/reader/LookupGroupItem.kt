@@ -131,6 +131,8 @@ internal fun LookupGroupItem(
     furigana: String = "",
     /** The sentence the word was tapped in, for "met before" ([MetBefore]); null shows none. */
     metIn: String? = null,
+    /** A menu of the word's own, after its buttons. */
+    menu: (@Composable () -> Unit)? = null,
 ) {
     val folded = detail == Detail.FOLDED
     val motion = LocalMotionEnabled.current
@@ -203,6 +205,7 @@ internal fun LookupGroupItem(
                         }
                     }
                 }
+                menu?.invoke()
             }
         }
         if (folded) {

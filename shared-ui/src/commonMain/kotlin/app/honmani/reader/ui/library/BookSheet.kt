@@ -91,6 +91,7 @@ import app.honmani.reader.sharedui.resources.book_fit_hard
 import app.honmani.reader.sharedui.resources.book_folder_add
 import app.honmani.reader.sharedui.resources.book_hidden
 import app.honmani.reader.sharedui.resources.book_known_words
+import app.honmani.reader.sharedui.resources.book_learned_since
 import app.honmani.reader.sharedui.resources.book_new_words
 import app.honmani.reader.sharedui.resources.book_new_words_choose
 import app.honmani.reader.sharedui.resources.book_new_words_gain
@@ -488,7 +489,6 @@ private fun DifficultyCard(
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            ProgressBar(progress = { difficulty.score / 100f }, modifier = Modifier.fillMaxWidth())
             stats.coverage?.let { coverage ->
                 // Rounded down: 99.6% isn't all of them.
                 val percent = (coverage.known * 100).toInt()
@@ -499,7 +499,7 @@ private fun DifficultyCard(
                 )
                 ProgressBar(progress = { coverage.known.toFloat() }, modifier = Modifier.fillMaxWidth())
             }
-            stats.coverage?.road?.let { BookRoadChart(it, stats.progress, showNote = expanded) }
+            stats.coverage?.road?.let { BookRoadChart(it, stats.progress) }
             onLearn?.let { NewWordsRow(stats.coverage, it) }
             if (expanded) {
                 Text(
@@ -622,6 +622,14 @@ private fun Statistics(stats: BookStatistics) {
                 text = dates.joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        // Then and now: a reason to open an old book again.
+        stats.coverage?.learnedSince?.takeIf { it > 0 }?.let {
+            Text(
+                text = pluralStringResource(Res.plurals.book_learned_since, it, it),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary,
             )
         }
     }

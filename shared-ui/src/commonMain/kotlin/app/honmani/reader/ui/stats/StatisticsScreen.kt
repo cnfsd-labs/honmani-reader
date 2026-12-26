@@ -17,7 +17,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -100,6 +99,7 @@ import app.honmani.reader.sharedui.resources.stats_books_today
 import app.honmani.reader.sharedui.resources.stats_characters
 import app.honmani.reader.sharedui.resources.stats_chart_description
 import app.honmani.reader.sharedui.resources.stats_chart_highest
+import app.honmani.reader.sharedui.resources.stats_chart_lowest
 import app.honmani.reader.sharedui.resources.stats_chart_next
 import app.honmani.reader.sharedui.resources.stats_chart_previous
 import app.honmani.reader.sharedui.resources.stats_chart_total
@@ -115,13 +115,11 @@ import app.honmani.reader.sharedui.resources.stats_faster
 import app.honmani.reader.sharedui.resources.stats_hours_minutes
 import app.honmani.reader.sharedui.resources.stats_how
 import app.honmani.reader.sharedui.resources.stats_keep_streak
-import app.honmani.reader.sharedui.resources.stats_chart_lowest
 import app.honmani.reader.sharedui.resources.stats_lookup_rate
 import app.honmani.reader.sharedui.resources.stats_lookup_trend
 import app.honmani.reader.sharedui.resources.stats_lookups
 import app.honmani.reader.sharedui.resources.stats_minutes
 import app.honmani.reader.sharedui.resources.stats_no_time
-import app.honmani.reader.sharedui.resources.stats_open_library
 import app.honmani.reader.sharedui.resources.stats_removed_book
 import app.honmani.reader.sharedui.resources.stats_same_speed
 import app.honmani.reader.sharedui.resources.stats_slower
@@ -146,6 +144,8 @@ import app.honmani.reader.sharedui.resources.stats_yesterday
 import app.honmani.reader.ui.InfoButton
 import app.honmani.reader.ui.InfoDialog
 import app.honmani.reader.ui.mediumDateFormat
+import app.honmani.reader.ui.review.ReadNext
+import app.honmani.reader.ui.review.ReadNextButton
 import app.honmani.reader.ui.theme.Haptic
 import app.honmani.reader.ui.theme.LocalEInk
 import app.honmani.reader.ui.theme.ja
@@ -171,7 +171,9 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun StatisticsContent(
     modifier: Modifier = Modifier,
-    onOpenLibrary: () -> Unit = {},
+    /** What to read when nothing was read (today), and going there. */
+    readNext: ReadNext? = null,
+    onReadNext: (ReadNext) -> Unit = {},
     /** The reading calendar and the records, shown with all time. */
     calendar: @Composable () -> Unit = {},
     viewModel: StatisticsViewModel = viewModel(factory = StatisticsViewModel.factory(LocalHonmaniContainer.current)),
@@ -223,14 +225,12 @@ fun StatisticsContent(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Button(onClick = onOpenLibrary) { Text(stringResource(Res.string.stats_open_library)) }
+                readNext?.let { ReadNextButton(it, onReadNext) }
             }
             Headline(summary, onInfo = { explaining = true })
             if (summary.period == StatsPeriod.TODAY && summary.seconds == 0L && summary.anyReading) {
                 // Nothing to count yet today: the way to change that instead of a page of zeros.
-                Button(onClick = onOpenLibrary, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-                    Text(stringResource(Res.string.stats_open_library))
-                }
+                readNext?.let { ReadNextButton(it, onReadNext, Modifier.fillMaxWidth().heightIn(min = 56.dp)) }
             } else {
                 Tiles(current)
             }
@@ -248,6 +248,8 @@ fun StatisticsContent(
                         bars = summary.chart,
                         label = { it.day.format(dayFormat) },
                         axis = ChartAxis.EveryBar { it.day.format(weekdayFormat) },
+                        // Under "Today" it starts on today, also when nothing was read yet.
+                        latest = summary.period == StatsPeriod.TODAY,
                     )
                 }
                 StatsPeriod.ALL -> {
@@ -609,9 +611,9 @@ private fun BooksToday(books: List<Pair<Long, DayTotal>>, titles: Map<Long, Stri
  * shows its [label] and values above the chart (the latest bar's by default).
  */
 @Composable
-private fun BarChart(title: String, bars: List<DayTotal>, label: @Composable (DayTotal) -> String, axis: ChartAxis) {
+private fun BarChart(title: String, bars: List<DayTotal>, label: @Composable (DayTotal) -> String, axis: ChartAxis, latest: Boolean = false) {
     if (bars.isEmpty()) return
-    var selected by rememberSaveable(bars.size) { mutableStateOf(bars.indexOfLast { it.seconds > 0 }.takeIf { it >= 0 } ?: bars.lastIndex) }
+    var selected by rememberSaveable(bars.size, latest) { mutableStateOf(bars.indexOfLast { it.seconds > 0 }.takeIf { it >= 0 && !latest } ?: bars.lastIndex) }
     val bar = bars[selected.coerceIn(bars.indices)]
     val color = MaterialTheme.colorScheme.primary
     val baseline = MaterialTheme.colorScheme.outlineVariant
@@ -1007,6 +1009,16 @@ fun duration(seconds: Long): String {
         minutes == 0L -> stringResource(Res.string.stats_under_a_minute)
         minutes < 60 -> stringResource(Res.string.stats_minutes, minutes)
         else -> stringResource(Res.string.stats_hours_minutes, minutes / 60, minutes % 60)
+    }
+}
+
+/** [duration] outside of a composition, for a message. */
+suspend fun durationOf(seconds: Long): String {
+    val minutes = seconds / 60
+    return when {
+        minutes == 0L -> getString(Res.string.stats_under_a_minute)
+        minutes < 60 -> getString(Res.string.stats_minutes, minutes)
+        else -> getString(Res.string.stats_hours_minutes, minutes / 60, minutes % 60)
     }
 }
 

@@ -82,6 +82,7 @@ import app.honmani.reader.sharedui.resources.read_aloud_play
 import app.honmani.reader.sharedui.resources.read_aloud_previous
 import app.honmani.reader.sharedui.resources.read_aloud_speed
 import app.honmani.reader.sharedui.resources.read_aloud_speed_label
+import app.honmani.reader.ui.PlainTrack
 import app.honmani.reader.ui.theme.Haptic
 import app.honmani.reader.ui.theme.LocalMotionEnabled
 import app.honmani.reader.ui.theme.motionEffects
@@ -188,6 +189,7 @@ fun ReadAloudBar(
                                     rateSlider.value = snapped
                                 }
                             },
+                            track = { PlainTrack(it) },
                             onValueChangeFinished = { onRateChange(ReadAloudSettings.snapRate(rateSlider.value)) },
                             modifier = Modifier
                                 .weight(1f)
@@ -278,6 +280,7 @@ fun ReadAloudBar(
                                             offsetSlider.value = offsetSeconds(snapped)
                                         }
                                     },
+                                    track = { PlainTrack(it) },
                                     onValueChangeFinished = {
                                         onOffsetChange(offsetMsOf(offsetSlider.value))
                                     },

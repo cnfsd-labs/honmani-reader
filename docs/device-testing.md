@@ -483,7 +483,8 @@ adb shell bmgr enable false
   milestones on the media stream (ringer silent or vibrate does not mute them), never while read aloud,
   an audiobook or other media plays.
 - Settings -> Reading -> Background sound (also in the reader menu and a manga's ⋮): starts within a second, stops on Home, screen off,
-  or back in the library; softer while read aloud speaks; interface sounds still play over it.
+  or back in the library; softer while read aloud speaks; interface sounds still play over it. "Fade out after" 15 min (reader
+  menu): quieter in the last minute, then silent; the next book opened plays again.
 - A book last read 3+ days ago with a lookup that day opens with "Welcome back" (last sentence, last words): goes with a tap or the next page.
 - Settings -> Appearance -> Animations (on by default): off, E-ink mode or Android's animations off stop
   tab fades, panel slides, card moves and growing progress bars (the screens still change); on brings
@@ -514,6 +515,8 @@ adb shell bmgr enable false
 - Refresh: read a bit and go back to the library, or finish a review session, or change the goal, or leave
   the app: the widget follows. With the hourly switch on, `adb shell dumpsys jobscheduler | grep -i honmani`
   lists a periodic job while a widget is placed; removing the last widget or turning the switch off drops it.
+- "Honmani: your words": the word, a tap its reading and meaning, the next tap another word; one row high the answer takes the word's
+  place. Without saved words it says so, and a tap opens the app.
 
 ## Library: refresh
 
@@ -544,6 +547,8 @@ adb shell bmgr enable false
   of the clock, camera and gesture bar.
 - Continuous mode: pinch, double tap, then drag in any direction and to the very first and last page; words can still be tapped; Back zooms out.
 - Tap the page's middle -> the bars and Android's status bar go, the page doesn't move; leave the viewer -> the status bar is back.
+- Tap a bubble low on the page: the page slides up until the bubble is over the panel, and back when it closes. A word learned there:
+  its review answer shows the panel (Settings -> Flashcards -> manga picture), a tap makes it large.
 - Leave a manga open, lock the phone for ten minutes -> Progress, Statistics: "Today" has not grown.
 - The panel's definitions look as in a book: furigana above example sentences, nothing underlined; a tap on a character looks it up.
 - Slider: a tick for each page, the thumb stays under the finger (`logcat -s Honmani.haptic`). Speech bubble symbol -> frames on and off.

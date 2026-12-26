@@ -2,12 +2,14 @@ package app.honmani.reader.ui.progress
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,14 +26,11 @@ import app.honmani.reader.data.stats.PersonalRecords
 import app.honmani.reader.data.stats.Trend
 import app.honmani.reader.data.stats.WeekRecap
 import app.honmani.reader.sharedui.resources.Res
-import app.honmani.reader.sharedui.resources.progress_recap_characters
-import app.honmani.reader.sharedui.resources.progress_recap_compared
-import app.honmani.reader.sharedui.resources.progress_recap_days
 import app.honmani.reader.sharedui.resources.progress_recap_less
+import app.honmani.reader.sharedui.resources.progress_recap_line
 import app.honmani.reader.sharedui.resources.progress_recap_more
 import app.honmani.reader.sharedui.resources.progress_recap_nothing
 import app.honmani.reader.sharedui.resources.progress_recap_same
-import app.honmani.reader.sharedui.resources.progress_recap_time
 import app.honmani.reader.sharedui.resources.progress_recap_title
 import app.honmani.reader.sharedui.resources.progress_record_busiest
 import app.honmani.reader.sharedui.resources.progress_record_characters
@@ -41,100 +40,55 @@ import app.honmani.reader.sharedui.resources.progress_record_streak
 import app.honmani.reader.sharedui.resources.progress_record_today
 import app.honmani.reader.sharedui.resources.progress_records_title
 import app.honmani.reader.sharedui.resources.stats_days
-import app.honmani.reader.sharedui.resources.stats_days_of_week
 import app.honmani.reader.ui.mediumDateFormat
 import app.honmani.reader.ui.stats.characters
 import app.honmani.reader.ui.stats.duration
-import app.honmani.reader.ui.stats.number
 import kotlin.math.abs
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * What changed in the last 7 days: time, characters and days read, each against the 7 days before. Plain
- * counts, never a verdict: reading less is not coloured as bad.
+ * The last 7 days in a line, with how the time compares to the 7 days before; opens the statistics.
+ * Plain counts, never a verdict: reading less is not coloured as bad.
  */
 @Composable
-fun RecapCard(recap: WeekRecap) {
+fun RecapCard(recap: WeekRecap, onOpen: () -> Unit) {
     Card(
+        onClick = onOpen,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth().padding(20.dp)) {
-            val compare = recap.hasEarlier
-            FlowRow(itemVerticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(20.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.weight(1f)) {
                 Text(
                     stringResource(Res.string.progress_recap_title),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.semantics { heading() },
                 )
-                // Said once here, so each line needs only its arrow and number.
-                if (compare) {
+                Text(
+                    if (recap.seconds == 0L && recap.characters == 0L) {
+                        stringResource(Res.string.progress_recap_nothing)
+                    } else {
+                        pluralStringResource(Res.plurals.progress_recap_line, recap.daysRead, duration(recap.seconds), recap.daysRead)
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                if (recap.hasEarlier) {
+                    val amount = duration(abs(recap.secondsChange))
                     Text(
-                        stringResource(Res.string.progress_recap_compared),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        when (recap.timeTrend) {
+                            Trend.UP -> stringResource(Res.string.progress_recap_more, amount)
+                            Trend.DOWN -> stringResource(Res.string.progress_recap_less, amount)
+                            Trend.SAME -> stringResource(Res.string.progress_recap_same)
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (recap.timeTrend == Trend.UP) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
-            if (recap.seconds == 0L && recap.characters == 0L) {
-                Text(stringResource(Res.string.progress_recap_nothing), style = MaterialTheme.typography.bodyMedium)
-            }
-            InsightRow(
-                label = stringResource(Res.string.progress_recap_time),
-                value = duration(recap.seconds),
-                trend = recap.timeTrend.takeIf { compare },
-                amount = duration(abs(recap.secondsChange)),
-            )
-            InsightRow(
-                label = stringResource(Res.string.progress_recap_characters),
-                value = characters(recap.characters),
-                trend = recap.charactersTrend.takeIf { compare },
-                amount = number(abs(recap.charactersChange)),
-            )
-            InsightRow(
-                label = stringResource(Res.string.progress_recap_days),
-                value = stringResource(Res.string.stats_days_of_week, recap.daysRead),
-                trend = recap.daysTrend.takeIf { compare },
-                amount = number(abs(recap.daysChange).toLong()),
-            )
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-    }
-}
-
-/** "3 h more"; [amount] is the size of the change, without a sign. */
-@Composable
-private fun changeText(trend: Trend, amount: String): String = when (trend) {
-    Trend.UP -> stringResource(Res.string.progress_recap_more, amount)
-    Trend.DOWN -> stringResource(Res.string.progress_recap_less, amount)
-    Trend.SAME -> stringResource(Res.string.progress_recap_same)
-}
-
-/** A label, how it changed ("▲ 1 h 2 min") and its value on one line; one stop for a screen reader, in words. */
-@Composable
-private fun InsightRow(label: String, value: String, trend: Trend?, amount: String) {
-    val description = listOfNotNull(label, value, trend?.let { changeText(it, amount) }).joinToString(", ")
-    val change = when (trend) {
-        Trend.UP -> "▲ $amount"
-        Trend.DOWN -> "▼ $amount"
-        Trend.SAME -> "="
-        null -> null
-    }
-    FlowRow(
-        itemVerticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = description },
-    ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-        if (change != null) {
-            Text(
-                change,
-                style = MaterialTheme.typography.labelMedium,
-                color = if (trend == Trend.UP) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Text(value, style = MaterialTheme.typography.titleMedium)
     }
 }
 

@@ -198,6 +198,16 @@ object MangaGestureMath {
     }
 
     /**
+     * How far the page moves up (0 or less) so that a bubble from [top] to [bottom] is above a panel of
+     * [panelHeight] at the bottom. Its beginning stays below [topSpace], even if its end is then covered.
+     */
+    fun shiftAbovePanel(top: Float, bottom: Float, containerHeight: Float, panelHeight: Float, topSpace: Float, gap: Float): Float {
+        if (panelHeight <= 0f || containerHeight <= 0f) return 0f
+        val covered = bottom - (containerHeight - panelHeight - gap)
+        return -covered.coerceAtMost(top - topSpace).coerceAtLeast(0f)
+    }
+
+    /**
      * Returns the normalized portion of the page currently visible inside [containerSize], clamped
      * to `0f..1f`. Used by the "Scan visible area" floating action when zoomed in.
      */

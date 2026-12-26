@@ -34,7 +34,7 @@ import org.jetbrains.compose.resources.stringResource
  * does not know. The part already walked is filled; a post stands at the reading point.
  */
 @Composable
-internal fun BookRoadChart(road: BookRoad, progress: Float, showNote: Boolean, modifier: Modifier = Modifier) {
+internal fun BookRoadChart(road: BookRoad, progress: Float, modifier: Modifier = Modifier) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = modifier) {
         Text(
             stringResource(Res.string.book_road),
@@ -74,13 +74,11 @@ internal fun BookRoadChart(road: BookRoad, progress: Float, showNote: Boolean, m
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        if (showNote) {
-            Text(
-                stringResource(Res.string.book_road_note),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        Text(
+            stringResource(Res.string.book_road_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

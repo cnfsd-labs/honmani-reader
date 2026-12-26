@@ -2,6 +2,9 @@ package app.honmani.reader.audio
 
 import app.honmani.reader.data.settings.AmbienceSettings
 import kotlin.concurrent.thread
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /** Where the background sound goes: 16-bit stereo at [AmbienceSound.RATE]. */
 interface AmbienceOutput : AutoCloseable {
@@ -22,6 +25,7 @@ class AmbiencePlayer(
     private val recording: (AmbienceScene) -> ByteArray?,
     /** Read aloud, an audiobook or a word is being said: the background sound goes down. */
     private val speaking: () -> Boolean = { false },
+    private val now: () -> Long = System::currentTimeMillis,
 ) {
     private val lock = Any()
     private val holders = HashSet<Any>()
@@ -32,9 +36,23 @@ class AmbiencePlayer(
     var playing = false
         private set
 
-    /** [holder] wants the sound until it lets go ([release]). */
+    private val _timer = MutableStateFlow<Timer?>(null)
+
+    /** When the sound goes quiet by itself (reading in bed); null: it plays on. */
+    val timer: StateFlow<Timer?> = _timer.asStateFlow()
+
+    /** Goes quiet [minutes] from now, slowly over the last one; null plays on. */
+    fun stopAfter(minutes: Int?) {
+        _timer.value = minutes?.let { Timer(it, now() + it * 60_000L) }
+        wake()
+    }
+
+    /** [holder] wants the sound until it lets go ([release]). A timer that ran out is over with the next book. */
     fun hold(holder: Any) {
-        synchronized(lock) { holders += holder }
+        synchronized(lock) {
+            if (holders.isEmpty() && share() == 0f) _timer.value = null
+            holders += holder
+        }
         wake()
     }
 
@@ -48,7 +66,10 @@ class AmbiencePlayer(
     }
 
     private fun wanted(): AmbienceScene =
-        if (synchronized(lock) { holders.isEmpty() }) AmbienceScene.OFF else settings.scene.value
+        if (synchronized(lock) { holders.isEmpty() } || share() == 0f) AmbienceScene.OFF else settings.scene.value
+
+    /** How much of the loudness the timer leaves: all of it until the last minute, then less and less. */
+    private fun share(): Float = _timer.value?.let { ((it.at - now()) / LAST_MINUTE_MS).coerceIn(0f, 1f) } ?: 1f
 
     private fun wake() {
         if (wanted() == AmbienceScene.OFF) return
@@ -88,8 +109,8 @@ class AmbiencePlayer(
             val wish = wanted()
             val target = when {
                 wish != scene -> 0f
-                speaking() -> loudness(settings.volume.value) * WHILE_SPEAKING
-                else -> loudness(settings.volume.value)
+                speaking() -> loudness(settings.volume.value) * WHILE_SPEAKING * share()
+                else -> loudness(settings.volume.value) * share()
             }
             if (gain <= SILENT && wish != scene) {
                 if (wish == AmbienceScene.OFF) break
@@ -112,7 +133,13 @@ class AmbiencePlayer(
 
     private fun sound(scene: AmbienceScene): AmbienceSound? = recording(scene)?.let(AmbienceRecording::of)?.let { AmbienceSound(it) }
 
+    /** [minutes] as chosen, over [at] (epoch milliseconds). */
+    data class Timer(val minutes: Int, val at: Long)
+
     companion object {
+        /** The minutes to choose from. */
+        val TIMERS = listOf(15, 30, 60)
+        private const val LAST_MINUTE_MS = 60_000f
         private const val BLOCK = 1_024
         private const val SILENT = 0.002f
         private const val WHILE_SPEAKING = 0.35f

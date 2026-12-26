@@ -4,4 +4,5 @@
     <color name="widget_preview_text">#FFE4E1E6</color>
     <color name="widget_preview_text_secondary">#FFC7C5D0</color>
     <color name="widget_preview_accent">#FFC7C5D0</color>
+    <color name="widget_preview_tile">#FF2C2C33</color>
 </resources>

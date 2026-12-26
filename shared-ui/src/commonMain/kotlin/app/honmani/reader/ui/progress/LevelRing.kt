@@ -56,7 +56,8 @@ fun LevelRing(level: ReadingLevel, modifier: Modifier = Modifier) {
     // Seconds since it appeared, for the sparks.
     val clock = remember { Animatable(0f) }
     LaunchedEffect(motion) { if (motion) clock.animateTo(SPARKS_S, tween((SPARKS_S * 1_000).toInt(), easing = LinearEasing)) }
-    LevelRing(level.level, { sweep.value }, modifier, sparks = { if (motion) clock.value else SPARKS_S }, target = level.fraction)
+    LevelRing(level.level, { sweep.value }, modifier, // An empty ring has no tip to spark.
+        sparks = { if (motion && level.fraction > 0.02f) clock.value else SPARKS_S }, target = level.fraction)
 }
 
 /** The ring itself, [fraction] full; [numberScale] is for the number's pop when the level changes. */

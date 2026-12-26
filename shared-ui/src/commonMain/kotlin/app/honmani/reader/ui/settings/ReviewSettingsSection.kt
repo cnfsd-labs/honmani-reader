@@ -48,6 +48,7 @@ fun ReviewSettingsSection(inSheet: Boolean = false) {
     val autoPlayContent by settings.autoPlayContent.collectAsStateWithLifecycle()
     val knownAfter by settings.knownAfterDays.collectAsStateWithLifecycle()
     val reviewInPanel by settings.reviewInPanel.collectAsStateWithLifecycle()
+    val mangaPicture by settings.mangaPicture.collectAsStateWithLifecycle()
     val swipeBeforeReveal by settings.swipeBeforeReveal.collectAsStateWithLifecycle()
     SettingsTextRow(SettingsEntry.NEW_PER_DAY, colors = itemColors)
     Chips {
@@ -89,6 +90,7 @@ fun ReviewSettingsSection(inSheet: Boolean = false) {
             label = { Text(stringResource(Res.string.review_settings_front_word)) },
         )
     }
+    SettingsSwitchRow(SettingsEntry.MANGA_PICTURE, checked = mangaPicture, onCheckedChange = settings::setMangaPicture, colors = itemColors)
     SettingsSwitchRow(SettingsEntry.SPEAKERS, checked = speakers, onCheckedChange = settings::setSpeakers, colors = itemColors)
     SettingsTextRow(SettingsEntry.AUTO_PLAY, colors = itemColors, info = Res.string.review_settings_auto_play_details)
     Chips {

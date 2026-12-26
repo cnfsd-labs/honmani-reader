@@ -28,6 +28,11 @@ class ReviewSettings(private val preferences: KeyValueStore) {
     /** The front shows the saved sentence with the word marked; off: the word alone. */
     val showSentence: StateFlow<Boolean> = _showSentence.asStateFlow()
 
+    private val _mangaPicture = MutableStateFlow(preferences.getBoolean(KEY_MANGA_PICTURE, true))
+
+    /** The answer of a word looked up in a manga shows the picture it was read in. */
+    val mangaPicture: StateFlow<Boolean> = _mangaPicture.asStateFlow()
+
     private val _speakers = MutableStateFlow(preferences.getBoolean(KEY_SPEAKERS, true))
 
     /** The card shows speaker buttons for the word and the sentence. */
@@ -73,6 +78,11 @@ class ReviewSettings(private val preferences: KeyValueStore) {
         preferences.edit { putBoolean(KEY_SENTENCE, value) }
     }
 
+    fun setMangaPicture(value: Boolean) {
+        _mangaPicture.value = value
+        preferences.edit { putBoolean(KEY_MANGA_PICTURE, value) }
+    }
+
     fun setSpeakers(value: Boolean) {
         _speakers.value = value
         preferences.edit { putBoolean(KEY_SPEAKERS, value) }
@@ -108,6 +118,7 @@ class ReviewSettings(private val preferences: KeyValueStore) {
         _newPerDay.value = storedNewPerDay()
         _reviewsPerDay.value = storedReviewsPerDay()
         _showSentence.value = preferences.getBoolean(KEY_SENTENCE, true)
+        _mangaPicture.value = preferences.getBoolean(KEY_MANGA_PICTURE, true)
         _speakers.value = preferences.getBoolean(KEY_SPEAKERS, true)
         _autoPlay.value = storedAutoPlay()
         _autoPlayContent.value = storedAutoPlayContent()
@@ -134,6 +145,7 @@ class ReviewSettings(private val preferences: KeyValueStore) {
         const val KEY_NEW_PER_DAY = "review_new_per_day"
         const val KEY_REVIEWS_PER_DAY = "review_reviews_per_day"
         const val KEY_SENTENCE = "review_show_sentence"
+        const val KEY_MANGA_PICTURE = "review_manga_picture"
         const val KEY_SPEAKERS = "review_speakers"
         const val KEY_AUTO_PLAY = "review_auto_play"
         const val KEY_AUTO_PLAY_CONTENT = "review_auto_play_content"

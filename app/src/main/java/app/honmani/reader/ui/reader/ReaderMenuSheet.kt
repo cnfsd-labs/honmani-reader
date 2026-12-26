@@ -289,8 +289,9 @@ private fun MenuTile(icon: ImageVector, label: StringResource, onClick: () -> Un
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 12.dp).alpha(if (enabled) 1f else DISABLED_ALPHA),
+            // The icons stand on one line, also beside a label of two lines.
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 14.dp).alpha(if (enabled) 1f else DISABLED_ALPHA),
         ) {
             Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             Text(stringResource(label), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)

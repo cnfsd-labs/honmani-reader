@@ -1,5 +1,6 @@
 package app.honmani.reader.data.dictionary
 
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -16,6 +17,21 @@ class DictionaryCatalogTest {
             val expected = if (kind == CatalogDictionary.Kind.JAPANESE || kind == CatalogDictionary.Kind.NAMES) 0 else 1
             assertEquals(kind.name, expected, dictionaries.count { it.kind == kind && it.recommended })
         }
+    }
+
+    @Test
+    fun installedDictionariesHaveReadableNamesAndDates() {
+        assertEquals("Wiktionary (Japanese)", DictionaryCatalog.nameOf("wty-ja-ja"))
+        assertEquals("Jitendex", DictionaryCatalog.nameOf("Jitendex.org [2026-11-23]"))
+        assertEquals("Jiten frequency", DictionaryCatalog.nameOf("Jiten"))
+        assertEquals("新明解", DictionaryCatalog.nameOf("新明解"))
+
+        assertEquals(LocalDate.of(2026, 11, 23), DictionaryCatalog.dateOf("2026.11.23.0"))
+        assertEquals(LocalDate.of(2026, 11, 27), DictionaryCatalog.dateOf("Jiten 26-11-27"))
+        assertEquals(LocalDate.of(2026, 11, 30), DictionaryCatalog.dateOf("kanjidic2.2026-334"))
+        assertEquals(null, DictionaryCatalog.dateOf("kanjium"))
+        assertEquals(null, DictionaryCatalog.dateOf("1.0.2"))
+        assertEquals(null, DictionaryCatalog.dateOf("2026.13.40"))
     }
 
     @Test

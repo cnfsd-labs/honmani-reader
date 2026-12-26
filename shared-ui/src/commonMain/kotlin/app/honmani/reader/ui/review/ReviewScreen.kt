@@ -74,6 +74,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -129,6 +130,8 @@ import app.honmani.reader.data.words.MangaPlace
 import app.honmani.reader.data.words.WordRepository
 import app.honmani.reader.lookup.Furigana
 import app.honmani.reader.lookup.FuriganaOverride
+import app.honmani.reader.sharedui.manga.MangaPictureView
+import app.honmani.reader.sharedui.manga.MangaPictures
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.platform.LocalPlatformActions
 import app.honmani.reader.sharedui.platform.PlatformBackHandler
@@ -288,6 +291,9 @@ fun ReviewScreen(
     // Predefined haptic effects follow the system's touch-feedback setting; the sounds are off by default.
     val haptics = rememberHaptics()
     val uiSounds = LocalHonmaniContainer.current.uiSounds
+    val container = LocalHonmaniContainer.current
+    val showPictures by container.reviewSettings.mangaPicture.collectAsStateWithLifecycle()
+    val pictures = container.mangaPictures.takeIf { showPictures }
     LaunchedEffect(viewModel) {
         viewModel.cues.collect { cue ->
             // Swiped answers already ticked when crossing the commit threshold; avoid a double buzz on release.
@@ -432,6 +438,7 @@ fun ReviewScreen(
                                     card = card,
                                     revealed = state.revealed,
                                     showSentence = state.showSentence,
+                                    pictures = pictures,
                                     swipeBeforeReveal = state.swipeBeforeReveal,
                                     entering = entering,
                                     onReveal = viewModel::reveal,
@@ -454,6 +461,7 @@ fun ReviewScreen(
                                 card = gone.card,
                                 revealed = gone.revealed,
                                 showSentence = gone.showSentence,
+                                pictures = pictures,
                                 leave = gone,
                                 onLeft = { if (leaving === gone) leaving = null },
                                 onReveal = {},
@@ -670,6 +678,8 @@ private fun CardFace(
     card: ReviewCardUi,
     revealed: Boolean,
     showSentence: Boolean,
+    /** Where a card's manga picture comes from; null: cards show none. */
+    pictures: MangaPictures?,
     onReveal: () -> Unit,
     /** Graded: got it (right) or forgot (left), and how far the card had been dragged. */
     onAnswer: (gotIt: Boolean, from: Float) -> Unit,
@@ -752,6 +762,9 @@ private fun CardFace(
         val roomHeight = maxHeight - CARD_PADDING * 2
         // Asked for while the front is read, so the back comes whole.
         val pitch = rememberPitch(card.expression, card.reading)
+        val picture by produceState(pictures?.loaded(card.sentence), card.sentence, pictures) {
+            value = card.sentence?.takeIf { it.manga != null }?.let { pictures?.load(it) }
+        }
         val cardBody: @Composable () -> Unit = {
             Column(
                 modifier = Modifier
@@ -840,6 +853,10 @@ private fun CardFace(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
                         )
+                    }
+                    picture?.let {
+                        Spacer(Modifier.height(16.dp))
+                        MangaPictureView(it, Modifier.widthIn(max = 420.dp).heightIn(max = 280.dp))
                     }
                     val title = card.sentence?.bookTitle
                     if (!title.isNullOrBlank()) {

@@ -148,6 +148,17 @@ internal fun HomeTabs(
                         Box(Modifier.onSizeChanged { barHeight = it.height }) { bottomBar() }
                         DisposableEffect(Unit) { onDispose { barHeight = 0 } }
                     }
+                    val onReadNext = { next: ReadNext ->
+                        when (next) {
+                            is ReadNext.Continue -> library.open(next.bookId)
+                            ReadNext.Library -> tab = HomeTab.LIBRARY
+                            ReadNext.Sample -> {
+                                // Back from the book is the library, where it now is.
+                                tab = HomeTab.LIBRARY
+                                library.addSample()
+                            }
+                        }
+                    }
                     val veil = MaterialTheme.colorScheme.background
                     Box(Modifier.fillMaxSize()) {
                 when (tab) {
@@ -180,17 +191,7 @@ internal fun HomeTabs(
                         dueIds = dueToday.mapTo(HashSet()) { it.id },
                         onStartReview = { overlays.reviewShown = true },
                         readNext = libraryState.readNext(),
-                        onReadNext = { next ->
-                            when (next) {
-                                is ReadNext.Continue -> library.open(next.bookId)
-                                ReadNext.Library -> tab = HomeTab.LIBRARY
-                                ReadNext.Sample -> {
-                                    // Back from the book is the library, where it now is.
-                                    tab = HomeTab.LIBRARY
-                                    library.addSample()
-                                }
-                            }
-                        },
+                        onReadNext = onReadNext,
                         reviewChoice = ReviewScopeChoice(reviewScope, reviewBooks.filter { !it.hidden }) {
                             container.reviewScope.value = it
                         },
@@ -210,7 +211,8 @@ internal fun HomeTabs(
                         bottomBar = tabBar,
                         onOpenBook = library::open,
                         pageCycle = progressTaps,
-                        onOpenLibrary = { tab = HomeTab.LIBRARY },
+                        readNext = libraryState.readNext(),
+                        onReadNext = onReadNext,
                         onOpenPlace = { bookId, position ->
                             overlays.openAt = bookId to position
                             library.open(bookId)

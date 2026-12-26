@@ -25,6 +25,9 @@ object ReadingSession {
         return start
     }
 
+    /** From this long in a book, leaving it says how long and how much was read. */
+    const val WORTH_SAYING_SECONDS = 120L
+
     /** Lookups a session needs before leaving a book offers its words. */
     const val REVIEW_OFFER_LOOKUPS = 5
 

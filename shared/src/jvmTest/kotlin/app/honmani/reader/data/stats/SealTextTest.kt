@@ -24,10 +24,11 @@ class SealTextTest {
     }
 
     @Test
-    fun everyMilestoneFitsASeal() {
+    fun everyMilestoneFitsASealAndCanBeRead() {
         for ((kind, goals) in Progression.TIERS) for (goal in goals) {
             val columns = SealText.columns(SealText.of(kind, goal))
             assertTrue("$kind $goal: $columns", columns.size <= 2 && columns.all { it.length in 1..3 })
+            assertTrue("$kind $goal has a reading", SealText.reading(SealText.of(kind, goal)).orEmpty().length >= 3)
         }
     }
 }

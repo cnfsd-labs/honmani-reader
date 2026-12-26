@@ -111,6 +111,9 @@ object ReadingStats {
     /** Speed is shown from ten minutes of reading. */
     private const val MIN_SPEED_SECONDS = 600L
 
+    /** The speed is compared with an earlier week from half an hour of reading in that week. */
+    private const val MIN_EARLIER_SECONDS = 1_800L
+
     /** A week with fewer characters than this says nothing about how often words are looked up. */
     private const val MIN_LOOKUP_CHARACTERS = 1_000L
 
@@ -136,14 +139,17 @@ object ReadingStats {
         fun days(count: Int, daysAgo: Long = 0) = (count - 1 downTo 0).map { total(today.minusDays(it + daysAgo)) }
         fun speedOf(days: List<DayTotal>) = speed(days.sumOf { it.seconds }, days.sumOf { it.characters })
 
+        // Little reading says little: a comparison with it showed "192% faster".
+        fun earlier(days: List<DayTotal>) = speedOf(days).takeIf { days.sumOf { it.seconds } >= MIN_EARLIER_SECONDS }
+
         val inPeriod = when (period) {
             StatsPeriod.TODAY -> listOf(total(today))
             StatsPeriod.WEEK -> days(7)
             StatsPeriod.ALL -> byDay.values.sortedBy { it.day }
         }
         val (speedNow, speedBefore) = when (period) {
-            StatsPeriod.TODAY -> speedOf(inPeriod) to speedOf(days(7, daysAgo = 1))
-            StatsPeriod.WEEK -> speedOf(inPeriod) to speedOf(days(7, daysAgo = 7))
+            StatsPeriod.TODAY -> speedOf(inPeriod) to earlier(days(7, daysAgo = 1))
+            StatsPeriod.WEEK -> speedOf(inPeriod) to earlier(days(7, daysAgo = 7))
             StatsPeriod.ALL -> speedOf(days(RECENT_DAYS)) to firstSpeed(byDay.values.sortedBy { it.day })
         }
         val trend = if (period == StatsPeriod.ALL) {

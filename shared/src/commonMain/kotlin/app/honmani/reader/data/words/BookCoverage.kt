@@ -15,10 +15,18 @@ data class BookCoverage(
     val withTop: Float? = null,
     /** Where the book is hard; null for a short text, or where nobody asked. */
     val road: BookRoad? = null,
+    /** For a finished book, how many of its words the reader has learned since. */
+    val learnedSince: Int = 0,
 ) {
     companion object {
         /** A first list to learn: an evening or two. */
         const val TOP = 20
+
+        /** How many of the book's [words] are among the [saved] ones marked known after [since]. */
+        fun learnedSince(words: BookWords, saved: List<WordEntity>, since: Long): Int {
+            val learned = saved.mapNotNullTo(HashSet()) { word -> word.expression.takeIf { !word.ignored && (word.learnedAt ?: 0L) > since } }
+            return if (learned.isEmpty()) 0 else words.keys.count { it in learned }
+        }
 
         fun of(words: BookWords, knowledge: WordKnowledge): BookCoverage? {
             var all = 0L

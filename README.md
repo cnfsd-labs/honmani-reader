@@ -61,13 +61,14 @@ conjugated: 食べさせられなかった leads straight to 食べる.
   variant, or your own note type (Lapis, Marvin's Mining Note or any other): you choose which field gets
   what, and Honmani never adds fields to it or changes its template
 - Search the dictionaries in Japanese, romaji or English (Words, or the launcher shortcut "Search"); the
-  button 部 finds a kanji by its parts (radical search)
-- Flashcard review of the words you are learning, with the sentence you met them in: two buttons
+  button 部首 finds a kanji by its parts (radical search)
+- Flashcard review of the words you are learning, with the sentence you met them in (and, for a word from a manga, its panel): two buttons
   (Forgot / Got it), a memory model (FSRS) that also counts words you read in books, new words ordered
   by the book you are reading, a daily review limit (50, 100, 200 or none), words due today tinted in the
   book and answered right in the lookup panel when you tap one (Settings → Flashcards), cards known for a year retired, speaker buttons for the word and the sentence (optionally played by
   themselves, with the phone's voice), and a book's words learned before you read it (book sheet)
-- Reading statistics (time, characters, speed), a reading level with titles, milestones (a banner celebrates them) and optional soft sounds, a day that can start
+- Reading statistics (time, characters, speed), a reading level with titles, milestones as red seals in a stamp book, a map of all
+  everyday kanji that fills as you read, optional soft sounds, rain, stream or sea in the background (with a timer for reading in bed), a day that can start
   later than midnight (Settings → Goal and time); reading time per day and book (time with an audiobook or Read aloud playing is counted
   separately) can be exported as a CSV for the Refold app (Progress, Statistics)
 - A reading summary of any past or current month or year (Progress → Overview → Reading summary): time,
@@ -80,7 +81,8 @@ conjugated: 食べさせられなかった leads straight to 食べる.
 - Accent colours, a second one for manga, or a random one every day or every launch (Settings → Appearance)
 - A home-screen widget: continue reading (cover, title, % read; a tap opens the book), cards to review (a tap
   opens the review) and today's reading goal. It updates when you use Honmani; placing it asks whether
-  it should also update every hour (Settings → Goal and time, off by default)
+  it should also update every hour (Settings → Goal and time, off by default). A second widget shows a word you are
+  learning: a tap gives its reading and meaning, the next tap another word
 - Reading progress sync with KOReader (e-readers, Calibre-Web Automated, Komga), to the character
   (Komga keeps the chapter), with the last sync and error shown in Settings
 - Back up settings, progress, statistics, saved words and flashcard reviews to one file, for a new

@@ -152,6 +152,7 @@ import app.honmani.reader.platform.HonmaniLog
 import app.honmani.reader.platform.KeyValueStore
 import app.honmani.reader.platform.inWriteTransaction
 import app.honmani.reader.readaloud.LibraryAudiobooks
+import app.honmani.reader.sharedui.manga.MangaPictures
 import app.honmani.reader.sharedui.manga.MangaFolders
 import app.honmani.reader.sharedui.manga.deleteOnlineCovers
 import app.honmani.reader.sharedui.manga.startChapterOcr
@@ -904,7 +905,14 @@ abstract class HonmaniContainer {
 
     /** How much of a graded book's words the reader knows now (see [BookCoverage]); null if it isn't graded. */
     fun bookCoverage(contentHash: String): Flow<BookCoverage?> =
-        bookWordsFlow(contentHash) { words, knowledge -> BookCoverage.of(words, knowledge)?.copy(road = BookRoad.of(words, knowledge)) }
+        combine(
+            bookWordsFlow(contentHash) { words, knowledge -> words to BookCoverage.of(words, knowledge)?.copy(road = BookRoad.of(words, knowledge)) },
+            wordRepository.every,
+            flow { emit(bookDao.findByHash(contentHash)?.finishedAt) },
+        ) { counted, saved, finishedAt ->
+            val (words, coverage) = counted ?: return@combine null
+            if (finishedAt == null) coverage else coverage?.copy(learnedSince = BookCoverage.learnedSince(words, saved, finishedAt))
+        }.flowOn(Dispatchers.Default)
 
     /** The graded book's words the reader neither knows nor is learning, most used first (see [UnknownWords]). */
     fun unknownWords(contentHash: String): Flow<UnknownWords?> =
@@ -1138,6 +1146,9 @@ abstract class HonmaniContainer {
     }
 
     val mangaOcrCache: MangaOcrCache by lazy { MangaOcrCache(noBackupDir) }
+
+    /** The drawings words were read in, cut out of the manga when wanted. */
+    val mangaPictures: MangaPictures by lazy { MangaPictures(this) }
 
     val mangaLibraryStore: MangaLibraryStore by lazy {
         MangaLibraryStore(filesDir, mangaOcrCache)

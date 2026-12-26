@@ -8,22 +8,6 @@
  */
 package app.honmani.reader.sharedui.manga
 
-import app.honmani.reader.ui.theme.MotionSpinner
-import app.honmani.reader.platform.HonmaniLog
-import app.honmani.reader.data.ai.AiVisionException
-import app.honmani.reader.sharedui.ai.aiErrorText
-import app.honmani.reader.sharedui.resources.Res
-import app.honmani.reader.sharedui.resources.action_close
-import app.honmani.reader.sharedui.resources.manga_reread
-import app.honmani.reader.sharedui.resources.manga_reread_empty
-import app.honmani.reader.sharedui.resources.manga_reread_failed
-import app.honmani.reader.sharedui.resources.manga_reread_running
-import app.honmani.reader.sharedui.resources.manga_reread_wider
-import app.honmani.reader.sharedui.resources.manga_reread_with
-import app.honmani.reader.sharedui.resources.manga_source_ai
-import app.honmani.reader.sharedui.resources.manga_source_ndlocr
-import org.jetbrains.compose.resources.getString
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -42,16 +26,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -68,17 +50,34 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.honmani.reader.data.ai.AiVisionException
 import app.honmani.reader.data.manga.MangaOcrSource
+import app.honmani.reader.platform.HonmaniLog
+import app.honmani.reader.sharedui.ai.aiErrorText
 import app.honmani.reader.sharedui.platform.LayoutMode
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.platform.LocalLayoutMode
-import app.honmani.reader.ui.theme.LocalEInk
-import app.honmani.reader.ui.theme.LocalMotionEnabled
 import app.honmani.reader.sharedui.platform.MangaLookupRequest
 import app.honmani.reader.sharedui.reader.LookupPaneSizing
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.action_close
+import app.honmani.reader.sharedui.resources.action_more_options
+import app.honmani.reader.sharedui.resources.manga_reread
+import app.honmani.reader.sharedui.resources.manga_reread_empty
+import app.honmani.reader.sharedui.resources.manga_reread_failed
+import app.honmani.reader.sharedui.resources.manga_reread_running
+import app.honmani.reader.sharedui.resources.manga_reread_wider
+import app.honmani.reader.sharedui.resources.manga_reread_with
+import app.honmani.reader.sharedui.resources.manga_source_ai
+import app.honmani.reader.sharedui.resources.manga_source_ndlocr
+import app.honmani.reader.ui.theme.LocalEInk
+import app.honmani.reader.ui.theme.LocalMotionEnabled
+import app.honmani.reader.ui.theme.MotionSpinner
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Adaptive lookup sheet/side-pane wrapping the host's [lookupSlot] with an OCR engine badge and a
@@ -156,17 +155,12 @@ internal fun MangaBubbleSheet(
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp, vertical = 6.dp),
             ) {
-                Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                ) {
-                    Text(
-                        text = stringResource(MangaViewerState.ocrSourceLabel(engine)),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                    )
-                }
+                Text(
+                    text = stringResource(MangaViewerState.ocrSourceLabel(engine)),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
 
                 if (rereading) {
                     if (motionEnabled) {
@@ -187,22 +181,21 @@ internal fun MangaBubbleSheet(
                 Spacer(Modifier.weight(1f))
 
                 Box {
-                    TextButton(
-                        onClick = { menuExpanded = true },
-                        enabled = !rereading,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Refresh,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Text(stringResource(Res.string.manga_reread))
+                    IconButton(onClick = { menuExpanded = true }, enabled = !rereading) {
+                        Icon(Icons.Filled.MoreVert, contentDescription = stringResource(Res.string.action_more_options))
                     }
                     DropdownMenu(
                         expanded = menuExpanded,
                         onDismissRequest = { menuExpanded = false },
+                        shape = RoundedCornerShape(24.dp),
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                     ) {
+                        Text(
+                            stringResource(Res.string.manga_reread),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        )
                         DropdownMenuItem(
                             text = { Text(stringResource(Res.string.manga_reread_wider)) },
                             onClick = { triggerReread(MangaOcrSource.LOCAL_MANGA_OCR) },
@@ -243,8 +236,6 @@ internal fun MangaBubbleSheet(
                     )
                 }
             }
-
-            HorizontalDivider()
 
             Box(
                 modifier = Modifier
@@ -316,13 +307,10 @@ internal fun MangaBubbleSheet(
                 .fillMaxWidth()
                 .heightIn(min = 240.dp, max = 480.dp),
             shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = if (eInk) 0.dp else 4.dp,
+            // The same as the panel over a book.
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
             shadowElevation = if (eInk) 0.dp else 8.dp,
-            border = BorderStroke(
-                width = 1.dp,
-                color = if (eInk) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.outlineVariant,
-            ),
+            border = if (eInk) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null,
         ) {
             sheetContent()
         }

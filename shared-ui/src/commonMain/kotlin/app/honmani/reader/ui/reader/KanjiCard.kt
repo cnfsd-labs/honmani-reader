@@ -8,12 +8,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -109,14 +107,13 @@ internal fun KanjiCard(kanji: KanjiInfo, modifier: Modifier = Modifier) {
                         null -> null
                     },
                     kanji.frequency?.let { stringResource(Res.string.kanji_frequency, it) },
+                    LookupGroups.shortTitle(kanji.dictionaryTitle),
                 )
-                if (facts.isNotEmpty()) {
-                    Text(
-                        text = facts.joinToString(" · "),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                Text(
+                    text = facts.joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
         KanjiReadings(stringResource(Res.string.kanji_onyomi), KanjiInfo.tidy(kanji.onyomi).map { AnnotatedString(it) })
@@ -136,17 +133,6 @@ internal fun KanjiCard(kanji: KanjiInfo, modifier: Modifier = Modifier) {
                 }
             },
         )
-        Surface(
-            shape = RoundedCornerShape(8.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHighest,
-        ) {
-            Text(
-                text = LookupGroups.shortTitle(kanji.dictionaryTitle),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-            )
-        }
     }
 }
 

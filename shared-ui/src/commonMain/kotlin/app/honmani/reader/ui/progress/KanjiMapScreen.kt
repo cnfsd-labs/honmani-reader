@@ -78,6 +78,7 @@ import app.honmani.reader.sharedui.resources.kanji_first_met
 import app.honmani.reader.sharedui.resources.kanji_grade
 import app.honmani.reader.sharedui.resources.kanji_map_count
 import app.honmani.reader.sharedui.resources.kanji_map_group_count
+import app.honmani.reader.sharedui.resources.kanji_map_group_known
 import app.honmani.reader.sharedui.resources.kanji_map_known
 import app.honmani.reader.sharedui.resources.kanji_map_learning
 import app.honmani.reader.sharedui.resources.kanji_map_met
@@ -214,7 +215,11 @@ private fun KanjiMapDialog(map: KanjiMap, onDismiss: () -> Unit) {
                             Text(nameOf(group), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                             if (group.grade != null) {
                                 Text(
-                                    stringResource(Res.string.kanji_map_group_count, group.met, group.kanji.size),
+                                    if (group.known > 0) {
+                                        stringResource(Res.string.kanji_map_group_known, group.met, group.kanji.size, group.known)
+                                    } else {
+                                        stringResource(Res.string.kanji_map_group_count, group.met, group.kanji.size)
+                                    },
                                     style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )

@@ -138,6 +138,33 @@ class AmbienceTest {
     }
 
     @Test
+    fun theTimerFadesItOut_andTheNextBookPlaysAgain() {
+        val settings = AmbienceSettings(InMemoryKeyValueStore()).apply { setScene(AmbienceScene.RAIN) }
+        val outputs = java.util.concurrent.CopyOnWriteArrayList<Recorder>()
+        var time = 0L
+        val player = AmbiencePlayer(settings, open = { Recorder().also(outputs::add) }, recording = { recording() }, now = { time })
+        fun level() = outputs[0].blocks.takeLast(30).sumOf { block -> block.sumOf { abs(it.toInt()) } }
+        player.hold("book")
+        player.stopAfter(15)
+        eventually("plays") { outputs.size == 1 && outputs[0].blocks.size > 150 }
+        val full = level()
+        time = 15 * 60_000L - 15_000
+        val at = outputs[0].blocks.size
+        eventually("goes on") { outputs[0].blocks.size > at + 80 }
+        assertTrue("quieter in the last minute", level() < full * 0.5)
+        time = 15 * 60_000L
+        eventually("stops") { outputs[0].closed && !player.playing }
+        assertEquals(AmbienceScene.RAIN, settings.scene.value)
+
+        player.release("book")
+        player.hold("another")
+        assertEquals(null, player.timer.value)
+        eventually("plays again") { outputs.size == 2 && outputs[1].blocks.isNotEmpty() }
+        player.release("another")
+        eventually("stops again") { outputs[1].closed }
+    }
+
+    @Test
     fun aDeviceWithoutSoundIsNoProblem() {
         val settings = AmbienceSettings(InMemoryKeyValueStore()).apply { setScene(AmbienceScene.SEA) }
         var asked = 0

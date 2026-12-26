@@ -6,7 +6,7 @@ object SealText {
         val number = kanji(goal)
         return when (kind) {
             MilestoneKind.CHARACTERS -> number + "字"
-            MilestoneKind.HOURS -> number + "時"
+            MilestoneKind.HOURS -> number + "時間"
             MilestoneKind.BOOKS -> number + "冊"
             MilestoneKind.DAYS -> number + "日"
             MilestoneKind.WORDS_LEARNED -> number + "語"
@@ -24,6 +24,21 @@ object SealText {
         val tens = number / 10_000
         return (if (tens > 0) below10000(tens.toInt()) + "万" else "") + below10000((number % 10_000).toInt())
     }
+
+    /** How [text] (of a milestone in [Progression.TIERS]) is read; null for any other. */
+    fun reading(text: String): String? = READINGS[text]
+
+    private val READINGS = mapOf(
+        "一万字" to "いちまんじ", "十万字" to "じゅうまんじ", "二十五万字" to "にじゅうごまんじ", "五十万字" to "ごじゅうまんじ",
+        "百万字" to "ひゃくまんじ", "二百万字" to "にひゃくまんじ", "五百万字" to "ごひゃくまんじ",
+        "一時間" to "いちじかん", "十時間" to "じゅうじかん", "五十時間" to "ごじゅうじかん", "百時間" to "ひゃくじかん",
+        "二百五十時間" to "にひゃくごじゅうじかん", "五百時間" to "ごひゃくじかん",
+        "一冊" to "いっさつ", "五冊" to "ごさつ", "十冊" to "じゅっさつ", "二十五冊" to "にじゅうごさつ", "五十冊" to "ごじゅっさつ", "百冊" to "ひゃくさつ",
+        "七日" to "なのか", "三十日" to "さんじゅうにち", "百日" to "ひゃくにち", "三百六十五日" to "さんびゃくろくじゅうごにち",
+        "十語" to "じゅうご", "百語" to "ひゃくご", "五百語" to "ごひゃくご", "千語" to "せんご",
+        "一枚" to "いちまい",
+        "時速五千" to "じそくごせん", "時速一万" to "じそくいちまん", "時速一万五千" to "じそくいちまんごせん", "時速二万" to "じそくにまん",
+    )
 
     private fun below10000(number: Int): String = buildString {
         var rest = number

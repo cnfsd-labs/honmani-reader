@@ -128,6 +128,7 @@ import app.honmani.reader.sharedui.resources.words_search_clear
 import app.honmani.reader.ui.PageTabRow
 import app.honmani.reader.ui.SwipeableSnackbarHost
 import app.honmani.reader.ui.aozora.AozoraScreen
+import app.honmani.reader.ui.dictionaries.DictionariesUiState
 import app.honmani.reader.ui.dictionaries.DictionariesViewModel
 import app.honmani.reader.ui.nextPageInCycle
 import app.honmani.reader.ui.onboarding.StarterPackState
@@ -511,6 +512,11 @@ fun LibraryScreen(
             onAdd = { choosingSource = true },
             onFreeBooks = { freeBooks = true },
             onSample = viewModel::addSample,
+            dictionaryNeed = when {
+                StarterPackState.isDownloading(dictionariesState) -> DictionaryNeed.DOWNLOADING
+                (dictionariesState as? DictionariesUiState.Loaded)?.dictionaries?.isEmpty() == true -> DictionaryNeed.MISSING
+                else -> DictionaryNeed.NONE
+            },
             onCancelBatch = viewModel::cancelBatch,
             onCancelAutoImport = viewModel::cancelAutoImport,
             onOpen = { viewModel.open(it) },
@@ -672,6 +678,7 @@ private fun LibraryContent(
     onAdd: () -> Unit,
     onFreeBooks: () -> Unit = {},
     onSample: () -> Unit = {},
+    dictionaryNeed: DictionaryNeed = DictionaryNeed.NONE,
     onCancelBatch: () -> Unit = {},
     onCancelAutoImport: () -> Unit = {},
     onOpen: (id: Long) -> Unit,
@@ -960,7 +967,7 @@ private fun LibraryContent(
                     MotionSpinner()
                 }
                 uiState.totalBooks == 0 -> if (uiState.adding == null) {
-                    Box(Modifier.padding(bottom = bottomInset)) { EmptyLibrary(onAdd, onFreeBooks, onSample) }
+                    Box(Modifier.padding(bottom = bottomInset)) { EmptyLibrary(onAdd, onFreeBooks, onSample, dictionaryNeed, onOpenDictionaries) }
                 }
                 // Centred like the first-start empty library and the spinner.
                 books.isEmpty() -> Column(

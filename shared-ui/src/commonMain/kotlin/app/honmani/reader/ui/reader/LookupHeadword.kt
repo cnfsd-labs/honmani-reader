@@ -83,6 +83,8 @@ internal fun Headword(
     onKanji: (String) -> Unit = {},
     /** A size up: the answer of a review card. */
     large: Boolean = false,
+    /** Off where the reading stands beside the word: once is enough. */
+    showRuby: Boolean = true,
 ) {
     // Every segment reserves the ruby line, so kana and kanji share one baseline.
     val rubyStyle = (if (large) MaterialTheme.typography.titleSmall else MaterialTheme.typography.labelMedium.copy(lineHeight = 14.sp))
@@ -100,14 +102,16 @@ internal fun Headword(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.semantics { contentDescription = spoken },
         ) {
-            Text(
-                text = segment.ruby.orEmpty(),
-                style = rubyStyle,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                softWrap = false,
-                modifier = Modifier.clearAndSetSemantics {},
-            )
+            if (showRuby) {
+                Text(
+                    text = segment.ruby.orEmpty(),
+                    style = rubyStyle,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.clearAndSetSemantics {},
+                )
+            }
             Text(
                 text = segment.text,
                 style = headwordStyle,
@@ -126,14 +130,16 @@ internal fun Headword(
                 // Fast path for folded rows, kana segments, and words without kanji info: one Text
                 // per segment instead of per-character Texts, Rows, and onGloballyPositioned nodes.
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = segment.ruby.orEmpty(),
-                        style = rubyStyle,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        softWrap = false,
-                        modifier = Modifier.clearAndSetSemantics {},
-                    )
+                    if (showRuby) {
+                        Text(
+                            text = segment.ruby.orEmpty(),
+                            style = rubyStyle,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.clearAndSetSemantics {},
+                        )
+                    }
                     Text(
                         text = segment.text,
                         style = headwordStyle,
@@ -159,14 +165,16 @@ internal fun Headword(
                 }
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = segmentModifier) {
-                Text(
-                    text = segment.ruby.orEmpty(),
-                    style = rubyStyle,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    softWrap = false,
-                    modifier = Modifier.clearAndSetSemantics {},
-                )
+                if (showRuby) {
+                    Text(
+                        text = segment.ruby.orEmpty(),
+                        style = rubyStyle,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.clearAndSetSemantics {},
+                    )
+                }
                 Row(modifier = Modifier.onGloballyPositioned { rowLeft = it.positionInParent().x }) {
                     chars.forEachIndexed { index, character ->
                         val isTappable = character in tappable
@@ -252,7 +260,11 @@ internal fun HeadwordWithPitch(
         // A kana word written as its reading carries the (first) accent itself, not a copy beside it.
         val pitchOnHeadword = !plain && LocalShowPitch.current && patterns.isNotEmpty() &&
             PitchAccent.fitsHeadword(segments, reading)
-        if (pitchOnHeadword) PitchHeadword(group.expression, patterns.first()) else Headword(segments, tappableKanji, onKanji)
+        if (pitchOnHeadword) {
+            PitchHeadword(group.expression, patterns.first())
+        } else {
+            Headword(segments, tappableKanji, onKanji, showRuby = !LocalShowPitch.current || patterns.isEmpty())
+        }
         if (starred) {
             Icon(
                 Icons.Filled.Star,

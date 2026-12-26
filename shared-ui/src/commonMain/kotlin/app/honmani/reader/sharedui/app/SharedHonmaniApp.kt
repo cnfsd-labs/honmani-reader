@@ -795,6 +795,16 @@ private fun SharedHonmaniShell(
                             dictionariesShown = false
                             ankiSettingsShown = false
                         }
+                        val onReadNext = { next: ReadNext ->
+                            when (next) {
+                                is ReadNext.Continue -> library.open(next.bookId)
+                                ReadNext.Library -> selectedTab = HomeTab.LIBRARY
+                                ReadNext.Sample -> {
+                                    selectedTab = HomeTab.LIBRARY
+                                    library.addSample()
+                                }
+                            }
+                        }
                         val tabContent: @Composable (Modifier) -> Unit = { contentModifier ->
                             Box(modifier = contentModifier) {
                                 when (selectedTab) {
@@ -812,16 +822,7 @@ private fun SharedHonmaniShell(
                                         dueToday = dueToday,
                                         books = books.orEmpty(),
                                         readNext = readNext,
-                                        onReadNext = { next ->
-                                            when (next) {
-                                                is ReadNext.Continue -> library.open(next.bookId)
-                                                ReadNext.Library -> selectedTab = HomeTab.LIBRARY
-                                                ReadNext.Sample -> {
-                                                    selectedTab = HomeTab.LIBRARY
-                                                    library.addSample()
-                                                }
-                                            }
-                                        },
+                                        onReadNext = onReadNext,
                                         pageCycle = wordsTaps,
                                         onOpenDictionaries = ::showDictionaries,
                                         onOpenLibrary = { selectedTab = HomeTab.LIBRARY },
@@ -838,7 +839,8 @@ private fun SharedHonmaniShell(
                                         bottomBar = {},
                                         pageCycle = progressTaps,
                                         onOpenBook = { id -> openBookById(id) },
-                                        onOpenLibrary = { selectedTab = HomeTab.LIBRARY },
+                                        readNext = readNext,
+                                        onReadNext = onReadNext,
                                         onOpenPlace = { id, position -> openBookById(id, position) },
                                     )
                                     HomeTab.SETTINGS -> SettingsScreen(

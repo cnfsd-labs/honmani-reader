@@ -44,6 +44,7 @@ class BackupSettingKeysTest {
                 "review_new_per_day" to "int",
                 "review_reviews_per_day" to "int",
                 "review_show_sentence" to "boolean",
+                "review_manga_picture" to "boolean",
                 "review_speakers" to "boolean",
                 "review_auto_play" to "string",
                 "review_auto_play_content" to "string",

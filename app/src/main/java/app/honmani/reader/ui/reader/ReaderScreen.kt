@@ -31,6 +31,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -100,6 +101,7 @@ import app.honmani.reader.sharedui.resources.reader_menu_hint
 import app.honmani.reader.sharedui.resources.reader_webview_unsupported
 import app.honmani.reader.sharedui.resources.session_left_book
 import app.honmani.reader.sharedui.resources.session_left_book_action
+import app.honmani.reader.sharedui.resources.stats_characters
 import app.honmani.reader.sharedui.resources.sync_back_to
 import app.honmani.reader.sharedui.resources.sync_continued
 import app.honmani.reader.sharedui.resources.sync_done
@@ -121,6 +123,8 @@ import app.honmani.reader.ui.settings.AmbienceWhileReading
 import app.honmani.reader.ui.settings.AutoBackupOffer
 import app.honmani.reader.ui.settings.ReaderSettingsScreen
 import app.honmani.reader.ui.settings.syncFailureReason
+import app.honmani.reader.ui.stats.durationOf
+import app.honmani.reader.ui.stats.number
 import app.honmani.reader.ui.theme.CollectHaptics
 import app.honmani.reader.ui.theme.CollectSounds
 import app.honmani.reader.ui.theme.ReadingEffect
@@ -340,9 +344,19 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
             jumpToLookup(place)
         }
     }
-    // Back from a book after a session of lookups: its words, once per session (ReadingSession.offersReview).
+    val library: LibraryViewModel = viewModel(factory = LibraryViewModel.factory(container))
+    // Back from a book: what the visit came to, and after a session of lookups its words, once per
+    // session (ReadingSession.offersReview).
     val sessionSnackbar = remember { SnackbarHostState() }
     var bookOpenedAt by remember { mutableStateOf<Long?>(null) }
+    var lastBook by remember { mutableStateOf<Long?>(null) }
+    var secondsAtOpen by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(current.ttuId) {
+        current.ttuId?.let {
+            lastBook = it
+            secondsAtOpen = tracker.sessionSnapshot(it).seconds
+        }
+    }
     var offeredSession by rememberSaveable { mutableStateOf<Long?>(null) }
     LaunchedEffect(atLibrary) {
         if (!atLibrary) {
@@ -356,9 +370,19 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
         val start = session.start
         val inSession = if (start == null) 0 else words.lookupCount(start).first()
         val thisVisit = words.lookupCount(openedAt).first()
-        if (!ReadingSession.offersReview(start, inSession, thisVisit, offeredSession)) return@LaunchedEffect
+        val read = lastBook?.let(tracker::sessionSnapshot)?.takeIf { it.seconds - secondsAtOpen >= ReadingSession.WORTH_SAYING_SECONDS }
+            // A finished book's card says it.
+            ?.takeIf { library.finishCard.value == null }
+        val facts = listOfNotNull(
+            read?.let { durationOf(it.seconds) },
+            read?.takeIf { it.characters > 0 }?.let { pluralOf(Res.plurals.stats_characters, it.characters.toInt(), number(it.characters)) },
+        )
+        if (!ReadingSession.offersReview(start, inSession, thisVisit, offeredSession)) {
+            if (facts.isNotEmpty()) sessionSnackbar.showSnackbar(facts.joinToString(" · "), withDismissAction = true, duration = SnackbarDuration.Short)
+            return@LaunchedEffect
+        }
         offeredSession = start
-        val message = pluralOf(Res.plurals.session_left_book, session.words.size, session.words.size)
+        val message = (facts + pluralOf(Res.plurals.session_left_book, session.words.size, session.words.size)).joinToString(" · ")
         val result = sessionSnackbar.showSnackbar(
             message, textOf(Res.string.session_left_book_action), withDismissAction = true, duration = SnackbarDuration.Long,
         )
@@ -421,7 +445,6 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
     LaunchedEffect(audio.audiobookState.phase) {
         if (audio.audiobookState.phase == AudiobookPhase.PLAYING) audio.audiobook.hash?.let(container.sessionModes::played)
     }
-    val library: LibraryViewModel = viewModel(factory = LibraryViewModel.factory(container))
     // Books opened with Honmani from other apps: added in the library, a single one opened.
     LaunchedEffect(library) {
         container.openedBooks.received.collect { uris ->

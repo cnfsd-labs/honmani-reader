@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -29,6 +30,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -46,6 +50,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import app.honmani.reader.data.review.ReviewSentences
 import app.honmani.reader.data.words.WordEntity
 import app.honmani.reader.data.words.WordLookupEntity
 import app.honmani.reader.data.words.WordProgress
@@ -53,6 +58,8 @@ import app.honmani.reader.data.words.WordStatus
 import app.honmani.reader.lookup.Frequency
 import app.honmani.reader.lookup.FuriganaOverride
 import app.honmani.reader.lookup.LookupGroups
+import app.honmani.reader.sharedui.manga.MangaPictureView
+import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.platform.relativeTimeText
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_add_to_anki
@@ -165,18 +172,15 @@ internal fun ReadWordRow(expression: String, reads: Int, details: ReadWordDetail
     }
 }
 
-/** Progress towards known ([WordProgress.shown]): a short bar and "72% known". */
+/** Progress towards known ([WordProgress.shown]) as a short bar, with "72% known" in the open row. */
 @Composable
-private fun WordProgressBar(progress: Float) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        ProgressBar(progress = { progress }, modifier = Modifier.width(40.dp), growIn = false)
-        Text(
-            text = stringResource(Res.string.word_progress, WordProgress.shownPercent(progress)),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.primary,
-            maxLines = 1,
-            softWrap = false,
-        )
+private fun WordProgressBar(progress: Float, inWords: Boolean) {
+    val spoken = stringResource(Res.string.word_progress, WordProgress.shownPercent(progress))
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.clearAndSetSemantics { contentDescription = spoken }) {
+        ProgressBar(progress = { progress }, modifier = Modifier.width(48.dp), growIn = false)
+        if (inWords) {
+            Text(spoken, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1, softWrap = false)
+        }
     }
 }
 
@@ -318,7 +322,7 @@ internal fun WordRow(
                 )
             }
             // How often, when and where it was met, without opening the row; the sentences below name the books.
-            val meta = details(word, now, withBook = !(expanded && lookups.isNotEmpty()), savedDate = savedDate)
+            val meta = details(word, now, withBook = !(expanded && lookups.isNotEmpty()), savedDate = savedDate, withTime = expanded || savedDate)
             val known = if (steps != null || memory != null) WordProgress.shown(steps ?: 0, memory) else null
             if (meta.isNotEmpty() || known != null) {
                 Row(
@@ -334,7 +338,7 @@ internal fun WordRow(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
-                    if (known != null) WordProgressBar(known)
+                    if (known != null) WordProgressBar(known, inWords = expanded)
                 }
             }
         }
@@ -348,6 +352,7 @@ internal fun WordRow(
                     )
                 }
                 if (lookups.isNotEmpty()) {
+                    val drawn = lookups.firstOrNull { it.manga != null }
                     for (lookup in lookups) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(modifier = Modifier.weight(1f)) {
@@ -378,6 +383,8 @@ internal fun WordRow(
                                 }
                             }
                         }
+                        // One is enough to remember the scene; more would push the actions away.
+                        if (lookup === drawn) LookupPicture(lookup)
                     }
                 } else if (word.lastSentence.isNotBlank()) {
                     Sentence(
@@ -482,6 +489,15 @@ private fun AnkiButton(inAnki: Boolean, adding: Boolean, onClick: () -> Unit) {
     }
 }
 
+/** The drawing a word was read in, while the manga is on this device. */
+@Composable
+private fun LookupPicture(lookup: WordLookupEntity) {
+    val pictures = LocalHonmaniContainer.current.mangaPictures
+    val sentence = remember(lookup) { ReviewSentences.of(lookup) }
+    val picture by produceState(pictures.loaded(sentence), sentence) { value = pictures.load(sentence) }
+    picture?.let { MangaPictureView(it, Modifier.padding(vertical = 8.dp).widthIn(max = 420.dp).heightIn(max = 260.dp)) }
+}
+
 /** The word actions' touch size. */
 private val ACTION_SIZE = 48.dp
 
@@ -514,7 +530,7 @@ fun distinctSentences(lookups: List<WordLookupEntity>): List<WordLookupEntity> =
 
 /** "3 lookups · 2 days ago · 吾輩は猫である" */
 @Composable
-fun details(word: WordEntity, now: Long, withBook: Boolean = true, savedDate: Boolean = false): String {
+fun details(word: WordEntity, now: Long, withBook: Boolean = true, savedDate: Boolean = false, withTime: Boolean = true): String {
     // Words marked as known without a lookup (word lists, Anki decks) were never looked up.
     if (word.lookupCount == 0) return word.lastBookTitle.orEmpty()
     val count = pluralStringResource(Res.plurals.words_lookup_count, word.lookupCount, word.lookupCount)
@@ -526,7 +542,7 @@ fun details(word: WordEntity, now: Long, withBook: Boolean = true, savedDate: Bo
         relativeTimeText(at, now)
     }
     val shown = if (savedDate) stringResource(Res.string.words_saved_at, time) else time
-    return listOfNotNull(count, shown, word.lastBookTitle?.takeIf { withBook }).joinToString(" · ")
+    return listOfNotNull(count, shown.takeIf { withTime }, word.lastBookTitle?.takeIf { withBook }).joinToString(" · ")
 }
 
 private const val MINUTE_MS = 60_000L

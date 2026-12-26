@@ -6,8 +6,12 @@
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
  */
+@file:OptIn(ExperimentalMaterial3Api::class)
+
 package app.honmani.reader.sharedui.manga
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -49,6 +53,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -57,7 +62,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -89,6 +93,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isAltPressed
@@ -106,11 +111,14 @@ import androidx.compose.ui.input.pointer.isCtrlPressed
 import androidx.compose.ui.input.pointer.isMetaPressed
 import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -166,6 +174,7 @@ import app.honmani.reader.sharedui.resources.manga_region_failed
 import app.honmani.reader.sharedui.resources.manga_scan_visible
 import app.honmani.reader.sharedui.resources.manga_scan_visible_running
 import app.honmani.reader.sharedui.resources.settings_ambience
+import app.honmani.reader.ui.PlainSlider
 import app.honmani.reader.ui.settings.AmbienceDialog
 import app.honmani.reader.ui.settings.AmbienceWhileReading
 import app.honmani.reader.ui.settings.OcrModelsSettingsScreen
@@ -196,6 +205,7 @@ private const val STATS_FLUSH_SECONDS = 30L
 private const val PAGE_SETTLE_MS = 160
 private const val PAGES_REST_MS = 400L
 private const val SLIDER_SETTLE_MS = 600L
+private const val PAGE_SHIFT_MS = 220
 
 private data class ActiveMangaLookup(
     val request: MangaLookupRequest,
@@ -726,6 +736,23 @@ fun MangaViewerScreen(
         }
     }
 
+    // The bubble looked up stays in view: the page makes room for the panel, and comes back after it.
+    var viewSize by remember { mutableStateOf(IntSize.Zero) }
+    var panelHeight by remember { mutableIntStateOf(0) }
+    val shiftGap = with(LocalDensity.current) { 16.dp.toPx() }
+    val shiftTop = with(LocalDensity.current) { (if (hudVisible) 112.dp else 48.dp).toPx() }
+    val lookedUp = activeLookup?.request?.takeIf { layoutMode != LayoutMode.Expanded }
+    val wantedShift = remember(lookedUp?.pageIndex, lookedUp?.bubbleBox, panelHeight, viewSize) {
+        val box = lookedUp?.bubbleBox ?: return@remember 0f
+        val (top, bottom) = if (readingMode == MangaReadingMode.CONTINUOUS_VERTICAL) {
+            stripZoom.bandInWindow(lookedUp.pageIndex, box.y, box.bottom)
+        } else {
+            activeZoomController.bandInView(box)
+        } ?: return@remember 0f
+        MangaGestureMath.shiftAbovePanel(top, bottom, viewSize.height.toFloat(), panelHeight.toFloat(), shiftTop, shiftGap)
+    }
+    val pageShift = animateFloatAsState(wantedShift, if (motionEnabled) tween(PAGE_SHIFT_MS) else snap(), label = "pageShift")
+
     PlatformBackHandler(onBack = { handleBackPress() })
 
     // Paging / scroll controllers bridged via a single navigation lambda for keyboard + tap zones.
@@ -866,6 +893,7 @@ fun MangaViewerScreen(
                 .weight(1f)
                 .fillMaxHeight(),
         ) {
+        Box(Modifier.fillMaxSize().onSizeChanged { viewSize = it }.graphicsLayer { translationY = pageShift.value }) {
         when {
             loadingChapter -> {
                 Box(
@@ -1180,6 +1208,7 @@ fun MangaViewerScreen(
                 }
             }
         }
+        }
 
         val topBarInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
         val bottomBarInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
@@ -1488,7 +1517,7 @@ fun MangaViewerScreen(
                                         slid = null
                                     }
                                 }
-                                Slider(
+                                PlainSlider(
                                     value = (slid ?: currentStepIndex).coerceIn(0, stepTotal - 1).toFloat(),
                                     onValueChange = { raw ->
                                         markActivity()
@@ -1532,30 +1561,20 @@ fun MangaViewerScreen(
                         }
                     }
 
-                    Row(
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 8.dp),
-                    ) {
-                        Text(
-                            text = stringResource(Res.string.manga_page_of, currentPageIndex + 1, pageCount),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        // Only what is not as it should be: a page whose text is ready says so by being tappable.
-                        Text(
-                            text = when {
-                                ocrByPage[currentPageIndex] != null -> ""
-                                currentPageIndex in failedPages -> stringResource(Res.string.manga_page_ocr_failed)
-                                mangaOcrInstalled -> stringResource(Res.string.manga_detecting_text)
-                                else -> stringResource(Res.string.manga_no_text_recognition)
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                    // The page's text only where it is not as it should be: one that is ready says so by being tappable.
+                    val textState = when {
+                        ocrByPage[currentPageIndex] != null -> null
+                        currentPageIndex in failedPages -> stringResource(Res.string.manga_page_ocr_failed)
+                        mangaOcrInstalled -> stringResource(Res.string.manga_detecting_text)
+                        else -> stringResource(Res.string.manga_no_text_recognition)
                     }
+                    Text(
+                        text = listOfNotNull(stringResource(Res.string.manga_page_of, currentPageIndex + 1, pageCount), textState).joinToString(" · "),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = 4.dp),
+                    )
                 }
             }
         }
@@ -1597,6 +1616,7 @@ fun MangaViewerScreen(
                     lookupSlot = lookupSlot,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
+                        .onSizeChanged { panelHeight = it.height }
                         .onFocusChanged { lookupFocused = it.hasFocus },
                 )
             }

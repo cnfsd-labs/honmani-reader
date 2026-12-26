@@ -1,6 +1,6 @@
 package app.honmani.reader.ui.library
 
-import app.honmani.reader.ui.theme.MotionLinearProgress
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -19,6 +20,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -33,6 +35,9 @@ import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_add_book
 import app.honmani.reader.sharedui.resources.action_cancel
 import app.honmani.reader.sharedui.resources.library_empty_aozora
+import app.honmani.reader.sharedui.resources.library_empty_dictionaries
+import app.honmani.reader.sharedui.resources.library_empty_dictionaries_get
+import app.honmani.reader.sharedui.resources.library_empty_dictionaries_loading
 import app.honmani.reader.sharedui.resources.library_empty_message
 import app.honmani.reader.sharedui.resources.library_empty_sample
 import app.honmani.reader.sharedui.resources.library_empty_title
@@ -40,9 +45,11 @@ import app.honmani.reader.sharedui.resources.library_exporting
 import app.honmani.reader.sharedui.resources.library_exporting_start
 import app.honmani.reader.sharedui.resources.library_folder_importing
 import app.honmani.reader.sharedui.resources.library_folder_searching
+import app.honmani.reader.sharedui.resources.lookup_open_dictionaries
 import app.honmani.reader.ui.EmptyArt
 import app.honmani.reader.ui.ProgressBar
 import app.honmani.reader.ui.theme.LocalEInk
+import app.honmani.reader.ui.theme.MotionLinearProgress
 import org.jetbrains.compose.resources.stringResource
 
 /** Progress of a folder import or the library export, with a way to stop it. */
@@ -109,7 +116,13 @@ internal fun AddingRow(text: String, progress: Float? = null, detail: String? = 
 }
 
 @Composable
-internal fun EmptyLibrary(onAdd: () -> Unit, onFreeBooks: () -> Unit, onSample: () -> Unit) {
+internal fun EmptyLibrary(
+    onAdd: () -> Unit,
+    onFreeBooks: () -> Unit,
+    onSample: () -> Unit,
+    dictionaries: DictionaryNeed = DictionaryNeed.NONE,
+    onOpenDictionaries: () -> Unit = {},
+) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -130,15 +143,50 @@ internal fun EmptyLibrary(onAdd: () -> Unit, onFreeBooks: () -> Unit, onSample: 
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 8.dp, bottom = 24.dp),
         )
-        Button(onClick = onAdd) {
+        // The way in that always works comes first: not everybody has a Japanese book at hand.
+        Button(onClick = onSample) {
+            Text(stringResource(Res.string.library_empty_sample))
+        }
+        OutlinedButton(onClick = onAdd, modifier = Modifier.padding(top = 8.dp)) {
             Icon(Icons.Filled.Add, contentDescription = null)
             Text(stringResource(Res.string.action_add_book), modifier = Modifier.padding(start = 8.dp))
         }
-        OutlinedButton(onClick = onSample, modifier = Modifier.padding(top = 8.dp)) {
-            Text(stringResource(Res.string.library_empty_sample))
-        }
         TextButton(onClick = onFreeBooks) {
             Text(stringResource(Res.string.library_empty_aozora))
+        }
+        if (dictionaries != DictionaryNeed.NONE) DictionaryHint(dictionaries, onOpenDictionaries)
+    }
+}
+
+/** Whether tapping a word can answer yet. */
+internal enum class DictionaryNeed {
+    NONE,
+    MISSING,
+    DOWNLOADING,
+}
+
+/** Said before the first tap on a word goes nowhere. */
+@Composable
+private fun DictionaryHint(need: DictionaryNeed, onOpen: () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = if (LocalEInk.current) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null,
+        modifier = Modifier.padding(top = 24.dp).widthIn(max = 420.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(start = 18.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+        ) {
+            val missing = need == DictionaryNeed.MISSING
+            Text(
+                stringResource(if (missing) Res.string.library_empty_dictionaries else Res.string.library_empty_dictionaries_loading),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f).padding(vertical = 8.dp),
+            )
+            TextButton(onClick = onOpen) {
+                Text(stringResource(if (missing) Res.string.library_empty_dictionaries_get else Res.string.lookup_open_dictionaries))
+            }
         }
     }
 }

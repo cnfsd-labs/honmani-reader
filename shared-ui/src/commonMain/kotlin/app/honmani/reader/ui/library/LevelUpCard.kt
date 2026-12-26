@@ -43,6 +43,7 @@ import app.honmani.reader.sharedui.resources.level_up_continue
 import app.honmani.reader.sharedui.resources.level_up_new_title
 import app.honmani.reader.sharedui.resources.level_up_progress
 import app.honmani.reader.sharedui.resources.level_up_title
+import app.honmani.reader.sharedui.resources.progress_level
 import app.honmani.reader.sharedui.resources.progress_to_next
 import app.honmani.reader.ui.progress.LevelRing
 import app.honmani.reader.ui.stats.number
@@ -85,7 +86,7 @@ fun LevelUpDialog(moment: LevelMoment, level: ReadingLevel, onReached: () -> Uni
         ring.animateTo(level.fraction, tween(FILL_MS, delayMillis = FILL_DELAY_MS, easing = FastOutSlowInEasing))
     }
     val accent = MaterialTheme.colorScheme.primary
-    // The words come with the number, not before it.
+    // How far the next one is comes with the number, not before it.
     val told by animateFloatAsState(if (reached) 1f else 0f, motionEffects(), label = "level told")
     val telling = Modifier.graphicsLayer { alpha = told }
     CelebrationDialog(onDismiss = onDismiss, start = reached) {
@@ -103,19 +104,18 @@ fun LevelUpDialog(moment: LevelMoment, level: ReadingLevel, onReached: () -> Uni
                 LevelRing(if (reached) moment.level else moment.level - 1, { ring.value }, numberScale = { pop.value })
             }
             Text(
-                stringResource(Res.string.level_up_title, moment.level),
+                if (reached) stringResource(Res.string.level_up_title, moment.level) else stringResource(Res.string.progress_level, moment.level - 1),
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
-                modifier = telling.padding(top = 12.dp).semantics { heading() },
+                modifier = Modifier.padding(top = 12.dp).semantics { heading() },
             )
-            val title = stringResource(LevelTitles.titleFor(moment.level))
+            val title = stringResource(LevelTitles.titleFor(if (reached) moment.level else moment.level - 1))
             Text(
-                if (moment.newTitle) stringResource(Res.string.level_up_new_title, title) else title,
+                if (moment.newTitle && reached) stringResource(Res.string.level_up_new_title, title) else title,
                 style = MaterialTheme.typography.titleMedium,
-                color = if (moment.newTitle) accent else MaterialTheme.colorScheme.onSurface,
+                color = if (moment.newTitle && reached) accent else MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
-                modifier = telling,
             )
             Text(
                 stringResource(Res.string.progress_to_next, number(level.nextLevelAt - level.characters), level.level + 1),

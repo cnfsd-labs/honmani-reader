@@ -216,6 +216,13 @@ internal class MangaZoomController {
         panOffset = Offset.Zero
     }
 
+    /** From where to where [box] of the page reaches in the view, top to bottom; null before the page is there. */
+    fun bandInView(box: MangaBox): Pair<Float, Float>? {
+        if (primaryBaseRect.isEmpty) return null
+        val rect = MangaGestureMath.boxToViewportRectInRect(box, primaryBaseRect, scale, panOffset, containerSize)
+        return rect.top to rect.bottom
+    }
+
     /** Normalized visible region of the primary displayed page for "Scan visible area". */
     fun currentVisibleBox(): MangaBox {
         if (primaryBaseRect.isEmpty || containerSize.width <= 0f || containerSize.height <= 0f) {

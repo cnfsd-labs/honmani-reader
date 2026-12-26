@@ -17,6 +17,18 @@ class BookCoverageTest {
         WordKnowledge(read = read, progress = emptyMap(), learning = learning, known = known)
 
     @Test
+    fun onlyWordsOfTheBookLearnedAfterItCount() {
+        fun word(text: String, learnedAt: Long?, ignored: Boolean = false) = WordEntity(
+            expression = text, reading = "", gloss = "", status = WordStatus.LEARNED, ignored = ignored, lookupCount = 1, firstLookedUpAt = 1, lastLookedUpAt = 1,
+            rankKey = 0.0, lastSentence = "", lastSurfaceStart = 0, lastSurfaceEnd = 0, learnedAt = learnedAt,
+        )
+        val saved = listOf(word("猫", 200), word("行く", 50), word("犬", 300), word("鼬", 300, ignored = true))
+
+        assertEquals(1, BookCoverage.learnedSince(book, saved, since = 100))
+        assertEquals(0, BookCoverage.learnedSince(book, saved, since = 250))
+    }
+
+    @Test
     fun aNewReaderKnowsNothing_howeverCommonTheWords() {
         assertEquals(BookCoverage(0f, newWords = 3), BookCoverage.of(book, WordKnowledge.EMPTY))
     }

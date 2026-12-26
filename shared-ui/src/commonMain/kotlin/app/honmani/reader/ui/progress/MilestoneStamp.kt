@@ -4,7 +4,10 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -14,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -46,6 +50,7 @@ import app.honmani.reader.ui.theme.LocalMotionEnabled
 import app.honmani.reader.ui.theme.ja
 import kotlin.math.min
 import kotlin.random.Random
+import kotlinx.coroutines.delay
 
 /**
  * A milestone as a stamp in a stamp book: a vermilion seal with the goal in kanji once it is reached,
@@ -54,64 +59,95 @@ import kotlin.random.Random
  */
 @Composable
 internal fun MilestoneStamp(milestone: Milestone, fresh: Boolean, modifier: Modifier = Modifier) {
+    val columns = remember(milestone.kind, milestone.goal) { SealText.columns(SealText.of(milestone.kind, milestone.goal)) }
+    val round = milestone.kind in ROUND
+    if (milestone.reached) {
+        SealStamp(columns, round, seed = milestone.id.hashCode(), fresh = fresh, modifier = modifier)
+        return
+    }
+    val eInk = LocalEInk.current
+    val colors = MaterialTheme.colorScheme
+    val measurer = rememberTextMeasurer()
+    val style = sealStyle()
+    Canvas(modifier.aspectRatio(1f)) {
+        val edge = outline(round)
+        val dash = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx()))
+        withTransform({ scale(0.94f, 0.94f) }) {
+            drawPath(edge, colors.outline.copy(alpha = if (eInk) 1f else 0.6f), style = Stroke(1.2.dp.toPx(), pathEffect = dash))
+            if (milestone.fraction > 0f) {
+                val measure = PathMeasure().apply { setPath(edge, false) }
+                val done = Path().also { measure.getSegment(0f, measure.length * milestone.fraction, it) }
+                drawPath(done, colors.primary, style = Stroke(2.6.dp.toPx(), cap = StrokeCap.Round))
+            }
+        }
+        characters(columns, round, measurer, style, colors.onSurfaceVariant.copy(alpha = if (eInk) 1f else 0.5f), BlendMode.SrcOver)
+    }
+}
+
+/**
+ * A vermilion seal with [columns] (from the right) cut out of it, so what it is stamped on shows
+ * through; [paper] puts a slip of paper under it. [seed] decides how it sits and where the ink did
+ * not take. [fresh]: it comes down on the page, [delayMillis] after it is first seen.
+ */
+@Composable
+internal fun SealStamp(
+    columns: List<String>,
+    round: Boolean,
+    seed: Int,
+    fresh: Boolean,
+    modifier: Modifier = Modifier,
+    paper: Color? = null,
+    delayMillis: Long = 0,
+) {
     val eInk = LocalEInk.current
     val colors = MaterialTheme.colorScheme
     val ink = when {
         eInk -> colors.onSurface
-        colors.surface.luminance() < 0.5f -> INK_ON_DARK
+        paper == null && colors.surface.luminance() < 0.5f -> INK_ON_DARK
         else -> INK_ON_LIGHT
     }
-    val columns = remember(milestone.kind, milestone.goal) { SealText.columns(SealText.of(milestone.kind, milestone.goal)) }
-    val round = milestone.kind in ROUND
     val measurer = rememberTextMeasurer()
-    val style = TextStyle(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 40.sp).ja()
-    val random = milestone.id.hashCode()
+    val style = sealStyle()
     // By hand: no stamp sits quite straight, and each in its own way.
-    val tilt = if (milestone.reached) Random(random).nextInt(-9, 10).toFloat() else 0f
+    val tilt = remember(seed) { Random(seed).nextInt(-9, 10).toFloat() }
 
     val motion = LocalMotionEnabled.current
-    var stamped by rememberSaveable { mutableStateOf(!fresh || !milestone.reached) }
+    var stamped by rememberSaveable { mutableStateOf(!fresh) }
     var seen by remember { mutableStateOf(false) }
     val press = remember { Animatable(if (stamped || !motion) 1f else 0f) }
     LaunchedEffect(seen) {
         if (!seen || stamped) return@LaunchedEffect
+        if (motion) delay(delayMillis)
         press.animateTo(1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow))
         stamped = true
     }
-    Canvas(
+    Box(
         modifier
             .aspectRatio(1f)
             .then(if (stamped) Modifier else Modifier.onVisibilityChanged(minFractionVisible = 1f) { if (it) seen = true })
             .graphicsLayer {
-                // The seal is cut out of the ink, so it needs a layer of its own.
-                compositingStrategy = CompositingStrategy.Offscreen
                 rotationZ = tilt
                 scaleX = 1.9f - 0.9f * press.value
                 scaleY = scaleX
                 alpha = (press.value * 2.5f).coerceIn(0f, 1f)
-            },
+            }
+            .drawBehind { if (paper != null) drawPath(outline(round), paper) }
+            .padding(if (paper != null) 2.5.dp else 0.dp),
     ) {
-        val edge = outline(round)
-        if (milestone.reached) {
+        // The seal is cut out of the ink, so it needs a layer of its own.
+        Canvas(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
+            val edge = outline(round)
             drawPath(edge, ink)
             // A fine line inside the edge, as carved.
             withTransform({ scale(0.90f, 0.90f) }) { drawPath(edge, Color.Black, style = Stroke(1.1.dp.toPx()), blendMode = BlendMode.Clear) }
             characters(columns, round, measurer, style, Color.Black, BlendMode.Clear)
-            if (!eInk) wear(Random(random))
-        } else {
-            val dash = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx()))
-            withTransform({ scale(0.94f, 0.94f) }) {
-                drawPath(edge, colors.outline.copy(alpha = if (eInk) 1f else 0.6f), style = Stroke(1.2.dp.toPx(), pathEffect = dash))
-                if (milestone.fraction > 0f) {
-                    val measure = PathMeasure().apply { setPath(edge, false) }
-                    val done = Path().also { measure.getSegment(0f, measure.length * milestone.fraction, it) }
-                    drawPath(done, colors.primary, style = Stroke(2.6.dp.toPx(), cap = StrokeCap.Round))
-                }
-            }
-            characters(columns, round, measurer, style, colors.onSurfaceVariant.copy(alpha = if (eInk) 1f else 0.5f), BlendMode.SrcOver)
+            if (!eInk) wear(Random(seed))
         }
     }
 }
+
+@Composable
+private fun sealStyle() = TextStyle(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 40.sp).ja()
 
 /** The seal's edge from the middle of the top on, clockwise. */
 private fun DrawScope.outline(round: Boolean): Path {
@@ -176,6 +212,8 @@ private fun DrawScope.wear(random: Random) {
 private val ROUND = setOf(MilestoneKind.CHARACTERS, MilestoneKind.DAYS, MilestoneKind.ANKI, MilestoneKind.SPEED)
 
 // Vermilion seal paste, brighter on black.
+/** Under a seal on a picture. */
+internal val SEAL_PAPER = Color(0xFFFBF6EA)
 private val INK_ON_DARK = Color(0xFFE5583F)
 private val INK_ON_LIGHT = Color(0xFFC8361E)
 private const val STRETCH = 1.3f

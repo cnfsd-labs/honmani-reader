@@ -36,18 +36,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
@@ -64,9 +60,7 @@ import app.honmani.reader.data.stats.SummaryPeriod
 import app.honmani.reader.data.stats.SummarySpan
 import app.honmani.reader.data.stats.TopLookup
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
-import app.honmani.reader.sharedui.platform.LocalPlatformActions
 import app.honmani.reader.sharedui.platform.localizedDateFormat
-import app.honmani.reader.sharedui.platform.toPng
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.summary_books
 import app.honmani.reader.sharedui.resources.summary_busiest
@@ -81,7 +75,6 @@ import app.honmani.reader.sharedui.resources.summary_next
 import app.honmani.reader.sharedui.resources.summary_nothing
 import app.honmani.reader.sharedui.resources.summary_previous
 import app.honmani.reader.sharedui.resources.summary_share
-import app.honmani.reader.sharedui.resources.summary_share_failed
 import app.honmani.reader.sharedui.resources.summary_streak
 import app.honmani.reader.sharedui.resources.summary_streak_days
 import app.honmani.reader.sharedui.resources.summary_title
@@ -89,21 +82,17 @@ import app.honmani.reader.sharedui.resources.summary_top_word
 import app.honmani.reader.sharedui.resources.summary_words_learned
 import app.honmani.reader.sharedui.resources.summary_year
 import app.honmani.reader.ui.HonmaniTopAppBar
+import app.honmani.reader.ui.rememberSharePicture
+import app.honmani.reader.ui.sharedPicture
 import app.honmani.reader.ui.stats.characters
 import app.honmani.reader.ui.stats.duration
 import app.honmani.reader.ui.stats.number
 import app.honmani.reader.ui.theme.LocalEInk
 import app.honmani.reader.ui.theme.ja
-import java.io.File
 import java.time.LocalDate
 import java.time.Month
 import java.time.format.TextStyle
 import java.util.Locale
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -116,10 +105,7 @@ fun SummaryDialog(
 ) {
     val period by viewModel.period.collectAsStateWithLifecycle()
     val summary by viewModel.summary.collectAsStateWithLifecycle()
-    val actions = LocalPlatformActions.current
-    val container = LocalHonmaniContainer.current
-    val scope = rememberCoroutineScope()
-    val layer = rememberGraphicsLayer()
+    val picture = rememberSharePicture()
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Scaffold(
             topBar = {
@@ -130,21 +116,7 @@ fun SummaryDialog(
                     actions = {
                         IconButton(
                             enabled = canShare(summary, period),
-                            onClick = {
-                                scope.launch {
-                                    try {
-                                        val picture = layer.toImageBitmap()
-                                        val file = withContext(Dispatchers.IO) {
-                                            File.createTempFile("honmani-summary-", ".png").apply { writeBytes(picture.toPng()) }
-                                        }
-                                        actions.shareOrSaveFile(file, "image/png", "honmani-summary.png")
-                                    } catch (e: CancellationException) {
-                                        throw e
-                                    } catch (_: Exception) {
-                                        container.showMessage(getString(Res.string.summary_share_failed))
-                                    }
-                                }
-                            },
+                            onClick = { picture.share("summary") },
                         ) {
                             Icon(Icons.Filled.Share, contentDescription = stringResource(Res.string.summary_share))
                         }
@@ -194,10 +166,7 @@ fun SummaryDialog(
                         shape = MaterialTheme.shapes.extraLarge,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .drawWithContent {
-                                layer.record { this@drawWithContent.drawContent() }
-                                drawLayer(layer)
-                            },
+                            .sharedPicture(picture),
                     ) {
                         SummaryCard(current)
                     }
@@ -243,7 +212,7 @@ private fun SummaryCard(summary: ReadingSummary) {
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 autoSize = TextAutoSize.StepBased(minFontSize = 24.sp, maxFontSize = MaterialTheme.typography.displayMedium.fontSize),
-                modifier = Modifier.padding(top = 20.dp),
+                modifier = Modifier.padding(top = 12.dp),
             )
             Text(characters(summary.characters), style = MaterialTheme.typography.titleMedium, color = soft)
             if (summary.seconds > 0) Course(summary, soft)
@@ -263,7 +232,7 @@ private fun SummaryCard(summary: ReadingSummary) {
                     add(duration(summary.busiestSeconds) to stringResource(Res.string.summary_busiest, day.format(format)))
                 }
             }
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(top = 24.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 18.dp)) {
                 for (row in tiles.chunked(2)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         for ((value, label) in row) Figure(value, label, soft, Modifier.weight(1f))
@@ -273,7 +242,7 @@ private fun SummaryCard(summary: ReadingSummary) {
             }
             summary.topLookup?.let { TopWord(it, soft) }
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 24.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 16.dp)) {
             Box(contentAlignment = Alignment.Center, modifier = Modifier.size(28.dp).background(accent, CircleShape).clearAndSetSemantics {}) {
                 Text("本", style = MaterialTheme.typography.labelLarge.ja(), color = MaterialTheme.colorScheme.onPrimary)
             }
@@ -346,12 +315,12 @@ private fun TopWord(top: TopLookup, soft: Color) {
         contentColor = LocalContentColor.current,
         border = if (LocalEInk.current) BorderStroke(1.dp, LocalContentColor.current) else null,
         shape = MaterialTheme.shapes.large,
-        modifier = Modifier.padding(top = 24.dp).fillMaxWidth(),
+        modifier = Modifier.padding(top = 18.dp).fillMaxWidth(),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
-            modifier = Modifier.padding(16.dp).semantics(mergeDescendants = true) {},
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp).semantics(mergeDescendants = true) {},
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f, fill = false)) {
                 if (top.reading.isNotEmpty() && top.reading != top.expression) {

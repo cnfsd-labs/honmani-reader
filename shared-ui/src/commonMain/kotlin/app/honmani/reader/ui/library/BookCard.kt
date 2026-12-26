@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -54,6 +55,8 @@ import app.honmani.reader.sharedui.resources.library_select_toggle
 import app.honmani.reader.sharedui.resources.library_selection_details
 import app.honmani.reader.ui.DifficultyBadge
 import app.honmani.reader.ui.onSecondaryClick
+import app.honmani.reader.ui.progress.SEAL_PAPER
+import app.honmani.reader.ui.progress.SealStamp
 import app.honmani.reader.ui.reader.BookPlace
 import app.honmani.reader.ui.theme.LocalEInk
 import app.honmani.reader.ui.theme.MotionSpinner
@@ -165,19 +168,26 @@ internal fun BookCard(
                 )
             }
             if (difficulty != null) {
-                // The book's difficulty, small, in the corner the finished check doesn't use.
-                DifficultyBadge(difficulty, modifier = Modifier.align(Alignment.TopStart).padding(4.dp))
+                // In the corner that holds neither a cover's seal nor the finished one, above the progress bar.
+                DifficultyBadge(
+                    difficulty,
+                    modifier = Modifier.align(Alignment.BottomStart).padding(start = 5.dp, bottom = if (inProgressPercent != null) 18.dp else 5.dp),
+                )
             }
             if (book.status == ReadingStatus.FINISHED) {
-                // A finished book carries a check on its cover, like the filter.
-                Icon(
-                    imageVector = Icons.Filled.CheckCircle,
-                    contentDescription = stringResource(Res.string.library_filter_finished),
-                    tint = MaterialTheme.colorScheme.primary,
+                // The seal it got when it was finished.
+                val finished = stringResource(Res.string.library_filter_finished)
+                SealStamp(
+                    columns = FINISHED_SEAL,
+                    round = true,
+                    seed = book.id.hashCode(),
+                    fresh = false,
+                    paper = SEAL_PAPER,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(4.dp)
-                        .background(MaterialTheme.colorScheme.surface, CircleShape),
+                        .size(30.dp)
+                        .clearAndSetSemantics { contentDescription = finished },
                 )
             }
             if (opening) {
@@ -280,3 +290,6 @@ internal fun Cover(book: LibraryBook, corner: Dp = 10.dp, elevation: Dp = 0.dp) 
 }
 
 private const val COVER_ASPECT_RATIO = 2f / 3f
+
+/** 了: read to the end. */
+private val FINISHED_SEAL = listOf("了")

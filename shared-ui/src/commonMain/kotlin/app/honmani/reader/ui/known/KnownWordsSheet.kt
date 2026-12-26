@@ -27,7 +27,6 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -160,6 +159,7 @@ import app.honmani.reader.sharedui.resources.known_word_list
 import app.honmani.reader.sharedui.resources.known_word_list_details
 import app.honmani.reader.sharedui.resources.known_words_off
 import app.honmani.reader.sharedui.resources.known_working
+import app.honmani.reader.ui.PlainSlider
 import app.honmani.reader.ui.PullDownSheet
 import app.honmani.reader.ui.anki.KnownFromAnkiDialogs
 import app.honmani.reader.ui.anki.rememberKnownFromAnki
@@ -754,7 +754,7 @@ private fun KnownWordsDialogs(flow: KnownWordsFlow, onOpenDictionaries: (() -> U
                         Text(stringResource(Res.string.known_quiz_result_text))
                         val label = stringResource(Res.string.known_quiz_slider)
                         val value = stringResource(Res.string.known_quiz_slider_value, "%,d".format(n))
-                        Slider(
+                        PlainSlider(
                             value = position,
                             onValueChange = { position = it },
                             valueRange = ln(10f)..ln(step.setup.size.toFloat()),

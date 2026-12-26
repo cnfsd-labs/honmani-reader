@@ -125,6 +125,12 @@ internal class MangaStripZoom {
         flinging = scope.launch { list.scroll { with(fling) { performFling(-velocityY / view.scale) } } }
     }
 
+    /** From where to where the part [top] to [bottom] (0 to 1) of the page [index] reaches in the window; null if it is not on screen. */
+    fun bandInWindow(index: Int, top: Float, bottom: Float): Pair<Float, Float>? {
+        val page = list?.layoutInfo?.visibleItemsInfo?.firstOrNull { it.index == index } ?: return null
+        return (page.offset + top * page.size) * view.scale to (page.offset + bottom * page.size) * view.scale
+    }
+
     /** The point of the window where [at] of the page [index] is; narrower pages are in the middle. */
     fun inWindow(index: Int, at: Offset, pageWidth: Float): Offset {
         val top = list?.layoutInfo?.visibleItemsInfo?.firstOrNull { it.index == index }?.offset ?: 0

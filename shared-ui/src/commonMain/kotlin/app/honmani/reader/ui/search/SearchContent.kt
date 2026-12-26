@@ -142,8 +142,8 @@ fun SearchField(
                 },
                 modifier = Modifier.semantics { contentDescription = radicalSearch },
             ) {
-                // 部, as in 部首 (radical): no icon says it better.
-                Text("部", style = MaterialTheme.typography.titleMedium, modifier = Modifier.clearAndSetSemantics {})
+                // "Radical": no icon says it better.
+                Text("部首", style = MaterialTheme.typography.titleSmall, modifier = Modifier.clearAndSetSemantics {})
             }
         }
     }

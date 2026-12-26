@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.honmani.reader.data.dictionary.CatalogDictionary
+import app.honmani.reader.data.dictionary.DictionaryCatalog
 import app.honmani.reader.data.dictionary.DictionaryEntity
 import app.honmani.reader.data.dictionary.DictionaryUpdate
 import app.honmani.reader.data.dictionary.DownloadProgress
@@ -106,9 +107,11 @@ import app.honmani.reader.sharedui.resources.dictionaries_order_hint
 import app.honmani.reader.sharedui.resources.dictionaries_title
 import app.honmani.reader.sharedui.resources.dictionary_deleted
 import app.honmani.reader.sharedui.resources.dictionary_deleting
+import app.honmani.reader.sharedui.resources.dictionary_from
 import app.honmani.reader.sharedui.resources.dictionary_menu
 import app.honmani.reader.sharedui.resources.dictionary_update_available
 import app.honmani.reader.sharedui.resources.dictionary_updating
+import app.honmani.reader.sharedui.resources.dictionary_version
 import app.honmani.reader.sharedui.resources.download_cancel_description
 import app.honmani.reader.sharedui.resources.download_progress
 import app.honmani.reader.sharedui.resources.download_running
@@ -128,6 +131,7 @@ import app.honmani.reader.sharedui.resources.updates_checking
 import app.honmani.reader.sharedui.resources.updates_none
 import app.honmani.reader.ui.HonmaniTopAppBar
 import app.honmani.reader.ui.ProgressBar
+import app.honmani.reader.ui.mediumDateFormat
 import app.honmani.reader.ui.onboarding.messageRes
 import app.honmani.reader.ui.rememberWithNotifications
 import app.honmani.reader.ui.theme.MotionLinearProgress
@@ -301,7 +305,7 @@ private fun DictionariesContent(
     pendingDelete?.let { dictionary ->
         AlertDialog(
             onDismissRequest = { pendingDeleteId = null },
-            title = { Text(stringResource(Res.string.delete_dictionary_title, dictionary.title), style = LocalTextStyle.current.ja()) },
+            title = { Text(stringResource(Res.string.delete_dictionary_title, DictionaryCatalog.nameOf(dictionary.title)), style = LocalTextStyle.current.ja()) },
             text = { Text(stringResource(Res.string.delete_dictionary_message)) },
             confirmButton = {
                 TextButton(
@@ -529,6 +533,9 @@ private fun importErrorMessage(failure: ImportStatus.Failed): String {
     }
 }
 
+/** A revision as its date where it has one. */
+private fun revisionText(revision: String): String = DictionaryCatalog.dateOf(revision)?.format(mediumDateFormat()) ?: revision
+
 @Composable
 private fun DictionaryRow(
     dictionary: DictionaryEntity,
@@ -557,17 +564,24 @@ private fun DictionaryRow(
         else -> Res.string.dictionaries_details_meta to dictionary.metaCount
     }
     val count = remember(number) { NumberFormat.getIntegerInstance().format(number) }
+    val name = DictionaryCatalog.nameOf(dictionary.title)
+    val age = when {
+        DictionaryCatalog.dateOf(dictionary.revision) != null -> stringResource(Res.string.dictionary_from, revisionText(dictionary.revision))
+        // One that was added from a file: its version may matter to who made it.
+        name == dictionary.title && dictionary.revision.isNotBlank() -> stringResource(Res.string.dictionary_version, dictionary.revision)
+        else -> null
+    }
     ListItem(
-        headlineContent = { Text(dictionary.title, style = LocalTextStyle.current.ja()) },
+        headlineContent = { Text(name, style = LocalTextStyle.current.ja()) },
         supportingContent = {
             Column {
                 if (deleting) {
                     Text(stringResource(Res.string.dictionary_deleting))
                 } else {
-                    Text(stringResource(details, dictionary.revision, count))
+                    Text(listOfNotNull(stringResource(details, count), age).joinToString(" · "))
                     if (update != null) {
                         Text(
-                            text = stringResource(Res.string.dictionary_update_available, update.revision),
+                            text = stringResource(Res.string.dictionary_update_available, revisionText(update.revision)),
                             color = MaterialTheme.colorScheme.primary,
                         )
                     }
@@ -589,9 +603,9 @@ private fun DictionaryRow(
                             checked = dictionary.enabled,
                             onCheckedChange = onSetEnabled,
                             // Read out with the dictionary's name, not just "switch".
-                            modifier = Modifier.semantics { contentDescription = dictionary.title },
+                            modifier = Modifier.semantics { contentDescription = name },
                         )
-                        DictionaryMenu(dictionary.title, canMoveUp, canMoveDown, onMove, onDelete)
+                        DictionaryMenu(name, canMoveUp, canMoveDown, onMove, onDelete)
                     }
                 }
                 if (update != null && !deleting) {

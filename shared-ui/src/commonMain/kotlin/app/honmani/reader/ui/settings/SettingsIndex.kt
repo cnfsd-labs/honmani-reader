@@ -80,6 +80,8 @@ import app.honmani.reader.sharedui.resources.review_settings_reviews_per_day
 import app.honmani.reader.sharedui.resources.review_settings_reviews_per_day_details
 import app.honmani.reader.sharedui.resources.review_settings_speakers
 import app.honmani.reader.sharedui.resources.review_settings_speakers_details
+import app.honmani.reader.sharedui.resources.review_settings_manga_picture
+import app.honmani.reader.sharedui.resources.review_settings_manga_picture_details
 import app.honmani.reader.sharedui.resources.review_settings_swipe_before_reveal
 import app.honmani.reader.sharedui.resources.review_settings_swipe_before_reveal_details
 import app.honmani.reader.sharedui.resources.search_words_about
@@ -445,6 +447,10 @@ enum class SettingsEntry(
         SettingsRow.REVIEW, Res.string.search_words_reviews_per_day,
     ),
     CARD_FRONT(SettingsPage.FLASHCARDS, Res.string.review_settings_front, row = SettingsRow.REVIEW),
+    MANGA_PICTURE(
+        SettingsPage.FLASHCARDS, Res.string.review_settings_manga_picture, Res.string.review_settings_manga_picture_details,
+        SettingsRow.REVIEW,
+    ),
     SPEAKERS(
         SettingsPage.FLASHCARDS, Res.string.review_settings_speakers, Res.string.review_settings_speakers_details,
         SettingsRow.REVIEW,

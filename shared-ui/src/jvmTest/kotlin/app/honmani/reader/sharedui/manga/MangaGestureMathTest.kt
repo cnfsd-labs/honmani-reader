@@ -26,6 +26,18 @@ class MangaGestureMathTest {
     private val portraitImage = Size(800f, 1200f)
 
     @Test
+    fun aBubbleBehindThePanelMovesAboveIt() {
+        fun shift(top: Float, bottom: Float, panel: Float = 600f) = MangaGestureMath.shiftAbovePanel(top, bottom, 1600f, panel, topSpace = 100f, gap = 20f)
+        // Already in view, no panel, half behind it, wholly behind it, and too tall to fit.
+        assertEquals(0f, shift(200f, 900f), 1e-3f)
+        assertEquals(0f, shift(1200f, 1500f, panel = 0f), 1e-3f)
+        assertEquals(-120f, shift(800f, 1100f), 1e-3f)
+        assertEquals(-520f, shift(1300f, 1500f), 1e-3f)
+        assertEquals(-200f, shift(300f, 1400f), 1e-3f)
+        assertEquals(0f, shift(50f, 1400f), 1e-3f)
+    }
+
+    @Test
     fun fitImageRectCentersAspectFittedImage() {
         val rect = MangaGestureMath.fitImageRect(container, portraitImage)
         // Image aspect is 800/1200 = 2/3; container is 1000x1600 -> width-limited to 1000x1500.

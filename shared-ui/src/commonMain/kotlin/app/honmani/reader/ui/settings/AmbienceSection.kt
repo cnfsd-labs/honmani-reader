@@ -1,8 +1,11 @@
+@file:OptIn(ExperimentalMaterial3Api::class)
+
 package app.honmani.reader.ui.settings
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -11,9 +14,11 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -36,6 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.honmani.reader.audio.AmbiencePlayer
 import app.honmani.reader.audio.AmbienceScene
 import app.honmani.reader.data.settings.AmbienceSettings
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
@@ -45,10 +51,14 @@ import app.honmani.reader.sharedui.resources.ambience_off
 import app.honmani.reader.sharedui.resources.ambience_rain
 import app.honmani.reader.sharedui.resources.ambience_sea
 import app.honmani.reader.sharedui.resources.ambience_stream
+import app.honmani.reader.sharedui.resources.ambience_timer
+import app.honmani.reader.sharedui.resources.ambience_timer_minutes
+import app.honmani.reader.sharedui.resources.ambience_timer_off
 import app.honmani.reader.sharedui.resources.ambience_volume
 import app.honmani.reader.sharedui.resources.ambience_volume_value
 import app.honmani.reader.sharedui.resources.settings_ambience
 import app.honmani.reader.sharedui.resources.settings_ambience_details
+import app.honmani.reader.ui.PlainSlider
 import app.honmani.reader.ui.theme.LocalEInk
 import app.honmani.reader.ui.theme.ja
 import kotlin.math.roundToInt
@@ -108,13 +118,13 @@ fun AmbienceDialog(onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.settings_ambience)) },
-        text = { AmbienceChoice(Modifier.verticalScroll(rememberScrollState())) },
+        text = { AmbienceChoice(Modifier.verticalScroll(rememberScrollState()), timer = true) },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.ambience_close)) } },
     )
 }
 
 @Composable
-private fun AmbienceChoice(modifier: Modifier = Modifier) {
+private fun AmbienceChoice(modifier: Modifier = Modifier, timer: Boolean = false) {
     val container = LocalHonmaniContainer.current
     val settings = container.ambienceSettings
     val scene by settings.scene.collectAsStateWithLifecycle()
@@ -140,7 +150,7 @@ private fun AmbienceChoice(modifier: Modifier = Modifier) {
         val value = stringResource(Res.string.ambience_volume_value, volume)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 4.dp)) {
             Text(name, style = MaterialTheme.typography.labelLarge, modifier = Modifier.clearAndSetSemantics {})
-            Slider(
+            PlainSlider(
                 value = volume.toFloat(),
                 onValueChange = {
                     trying = true
@@ -154,6 +164,31 @@ private fun AmbienceChoice(modifier: Modifier = Modifier) {
                     stateDescription = value
                 },
             )
+        }
+        if (timer) TimerChoice(enabled = scene != AmbienceScene.OFF)
+    }
+}
+
+/** For reading in bed: the sound fades out by itself after a while. */
+@Composable
+private fun TimerChoice(enabled: Boolean) {
+    val player = LocalHonmaniContainer.current.ambience
+    val timer by player.timer.collectAsStateWithLifecycle()
+    Column {
+        Text(
+            stringResource(Res.string.ambience_timer),
+            style = MaterialTheme.typography.labelLarge,
+            color = LocalContentColor.current.copy(alpha = if (enabled) 1f else 0.38f),
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.selectableGroup()) {
+            for (minutes in listOf(null) + AmbiencePlayer.TIMERS) {
+                FilterChip(
+                    selected = timer?.minutes == minutes,
+                    enabled = enabled,
+                    onClick = { player.stopAfter(minutes) },
+                    label = { Text(if (minutes == null) stringResource(Res.string.ambience_timer_off) else stringResource(Res.string.ambience_timer_minutes, minutes)) },
+                )
+            }
         }
     }
 }

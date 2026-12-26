@@ -179,7 +179,7 @@
     <string name="sample_books_hint">Easiest first. A tap adds the book to your library and opens it.</string>
 
     <string name="library_empty_title">No books yet</string>
-    <string name="library_empty_message">Add an EPUB or a text file from your device, or start with the sample book. Then open it and tap any word to look it up.</string>
+    <string name="library_empty_message">Start with the sample book, or add an EPUB or a text file. Tap any word to look it up.</string>
     <string name="action_add_book">Add book</string>
     <string name="library_opening">Opening…</string>
     <string name="library_adding">Adding %1$s…</string>
@@ -230,6 +230,9 @@
     <string name="paste_text_add">Add</string>
     <string name="add_book_aozora">Free books (Aozora Bunko)</string>
     <string name="add_book_aozora_details">Search 17,000 Japanese books in the public domain</string>
+    <string name="library_empty_dictionaries">Tapping a word needs a dictionary. It takes a minute.</string>
+    <string name="library_empty_dictionaries_get">Get dictionaries</string>
+    <string name="library_empty_dictionaries_loading">The dictionaries are still downloading.</string>
     <string name="library_empty_aozora">Free classics from Aozora Bunko</string>
     <string name="library_empty_sample">Read the sample book</string>
     <string name="aozora_title">Free books</string>
@@ -1064,13 +1067,15 @@
 
     <string name="dictionaries_title">Dictionaries</string>
     <string name="dictionaries_empty">No dictionary installed yet. Download one below, or import a Yomitan dictionary (.zip) from your files.</string>
-    <string name="dictionaries_details">%2$s terms · version %1$s</string>
+    <string name="dictionaries_details">%1$s terms</string>
     <!-- While it is not known yet which of the two it holds. -->
-    <string name="dictionaries_details_meta">%2$s words · version %1$s</string>
-    <string name="dictionaries_details_frequency">How common %2$s words are · version %1$s</string>
-    <string name="dictionaries_details_pitch">Pitch accent of %2$s words · version %1$s</string>
-    <string name="dictionaries_details_both">How common %2$s words are, and their pitch accent · version %1$s</string>
-    <string name="dictionaries_details_kanji">%2$s kanji · version %1$s</string>
+    <string name="dictionaries_details_meta">%1$s words</string>
+    <string name="dictionaries_details_frequency">How common %1$s words are</string>
+    <string name="dictionaries_details_pitch">Pitch accent of %1$s words</string>
+    <string name="dictionaries_details_both">How common %1$s words are, and their pitch accent</string>
+    <string name="dictionaries_details_kanji">%1$s kanji</string>
+    <string name="dictionary_from">from %1$s</string>
+    <string name="dictionary_version">version %1$s</string>
     <string name="dictionary_update_available">New version: %1$s</string>
     <string name="dictionary_updating">Updating…</string>
     <string name="dictionary_menu">Options for %1$s</string>
@@ -1095,12 +1100,18 @@
     <string name="settings_heading_open_book">While reading</string>
     <string name="settings_heading_lookup">Looking up words</string>
     <string name="settings_heading_books">Something to read</string>
+    <string name="settings_heading_colours">Colours</string>
+    <string name="settings_heading_motion_sound">Sound and motion</string>
+    <string name="settings_heading_shown">What is shown</string>
     <string name="settings_ambience">Background sound</string>
     <string name="settings_ambience_details">A quiet sound while a book or manga is open. It gets softer while something is read aloud.</string>
     <string name="ambience_off">Off</string>
     <string name="ambience_rain">Rain</string>
     <string name="ambience_stream">Stream</string>
     <string name="ambience_sea">Sea</string>
+    <string name="ambience_timer">Fade out after</string>
+    <string name="ambience_timer_off">Never</string>
+    <string name="ambience_timer_minutes">%1$d min</string>
     <string name="ambience_volume">Volume</string>
     <string name="ambience_volume_value">%1$d percent</string>
     <string name="ambience_close">Done</string>
@@ -1433,24 +1444,26 @@
     <string name="review_known">%1$s marked as learned</string>
     <string name="review_asked_again">%1$s comes back at the end</string>
     <string name="review_settings_new_per_day">New words a day</string>
-    <string name="review_settings_new_per_day_details">New words from your Learning list each day, best ranked first.</string>
+    <string name="review_settings_new_per_day_details">New words from your Learning list each day, the most common first.</string>
     <string name="review_settings_reviews_per_day">Reviews per day</string>
     <string name="review_settings_reviews_per_day_details">Most due cards a day, most overdue first; the rest wait.</string>
     <string name="review_settings_no_limit">No limit</string>
     <string name="review_settings_front">Front of a card</string>
     <string name="review_settings_front_sentence">Sentence with the word marked</string>
     <string name="review_settings_front_word">The word alone</string>
-    <string name="review_settings_speakers">Speakers on cards</string>
+    <string name="review_settings_speakers">Audio buttons on cards</string>
     <string name="review_settings_speakers_details">Buttons that say the word and read the sentence aloud.</string>
     <string name="review_settings_auto_play">Play audio automatically</string>
-    <string name="review_settings_auto_play_summary">The word is said without a tap. Needs speakers on cards.</string>
-    <string name="review_settings_auto_play_details">Needs speakers on cards. The word is always said with the device's voice. A sentence plays from the book's paired audiobook if there is one, otherwise with the device's voice; a card without a sentence plays its word. Stays quiet when the device is on silent or vibrate. Playing when a card shows gives away the reading.</string>
+    <string name="review_settings_auto_play_summary">The word is said without a tap. Needs audio buttons on cards.</string>
+    <string name="review_settings_auto_play_details">Needs audio buttons on cards. The word is always said with the device's voice. A sentence plays from the book's paired audiobook if there is one, otherwise with the device's voice; a card without a sentence plays its word. Stays quiet when the device is on silent or vibrate. Playing when a card shows gives away the reading.</string>
     <string name="review_settings_auto_play_off">Off</string>
     <string name="review_settings_auto_play_reveal">When the answer shows (suggested)</string>
     <string name="review_settings_auto_play_show">When the card shows</string>
     <string name="review_settings_auto_play_content">What to play</string>
     <string name="review_settings_auto_play_word">Word</string>
     <string name="review_settings_auto_play_sentence">Sentence</string>
+    <string name="review_settings_manga_picture">Manga picture on the answer</string>
+    <string name="review_settings_manga_picture_details">A word you looked up in a manga shows the drawing it was in, as long as the chapter is on this device.</string>
     <string name="review_settings_known_after">Known after</string>
     <string name="review_settings_known_after_details">A word is Known once its reviews are this far apart.</string>
     <string name="review_settings_in_panel">Review due words while reading</string>
@@ -1525,7 +1538,8 @@
     <string name="skill_road_description">%1$d on a scale of 100, %2$s</string>
     <string name="skill_measuring">Still measuring: your skill shows after %2$d minutes of reading in books with a difficulty (%1$d so far).</string>
     <string name="skill_parts">Vocabulary %1$d (about %2$s words), fluency %3$d.</string>
-    <string name="skill_vocabulary_waiting">An estimate from your reading speed so far. Your vocabulary counts too after %1$s characters in books with a difficulty: %2$s read.</string>
+    <string name="skill_from_speed">Estimated from your reading speed</string>
+    <string name="skill_vocabulary_waiting">So far it is an estimate from your reading speed. Your vocabulary counts too after %1$s characters in books with a difficulty: %2$s read.</string>
     <plurals name="skill_trend">
         <item quantity="one">Reading fluency over the last week</item>
         <item quantity="other">Reading fluency over the last %1$d weeks</item>
@@ -1537,7 +1551,8 @@
     <string name="kanji_map_title">Kanji map</string>
     <!-- Of the everyday kanji: met so far, all, known. -->
     <string name="kanji_map_count">%1$s of %2$s everyday kanji met, %3$s known</string>
-    <string name="kanji_map_group_count">%1$d of %2$d</string>
+    <string name="kanji_map_group_count">%1$d of %2$d met</string>
+    <string name="kanji_map_group_known">%1$d of %2$d met, %3$d known</string>
     <string name="kanji_map_known">Known</string>
     <string name="kanji_map_learning">Learning</string>
     <string name="kanji_map_met">Met</string>
@@ -1546,7 +1561,7 @@
     <string name="kanji_map_others">Beyond the everyday kanji</string>
     <string name="kanji_map_words">Your words with it</string>
     <!-- %1$s a date, %2$s the word it was in. -->
-    <string name="kanji_first_met">First looked up on %1$s in %2$s</string>
+    <string name="kanji_first_met">First met on %1$s in the word %2$s</string>
     <string name="kanji_map_no_words">You have not met it in a book yet.</string>
     <string name="progress_empty">Nothing read yet. Your level and milestones grow as you read.</string>
     <string name="progress_level">Level %1$d</string>
@@ -1578,13 +1593,13 @@
     </plurals>
     <string name="progress_level_pace_note">The “about” line is an estimate from your last 14 days of reading.</string>
     <string name="progress_recap_title">Last 7 days</string>
-    <string name="progress_recap_compared">compared with the 7 days before</string>
-    <string name="progress_recap_time">Time read</string>
-    <string name="progress_recap_characters">Characters read</string>
-    <string name="progress_recap_days">Days read</string>
-    <string name="progress_recap_more">%1$s more</string>
-    <string name="progress_recap_less">%1$s less</string>
-    <string name="progress_recap_same">The same</string>
+    <plurals name="progress_recap_line">
+        <item quantity="one">%1$s on %2$d day</item>
+        <item quantity="other">%1$s on %2$d days</item>
+    </plurals>
+    <string name="progress_recap_more">%1$s more than the 7 days before</string>
+    <string name="progress_recap_less">%1$s less than the 7 days before</string>
+    <string name="progress_recap_same">As much as the 7 days before</string>
     <string name="progress_recap_nothing">Nothing read in the last 7 days.</string>
     <string name="progress_records_title">Personal records</string>
     <string name="progress_record_streak">Longest streak</string>
@@ -1594,7 +1609,7 @@
     <string name="progress_record_today">Today</string>
     <string name="progress_record_range">%1$s – %2$s</string>
     <string name="progress_reviews">Reviews</string>
-    <string name="progress_reviews_today">today</string>
+    <string name="progress_reviews_today">reviewed today</string>
     <plurals name="progress_reviews_new">
         <item quantity="one">%1$d new word</item>
         <item quantity="other">%1$d new words</item>
@@ -1603,14 +1618,14 @@
     <string name="progress_retention_value">%1$d%</string>
     <string name="progress_retention_none">Not enough reviews yet</string>
     <string name="progress_words_in_review">words in review</string>
-    <string name="progress_next">Next milestones</string>
+    <string name="progress_next">Next milestone</string>
     <string name="progress_milestones">Milestones</string>
     <string name="progress_of_goal">%1$s of %2$s</string>
     <string name="progress_of_goal_best">Best so far: %1$s of %2$s</string>
     <string name="progress_level_title">Level</string>
     <string name="progress_level_how">Your level grows with every character you read and never goes down. A new title comes every 5 levels; it is just a name, nothing is locked.</string>
     <string name="progress_level_next_title">Next title: %1$s, at level %2$d.</string>
-    <string name="progress_milestones_how">Each stamp says its goal in kanji: 十万字 is 100,000 characters. Milestones are dated from your reading; words learned and Anki cards from the day Honmani first saw them.</string>
+    <string name="progress_milestones_how">Each stamp says its goal in kanji: 十万字 is 100,000 characters. Tap one to see how it is read. Milestones are dated from your reading; words learned and Anki cards from the day Honmani first saw them.</string>
     <string name="progress_kind_characters">Characters read</string>
     <string name="progress_kind_hours">Hours of reading</string>
     <string name="progress_kind_books">Books finished</string>
@@ -1830,6 +1845,10 @@
     </plurals>
     <string name="book_per_hour">characters/hour</string>
     <string name="book_first_read">First read %1$s</string>
+    <plurals name="book_learned_since">
+        <item quantity="one">You have learned %1$d of its words since you finished it.</item>
+        <item quantity="other">You have learned %1$d of its words since you finished it.</item>
+    </plurals>
     <string name="book_finished_on">finished %1$s</string>
     <plurals name="book_on_days">
         <item quantity="one">on %1$d day</item>
@@ -2250,7 +2269,7 @@
     <string name="manga_show_all">Show all manga</string>
     <string name="manga_removed_chapters">No longer on this device (%1$d)</string>
     <string name="manga_empty_title">No manga yet</string>
-    <string name="manga_empty_message">Add the folder your manga is in. Honmani reads it where it is and copies nothing.</string>
+    <string name="manga_empty_message">Add the folder your manga is in; nothing is copied. While reading, tap a word in a speech bubble to look it up.</string>
     <string name="manga_empty_folders_message">There are no chapters in your folders yet. Download some in Mihon, or put .cbz files into a folder, then refresh.</string>
     <plurals name="manga_not_on_device">
         <item quantity="one">%1$d manga no longer on this device</item>

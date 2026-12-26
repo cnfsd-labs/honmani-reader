@@ -686,6 +686,7 @@ class Backup(
             ReviewSettings.KEY_AUTO_PLAY to BackupValue.STRING,
             ReviewSettings.KEY_AUTO_PLAY_CONTENT to BackupValue.STRING,
             ReviewSettings.KEY_KNOWN_AFTER to BackupValue.INT,
+            ReviewSettings.KEY_MANGA_PICTURE to BackupValue.BOOLEAN,
             ReviewSettings.KEY_REVIEW_IN_PANEL to BackupValue.BOOLEAN,
             ReviewSettings.KEY_SWIPE_BEFORE_REVEAL to BackupValue.BOOLEAN,
             DaySettings.KEY_START_HOUR to BackupValue.INT,

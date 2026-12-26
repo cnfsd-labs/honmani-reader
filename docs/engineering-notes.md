@@ -80,6 +80,15 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
 - **Lookups per 1,000 characters** (Statistics, all time) come from `lookup_event`, which is never pruned; a week with under 1,000 characters is a gap.
 - **Welcome back** (`WelcomeBack`) shows once, over a book last read 3 or more days ago in which something was looked up that day; Android only
   (the desktop's WebView2 cannot have Compose drawn over it).
+- **Milestones are stamps** (`SealStamp`, `MilestoneStamp`): each red seal is drawn from its text and a seed, a little worn, so it looks the same
+  every time and needs no picture files. 読了 marks finished books, on the end card and as a small 了 on the cover.
+- **The kanji map's card** (`KanjiSky`) draws one dot per jōyō kanji in the map's order; the sky fills as kanji are met.
+- **Manga picture on review answers** (`MangaCut`): the panel around the bubble is cut out of the page when the card is shown; nothing is stored,
+  so a deleted chapter only means no picture. The sentence is found in the page's recognised text, which may differ a little.
+- **The lookup panel over manga** (and on the desktop) draws words with the book panel's `LookupGroupItem`; the page slides up while the panel
+  would cover the bubble (`MangaGestureMath.shiftAbovePanel`).
+- **Background sound's timer** lives in `AmbiencePlayer` only, never in the settings: tonight's timer must not silence tomorrow's book.
+- **Pictures to share** go through `SharePicture`: what is on screen is recorded as it is drawn.
 - **Keep playing:** read aloud and the audiobook go on with the screen off or the app in the background
   (owner's call 2026-11-20: user-started playback, so the switch "Read aloud with the screen off" is on
   by default, an exception to no background work). `PlaybackService` (mediaPlayback foreground service,
@@ -89,6 +98,7 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
   background, review session done, goal changed). Hourly refresh is a user-chosen exception to no background
   work: asked when the widget is placed (`WidgetConfigActivity`), Settings switch off by default, in `device`
   prefs (widgets are per phone); the periodic work exists only while the switch is on and a widget is placed.
+  `WordWidget` asks a word being learned and answers on a tap; it never counts as a review (that would answer cards without the reader's judgement).
 - **Lookup:** tap-based, scan length 20, longest match first, except an entry the book's furigana
   contradicts ranks below those it agrees with; a match that ends inside the next word (もので in ものです, `cutsNextWord`; in kana also when a shorter match plus the word after it are more common in kana, by Jiten's ㋕: は + まだ in 私はまだ, not 浜 + だ) ranks below the shorter ones; text in kana ranks by how common a word is in kana (Jiten's ㋕) plus the Segmenter's inflection cost, then by dictionary order; a tap inside a ruby base scans from the base's start only
   when the best entry there covers the whole base with its furigana; own deinflection (`lookup/Deinflector`; an entry without word classes borrows those of the same

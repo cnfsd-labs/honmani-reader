@@ -46,6 +46,7 @@ import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
+import androidx.glance.unit.ColorProvider
 import app.honmani.reader.HonmaniApplication
 import app.honmani.reader.MainActivity
 import app.honmani.reader.R
@@ -53,6 +54,7 @@ import app.honmani.reader.data.review.ReviewScope
 import app.honmani.reader.data.stats.GoalProgress
 import app.honmani.reader.diagnostics.logWarning
 import app.honmani.reader.ui.search.SearchRequests
+import java.io.File
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -62,7 +64,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 
 /**
  * The home-screen widget: continue reading (cover, title, % read), cards due today and today's
@@ -102,6 +103,7 @@ class HonmaniWidget : GlanceAppWidget() {
         suspend fun update(context: Context) {
             updates.update { it + 1 }
             HonmaniWidget().updateAll(context)
+            WordWidget().updateAll(context)
         }
 
         private suspend fun loadShown(context: Context): Pair<WidgetModel, Bitmap?> = withContext(Dispatchers.IO) {
@@ -118,7 +120,8 @@ class HonmaniWidget : GlanceAppWidget() {
             val app = context.applicationContext as HonmaniApplication
             app.container.applicationScope.launch {
                 try {
-                    if (GlanceAppWidgetManager(app).getGlanceIds(HonmaniWidget::class.java).isNotEmpty()) {
+                    val placed = GlanceAppWidgetManager(app)
+                    if (listOf(HonmaniWidget::class.java, WordWidget::class.java).any { placed.getGlanceIds(it).isNotEmpty() }) {
                         update(app)
                     }
                 } catch (e: CancellationException) {
@@ -183,7 +186,7 @@ private fun Content(model: WidgetModel, cover: Bitmap?) {
         if (large) {
             Spacer(GlanceModifier.height(6.dp))
             Row(modifier = GlanceModifier.fillMaxWidth()) {
-                DuePart(model.due, GlanceModifier.defaultWeight(), maxLines = 2)
+                DuePart(model.due, GlanceModifier.defaultWeight(), maxLines = 2, tile = true)
                 Spacer(GlanceModifier.width(8.dp))
                 GoalPart(model.goal, GlanceModifier.defaultWeight())
             }
@@ -225,13 +228,28 @@ private fun BookPart(book: WidgetBook?, cover: Bitmap?, large: Boolean) {
                 style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Medium),
                 maxLines = if (large) 2 else 1,
             )
-            Text(context.getString(R.string.widget_percent_read, book.percent), style = bodyStyle(), maxLines = 1)
+            if (!large) {
+                Text(context.getString(R.string.widget_percent_read, book.percent), style = bodyStyle(), maxLines = 1)
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = GlanceModifier.fillMaxWidth().padding(top = 2.dp)) {
+                    Box(modifier = GlanceModifier.defaultWeight()) {
+                        LinearProgressIndicator(
+                            progress = book.percent / 100f,
+                            modifier = GlanceModifier.fillMaxWidth().height(4.dp),
+                            color = GlanceTheme.colors.primary,
+                            backgroundColor = GlanceTheme.colors.surfaceVariant,
+                        )
+                    }
+                    Spacer(GlanceModifier.width(8.dp))
+                    Text(context.getString(R.string.widget_percent, book.percent), style = bodyStyle(), maxLines = 1)
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun DuePart(due: Int, modifier: GlanceModifier, maxLines: Int) {
+private fun DuePart(due: Int, modifier: GlanceModifier, maxLines: Int, tile: Boolean = false) {
     val context = LocalContext.current
     val review = actionStartActivity(Intent(context, MainActivity::class.java).setAction(SearchRequests.ACTION_REVIEW))
     val text = if (due == 0) {
@@ -240,10 +258,17 @@ private fun DuePart(due: Int, modifier: GlanceModifier, maxLines: Int) {
         context.resources.getQuantityString(R.plurals.widget_cards_due, due, due)
     }
     // At least 48 dp high: a tap target, the text centred in it.
-    Box(modifier = modifier.height(TAP_HEIGHT).clickable(review), contentAlignment = Alignment.CenterStart) {
+    val shape = if (tile) modifier.tile(if (due > 0) GlanceTheme.colors.primaryContainer else GlanceTheme.colors.secondaryContainer) else modifier
+    Box(modifier = shape.height(TAP_HEIGHT).clickable(review), contentAlignment = Alignment.CenterStart) {
         Text(
             text,
-            style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Medium),
+            style = TextStyle(
+                color = when {
+                    !tile -> GlanceTheme.colors.onSurface
+                    due > 0 -> GlanceTheme.colors.onPrimaryContainer
+                    else -> GlanceTheme.colors.onSecondaryContainer
+                },
+                fontSize = if (tile) 13.sp else 14.sp, fontWeight = FontWeight.Medium),
             maxLines = maxLines,
         )
     }
@@ -259,11 +284,11 @@ private fun GoalPart(goal: WidgetGoal?, modifier: GlanceModifier) {
         actionRunCallback<RefreshWidgetAction>()
     }
     Column(
-        modifier = modifier.height(TAP_HEIGHT).clickable(action),
+        modifier = modifier.tile(GlanceTheme.colors.secondaryContainer).height(TAP_HEIGHT).clickable(action),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (goal == null) {
-            Text(context.getString(R.string.widget_goal_off), style = bodyStyle(), maxLines = 2)
+            Text(context.getString(R.string.widget_goal_off), style = tileStyle(), maxLines = 2)
             return@Column
         }
         Text(
@@ -272,16 +297,16 @@ private fun GoalPart(goal: WidgetGoal?, modifier: GlanceModifier) {
             } else {
                 context.getString(R.string.widget_goal_progress, goal.minutesToday, goal.goalMinutes)
             },
-            style = bodyStyle(),
+            style = tileStyle(),
             maxLines = 2,
         )
         Spacer(GlanceModifier.height(4.dp))
         Box(modifier = GlanceModifier.fillMaxWidth()) {
             LinearProgressIndicator(
                 progress = goal.fraction,
-                modifier = GlanceModifier.fillMaxWidth(),
+                modifier = GlanceModifier.fillMaxWidth().height(4.dp),
                 color = GlanceTheme.colors.primary,
-                backgroundColor = GlanceTheme.colors.surfaceVariant,
+                backgroundColor = GlanceTheme.colors.widgetBackground,
             )
         }
     }
@@ -289,6 +314,12 @@ private fun GoalPart(goal: WidgetGoal?, modifier: GlanceModifier) {
 
 /** The height of the due and goal rows: Android's minimum tap target. */
 private val TAP_HEIGHT = 48.dp
+
+@Composable
+private fun tileStyle() = TextStyle(color = GlanceTheme.colors.onSecondaryContainer, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+
+/** A soft tile in the widget: due cards and the goal each have one. */
+private fun GlanceModifier.tile(color: ColorProvider) = background(color).cornerRadius(12.dp).padding(horizontal = 10.dp)
 
 @Composable
 private fun bodyStyle() = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 12.sp)

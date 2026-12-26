@@ -96,6 +96,14 @@ class ReadingStatsTest {
     }
 
     @Test
+    fun aWeekWithLittleReadingIsNothingToCompareWith() {
+        val summary = ReadingStats.period(listOf(row(1, 0, 30, 5_000), row(1, 9, 20, 500)), today, StatsPeriod.WEEK)
+
+        assertEquals(10_000L, summary.charactersPerHour)
+        assertNull(summary.earlierCharactersPerHour)
+    }
+
+    @Test
     fun nothingReadYet() {
         // A new install: this closed the statistics screen ("All time" had no first day).
         for (period in StatsPeriod.entries) {

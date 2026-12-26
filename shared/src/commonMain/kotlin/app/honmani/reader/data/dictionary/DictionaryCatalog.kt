@@ -1,5 +1,7 @@
 package app.honmani.reader.data.dictionary
 
+import java.time.LocalDate
+
 /** A dictionary Honmani offers to download, from the URL the dictionary itself publishes. */
 data class CatalogDictionary(
     val id: String,
@@ -154,8 +156,26 @@ object DictionaryCatalog {
 
     /** "Jitendex.org [date]" is Jitendex, but not Jiten: the prefix must end at a non-letter. */
     fun isInstalled(dictionary: CatalogDictionary, installedTitles: Collection<String>): Boolean =
-        installedTitles.any { title ->
-            title.startsWith(dictionary.titlePrefix) &&
-                title.getOrNull(dictionary.titlePrefix.length)?.isLetter() != true
-        }
+        installedTitles.any { isTitleOf(dictionary, it) }
+
+    private fun isTitleOf(dictionary: CatalogDictionary, title: String): Boolean =
+        title.startsWith(dictionary.titlePrefix) && title.getOrNull(dictionary.titlePrefix.length)?.isLetter() != true
+
+    /** What an installed dictionary is called in the list: "Wiktionary (Japanese)" rather than its own "wty-ja-ja". */
+    fun nameOf(title: String): String = dictionaries.firstOrNull { isTitleOf(it, title) }?.name ?: title
+
+    /**
+     * The day a revision is from, if it says one: "2026.11.23.0", "Jiten 26-11-27" and "kanjidic2.2026-334"
+     * (the day of the year) do, "kanjium" doesn't.
+     */
+    fun dateOf(revision: String): LocalDate? {
+        val (year, month, day) = REVISION_DAY.find(revision)?.destructured
+            ?: return REVISION_DAY_OF_YEAR.find(revision)?.destructured?.let { (year, day) ->
+                runCatching { LocalDate.ofYearDay(year.toInt(), day.toInt()) }.getOrNull()
+            }
+        return runCatching { LocalDate.of(year.toInt().let { if (it < 100) 2000 + it else it }, month.toInt(), day.toInt()) }.getOrNull()
+    }
+
+    private val REVISION_DAY = Regex("(?<!\\d)((?:20)?\\d\\d)[.-](\\d\\d)[.-](\\d\\d)(?!\\d)")
+    private val REVISION_DAY_OF_YEAR = Regex("(?<!\\d)(20\\d\\d)-(\\d{3})(?!\\d)")
 }

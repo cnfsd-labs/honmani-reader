@@ -115,8 +115,11 @@ import app.honmani.reader.sharedui.resources.settings_dictionaries_none
 import app.honmani.reader.sharedui.resources.settings_flashcards_summary
 import app.honmani.reader.sharedui.resources.settings_goal_summary
 import app.honmani.reader.sharedui.resources.settings_heading_books
+import app.honmani.reader.sharedui.resources.settings_heading_colours
 import app.honmani.reader.sharedui.resources.settings_heading_lookup
+import app.honmani.reader.sharedui.resources.settings_heading_motion_sound
 import app.honmani.reader.sharedui.resources.settings_heading_open_book
+import app.honmani.reader.sharedui.resources.settings_heading_shown
 import app.honmani.reader.sharedui.resources.settings_help_summary
 import app.honmani.reader.sharedui.resources.settings_manga_folders_add
 import app.honmani.reader.sharedui.resources.settings_manga_ocr_cache_size
@@ -440,11 +443,14 @@ private fun SettingsContent(
     }
 }
 
-/** The heading that begins with [row]; only the Reading page is long enough to need some. */
+/** The heading that begins with [row], on the pages long enough to need some. */
 private fun headingOver(row: SettingsRow): StringResource? = when (row) {
     SettingsRow.READER -> Res.string.settings_heading_open_book
     SettingsRow.PREVIOUS_SENTENCE -> Res.string.settings_heading_lookup
     SettingsRow.SAMPLE_BOOKS -> Res.string.settings_heading_books
+    SettingsRow.ACCENT -> Res.string.settings_heading_colours
+    SettingsRow.SOUNDS -> Res.string.settings_heading_motion_sound
+    SettingsRow.COVER_DIFFICULTY -> Res.string.settings_heading_shown
     else -> null
 }
 

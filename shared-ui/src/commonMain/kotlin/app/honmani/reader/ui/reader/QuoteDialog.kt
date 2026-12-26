@@ -34,7 +34,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -47,9 +46,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -65,27 +62,20 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.honmani.reader.data.library.BookEntity
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
-import app.honmani.reader.sharedui.platform.LocalPlatformActions
-import app.honmani.reader.sharedui.platform.toPng
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.quote_cloth
 import app.honmani.reader.sharedui.resources.quote_night
 import app.honmani.reader.sharedui.resources.quote_paper
 import app.honmani.reader.sharedui.resources.quote_share
 import app.honmani.reader.sharedui.resources.quote_title
-import app.honmani.reader.sharedui.resources.summary_share_failed
 import app.honmani.reader.ui.HonmaniTopAppBar
 import app.honmani.reader.ui.library.CoverCache
 import app.honmani.reader.ui.library.CoverTitle
+import app.honmani.reader.ui.rememberSharePicture
+import app.honmani.reader.ui.sharedPicture
 import app.honmani.reader.ui.theme.ja
-import java.io.File
 import kotlin.random.Random
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
 /** What a quote picture is made of: paper and ink colours, the seal's colour and the name it goes by. */
@@ -99,10 +89,7 @@ internal class QuoteLook(val name: StringResource, val paper: Color, val ink: Co
 @Composable
 fun QuoteDialog(text: String, book: BookEntity?, onDismiss: () -> Unit) {
     val title = book?.title
-    val actions = LocalPlatformActions.current
-    val container = LocalHonmaniContainer.current
-    val scope = rememberCoroutineScope()
-    val layer = rememberGraphicsLayer()
+    val picture = rememberSharePicture()
     val clothLook = rememberClothLook(book)
     val looks = remember(clothLook) {
         listOf(
@@ -128,30 +115,13 @@ fun QuoteDialog(text: String, book: BookEntity?, onDismiss: () -> Unit) {
                         .widthIn(max = 420.dp)
                         .clip(RoundedCornerShape(12.dp))
                         // What is shared: recorded as it is drawn.
-                        .drawWithContent {
-                            layer.record { this@drawWithContent.drawContent() }
-                            drawLayer(layer)
-                        },
+                        .sharedPicture(picture),
                 ) { QuoteCard(text, title, looks[chosen]) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.selectableGroup()) {
                     looks.forEachIndexed { index, look -> Swatch(look, selected = index == chosen) { chosen = index } }
                 }
                 Button(
-                    onClick = {
-                        scope.launch {
-                            try {
-                                val picture = layer.toImageBitmap()
-                                val file = withContext(Dispatchers.IO) {
-                                    File.createTempFile("honmani-quote-", ".png").apply { writeBytes(picture.toPng()) }
-                                }
-                                actions.shareOrSaveFile(file, "image/png", "honmani-quote.png")
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (_: Exception) {
-                                container.showMessage(getString(Res.string.summary_share_failed))
-                            }
-                        }
-                    },
+                    onClick = { picture.share("quote") },
                     modifier = Modifier.fillMaxWidth().widthIn(max = 420.dp).heightIn(min = 52.dp),
                 ) {
                     Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.padding(end = 8.dp).size(18.dp))

@@ -36,6 +36,7 @@ import app.honmani.reader.sharedui.resources.book_difficulty
 import app.honmani.reader.sharedui.resources.progress_skill
 import app.honmani.reader.sharedui.resources.skill_based_on
 import app.honmani.reader.sharedui.resources.skill_fitting
+import app.honmani.reader.sharedui.resources.skill_from_speed
 import app.honmani.reader.sharedui.resources.skill_how
 import app.honmani.reader.sharedui.resources.skill_measuring
 import app.honmani.reader.sharedui.resources.skill_parts
@@ -77,6 +78,15 @@ private fun SkillCard(skill: SkillEstimate) {
                 null
             },
             if (value != null) stringResource(Res.string.skill_based_on, duration(skill.gradedSeconds)) else null,
+            if (value != null && vocabulary == null && skill.gradedCharacters < Skill.VOCABULARY_MIN_CHARACTERS) {
+                stringResource(
+                    Res.string.skill_vocabulary_waiting,
+                    number(Skill.VOCABULARY_MIN_CHARACTERS),
+                    number(skill.gradedCharacters),
+                )
+            } else {
+                null
+            },
         ).joinToString(" ")
         InfoDialog(
             stringResource(Res.string.progress_skill),
@@ -107,11 +117,7 @@ private fun SkillCard(skill: SkillEstimate) {
                 val fluency = skill.fluency
                 val note = when {
                     vocabulary != null && fluency != null -> stringResource(Res.string.skill_short, vocabulary.score, fluency)
-                    skill.gradedCharacters < Skill.VOCABULARY_MIN_CHARACTERS -> stringResource(
-                        Res.string.skill_vocabulary_waiting,
-                        number(Skill.VOCABULARY_MIN_CHARACTERS),
-                        number(skill.gradedCharacters),
-                    )
+                    skill.gradedCharacters < Skill.VOCABULARY_MIN_CHARACTERS -> stringResource(Res.string.skill_from_speed)
                     else -> null
                 }
                 note?.let {
