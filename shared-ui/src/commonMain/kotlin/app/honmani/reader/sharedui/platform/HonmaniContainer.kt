@@ -160,6 +160,7 @@ import app.honmani.reader.sharedui.ocr.ModelDownload
 import app.honmani.reader.ui.library.PickedFile
 import app.honmani.reader.ui.reader.TtuLibrary
 import app.honmani.reader.ui.reader.TtuLibraryException
+import app.honmani.reader.ui.settings.ambienceRecording
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -187,6 +188,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -288,7 +290,12 @@ abstract class HonmaniContainer {
     /** The background sound while reading (off by default). */
     val ambienceSettings: AmbienceSettings by lazy { AmbienceSettings(settingsStore) }
     val ambience: AmbiencePlayer by lazy {
-        AmbiencePlayer(ambienceSettings, open = ::openAmbienceOutput, speaking = { uiSounds.readerSpeaking || wordAudio.playing })
+        AmbiencePlayer(
+            ambienceSettings,
+            open = ::openAmbienceOutput,
+            recording = { scene -> runBlocking { ambienceRecording(scene) } },
+            speaking = { uiSounds.readerSpeaking || wordAudio.playing },
+        )
     }
 
     /** The device's sound output for [ambience]; null: none. */
@@ -308,7 +315,7 @@ abstract class HonmaniContainer {
     val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     val dictionaryRepository: DictionaryRepository by lazy {
-        DictionaryRepository(database.dictionaryDao()) { dictionaryImporter.deleteDictionary(it) }
+        DictionaryRepository(database.dictionaryDao(), database.termMetaDao()) { dictionaryImporter.deleteDictionary(it) }
     }
 
     val dictionaryImporter: DictionaryImporter by lazy { DictionaryImporter(database) }

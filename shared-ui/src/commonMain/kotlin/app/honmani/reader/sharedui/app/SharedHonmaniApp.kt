@@ -839,6 +839,7 @@ private fun SharedHonmaniShell(
                                         pageCycle = progressTaps,
                                         onOpenBook = { id -> openBookById(id) },
                                         onOpenLibrary = { selectedTab = HomeTab.LIBRARY },
+                                        onOpenPlace = { id, position -> openBookById(id, position) },
                                     )
                                     HomeTab.SETTINGS -> SettingsScreen(
                                         bottomBar = {},

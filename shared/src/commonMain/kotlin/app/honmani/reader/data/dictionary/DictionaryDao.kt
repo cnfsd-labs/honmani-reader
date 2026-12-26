@@ -246,6 +246,10 @@ interface TermMetaDao {
     @Query("SELECT * FROM term_meta WHERE expression IN (:expressions)")
     suspend fun find(expressions: List<String>): List<TermMetaEntity>
 
+    /** What kinds of data a dictionary holds, judged by its first rows. */
+    @Query("SELECT DISTINCT kind FROM (SELECT kind FROM term_meta WHERE dictionary_id = :dictionaryId LIMIT 2000)")
+    suspend fun kinds(dictionaryId: Long): List<TermMetaEntity.Kind>
+
     /** Touches the term_meta table index to warm SQLite's page cache before the first tap. */
     @Query("SELECT id FROM term_meta LIMIT 1")
     suspend fun probeOne(): Long?

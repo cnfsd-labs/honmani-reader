@@ -67,7 +67,6 @@ import app.honmani.reader.data.library.BookEntity
 import app.honmani.reader.data.library.BookText
 import app.honmani.reader.data.settings.ReaderSettings
 import app.honmani.reader.data.stats.ReadingStats
-import app.honmani.reader.data.stats.StatsPeriod
 import app.honmani.reader.data.words.MangaPlace
 import app.honmani.reader.data.words.ReadingSession
 import app.honmani.reader.diagnostics.logWarning
@@ -994,17 +993,16 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
                     } catch (_: Exception) {
                         null
                     }
-                    // The speed the book's sheet uses for its time left: recent days, else all reading.
+                    // The speed the book's sheet uses for its time left.
                     val speed = try {
                         val days = container.readingDao.observeAll().first()
-                        ReadingStats.period(days, container.dayClock.today(), StatsPeriod.ALL).charactersPerHour
-                            ?: ReadingStats.book(days).charactersPerHour
+                        ReadingStats.speedIn(days.filter { it.bookId == current.book?.id }, days, container.dayClock.today())
                     } catch (e: CancellationException) {
                         throw e
                     } catch (_: Exception) {
                         null
                     }
-                    MenuPlace(characters ?: 0L, text.total, speed)
+                    MenuPlace(characters ?: 0L, text.total, speed, text.chapters)
                 }
             }
             // Only saves made while the menu is open: an older one may predate a position set otherwise (sync).

@@ -76,6 +76,9 @@ class WordRepository(
     /** How many lookups were recorded since [from] (epoch milliseconds; null: ever). */
     fun lookupCount(from: Long?): Flow<Int> = if (from == null) dao.countLookups() else dao.countLookupsSince(from)
 
+    /** When words were looked up since [from]. */
+    fun lookupTimes(from: Long): Flow<List<Long>> = dao.observeLookupTimesSince(from)
+
     /** How many lookups were recorded in a library book. */
     fun bookLookupCount(bookId: Long): Flow<Int> = dao.countLookups(bookId)
 

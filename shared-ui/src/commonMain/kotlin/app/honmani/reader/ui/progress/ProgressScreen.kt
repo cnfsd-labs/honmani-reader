@@ -168,6 +168,8 @@ fun ProgressTab(
     onOpenBook: (Long) -> Unit = {},
     pageCycle: Int = 0,
     onOpenLibrary: () -> Unit = {},
+    /** Opens a book at a place in it. */
+    onOpenPlace: (bookId: Long, position: Long) -> Unit = { id, _ -> onOpenBook(id) },
 ) {
     val pager = rememberPagerState { ProgressSection.entries.size }
     val scope = rememberCoroutineScope()
@@ -197,7 +199,7 @@ fun ProgressTab(
                 .fillMaxSize(),
         ) { page ->
             when (ProgressSection.entries[page]) {
-                ProgressSection.OVERVIEW -> ProgressContent(onOpenBook = onOpenBook, onOpenLibrary = onOpenLibrary)
+                ProgressSection.OVERVIEW -> ProgressContent(onOpenBook = onOpenBook, onOpenLibrary = onOpenLibrary, onOpenPlace = onOpenPlace)
                 ProgressSection.MILESTONES -> MilestonesContent()
                 ProgressSection.STATISTICS -> StatisticsContent(onOpenLibrary = onOpenLibrary)
             }
@@ -211,6 +213,7 @@ private fun ProgressContent(
     modifier: Modifier = Modifier,
     onOpenBook: (Long) -> Unit = {},
     onOpenLibrary: () -> Unit = {},
+    onOpenPlace: (Long, Long) -> Unit = { _, _ -> },
     viewModel: ProgressViewModel = viewModel(factory = ProgressViewModel.factory(LocalHonmaniContainer.current)),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -233,6 +236,7 @@ private fun ProgressContent(
         LevelCard(current)
         GoalCard(current.goal)
         if (current.anyReading && current.recap.any) RecapCard(current.recap)
+        HighlightCard(onOpenPlace)
         SkillSection(current, onOpenBook)
         KanjiMapEntry()
         if (current.reviews.any) ReviewCard(current.reviews)

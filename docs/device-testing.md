@@ -317,7 +317,7 @@ Needs your own Google Cloud API key (Settings -> Flashcards -> Voice) with billi
 
 ## Bookmarks and the reading slider
 
-Reader menu top: slider with live label ("42% · 10,350 / 24,847"), Add bookmark, Bookmarks. Paged and
+Reader menu top: place ("42%", "10,350 / 24,847"), slider with a notch at each chapter, time left in the chapter and the book (after ten minutes of reading), Add bookmark, Bookmarks. Paged and
 continuous, vertical and horizontal, EPUB and TXT:
 - Drag: label follows, nothing moves until release; then reload there and "Jumped to N%" with "Back to
   where you were" (exact earlier page).

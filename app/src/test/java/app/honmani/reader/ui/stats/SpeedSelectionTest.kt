@@ -1,12 +1,12 @@
 package app.honmani.reader.ui.stats
 
-import app.honmani.reader.data.stats.WeekSpeed
+import app.honmani.reader.data.stats.WeekValue
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class SpeedSelectionTest {
-    private fun weeks(vararg speeds: Long?) = speeds.mapIndexed { i, speed -> WeekSpeed(LocalDate.of(2026, 1, 5).plusWeeks(i.toLong()), speed) }
+    private fun weeks(vararg speeds: Long?) = speeds.mapIndexed { i, speed -> WeekValue(LocalDate.of(2026, 1, 5).plusWeeks(i.toLong()), speed) }
 
     @Test
     fun aChoiceSavedBeforeAnyWeekWasMeasured_fallsBackToTheLatestMeasuredWeek() {

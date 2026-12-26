@@ -18,6 +18,8 @@ class AmbiencePlayer(
     private val settings: AmbienceSettings,
     /** Opens the device's output; null when there is none. */
     private val open: () -> AmbienceOutput?,
+    /** A scene's recording, as [AmbienceRecording] reads it; null when there is none. */
+    private val recording: (AmbienceScene) -> ByteArray?,
     /** Read aloud, an audiobook or a word is being said: the background sound goes down. */
     private val speaking: () -> Boolean = { false },
 ) {
@@ -77,7 +79,7 @@ class AmbiencePlayer(
         restart = false
         var scene = wanted()
         if (scene == AmbienceScene.OFF) return
-        var sound = AmbienceSound(scene)
+        var sound = sound(scene) ?: return
         val block = FloatArray(BLOCK * 2)
         val samples = ShortArray(BLOCK * 2)
         var gain = 0f
@@ -92,7 +94,7 @@ class AmbiencePlayer(
             if (gain <= SILENT && wish != scene) {
                 if (wish == AmbienceScene.OFF) break
                 scene = wish
-                sound = AmbienceSound(scene)
+                sound = sound(scene) ?: return
                 continue
             }
             sound.fill(block)
@@ -108,6 +110,8 @@ class AmbiencePlayer(
         restart = true
     }
 
+    private fun sound(scene: AmbienceScene): AmbienceSound? = recording(scene)?.let(AmbienceRecording::of)?.let { AmbienceSound(it) }
+
     companion object {
         private const val BLOCK = 1_024
         private const val SILENT = 0.002f
@@ -117,7 +121,7 @@ class AmbiencePlayer(
 
         private fun pcm(sample: Float): Short = (sample.coerceIn(-1f, 1f) * Short.MAX_VALUE).toInt().toShort()
 
-        /** The slider's [percent] as a gain: squared, as ears hear steps, and up to twice the computed level. */
+        /** The slider's [percent] as a gain: squared, as ears hear steps, and up to twice [AmbienceSound]'s level. */
         fun loudness(percent: Int): Float = (percent / 100f).let { it * it * 2.2f }
     }
 }

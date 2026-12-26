@@ -54,13 +54,13 @@ import app.honmani.reader.sharedui.resources.library_select_toggle
 import app.honmani.reader.sharedui.resources.library_selection_details
 import app.honmani.reader.ui.DifficultyBadge
 import app.honmani.reader.ui.onSecondaryClick
+import app.honmani.reader.ui.reader.BookPlace
 import app.honmani.reader.ui.theme.LocalEInk
 import app.honmani.reader.ui.theme.MotionSpinner
 import app.honmani.reader.ui.theme.ja
 import app.honmani.reader.ui.theme.motionEffects
 import app.honmani.reader.ui.theme.motionSpatial
 import app.honmani.reader.ui.theme.pressScale
-import kotlin.math.roundToInt
 import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -84,7 +84,7 @@ internal fun BookCard(
     val notSelectedState = stringResource(Res.string.library_book_not_selected)
     val openingState = stringResource(Res.string.library_opening)
     val inProgressPercent = if (book.progress > 0f && book.status != ReadingStatus.FINISHED) {
-        (book.progress * 100).roundToInt().coerceIn(1, 99)
+        BookPlace.percent(book.progress).coerceIn(1, 99)
     } else {
         null
     }

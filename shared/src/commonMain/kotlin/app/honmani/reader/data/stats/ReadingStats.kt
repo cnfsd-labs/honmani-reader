@@ -8,8 +8,8 @@ data class DayTotal(val day: LocalDate, val seconds: Long, val characters: Long,
 /** The time span the statistics screen shows. */
 enum class StatsPeriod { TODAY, WEEK, ALL }
 
-/** Reading characters per hour in one week, for the speed trend; null for weeks with too little reading. */
-data class WeekSpeed(val start: LocalDate, val charactersPerHour: Long?)
+/** One figure of a week for a trend, such as characters per hour; null for a week with too little reading to tell. */
+data class WeekValue(val start: LocalDate, val value: Long?)
 
 /** What the statistics screen shows for one [StatsPeriod]. */
 data class PeriodSummary(
@@ -32,10 +32,10 @@ data class PeriodSummary(
     val charactersPerHour: Long?,
     /** The speed to compare with: the 7 days before today or before the last 7 days; for all time, the first weeks read. */
     val earlierCharactersPerHour: Long?,
-    /** Bars, oldest first: the last 7 days, or for all time the last [ReadingStats.TREND_WEEKS] weeks. Empty for today. */
+    /** Bars, oldest first: the last 7 days, or for all time the last [ReadingStats.TREND_WEEKS] weeks. */
     val chart: List<DayTotal>,
     /** All time only: speed per week over the last [ReadingStats.TREND_WEEKS] weeks, oldest first. */
-    val speedTrend: List<WeekSpeed>,
+    val speedTrend: List<WeekValue>,
     /** Today only: reading per book (book id to its total), most time first. */
     val books: List<Pair<Long, DayTotal>>,
     /** Whether anything at all has been counted, in any period. */
@@ -111,6 +111,23 @@ object ReadingStats {
     /** Speed is shown from ten minutes of reading. */
     private const val MIN_SPEED_SECONDS = 600L
 
+    /** A week with fewer characters than this says nothing about how often words are looked up. */
+    private const val MIN_LOOKUP_CHARACTERS = 1_000L
+
+    /**
+     * How often the reader looks a word up, per week over the last [TREND_WEEKS] weeks, oldest first: lookups per
+     * 10,000 characters read (a whole number; the screen shows them per 1,000). [lookups]: the day of each lookup.
+     */
+    fun lookupTrend(rows: List<ReadingDayEntity>, lookups: List<LocalDate>, today: LocalDate): List<WeekValue> {
+        val characters = rows.dayTotals().mapValues { it.value.characters }
+        val perDay = lookups.groupingBy { it }.eachCount()
+        return (TREND_WEEKS - 1 downTo 0).map { week ->
+            val days = (6 downTo 0).map { today.minusDays(it + week * 7L) }
+            val read = days.sumOf { characters[it] ?: 0L }
+            WeekValue(days.first(), if (read < MIN_LOOKUP_CHARACTERS) null else days.sumOf { perDay[it] ?: 0 } * 10_000L / read)
+        }
+    }
+
     fun period(rows: List<ReadingDayEntity>, today: LocalDate, period: StatsPeriod): PeriodSummary {
         val byDay = rows.dayTotals()
         fun total(day: LocalDate) = byDay[day] ?: DayTotal(day, 0, 0)
@@ -150,11 +167,12 @@ object ReadingStats {
                 period != StatsPeriod.ALL || byDay.keys.minOrNull()?.let { it <= today.minusDays(2L * RECENT_DAYS - 1) } == true
             },
             chart = when (period) {
-                StatsPeriod.TODAY -> emptyList()
+                // Today by itself is one bar; the days before it say whether it is much.
+                StatsPeriod.TODAY -> days(7)
                 StatsPeriod.WEEK -> inPeriod
                 StatsPeriod.ALL -> trend.map { week -> DayTotal(week.first().day, week.sumOf { it.seconds }, week.sumOf { it.characters }) }
             },
-            speedTrend = trend.map { week -> WeekSpeed(week.first().day, speedOf(week)) },
+            speedTrend = trend.map { week -> WeekValue(week.first().day, speedOf(week)) },
             books = if (period == StatsPeriod.TODAY) {
                 rows.filter { LocalDate.parse(it.day) == today && (it.seconds > 0 || it.characters > 0) }
                     .groupBy { it.bookId }
@@ -181,6 +199,13 @@ object ReadingStats {
             charactersPerHour = speed(seconds, characters),
         )
     }
+
+    /**
+     * The speed that tells how long the rest of a book takes: the one it is read at, once it was read
+     * long enough to have one, else the reader's recent speed, else the overall one.
+     */
+    fun speedIn(bookRows: List<ReadingDayEntity>, allRows: List<ReadingDayEntity>, today: LocalDate): Long? =
+        book(bookRows).charactersPerHour ?: period(allRows, today, StatsPeriod.ALL).charactersPerHour ?: book(allRows).charactersPerHour
 
     /** The speed over the first [RECENT_DAYS] days from the first day read. */
     private fun firstSpeed(days: List<DayTotal>): Long? {

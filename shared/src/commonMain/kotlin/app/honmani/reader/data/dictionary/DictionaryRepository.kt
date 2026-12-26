@@ -4,10 +4,14 @@ import kotlinx.coroutines.flow.Flow
 
 class DictionaryRepository(
     private val dao: DictionaryDao,
+    private val metaDao: TermMetaDao? = null,
     private val deleteById: suspend (Long) -> Unit = { dao.delete(it) },
 ) {
     /** Installed dictionaries; imports in progress are not included. */
     val dictionaries: Flow<List<DictionaryEntity>> = dao.observeReady()
+
+    /** What a dictionary without words of its own says about words. */
+    suspend fun kinds(id: Long): Set<TermMetaEntity.Kind> = metaDao?.kinds(id).orEmpty().toSet()
 
     suspend fun setEnabled(id: Long, enabled: Boolean) = dao.setEnabled(id, enabled)
 

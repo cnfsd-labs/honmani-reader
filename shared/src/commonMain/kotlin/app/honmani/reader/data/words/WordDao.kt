@@ -106,6 +106,9 @@ interface WordDao : TombstoneWriter {
     @Query("SELECT COUNT(*) FROM lookup_event WHERE looked_up_at >= :from")
     fun countLookupsSince(from: Long): Flow<Int>
 
+    @Query("SELECT looked_up_at FROM lookup_event WHERE looked_up_at >= :from")
+    fun observeLookupTimesSince(from: Long): Flow<List<Long>>
+
     @Query("SELECT COUNT(*) FROM lookup_event WHERE book_id = :bookId")
     fun countLookups(bookId: Long): Flow<Int>
 

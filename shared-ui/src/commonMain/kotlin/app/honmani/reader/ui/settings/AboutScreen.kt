@@ -31,6 +31,8 @@ import app.honmani.reader.sharedui.platform.LocalPlatformActions
 import app.honmani.reader.sharedui.platform.PlatformBackHandler
 import app.honmani.reader.sharedui.platform.rememberMessages
 import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.about_ambience
+import app.honmani.reader.sharedui.resources.about_ambience_details
 import app.honmani.reader.sharedui.resources.about_android_libraries
 import app.honmani.reader.sharedui.resources.about_android_libraries_details
 import app.honmani.reader.sharedui.resources.about_aozora
@@ -279,6 +281,12 @@ fun AboutScreen(version: String, onBack: () -> Unit) {
                 ListItem(
                     headlineContent = { Text(stringResource(Res.string.about_sounds)) },
                     supportingContent = { Text(stringResource(Res.string.about_sounds_details)) },
+                )
+            }
+            item {
+                ListItem(
+                    headlineContent = { Text(stringResource(Res.string.about_ambience)) },
+                    supportingContent = { Text(stringResource(Res.string.about_ambience_details)) },
                 )
             }
             item {

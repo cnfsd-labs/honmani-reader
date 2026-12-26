@@ -38,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -56,6 +57,7 @@ import app.honmani.reader.data.dictionary.DictionaryUpdate
 import app.honmani.reader.data.dictionary.DownloadProgress
 import app.honmani.reader.data.dictionary.ImportError
 import app.honmani.reader.data.dictionary.ImportStatus
+import app.honmani.reader.data.dictionary.TermMetaEntity
 import app.honmani.reader.sharedui.platform.FileKind
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.platform.LocalPlatformActions
@@ -94,8 +96,11 @@ import app.honmani.reader.sharedui.resources.catalog_wiktionary_japanese
 import app.honmani.reader.sharedui.resources.delete_dictionary_message
 import app.honmani.reader.sharedui.resources.delete_dictionary_title
 import app.honmani.reader.sharedui.resources.dictionaries_details
+import app.honmani.reader.sharedui.resources.dictionaries_details_both
+import app.honmani.reader.sharedui.resources.dictionaries_details_frequency
 import app.honmani.reader.sharedui.resources.dictionaries_details_kanji
 import app.honmani.reader.sharedui.resources.dictionaries_details_meta
+import app.honmani.reader.sharedui.resources.dictionaries_details_pitch
 import app.honmani.reader.sharedui.resources.dictionaries_empty
 import app.honmani.reader.sharedui.resources.dictionaries_order_hint
 import app.honmani.reader.sharedui.resources.dictionaries_title
@@ -537,11 +542,18 @@ private fun DictionaryRow(
     onDelete: () -> Unit,
     onUpdate: (DictionaryUpdate) -> Unit,
 ) {
+    val repository = LocalHonmaniContainer.current.dictionaryRepository
+    val kinds by produceState(emptySet<TermMetaEntity.Kind>(), dictionary.id) {
+        if (dictionary.termCount == 0 && dictionary.kanjiCount == 0) value = repository.kinds(dictionary.id)
+    }
     // Frequency and pitch dictionaries have no terms of their own, only data about words;
     // kanji dictionaries only characters.
     val (details, number) = when {
         dictionary.termCount > 0 -> Res.string.dictionaries_details to dictionary.termCount
         dictionary.kanjiCount > 0 -> Res.string.dictionaries_details_kanji to dictionary.kanjiCount
+        kinds.size > 1 -> Res.string.dictionaries_details_both to dictionary.metaCount
+        TermMetaEntity.Kind.FREQUENCY in kinds -> Res.string.dictionaries_details_frequency to dictionary.metaCount
+        TermMetaEntity.Kind.PITCH in kinds -> Res.string.dictionaries_details_pitch to dictionary.metaCount
         else -> Res.string.dictionaries_details_meta to dictionary.metaCount
     }
     val count = remember(number) { NumberFormat.getIntegerInstance().format(number) }

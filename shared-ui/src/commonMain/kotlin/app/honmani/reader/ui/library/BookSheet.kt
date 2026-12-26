@@ -124,6 +124,7 @@ import app.honmani.reader.ui.PullDownSheet
 import app.honmani.reader.ui.difficultyBand
 import app.honmani.reader.ui.mediumDateFormat
 import app.honmani.reader.ui.progress.ProgressViewModel
+import app.honmani.reader.ui.reader.BookPlace
 import app.honmani.reader.ui.stats.BookStatistics
 import app.honmani.reader.ui.stats.NO_VALUE
 import app.honmani.reader.ui.stats.StatisticsViewModel
@@ -287,7 +288,7 @@ fun BookSheet(
  */
 @Composable
 private fun timeToRead(stats: BookStatistics, book: LibraryBook): String? {
-    val speed = stats.reading.charactersPerHour?.takeIf { stats.reading.seconds >= OWN_SPEED_SECONDS } ?: stats.readerSpeed ?: return null
+    val speed = stats.readerSpeed ?: return null
     val characters = stats.difficulty?.characters?.takeIf { it > 0 } ?: return null
     val reading = book.status == ReadingStatus.READING
     if (!reading && book.status != ReadingStatus.NOT_STARTED) return null
@@ -298,9 +299,6 @@ private fun timeToRead(stats: BookStatistics, book: LibraryBook): String? {
         duration((characters * share * 3_600 / speed).toLong().coerceAtLeast(60)),
     )
 }
-
-/** From ten minutes in a book its own speed says more than the reader's in general. */
-private const val OWN_SPEED_SECONDS = 600
 
 /**
  * The cover, large, on a soft wash of its own colour, beside the title, author, status and
@@ -372,7 +370,7 @@ private fun HeaderRow(book: LibraryBook, timeToRead: String?) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     ProgressBar(progress = { progress }, modifier = Modifier.weight(1f))
                     Text(
-                        text = stringResource(Res.string.library_progress, (progress * 100).roundToInt()),
+                        text = stringResource(Res.string.library_progress, BookPlace.percent(progress)),
                         style = MaterialTheme.typography.labelLarge,
                         modifier = Modifier.padding(start = 8.dp),
                     )

@@ -211,6 +211,10 @@ internal fun HomeTabs(
                         onOpenBook = library::open,
                         pageCycle = progressTaps,
                         onOpenLibrary = { tab = HomeTab.LIBRARY },
+                        onOpenPlace = { bookId, position ->
+                            overlays.openAt = bookId to position
+                            library.open(bookId)
+                        },
                     )
                     HomeTab.SETTINGS -> SettingsScreen(
                         bottomBar = tabBar,

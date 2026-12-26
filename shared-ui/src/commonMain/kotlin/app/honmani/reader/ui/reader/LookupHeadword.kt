@@ -381,12 +381,9 @@ private fun PitchHeadword(word: String, pattern: List<PitchMora>) {
     }
 }
 
-/**
- * A word's reading with its accent, looked up here: for the back of a review card. [fallback] is
- * shown while there is none (no pitch dictionary, the setting off, an unknown word).
- */
+/** A word's reading with its accent, looked up here; empty while there is none (no pitch dictionary, the setting off, an unknown word). */
 @Composable
-internal fun WordPitch(expression: String, reading: String, style: TextStyle, fallback: @Composable () -> Unit = {}) {
+internal fun rememberPitch(expression: String, reading: String): List<PitchMora> {
     val container = LocalHonmaniContainer.current
     val wanted by container.appearanceSettings.showPitch.collectAsStateWithLifecycle()
     val kana = reading.ifEmpty { expression }
@@ -399,12 +396,12 @@ internal fun WordPitch(expression: String, reading: String, style: TextStyle, fa
             }.orEmpty()
         }
     }
-    if (pattern.isEmpty()) fallback() else PitchReading(pattern, style = style)
+    return pattern
 }
 
 /** Kana with a line above the high morae and a step down after the downstep. */
 @Composable
-private fun PitchReading(
+internal fun PitchReading(
     pattern: List<PitchMora>,
     modifier: Modifier = Modifier,
     style: TextStyle = MaterialTheme.typography.bodyMedium,

@@ -165,7 +165,9 @@
     <string name="about_fonts">Reader fonts</string>
     <string name="about_fonts_details">%1$s · SIL Open Font License 1.1</string>
     <string name="about_sounds">Interface sounds</string>
-    <string name="about_sounds_details">Made for Honmani: computed koto strings, a singing bowl and a tap on wood (scripts/sounds in the source code), and background sounds computed as they play · GPL-3.0-or-later like the app</string>
+    <string name="about_sounds_details">Made for Honmani: computed koto strings, a singing bowl and a tap on wood (scripts/sounds in the source code) · GPL-3.0-or-later like the app</string>
+    <string name="about_ambience">Background sounds</string>
+    <string name="about_ambience_details">Field recordings by joedeshon (rain), EverydayEldritch (stream) and Benbojangles (sea) from Freesound · CC0 1.0 (public domain)</string>
     <string name="about_aozora">Free books catalogue (optional)</string>
     <string name="about_aozora_details">Aozora Bunko (aozora.gr.jp): works are public domain; the work list is CC BY 4.0</string>
     <string name="about_aozora_difficulty">Difficulty of the free books</string>
@@ -410,7 +412,7 @@
     <string name="search_words_random_accent">color theme daily</string>
     <string name="search_words_animations">motion transitions reduce</string>
     <string name="search_words_sounds">audio volume mute silent</string>
-    <string name="search_words_ambience">ambience ambient noise rain water stream river garden crickets insects fire relax focus white noise music</string>
+    <string name="search_words_ambience">ambience ambient noise rain water stream river sea ocean waves beach relax focus white noise music</string>
     <string name="search_words_keep_playing">background lock screen notification audiobook tts speech</string>
     <string name="search_words_examples">tatoeba sentences download</string>
     <string name="search_words_pitch">accent pitch drop downstep</string>
@@ -716,7 +718,9 @@
         <item quantity="other">%1$d matches</item>
     </plurals>
     <string name="reader_menu_slider">Go to a place in the book</string>
-    <string name="reader_menu_slider_label">%1$d% · %2$s / %3$s</string>
+    <string name="reader_menu_slider_label">%1$s / %2$s</string>
+    <string name="reader_menu_chapter_left">%1$s left in this chapter</string>
+    <string name="reader_menu_book_left">%1$s in the book</string>
     <string name="reader_menu_add_bookmark">Add bookmark</string>
     <string name="reader_menu_remove_bookmark">Remove bookmark</string>
     <string name="reader_menu_bookmarks">Bookmarks</string>
@@ -1061,7 +1065,11 @@
     <string name="dictionaries_title">Dictionaries</string>
     <string name="dictionaries_empty">No dictionary installed yet. Download one below, or import a Yomitan dictionary (.zip) from your files.</string>
     <string name="dictionaries_details">%2$s terms · version %1$s</string>
-    <string name="dictionaries_details_meta">%2$s words, how common or how they are stressed · version %1$s</string>
+    <!-- While it is not known yet which of the two it holds. -->
+    <string name="dictionaries_details_meta">%2$s words · version %1$s</string>
+    <string name="dictionaries_details_frequency">How common %2$s words are · version %1$s</string>
+    <string name="dictionaries_details_pitch">Pitch accent of %2$s words · version %1$s</string>
+    <string name="dictionaries_details_both">How common %2$s words are, and their pitch accent · version %1$s</string>
     <string name="dictionaries_details_kanji">%2$s kanji · version %1$s</string>
     <string name="dictionary_update_available">New version: %1$s</string>
     <string name="dictionary_updating">Updating…</string>
@@ -1092,11 +1100,7 @@
     <string name="ambience_off">Off</string>
     <string name="ambience_rain">Rain</string>
     <string name="ambience_stream">Stream</string>
-    <!-- A Japanese garden: trickling water and a bamboo spout knocking on stone now and then. -->
-    <string name="ambience_garden">Garden</string>
-    <!-- Crickets on a summer night. -->
-    <string name="ambience_night">Crickets</string>
-    <string name="ambience_fire">Fireplace</string>
+    <string name="ambience_sea">Sea</string>
     <string name="ambience_volume">Volume</string>
     <string name="ambience_volume_value">%1$d percent</string>
     <string name="ambience_close">Done</string>
@@ -1438,8 +1442,8 @@
     <string name="review_settings_front_word">The word alone</string>
     <string name="review_settings_speakers">Speakers on cards</string>
     <string name="review_settings_speakers_details">Buttons that say the word and read the sentence aloud.</string>
-    <string name="review_settings_auto_play">Play audio by itself</string>
-    <string name="review_settings_auto_play_summary">Play a card's audio by itself. Needs speakers on cards.</string>
+    <string name="review_settings_auto_play">Play audio automatically</string>
+    <string name="review_settings_auto_play_summary">The word is said without a tap. Needs speakers on cards.</string>
     <string name="review_settings_auto_play_details">Needs speakers on cards. The word is always said with the device's voice. A sentence plays from the book's paired audiobook if there is one, otherwise with the device's voice; a card without a sentence plays its word. Stays quiet when the device is on silent or vibrate. Playing when a card shows gives away the reading.</string>
     <string name="review_settings_auto_play_off">Off</string>
     <string name="review_settings_auto_play_reveal">When the answer shows (suggested)</string>
@@ -1468,6 +1472,7 @@
     <string name="lookup_open_dictionaries">Dictionaries</string>
     <!-- Progress: reading level and milestones -->
     <string name="progress_overview">Overview</string>
+    <string name="progress_highlight">From your highlights</string>
     <string name="summary_entry_title">Reading summary</string>
     <string name="summary_entry_text">Your month or year in reading, as a picture to share</string>
     <string name="summary_title">Reading summary</string>
@@ -1710,6 +1715,9 @@
     </plurals>
     <string name="stats_chart_total">Total %1$s</string>
     <string name="stats_chart_highest">Highest: %1$s (%2$s)</string>
+    <string name="stats_chart_lowest">Lowest: %1$s (%2$s)</string>
+    <string name="stats_lookup_trend">Lookups per 1,000 characters, last %1$d weeks</string>
+    <string name="stats_lookup_rate">%1$s lookups per 1,000</string>
     <string name="stats_chart_previous">Previous value</string>
     <string name="stats_chart_next">Next value</string>
     <string name="stats_speed_trend_empty">Weeks with at least 10 minutes of reading show here.</string>

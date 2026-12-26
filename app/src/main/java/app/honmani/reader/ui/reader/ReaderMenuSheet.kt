@@ -45,9 +45,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -71,8 +75,11 @@ import app.honmani.reader.sharedui.resources.ic_pronunciations
 import app.honmani.reader.sharedui.resources.ic_tune
 import app.honmani.reader.sharedui.resources.ic_visible
 import app.honmani.reader.sharedui.resources.reader_menu_add_bookmark
+import app.honmani.reader.sharedui.resources.library_progress
 import app.honmani.reader.sharedui.resources.reader_menu_audiobook
+import app.honmani.reader.sharedui.resources.reader_menu_book_left
 import app.honmani.reader.sharedui.resources.reader_menu_bookmarks
+import app.honmani.reader.sharedui.resources.reader_menu_chapter_left
 import app.honmani.reader.sharedui.resources.reader_menu_close_book
 import app.honmani.reader.sharedui.resources.reader_menu_contents
 import app.honmani.reader.sharedui.resources.reader_menu_highlights
@@ -105,6 +112,7 @@ import app.honmani.reader.ui.theme.LocalEInk
 import app.honmani.reader.ui.theme.ja
 import app.honmani.reader.ui.theme.rememberHaptics
 import java.text.NumberFormat
+import kotlin.math.abs
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
@@ -294,7 +302,17 @@ private fun MenuTile(icon: ImageVector, label: StringResource, onClick: () -> Un
  * Where the reader is and how long the book is, in ttu's characters; [charactersPerHour] is the
  * reader's speed from the statistics (null without enough reading), for the time left.
  */
-data class MenuPlace(val characters: Long, val total: Int, val charactersPerHour: Long? = null)
+data class MenuPlace(
+    val characters: Long,
+    val total: Int,
+    val charactersPerHour: Long? = null,
+    /** Where the chapters begin ([app.honmani.reader.data.library.BookText.chapters]). */
+    val chapters: List<Int> = listOf(0),
+) {
+    /** The characters from [here] to the end of its chapter; null for a book that is one chapter. */
+    fun leftInChapter(here: Long): Long? =
+        if (chapters.size < 2) null else (chapters.firstOrNull { it > here }?.toLong() ?: total.toLong()) - here
+}
 
 /** Live totals for the current reading session, shown in a compact strip at the top of the reader menu. */
 data class MenuSessionStats(
@@ -357,12 +375,11 @@ private fun SessionStatsCard(stats: MenuSessionStats, onClick: (() -> Unit)?) {
     }
 }
 
-/** " · About 2 h 5 min left" at the reader's speed for [left] characters; empty without a speed or at the end. */
+/** "2 h 5 min" at the reader's speed for [left] characters; null without a speed or at the end. */
 @Composable
-private fun timeLeft(place: MenuPlace, left: Long): String {
-    val speed = place.charactersPerHour?.takeIf { it > 0 } ?: return ""
-    if (left <= 0) return ""
-    return " · " + stringResource(Res.string.book_time_left, duration((left * 3_600 / speed).coerceAtLeast(60)))
+private fun timeFor(place: MenuPlace, left: Long): String? {
+    val speed = place.charactersPerHour?.takeIf { it > 0 } ?: return null
+    return if (left <= 0) null else duration((left * 3_600 / speed).coerceAtLeast(60))
 }
 
 /**
@@ -385,14 +402,27 @@ private fun PlaceSlider(place: MenuPlace?, textAt: ((Long) -> String?)?, onJump:
     val label = stringResource(Res.string.reader_menu_slider)
     val preview = remember(textAt, characters, place == null) { if (place == null) null else textAt?.invoke(characters) }
     val haptics = rememberHaptics()
-    val placeLabel = if (place == null) label else stringResource(
-        Res.string.reader_menu_slider_label,
-        BookPlace.percent(characters, total.toLong()),
-        numbers.format(characters),
-        numbers.format(total),
-    ) + timeLeft(place, total - characters)
+    val percent = place?.let { stringResource(Res.string.library_progress, BookPlace.percent(characters, total.toLong())) }
+    val count = place?.let { stringResource(Res.string.reader_menu_slider_label, numbers.format(characters), numbers.format(total)) }
+    val inChapter = place?.leftInChapter(characters)?.let { timeFor(place, it) }?.let { stringResource(Res.string.reader_menu_chapter_left, it) }
+    val inBook = place?.let { timeFor(it, total - characters) }?.let {
+        stringResource(if (inChapter == null) Res.string.book_time_left else Res.string.reader_menu_book_left, it)
+    }
     Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-        Text(placeLabel, style = MaterialTheme.typography.bodyMedium)
+        Row {
+            Text(
+                percent ?: label,
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.weight(1f).alignByBaseline(),
+            )
+            Text(
+                count.orEmpty(),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.alignByBaseline(),
+            )
+        }
         // Always one line high, so the menu doesn't move when the book's text arrives.
         Text(
             preview.orEmpty(),
@@ -417,14 +447,43 @@ private fun PlaceSlider(place: MenuPlace?, textAt: ((Long) -> String?)?, onJump:
                 onJump(BookPlace.charactersAt(slider.value, total))
             },
             enabled = place != null && total > 0,
-            // No dot at the end of the track.
-            track = { state -> SliderDefaults.Track(sliderState = state, enabled = place != null && total > 0, drawStopIndicator = null) },
+            // No dot at the end of the track; a notch where a chapter begins.
+            track = { state ->
+                SliderDefaults.Track(
+                    sliderState = state,
+                    enabled = place != null && total > 0,
+                    drawStopIndicator = null,
+                    modifier = Modifier.chapterNotches(place, fraction, MaterialTheme.colorScheme.surfaceContainerLow),
+                )
+            },
             // TalkBack says where the slider is and the text there, as the lines above show it.
             modifier = Modifier.semantics {
                 contentDescription = label
-                if (place != null) stateDescription = listOfNotNull(placeLabel, preview).joinToString("\n")
+                if (place != null) stateDescription = listOfNotNull(percent, count, inChapter, inBook, preview).joinToString("\n")
             },
         )
+        if (place?.charactersPerHour != null) {
+            // The slider says it (its state); TalkBack would read it twice.
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth().clearAndSetSemantics {}) {
+                val style = MaterialTheme.typography.bodySmall
+                val color = MaterialTheme.colorScheme.onSurfaceVariant
+                if (inChapter != null) Text(inChapter, style = style, color = color, modifier = Modifier.weight(1f))
+                Text(inBook.orEmpty(), style = style, color = color, textAlign = if (inChapter != null) TextAlign.End else TextAlign.Start, modifier = Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+/** Cuts the track where [place]'s chapters begin, unless they are too many to tell apart; none under the thumb. */
+private fun Modifier.chapterNotches(place: MenuPlace?, thumb: Float, background: Color): Modifier = drawWithContent {
+    drawContent()
+    if (place == null || place.total <= 0) return@drawWithContent
+    val notches = place.chapters.drop(1).map { it.toFloat() / place.total }
+    if (notches.size * 8.dp.toPx() > size.width) return@drawWithContent
+    val width = 2.dp.toPx()
+    for (at in notches) {
+        if (abs(at - thumb) * size.width < 9.dp.toPx()) continue
+        drawRect(background, Offset(at * size.width - width / 2, 0f), Size(width, size.height))
     }
 }
 

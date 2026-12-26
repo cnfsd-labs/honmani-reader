@@ -41,6 +41,7 @@ import app.honmani.reader.sharedui.resources.ic_listen
 import app.honmani.reader.sharedui.resources.library_continue_listening
 import app.honmani.reader.sharedui.resources.library_continue_reading
 import app.honmani.reader.sharedui.resources.library_progress
+import app.honmani.reader.ui.reader.BookPlace
 import app.honmani.reader.ui.theme.motionSpatial
 import kotlin.math.roundToInt
 import org.jetbrains.compose.resources.painterResource
@@ -56,7 +57,7 @@ internal fun ContinueBubble(book: LibraryBook, listening: Boolean, onOpen: () ->
         cover = { Cover(book, corner = 4.dp) },
         label = stringResource(if (listening) Res.string.library_continue_listening else Res.string.library_continue_reading),
         title = book.title,
-        detail = stringResource(Res.string.library_progress, (book.progress * 100).roundToInt()),
+        detail = stringResource(Res.string.library_progress, BookPlace.percent(book.progress)),
         listening = listening,
         onOpen = onOpen,
         onDismiss = onDismiss,

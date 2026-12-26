@@ -25,6 +25,9 @@ class BookPlaceTest {
         assertEquals(42, BookPlace.percent(10_436, 24_847))
         assertEquals(0, BookPlace.percent(5, 0))
         assertEquals(100, BookPlace.percent(200, 100))
+        // Rounded as on the cover, but never done too early.
+        assertEquals(81, BookPlace.percent(3_684, 4_573))
+        assertEquals(99, BookPlace.percent(9_999, 10_000))
     }
 
     @Test
@@ -78,5 +81,15 @@ class BookPlaceTest {
         assertEquals(text.around(7)!!.after.trim(), bookmark.name)
         // At the very end nothing follows.
         assertEquals("Bookmark at 100%", BookPlace.newBookmark("hash", text, text.total.toLong(), "Bookmark at 100%", 5).name)
+    }
+
+    @Test
+    fun whatIsLeftOfAChapter() {
+        val place = MenuPlace(0, 3_000, chapters = listOf(0, 1_000, 2_500))
+        assertEquals(400L, place.leftInChapter(600))
+        // The first character of a chapter has all of it ahead.
+        assertEquals(1_500L, place.leftInChapter(1_000))
+        assertEquals(100L, place.leftInChapter(2_900))
+        assertNull(MenuPlace(0, 3_000).leftInChapter(100))
     }
 }

@@ -69,7 +69,7 @@ import app.honmani.reader.data.stats.ReadingStats
 import app.honmani.reader.data.stats.StatsPeriod
 import app.honmani.reader.data.stats.StreakNote
 import app.honmani.reader.data.stats.TodayHint
-import app.honmani.reader.data.stats.WeekSpeed
+import app.honmani.reader.data.stats.WeekValue
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.platform.LocalPlatformActions
 import app.honmani.reader.sharedui.platform.localizedDateFormat
@@ -115,6 +115,9 @@ import app.honmani.reader.sharedui.resources.stats_faster
 import app.honmani.reader.sharedui.resources.stats_hours_minutes
 import app.honmani.reader.sharedui.resources.stats_how
 import app.honmani.reader.sharedui.resources.stats_keep_streak
+import app.honmani.reader.sharedui.resources.stats_chart_lowest
+import app.honmani.reader.sharedui.resources.stats_lookup_rate
+import app.honmani.reader.sharedui.resources.stats_lookup_trend
 import app.honmani.reader.sharedui.resources.stats_lookups
 import app.honmani.reader.sharedui.resources.stats_minutes
 import app.honmani.reader.sharedui.resources.stats_no_time
@@ -230,8 +233,8 @@ fun StatisticsContent(
                 Tiles(current)
             }
             when (summary.period) {
-                StatsPeriod.TODAY -> BooksToday(summary.books.filter { (_, total) -> total.worthShowing }, current.titles)
-                StatsPeriod.WEEK -> {
+                StatsPeriod.TODAY, StatsPeriod.WEEK -> {
+                    BooksToday(summary.books.filter { (_, total) -> total.worthShowing }, current.titles)
                     // The order of day and month is the language's, not a fixed European one.
                     val locale = LocalLocale.current.platformLocale
                     val dayFormat = remember(locale) {
@@ -251,6 +254,7 @@ fun StatisticsContent(
                         localizedDateFormat(locale, "MMMd")
                     }
                     SpeedTrend(summary.speedTrend, shortDate)
+                    LookupTrend(current.lookupTrend, shortDate)
                     val dateFormat = remember { mediumDateFormat() }
                     BarChart(
                         title = stringResource(Res.string.stats_week_chart, ReadingStats.TREND_WEEKS),
@@ -604,7 +608,7 @@ private fun BooksToday(books: List<Pair<Long, DayTotal>>, titles: Map<Long, Stri
 @Composable
 private fun BarChart(title: String, bars: List<DayTotal>, label: @Composable (DayTotal) -> String, axis: ChartAxis) {
     if (bars.isEmpty()) return
-    var selected by rememberSaveable(bars.size) { mutableStateOf(bars.lastIndex) }
+    var selected by rememberSaveable(bars.size) { mutableStateOf(bars.indexOfLast { it.seconds > 0 }.takeIf { it >= 0 } ?: bars.lastIndex) }
     val bar = bars[selected.coerceIn(bars.indices)]
     val color = MaterialTheme.colorScheme.primary
     val baseline = MaterialTheme.colorScheme.outlineVariant
@@ -760,12 +764,23 @@ private fun AxisLabels(bars: List<DayTotal>, axis: ChartAxis, selected: Int) {
 }
 
 /**
- * Reading speed per week as a line, so improvement shows; weeks with too little reading are
- * gaps. Tapping a point shows its week and speed (the latest by default).
+ * A figure per week as a line, so a change over the weeks shows; weeks with too little reading are
+ * gaps. Tapping a point shows its week and value (the latest by default).
  */
 @Composable
-private fun SpeedTrend(weeks: List<WeekSpeed>, shortDate: DateTimeFormatter) {
-    val measured = weeks.withIndex().filter { it.value.charactersPerHour != null }
+private fun WeekTrend(
+    title: String,
+    /** Shown while no week has a value. */
+    empty: String,
+    weeks: List<WeekValue>,
+    shortDate: DateTimeFormatter,
+    /** A value with its unit, and by itself for the scale. */
+    full: @Composable (Long) -> String,
+    short: (Long) -> String,
+    /** The line under the chart. */
+    note: @Composable (DateTimeFormatter) -> String?,
+) {
+    val measured = weeks.withIndex().filter { it.value.value != null }
     var selected by rememberSaveable(weeks.size) { mutableStateOf(measured.lastOrNull()?.index ?: -1) }
     // A saved choice that has no speed (none measured when it was saved) falls back to the latest.
     val shown = speedSelection(weeks, selected)
@@ -778,25 +793,25 @@ private fun SpeedTrend(weeks: List<WeekSpeed>, shortDate: DateTimeFormatter) {
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                stringResource(Res.string.stats_speed_trend, ReadingStats.TREND_WEEKS),
+                title,
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             val week = weeks.getOrNull(shown)
-            val weekSpeed = week?.charactersPerHour
-            if (week == null || weekSpeed == null) {
+            val weekValue = week?.value
+            if (week == null || weekValue == null) {
                 Text(
-                    stringResource(Res.string.stats_speed_trend_empty),
+                    empty,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 return@Column
             }
-            val readout = "${stringResource(Res.string.stats_week_of, week.start.format(dateFormat))} · ${speed(weekSpeed)}"
+            val readout = "${stringResource(Res.string.stats_week_of, week.start.format(dateFormat))} · ${full(weekValue)}"
             val description = pluralStringResource(
                 Res.plurals.stats_chart_description,
                 measured.size,
-                stringResource(Res.string.stats_speed_trend, ReadingStats.TREND_WEEKS),
+                title,
                 measured.size,
             )
             val previousLabel = stringResource(Res.string.stats_chart_previous)
@@ -808,7 +823,7 @@ private fun SpeedTrend(weeks: List<WeekSpeed>, shortDate: DateTimeFormatter) {
                 modifier = Modifier.clearAndSetSemantics {},
             )
             val haptics = rememberHaptics()
-            val values = measured.map { it.value.charactersPerHour!!.toFloat() }
+            val values = measured.map { it.value.value!!.toFloat() }
             // Some room above and below, so a flat line sits in the middle.
             val low = values.min() * 0.9f
             val high = (values.max() * 1.1f).coerceAtLeast(low + 1f)
@@ -879,7 +894,7 @@ private fun SpeedTrend(weeks: List<WeekSpeed>, shortDate: DateTimeFormatter) {
                 var previous: Offset? = null
                 var previousIndex = -2
                 for ((index, value) in measured) {
-                    val here = point(index, value.charactersPerHour!!.toFloat())
+                    val here = point(index, value.value!!.toFloat())
                     // Consecutive weeks are joined; over weeks without reading the line is only hinted at.
                     if (previous != null && index == previousIndex + 1) {
                         drawLine(color, previous, here, strokeWidth = 2.dp.toPx())
@@ -891,7 +906,7 @@ private fun SpeedTrend(weeks: List<WeekSpeed>, shortDate: DateTimeFormatter) {
                     previousIndex = index
                 }
                 for ((index, value) in measured) {
-                    val here = point(index, value.charactersPerHour!!.toFloat())
+                    val here = point(index, value.value!!.toFloat())
                     drawCircle(color, radius = if (index == shown) 5.dp.toPx() else 3.dp.toPx(), center = here)
                 }
               }
@@ -901,8 +916,8 @@ private fun SpeedTrend(weeks: List<WeekSpeed>, shortDate: DateTimeFormatter) {
                 horizontalAlignment = Alignment.End,
                 modifier = Modifier.height(120.dp).padding(start = 8.dp).clearAndSetSemantics {},
               ) {
-                Text(number(high.toLong()), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(number(low.toLong()), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(short(high.toLong()), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(short(low.toLong()), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
               }
             }
             val labelStyle = MaterialTheme.typography.labelSmall
@@ -910,24 +925,54 @@ private fun SpeedTrend(weeks: List<WeekSpeed>, shortDate: DateTimeFormatter) {
                 Text(weeks.first().start.format(shortDate), style = labelStyle, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 Text(weeks.last().start.format(shortDate), style = labelStyle, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
-            fastestWeek(weeks)?.let { fastest ->
-                Text(
-                    stringResource(
-                        Res.string.stats_chart_highest,
-                        stringResource(Res.string.stats_week_of, fastest.start.format(dateFormat)),
-                        speed(fastest.charactersPerHour ?: 0L),
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            note(dateFormat)?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
 }
 
-/** The week [SpeedTrend] shows: [selected] if it has a speed, else the latest week with one; -1 if none has. */
-fun speedSelection(weeks: List<WeekSpeed>, selected: Int): Int =
-    if (weeks.getOrNull(selected)?.charactersPerHour != null) selected else weeks.indexOfLast { it.charactersPerHour != null }
+/** Reading speed per week. */
+@Composable
+private fun SpeedTrend(weeks: List<WeekValue>, shortDate: DateTimeFormatter) = WeekTrend(
+    title = stringResource(Res.string.stats_speed_trend, ReadingStats.TREND_WEEKS),
+    empty = stringResource(Res.string.stats_speed_trend_empty),
+    weeks = weeks,
+    shortDate = shortDate,
+    full = { speed(it) },
+    short = ::number,
+    note = { dateFormat ->
+        highestWeek(weeks)?.let {
+            stringResource(Res.string.stats_chart_highest, stringResource(Res.string.stats_week_of, it.start.format(dateFormat)), speed(it.value ?: 0L))
+        }
+    },
+)
+
+/** How often words are looked up, per week: what falls as reading gets easier. */
+@Composable
+private fun LookupTrend(weeks: List<WeekValue>, shortDate: DateTimeFormatter) {
+    if (weeks.count { it.value != null } < 2) return
+    WeekTrend(
+        title = stringResource(Res.string.stats_lookup_trend, ReadingStats.TREND_WEEKS),
+        empty = "",
+        weeks = weeks,
+        shortDate = shortDate,
+        full = { stringResource(Res.string.stats_lookup_rate, tenths(it)) },
+        short = ::tenths,
+        note = { dateFormat ->
+            lowestWeek(weeks)?.let {
+                stringResource(Res.string.stats_chart_lowest, stringResource(Res.string.stats_week_of, it.start.format(dateFormat)), tenths(it.value ?: 0L))
+            }
+        },
+    )
+}
+
+/** Tenths as a number with one decimal place: 22 is "2.2". */
+private fun tenths(value: Long): String = NumberFormat.getNumberInstance().apply { minimumFractionDigits = 1; maximumFractionDigits = 1 }.format(value / 10.0)
+
+/** The week [WeekTrend] shows: [selected] if it has a value, else the latest week with one; -1 if none has. */
+fun speedSelection(weeks: List<WeekValue>, selected: Int): Int =
+    if (weeks.getOrNull(selected)?.value != null) selected else weeks.indexOfLast { it.value != null }
 
 /** A bar standing on the baseline, its top corners rounded by 4 dp. */
 private fun DrawScope.roundedTopBar(left: Float, width: Float, height: Float, color: Color) {

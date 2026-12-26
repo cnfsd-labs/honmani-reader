@@ -145,4 +145,13 @@ class BookTextTest {
         assertEquals("けこさしすせ", text.aroundPageStart(0)!!.match)
         assertEquals(text.around(text.total), text.aroundPageStart(text.total))
     }
+
+    /** A cover and a title page are no chapters: they count to the one after them. */
+    @Test
+    fun chaptersBeginWhereTheirTextDoes() {
+        val chapter = "あ".repeat(1_000)
+        assertEquals(listOf(0, 1_010, 2_020), BookText(listOf("表紙", "題".repeat(8), chapter, "第二章".repeat(4).take(10), chapter, chapter)).chapters)
+        assertEquals(listOf(0), BookText(listOf("短い")).chapters)
+        assertEquals(listOf(0), BookText(emptyList()).chapters)
+    }
 }

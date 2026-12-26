@@ -3,6 +3,7 @@ package app.honmani.reader.ui.reader
 import app.honmani.reader.data.library.Around
 import app.honmani.reader.data.library.BookText
 import app.honmani.reader.data.library.BookmarkEntity
+import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 /** Places in a book as ttu counts them: the reading position is the number of characters before it. */
@@ -13,7 +14,11 @@ object BookPlace {
 
     /** How far in the book [characters] of [total] is, 0 to 100. */
     fun percent(characters: Long, total: Long): Int =
-        if (total <= 0) 0 else (characters * 100 / total).toInt().coerceIn(0, 100)
+        if (total <= 0) 0 else percent((characters.toDouble() / total).toFloat())
+
+    /** [progress] (0 to 1) as the percentage shown everywhere: rounded, 100 only at the very end. */
+    fun percent(progress: Float): Int =
+        if (progress >= 1f) 100 else (progress * 100).roundToInt().coerceIn(0, 99)
 
     /** How far (0 to 1) [characters] of [total] is, for the slider. */
     fun fraction(characters: Long, total: Int): Float =

@@ -24,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -40,11 +41,9 @@ import app.honmani.reader.data.settings.AmbienceSettings
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.ambience_close
-import app.honmani.reader.sharedui.resources.ambience_fire
-import app.honmani.reader.sharedui.resources.ambience_garden
-import app.honmani.reader.sharedui.resources.ambience_night
 import app.honmani.reader.sharedui.resources.ambience_off
 import app.honmani.reader.sharedui.resources.ambience_rain
+import app.honmani.reader.sharedui.resources.ambience_sea
 import app.honmani.reader.sharedui.resources.ambience_stream
 import app.honmani.reader.sharedui.resources.ambience_volume
 import app.honmani.reader.sharedui.resources.ambience_volume_value
@@ -62,9 +61,7 @@ val AmbienceScene.label: StringResource
         AmbienceScene.OFF -> Res.string.ambience_off
         AmbienceScene.RAIN -> Res.string.ambience_rain
         AmbienceScene.STREAM -> Res.string.ambience_stream
-        AmbienceScene.GARDEN -> Res.string.ambience_garden
-        AmbienceScene.NIGHT -> Res.string.ambience_night
-        AmbienceScene.FIRE -> Res.string.ambience_fire
+        AmbienceScene.SEA -> Res.string.ambience_sea
     }
 
 /** The kanji on a scene's tile, as the tabs of the app wear theirs. */
@@ -73,10 +70,12 @@ private val AmbienceScene.kanji: String
         AmbienceScene.OFF -> "無"
         AmbienceScene.RAIN -> "雨"
         AmbienceScene.STREAM -> "川"
-        AmbienceScene.GARDEN -> "庭"
-        AmbienceScene.NIGHT -> "虫"
-        AmbienceScene.FIRE -> "火"
+        AmbienceScene.SEA -> "海"
     }
+
+/** [scene]'s recording (`scripts/sounds/ambience.sh`), null for silence. */
+suspend fun ambienceRecording(scene: AmbienceScene): ByteArray? =
+    if (scene == AmbienceScene.OFF) null else Res.readBytes("files/ambience/${scene.name.lowercase()}.wav")
 
 /** Plays the chosen background sound while this is on screen (a book, a manga) and the app in front. */
 @Composable
@@ -124,7 +123,9 @@ private fun AmbienceChoice(modifier: Modifier = Modifier) {
     var trying by remember { mutableStateOf(false) }
     AmbienceWhileReading(trying)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = modifier) {
-        for (row in AmbienceScene.entries.chunked(3)) {
+        // All in one row; two rows when large text needs the room.
+        val perRow = if (LocalDensity.current.fontScale > 1.4f) 2 else AmbienceScene.entries.size
+        for (row in AmbienceScene.entries.chunked(perRow)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().selectableGroup()) {
                 for (option in row) {
                     SceneTile(option, selected = option == scene, Modifier.weight(1f)) {
@@ -178,7 +179,7 @@ private fun SceneTile(scene: AmbienceScene, selected: Boolean, modifier: Modifie
         },
         modifier = modifier.semantics { role = Role.RadioButton },
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 4.dp, vertical = 10.dp)) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 2.dp, vertical = 10.dp)) {
             Text(scene.kanji, style = MaterialTheme.typography.headlineSmall.ja(), modifier = Modifier.clearAndSetSemantics {})
             Text(
                 stringResource(scene.label),

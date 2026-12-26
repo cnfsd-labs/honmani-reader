@@ -32,6 +32,7 @@ import app.honmani.reader.sharedui.platform.HonmaniContainer
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import app.honmani.reader.data.stats.WeekValue
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -60,6 +61,8 @@ data class StatisticsUiState(
     val booksFinished: Int = 0,
     /** Lookups in the period. */
     val lookups: Int = 0,
+    /** All time only: how often words are looked up, per week ([ReadingStats.lookupTrend]). */
+    val lookupTrend: List<WeekValue> = emptyList(),
     val words: WordCounts = WordCounts(),
     /** Titles of the books in [PeriodSummary.books], by book id. */
     val titles: Map<Long, String> = emptyMap(),
@@ -78,7 +81,7 @@ data class BookStatistics(
     val difficulty: BookDifficulty? = null,
     /** Whether grading is running or can't run, for when [difficulty] is null. */
     val grading: GradingState = GradingState.IDLE,
-    /** The reader's speed (characters per hour), recent if there is enough, else overall. */
+    /** The speed (characters per hour) for the time left ([ReadingStats.speedIn]). */
     val readerSpeed: Long? = null,
     /** How much of the book's words the reader knows; null until graded and the vocabulary is estimated. */
     val coverage: BookCoverage? = null,
@@ -92,6 +95,8 @@ class StatisticsViewModel(
     /** Lookups since a time (epoch milliseconds; null: ever). */
     private val lookups: (from: Long?) -> Flow<Int>,
     private val bookLookups: (bookId: Long) -> Flow<Int>,
+    /** When words were looked up since a time (epoch milliseconds). */
+    private val lookupTimes: (from: Long) -> Flow<List<Long>> = { flowOf(emptyList()) },
     private val words: Flow<WordCounts>,
     /** Book grades by content hash. */
     private val grades: Flow<Map<String, StoredDifficulty>> = flowOf(emptyMap()),
@@ -149,11 +154,14 @@ class StatisticsViewModel(
     /** Today's date, again when the day changes, so a screen left open moves on to the new day. */
     private val day: Flow<LocalDate> = dayClock.days(today)
 
-    /** The period and the day it is counted on, with the period's lookups, counted in the database. */
-    private val periodLookups: Flow<Triple<StatsPeriod, LocalDate, Int>> =
+    /** The lookups of a period, counted in the database, and the days of the latest ones for the trend. */
+    private class PeriodLookups(val period: StatsPeriod, val today: LocalDate, val count: Int, val days: List<LocalDate>)
+
+    private val periodLookups: Flow<PeriodLookups> =
         combine(_period, day) { period, today -> period to today }.flatMapLatest { (period, today) ->
             val from = firstDay(period, today)?.let(dayClock::start)
-            lookups(from).map { Triple(period, today, it) }
+            val times = if (period == StatsPeriod.ALL) lookupTimes(dayClock.start(today.minusDays(ReadingStats.TREND_WEEKS * 7L - 1))) else flowOf(emptyList())
+            combine(lookups(from), times) { count, all -> PeriodLookups(period, today, count, all.map(dayClock::date)) }
         }
 
     /** The library, and its finished books together with the recorded ones of books removed since. */
@@ -161,7 +169,9 @@ class StatisticsViewModel(
         combine(books, recordedFinished) { books, recorded -> books to FinishedBooks.merge(books, recorded) }
 
     val uiState: StateFlow<StatisticsUiState?> =
-        combine(days, libraryBooks, periodLookups, words, mangaTitles) { days, (books, finished), (period, today, lookups), words, manga ->
+        combine(days, libraryBooks, periodLookups, words, mangaTitles) { days, (books, finished), counted, words, manga ->
+            val period = counted.period
+            val today = counted.today
             val from = firstDay(period, today)
             fun inPeriod(millis: Long) = from == null || !dayClock.date(millis).isBefore(from)
             StatisticsUiState(
@@ -170,7 +180,8 @@ class StatisticsViewModel(
                     val finishedAt = book.finishedAt
                     if (finishedAt != null) inPeriod(finishedAt) else from == null
                 },
-                lookups = lookups,
+                lookups = counted.count,
+                lookupTrend = if (period == StatsPeriod.ALL) ReadingStats.lookupTrend(days, counted.days, today) else emptyList(),
                 words = words,
                 titles = manga + books.associate { it.id to it.title },
             )
@@ -269,8 +280,7 @@ class StatisticsViewModel(
                 // Score 0: too little text to grade.
                 difficulty = grades[book.contentHash]?.difficulty?.takeIf { it.score > 0 },
                 grading = grading,
-                readerSpeed = ReadingStats.period(allDays, today(), StatsPeriod.ALL).charactersPerHour
-                    ?: ReadingStats.book(allDays).charactersPerHour,
+                readerSpeed = ReadingStats.speedIn(days, allDays, today()),
             )
         }.combine(
             books.map { all -> all.firstOrNull { it.id == bookId }?.contentHash }
@@ -301,6 +311,7 @@ class StatisticsViewModel(
                     books = container.bookDao.observeAll(),
                     lookups = container.wordRepository::lookupCount,
                     bookLookups = container.wordRepository::bookLookupCount,
+                    lookupTimes = container.wordRepository::lookupTimes,
                     words = container.wordRepository.counts,
                     grades = container.difficultyStore.grades,
                     grading = container.bookGrader.state,

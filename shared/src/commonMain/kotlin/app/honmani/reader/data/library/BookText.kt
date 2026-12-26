@@ -49,6 +49,20 @@ class BookText(private val documents: List<String>) {
     }
 
     /**
+     * Where each chapter begins, in reading order, the first at 0: the book's documents, without those too short
+     * to be a chapter (a cover, a title page), which count to the chapter after them.
+     */
+    val chapters: List<Int> by lazy {
+        val long = documents.indices.filter { (if (it + 1 < starts.size) starts[it + 1] else total) - starts[it] >= MIN_CHAPTER }
+        // A chapter begins where the one before it ends, so what is short in between belongs to the next one.
+        listOf(0) + long.drop(1).map { index ->
+            var first = index
+            while (first - 1 !in long) first--
+            starts[first]
+        }
+    }
+
+    /**
      * Where [query] (blanks around it ignored, upper and lower case alike) is in the book, in
      * reading order: at most [maxHits] hits, matches never overlap.
      */
@@ -125,6 +139,9 @@ class BookText(private val documents: List<String>) {
     }
 
     companion object {
+        /** A document of fewer characters than this (a cover, a title page) is no chapter of its own. */
+        const val MIN_CHAPTER = 200
+
         /** Characters of context on each side of a match. */
         const val CONTEXT = 20
 

@@ -50,7 +50,9 @@ class ReadingStatsTest {
         assertEquals(20_000L * 3_600 / (105 * 60), summary.earlierCharactersPerHour)
         assertEquals(listOf(1L, 2L), summary.books.map { it.first })
         assertEquals(DayTotal(today, 20 * 60, 4_000), summary.books.first().second)
-        assertTrue(summary.chart.isEmpty())
+        // The days before it say whether today was much.
+        assertEquals((6L downTo 0L).map(today::minusDays), summary.chart.map { it.day })
+        assertEquals(30 * 60L, summary.chart.last().seconds)
     }
 
     @Test
@@ -79,8 +81,8 @@ class ReadingStatsTest {
         assertEquals(12_000L, summary.charactersPerHour)
         assertEquals(6_000L, summary.earlierCharactersPerHour)
         assertEquals(ReadingStats.TREND_WEEKS, summary.speedTrend.size)
-        assertEquals(12_000L, summary.speedTrend.last().charactersPerHour)
-        assertNull(summary.speedTrend.first().charactersPerHour)
+        assertEquals(12_000L, summary.speedTrend.last().value)
+        assertNull(summary.speedTrend.first().value)
         assertEquals(ReadingStats.TREND_WEEKS, summary.chart.size)
         assertEquals(90 * 60L, summary.chart.last().seconds)
     }
@@ -170,6 +172,18 @@ class ReadingStatsTest {
     }
 
     @Test
+    fun theTimeLeftGoesByTheBooksOwnSpeed_untilThenByTheReaders() {
+        // Book 1 quickly (6,000 an hour), book 2 only just begun.
+        val quick = row(1, 1, 60, 6_000)
+        val begun = row(2, 1, 5, 100)
+        val slow = row(3, 1, 120, 6_000)
+        val all = listOf(quick, begun, slow)
+        assertEquals(6_000L, ReadingStats.speedIn(listOf(quick), all, today))
+        assertEquals(ReadingStats.period(all, today, StatsPeriod.ALL).charactersPerHour, ReadingStats.speedIn(listOf(begun), all, today))
+        assertNull(ReadingStats.speedIn(emptyList(), emptyList(), today))
+    }
+
+    @Test
     fun theStreakNote_namesTheLongestOrCallsARecord() {
         assertEquals(StreakNote.Longest(12), StreakNote.of(streak = 4, best = 12))
         assertEquals(StreakNote.Longest(2), StreakNote.of(streak = 0, best = 2))
@@ -179,5 +193,22 @@ class ReadingStatsTest {
         assertNull(StreakNote.of(streak = 2, best = 2))
         assertNull(StreakNote.of(streak = 1, best = 1))
         assertNull(StreakNote.of(streak = 0, best = 0))
+    }
+
+    @Test
+    fun lookupsAreComparedWithWhatWasRead() {
+        val read = listOf(
+            ReadingDayEntity(1, today.toString(), seconds = 600, characters = 4_000),
+            ReadingDayEntity(1, today.minusDays(6).toString(), seconds = 600, characters = 1_000),
+            // The week before: too little to say anything.
+            ReadingDayEntity(1, today.minusDays(8).toString(), seconds = 60, characters = 300),
+            ReadingDayEntity(1, today.minusDays(14).toString(), seconds = 600, characters = 2_000),
+        )
+        val lookups = List(10) { today } + today.minusDays(6) + today.minusDays(8)
+        val trend = ReadingStats.lookupTrend(read, lookups, today)
+        assertEquals(ReadingStats.TREND_WEEKS, trend.size)
+        // 11 lookups in 5,000 characters; the week read without a lookup counts as none, not as a gap.
+        assertEquals(listOf(0L, null, 22L), trend.takeLast(3).map { it.value })
+        assertEquals(today.minusDays(6), trend.last().start)
     }
 }

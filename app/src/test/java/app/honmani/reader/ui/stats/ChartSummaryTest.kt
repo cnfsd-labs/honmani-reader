@@ -1,7 +1,7 @@
 package app.honmani.reader.ui.stats
 
 import app.honmani.reader.data.stats.DayTotal
-import app.honmani.reader.data.stats.WeekSpeed
+import app.honmani.reader.data.stats.WeekValue
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -35,21 +35,21 @@ class ChartSummaryTest {
         assertNull(barSummary(emptyList()).highest)
     }
 
-    private fun weeks(vararg speeds: Long?) = speeds.mapIndexed { i, speed -> WeekSpeed(start.plusWeeks(i.toLong()), speed) }
+    private fun weeks(vararg speeds: Long?) = speeds.mapIndexed { i, speed -> WeekValue(start.plusWeeks(i.toLong()), speed) }
 
     @Test
     fun theFastestWeek_skipsWeeksWithoutASpeed() {
-        assertEquals(start.plusWeeks(2), fastestWeek(weeks(800, null, 1_200, 900, null))?.start)
+        assertEquals(start.plusWeeks(2), highestWeek(weeks(800, null, 1_200, 900, null))?.start)
     }
 
     @Test
     fun equalWeeks_theLatestIsTheFastest() {
-        assertEquals(start.plusWeeks(2), fastestWeek(weeks(1_200, null, 1_200))?.start)
+        assertEquals(start.plusWeeks(2), highestWeek(weeks(1_200, null, 1_200))?.start)
     }
 
     @Test
     fun noWeekMeasured_noFastest() {
-        assertNull(fastestWeek(weeks(null, null)))
-        assertNull(fastestWeek(emptyList()))
+        assertNull(highestWeek(weeks(null, null)))
+        assertNull(highestWeek(emptyList()))
     }
 }

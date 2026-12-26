@@ -1,268 +1,152 @@
 package app.honmani.reader.audio
 
 import kotlin.math.PI
-import kotlin.math.exp
-import kotlin.math.pow
+import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.random.Random
 
 /** The quiet background sounds to read to (reader menu and Settings → Reading). The names are stored. */
-enum class AmbienceScene { OFF, RAIN, STREAM, GARDEN, NIGHT, FIRE }
+enum class AmbienceScene { OFF, RAIN, STREAM, SEA }
 
 /**
- * Computes a scene's sound as it plays, so it never repeats and takes no room in the app: noise
- * through soft filters for what flows (rain, water, wind, flames) and many short decaying tones
- * for what drips, bubbles, crackles and chirps. Not thread safe; [seed] makes a run repeatable.
+ * Turns a recording of a minute or two into a sound without an end: it plays to its end and melts into
+ * a place near its beginning, another one each time, so nothing repeats on a beat. Not thread safe.
  */
-class AmbienceSound(private val scene: AmbienceScene, seed: Long = System.nanoTime()) {
-    private var random = if (seed == 0L) 1L else seed
-    private val tones = Tones()
+class AmbienceSound(private val recording: AmbienceRecording, private val random: Random = Random.Default) {
+    private val melt = minOf(MELT, recording.frames / 4)
+    private var reader = recording.reader()
+    private var nextReader = recording.reader()
 
-    private val filters = FloatArray(FILTERS)
-    private val gust = Wander(4f, 9f)
-    private val flicker = Wander(0.15f, 0.5f)
-    private val glow = Wander(1.5f, 5f)
-    private val left = Chirper(4_150f, 0.32f, rest = 3f..8f, chirps = 5..9, chirp = 0.72f, gap = 0.34f, pulse = 31f)
-    private val right = Chirper(3_350f, 0.74f, rest = 2f..7f, chirps = 6..14, chirp = 0.2f, gap = 0.16f, pulse = 24f)
-    private var frame = 0L
-    private var nextKnock = seconds(6f, 14f)
-    private var pingsLeft = 0
-    private var nextPing = seconds(2f, 5f)
+    // Begins anywhere in the first half: a book opened every day does not always sound the same.
+    private var at = random.nextInt(recording.frames / 2)
+    private var next = 0
+    private val sample = FloatArray(2)
 
     /** Fills [out] with stereo samples (left, right, left, …), about -1 to 1. */
     fun fill(out: FloatArray) {
+        val meltFrom = recording.frames - melt
         var i = 0
         while (i + 1 < out.size) {
-            var l = 0f
-            var r = 0f
-            // Partly the same on both sides: wide, but not two separate noises.
-            val both = noise() * 0.5f
-            val nl = both + noise() * 0.8f
-            val nr = both + noise() * 0.8f
-            when (scene) {
-                AmbienceScene.OFF -> Unit
-                AmbienceScene.RAIN -> {
-                    val wind = 0.78f + 0.3f * gust.next()
-                    l = (band(0, nl, 600f, 6_200f) * 0.17f + low(4, nl, 260f) * 0.16f) * wind
-                    r = (band(8, nr, 600f, 6_200f) * 0.17f + low(12, nr, 260f) * 0.16f) * wind
-                    if (chance(34f)) tones.add(1_900f * 3f.pow(unit()), 0.003f + 0.006f * unit(), 0.09f * unit().pow(3), unit(), 0f)
-                    // From the eaves, near by.
-                    if (chance(0.9f)) tones.add(520f + 800f * unit(), 0.022f + 0.02f * unit(), 0.02f + 0.05f * unit(), 0.2f + 0.6f * unit(), 0.9f)
-                }
-                AmbienceScene.STREAM, AmbienceScene.GARDEN -> {
-                    val near = if (scene == AmbienceScene.STREAM) 1f else 0.6f
-                    val flow = (0.8f + 0.25f * gust.next()) * near
-                    l = (low(0, nl, 420f) * 0.34f + band(4, nl, 900f, 3_200f) * 0.045f) * flow
-                    r = (low(8, nr, 420f) * 0.34f + band(12, nr, 900f, 3_200f) * 0.045f) * flow
-                    if (chance(95f * near)) {
-                        val pitch = 340f * 6.5f.pow(unit())
-                        // Small bubbles ring higher and shorter; each rises as it nears the surface.
-                        tones.add(pitch, 0.05f * (400f / pitch).pow(0.6f) * (0.5f + unit()), 0.11f * unit().pow(4), 0.15f + 0.7f * unit(), 0.25f + unit())
-                    }
-                    if (scene == AmbienceScene.GARDEN && frame >= nextKnock) {
-                        knock()
-                        nextKnock = frame + seconds(32f, 70f)
-                    }
-                }
-                AmbienceScene.NIGHT -> {
-                    val wind = 0.55f + 0.5f * gust.next()
-                    l = low(0, nl, 240f) * 0.17f * wind
-                    r = low(8, nr, 240f) * 0.17f * wind
-                    val a = left.next() * 0.036f
-                    val b = right.next() * 0.026f
-                    l += a * (1f - left.pan) + b * (1f - right.pan)
-                    r += a * left.pan + b * right.pan
-                    ping()
-                }
-                AmbienceScene.FIRE -> {
-                    val flame = 0.6f + 0.5f * flicker.next()
-                    l = low(0, nl, 130f) * 0.5f * (0.7f + 0.3f * gust.next()) + band(4, nl, 220f, 900f) * 0.06f * flame
-                    r = low(8, nr, 130f) * 0.5f * (0.7f + 0.3f * gust.value) + band(12, nr, 220f, 900f) * 0.06f * flame
-                    // Embers crackle in spells.
-                    val busy = glow.next()
-                    if (chance(0.6f + 13f * busy * busy)) tones.add(1_300f * 4.5f.pow(unit()), 0.0012f + 0.003f * unit(), 0.3f * unit().pow(3), 0.25f + 0.5f * unit(), 0f)
-                    if (chance(0.22f)) tones.add(320f + 500f * unit(), 0.012f + 0.01f * unit(), 0.06f + 0.12f * unit(), 0.35f + 0.3f * unit(), 0f)
-                }
+            if (at == meltFrom) next = random.nextInt(maxOf(1, recording.frames / 4 - melt / 2))
+            reader.read(at, sample)
+            var l = sample[0]
+            var r = sample[1]
+            if (at >= meltFrom) {
+                // Two different noises: their power adds up, so the squares have to.
+                val turn = PI.toFloat() / 2 * (at - meltFrom) / melt
+                nextReader.read(next++, sample)
+                l = l * cos(turn) + sample[0] * sin(turn)
+                r = r * cos(turn) + sample[1] * sin(turn)
             }
-            tones.next()
-            out[i] = (l + tones.left).coerceIn(-1f, 1f)
-            out[i + 1] = (r + tones.right).coerceIn(-1f, 1f)
-            i += 2
-            frame++
-        }
-    }
-
-    /** The bamboo spout of a garden (鹿威し) falls on its stone: hollow wood, a small bounce and the garden's echo. */
-    private fun knock() {
-        for ((after, level) in KNOCK_ECHOES) {
-            tones.add(505f, 0.055f, 0.15f * level, 0.62f, 0f, after)
-            tones.add(1_190f, 0.026f, 0.09f * level, 0.62f, 0f, after)
-            tones.add(2_140f, 0.011f, 0.05f * level, 0.62f, 0f, after)
-        }
-    }
-
-    /** A bell-like cricket (鉦叩) far off: chin, chin, chin. */
-    private fun ping() {
-        if (frame < nextPing) return
-        if (pingsLeft <= 0) pingsLeft = 7 + (unit() * 7).toInt()
-        tones.add(4_950f, 0.05f, 0.012f, 0.5f, 0f)
-        pingsLeft--
-        nextPing = frame + if (pingsLeft > 0) seconds(0.46f, 0.5f) else seconds(6f, 15f)
-    }
-
-    /** Four filter states from [at] on: a gentle band between [from] and [to] hertz. */
-    private fun band(at: Int, input: Float, from: Float, to: Float): Float {
-        val high = low(at, input, to)
-        return high - low(at + 2, high, from)
-    }
-
-    /** Two filter states from [at] on: what lies below [cutoff] hertz, 12 dB per octave. */
-    private fun low(at: Int, input: Float, cutoff: Float): Float {
-        val a = 1f - exp(-2f * PI.toFloat() * cutoff / RATE)
-        filters[at] += a * (input - filters[at])
-        filters[at + 1] += a * (filters[at] - filters[at + 1])
-        return filters[at + 1]
-    }
-
-    private fun noise(): Float = unit() * 2f - 1f
-
-    /** 0 to 1 (xorshift: this runs for every sample). */
-    private fun unit(): Float {
-        random = random xor (random shl 13)
-        random = random xor (random ushr 7)
-        random = random xor (random shl 17)
-        return (random ushr 40).toFloat() / (1 shl 24)
-    }
-
-    /** Whether something that happens [perSecond] times a second happens now. */
-    private fun chance(perSecond: Float): Boolean = unit() * RATE < perSecond
-
-    private fun seconds(from: Float, to: Float): Long = ((from + (to - from) * unit()) * RATE).toLong()
-
-    /** A value that drifts between 0 and 1, turning every [from] to [to] seconds. */
-    private inner class Wander(private val from: Float, private val to: Float) {
-        var value = 0.5f
-            private set
-        private var start = 0.5f
-        private var target = 0.5f
-        private var at = 0L
-        private var length = 1L
-
-        fun next(): Float {
-            if (at >= length) {
-                start = target
-                target = unit()
-                length = seconds(from, to).coerceAtLeast(1)
-                at = 0
+            if (++at == recording.frames) {
+                at = next
+                reader = nextReader.also { nextReader = reader }
             }
-            val t = at.toFloat() / length
-            at++
-            value = start + (target - start) * t * t * (3f - 2f * t)
-            return value
+            out[i++] = l * LEVEL
+            out[i++] = r * LEVEL
         }
     }
 
-    /** A cricket: a high tone trembling [pulse] times a second, in chirps that swell and fade, with rests between its songs. */
-    private inner class Chirper(
-        private val pitch: Float,
-        val pan: Float,
-        private val rest: ClosedFloatingPointRange<Float>,
-        private val chirps: IntRange,
-        private val chirp: Float,
-        private val gap: Float,
-        private val pulse: Float,
-    ) {
-        private var phase = 0f
-        private var at = 0L
-        private var until = 0L
-        private var singing = false
-        private var left = 0
+    companion object {
+        const val RATE = 24_000
 
-        fun next(): Float {
-            if (at >= until) {
-                at = 0
-                if (singing) {
-                    singing = false
-                    left--
-                    until = if (left > 0) (gap * RATE).toLong() else seconds(rest.start, rest.endInclusive)
-                } else {
-                    if (left <= 0) left = chirps.first + (unit() * (chirps.last - chirps.first + 1)).toInt()
-                    singing = true
-                    until = (chirp * (0.94f + 0.12f * unit()) * RATE).toLong()
-                }
+        /** The recordings are stored loud, as that keeps them clean; this makes them quiet. */
+        private const val LEVEL = 0.3f
+        private const val MELT = 5 * RATE
+    }
+}
+
+/**
+ * A stereo WAV file at [AmbienceSound.RATE] in IMA ADPCM (four bits a sample), which every audio
+ * program reads and a few lines decode, the same on the phone and the PC. It stays compressed in
+ * memory; only the block being played is unpacked.
+ */
+class AmbienceRecording private constructor(
+    private val bytes: ByteArray,
+    private val data: Int,
+    private val blockBytes: Int,
+    blocks: Int,
+) {
+    private val framesPerBlock = (blockBytes - 8) + 1
+    val frames: Int = blocks * framesPerBlock
+
+    fun reader() = Reader()
+
+    inner class Reader internal constructor() {
+        private var block = -1
+        private val unpacked = ShortArray(framesPerBlock * 2)
+
+        fun read(frame: Int, out: FloatArray) {
+            val wanted = frame / framesPerBlock
+            if (wanted != block) {
+                unpack(wanted)
+                block = wanted
             }
-            val t = at.toFloat() / until
-            val time = at.toFloat() / RATE
-            at++
-            if (!singing) return 0f
-            phase = (phase + pitch / RATE) % 1f
-            val swell = sine(t * 0.5f)
-            val tremble = 0.5f - 0.5f * sine(time * pulse % 1f + 0.25f)
-            return sine(phase) * swell * swell * tremble
-        }
-    }
-
-    /** Short decaying tones, as many at once as there is room for; the quietest gives way. */
-    private class Tones {
-        private val phase = FloatArray(VOICES)
-        private val step = FloatArray(VOICES)
-        private val rise = FloatArray(VOICES)
-        private val level = FloatArray(VOICES)
-        private val decay = FloatArray(VOICES)
-        private val attack = FloatArray(VOICES)
-        private val pan = FloatArray(VOICES)
-        private val wait = IntArray(VOICES)
-        var left = 0f
-            private set
-        var right = 0f
-            private set
-
-        /** [fade]: seconds until it is down to a third; [climb]: how much its pitch rises per [fade]; [after]: starts this many seconds later. */
-        fun add(pitch: Float, fade: Float, loudness: Float, where: Float, climb: Float, after: Float = 0f) {
-            var at = 0
-            for (v in 0 until VOICES) if (level[v] < level[at]) at = v
-            phase[at] = 0f
-            step[at] = pitch / RATE
-            rise[at] = 1f + climb * 0.35f / (fade * RATE)
-            level[at] = loudness
-            decay[at] = exp(-1f / (fade * RATE))
-            attack[at] = 0f
-            pan[at] = where
-            wait[at] = (after * RATE).toInt()
+            val i = frame % framesPerBlock * 2
+            out[0] = unpacked[i] / 32_768f
+            out[1] = unpacked[i + 1] / 32_768f
         }
 
-        fun next() {
-            left = 0f
-            right = 0f
-            for (v in 0 until VOICES) {
-                if (level[v] < SILENT) continue
-                if (wait[v] > 0) {
-                    wait[v]--
-                    continue
+        private fun unpack(number: Int) {
+            val start = data + number * blockBytes
+            for (channel in 0..1) {
+                var value = short(bytes, start + channel * 4)
+                var step = bytes[start + channel * 4 + 2].toInt().coerceIn(0, STEPS.size - 1)
+                unpacked[channel] = value.toShort()
+                for (i in 0 until framesPerBlock - 1) {
+                    // Eight samples of the left side in four bytes, then eight of the right.
+                    val packed = bytes[start + 8 + i / 8 * 8 + channel * 4 + i % 8 / 2].toInt()
+                    val code = if (i % 2 == 0) packed and 15 else packed shr 4 and 15
+                    val size = STEPS[step]
+                    var change = size shr 3
+                    if (code and 1 != 0) change += size shr 2
+                    if (code and 2 != 0) change += size shr 1
+                    if (code and 4 != 0) change += size
+                    value = (if (code and 8 != 0) value - change else value + change).coerceIn(-32_768, 32_767)
+                    step = (step + if (code and 7 < 4) -1 else (code and 3) * 2 + 2).coerceIn(0, STEPS.size - 1)
+                    unpacked[(i + 1) * 2 + channel] = value.toShort()
                 }
-                // A millisecond in, so a drop is no click.
-                if (attack[v] < 1f) attack[v] = minOf(1f, attack[v] + 1_000f / RATE)
-                val sample = sine(phase[v]) * level[v] * attack[v]
-                left += sample * (1f - pan[v])
-                right += sample * pan[v]
-                phase[v] = (phase[v] + step[v]) % 1f
-                step[v] = minOf(step[v] * rise[v], 0.45f)
-                level[v] *= decay[v]
-                if (level[v] < SILENT) level[v] = 0f
             }
         }
     }
 
     companion object {
-        /** Samples a second, for each side. */
-        const val RATE = 32_000
+        private const val IMA_ADPCM = 0x11
 
-        private const val FILTERS = 16
-        private const val VOICES = 40
-        private const val SILENT = 0.0002f
-        private val KNOCK_ECHOES = listOf(0f to 1f, 0.115f to 0.32f, 0.19f to 0.12f, 0.31f to 0.06f)
-        private val SINE = FloatArray(2_049) { sin(it * 2 * PI / 2_048).toFloat() }
+        /** The step sizes of the IMA ADPCM standard. */
+        val STEPS: IntArray = intArrayOf(
+            7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107, 118,
+            130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796, 876, 963, 1060,
+            1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428, 4871, 5358, 5894, 6484,
+            7132, 7845, 8630, 9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767,
+        )
 
-        /** The sine at [turn] (0 to about 1.25 of a full turn), from a table. */
-        private fun sine(turn: Float): Float = SINE[(turn * 2_048f).toInt() and 2_047]
+        private fun short(bytes: ByteArray, at: Int): Int = (bytes[at].toInt() and 255) or (bytes[at + 1].toInt() shl 8)
+
+        private fun int(bytes: ByteArray, at: Int): Int = (short(bytes, at) and 0xFFFF) or (short(bytes, at + 2) shl 16)
+
+        /** The recording in [wav]; null when it is something else than described above. */
+        fun of(wav: ByteArray): AmbienceRecording? {
+            if (wav.size < 12 || wav.decodeToString(0, 4) != "RIFF" || wav.decodeToString(8, 12) != "WAVE") return null
+            var at = 12
+            var blockBytes = 0
+            while (at + 8 <= wav.size) {
+                val size = int(wav, at + 4)
+                val body = at + 8
+                if (size < 0 || size > wav.size - body) return null
+                when (wav.decodeToString(at, at + 4)) {
+                    "fmt " -> {
+                        if (size < 16 || short(wav, body) != IMA_ADPCM || short(wav, body + 2) != 2 || int(wav, body + 4) != AmbienceSound.RATE) return null
+                        blockBytes = short(wav, body + 12)
+                    }
+                    "data" -> {
+                        if (blockBytes < 16 || blockBytes % 8 != 0 || size < blockBytes) return null
+                        return AmbienceRecording(wav, body, blockBytes, size / blockBytes)
+                    }
+                }
+                at = body + size + size % 2
+            }
+            return null
+        }
     }
 }

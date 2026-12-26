@@ -89,7 +89,7 @@ import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
 /** What a quote picture is made of: paper and ink colours, the seal's colour and the name it goes by. */
-private class QuoteLook(val name: StringResource, val paper: Color, val ink: Color, val seal: Color)
+internal class QuoteLook(val name: StringResource, val paper: Color, val ink: Color, val seal: Color)
 
 /**
  * A highlighted passage as a picture to share: set like a page of a Japanese book, from top to
@@ -103,15 +103,12 @@ fun QuoteDialog(text: String, book: BookEntity?, onDismiss: () -> Unit) {
     val container = LocalHonmaniContainer.current
     val scope = rememberCoroutineScope()
     val layer = rememberGraphicsLayer()
-    val coverColor by produceState<Color?>(null, book) {
-        value = book?.let { CoverCache.averageColor(container.bookImporter.coverFile(it)) }
-    }
-    val looks = remember(title, coverColor) {
-        val cloth = coverColor?.let(::clothOf) ?: CoverTitle.binding(title.orEmpty())
+    val clothLook = rememberClothLook(book)
+    val looks = remember(clothLook) {
         listOf(
             QuoteLook(Res.string.quote_paper, Color(0xFFF6F0E1), Color(0xFF2A2620), SEAL),
             QuoteLook(Res.string.quote_night, Color(0xFF14161F), Color(0xFFE9E4D6), SEAL),
-            QuoteLook(Res.string.quote_cloth, cloth, Color(0xFFF7F1E3), Color(0xFFF2EAD3)),
+            clothLook,
         )
     }
     var chosen by rememberSaveable { mutableIntStateOf(0) }
@@ -165,6 +162,18 @@ fun QuoteDialog(text: String, book: BookEntity?, onDismiss: () -> Unit) {
     }
 }
 
+/** The cloth [book] is bound in: its cover's colour, or the one Honmani gives a book without a cover. */
+@Composable
+internal fun rememberClothLook(book: BookEntity?): QuoteLook {
+    val container = LocalHonmaniContainer.current
+    val coverColor by produceState<Color?>(null, book) {
+        value = book?.let { CoverCache.averageColor(container.bookImporter.coverFile(it)) }
+    }
+    return remember(book?.title, coverColor) {
+        QuoteLook(Res.string.quote_cloth, coverColor?.let(::clothOf) ?: CoverTitle.binding(book?.title.orEmpty()), Color(0xFFF7F1E3), Color(0xFFF2EAD3))
+    }
+}
+
 /** A cover's average colour as cloth: a little stronger, and dark enough for the light ink on it. */
 internal fun clothOf(cover: Color): Color {
     val most = maxOf(cover.red, cover.green, cover.blue)
@@ -198,14 +207,15 @@ private fun Swatch(look: QuoteLook, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
+/** The passage as a page. [ratio]: its width by its height; [signed]: with the app's seal, for a picture that leaves the app. */
 @Composable
-private fun QuoteCard(text: String, title: String?, look: QuoteLook) {
+internal fun QuoteCard(text: String, title: String?, look: QuoteLook, ratio: Float = CARD_RATIO, signed: Boolean = true) {
     val measurer = rememberTextMeasurer(cacheSize = 256)
     val soft = look.ink.copy(alpha = 0.72f)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .aspectRatio(CARD_RATIO)
+            .aspectRatio(ratio)
             .background(Brush.verticalGradient(listOf(lerp(look.paper, Color.White, 0.04f), lerp(look.paper, Color.Black, 0.05f))))
             .drawWithContent {
                 drawFibres(look.ink)
@@ -246,7 +256,7 @@ private fun QuoteCard(text: String, title: String?, look: QuoteLook) {
                 modifier = Modifier.weight(1f),
             )
             // The app's name as a seal, as an artist signs a picture.
-            Box(
+            if (signed) Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier.size(30.dp).background(look.seal, RoundedCornerShape(5.dp)).semantics { contentDescription = "Honmani" },
             ) {

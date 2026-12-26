@@ -207,7 +207,8 @@ import app.honmani.reader.ui.reader.FuriganaDialog
 import app.honmani.reader.ui.reader.Headword
 import app.honmani.reader.ui.reader.LookupPanel
 import app.honmani.reader.ui.reader.ReaderViewModel
-import app.honmani.reader.ui.reader.WordPitch
+import app.honmani.reader.ui.reader.PitchReading
+import app.honmani.reader.ui.reader.rememberPitch
 import app.honmani.reader.ui.stats.duration as statsDuration
 import app.honmani.reader.ui.theme.CollectHaptics
 import app.honmani.reader.ui.theme.Haptic
@@ -749,6 +750,8 @@ private fun CardFace(
             }
         // What the card has inside its padding.
         val roomHeight = maxHeight - CARD_PADDING * 2
+        // Asked for while the front is read, so the back comes whole.
+        val pitch = rememberPitch(card.expression, card.reading)
         val cardBody: @Composable () -> Unit = {
             Column(
                 modifier = Modifier
@@ -802,15 +805,21 @@ private fun CardFace(
                     Spacer(Modifier.height(16.dp))
                     val reading = card.shownReading.takeIf { it.isNotEmpty() && it != card.expression }
                     if (sentence != null) {
-                        // The word on its own, the largest thing on the back, its reading over the kanji.
-                        Headword(remember(card) { Furigana.shown(card.expression, card.reading, card.furigana) }, large = true)
-                        if (revealed) WordPitch(card.expression, card.reading, MaterialTheme.typography.titleMedium)
+                        // The word on its own, the largest thing on the back. Its reading stands there once:
+                        // with its accent when that is known, over the kanji otherwise.
+                        when {
+                            pitch.isEmpty() -> Headword(remember(card) { Furigana.shown(card.expression, card.reading, card.furigana) }, large = true)
+                            card.reading.isEmpty() || card.reading == card.expression ->
+                                PitchReading(pitch, style = MaterialTheme.typography.headlineLarge)
+                            else -> {
+                                Text(card.expression, style = MaterialTheme.typography.headlineLarge.ja())
+                                PitchReading(pitch, Modifier.padding(top = 8.dp), MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Normal))
+                            }
+                        }
                         Spacer(Modifier.height(10.dp))
                     } else if (reading != null) {
                         val style = MaterialTheme.typography.headlineSmall
-                        WordPitch(card.expression, card.reading, style) {
-                            Text(reading, style = style.ja(), textAlign = TextAlign.Center)
-                        }
+                        if (pitch.isEmpty()) Text(reading, style = style.ja(), textAlign = TextAlign.Center) else PitchReading(pitch, style = style)
                         Spacer(Modifier.height(10.dp))
                     }
                     Text(

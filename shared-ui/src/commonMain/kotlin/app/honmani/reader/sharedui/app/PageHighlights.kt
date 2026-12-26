@@ -40,8 +40,13 @@ class HighlightEditor(
     /** What this lookup's own highlight covers, once it is made: the lookup is then one of a highlighted text. */
     private var made by mutableStateOf<SelectedPassage?>(null)
 
+    /** Counts the lookups: what was saved for an earlier one no longer speaks up in the next. */
+    @Volatile
+    private var lookup = 0
+
     /** Another word was looked up, or none is any more. */
     fun onLookup() {
+        lookup++
         done = null
         made = null
     }
@@ -73,14 +78,16 @@ class HighlightEditor(
             }
         },
         onRemove = {
+            val of = lookup
             scope.launch {
                 dao.delete(existing.id)
-                done = Done(Res.string.highlight_removed) { takeBack { dao.put(existing) } }
+                if (of == lookup) done = Done(Res.string.highlight_removed) { takeBack { dao.put(existing) } }
             }
         },
     )
 
     private fun save(page: PageHighlights, passage: SelectedPassage, color: Int) {
+        val of = lookup
         scope.launch {
             made = passage
             val same = page.saved.firstOrNull { it.start == passage.start && it.end == passage.end }
@@ -93,7 +100,7 @@ class HighlightEditor(
                         text = passage.text, total = page.total, createdAt = System.currentTimeMillis(),
                     ),
                 )
-                done = Done(Res.string.highlight_saved) { takeBack { dao.undoSave(saved) } }
+                if (of == lookup) done = Done(Res.string.highlight_saved) { takeBack { dao.undoSave(saved) } }
             }
             onChanged()
         }

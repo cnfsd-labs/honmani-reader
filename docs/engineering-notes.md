@@ -67,12 +67,17 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
   Interface sounds are self-made (computed koto strings, bowl and wood: `scripts/sounds`, listed in `AboutScreen`; the desktop build takes the same files), played by
   `UiSounds`, never while read aloud or audio plays; the Appearance "Sounds" switch (off by default) gates them; they use the media stream (the
   sonification stream is muted by ringer silent/vibrate); haptics follow the system setting.
-- **Background sound** (off by default; rain, stream, garden, crickets, fire): computed while it plays (`AmbienceSound`), no files and no loop to
-  hear. `AmbiencePlayer` plays only while a book or manga is on screen and the app in front, fades, and gets softer under read aloud.
-  A new scene must pass `AmbienceTest` (loudness -42 to -26 dB, no clicks, endless).
+- **Background sound** (off by default; rain, stream, sea): CC0 field recordings of a minute or two (`scripts/sounds/ambience.sh` lists their sources and
+  makes the files), which `AmbienceSound` plays to their end and melts into another place near their beginning each time (short random stretches repeated single waves). IMA ADPCM, because a few
+  lines of Kotlin unpack it the same on both platforms. Computed sounds were tried for a whole evening and always sounded synthetic; a fire was left out, as its snaps startle.
+  `AmbiencePlayer` plays only while a book or manga is on screen and the app in front, fades, and gets softer under read aloud.
+  A new recording must be CC0 at its source, free of voices and sudden noises, and pass `AmbienceRecordingsTest` (loudness).
 - **What a word's mark says:** its tint fades as reading takes it from new over learning and familiar (`WordProgress.FAMILIAR`) to known,
   so a known page is a clean page. "Met before" in the lookup shows the last *other* sentence of a word (`EarlierMeeting`).
 - **The road ahead** (`BookRoad`) counts only words beyond the most common ones: common words not known yet are everywhere alike and would flatten it.
+- **Chapters in the reader menu** are the book's documents (`BookText.chapters`), as ttu's table of contents often has no usable places; tiny ones
+  (cover, title page) count to the next. **Highlight of the day** (`HighlightOfTheDay`, Progress) needs no stored state: the day picks it.
+- **Lookups per 1,000 characters** (Statistics, all time) come from `lookup_event`, which is never pruned; a week with under 1,000 characters is a gap.
 - **Welcome back** (`WelcomeBack`) shows once, over a book last read 3 or more days ago in which something was looked up that day; Android only
   (the desktop's WebView2 cannot have Compose drawn over it).
 - **Keep playing:** read aloud and the audiobook go on with the screen off or the app in the background
