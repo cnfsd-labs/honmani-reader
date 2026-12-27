@@ -167,6 +167,8 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
   window's X: `taskkill` also hits the launcher's hidden window and hangs it. Keep the shipped app free of test hooks.
 - **Manga:** the library is `manga-library.json`, not Room; recognised text is cached per page outside the backup. Text comes from a `.mokuro`
   file, then the cache, then the models; one page at a time (`MangaPageOcrService`), a new chapter job replaces the running one.
+- **Search in Mihon** (while searching the shelf, only if Mihon is installed): action `eu.kanade.tachiyomi.SEARCH` with the extra `query`, sent to that
+  package only; it opens Mihon's search over all sources (checked with 0.21.3). The app itself knows no sources.
 - **What Mihon read** is only in its backups (`Mihon/autobackup/*.tachibk`), beside `downloads`; Android lets the app look into the picked folder
   only. So the app asks for the folder "Mihon" itself; it replaces watched folders inside it, but only after a complete scan, so progress is kept.
   Mihon's covers are in its private storage, out of reach: `cover.jpg` in the series folder, a picture the reader picks, one found online, or the first page.

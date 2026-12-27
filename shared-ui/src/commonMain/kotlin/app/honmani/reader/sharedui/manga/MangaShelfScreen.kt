@@ -129,10 +129,12 @@ import app.honmani.reader.sharedui.resources.manga_importing
 import app.honmani.reader.sharedui.resources.manga_none_here
 import app.honmani.reader.sharedui.resources.manga_not_on_device
 import app.honmani.reader.sharedui.resources.manga_not_on_device_title
+import app.honmani.reader.sharedui.resources.manga_open_mihon_failed
 import app.honmani.reader.sharedui.resources.manga_read_count
 import app.honmani.reader.sharedui.resources.manga_refresh
 import app.honmani.reader.sharedui.resources.manga_scanning
 import app.honmani.reader.sharedui.resources.manga_search_hint
+import app.honmani.reader.sharedui.resources.manga_search_mihon
 import app.honmani.reader.sharedui.resources.manga_show_all
 import app.honmani.reader.sharedui.resources.manga_sort_recent
 import app.honmani.reader.sharedui.resources.manga_sort_unread
@@ -290,6 +292,23 @@ fun MangaShelfScreen(
         entry?.let { store.nextChapterToContinue(it.series.seriesId)?.let { chapter -> it to chapter } }
     }?.takeIf { (entry, chapter) -> dismissedContinue != "${entry.series.seriesId}/${chapter.canonicalChapterKey}" }
 
+    // What is not on the shelf may be found in Mihon, whose downloads appear here by themselves.
+    val mihon = remember(actions, searching) { searching && actions.isMihonInstalled() }
+    val inMihon: (@Composable () -> Unit)? = if (mihon && query.isNotBlank()) {
+        {
+            TextButton(
+                onClick = {
+                    if (!actions.searchInMihon(query)) libraryScope.launch { messages.showSnackbar(getString(Res.string.manga_open_mihon_failed)) }
+                },
+            ) {
+                Icon(Icons.Filled.Search, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text(stringResource(Res.string.manga_search_mihon, query.trim()), modifier = Modifier.padding(start = 8.dp))
+            }
+        }
+    } else {
+        null
+    }
+
     // The bubble makes room while the reader looks through the shelf.
     val tuck = rememberTuckAway(with(LocalDensity.current) { 24.dp.toPx() })
     LaunchedEffect(onDevice, next?.first?.series?.seriesId) { tuck.show() }
@@ -429,6 +448,7 @@ fun MangaShelfScreen(
                         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = bottomInset),
                     ) {
                         Text(stringResource(Res.string.manga_none_here), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        inMihon?.invoke()
                         if (filter != null || query.isNotEmpty()) {
                             OutlinedButton(
                                 onClick = {
@@ -462,6 +482,9 @@ fun MangaShelfScreen(
                                 onDetails = { detailsFor = entry.series.seriesId },
                                 modifier = if (motion) Modifier.animateItem() else Modifier,
                             )
+                        }
+                        if (inMihon != null) {
+                            item(key = "mihon", span = { GridItemSpan(maxLineSpan) }) { inMihon() }
                         }
                         if (goneCount > 0 && !gone && !searching) {
                             item(key = "gone", span = { GridItemSpan(maxLineSpan) }) { GoneLink(goneCount) { openGone() } }

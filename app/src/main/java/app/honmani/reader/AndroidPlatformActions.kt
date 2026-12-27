@@ -277,6 +277,14 @@ class AndroidPlatformActions(
         }.getOrDefault(false)
     }
 
+    override fun searchInMihon(query: String): Boolean {
+        val pkg = findInstalledMihonPackage() ?: return false
+        return runCatching {
+            appContext.startActivity(mihonSearchIntent(pkg, query))
+            true
+        }.getOrDefault(false) || openMihonApp()
+    }
+
     override fun keepScreenOn(on: Boolean) {
         runOnMain {
             if (on) {
@@ -375,3 +383,9 @@ class AndroidPlatformActions(
         )
     }
 }
+
+/** The search Mihon and the Tachiyomi forks offer other apps. */
+internal fun mihonSearchIntent(packageName: String, query: String): Intent = Intent("eu.kanade.tachiyomi.SEARCH")
+    .setPackage(packageName)
+    .putExtra("query", query.trim())
+    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

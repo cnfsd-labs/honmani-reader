@@ -72,6 +72,9 @@ interface PlatformActions {
 
     fun openMihonApp(): Boolean
 
+    /** Mihon with its search over all sources filled in with [query]; just opened if this version has no such search. */
+    fun searchInMihon(query: String): Boolean = openMihonApp()
+
     fun keepScreenOn(on: Boolean)
 
     /** The clock and the navigation bar around the app; while hidden, a swipe from the edge shows them for a moment. */
