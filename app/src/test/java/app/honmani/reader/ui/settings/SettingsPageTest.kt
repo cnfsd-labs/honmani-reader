@@ -1,5 +1,6 @@
 package app.honmani.reader.ui.settings
 
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -40,5 +41,13 @@ class SettingsPageTest {
         assertEquals(listOf(SettingsPage.READING), SettingsPage.READING.trail())
         assertEquals(listOf(SettingsPage.FLASHCARDS, SettingsPage.ANKI), SettingsPage.ANKI.trail())
         assertEquals(listOf(SettingsPage.READING, SettingsPage.READER_SETTINGS), SettingsPage.READER_SETTINGS.trail())
+    }
+
+    @Test
+    fun theMainListFitsThePhoneUnlessItsRowsWouldGetTooTight() {
+        assertEquals(72.dp, groupRowHeight(900.dp))
+        // A phone 780 dp tall leaves 638 dp between the bars.
+        assertTrue(76.dp + groupRowHeight(638.dp) * 8 <= 638.dp)
+        assertEquals(56.dp, groupRowHeight(300.dp))
     }
 }
