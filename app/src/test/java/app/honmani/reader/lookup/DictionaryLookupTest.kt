@@ -230,6 +230,93 @@ class DictionaryLookupTest {
         DictionaryImporter(database).import(writeZip(temp.root, files, "jiten.zip"))
     }
 
+    /** A lookup that knows the words of a text: [split] is the text with | between them. */
+    private suspend fun splitLookup(split: String): List<Pair<String, String>> {
+        val ends = split.split('|').runningFold(0) { at, word -> at + word.length }.drop(1)
+        val lookup = DictionaryLookup(
+            database.dictionaryDao(), database.termDao(), database.termMetaDao(), database.kanjiDao(), wordEnds = { ends },
+        )
+        return lookup.lookup(split.replace("|", "")).entries.map { it.term.expression to it.source }
+    }
+
+    @Test
+    fun aMatchByReadingDoesNotRunOverTheFirstWord() = runTest {
+        install(
+            "JMdict",
+            listOf("は", "は", "", 10, "topic"),
+            listOf("波動", "はどう", "n", 10, "wave"),
+            listOf("俺", "おれ", "", 10, "I"),
+            listOf("俺ら", "おれら", "", 5, "we"),
+            listOf("それ", "それ", "", 10, "that"),
+            listOf("それに", "それに", "", 10, "besides"),
+            listOf("その", "その", "", 10, "that"),
+            listOf("その事", "そのこと", "", 10, "that matter"),
+        )
+        assertEquals("は" to "は", splitLookup("は|どう").first())
+        assertEquals("俺" to "俺", splitLookup("俺|から").first())
+        // Written like that in the dictionary: a phrase.
+        assertEquals("それに" to "それに", splitLookup("それ|に").first())
+        assertEquals("その" to "その", splitLookup("その|事実").first())
+        // Nothing known about the words: the longest match, as before.
+        assertEquals("波動" to "はどう", first("はどう"))
+    }
+
+    @Test
+    fun anEndingStopsBeforeTheNextWord() = runTest {
+        install(
+            "JMdict",
+            listOf("なくす", "なくす", "v5", 10, "to lose"),
+            listOf("連れる", "つれる", "v1", 10, "to take along"),
+            listOf("役立つ", "やくだつ", "v5", 10, "to be useful"),
+            listOf("知らない", "しらない", "adj-i", 10, "unknown"),
+            listOf("知る", "しる", "v5", 10, "to know"),
+        )
+        assertEquals("なくす" to "なくした", first("なくしたらしい"))
+        assertEquals("なくす" to "なくしたら", first("なくしたら困る"))
+        assertEquals("連れる" to "連れて", first("連れていらっしゃい"))
+        assertEquals("連れる" to "連れてい", first("連れています").let { it.first to it.second.take(4) })
+        assertEquals("役立つ" to "役立つ", first("役立つために"))
+        assertEquals("知る" to "知らなかった", first("知らなかった"))
+    }
+
+    @Test
+    fun aReadingDoesNotJoinAParticleAndAKatakanaWord() = runTest {
+        install(
+            "JMdict",
+            listOf("伸ばす", "のばす", "v5", 10, "to lengthen"),
+            listOf("の", "の", "", 10, "of"),
+            listOf("ペン", "ペン", "", 10, "pen"),
+            listOf("ペン画", "ペンが", "", 10, "pen drawing"),
+            listOf("格好いい", "かっこいい", "adj-i", 10, "cool"),
+        )
+        assertEquals("の" to "の", first("のバスは"))
+        assertEquals("ペン" to "ペン", first("ペンがある"))
+        assertEquals("格好いい" to "カッコいい", first("カッコいい"))
+    }
+
+    @Test
+    fun aNamesakeInKanaStandsBehindTheEverydayWord() = runTest {
+        install("JMdict", listOf("こと", "こと", "", -100, "particle of a command"), listOf("事", "こと", "n", 100, "thing"))
+        jiten(Triple("こと", "こと", "12㋕"), Triple("事", "こと", "12㋕"))
+        assertEquals("事" to "こと", first("こと"))
+    }
+
+    @Test
+    fun aKatakanaNameIsNoVerbThatSoundsLikeIt() = runTest {
+        install(
+            "JMdict",
+            listOf("富む", "とむ", "v5", 10, "to be rich"),
+            listOf("とむ", "とむ", "v5", 10, "to be rich, listed in kana"),
+            listOf("駄目", "だめ", "adj-na", 10, "no good"),
+            listOf("バカ", "ばか", "n", 10, "fool"),
+        )
+        jiten(Triple("富む", "とむ", "53430㋕"), Triple("とむ", "とむ", "53430㋕"), Triple("駄目", "だめ", "300㋕"))
+        assertEquals(emptyList<Any>(), lookup.lookup("トムは").entries)
+        assertEquals("とむ" to "とむ", first("とむ"))
+        assertEquals("駄目" to "ダメ", first("ダメだ"))
+        assertEquals("バカ" to "バカ", first("バカ"))
+    }
+
     private suspend fun first(text: String) = lookup.lookup(text).entries.first().let { it.term.expression to it.source }
 
     @Test

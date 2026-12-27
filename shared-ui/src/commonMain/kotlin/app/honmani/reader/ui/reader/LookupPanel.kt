@@ -86,6 +86,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.honmani.reader.data.difficulty.Segmenter
 import app.honmani.reader.data.settings.AppearanceSettings
 import app.honmani.reader.data.words.WordRepository
 import app.honmani.reader.lookup.FuriganaOverride
@@ -99,6 +100,7 @@ import app.honmani.reader.sharedui.resources.lookup_nothing_found
 import app.honmani.reader.sharedui.resources.lookup_open_dictionaries
 import app.honmani.reader.sharedui.resources.lookup_panel_collapse
 import app.honmani.reader.sharedui.resources.lookup_panel_expand
+import app.honmani.reader.sharedui.resources.lookup_probably_name
 import app.honmani.reader.ui.onboarding.noDictionariesText
 import app.honmani.reader.ui.progress.OwnKanjiWords
 import app.honmani.reader.ui.theme.HapticThreshold
@@ -655,7 +657,7 @@ fun LookupPanel(
                         is LookupPanelState.NothingFound -> Column(modifier = Modifier.fillMaxSize()) {
                             if (showsNothingFound(state.tap, highlightBar = highlight != null)) {
                                 Message(
-                                    stringResource(Res.string.lookup_nothing_found, nothingFoundText(state.tap.text)),
+                                    nothingFoundMessage(state.tap.text, nothingFoundText(state.tap.text)),
                                     bottomPadding = 0.dp,
                                 )
                             }
@@ -737,6 +739,15 @@ private const val MAX_SHOWN_TEXT = 8
  * the highlight actions are what the panel is for then.
  */
 fun showsNothingFound(tap: TapLookup, highlightBar: Boolean): Boolean = !(tap.bySelection && highlightBar)
+
+/** What the panel says when nothing was found for [text]; [shown]: the part of it to name. A run of katakana is probably a name. */
+@Composable
+fun nothingFoundMessage(text: String, shown: String): String =
+    katakanaName(text)?.let { stringResource(Res.string.lookup_probably_name, it) } ?: stringResource(Res.string.lookup_nothing_found, shown)
+
+/** The run of at least two katakana that [text] starts with (トム in トムは), also across a ・ (ジョン・スミス); null: none. */
+fun katakanaName(text: String): String? =
+    text.takeWhile { Segmenter.isKatakana(it) || it == '・' }.trimEnd('・').takeIf { it.length >= 2 && it.first() != 'ー' }
 
 /** The start of the tapped text for "No entry for": up to [MAX_SHOWN_TEXT] characters, cut before the first punctuation mark or space. */
 fun nothingFoundText(text: String): String {

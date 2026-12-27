@@ -60,6 +60,8 @@ data class LookupGroup(
     val usuallyKana: Boolean = false,
     /** Its word classes from all dictionaries ([WordClass] flags; 0 if none given). */
     val wordClasses: Int = 0,
+    /** What the word does in the sentence it was tapped in; only of the best word. */
+    val note: SentenceNote? = null,
 )
 
 object LookupGroups {
@@ -118,7 +120,7 @@ object LookupGroups {
                     wordClasses = entries.fold(0) { classes, entry -> classes or WordClass.fromRules(entry.term.rules) },
                 )
             }
-        val merged = mergeReadings(groups)
+        val merged = mergeReadings(groups).mapIndexed { index, group -> if (index == 0) group.copy(note = result.note) else group }
         // Materialize what the panel draws on its first frame off the main thread: the top entry's
         // first dictionary (lines + senses) and the one-line folded meanings of the next few entries.
         merged.firstOrNull()?.sections?.firstOrNull()?.let {

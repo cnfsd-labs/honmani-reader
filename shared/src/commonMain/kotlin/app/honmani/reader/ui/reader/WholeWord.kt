@@ -3,6 +3,7 @@ package app.honmani.reader.ui.reader
 import app.honmani.reader.lookup.JapaneseText
 import app.honmani.reader.lookup.LookupResult
 import app.honmani.reader.lookup.RubySpan
+import app.honmani.reader.lookup.SentenceContext
 
 /**
  * A tap in the middle of a word means the word: 手袋 for a tap on 袋, はいりこんで for one on its り (not 離婚, りこん).
@@ -18,7 +19,7 @@ class WholeWord(
     suspend fun of(tap: TapLookup): Pair<TapLookup, LookupResult>? {
         if (tap.bySelection) return null
         val word = wordStart(tap.sentence, tap.sentenceOffset)?.let(tap::fromWordStart) ?: return null
-        val found = lookup(word.text, word.ruby)
+        val found = SentenceContext.apply(lookup(word.text, word.ruby), word.sentence, word.sentenceOffset)
         // The dictionary's word has to reach the tapped character.
         if (found.entries.isEmpty() || found.matchedLength <= word.back) return null
         return if (endsAPhrase(tap, word.back, found.matchedLength)) null else word to found

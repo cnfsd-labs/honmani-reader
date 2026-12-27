@@ -1,6 +1,7 @@
 package app.honmani.reader.ui.reader
 
 import app.honmani.reader.lookup.Inflection
+import app.honmani.reader.lookup.SentenceNote
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.inflection_adverb
 import app.honmani.reader.sharedui.resources.inflection_attempt
@@ -43,6 +44,23 @@ import app.honmani.reader.sharedui.resources.inflection_volitional
 import app.honmani.reader.sharedui.resources.inflection_want
 import app.honmani.reader.sharedui.resources.inflection_while
 import app.honmani.reader.sharedui.resources.inflection_without
+import app.honmani.reader.sharedui.resources.sentence_note_counter
+import app.honmani.reader.sharedui.resources.sentence_note_may
+import app.honmani.reader.sharedui.resources.sentence_note_mono_da
+import app.honmani.reader.sharedui.resources.sentence_note_must
+import app.honmani.reader.sharedui.resources.sentence_note_must_not
+import app.honmani.reader.sharedui.resources.sentence_note_must_short
+import app.honmani.reader.sharedui.resources.sentence_note_n_explains
+import app.honmani.reader.sharedui.resources.sentence_note_na_end
+import app.honmani.reader.sharedui.resources.sentence_note_na_link
+import app.honmani.reader.sharedui.resources.sentence_note_name
+import app.honmani.reader.sharedui.resources.sentence_note_no_end
+import app.honmani.reader.sharedui.resources.sentence_note_noni_for
+import app.honmani.reader.sharedui.resources.sentence_note_sou_hearsay
+import app.honmani.reader.sharedui.resources.sentence_note_te_yaru
+import app.honmani.reader.sharedui.resources.sentence_note_to_quote
+import app.honmani.reader.sharedui.resources.sentence_note_tte
+import app.honmani.reader.sharedui.resources.sentence_note_ttsu
 import org.jetbrains.compose.resources.StringResource
 
 /** Label for an [Inflection], with a short note on what it means. */
@@ -88,4 +106,25 @@ fun Inflection.labelRes(): StringResource = when (this) {
     Inflection.CLASSICAL -> Res.string.inflection_classical
     Inflection.ROUGH -> Res.string.inflection_rough
     Inflection.CONTEMPT -> Res.string.inflection_contempt
+}
+
+/** What a grammar word does in the tapped sentence. */
+fun SentenceNote.labelRes(): StringResource = when (this) {
+    SentenceNote.NA_LINK -> Res.string.sentence_note_na_link
+    SentenceNote.NA_END -> Res.string.sentence_note_na_end
+    SentenceNote.N_EXPLAINS -> Res.string.sentence_note_n_explains
+    SentenceNote.NO_END -> Res.string.sentence_note_no_end
+    SentenceNote.TTE -> Res.string.sentence_note_tte
+    SentenceNote.TTSU -> Res.string.sentence_note_ttsu
+    SentenceNote.TO_QUOTE -> Res.string.sentence_note_to_quote
+    SentenceNote.SOU_HEARSAY -> Res.string.sentence_note_sou_hearsay
+    SentenceNote.TE_YARU -> Res.string.sentence_note_te_yaru
+    SentenceNote.MUST -> Res.string.sentence_note_must
+    SentenceNote.MUST_NOT -> Res.string.sentence_note_must_not
+    SentenceNote.MONO_DA -> Res.string.sentence_note_mono_da
+    SentenceNote.MUST_SHORT -> Res.string.sentence_note_must_short
+    SentenceNote.MAY -> Res.string.sentence_note_may
+    SentenceNote.NONI_FOR -> Res.string.sentence_note_noni_for
+    SentenceNote.COUNTER -> Res.string.sentence_note_counter
+    SentenceNote.NAME -> Res.string.sentence_note_name
 }

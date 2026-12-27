@@ -123,7 +123,9 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
   them; the dictionary's word must reach the tap, else the tapped character counts. Measured on 118,000 characters of real books: half stand inside a word, and what they gave by themselves was mostly
   nonsense (りこん in はいりこんで); about 1% now give a longer phrase than meant. Holding and dragging takes exactly what it marks); own deinflection (`lookup/Deinflector`; an entry without word classes borrows those of the same
   expression+reading in another dictionary (not a kana entry of a dictionary that has word classes), else matches uninflected text only; ます and です inflect; a lemma a dictionary's form-of entry names without it conjugating to that form ranks below shorter matches; a kana rank counts only for the verb class the first dictionary gives that kana word); glossaries
-  stored deflated (`GlossaryPacker`).
+  stored deflated (`GlossaryPacker`). The word marks' splitter (`WordMarker.wordEnds`, waited for at most 80 ms; without it the longest match wins as before) keeps a match found only by its reading from running over the first word
+  (はどう is は + どう, not 波動; `isGlued`); a kana entry that only shares its spelling with an everyday word stands behind it (こと: 事, not the particle; `namesakes`); a katakana run that merely sounds like a rare verb is a name
+  (トム, not 富む) and gets the message "probably a name"; the text *before* the tap decides in `SentenceContext` (人 after a number: にん; 降ります after 雨: ふる) and gives a grammar word one line on what it does there (`SentenceNote`: な, ん, って …), since the dictionary leads with "don't" or "yes; yeah". Judged on 4,800 taps in spoken sentences and manga: tune against whole sentences, since a rule for one word nearly always broke another.
 - **Saved words:** recorded on every tap lookup except of a grammar word (の, です: `LookupGroups.isGrammarWord`,
   as Anki "Add all" uses; the panel still shows it) (a long press records nothing until a panel action saves
   the word), ranked by a decayed score (half-life 14 days), never

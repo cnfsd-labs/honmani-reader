@@ -82,6 +82,7 @@ import app.honmani.reader.lookup.LookupGroup
 import app.honmani.reader.lookup.LookupGroups
 import app.honmani.reader.lookup.LookupResult
 import app.honmani.reader.lookup.RubySpan
+import app.honmani.reader.lookup.SentenceContext
 import app.honmani.reader.platform.HonmaniLog
 import app.honmani.reader.platform.KeyValueStore
 import app.honmani.reader.sharedui.ai.AiExplainSection
@@ -110,7 +111,6 @@ import app.honmani.reader.sharedui.resources.lookup_failed
 import app.honmani.reader.sharedui.resources.lookup_known
 import app.honmani.reader.sharedui.resources.lookup_mark_known
 import app.honmani.reader.sharedui.resources.lookup_no_dictionaries
-import app.honmani.reader.sharedui.resources.lookup_nothing_found
 import app.honmani.reader.sharedui.resources.manga_reread
 import app.honmani.reader.sharedui.resources.manga_reread_failed
 import app.honmani.reader.sharedui.resources.manga_reread_running
@@ -121,6 +121,7 @@ import app.honmani.reader.ui.reader.Detail
 import app.honmani.reader.ui.reader.HighlightBar
 import app.honmani.reader.ui.reader.LookupGroupItem
 import app.honmani.reader.ui.reader.TapLookup
+import app.honmani.reader.ui.reader.nothingFoundMessage
 import app.honmani.reader.ui.reader.underWord
 import app.honmani.reader.ui.theme.LocalEInk
 import app.honmani.reader.ui.theme.MotionSpinner
@@ -293,7 +294,10 @@ fun SharedLookupPanel(
         loading = true
         statusMessage = null
         val lookupResult = try {
-            withContext(Dispatchers.IO) { container.dictionaryLookup.lookup(currentQuery.text, currentQuery.ruby) }
+            withContext(Dispatchers.IO) {
+                val found = container.dictionaryLookup.lookup(currentQuery.text, currentQuery.ruby)
+                if (stack.size == 1) SentenceContext.apply(found, request.sentence, sentenceOffset) else found
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -522,7 +526,7 @@ fun SharedLookupPanel(
                     item(key = "no_results") {
                         Column {
                             Text(
-                                text = stringResource(Res.string.lookup_nothing_found, currentQuery.text),
+                                text = nothingFoundMessage(currentQuery.text, currentQuery.text),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

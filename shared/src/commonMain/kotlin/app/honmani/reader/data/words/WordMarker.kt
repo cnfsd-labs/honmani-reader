@@ -66,6 +66,20 @@ class WordMarker(
         }
     }
 
+    /** Where the words at the start of [text] end; empty if the splitter isn't ready at once ([wordStart]). */
+    suspend fun wordEnds(text: String): List<Int> = withContext(Dispatchers.Default) {
+        withTimeoutOrNull(PATIENCE_MS) {
+            lock.withLock {
+                buildList { segmenter?.second?.segment(text) { add(it.start + it.length) } }
+            }
+        }
+    }.orEmpty()
+
+    /** Loads the splitter, for a place that marks no words itself (a manga). */
+    suspend fun prepare() {
+        mark(emptyList(), WordMarksMode.LEARNING)
+    }
+
     private companion object {
         const val PATIENCE_MS = 80L
     }

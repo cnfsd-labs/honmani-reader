@@ -78,12 +78,17 @@ data class LookupResult(
     val meta: Map<String, WordMeta> = emptyMap(),
     /** True if a search in English could find more once the gloss index is built ([GlossIndex]). */
     val englishPending: Boolean = false,
+    /** What the best entry does in the sentence it was tapped in ([SentenceContext]). */
+    val note: SentenceNote? = null,
 ) {
     fun metaOf(expression: String, reading: String): WordMeta = meta[metaKey(expression, reading)] ?: WordMeta.NONE
 
     /** Length of the longest match, for highlighting it in the book; 0 if nothing matched. */
     val matchedLength: Int get() = entries.firstOrNull()?.source?.length ?: 0
 }
+
+/** Written form, reading and dictionary title. */
+private typealias Word = Triple<String, String, String>
 
 /** Key of a word's frequency and pitch in [LookupResult.meta]. */
 fun metaKey(expression: String, reading: String): String = "$expression\u0000$reading"
@@ -101,8 +106,15 @@ class DictionaryLookup(
     private val termMetaDao: TermMetaDao? = null,
     private val kanjiDao: KanjiDao? = null,
     private val glossIndex: GlossIndex? = null,
+    /** Where the words of a text end ([app.honmani.reader.data.words.WordMarker.wordEnds]); empty: not known now. */
+    private val wordEnds: suspend (String) -> List<Int> = { emptyList() },
 ) {
-    private data class Candidate(val source: String, val deinflection: Deinflection)
+    private data class Candidate(
+        val source: String,
+        val deinflection: Deinflection,
+        /** Found only by leaving out a kana that is written ([candidates], 困まる as 困る). */
+        val altered: Boolean = false,
+    )
 
     private data class MatchedKey(
         val term: TermRuleKey,
@@ -111,10 +123,11 @@ class DictionaryLookup(
         val inflections: List<Inflection>,
         val matchedExpression: Boolean,
         val matchesFurigana: Boolean,
+        val altered: Boolean,
     )
 
     private data class DictStamp(val id: Long, val priority: Int, val importedAt: Long, val termCount: Int, val metaCount: Int)
-    private data class CacheKey(val text: String, val ruby: List<RubySpan>, val maxLength: Int, val dicts: List<DictStamp>)
+    private data class CacheKey(val text: String, val ruby: List<RubySpan>, val maxLength: Int, val dicts: List<DictStamp>, val split: List<Int>)
 
     private val lookupCache = object : LinkedHashMap<CacheKey, LookupResult>(LOOKUP_CACHE_SIZE, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<CacheKey, LookupResult>): Boolean = size > LOOKUP_CACHE_SIZE
@@ -195,8 +208,11 @@ class DictionaryLookup(
         if (dictionaries.values.none { it.termCount > 0 }) {
             return LookupResult(emptyList(), dictionariesAvailable = false)
         }
+        // Where the words of the text end, as the splitter of the word marks sees it; empty while it isn't loaded.
+        val split = wordEnds(text)
         val cacheKey = CacheKey(
             text = text,
+            split = split,
             ruby = ruby,
             maxLength = maxLength,
             dicts = enabledList.map { DictStamp(it.id, it.priority, it.importedAt, it.termCount, it.metaCount) },
@@ -239,7 +255,11 @@ class DictionaryLookup(
                         term.expression.all(JapaneseText::isKana) && namesWordClasses(dictionary)
                     }
                     // ました and でした when tapped themselves, not 増した or 弟子.
-                    ?: if (term.expression in POLITE_AUXILIARIES) WordClass.V5 else 0
+                    ?: when (term.expression) {
+                        in POLITE_AUXILIARIES -> WordClass.V5
+                        in ADJECTIVAL -> WordClass.ADJ_I
+                        else -> 0
+                    }
                 val matches = (candidatesByText[term.expression].orEmpty().map { it to true }) +
                     (candidatesByText[term.reading].orEmpty().map { it to false })
                 matches
@@ -257,6 +277,7 @@ class DictionaryLookup(
                             matchesFurigana = readingPrefix(candidate.source)?.let { prefix ->
                                 Furigana.agrees(prefix, term.reading.ifEmpty { term.expression })
                             } ?: false,
+                            altered = candidate.altered,
                         )
                     }
             }
@@ -289,6 +310,7 @@ class DictionaryLookup(
 
         // Primary lookup loads full TermEntity rows in a single SQLite round trip (skipping the
         // reading index for kanji candidates), avoiding a second findByIds table lookup.
+        val altered = HashSet<Long>()
         suspend fun match(candidates: List<Candidate>, base: String = text): List<LookupEntry> {
             val candidatesByText = candidates.groupBy { it.deinflection.text }
             val texts = candidatesByText.keys
@@ -303,6 +325,7 @@ class DictionaryLookup(
             }.filter { it.dictionaryId in dictionaries }.distinctBy { it.id }
             val byId = terms.associateBy { it.id }
             return matchRuleKeyTerms(terms.map(::ruleKey), candidatesByText, base).map { key ->
+                if (key.altered) altered += key.term.id
                 LookupEntry(
                     term = byId.getValue(key.term.id),
                     dictionary = key.dictionary,
@@ -390,6 +413,7 @@ class DictionaryLookup(
             val first = firstClasses[expression to reading]?.second ?: return true
             return classes == 0 || classes and first != 0
         }
+        val namesakes = namesakes(entries) { metaOfWord(it.term.expression, it.term.reading)?.kanaRank }
         fun kanaCostOf(
             expression: String,
             reading: String,
@@ -402,8 +426,15 @@ class DictionaryLookup(
             !kanaRanks || !source.all(JapaneseText::isKana) -> 0.0
             DictionaryCatalog.isNames(dictionaryTitle) -> Double.MAX_VALUE
             else -> ln(metaOfWord(expression, reading)?.kanaRank?.takeIf { ranksThisWord(expression, reading, rules) } ?: Segmenter.RARE_RANK.toDouble()) +
-                (if (matchedExpression && inflections.isEmpty()) -KANA_ENTRY_BONUS else 0.0) +
-                Segmenter.inflectionCost(inflections, source.all(Segmenter::isKatakana))
+                when (Triple(expression, reading, dictionaryTitle)) {
+                    in namesakes.first -> -KANA_ENTRY_BONUS + NAMESAKE_COST
+                    in namesakes.second -> if (inflections.isEmpty()) -KANA_ENTRY_BONUS else 0.0
+                    else -> if (matchedExpression && inflections.isEmpty()) -KANA_ENTRY_BONUS else 0.0
+                } +
+                Segmenter.inflectionCost(inflections, source.all(Segmenter::isKatakana)) -
+                (if (MEANT_IN_KANA[reading] == expression) NAMESAKE_COST else 0.0) -
+                // キレる is a word of its own beside 切れる.
+                (if (Segmenter.isKatakana(source.first()) && !source.all(Segmenter::isKatakana) && expression.startsWith(source.take(2))) KATAKANA_VERB_BONUS else 0.0)
         }
         fun kanaCost(entry: LookupEntry): Double = kanaCostOf(
             entry.term.expression,
@@ -437,11 +468,21 @@ class DictionaryLookup(
             }
         }
         // What [rankedOrder] sorts by, worked out once per entry rather than in every comparison.
-        val ranked = entries.map { entry ->
+        val names = entries.filter { isKatakanaName(it, text, if (kanaRanks) metaOfWord(it.term.expression, it.term.reading)?.kanaRank ?: Double.MAX_VALUE else 0.0) }.mapTo(HashSet()) { it.term.id }
+        fun commonInKana(entry: LookupEntry) = (metaOfWord(entry.term.expression, entry.term.reading)?.kanaRank ?: Double.MAX_VALUE) <= COMMON_IN_KANA
+        // The splitter takes it for one word as it stands: なに, なんか.
+        fun isWholeWord(entry: LookupEntry) =
+            entry.source.length == split.firstOrNull() && entry.inflections.isEmpty() && (entry.matchedExpression || commonInKana(entry))
+        // いてー is 痛い before いて with a drawn out end.
+        val asWritten = entries.filter { it.term.id !in altered }.mapTo(HashSet()) { it.source.length }
+        val verbForms = entries.filter { Inflection.NEGATIVE in it.inflections || Inflection.POTENTIAL in it.inflections }.mapTo(HashSet()) { it.source.length }
+        val ranked = entries.filter { it.term.id !in names }.map { entry ->
             Ranked(
                 entry = entry,
                 contradicted = contradicted(entry),
-                demoted = cutsNextWord(entry.source, text) || entry.term.id in notDerived || entry.source.length in splitInside,
+                demoted = cutsNextWord(entry.source, text) || entry.term.id in altered && entry.source.length in asWritten ||
+                    entry.term.expression in OWN_VERB_FIRST && entry.source.length in verbForms || entry.term.id in notDerived || entry.source.length in splitInside && !isWholeWord(entry) ||
+                    entry.term.id !in notDerived && !entry.matchesFurigana && isGlued(entry, text, split, entry.term.id in altered, commonInKana(entry)),
                 pointer = entry.term.id in pointers,
                 kanaOnlyNamed = entry.term.id in kanaOnlyNamed,
                 causativeShort = Inflection.CAUSATIVE_SHORT in entry.inflections,
@@ -878,7 +919,7 @@ class DictionaryLookup(
                 }
             }
             variants.filter { it.isNotBlank() }
-                .flatMap { variant -> Deinflector.deinflect(variant).map { Candidate(written, it) } }
+                .flatMap { variant -> Deinflector.deinflect(variant).map { Candidate(written, it, altered = drop != null) } }
         }
     }
 
@@ -896,9 +937,80 @@ class DictionaryLookup(
             'で' -> DESU.matchesAt(text, at)
             'か' -> source.length > 1 && next == 'ら' && !text.startsWith("らし", at)
             'こ' -> source.length >= 2 && next == 'と' && source[source.length - 2] in "たる"
+            // わけないじゃん: じゃん, not では.
+            'ゃ' -> next == 'ん' && source.length > 2 && source.endsWith("じゃ")
+            // なくした + らしい, 連れて + いらっしゃい, して + いい.
+            'ら' -> source.length > 2 && source[source.length - 2] in "ただ" && RASHII.any { text.startsWith(it, at) }
+            'い' -> source.length > 2 && source[source.length - 2] in "てで" && (next == 'い' || text.startsWith("らっしゃ", at) || text.startsWith("ただ", at))
+            // 役立つ + ため; an old った else (言つた).
+            // 寂しくて + たまらない, 送って + いただく.
+            'た' -> source.length > 2 && (source[source.length - 2] == 'つ' && next == 'め' || source.endsWith("てた") && text.startsWith("まら", at) || (source.endsWith("ていた") || source.endsWith("でいた")) && next == 'だ')
+            'り' -> source.length > 2 && source[source.length - 2] == 'あ' && text.startsWith("がと", at)
             else -> false
         }
     }
+
+    /**
+     * Whether [entry] runs over the end of the first word of [text] ([split]) though it isn't written like that: a word
+     * found by its reading (になって read as 担って, はどう as 波動) or by leaving out a kana (俺から as 俺ら). Phrases the
+     * dictionary writes as the text does (それに, 気がする) or that are common in kana (のように) stay. Nor may a match end between two kanji of a word (その事 in その事実).
+     */
+    private fun isGlued(entry: LookupEntry, text: String, split: List<Int>, altered: Boolean, commonInKana: Boolean): Boolean {
+        if (entry.source in WITH_PARTICLE) return true
+        val end = entry.source.length
+        // の + バス, no 伸ばす; ペン + が, no ペン画.
+        if (crossesScript(entry.source) && !JapaneseText.containsKatakana(entry.term.expression)) return true
+        if (!entry.matchedExpression && entry.source.last() in PARTICLES && crossesScript(entry.source)) return true
+        if (split.isEmpty() || end <= split.first()) return false
+        if (altered || !entry.matchedExpression && !commonInKana && entry.source.all(JapaneseText::isKana)) return true
+        return end < text.length && end !in split && isKanjiAt(text, end - 1) && isKanjiAt(text, end) && entry.source.none { it in NUMBERS }
+    }
+
+    /**
+     * Whether [text] starts with a name or foreign word in katakana that [entry] only sounds like: トム is no 富む, ロドリゴ no
+     * 六, メアリー no "merely" (listed as an odd spelling). [kanaRank]: how common the entry's word is in kana.
+     */
+    private fun isKatakanaName(entry: LookupEntry, text: String, kanaRank: Double): Boolean {
+        val run = text.indexOfFirst { !Segmenter.isKatakana(it) }.let { if (it < 0) text.length else it }
+        val length = entry.source.length
+        if (run < 2 || entry.matchesFurigana) return false
+        if (length < run) return length == 1 || !entry.matchedExpression || text[length] == 'ー' || run - length == 1
+        if (entry.term.score < 0 && entry.matchedExpression && kanaRank > RARE_IN_KANA) return true
+        // カッコいい is no name: it goes on in hiragana.
+        return length == run && !JapaneseText.containsKatakana(entry.term.expression) && entry.term.rules.isNotEmpty() && !JapaneseText.containsKatakana(entry.term.reading) &&
+            kanaRank > RARE_IN_KANA
+    }
+
+    private fun crossesScript(source: String): Boolean =
+        source.length > 1 && (source.first() in PARTICLES && Segmenter.isKatakana(source[1]) || source.last() in PARTICLES && Segmenter.isKatakana(source[source.length - 2]) && source[source.length - 2] != 'ー')
+
+    private fun isKanjiAt(text: String, index: Int): Boolean = JapaneseText.isKanji(text[index].code)
+
+    /**
+     * Entries written in kana that only share their spelling with an everyday word usually written so too: こと, "a particle
+     * indicating a command", beside 事, なる beside 成る. A frequency list counts them as one; the dictionary's own score
+     * tells which one it rates common. The namesakes and the everyday words, by written form, reading and dictionary title.
+     */
+    private fun namesakes(entries: List<LookupEntry>, kanaRank: (LookupEntry) -> Double?): Pair<Set<Word>, Set<Word>> {
+        val plain = entries.filter { it.source.all(JapaneseText::isKana) && it.inflections.isEmpty() }
+        val namesakes = HashSet<Word>()
+        val everyday = HashSet<Word>()
+        for ((word, same) in plain.filter { it.matchedExpression }.groupBy(::wordOf)) {
+            // The past た is no 田.
+            val rank = kanaRank(same.first())?.takeIf { word.first != "た" } ?: continue
+            val score = same.maxOf { it.term.score }
+            val meant = plain.filter {
+                !it.matchedExpression && it.dictionary.id == same.first().dictionary.id && it.source == same.first().source && kanaRank(it) == rank &&
+                    (it.term.score > score || MEANT_IN_KANA[word.first] == it.term.expression)
+            }
+            if (meant.isEmpty()) continue
+            namesakes += word
+            meant.mapTo(everyday, ::wordOf)
+        }
+        return namesakes to everyday
+    }
+
+    private fun wordOf(entry: LookupEntry): Word = Triple(entry.term.expression, entry.term.reading, entry.dictionary.title)
 
     private fun isWordCharacter(codePoint: Int): Boolean =
         JapaneseText.isKanji(codePoint) || codePoint == '々'.code ||
@@ -910,6 +1022,9 @@ class DictionaryLookup(
     private companion object {
         /** Inflect as verbs in -す; dictionaries give them no verb class. */
         val POLITE_AUXILIARIES = setOf("ます", "です")
+
+        /** Take rough endings (素人みてえ, かもしんねえ); dictionaries give them no adjective class. */
+        val ADJECTIVAL = setOf("みたい", "かもしんない", "かも知んない", "かもしれない", "かも知れない")
 
         /**
          * Search tiers: the query as typed, its other forms, with unwritten long vowels; words
@@ -940,6 +1055,30 @@ class DictionaryLookup(
          * count such words (なんか, いと) too rarely. Tuned on 12 Aozora Bunko works.
          */
         const val KANA_ENTRY_BONUS = 2.0
+
+        const val KATAKANA_VERB_BONUS = 8.0
+
+        /** For a kana entry that is only a namesake ([namesakes]): behind the everyday word, before rarer ones. */
+        const val NAMESAKE_COST = 0.5
+
+        /** Everyday words written in kana that the dictionary rates no higher than another of the same sound, by reading. */
+        val MEANT_IN_KANA = mapOf("もの" to "物", "ない" to "無い", "やめる" to "止める", "でる" to "出る", "かむ" to "噛む", "さらす" to "晒す")
+
+        /** Up to this rank a word is commonly written in kana (担う is at 63,097). */
+        const val COMMON_IN_KANA = 2_000.0
+
+        /** From this rank on a word is hardly ever written in kana (富む is at 53,430). */
+        const val RARE_IN_KANA = 20_000.0
+
+        /** Set phrases that are nearly always just the verb: 知らなかった is 知る, "unknown" comes second. */
+        val OWN_VERB_FIRST = setOf("知らない", "切れない", "得ない", "食える", "行ける", "いける")
+
+        val RASHII = listOf("しい", "しく", "しか", "しき", "しさ")
+
+        /** Listed as words of their own (こんにちは, かの) but in a text nearly always a word and its particle. */
+        val WITH_PARTICLE = setOf("今日は", "彼の", "それを", "ところを", "は行")
+
+        const val NUMBERS = "0123456789０１２３４５６７８９〇一二三四五六七八九十百千万何数"
 
         /** Matches the tap bridge's scan length. */
         const val MAX_SOURCE_LENGTH = 20

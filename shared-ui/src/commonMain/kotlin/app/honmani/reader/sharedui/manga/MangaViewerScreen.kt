@@ -327,6 +327,11 @@ fun MangaViewerScreen(
         loadingChapter = false
     }
 
+    // After the pages: a tap on a bubble uses the splitter once it is there.
+    LaunchedEffect(openedChapter != null) {
+        if (openedChapter != null) container.wordMarker.prepare()
+    }
+
     DisposableEffect(openedChapter) {
         val toClose = openedChapter
         onDispose {

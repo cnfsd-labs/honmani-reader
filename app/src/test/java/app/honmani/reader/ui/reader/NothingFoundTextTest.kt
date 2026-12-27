@@ -2,6 +2,7 @@ package app.honmani.reader.ui.reader
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -16,6 +17,16 @@ class NothingFoundTextTest {
     @Test
     fun keepsAtMostEightCharacters() {
         assertEquals("し長く書いてあり", nothingFoundText("し長く書いてありました"))
+    }
+
+    @Test
+    fun aRunOfKatakanaIsProbablyAName() {
+        assertEquals("トム", katakanaName("トムは"))
+        assertEquals("ジョン・スミス", katakanaName("ジョン・スミスさん"))
+        assertEquals("メアリー", katakanaName("メアリー・"))
+        assertNull(katakanaName("ア"))
+        assertNull(katakanaName("とむは"))
+        assertNull(katakanaName("ーー"))
     }
 
     @Test

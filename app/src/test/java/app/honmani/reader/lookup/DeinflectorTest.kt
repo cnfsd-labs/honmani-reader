@@ -75,6 +75,13 @@ class DeinflectorTest {
     }
 
     @Test
+    fun teWithYoIsNoCommand() {
+        val steps = Deinflector.deinflect("見てよ").filter { it.text == "見る" }.map { it.inflections }
+        assertEquals(emptyList<List<Inflection>>(), steps.filter { Inflection.PROGRESSIVE in it })
+        assertTrue(Deinflector.deinflect("見てろ").any { it.text == "見る" && Inflection.IMPERATIVE in it.inflections })
+    }
+
+    @Test
     fun theInputItselfIsACandidateMatchingAnyClass() {
         val first = Deinflector.deinflect("猫").first()
         assertEquals(Deinflection("猫", WordClass.ANY, emptyList()), first)

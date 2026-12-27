@@ -361,9 +361,12 @@ internal fun FrequencyBadge(frequency: Frequency, quiet: Boolean = false) {
     }
 }
 
-/** What was undone from the tapped form to the word: "te-form · teiru". */
+/** What was undone from the tapped form to the word ("te-form · teiru") and what the word does in the sentence. */
 @Composable
 internal fun InflectionLabels(group: LookupGroup) {
+    group.note?.let {
+        Text(text = stringResource(it.labelRes()), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
+    }
     val inflections = LookupGroups.visibleInflections(group.inflections)
     if (inflections.isEmpty()) return
     Text(

@@ -42,6 +42,20 @@ class WordMarkerTest {
     }
 
     @Test
+    fun knowsWhereWordsEnd_onceItIsPrepared() = runBlocking {
+        val dictionary = DictionaryEntity(id = 1, title = "words", revision = "1", formatVersion = 3, importedAt = 0)
+        val lexicon = Lexicon.Builder().add("大学", 0, 300).add("へ", 0, 5).add("行く", WordClass.V5, 40).build()
+        val marker = WordMarker(
+            sources = { LexiconSources(listOf(dictionary), dictionary) },
+            lexicon = { lexicon },
+            knowledge = { WordKnowledge.EMPTY },
+        )
+        assertEquals(emptyList<Int>(), marker.wordEnds("大学へ"))
+        marker.prepare()
+        assertEquals(listOf(2, 3), marker.wordEnds("大学へ"))
+    }
+
+    @Test
     fun freshRequestAsksForSources() {
         var sourcesAsked = 0
         val marker = WordMarker(

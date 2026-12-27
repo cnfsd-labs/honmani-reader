@@ -344,7 +344,7 @@ abstract class HonmaniContainer {
     val glossIndex: GlossIndex by lazy { GlossIndex(database) }
 
     val dictionaryLookup: DictionaryLookup by lazy {
-        DictionaryLookup(database.dictionaryDao(), database.termDao(), database.termMetaDao(), database.kanjiDao(), glossIndex)
+        DictionaryLookup(database.dictionaryDao(), database.termDao(), database.termMetaDao(), database.kanjiDao(), glossIndex, wordMarker::wordEnds)
     }
 
     val appearanceSettings: AppearanceSettings by lazy { AppearanceSettings(settingsStore, deviceStore) }

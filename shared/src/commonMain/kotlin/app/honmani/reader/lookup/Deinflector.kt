@@ -101,6 +101,10 @@ object Deinflector {
             val currentText = current.text
             for (rule in rulesEnding(currentText)) {
                 if (current.conditions and rule.conditionsIn == 0) continue
+                // 見てよ is 見て with a よ, no command of 見てる (見てろ is one).
+                if (rule.inflections.last() == Inflection.PROGRESSIVE && current.inflections.firstOrNull() == Inflection.IMPERATIVE && text.endsWith('よ')) continue
+                // 科せられる is 科する in the passive, not 科す twice over.
+                if (rule.inflections.last() == Inflection.POTENTIAL && current.inflections.firstOrNull() == Inflection.POTENTIAL_OR_PASSIVE) continue
                 if (!currentText.endsWith(rule.inflected)) continue
                 val keep = currentText.length - rule.inflected.length
                 if (keep == 0 && rule.base.isEmpty()) continue
@@ -169,11 +173,21 @@ object Deinflector {
             for (nee in listOf("ねえ", "ねぇ", "ねー")) rule(stem + nee, base, FINAL, out, Inflection.NEGATIVE, Inflection.ROUGH)
         }
 
+        // Kansai: 行かへん, 食べへん.
+        fun kansaiNegatives(stem: String, base: String, out: Int) {
+            rule(stem + "へん", base, FINAL, out, Inflection.NEGATIVE)
+            rule(stem + "へんかった", base, FINAL, out, Inflection.NEGATIVE, Inflection.PAST)
+        }
+
+        // 助けてくれ asks for it; the bare stem of the other ichidan verbs does not.
+        rule("くれ", "くれる", FINAL, V1, Inflection.IMPERATIVE)
+
         // Ichidan: drop る and add the ending.
         fun ichidan(stem: String, base: String, out: Int) {
             rule(stem + "ない", base, ADJ, out, Inflection.NEGATIVE)
             rule(stem + "ず", base, FINAL, out, Inflection.WITHOUT)
             literaryNegatives(stem, base, out)
+            kansaiNegatives(stem, base, out)
             rule(stem + "まい", base, FINAL, out, Inflection.NEGATIVE_VOLITIONAL)
             rule(base + "まい", base, FINAL, out, Inflection.NEGATIVE_VOLITIONAL)
             rule(stem + "た", base, PAST, out, Inflection.PAST)
@@ -184,6 +198,7 @@ object Deinflector {
             rule(stem + "れば", base, FINAL, out, Inflection.CONDITIONAL_BA)
             rule(stem + "りゃ", base, FINAL, out, Inflection.CONDITIONAL_BA)
             rule(stem + "よう", base, FINAL, out, Inflection.VOLITIONAL)
+            for (end in listOf("っか", "っと")) rule(stem + "よ" + end, base, FINAL, out, Inflection.VOLITIONAL)
             rule(stem + "られる", base, V1, out, Inflection.POTENTIAL_OR_PASSIVE)
             rule(stem + "れる", base, V1, out, Inflection.POTENTIAL)
             rule(stem + "させる", base, V1, out, Inflection.CAUSATIVE)
@@ -218,6 +233,7 @@ object Deinflector {
             rule(row.a + "ない", row.u, ADJ, V5, Inflection.NEGATIVE)
             rule(row.a + "ず", row.u, FINAL, V5, Inflection.WITHOUT)
             literaryNegatives(row.a, row.u, V5)
+            kansaiNegatives(row.a, row.u, V5)
             rule(row.u + "まい", row.u, FINAL, V5, Inflection.NEGATIVE_VOLITIONAL)
             rule(row.a + "れる", row.u, V1, V5, Inflection.PASSIVE)
             rule(row.a + "せる", row.u, V1, V5, Inflection.CAUSATIVE)
@@ -229,6 +245,9 @@ object Deinflector {
             if (row.u != "う") rule(row.i + "ゃ", row.u, FINAL, V5, Inflection.CONDITIONAL_BA)
             rule(row.e, row.u, FINAL, V5, Inflection.IMPERATIVE)
             rule(row.o + "う", row.u, FINAL, V5, Inflection.VOLITIONAL)
+            // 行こっか, 帰ろっと (っと not after the others: そっと, もっと, おっと).
+            rule(row.o + "っか", row.u, FINAL, V5, Inflection.VOLITIONAL)
+            if (row.u == "る") rule("ろっと", "る", FINAL, V5, Inflection.VOLITIONAL)
             rule(row.te, row.u, TE, V5, Inflection.TE)
             rule(row.ta, row.u, PAST, V5, Inflection.PAST)
             // Old spelling with a full-size つ: 言つて, 思つた.
@@ -241,6 +260,8 @@ object Deinflector {
         rule("んない", "る", ADJ, V5, Inflection.NEGATIVE)
         rule("らんない", "られる", ADJ, V1, Inflection.NEGATIVE)
         rule("くんない", "くれる", ADJ, V1, Inflection.NEGATIVE)
+        // たまんねえ is たまらない, listed as a word.
+        rule("んない", "らない", ADJ, ADJ, Inflection.ROUGH)
         // 行く is the one く verb with って/った.
         for (iku in listOf("行く", "いく", "逝く", "往く")) {
             val stem = iku.dropLast(1)
@@ -266,6 +287,9 @@ object Deinflector {
         rule("くれば", "くる", FINAL, VK, Inflection.CONDITIONAL_BA)
         rule("くりゃ", "くる", FINAL, VK, Inflection.CONDITIONAL_BA)
         rule("こよう", "くる", FINAL, VK, Inflection.VOLITIONAL)
+        rule("こよっか", "くる", FINAL, VK, Inflection.VOLITIONAL)
+        kansaiNegatives("け", "くる", VK)
+        kansaiNegatives("こ", "くる", VK)
         rule("こられる", "くる", V1, VK, Inflection.POTENTIAL_OR_PASSIVE)
         rule("これる", "くる", V1, VK, Inflection.POTENTIAL)
         rule("こさせる", "くる", V1, VK, Inflection.CAUSATIVE)
@@ -284,7 +308,18 @@ object Deinflector {
         rule("すれば", "する", FINAL, VS, Inflection.CONDITIONAL_BA)
         rule("すりゃ", "する", FINAL, VS, Inflection.CONDITIONAL_BA)
         rule("しよう", "する", FINAL, VS, Inflection.VOLITIONAL)
+        for (end in listOf("っか", "っと")) rule("しよ$end", "する", FINAL, VS, Inflection.VOLITIONAL)
+        kansaiNegatives("せ", "する", VS)
+        kansaiNegatives("せえ", "する", VS)
+        kansaiNegatives("し", "する", VS)
+        // どうすんの, 何すんだ: する with its る slurred.
+        rule("すん", "する", FINAL, VS, Inflection.ROUGH)
+        // 知らねえっつった, なんつってんだ: と言う slurred.
+        rule("つった", "という", PAST, V5, Inflection.PAST, Inflection.ROUGH)
+        rule("つって", "という", TE, V5, Inflection.TE, Inflection.ROUGH)
         rule("される", "する", V1, VS, Inflection.PASSIVE)
+        // 科せられる, 課せられる.
+        rule("せられる", "する", V1, VS, Inflection.PASSIVE)
         rule("させる", "する", V1, VS, Inflection.CAUSATIVE)
         rule("できる", "する", V1, VS, Inflection.POTENTIAL)
         literaryNegatives("せ", "する", VS)
@@ -372,6 +407,9 @@ object Deinflector {
             rule(te + "る", te, V1, TE, Inflection.PROGRESSIVE)
             // 笑ってんだ, 何してんの: ている with its る slurred, never the old negative of 知らん.
             rule(te + "ん", te, FINAL, TE, Inflection.PROGRESSIVE)
+            // Western Japan and old men: 何しとる, 死んどる.
+            rule(if (voiced) "どる" else "とる", te, V5, TE, Inflection.PROGRESSIVE)
+            rule(te + "おる", te, V5, TE, Inflection.PROGRESSIVE)
             rule(te + "しまう", te, V5, TE, Inflection.COMPLETION)
             rule(if (voiced) "じゃう" else "ちゃう", te, V5, TE, Inflection.COMPLETION)
             rule(if (voiced) "じまう" else "ちまう", te, V5, TE, Inflection.COMPLETION)

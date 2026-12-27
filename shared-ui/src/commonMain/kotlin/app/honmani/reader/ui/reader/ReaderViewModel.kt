@@ -22,6 +22,7 @@ import app.honmani.reader.lookup.LookupGroup
 import app.honmani.reader.lookup.LookupGroups
 import app.honmani.reader.lookup.LookupResult
 import app.honmani.reader.lookup.RubySpan
+import app.honmani.reader.lookup.SentenceContext
 import app.honmani.reader.sharedui.platform.HonmaniContainer
 import app.honmani.reader.ui.theme.Haptic
 import java.io.File
@@ -457,7 +458,7 @@ class ReaderViewModel(
         wholeWord.of(tap)?.let { (word, result) ->
             return Triple(word, result, result.entries.maxOfOrNull { it.source.length } ?: 0)
         }
-        val first = lookup(tap.text, tap.ruby)
+        val first = SentenceContext.apply(lookup(tap.text, tap.ruby), tap.sentence, tap.sentenceOffset)
         val prefixLongest = first.entries.maxOfOrNull { it.source.length } ?: 0
         if (!tap.bySelection || first.entries.isEmpty() || first.matchedLength >= tap.text.length) {
             return Triple(tap, first, prefixLongest)

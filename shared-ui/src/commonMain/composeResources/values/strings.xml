@@ -1521,6 +1521,25 @@
     <string name="words_book_empty">No words in this list were looked up in %1$s.</string>
     <string name="listen_failed">Can't say it: %1$s.</string>
     <string name="lookup_nothing_found">No entry for “%1$s”.</string>
+    <!-- One line above the meanings: what a grammar word does in the tapped sentence -->
+    <string name="sentence_note_na_link">な joins the word before it to what follows: “a … one”.</string>
+    <string name="sentence_note_na_end">な at the end shows a feeling or thinks aloud: “…, isn’t it”.</string>
+    <string name="sentence_note_n_explains">ん is short for の here and explains: “it’s that …”.</string>
+    <string name="sentence_note_no_end">の at the end asks or explains: “is it that …?”.</string>
+    <string name="sentence_note_tte">って picks up what was just said: “as for …”, “called …” or “… they say”.</string>
+    <string name="sentence_note_ttsu">Slurred と言う: “said …”.</string>
+    <string name="sentence_note_to_quote">と marks what is said or thought: “that …”.</string>
+    <string name="sentence_note_sou_hearsay">そう after a plain form is hearsay: “I hear that …”.</string>
+    <string name="sentence_note_te_yaru">After て: does it for somebody, or to them out of spite.</string>
+    <string name="sentence_note_must">After なければ and its short forms: “must …”.</string>
+    <string name="sentence_note_must_not">After ては: “must not …”.</string>
+    <string name="sentence_note_mono_da">ものだ after a plain form: how things are, what used to be, or a strong feeling.</string>
+    <string name="sentence_note_must_short">At the end of a sentence: “have to …”; いけない is left out.</string>
+    <string name="sentence_note_may">After ても: “it’s fine to …”; after なくても: “don’t have to …”.</string>
+    <string name="sentence_note_noni_for">のに with a purpose here: “for doing …”, “in order to …”.</string>
+    <string name="sentence_note_counter">After a number: counts things of this kind.</string>
+    <string name="sentence_note_name">Together with the next kanji this is probably a name.</string>
+    <string name="lookup_probably_name">“%1$s” is not in your dictionaries. It is probably a name.</string>
     <string name="lookup_no_dictionaries">No dictionary is installed yet. Get one in Settings → Dictionaries – it takes a minute.</string>
     <string name="lookup_dictionaries_downloading">Dictionaries are still downloading. Try again in a moment, or open Dictionaries to see how far they are.</string>
     <string name="lookup_open_dictionaries">Dictionaries</string>
