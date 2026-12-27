@@ -76,7 +76,7 @@ class ReviewSession(
     /**
      * Builds the queue: due cards (most overdue first), then new cards. With a [filter] (a
      * chip other than Due) only its words, and after them its Learning words not due yet,
-     * soonest due first, to review early. Without [withNew] no new card is started: due cards only.
+     * soonest due first, to review early (not if [ReviewFilter.early] is off). Without [withNew] no new card is started: due cards only.
      */
     suspend fun start(filter: ReviewFilter? = null, withNew: Boolean = true) {
         queue.clear()
@@ -88,7 +88,7 @@ class ReviewSession(
         val left = newPerDay - reviews.newWordsToday()
         queue.addAll(due)
         if (withNew) queue.addAll(reviews.introduceNew(left, filter).filter { fresh -> due.none { it.word.id == fresh.word.id } })
-        if (filter != null) {
+        if (filter != null && filter.early) {
             val taken = queue.mapTo(HashSet()) { it.word.id }
             queue.addAll(reviews.notDueLearningCards().filter { it.word.id !in taken && filter.accepts(it.word) })
         }

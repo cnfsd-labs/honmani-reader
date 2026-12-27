@@ -732,6 +732,11 @@ class ReaderViewModelTest {
         assertEquals("食べる", word.surface)
         assertEquals(LookupOrigin.SEARCH, word.origin)
         assertEquals(setOf(WordRepository.key("食べる", "たべる")), (search.panel.value as LookupPanelState.Results).saved)
+        // A tap on it later, as in a review card's sentence, offers it no more.
+        search.dismiss()
+        search.onTap(tap("食べる"))
+        assertEquals(setOf(WordRepository.key("食べる", "たべる")), (search.panel.value as LookupPanelState.Results).saved)
+        assertEquals(1, recorded.size)
     }
 
     @Test

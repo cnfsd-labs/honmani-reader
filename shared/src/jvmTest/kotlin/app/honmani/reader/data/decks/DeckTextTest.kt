@@ -1,0 +1,77 @@
+package app.honmani.reader.data.decks
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class DeckTextTest {
+    private fun marked(html: String, vararg words: String) = DeckText.sentence(html, words.toList()).let { it.text to it.text.substring(it.start, it.end) }
+
+    @Test
+    fun theBoldPartOfASentenceIsItsWord() {
+        assertEquals("私はアンです。" to "私", marked("<b>私</b>はアンです。", "僕"))
+        assertEquals("朝ご飯を食べます。" to "食べます", marked(" 朝[あさ]ご 飯[はん]を<b> 食[た]べます</b>。", "食べる"))
+    }
+
+    @Test
+    fun withoutBoldTheWordIsFoundByItselfOrItsBeginning() {
+        assertEquals("雨が降っています。" to "雨", marked("雨が降っています。", "雨"))
+        assertEquals("雨が降っています。" to "降", marked("<div>雨が降っています。</div>", "降る"))
+        assertEquals("何もない。" to "", marked("<b>何もない。</b>", "猫"))
+        assertEquals("I amトムです" to "トム", marked("I am トム です", "トム"))
+    }
+
+    @Test
+    fun markupEntitiesAndClozesGoAndLinesStay() {
+        assertEquals("to eat & drink\n\"live\"", DeckText.plain("<style>.x{}</style>to&nbsp;eat &amp; drink<br>&quot;{{c1::live::hint}}&quot;[sound:a.mp3]"))
+    }
+
+    @Test
+    fun readingsComePlainOrInBrackets() {
+        assertEquals("たべる", DeckText.reading(" 食[た]べる"))
+        assertEquals("わたし", DeckText.reading("わたし"))
+        assertNull(DeckText.reading("食べる"))
+    }
+
+    @Test
+    fun soundsAndPicturesAreFoundByName() {
+        assertEquals("私_ワタシ━.mp3", DeckText.sound("[sound:私_ワタシ━.mp3]"))
+        assertEquals(listOf("a b.webp"), DeckText.image("<img alt=\"x > y\" src=\"a b.webp\">"))
+        assertEquals(listOf("a%20b.jpg", "a b.jpg"), DeckText.image("<img src='a%20b.jpg'>"))
+        assertEquals(emptyList<String>(), DeckText.image("<img src=\"https://example.com/a.jpg\">"))
+    }
+
+    @Test
+    fun aKaishiDecksFieldsAreFound() {
+        val names = listOf("Word", "Word Reading", "Word Meaning", "Word Furigana", "Word Audio", "Sentence", "Sentence Meaning", "Sentence Furigana", "Sentence Audio", "Notes", "Pitch Accent", "Frequency", "Picture")
+        val note = listOf("食べる", "たべる", "to eat", "食[た]べる", "[sound:a.mp3]", "朝ご飯を<b>食べます</b>。", "I eat breakfast.", "朝[あさ]ご飯[はん]を食[た]べます。", "[sound:b.mp3]", "", "タベ", "19", "<img src=\"a.webp\">")
+        val roles = DeckFields.guess(names, listOf(note, note))
+        assertEquals(
+            mapOf(
+                DeckRole.WORD to 0, DeckRole.READING to 1, DeckRole.MEANING to 2, DeckRole.SENTENCE to 5, DeckRole.SENTENCE_MEANING to 6,
+                DeckRole.WORD_AUDIO to 4, DeckRole.SENTENCE_AUDIO to 8, DeckRole.PICTURE to 12,
+            ),
+            roles,
+        )
+    }
+
+    @Test
+    fun aCoreDeckThatCallsItsSentenceExpressionIsRead() {
+        val names = listOf("Index", "Vocabulary-Kanji", "Vocabulary-Furigana", "Vocabulary-Kana", "Vocabulary-English", "Vocabulary-Audio", "Expression", "Reading", "Sentence-Kana", "Sentence-English", "Sentence-Audio", "Sentence-Image")
+        val note = listOf("1", "行く", " 行[い]く", "いく", "go", "[sound:v.mp3]", "日曜日は図書館に行きます。", "日曜日[にちようび]は 図書館[としょかん]に 行[い]きます。", "にちようびはとしょかんにいきます。", "I go to the library on Sundays.", "[sound:s.mp3]", "<img src=\"i.jpg\">")
+        val roles = DeckFields.guess(names, listOf(note, note))
+        assertEquals(1, roles[DeckRole.WORD])
+        assertEquals(3, roles[DeckRole.READING])
+        assertEquals(4, roles[DeckRole.MEANING])
+        assertEquals(6, roles[DeckRole.SENTENCE])
+        assertEquals(9, roles[DeckRole.SENTENCE_MEANING])
+        assertEquals(5, roles[DeckRole.WORD_AUDIO])
+        assertEquals(10, roles[DeckRole.SENTENCE_AUDIO])
+        assertEquals(11, roles[DeckRole.PICTURE])
+    }
+
+    @Test
+    fun aPlainFrontAndBackDeckIsWordAndMeaning() {
+        assertEquals(mapOf(DeckRole.WORD to 0, DeckRole.MEANING to 1), DeckFields.guess(listOf("Front", "Back"), listOf(listOf("猫", "cat"), listOf("犬", "dog"))))
+    }
+}

@@ -13,6 +13,8 @@ import app.honmani.reader.data.review.ReadDayEntity
 import app.honmani.reader.data.stats.TopLookup
 import kotlinx.coroutines.flow.Flow
 
+data class WordKey(val expression: String, val reading: String, val status: WordStatus)
+
 @Dao
 interface WordDao : TombstoneWriter {
     /** Words being learned, highest score first. */
@@ -56,6 +58,13 @@ interface WordDao : TombstoneWriter {
             "GROUP BY word_lookup.word_id ORDER BY count DESC, word.lookup_count DESC, MAX(word_lookup.looked_up_at) DESC LIMIT 1",
     )
     fun observeTopLookup(from: Long, until: Long): Flow<TopLookup?>
+
+    /** What identifies each word, the ignored ones too. */
+    @Query("SELECT expression, reading, status FROM word")
+    suspend fun wordKeys(): List<WordKey>
+
+    @Query("SELECT expression, reading, status FROM word")
+    fun observeWordKeys(): Flow<List<WordKey>>
 
     /** Every word including the ignored ones, to work out [WordKnowledge]. */
     @Query("SELECT * FROM word")

@@ -24,6 +24,8 @@ import app.honmani.reader.data.backup.SyncFolder
 import app.honmani.reader.data.backup.SyncMerge
 import app.honmani.reader.data.backup.SyncSettings
 import app.honmani.reader.data.backup.withoutCatalogs
+import app.honmani.reader.data.decks.DeckImporter
+import app.honmani.reader.data.decks.DeckStore
 import app.honmani.reader.data.dictionary.DictionaryDownloader
 import app.honmani.reader.data.dictionary.DictionaryImportScheduler
 import app.honmani.reader.data.dictionary.DictionaryImporter
@@ -134,10 +136,10 @@ import app.honmani.reader.data.words.LookupRecorder
 import app.honmani.reader.data.words.ReadStretchStore
 import app.honmani.reader.data.words.ReadStretches
 import app.honmani.reader.data.words.SpellingVariants
-import app.honmani.reader.data.words.WordEntity
 import app.honmani.reader.data.words.UnknownWords
 import app.honmani.reader.data.words.WelcomeBack
 import app.honmani.reader.data.words.WordDao
+import app.honmani.reader.data.words.WordEntity
 import app.honmani.reader.data.words.WordKnowledge
 import app.honmani.reader.data.words.WordKnowledgeTracker
 import app.honmani.reader.data.words.WordMarker
@@ -432,7 +434,18 @@ abstract class HonmaniContainer {
 
     val wordRepository: WordRepository by lazy { WordRepository(database) }
 
-    val reviewRepository: ReviewRepository by lazy { ReviewRepository(database, startHour = { daySettings.startHour.value }, relevance = ::openBookRelevance) }
+    val reviewRepository: ReviewRepository by lazy { ReviewRepository(database, startHour = { daySettings.startHour.value }, relevance = ::openBookRelevance, decks = deckStore) }
+
+    /** Anki decks added to the review. */
+    val deckStore: DeckStore by lazy { DeckStore(File(filesDir, "decks")) }
+
+    val deckImporter: DeckImporter by lazy {
+        DeckImporter(
+            deckStore, KnownWordResolver(dictionaryLookup), knownWords.batches,
+            carriedOver = { reviewRepository.carriedOver(it.stability, it.dueInDays) },
+            freeSpace = filesDir::getUsableSpace,
+        )
+    }
 
     /** The book being read: the last one opened, unless finished or hidden. */
     private suspend fun openBook(): BookEntity? =
@@ -449,7 +462,7 @@ abstract class HonmaniContainer {
         val words = withContext(Dispatchers.IO) { difficultyStore.words(book.contentHash) } ?: return null
         val relevance = Relevance.of(words, Relevance.step(book.progress))
         val variants = spellingVariants()
-        return ReviewFilter(score = { relevance.of(it, variants.of(it).asList()) }, accepts = wordsOf(words.keys, variants))
+        return ReviewFilter(score = { relevance.of(it, variants.of(it).asList()) }, decks = true, accepts = wordsOf(words.keys, variants))
     }
 
     private fun wordsOf(words: List<String>, variants: SpellingVariants): (WordEntity) -> Boolean {
@@ -467,14 +480,14 @@ abstract class HonmaniContainer {
                     is ReviewScope.Book -> bookDao.find(scope.id)
                     else -> null
                 }
-                val accepts: (WordEntity) -> Boolean = if (book != null) {
+                if (book != null) {
                     // Without the order of new words ([bookFilter]), which costs more than the count.
                     val words = withContext(Dispatchers.IO) { difficultyStore.words(book.contentHash) }
-                    if (words == null) { _ -> false } else wordsOf(words.keys, spellingVariants())
+                    if (words == null) ScopeCount(0, 0) else pool.count(decks = true, accepts = wordsOf(words.keys, spellingVariants()))
                 } else {
-                    reviewFilter(scope)?.accepts ?: { _ -> true }
+                    val filter = reviewFilter(scope)
+                    if (filter == null) pool.count { true } else pool.count(filter.decks, filter.early, filter.accepts)
                 }
-                pool.count(accepts)
             }
         }
     }
@@ -487,6 +500,11 @@ abstract class HonmaniContainer {
         ReviewScope.Due, ReviewScope.DueOnly -> null
         ReviewScope.ThisBook -> openBook()?.let { bookFilter(it) } ?: ReviewFilter { false }
         is ReviewScope.Book -> bookDao.find(scope.id)?.let { bookFilter(it) } ?: ReviewFilter { false }
+        is ReviewScope.Deck -> deckStore.all().firstOrNull { it.id == scope.id }?.let { deck ->
+            ReviewFilter(score = { word -> deck.place(word)?.let { -it.toDouble() } ?: Double.NEGATIVE_INFINITY }, decks = true, early = false) {
+                deck.card(WordRepository.key(it.expression, it.reading)) != null
+            }
+        } ?: ReviewFilter { false }
         ReviewScope.Starred -> ReviewFilter { it.starred }
         ReviewScope.AllLearning -> ReviewFilter { it.status == WordStatus.LEARNING }
     }

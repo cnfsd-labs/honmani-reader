@@ -39,9 +39,12 @@ kotlin {
             implementation(libs.androidx.core.ktx)
             implementation(libs.onnxruntime.android)
             implementation(libs.androidx.sqlite.framework)
+            // As an AAR: the plain JAR holds the libraries of computers.
+            implementation("${libs.zstd.jni.get()}@aar")
         }
         jvmMain.dependencies {
             implementation(libs.androidx.sqlite.bundled)
+            implementation(libs.zstd.jni)
             implementation(libs.onnxruntime)
             implementation(libs.pdfbox)
             implementation(libs.jna)

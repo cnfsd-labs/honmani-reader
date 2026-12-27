@@ -9,6 +9,8 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import app.honmani.reader.anki.VoiceProblem
 import app.honmani.reader.data.HonmaniDatabase
+import app.honmani.reader.data.decks.DeckCard
+import app.honmani.reader.data.decks.DeckExtras
 import app.honmani.reader.data.review.Grade
 import app.honmani.reader.data.review.ReviewRepository
 import app.honmani.reader.data.review.ReviewRules
@@ -19,13 +21,14 @@ import app.honmani.reader.data.settings.ReviewSwipeHint
 import app.honmani.reader.data.words.WordEntity
 import app.honmani.reader.data.words.WordRepository
 import app.honmani.reader.platform.AndroidKeyValueStore
+import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -35,6 +38,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -69,6 +73,14 @@ class ReviewViewModelTest {
             gate?.await()
             played += "sentence:$text:$bookId"
             return problem
+        }
+
+        /** Null: recordings play. */
+        var recordingProblem: VoiceProblem? = null
+
+        override suspend fun recording(file: File): VoiceProblem? {
+            if (recordingProblem == null) played += "recording:${file.name}"
+            return recordingProblem
         }
 
         override fun stop(reason: String) {
@@ -653,5 +665,37 @@ class ReviewViewModelTest {
         waitFor(model) { it.card == null && !it.loading }
         assertEquals(0, model.state.value.heldBack)
         assertEquals(2, model.state.value.remembered)
+    }
+
+    @Test
+    fun aDecksRecordingsPictureAndTranslationComeWithItsWord() {
+        runBlocking { word("猫", "ねこ", 1.0) }
+        fun model(sentence: String): ReviewViewModel {
+            val card = DeckCard("猫", "ねこ", "cat", sentence, 0, 1, "I like cats.")
+            val extras = DeckExtras("Core", card, File("cat.webp"), File("word.mp3"), File("sentence.mp3"))
+            return ReviewViewModel(
+                ReviewRepository(database), WordRepository(database), settings, audio = audio,
+                extras = { expression, _ -> extras.takeIf { expression == "猫" } },
+            ).also { owned += it }
+        }
+        val model = model("猫が好き。")
+        model.start()
+        val card = waitFor(model) { it.card != null }.card!!
+        assertEquals("cat.webp", card.picture?.name)
+        assertEquals("I like cats.", card.sentenceMeaning)
+        model.speakWord()
+        model.speakSentence()
+        audio.recordingProblem = VoiceProblem.FAILED
+        model.speakSentence()
+        assertEquals(listOf("recording:word.mp3", "recording:sentence.mp3", "sentence:猫が好き。:null"), audio.played.toList())
+
+        // The reader's own sentence shows: the deck's translation and recording of another one don't belong to it.
+        val other = model("猫はどこ。")
+        other.start()
+        val own = waitFor(other) { it.card != null }.card!!
+        assertEquals("猫が好き。", own.sentence?.text)
+        assertEquals("", own.sentenceMeaning)
+        assertNull(own.sentenceRecording)
+        assertEquals("word.mp3", own.wordRecording?.name)
     }
 }

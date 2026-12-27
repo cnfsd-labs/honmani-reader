@@ -1,0 +1,284 @@
+package app.honmani.reader.ui.decks
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import app.honmani.reader.data.decks.DeckRole
+import app.honmani.reader.data.decks.DeckSample
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.action_cancel
+import app.honmani.reader.sharedui.resources.deck_add_words
+import app.honmani.reader.sharedui.resources.deck_card_type
+import app.honmani.reader.sharedui.resources.deck_copying
+import app.honmani.reader.sharedui.resources.deck_example
+import app.honmani.reader.sharedui.resources.deck_example_none
+import app.honmani.reader.sharedui.resources.deck_example_sound
+import app.honmani.reader.sharedui.resources.deck_example_sound_sentence
+import app.honmani.reader.sharedui.resources.deck_example_sound_word
+import app.honmani.reader.sharedui.resources.deck_field_none
+import app.honmani.reader.sharedui.resources.deck_fields
+import app.honmani.reader.sharedui.resources.deck_how
+import app.honmani.reader.sharedui.resources.deck_next_example
+import app.honmani.reader.sharedui.resources.deck_progress
+import app.honmani.reader.sharedui.resources.deck_progress_note
+import app.honmani.reader.sharedui.resources.deck_reading_file
+import app.honmani.reader.sharedui.resources.deck_role_meaning
+import app.honmani.reader.sharedui.resources.deck_role_picture
+import app.honmani.reader.sharedui.resources.deck_role_reading
+import app.honmani.reader.sharedui.resources.deck_role_sentence
+import app.honmani.reader.sharedui.resources.deck_role_sentence_audio
+import app.honmani.reader.sharedui.resources.deck_role_sentence_meaning
+import app.honmani.reader.sharedui.resources.deck_role_word
+import app.honmani.reader.sharedui.resources.deck_role_word_audio
+import app.honmani.reader.ui.ProgressBar
+import app.honmani.reader.ui.PullDownSheet
+import app.honmani.reader.ui.theme.LocalEInk
+import app.honmani.reader.ui.theme.MotionSpinner
+import app.honmani.reader.ui.theme.ja
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+
+/** The steps of adding an Anki deck; nothing while none is under way. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DeckImportSheet(model: DeckImportViewModel) {
+    val step = model.step ?: return
+    PullDownSheet(onDismiss = model::cancel) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState(), overscrollEffect = null)
+                .padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
+        ) {
+            val name = when (step) {
+                is DeckImportViewModel.Step.Reading -> step.name
+                is DeckImportViewModel.Step.Choose -> step.name
+                is DeckImportViewModel.Step.Copying -> step.name
+            }
+            Text(name, style = MaterialTheme.typography.titleLarge.ja(), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
+            when (step) {
+                is DeckImportViewModel.Step.Reading -> {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        MotionSpinner()
+                        Text(stringResource(Res.string.deck_reading_file))
+                    }
+                    TextButton(onClick = model::cancel) { Text(stringResource(Res.string.action_cancel)) }
+                }
+                is DeckImportViewModel.Step.Copying -> {
+                    Text(stringResource(Res.string.deck_copying))
+                    ProgressBar(progress = { step.progress }, modifier = Modifier.fillMaxWidth())
+                    TextButton(onClick = model::cancel) { Text(stringResource(Res.string.action_cancel)) }
+                }
+                is DeckImportViewModel.Step.Choose -> Choose(step, model)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Choose(step: DeckImportViewModel.Step.Choose, model: DeckImportViewModel) {
+    val sample = step.samples.getOrNull(step.example)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            stringResource(Res.string.deck_example),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.weight(1f),
+        )
+        if (step.samples.size > 1) TextButton(onClick = model::nextExample) { Text(stringResource(Res.string.deck_next_example)) }
+    }
+    if (sample != null) Example(sample, model) else Text(stringResource(Res.string.deck_example_none))
+
+    var fields by rememberSaveable { mutableStateOf(false) }
+    if (fields) {
+        Column {
+            if (step.source.noteTypes.size > 1) {
+                Picker(stringResource(Res.string.deck_card_type), step.source.noteTypes.map { it.name }, step.type) { model.setType(it) }
+            }
+            val none = stringResource(Res.string.deck_field_none)
+            for (role in DeckRole.entries) {
+                val optional = role != DeckRole.WORD
+                val names = if (optional) listOf(none) + step.fieldNames else step.fieldNames
+                val shift = if (optional) 1 else 0
+                Picker(stringResource(role.label), names, step.roles[role]?.plus(shift) ?: 0) { model.setField(role, (it - shift).takeIf { field -> field >= 0 }) }
+            }
+        }
+    } else {
+        TextButton(onClick = { fields = true }) { Text(stringResource(Res.string.deck_fields)) }
+    }
+    if (step.studied > 0) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .toggleable(step.withProgress, role = Role.Switch, onValueChange = model::setWithProgress)
+                .heightIn(min = 56.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(Res.string.deck_progress), style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    pluralStringResource(Res.plurals.deck_progress_note, step.studied, step.studied),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(checked = step.withProgress, onCheckedChange = null)
+        }
+    }
+    Text(stringResource(Res.string.deck_how), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Button(onClick = model::import, enabled = step.samples.isNotEmpty(), modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+        Text(pluralStringResource(Res.plurals.deck_add_words, step.samples.size, step.samples.size))
+    }
+}
+
+/** One note of the deck as Honmani's review will show it, front over back. */
+@Composable
+private fun Example(sample: DeckSample, model: DeckImportViewModel) {
+    val picture by produceState<ImageBitmap?>(null, sample.picture) { value = sample.picture?.let { model.picture(it) } }
+    val highlight = SpanStyle(color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        border = if (LocalEInk.current) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(16.dp)) {
+            val sentence = sample.sentence
+            if (sentence.end > sentence.start) {
+                Text(
+                    remember(sentence, highlight) {
+                        buildAnnotatedString {
+                            append(sentence.text.substring(0, sentence.start))
+                            withStyle(highlight) { append(sentence.text.substring(sentence.start, sentence.end)) }
+                            append(sentence.text.substring(sentence.end))
+                        }
+                    },
+                    style = MaterialTheme.typography.titleLarge.ja(),
+                    textAlign = TextAlign.Center,
+                )
+                HorizontalDivider()
+            }
+            Text(
+                listOfNotNull(sample.word, sample.reading?.takeIf { it != sample.word }).joinToString("  "),
+                style = MaterialTheme.typography.titleMedium.ja(),
+                textAlign = TextAlign.Center,
+            )
+            if (sample.meaning.isNotEmpty()) Text(sample.meaning, textAlign = TextAlign.Center, maxLines = 4, overflow = TextOverflow.Ellipsis)
+            if (sample.sentenceMeaning.isNotEmpty()) {
+                Text(
+                    sample.sentenceMeaning,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            picture?.let { Image(it, contentDescription = null, modifier = Modifier.widthIn(max = 240.dp).heightIn(max = 120.dp).clip(RoundedCornerShape(8.dp))) }
+            val sounds = listOfNotNull(
+                stringResource(Res.string.deck_example_sound_word).takeIf { sample.wordAudio != null },
+                stringResource(Res.string.deck_example_sound_sentence).takeIf { sample.sentenceAudio != null },
+            )
+            if (sounds.isNotEmpty()) {
+                Text(
+                    stringResource(Res.string.deck_example_sound, sounds.joinToString(", ")),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+/** A labelled choice among [options]. */
+@Composable
+private fun Picker(label: String, options: List<String>, chosen: Int, onPick: (Int) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.DropdownList) { open = true }
+            .heightIn(min = 48.dp),
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+        Box(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(options.getOrElse(chosen) { "" }, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
+            }
+            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                options.forEachIndexed { index, option ->
+                    DropdownMenuItem(text = { Text(option) }, onClick = {
+                        open = false
+                        onPick(index)
+                    })
+                }
+            }
+        }
+    }
+}
+
+private val DeckRole.label: StringResource
+    get() = when (this) {
+        DeckRole.WORD -> Res.string.deck_role_word
+        DeckRole.READING -> Res.string.deck_role_reading
+        DeckRole.MEANING -> Res.string.deck_role_meaning
+        DeckRole.SENTENCE -> Res.string.deck_role_sentence
+        DeckRole.SENTENCE_MEANING -> Res.string.deck_role_sentence_meaning
+        DeckRole.WORD_AUDIO -> Res.string.deck_role_word_audio
+        DeckRole.SENTENCE_AUDIO -> Res.string.deck_role_sentence_audio
+        DeckRole.PICTURE -> Res.string.deck_role_picture
+    }

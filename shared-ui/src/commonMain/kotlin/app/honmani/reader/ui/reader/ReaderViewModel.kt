@@ -71,7 +71,7 @@ sealed interface LookupPanelState {
         val learned: Set<String> = emptySet(),
         /** The furigana corrections of saved words ([app.honmani.reader.lookup.FuriganaOverride]), by [WordRepository.key]. */
         val furigana: Map<String, String> = emptyMap(),
-        /** Words in the word list, as [WordRepository.key]s; only a search ([LookupOrigin.SEARCH]) asks. */
+        /** Words in the word list, as [WordRepository.key]s; only a panel that saves nothing by itself asks (a search, a review). */
         val saved: Set<String> = emptySet(),
         /** Words whose card is being made right now, as [WordRepository.key]s. */
         val addingToAnki: Set<String> = emptySet(),
@@ -425,12 +425,14 @@ class ReaderViewModel(
             val starredDeferred = async { starredWords(groups) }
             val furiganaDeferred = async { furiganaOf(groups) }
             val kanjiDeferred = async { kanjiOf(groups) }
+            val savedDeferred = async { savedWords(groups) }
 
             val ignored = ignoredDeferred.await()
             val learned = learnedDeferred.await()
             val starred = starredDeferred.await()
             val furigana = furiganaDeferred.await()
             val kanji = kanjiDeferred.await()
+            val saved = savedDeferred.await()
 
             val bestKey = WordRepository.key(groups.first().expression, groups.first().reading)
             val learningHighlight = if (records && bestKey !in ignored && bestKey !in learned) {
@@ -446,6 +448,7 @@ class ReaderViewModel(
                     learned = learned,
                     furigana = furigana,
                     kanji = kanji,
+                    saved = saved,
                 )
             }
             if (learningHighlight != null) _highlight.value = learningHighlight
@@ -679,7 +682,7 @@ class ReaderViewModel(
         updateResults(tap) { it.copy(inAnki = inAnki, starred = starred, ignored = ignored, learned = learned, saved = saved, furigana = furigana, kanji = kanji) }
     }
 
-    /** "+ Learn" in a search: saves [group] to the word list (origin [LookupOrigin.SEARCH]). */
+    /** "+ Learn" in a search or on a review card, where a lookup saves nothing by itself: saves [group] to the word list. */
     fun learn(group: LookupGroup) {
         val state = _panel.value as? LookupPanelState.Results ?: return
         val tap = state.tap
@@ -1377,7 +1380,7 @@ class ReaderViewModel(
         /** For the dictionary search in Words: saves words only when asked. */
         fun searchFactory(container: HonmaniContainer) = factory(container, LookupOrigin.SEARCH)
 
-        /** For "Look up" on a review card: saves nothing, and a lookup there never counts as a lapse. */
+        /** For lookups on a review card: saves nothing, and a lookup there never counts as a lapse. */
         fun reviewFactory(container: HonmaniContainer) = factory(container, LookupOrigin.REVIEW)
 
         private fun factory(container: HonmaniContainer, origin: LookupOrigin) = viewModelFactory {
@@ -1386,7 +1389,7 @@ class ReaderViewModel(
                 ReaderViewModel(
                     lookup = { text, ruby -> lookup.lookup(text, ruby) },
                     log = container::logLookup,
-                    wordStart = { sentence, index -> if (origin == LookupOrigin.READER) container.wordMarker.wordStart(sentence, index) else null },
+                    wordStart = { sentence, index -> if (origin != LookupOrigin.SEARCH) container.wordMarker.wordStart(sentence, index) else null },
                     ttuLibrary = container.ttuLibrary,
                     booksDir = container.booksDir,
                     recordLookup = { word -> container.lookupRecorder.record(word) },

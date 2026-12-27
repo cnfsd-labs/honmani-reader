@@ -13,11 +13,13 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -94,6 +96,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.key.KeyEvent
@@ -116,6 +119,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -138,11 +142,13 @@ import app.honmani.reader.data.words.MangaPlace
 import app.honmani.reader.data.words.WordRepository
 import app.honmani.reader.lookup.Furigana
 import app.honmani.reader.lookup.FuriganaOverride
+import app.honmani.reader.platform.HonmaniLog
 import app.honmani.reader.sharedui.manga.MangaPictureView
 import app.honmani.reader.sharedui.manga.MangaPictures
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.platform.LocalPlatformActions
 import app.honmani.reader.sharedui.platform.PlatformBackHandler
+import app.honmani.reader.sharedui.platform.decodePictureWithin
 import app.honmani.reader.sharedui.platform.rememberMessages
 import app.honmani.reader.sharedui.platform.textOf
 import app.honmani.reader.sharedui.resources.Res
@@ -216,6 +222,7 @@ import app.honmani.reader.ui.anki.showAnkiResult
 import app.honmani.reader.ui.anki.showVoiceProblem
 import app.honmani.reader.ui.dismissOnTap
 import app.honmani.reader.ui.keepTaps
+import app.honmani.reader.ui.lookup.lookupAt
 import app.honmani.reader.ui.reader.FuriganaDialog
 import app.honmani.reader.ui.reader.Headword
 import app.honmani.reader.ui.reader.LookupPanel
@@ -235,13 +242,17 @@ import app.honmani.reader.ui.theme.motionSpring
 import app.honmani.reader.ui.theme.motionTween
 import app.honmani.reader.ui.theme.rememberHaptics
 import app.honmani.reader.ui.words.OpenablePlaces
+import java.io.File
+import java.io.IOException
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
@@ -359,6 +370,14 @@ fun ReviewScreen(
     }
 
     val panel by panelModel.panel.collectAsStateWithLifecycle()
+    val highlight by panelModel.highlight.collectAsStateWithLifecycle()
+    // Where the sentence was tapped for the panel now open; null while none is, or for the card's own word.
+    var tappedAt by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(panel == null) { if (panel == null) tappedAt = null }
+    val lookUpWord = { card: ReviewCardUi ->
+        tappedAt = null
+        panelModel.showSearched(card.expression, card.reading)
+    }
     // The keys of a computer. A button that had the focus is gone with its card, so the focus comes back for each one.
     val keyFocus = remember { FocusRequester() }
     if (actions.isDesktop) LaunchedEffect(cardKey(state), state.revealed, panel == null) { if (panel == null) keyFocus.requestFocus() }
@@ -382,7 +401,7 @@ fun ReviewScreen(
                     viewModel = viewModel,
                     onUndo = { undo(null) },
                     onClose = onClose,
-                    onLookUp = { card -> panelModel.showSearched(card.expression, card.reading) },
+                    onLookUp = lookUpWord,
                     onOpenBook = onOpenBook,
                     openable = openable,
                     onOpenManga = onOpenManga,
@@ -462,6 +481,16 @@ fun ReviewScreen(
                                     onReveal = viewModel::reveal,
                                     onAnswer = answer,
                                     onScrolled = { cardScrolled = it },
+                                    lookedUp = tappedAt?.let { at -> highlight?.takeIf { panel != null }?.let { (at - it.back) until (at - it.back + it.length) } },
+                                    onLookUp = { at ->
+                                        val sentence = card.sentence?.text
+                                        if (at == null || sentence == null) {
+                                            lookUpWord(card)
+                                        } else {
+                                            tappedAt = at
+                                            panelModel.onTap(lookupAt(sentence, at))
+                                        }
+                                    },
                                     modifier = Modifier.fillMaxSize(),
                                 )
                             }
@@ -515,6 +544,9 @@ fun ReviewScreen(
                 showAnki = ankiEnabled,
                 onSetStarred = panelModel::setStarred,
                 onListen = panelModel::listen,
+                onLearn = panelModel::learn,
+                onShorterMatch = { panelModel.changeMatch(longer = false) },
+                onLongerMatch = { panelModel.changeMatch(longer = true) },
                 onLookupWord = panelModel::lookupWord,
                 onShowKanji = panelModel::showKanji,
                 onBack = { panelModel.back() },
@@ -711,7 +743,12 @@ private fun CardFace(
     leave: Leaving? = null,
     onLeft: () -> Unit = {},
     onScrolled: (Int) -> Unit = {},
+    /** The part of the sentence being looked up. */
+    lookedUp: IntRange? = null,
+    /** A tap on a character of the sentence, or on the card's word (null), once the answer shows. */
+    onLookUp: (Int?) -> Unit = {},
 ) {
+    val lookUpNow by rememberUpdatedState(onLookUp)
     val sentence = card.sentence.takeIf { showSentence }
     val offset = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
@@ -785,6 +822,7 @@ private fun CardFace(
         val picture by produceState(pictures?.loaded(card.sentence), card.sentence, pictures) {
             value = card.sentence?.takeIf { it.manga != null }?.let { pictures?.load(it) }
         }
+        val deckPicture by produceState<ImageBitmap?>(null, card.picture) { value = card.picture?.let { loadPicture(it) } }
         val scroll = rememberScrollState()
         var backTop by remember { mutableIntStateOf(0) }
         val viewport = constraints.maxHeight
@@ -828,15 +866,27 @@ private fun CardFace(
                         )
                         Spacer(Modifier.height(8.dp))
                     }
+                    // The front reveals the answer wherever it is tapped; with the answer there, words are looked up as in a book.
+                    val word = if (revealed) Modifier.pointerInput(card.wordId) { detectTapGestures { lookUpNow(null) } } else Modifier
                     if (sentence != null) {
+                        var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
                         Text(
-                            marked(sentence),
+                            marked(sentence, lookedUp),
                             style = MaterialTheme.typography.headlineSmall.ja(),
                             textAlign = if (sentence.text.length > LONG_SENTENCE_CHARS) TextAlign.Start else TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth(),
+                            onTextLayout = { layout = it },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .then(
+                                    if (revealed) {
+                                        Modifier.pointerInput(sentence) { detectTapGestures { tap -> layout?.characterAt(tap)?.let { lookUpNow(it) } } }
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
                         )
                     } else {
-                        Text(card.expression, style = MaterialTheme.typography.displaySmall.ja(), textAlign = TextAlign.Center)
+                        Text(card.expression, style = MaterialTheme.typography.displaySmall.ja(), textAlign = TextAlign.Center, modifier = word)
                     }
                 }
                 AnimatedVisibility(
@@ -856,15 +906,15 @@ private fun CardFace(
                     if (sentence != null) {
                         // The word on its own, the largest thing on the back. Its reading stands there once:
                         // with its accent when that is known, over the kanji otherwise.
-                        when {
+                        Box(Modifier.pointerInput(card.wordId) { detectTapGestures { lookUpNow(null) } }) { when {
                             pitch.isEmpty() -> Headword(remember(card) { Furigana.shown(card.expression, card.reading, card.furigana) }, large = true)
                             card.reading.isEmpty() || card.reading == card.expression ->
                                 PitchReading(pitch, style = MaterialTheme.typography.headlineLarge)
-                            else -> {
+                            else -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(card.expression, style = MaterialTheme.typography.headlineLarge.ja())
                                 PitchReading(pitch, Modifier.padding(top = 8.dp), MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Normal))
                             }
-                        }
+                        } }
                         Spacer(Modifier.height(10.dp))
                     } else if (reading != null) {
                         val style = MaterialTheme.typography.headlineSmall
@@ -876,6 +926,15 @@ private fun CardFace(
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Normal).ja(),
                         textAlign = TextAlign.Center,
                     )
+                    if (sentence != null && card.sentenceMeaning.isNotEmpty()) {
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            card.sentenceMeaning,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
                     if (card.note.isNotEmpty()) {
                         Spacer(Modifier.height(16.dp))
                         Text(
@@ -893,6 +952,10 @@ private fun CardFace(
                     picture?.let {
                         Spacer(Modifier.height(16.dp))
                         MangaPictureView(it, Modifier.widthIn(max = 420.dp).heightIn(max = 280.dp))
+                    }
+                    deckPicture?.let {
+                        Spacer(Modifier.height(16.dp))
+                        Image(it, contentDescription = null, modifier = Modifier.widthIn(max = 420.dp).heightIn(max = 200.dp).clip(RoundedCornerShape(12.dp)))
                     }
                     val title = card.sentence?.bookTitle
                     if (!title.isNullOrBlank()) {
@@ -973,6 +1036,17 @@ private fun CardFace(
     }
 }
 
+/** A deck's picture, small enough for a card; null if it can't be shown. */
+internal suspend fun loadPicture(file: File): ImageBitmap? = withContext(Dispatchers.IO) {
+    try {
+        decodePictureWithin(file.readBytes(), MAX_PICTURE_SIDE)
+    } catch (e: IOException) {
+        HonmaniLog.w("Honmani.decks", "No picture for a card", e)
+        null
+    }
+}
+
+private const val MAX_PICTURE_SIDE = 1024
 private val CARD_PADDING = 20.dp
 
 /** In a wide window: longer lines are hard to follow. */
@@ -1016,7 +1090,8 @@ private const val FRONT_BIAS = 0.3f
 
 /** The sentence with the looked-up word set apart. */
 @Composable
-private fun marked(sentence: ReviewSentence): AnnotatedString {
+private fun marked(sentence: ReviewSentence, lookedUp: IntRange? = null): AnnotatedString {
+    val background = SpanStyle(background = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
     val highlight = SpanStyle(
         fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.primary,
@@ -1026,7 +1101,20 @@ private fun marked(sentence: ReviewSentence): AnnotatedString {
         append(sentence.text.substring(0, sentence.start))
         withStyle(highlight) { append(sentence.text.substring(sentence.start, sentence.end)) }
         append(sentence.text.substring(sentence.end))
+        if (lookedUp != null && !lookedUp.isEmpty() && lookedUp.first >= 0 && lookedUp.last < sentence.text.length) {
+            addStyle(background, lookedUp.first, lookedUp.last + 1)
+        }
     }
+}
+
+/** The character under [tap]; null beside the text. */
+internal fun TextLayoutResult.characterAt(tap: Offset): Int? {
+    val line = getLineForVerticalPosition(tap.y)
+    if (tap.y < 0 || tap.y > size.height || tap.x < getLineLeft(line) || tap.x > getLineRight(line)) return null
+    // The offset is the nearest gap between two characters: the one before it when the finger is left of the gap.
+    val near = getOffsetForPosition(tap)
+    val at = if (near > getLineStart(line) && tap.x < getHorizontalPosition(near, true)) near - 1 else near
+    return at.takeIf { it < layoutInput.text.length }
 }
 
 /**

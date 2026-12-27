@@ -1,0 +1,166 @@
+package app.honmani.reader.data.decks
+
+import app.honmani.reader.data.words.WordRepository
+import app.honmani.reader.data.writeAtomically
+import app.honmani.reader.diagnostics.logWarning
+import java.io.File
+import java.io.IOException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+/** A word of a deck. The names of its [picture], [wordAudio] and [sentenceAudio] are files of the deck's `media` folder; empty if none. */
+@Serializable
+data class DeckCard(
+    val expression: String,
+    val reading: String,
+    val gloss: String,
+    val sentence: String = "",
+    /** The word's place in [sentence]; 0 to 0 if it was not found. */
+    val start: Int = 0,
+    val end: Int = 0,
+    val sentenceMeaning: String = "",
+    val picture: String = "",
+    val wordAudio: String = "",
+    val sentenceAudio: String = "",
+) {
+    val key: String get() = WordRepository.key(expression, reading)
+}
+
+@Serializable
+data class DeckContent(val name: String, val addedAt: Long, val cards: List<DeckCard>)
+
+/** A deck on this device. */
+class StudyDeck(val id: String, val dir: File, val content: DeckContent, val started: Set<String>) {
+    val name: String get() = content.name
+    val cards: List<DeckCard> get() = content.cards
+
+    private val byKey: Map<String, DeckCard> by lazy { cards.associateBy { it.key } }
+    private val places: Map<String, Int> by lazy { HashMap<String, Int>().apply { cards.forEachIndexed { i, card -> putIfAbsent(card.expression, i) } } }
+
+    fun card(key: String): DeckCard? = byKey[key]
+
+    /** Where a word stands in the deck, by how it is written. */
+    fun place(expression: String): Int? = places[expression]
+
+    fun file(name: String): File? = name.takeIf { it.isNotEmpty() }?.let { File(File(dir, DeckStore.MEDIA), it) }?.takeIf { it.isFile }
+
+    fun withStarted(keys: Set<String>) = StudyDeck(id, dir, content, keys)
+}
+
+/** What the decks know about a word for its review card. */
+class DeckExtras(val deck: String, val card: DeckCard, val picture: File?, val wordAudio: File?, val sentenceAudio: File?)
+
+/**
+ * The Anki decks added to Honmani, as files: `<id>/deck.json` (its words), `<id>/media/` and `<id>/started.json` (the
+ * words that went into the reader's own once, so that one deleted there does not come back as new). A deck's other
+ * words are no words of the reader yet and stay out of the word list, the book's marks and the backup.
+ */
+class DeckStore(private val root: File, private val now: () -> Long = System::currentTimeMillis) {
+    private val lock = Mutex()
+    private val loaded = MutableStateFlow<List<StudyDeck>?>(null)
+
+    /** The decks in the order they were added. */
+    val decks: Flow<List<StudyDeck>> = loaded.filterNotNull().onStart { all() }
+
+    suspend fun all(): List<StudyDeck> = loaded.value ?: lock.withLock { loadLocked() }
+
+    /** The first deck that has the word. */
+    suspend fun extras(expression: String, reading: String): DeckExtras? {
+        val key = WordRepository.key(expression, reading)
+        for (deck in all()) {
+            val card = deck.card(key) ?: continue
+            return DeckExtras(deck.name, card, deck.file(card.picture), deck.file(card.wordAudio), deck.file(card.sentenceAudio))
+        }
+        return null
+    }
+
+    /** Remembers that the words with [keys] were taken from the deck. */
+    suspend fun markStarted(id: String, keys: Collection<String>) {
+        if (keys.isEmpty()) return
+        lock.withLock {
+            val decks = loadLocked()
+            val deck = decks.firstOrNull { it.id == id } ?: return@withLock
+            val started = deck.started + keys
+            if (started.size == deck.started.size) return@withLock
+            withContext(Dispatchers.IO) { writeAtomically(File(deck.dir, STARTED)) { it.writeText(JSON.encodeToString(started.toList())) } }
+            loaded.value = decks.map { if (it.id == id) it.withStarted(started) else it }
+        }
+    }
+
+    /**
+     * Adds a deck: [fill] makes its cards and puts their media into the folder it is given. Nothing of it stays if
+     * [fill] fails or is cancelled. A deck of the same name is replaced and keeps which words were started.
+     */
+    suspend fun add(name: String, fill: suspend (media: File) -> List<DeckCard>): StudyDeck {
+        val id = "d${now()}"
+        val building = File(root, "$BUILDING$id")
+        try {
+            val media = File(building, MEDIA)
+            withContext(Dispatchers.IO) { if (!media.mkdirs()) throw IOException("No folder for the deck") }
+            val cards = fill(media)
+            return lock.withLock {
+                val before = loadLocked()
+                val replaced = before.firstOrNull { it.name == name }
+                withContext(Dispatchers.IO) {
+                    val content = DeckContent(name, replaced?.content?.addedAt ?: now(), cards)
+                    File(building, DECK).writeText(JSON.encodeToString(content))
+                    if (replaced != null) File(building, STARTED).writeText(JSON.encodeToString(replaced.started.toList()))
+                    val dir = File(root, id)
+                    if (!building.renameTo(dir)) throw IOException("The deck's folder can't be moved")
+                    replaced?.dir?.deleteRecursively()
+                    val deck = StudyDeck(id, dir, content, replaced?.started.orEmpty())
+                    loaded.value = (before.filter { it.id != replaced?.id } + deck).sortedBy { it.content.addedAt }
+                    deck
+                }
+            }
+        } finally {
+            building.deleteRecursively()
+        }
+    }
+
+    /** Removes the deck with its media; words taken from it stay the reader's. */
+    suspend fun remove(id: String) = lock.withLock {
+        val decks = loadLocked()
+        val deck = decks.firstOrNull { it.id == id } ?: return@withLock
+        loaded.value = decks - deck
+        withContext(Dispatchers.IO) { deck.dir.deleteRecursively() }
+        Unit
+    }
+
+    private suspend fun loadLocked(): List<StudyDeck> = loaded.value ?: withContext(Dispatchers.IO) {
+        val found = root.listFiles()?.filter { it.isDirectory }.orEmpty()
+        found.mapNotNull { dir ->
+            // Left over from an app that ended while a deck was added; one being added now has not loaded yet.
+            if (dir.name.startsWith(BUILDING)) {
+                if (now() - dir.lastModified() > STALE_MS) dir.deleteRecursively()
+                return@mapNotNull null
+            }
+            try {
+                val content = JSON.decodeFromString<DeckContent>(File(dir, DECK).readText())
+                val started = File(dir, STARTED).takeIf { it.isFile }?.let { JSON.decodeFromString<List<String>>(it.readText()).toSet() }.orEmpty()
+                StudyDeck(dir.name, dir, content, started)
+            } catch (e: Exception) {
+                logWarning(TAG, "A deck can't be read", e)
+                null
+            }
+        }.sortedBy { it.content.addedAt }
+    }.also { loaded.value = it }
+
+    companion object {
+        internal const val MEDIA = "media"
+        private const val DECK = "deck.json"
+        private const val STARTED = "started.json"
+        private const val BUILDING = "adding-"
+        private const val STALE_MS = 24 * 3_600_000L
+        private const val TAG = "Honmani.decks"
+        private val JSON = Json { ignoreUnknownKeys = true }
+    }
+}

@@ -167,8 +167,17 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
   window's X: `taskkill` also hits the launcher's hidden window and hangs it. Keep the shipped app free of test hooks.
 - **Manga:** the library is `manga-library.json`, not Room; recognised text is cached per page outside the backup. Text comes from a `.mokuro`
   file, then the cache, then the models; one page at a time (`MangaPageOcrService`), a new chapter job replaces the running one.
-- **No decks:** the "What to review" sheet lists today's cards, starred words, all words and every book with its counts (`ReviewPool`, the same
+- **No decks of one's own:** the "What to review" sheet lists today's cards, starred words, all words and every book with its counts (`ReviewPool`, the same
   rule as `ReviewSession.start`). Own named decks would be upkeep and leave due cards lying in some of them.
+- **Lookups on a review card:** once the answer shows, a tap on the sentence or the word opens the lookup panel like in a book, with origin REVIEW:
+  nothing is saved (only by "+ Learn") and no card lapses. Before that every tap reveals the answer.
+- **Added Anki decks** (`data/decks`, `ui/decks`): `AnkiPackage` reads .apkg files itself (three formats; the newest is Zstandard, hence zstd-jni).
+  A deck is files under `filesDir/decks`, no table: its words are not the reader's until a review starts them (`ReviewRepository.introduceNew`), or
+  1,500 of them would flood the word list, the book's marks, every count and the backup. `started.json` keeps a deleted word from coming back. Own
+  words and each deck take turns; a deck keeps its order. Started words are ordinary ones and are backed up; the deck itself is not (add the file
+  again, it finds its words by their key). Kana words keep the deck's spelling, others become the dictionary's, so a deck's word and one looked up
+  in a book are the same. Anki's collation `unicase` does not exist here: never sort or compare names in SQL.
+  Real files: `HONMANI_TEST_DECK=<file.apkg> ./gradlew :shared:jvmTest --tests '*AnkiPackageTest*' --info`.
 - **Correcting a match** (the arrows of the lookup panel) replaces the saved lookup of the match before it, or parts of words land in the review.
 - **Search in Mihon** (while searching the shelf, only if Mihon is installed): action `eu.kanade.tachiyomi.SEARCH` with the extra `query`, sent to that
   package only; it opens Mihon's search over all sources (checked with 0.21.3). The app itself knows no sources.

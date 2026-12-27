@@ -1409,6 +1409,66 @@
     <!-- Cards due today, and those that would be reviewed early or are new -->
     <string name="review_scope_count">%1$d due · %2$d more</string>
     <string name="review_scope_none">No cards</string>
+    <string name="review_scope_decks">Anki decks</string>
+    <!-- Of an Anki deck: cards due, new words today, words for later days -->
+    <string name="review_scope_deck_count">%1$d due · %2$d new · %3$d for later</string>
+    <string name="review_scope_deck_done">%1$d due · every word started</string>
+    <string name="review_page_deck_body">The words of this deck only. New ones start in the deck's order, up to your daily number.</string>
+    <string name="review_page_deck_nothing_title">Done with this deck for today</string>
+    <string name="review_page_deck_nothing_body">New words of it come tomorrow. You can raise the daily number in the review settings.</string>
+    <string name="deck_add">Add an Anki deck…</string>
+    <string name="deck_add_hint">A file ending in .apkg, for example from ankiweb.net/shared/decks</string>
+    <string name="deck_about">About this deck: %1$s</string>
+    <string name="deck_reading_file">Reading the deck…</string>
+    <string name="deck_copying">Copying words, sound and pictures…</string>
+    <string name="deck_example">Your cards will look like this</string>
+    <string name="deck_next_example">Another one</string>
+    <string name="deck_example_none">No Japanese word in this field. Choose another one below.</string>
+    <!-- What an example card has recordings of: "word", "sentence" or both -->
+    <string name="deck_example_sound">With sound: %1$s</string>
+    <string name="deck_example_sound_word">word</string>
+    <string name="deck_example_sound_sentence">sentence</string>
+    <string name="deck_fields">Something in the wrong place?</string>
+    <string name="deck_field_none">None</string>
+    <string name="deck_card_type">Kind of card</string>
+    <string name="deck_role_word">Word</string>
+    <string name="deck_role_reading">Reading</string>
+    <string name="deck_role_meaning">Meaning</string>
+    <string name="deck_role_sentence">Sentence</string>
+    <string name="deck_role_sentence_meaning">Meaning of the sentence</string>
+    <string name="deck_role_word_audio">Sound of the word</string>
+    <string name="deck_role_sentence_audio">Sound of the sentence</string>
+    <string name="deck_role_picture">Picture</string>
+    <string name="deck_progress">Bring my progress</string>
+    <plurals name="deck_progress_note">
+        <item quantity="one">%1$d card was already studied in Anki and goes on from there.</item>
+        <item quantity="other">%1$d cards were already studied in Anki and go on from there.</item>
+    </plurals>
+    <string name="deck_how">New words join your daily reviews, taking turns with the words you save while reading. Words you already know are left out.</string>
+    <plurals name="deck_add_words">
+        <item quantity="one">Add %1$d word</item>
+        <item quantity="other">Add %1$d words</item>
+    </plurals>
+    <plurals name="deck_added">
+        <item quantity="one">%2$s added with %1$d word.</item>
+        <item quantity="other">%2$s added with %1$d words.</item>
+    </plurals>
+    <string name="deck_added_progress">From Anki: %1$d known, %2$d in review.</string>
+    <string name="deck_failed">The deck could not be added. Try downloading the file again.</string>
+    <string name="deck_not_a_deck">This file is not an Anki deck. Anki decks end in .apkg.</string>
+    <string name="deck_no_words">No Japanese words were found in this deck.</string>
+    <string name="deck_too_large">This deck is too large for Honmani.</string>
+    <string name="deck_no_space">There is not enough free space on this device for the deck.</string>
+    <plurals name="deck_standing_total">
+        <item quantity="one">%1$d word</item>
+        <item quantity="other">%1$d words</item>
+    </plurals>
+    <string name="deck_standing_known">Known</string>
+    <string name="deck_standing_learning">In your reviews</string>
+    <string name="deck_standing_waiting">Still to come</string>
+    <string name="deck_remove">Remove deck</string>
+    <string name="deck_remove_title">Remove %1$s?</string>
+    <string name="deck_remove_text">Its sound, pictures and the words you have not started go. Words you already review stay with their progress.</string>
     <!-- Under the answer buttons: when the card comes back -->
     <string name="review_next_forgot">again today</string>
     <plurals name="review_next_got_it">
@@ -2352,6 +2412,8 @@
     <string name="settings_ai_explain_status_on">Enabled with your API key</string>
     <string name="about_cc_by_4_0">Creative Commons Attribution 4.0</string>
     <string name="about_mit">MIT Licence</string>
+    <string name="about_zstd">zstd-jni and Zstandard</string>
+    <string name="about_zstd_details">Unpacks newer Anki deck files · BSD 2-Clause (zstd-jni, Luben Karavelov), BSD 3-Clause (Zstandard, Meta Platforms)</string>
     <string name="about_onnxruntime">ONNX Runtime</string>
     <string name="about_onnxruntime_details">On-device neural network inference · MIT</string>
     <string name="about_ndlocr">NDLOCR-Lite</string>

@@ -72,6 +72,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.honmani.reader.data.library.BookEntity
+import app.honmani.reader.data.review.ReviewScope
 import app.honmani.reader.data.words.WordEntity
 import app.honmani.reader.data.words.WordLookupEntity
 import app.honmani.reader.data.words.WordStatus
@@ -146,6 +147,9 @@ import app.honmani.reader.ui.anki.rememberKnownFromAnki
 import app.honmani.reader.ui.anki.showAnkiCheck
 import app.honmani.reader.ui.anki.showAnkiResult
 import app.honmani.reader.ui.anki.showVoiceProblem
+import app.honmani.reader.ui.decks.DeckImportSheet
+import app.honmani.reader.ui.decks.DeckImportViewModel
+import app.honmani.reader.ui.decks.ReviewDecks
 import app.honmani.reader.ui.dismissOnTap
 import app.honmani.reader.ui.keepTaps
 import app.honmani.reader.ui.known.KnownWordsCard
@@ -211,6 +215,11 @@ fun WordsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val reviewRepository = LocalHonmaniContainer.current.reviewRepository
+    val container = LocalHonmaniContainer.current
+    val decks by container.deckStore.decks.collectAsStateWithLifecycle(emptyList())
+    val deckImport: DeckImportViewModel = viewModel(factory = DeckImportViewModel.factory(container))
+    val platform = LocalPlatformActions.current
+    DeckImportSheet(deckImport)
     val reviewPace by remember(reviewRepository) { reviewRepository.observeSummary().map { it.millisPerCard } }.collectAsStateWithLifecycle(null)
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -453,6 +462,15 @@ fun WordsScreen(
                     hasWords = uiState.learning?.isEmpty() != true || uiState.known?.isEmpty() != true,
                     readNext = readNext,
                     onReadNext = onReadNext,
+                    decks = ReviewDecks(
+                        decks = decks,
+                        standing = container.reviewRepository::observeDeckProgress,
+                        onAdd = { scope.launch { platform.pickBookFile(listOf("apkg"))?.let(deckImport::open) } },
+                        onRemove = { deck ->
+                            if (reviewChoice.scope == ReviewScope.Deck(deck.id, deck.name)) reviewChoice.onChange(ReviewScope.Due)
+                            container.applicationScope.launch { container.deckStore.remove(deck.id) }
+                        },
+                    ),
                 )
                 WordsPage.DICTIONARY -> DictionaryPage(
                     padding = padding,

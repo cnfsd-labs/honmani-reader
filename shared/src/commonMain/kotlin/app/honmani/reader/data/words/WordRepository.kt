@@ -441,7 +441,7 @@ class WordRepository(
         const val KEPT_LOOKUPS = 10
         const val REPEAT_WINDOW_MS = 60L * 60 * 1000
         private const val MAX_SENTENCE_LENGTH = 400
-        private const val MAX_GLOSS_LENGTH = 200
+        const val MAX_GLOSS_LENGTH = 200
 
         /** Longest note on a word; the review dialog stops typing here. */
         const val MAX_NOTE_LENGTH = 500

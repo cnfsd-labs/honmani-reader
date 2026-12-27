@@ -1,0 +1,240 @@
+package app.honmani.reader.ui.decks
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import app.honmani.reader.data.decks.AnkiPackage
+import app.honmani.reader.data.decks.AnkiPackageException
+import app.honmani.reader.data.decks.DeckFields
+import app.honmani.reader.data.decks.DeckImporter
+import app.honmani.reader.data.decks.DeckRole
+import app.honmani.reader.data.decks.DeckSample
+import app.honmani.reader.data.decks.NoSpaceForDeckException
+import app.honmani.reader.diagnostics.logWarning
+import app.honmani.reader.sharedui.platform.HonmaniContainer
+import app.honmani.reader.sharedui.platform.PickedPlatformFile
+import app.honmani.reader.sharedui.platform.pluralOf
+import app.honmani.reader.sharedui.platform.textOf
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.deck_added
+import app.honmani.reader.sharedui.resources.deck_added_progress
+import app.honmani.reader.sharedui.resources.deck_failed
+import app.honmani.reader.sharedui.resources.deck_no_space
+import app.honmani.reader.sharedui.resources.deck_no_words
+import app.honmani.reader.sharedui.resources.deck_not_a_deck
+import app.honmani.reader.sharedui.resources.deck_too_large
+import app.honmani.reader.ui.review.loadPicture
+import java.io.File
+import java.io.IOException
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * Adding an Anki deck file: it is read, the reader sees one of its cards and may correct which field holds what, and
+ * then its words and media are copied. Nothing is kept before the last step; closing the sheet stops any step.
+ */
+class DeckImportViewModel(private val container: HonmaniContainer) : ViewModel() {
+    sealed interface Step {
+        data class Reading(val name: String) : Step
+
+        data class Choose(
+            val source: AnkiPackage,
+            val name: String,
+            /** Which of [AnkiPackage.noteTypes]. */
+            val type: Int,
+            val roles: Map<DeckRole, Int>,
+            val withProgress: Boolean = true,
+            /** The note shown as the example, among those with a word. */
+            val example: Int = 0,
+        ) : Step {
+            val fieldNames: List<String> get() = source.noteTypes[type].fieldNames
+
+            /** The notes with a word, as cards. */
+            val samples: List<DeckSample> by lazy { source.noteTypes[type].notes.mapNotNull { DeckImporter.sample(source, it, roles) } }
+
+            /** Notes that were studied in Anki; 0 for a deck shared without its reviews. */
+            val studied: Int by lazy { source.noteTypes[type].notes.count { it.progress != null } }
+        }
+
+        data class Copying(val name: String, val progress: Float) : Step
+    }
+
+    var step by mutableStateOf<Step?>(null)
+        private set
+
+    private var job: Job? = null
+    private var opened: AnkiPackage? = null
+    private val workDir = File(container.cacheDir, "deck-import")
+
+    fun open(picked: PickedPlatformFile) {
+        if (step != null) return
+        val fileName = picked.name.substringBeforeLast('.')
+        step = Step.Reading(fileName)
+        job = viewModelScope.launch {
+            guarded {
+                val chosen = withContext(Dispatchers.IO) {
+                    workDir.deleteRecursively()
+                    workDir.mkdirs()
+                    // A document is a stream, and a ZIP has to be read from its end.
+                    val file = picked.localFile ?: File(workDir, "deck.apkg").also { copy ->
+                        val input = picked.openStream() ?: throw IOException("The file can't be opened")
+                        input.use { from ->
+                            copy.outputStream().use { to ->
+                                val buffer = ByteArray(1 shl 16)
+                                var copied = 0L
+                                while (true) {
+                                    val read = from.read(buffer)
+                                    if (read < 0) break
+                                    to.write(buffer, 0, read)
+                                    copied += read
+                                    if (copied > MAX_FILE_BYTES) throw AnkiPackageException(AnkiPackageException.Reason.TOO_LARGE, "Deck file over the limit")
+                                    if (workDir.usableSpace < SPARE_BYTES) throw NoSpaceForDeckException()
+                                }
+                            }
+                        }
+                    }
+                    val source = AnkiPackage.open(file, workDir)
+                    opened = source
+                    val types = source.noteTypes.map { type -> type to DeckFields.guess(type.fieldNames, type.notes.map { it.fields }) }
+                    // The note type that gives the most words; its samples are worked out here, off the main thread.
+                    types.mapIndexed { i, (_, roles) -> Step.Choose(source, source.name.ifEmpty { fileName }, i, roles) }
+                        .maxByOrNull { it.samples.size }?.takeIf { it.samples.isNotEmpty() }?.withExample()
+                }
+                if (chosen == null) finish(textOf(Res.string.deck_no_words)) else step = chosen
+            }
+        }
+    }
+
+    fun setType(type: Int) = change { choose ->
+        val chosen = choose.source.noteTypes[type]
+        choose.copy(type = type, roles = DeckFields.guess(chosen.fieldNames, chosen.notes.map { it.fields })).withExample()
+    }
+
+    /** [field] null: the deck has none. */
+    fun setField(role: DeckRole, field: Int?) = change { choose ->
+        choose.copy(roles = if (field == null) choose.roles - role else choose.roles + (role to field)).let { if (role == DeckRole.WORD) it.withExample() else it }
+    }
+
+    fun setWithProgress(on: Boolean) {
+        (step as? Step.Choose)?.let { step = it.copy(withProgress = on) }
+    }
+
+    fun nextExample() {
+        (step as? Step.Choose)?.let { if (it.samples.isNotEmpty()) step = it.copy(example = (it.example + 1) % it.samples.size) }
+    }
+
+    /** Works the samples out off the main thread before they are shown. */
+    private fun change(edit: (Step.Choose) -> Step.Choose) {
+        val choose = step as? Step.Choose ?: return
+        job?.cancel()
+        job = viewModelScope.launch {
+            val changed = withContext(Dispatchers.Default) { edit(choose).also { it.samples } }
+            if (step is Step.Choose) step = changed
+        }
+    }
+
+    /** A card with everything the deck has shows best what comes over. */
+    private fun Step.Choose.withExample(): Step.Choose {
+        val best = samples.take(EXAMPLES).withIndex().maxByOrNull { (_, card) ->
+            listOf(card.meaning.isNotEmpty(), card.sentence.end > 0, card.sentenceMeaning.isNotEmpty(), card.picture != null, card.wordAudio != null).count { it }
+        }
+        return copy(example = best?.index ?: 0)
+    }
+
+    /** The picture of an example, from the deck file. */
+    suspend fun picture(name: String): ImageBitmap? {
+        val source = opened ?: return null
+        val file = File(workDir, "example")
+        val copied = withContext(Dispatchers.IO) {
+            try {
+                source.copyMedia(name, file)
+            } catch (e: Exception) {
+                // Closed under the example, or damaged: the card shows without it.
+                logWarning(TAG, "No picture for the example", e)
+                false
+            }
+        }
+        return if (copied) loadPicture(file) else null
+    }
+
+    fun import() {
+        val choose = step as? Step.Choose ?: return
+        step = Step.Copying(choose.name, 0f)
+        job?.cancel()
+        job = viewModelScope.launch {
+            guarded {
+                val done = container.deckImporter.import(
+                    choose.source, choose.source.noteTypes[choose.type], choose.roles, choose.name,
+                    withProgress = choose.withProgress, knownAfterDays = container.reviewSettings.knownAfterDays.value,
+                ) { progress ->
+                    // Whole percents: a deck has thousands of files.
+                    val shown = (step as? Step.Copying)?.progress ?: return@import
+                    if (progress - shown >= 0.01f || progress >= 1f) step = Step.Copying(choose.name, progress)
+                }
+                val added = pluralOf(Res.plurals.deck_added, done.deck.cards.size, done.deck.cards.size, choose.name)
+                finish(if (done.known + done.learning == 0) added else added + " " + textOf(Res.string.deck_added_progress, done.known, done.learning))
+            }
+        }
+    }
+
+    fun cancel() {
+        job?.cancel()
+        job = null
+        step = null
+        close()
+    }
+
+    private fun finish(message: String) {
+        step = null
+        close()
+        container.showMessage(message)
+    }
+
+    private fun close() {
+        val source = opened
+        opened = null
+        container.applicationScope.launch(Dispatchers.IO) {
+            source?.close()
+            if (step == null) workDir.deleteRecursively()
+        }
+    }
+
+    private suspend fun guarded(block: suspend () -> Unit) {
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logWarning(TAG, "Adding a deck failed", e)
+            finish(
+                textOf(
+                    when {
+                        e is NoSpaceForDeckException || e.message?.contains("ENOSPC") == true -> Res.string.deck_no_space
+                        e is AnkiPackageException && e.reason == AnkiPackageException.Reason.TOO_LARGE -> Res.string.deck_too_large
+                        e is AnkiPackageException -> Res.string.deck_not_a_deck
+                        else -> Res.string.deck_failed
+                    },
+                ),
+            )
+        }
+    }
+
+    override fun onCleared() = cancel()
+
+    companion object {
+        private const val TAG = "Honmani.decks"
+        private const val EXAMPLES = 40
+        private const val MAX_FILE_BYTES = 4L * 1024 * 1024 * 1024
+        private const val SPARE_BYTES = 200L * 1024 * 1024
+
+        fun factory(container: HonmaniContainer) = viewModelFactory { initializer { DeckImportViewModel(container) } }
+    }
+}

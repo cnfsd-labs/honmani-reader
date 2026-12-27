@@ -19,6 +19,9 @@ interface ReviewAudio {
     /** Plays a card's sentence: the audiobook's recording if the book has one, else the phone's voice. */
     suspend fun sentence(text: String, bookId: Long?, bookTitle: String?): VoiceProblem?
 
+    /** Plays a recording that came with a deck. */
+    suspend fun recording(file: File): VoiceProblem? = VoiceProblem.FAILED
+
     /** Stops what plays; [reason] is for the log. Call it on the main thread. */
     fun stop(reason: String)
 
@@ -50,6 +53,8 @@ class WordAudioReview(
         if (found != null && audio.playFile(found) == null) return@guarded null
         audio.playSentence(text)
     }
+
+    override suspend fun recording(file: File): VoiceProblem? = guarded("recording") { audio.playFile(file) }
 
     /** [WordAudioPlayer.plays] after the last sound this started; another player start makes it stale. */
     private var lastPlay = -1

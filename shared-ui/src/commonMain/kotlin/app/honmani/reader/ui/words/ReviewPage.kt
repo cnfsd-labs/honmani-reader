@@ -35,12 +35,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -64,11 +67,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import app.honmani.reader.data.decks.StudyDeck
 import app.honmani.reader.data.library.BookEntity
 import app.honmani.reader.data.review.ReviewScope
 import app.honmani.reader.data.review.ScopeCount
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_cancel
+import app.honmani.reader.sharedui.resources.deck_about
+import app.honmani.reader.sharedui.resources.deck_add
+import app.honmani.reader.sharedui.resources.deck_add_hint
 import app.honmani.reader.sharedui.resources.library_empty_sample
 import app.honmani.reader.sharedui.resources.review_chip_all_learning
 import app.honmani.reader.sharedui.resources.review_chip_due
@@ -80,6 +87,9 @@ import app.honmani.reader.sharedui.resources.review_go_to_library
 import app.honmani.reader.sharedui.resources.review_page_ahead_body
 import app.honmani.reader.sharedui.resources.review_page_ahead_cards
 import app.honmani.reader.sharedui.resources.review_page_cards
+import app.honmani.reader.sharedui.resources.review_page_deck_body
+import app.honmani.reader.sharedui.resources.review_page_deck_nothing_body
+import app.honmani.reader.sharedui.resources.review_page_deck_nothing_title
 import app.honmani.reader.sharedui.resources.review_page_minutes
 import app.honmani.reader.sharedui.resources.review_page_new
 import app.honmani.reader.sharedui.resources.review_page_no_cards_body
@@ -94,6 +104,9 @@ import app.honmani.reader.sharedui.resources.review_page_reviews
 import app.honmani.reader.sharedui.resources.review_page_settings
 import app.honmani.reader.sharedui.resources.review_scope_books
 import app.honmani.reader.sharedui.resources.review_scope_count
+import app.honmani.reader.sharedui.resources.review_scope_deck_count
+import app.honmani.reader.sharedui.resources.review_scope_deck_done
+import app.honmani.reader.sharedui.resources.review_scope_decks
 import app.honmani.reader.sharedui.resources.review_scope_group
 import app.honmani.reader.sharedui.resources.review_scope_none
 import app.honmani.reader.sharedui.resources.review_scope_title
@@ -102,6 +115,8 @@ import app.honmani.reader.sharedui.resources.review_start
 import app.honmani.reader.sharedui.resources.review_start_description
 import app.honmani.reader.ui.CardArt
 import app.honmani.reader.ui.PullDownSheet
+import app.honmani.reader.ui.decks.DeckDialog
+import app.honmani.reader.ui.decks.ReviewDecks
 import app.honmani.reader.ui.review.ReadNext
 import app.honmani.reader.ui.review.ReadNextButton
 import app.honmani.reader.ui.review.ReviewScopeChoice
@@ -176,17 +191,20 @@ fun ReviewPage(
     /** Offered under the message when there is nothing to review: back to reading. */
     readNext: ReadNext? = null,
     onReadNext: (ReadNext) -> Unit = {},
+    decks: ReviewDecks = ReviewDecks(),
 ) {
-    val state = reviewPageState(choice.scope, due, newWords, starredLearning, hasWords)
+    val state = reviewPageState(choice.scope, due, newWords, starredLearning, hasWords || decks.decks.isNotEmpty())
     // Reviews only starts no new word.
     val newShown = if (choice.scope == ReviewScope.DueOnly) 0 else newWords
     var choosing by rememberSaveable { mutableStateOf(false) }
+    /** The deck whose dialog is open. */
+    var about by rememberSaveable { mutableStateOf<String?>(null) }
     val counts = remember { mutableStateMapOf<ReviewScope, ScopeCount>() }
-    LaunchedEffect(choice.scope, choosing, due, newWords, starredLearning) {
+    LaunchedEffect(choice.scope, choosing, due, newWords, starredLearning, decks.decks) {
         if (state.mode == ReviewPageMode.NoWords) return@LaunchedEffect
         val chosen = listOfNotNull(choice.scope.takeIf { it != ReviewScope.Due && it != ReviewScope.DueOnly })
         // The books one after another: each has its word list to read.
-        val wanted = if (choosing) chosen + GROUPS + choice.books.map { ReviewScope.Book(it.id, it.title) } else chosen
+        val wanted = if (choosing) chosen + decks.decks.map { ReviewScope.Deck(it.id, it.name) } + GROUPS + choice.books.map { ReviewScope.Book(it.id, it.title) } else chosen
         if (wanted.isEmpty()) return@LaunchedEffect
         val count = choice.counter?.invoke() ?: return@LaunchedEffect
         for (scope in wanted.distinct()) counts[scope] = count(scope)
@@ -246,7 +264,11 @@ fun ReviewPage(
                 }
                 ReviewPageMode.Nothing -> Message("済", Res.string.review_page_nothing_title, Res.string.review_page_nothing_body)
                 ReviewPageMode.Ahead -> if (ahead?.total == 0) {
-                    Message("空", Res.string.review_page_no_cards_title, Res.string.review_page_no_cards_body)
+                    if (choice.scope is ReviewScope.Deck) {
+                        Message("済", Res.string.review_page_deck_nothing_title, Res.string.review_page_deck_nothing_body)
+                    } else {
+                        Message("空", Res.string.review_page_no_cards_title, Res.string.review_page_no_cards_body)
+                    }
                 } else {
                     val total = ahead?.total
                     CardStack(cards = total ?: 1, onClick = onStart) {
@@ -254,9 +276,9 @@ fun ReviewPage(
                         Text(total?.toString().orEmpty(), style = MaterialTheme.typography.displayLarge, color = MaterialTheme.colorScheme.primary)
                         Text(pluralStringResource(Res.plurals.review_page_ahead_cards, total ?: 2), style = MaterialTheme.typography.titleMedium)
                     }
-                    if (ahead != null) Text(scopeCountText(ahead), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (ahead != null) Text(if (choice.scope is ReviewScope.Deck) deckCountText(ahead) else scopeCountText(ahead), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(
-                        stringResource(Res.string.review_page_ahead_body),
+                        stringResource(if (choice.scope is ReviewScope.Deck) Res.string.review_page_deck_body else Res.string.review_page_ahead_body),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
@@ -268,6 +290,9 @@ fun ReviewPage(
             if (readNext != null && state.mode in EMPTY_MODES) {
                 Spacer(Modifier.height(8.dp))
                 ReadNextButton(readNext, onReadNext)
+            }
+            if (state.mode == ReviewPageMode.NoWords && decks.onAdd != null) {
+                OutlinedButton(onClick = decks.onAdd) { Text(stringResource(Res.string.deck_add)) }
             }
             Spacer(Modifier.weight(1f))
             if (state.mode != ReviewPageMode.NoWords) ScopePicker(choice, onOpen = { choosing = true })
@@ -294,12 +319,18 @@ fun ReviewPage(
             }
         }
     }
+    decks.decks.firstOrNull { it.id == about }?.let { DeckDialog(it, decks, onDismiss = { about = null }) }
     if (choosing) {
         ScopeSheet(
             choice = choice,
             due = due,
             newWords = newWords,
             counts = counts,
+            decks = decks,
+            onAbout = {
+                choosing = false
+                about = it.id
+            },
             onPick = {
                 choosing = false
                 choice.onChange(it)
@@ -362,11 +393,16 @@ private fun scopeName(scope: ReviewScope): String = when (scope) {
     ReviewScope.Starred -> stringResource(Res.string.review_chip_starred)
     ReviewScope.AllLearning -> stringResource(Res.string.review_chip_all_learning)
     is ReviewScope.Book -> scope.title
+    is ReviewScope.Deck -> scope.name
 }
 
 @Composable
 private fun scopeCountText(count: ScopeCount): String =
     if (count.total == 0) stringResource(Res.string.review_scope_none) else stringResource(Res.string.review_scope_count, count.due, count.more)
+
+@Composable
+private fun deckCountText(count: ScopeCount): String =
+    if (count.more + count.later == 0) stringResource(Res.string.review_scope_deck_done, count.due) else stringResource(Res.string.review_scope_deck_count, count.due, count.more, count.later)
 
 /**
  * Every group of words a review can take, with its cards: today's, the starred ones, and each book like a deck
@@ -374,7 +410,7 @@ private fun scopeCountText(count: ScopeCount): String =
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ScopeSheet(choice: ReviewScopeChoice, due: Int, newWords: Int, counts: Map<ReviewScope, ScopeCount>, onPick: (ReviewScope) -> Unit, onDismiss: () -> Unit) {
+private fun ScopeSheet(choice: ReviewScopeChoice, due: Int, newWords: Int, counts: Map<ReviewScope, ScopeCount>, decks: ReviewDecks, onAbout: (StudyDeck) -> Unit, onPick: (ReviewScope) -> Unit, onDismiss: () -> Unit) {
     @Composable
     fun heading(text: StringResource) = Text(
         stringResource(text),
@@ -384,7 +420,7 @@ private fun ScopeSheet(choice: ReviewScopeChoice, due: Int, newWords: Int, count
     )
 
     @Composable
-    fun row(scope: ReviewScope, detail: String?) {
+    fun row(scope: ReviewScope, detail: String?, trailing: (@Composable () -> Unit)? = null) {
         val chosen = choice.scope == scope
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -405,6 +441,7 @@ private fun ScopeSheet(choice: ReviewScopeChoice, due: Int, newWords: Int, count
                 if (detail != null) Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (chosen) Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            trailing?.invoke()
         }
     }
     val books = choice.books.map { ReviewScope.Book(it.id, it.title) }.filter { it == choice.scope || (counts[it]?.total ?: 0) > 0 }
@@ -422,6 +459,35 @@ private fun ScopeSheet(choice: ReviewScopeChoice, due: Int, newWords: Int, count
                 val reviews = pluralStringResource(Res.plurals.review_page_reviews, due, due)
                 row(ReviewScope.Due, listOf(reviews, pluralStringResource(Res.plurals.review_page_new, newWords, newWords)).joinToString(" · "))
                 row(ReviewScope.DueOnly, reviews)
+            }
+            if (decks.decks.isNotEmpty() || decks.onAdd != null) {
+                item(key = "decks") {
+                    heading(Res.string.review_scope_decks)
+                    for (deck in decks.decks) {
+                        val scope = ReviewScope.Deck(deck.id, deck.name)
+                        row(scope, counts[scope]?.let { deckCountText(it) }) {
+                            IconButton(onClick = { onAbout(deck) }) { Icon(Icons.Outlined.Info, contentDescription = stringResource(Res.string.deck_about, deck.name)) }
+                        }
+                    }
+                    if (decks.onAdd != null) {
+                        Column(
+                            verticalArrangement = Arrangement.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(role = Role.Button) {
+                                    onDismiss()
+                                    decks.onAdd()
+                                }
+                                .heightIn(min = 56.dp)
+                                .padding(horizontal = 24.dp, vertical = 8.dp),
+                        ) {
+                            Text(stringResource(Res.string.deck_add), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
+                            if (decks.decks.isEmpty()) {
+                                Text(stringResource(Res.string.deck_add_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
             }
             item(key = "groups") {
                 heading(Res.string.review_scope_group)

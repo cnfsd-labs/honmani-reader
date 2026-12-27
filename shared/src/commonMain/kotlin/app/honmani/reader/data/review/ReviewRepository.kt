@@ -1,9 +1,17 @@
 package app.honmani.reader.data.review
 
 import app.honmani.reader.data.HonmaniDatabase
+import app.honmani.reader.data.decks.DeckCard
+import app.honmani.reader.data.decks.DeckStore
+import app.honmani.reader.data.decks.StudyDeck
 import app.honmani.reader.data.words.LookupOrigin
 import app.honmani.reader.data.words.WordEntity
+import app.honmani.reader.data.words.WordKey
+import app.honmani.reader.data.words.WordLookupEntity
+import app.honmani.reader.data.words.WordRepository
 import app.honmani.reader.data.words.WordScheduler
+import app.honmani.reader.data.words.WordScore
+import app.honmani.reader.data.words.WordStatus
 import app.honmani.reader.platform.inWriteTransaction
 import java.time.ZoneId
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -14,6 +22,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 /** A new card, or a Learning word that could become one ([card] null). */
@@ -22,6 +31,13 @@ class NewCandidate(val wordId: Long, val expression: String, val card: CardWithW
 /** [candidates] by [score] of their word, highest first; equal ones keep their order. */
 fun orderNew(candidates: List<NewCandidate>, score: (String) -> Double): List<NewCandidate> =
     candidates.map { it to score(it.expression) }.sortedByDescending { it.second }.map { it.first }
+
+/** One of each list in turn until all are used up. */
+fun <T> takeTurns(lists: List<List<T>>): List<T> =
+    (0 until (lists.maxOfOrNull { it.size } ?: 0)).flatMap { i -> lists.mapNotNull { it.getOrNull(i) } }
+
+/** How far the reader is with a deck of [total] words: [known], in review ([learning]) and still [waiting]. */
+data class DeckStanding(val known: Int, val learning: Int, val waiting: Int, val total: Int)
 
 /** What it takes to take back a review: the card as it was and the log row written. */
 class ReviewUndo(val before: ReviewCardEntity, val logId: Long)
@@ -39,6 +55,8 @@ class ReviewRepository(
     private val startHour: () -> Int = { 0 },
     /** How relevant a word (by how it is written) is to the book being read ([Relevance]); null without one. */
     private val relevance: suspend () -> ((String) -> Double)? = { null },
+    /** The Anki decks added to Honmani, whose words wait to be started here; null: none. */
+    private val decks: DeckStore? = null,
 ) {
     private val dao = database.reviewDao()
     private val words = database.wordDao()
@@ -128,8 +146,35 @@ class ReviewRepository(
         if (!withNew) return due
         val time = now()
         val left = maxOf(newPerDay - newWordsToday(), 0)
-        return due + minOf(left, dao.observeNewCardCount(time).first() + dao.observeUnintroducedCount().first())
+        return due + minOf(left, dao.observeNewCardCount(time).first() + dao.observeUnintroducedCount().first() + waiting().sumOf { it.cards.size })
     }
+
+    /** The cards of [deck] that wait to be started, in its order. */
+    private class Waiting(val deck: StudyDeck, val cards: List<DeckCard>)
+
+    /** The words of the decks that are neither saved nor were ever started from their deck; a word of two decks waits in the first. */
+    private suspend fun waiting(): List<Waiting> {
+        val all = decks?.all().orEmpty()
+        return if (all.isEmpty()) emptyList() else waiting(all, words.wordKeys())
+    }
+
+    private fun waiting(decks: List<StudyDeck>, saved: List<WordKey>): List<Waiting> {
+        val taken = saved.mapTo(HashSet()) { WordRepository.key(it.expression, it.reading) }
+        return decks.map { deck -> Waiting(deck, deck.cards.filter { it.key !in deck.started && taken.add(it.key) }) }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun observeWaitingCount(): Flow<Int> = decks?.decks?.flatMapLatest { all ->
+        if (all.isEmpty()) flowOf(0) else words.observeWordKeys().map { saved -> waiting(all, saved).sumOf { it.cards.size } }
+    }?.distinctUntilChanged() ?: flowOf(0)
+
+    /** How many of [deck]'s words are in the reader's own by how well they are known, again after each change. */
+    fun observeDeckProgress(deck: StudyDeck): Flow<DeckStanding> = words.observeWordKeys().map { saved ->
+        val status = saved.associate { WordRepository.key(it.expression, it.reading) to it.status }
+        val known = deck.cards.count { status[it.key] == WordStatus.LEARNED }
+        val learning = deck.cards.count { status[it.key] == WordStatus.LEARNING }
+        DeckStanding(known, learning, deck.cards.count { it.key !in status && it.key !in deck.started }, deck.cards.size)
+    }.distinctUntilChanged()
 
     /** Cards introduced but never reviewed, oldest first. */
     suspend fun newCards(limit: Int): List<CardWithWord> = dao.newCards(now(), limit)
@@ -144,19 +189,23 @@ class ReviewRepository(
         combine(
             dao.observeNewCardCount(now()),
             dao.observeUnintroducedCount(),
+            observeWaitingCount(),
             dao.observeFirstReviewsSince(dayStart),
-        ) { existing, fresh, done -> minOf(maxOf(limit - done, 0), existing + fresh) }
+        ) { existing, fresh, waiting, done -> minOf(maxOf(limit - done, 0), existing + fresh + waiting) }
     }
 
     /**
      * Up to [limit] new cards for a session: cards introduced but not reviewed yet, oldest
      * first, then Learning words without a card (best ranked first), which are introduced here.
      * With a book being read, the words that come up soonest and most often in it go first
-     * ([Relevance]); the others keep that order.
+     * ([Relevance]); the others keep that order. The reader's own words and each Anki deck take
+     * turns: a deck goes on in its own order, whatever is being read.
      */
     suspend fun introduceNew(limit: Int, filter: ReviewFilter? = null): List<CardWithWord> {
         if (limit <= 0) return emptyList()
         val score = filter?.score ?: relevance()
+        val waiting = waiting()
+        if (waiting.isNotEmpty()) return introduceWithDecks(limit, filter, score, waiting)
         return database.inWriteTransaction {
             if (score == null && filter == null) {
                 val existing = dao.newCards(now(), limit)
@@ -175,6 +224,62 @@ class ReviewRepository(
         }
     }
 
+    private class DeckWord(val deck: StudyDeck, val card: DeckCard)
+
+    private suspend fun introduceWithDecks(limit: Int, filter: ReviewFilter?, score: ((String) -> Double)?, waiting: List<Waiting>): List<CardWithWord> {
+        val started = ArrayList<DeckWord>()
+        val cards = database.inWriteTransaction {
+            val own = (dao.newCards(now(), Int.MAX_VALUE).map { NewCandidate(it.word.id, it.word.expression, it) } +
+                dao.unintroducedWords().filter { filter == null || filter.accepts(it) }.map { NewCandidate(it.id, it.expression, null) })
+                .filter { filter == null || it.card == null || filter.accepts(it.card.word) }
+            val order: List<Any> = if (filter != null) {
+                // A scope's words together: a deck's by its order, a book's by when they come up.
+                val fromDecks = if (!filter.decks) emptyList() else waiting.flatMap { group -> group.cards.filter { filter.accepts(it.asWord(group.deck.name)) }.map { DeckWord(group.deck, it) } }
+                (own + fromDecks).map { it to (score?.invoke(if (it is NewCandidate) it.expression else (it as DeckWord).card.expression) ?: 0.0) }
+                    .sortedByDescending { it.second }.map { it.first }
+            } else {
+                // A word taken from a deck and not reviewed yet is still that deck's turn.
+                val ofDeck = own.groupBy { candidate -> waiting.indexOfFirst { candidate.card?.word?.let { word -> it.deck.card(WordRepository.key(word.expression, word.reading)) } != null } }
+                val mine = ofDeck[-1].orEmpty().let { if (score == null) it else orderNew(it, score) }
+                takeTurns(listOf<List<Any>>(mine) + waiting.mapIndexed { i, group -> ofDeck[i].orEmpty() + group.cards.map { DeckWord(group.deck, it) } })
+            }
+            order.take(limit).mapNotNull { next ->
+                if (next is NewCandidate) {
+                    next.card ?: if (introduce(next.wordId)) dao.cardWithWord(next.wordId) else null
+                } else {
+                    (next as DeckWord).also { started += it }.let { dao.cardWithWord(introduceFromDeck(it)) }
+                }
+            }
+        }
+        for ((deck, taken) in started.groupBy { it.deck.id }) decks?.markStarted(deck, taken.map { it.card.key })
+        return cards
+    }
+
+    /** Saves a deck's word as one being learned, its sentence kept like that of a prepared book's word, with a new card. */
+    private suspend fun introduceFromDeck(word: DeckWord): Long {
+        val time = now()
+        val row = word.card.asWord(word.deck.name)
+        val id = words.insert(row.copy(firstLookedUpAt = time, lastLookedUpAt = time, rankKey = WordScore.add(null, time)), byReader = true)
+        if (row.lastSentence.isNotEmpty() && row.lastSurfaceEnd > row.lastSurfaceStart) {
+            words.insertLookup(
+                WordLookupEntity(
+                    wordId = id, surface = row.lastSentence.substring(row.lastSurfaceStart, row.lastSurfaceEnd), sentence = row.lastSentence,
+                    surfaceStart = row.lastSurfaceStart, surfaceEnd = row.lastSurfaceEnd, bookId = null, bookTitle = word.deck.name,
+                    lookedUpAt = time, origin = LookupOrigin.PREPARE,
+                ),
+            )
+        }
+        introduce(id)
+        return id
+    }
+
+    /** The word as it would be saved. */
+    private fun DeckCard.asWord(deck: String) = WordEntity(
+        expression = expression, reading = reading, gloss = gloss.take(WordRepository.MAX_GLOSS_LENGTH), lookupCount = 0,
+        firstLookedUpAt = 0, lastLookedUpAt = 0, rankKey = 0.0,
+        lastSentence = sentence, lastSurfaceStart = start, lastSurfaceEnd = end, lastBookTitle = deck,
+    )
+
     /** Cards of Learning words that are not due today, soonest due first: a scope's early reviews. */
     suspend fun notDueLearningCards(): List<CardWithWord> =
         now().let { dao.notDueLearningCards(ReviewRules.dueCutoff(it, zone(), startHour()), it) }
@@ -183,6 +288,7 @@ class ReviewRepository(
     suspend fun pool(newPerDay: Int): ReviewPool = ReviewPool(
         due = dueCards(Int.MAX_VALUE).map { it.word },
         new = newCards(Int.MAX_VALUE).map { it.word } + dao.unintroducedWords(),
+        inDecks = waiting().flatMap { group -> group.cards.map { it.asWord(group.deck.name) } },
         ahead = notDueLearningCards().map { it.word },
         newLeft = maxOf(newPerDay - newWordsToday(), 0),
     )

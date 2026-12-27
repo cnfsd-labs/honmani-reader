@@ -131,6 +131,11 @@ while read -r class; do
     fi
 done <<<"$wanted"
 echo "looked for: $(wc -l <<<"$wanted") classes"
+# The same for the unpacker of Anki deck files.
+if ! grep -aqF 'Lcom/github/luben/zstd/ZstdInputStreamNoFinalizer;' "$work"/classes*.dex; then
+    echo "FAIL: zstd-jni's classes were removed or renamed (app/proguard-rules.pro)"
+    failed=1
+fi
 
 if [ "$failed" -ne 0 ]; then
     echo "APK checks failed."

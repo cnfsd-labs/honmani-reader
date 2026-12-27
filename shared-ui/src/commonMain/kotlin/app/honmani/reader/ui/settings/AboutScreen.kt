@@ -1,6 +1,5 @@
 package app.honmani.reader.ui.settings
 
-import app.honmani.reader.ui.theme.MotionSpinner
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -94,8 +93,11 @@ import app.honmani.reader.sharedui.resources.about_unihan_details
 import app.honmani.reader.sharedui.resources.about_webview2
 import app.honmani.reader.sharedui.resources.about_webview2_lib
 import app.honmani.reader.sharedui.resources.about_webview2_lib_details
+import app.honmani.reader.sharedui.resources.about_zstd
+import app.honmani.reader.sharedui.resources.about_zstd_details
 import app.honmani.reader.sharedui.resources.settings_version
 import app.honmani.reader.ui.HonmaniTopAppBar
+import app.honmani.reader.ui.theme.MotionSpinner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.StringResource
@@ -114,6 +116,7 @@ enum class LicenceText(val title: StringResource, val asset: String, /** Where t
     CC_BY_4_0(Res.string.about_cc_by_4_0, "licenses/cc-by-4.0.txt", "https://creativecommons.org/licenses/by/4.0/"),
     MIT(Res.string.about_mit, "licenses/mit.txt", "https://opensource.org/licenses/MIT"),
     WEBVIEW2(Res.string.about_webview2, "licenses/webview2.txt", "https://learn.microsoft.com/en-us/microsoft-edge/webview2/"),
+    ZSTD(Res.string.about_zstd, "licenses/zstd.txt", "https://github.com/luben/zstd-jni/blob/master/LICENSE"),
     ;
 
     companion object {
@@ -205,6 +208,11 @@ fun AboutScreen(version: String, onBack: () -> Unit) {
             item {
                 Entry(Res.string.about_examples, stringResource(Res.string.about_examples_details)) {
                     actions.openExternalUrl(TATOEBA_LICENCE_URL)
+                }
+            }
+            item {
+                Entry(Res.string.about_zstd, stringResource(Res.string.about_zstd_details), Res.string.about_read_licence) {
+                    open = LicenceText.ZSTD
                 }
             }
             item {

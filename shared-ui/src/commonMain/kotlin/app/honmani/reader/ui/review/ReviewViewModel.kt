@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.honmani.reader.anki.VoiceProblem
+import app.honmani.reader.data.decks.DeckExtras
 import app.honmani.reader.data.review.Grade
 import app.honmani.reader.data.review.ReviewFilter
 import app.honmani.reader.data.review.ReviewRepository
@@ -28,6 +29,7 @@ import app.honmani.reader.sharedui.resources.review_known
 import app.honmani.reader.sharedui.resources.review_suspended
 import app.honmani.reader.sharedui.resources.word_deleted
 import app.honmani.reader.sharedui.resources.word_ignored
+import java.io.File
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -56,6 +58,13 @@ data class ReviewCardUi(
     val isNew: Boolean,
     /** In how many days it comes back after "Got it". */
     val nextDays: Int? = null,
+    /** The picture an Anki deck has for the word, shown with the answer. */
+    val picture: File? = null,
+    /** What the sentence means, if it is a deck's that says so; with the answer. */
+    val sentenceMeaning: String = "",
+    /** The deck's recordings of the word and of the sentence shown. */
+    val wordRecording: File? = null,
+    val sentenceRecording: File? = null,
 ) {
     /** The reading to show: the one the furigana correction spells, else the word's own. */
     val shownReading: String
@@ -144,6 +153,8 @@ class ReviewViewModel(
     private val ringerNormal: () -> Boolean = { true },
     /** When the swipe hint shows; null: never. */
     private val swipeHint: ReviewSwipeHint? = null,
+    /** What the Anki decks have for a word (its expression and reading). */
+    private val extras: suspend (String, String) -> DeckExtras? = { _, _ -> null },
 ) : ViewModel() {
     private val _state = MutableStateFlow(initialState())
     val state: StateFlow<ReviewUiState> = _state.asStateFlow()
@@ -304,7 +315,7 @@ class ReviewViewModel(
         }
         val card = _state.value.card ?: return
         val text = card.shownReading.ifBlank { card.expression }
-        playing(ReviewSpeaking.WORD) { audio.word(text) }
+        playing(ReviewSpeaking.WORD) { recorded(card.wordRecording) { audio.word(text) } }
     }
 
     /** The sentence's speaker button (only shown when the card shows a sentence; stops if already speaking it). */
@@ -315,8 +326,12 @@ class ReviewViewModel(
         }
         val state = _state.value
         val sentence = state.card?.sentence?.takeIf { state.showSentence } ?: return
-        playing(ReviewSpeaking.SENTENCE) { audio.sentence(sentence.text, sentence.bookId, sentence.bookTitle) }
+        playing(ReviewSpeaking.SENTENCE) { recorded(state.card.sentenceRecording) { audio.sentence(sentence.text, sentence.bookId, sentence.bookTitle) } }
     }
+
+    /** Plays the deck's [recording]; without one that plays, the [voice]. */
+    private suspend fun recorded(recording: File?, voice: suspend () -> VoiceProblem?): VoiceProblem? =
+        if (recording != null && audio.recording(recording) == null) null else voice()
 
     private fun playing(kind: ReviewSpeaking, play: suspend () -> VoiceProblem?) {
         beginSound(kind)
@@ -379,7 +394,11 @@ class ReviewViewModel(
         beginSound(if (sayWord) ReviewSpeaking.WORD else ReviewSpeaking.SENTENCE)
         // A failed auto-play only goes to the log; the reader didn't ask for it.
         audioJob = viewModelScope.launch {
-            val problem = if (sayWord) audio.word(text, phoneOnly = true) else audio.sentence(sentence!!.text, sentence.bookId, sentence.bookTitle)
+            val problem = if (sayWord) {
+                recorded(card.wordRecording) { audio.word(text, phoneOnly = true) }
+            } else {
+                recorded(card.sentenceRecording) { audio.sentence(sentence!!.text, sentence.bookId, sentence.bookTitle) }
+            }
             if (problem != null) {
                 HonmaniLog.w(AUDIO_TAG, "auto-play failed: $problem")
                 _state.update { it.copy(speaking = ReviewSpeaking.NONE) }
@@ -435,6 +454,11 @@ class ReviewViewModel(
         val item = active.current
         val card = item?.let {
             val lookups = words.latestLookups(it.word.id)
+            val deck = extras(it.word.expression, it.word.reading)
+            val ofDeck = deck?.card?.takeIf { card -> card.end > card.start }?.let { card -> ReviewSentence(card.sentence, card.start, card.end, null, deck.deck) }
+            // The reader's own sentence first; the deck's when there is none.
+            val sentence = ReviewSentences.pick(it.word, lookups, it.card.reps) ?: ofDeck
+            val decksOwn = deck != null && sentence?.text == deck.card.sentence
             ReviewCardUi(
                 wordId = it.word.id,
                 expression = it.word.expression,
@@ -442,9 +466,13 @@ class ReviewViewModel(
                 gloss = it.word.gloss,
                 note = it.word.note,
                 furigana = it.word.furigana,
-                sentence = ReviewSentences.pick(it.word, lookups, it.card.reps),
+                sentence = sentence,
                 isNew = it.card.state == ReviewState.NEW,
                 nextDays = reviews.daysAfterPass(it.card),
+                picture = deck?.picture,
+                sentenceMeaning = if (decksOwn) deck.card.sentenceMeaning else "",
+                wordRecording = deck?.wordAudio,
+                sentenceRecording = if (decksOwn) deck.sentenceAudio else null,
             )
         }
         if (!sameCard) autoPlayed.clear()
@@ -497,6 +525,7 @@ class ReviewViewModel(
                     audio = WordAudioReview(container.wordAudio) { id, title, text -> container.sentenceClip(id, title, text) },
                     ringerNormal = container::mayPlayByItself,
                     swipeHint = container.reviewSwipeHint,
+                    extras = container.deckStore::extras,
                 )
             }
         }

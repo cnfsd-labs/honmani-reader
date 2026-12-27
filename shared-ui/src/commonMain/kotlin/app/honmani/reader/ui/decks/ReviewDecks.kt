@@ -1,0 +1,94 @@
+package app.honmani.reader.ui.decks
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.honmani.reader.data.decks.StudyDeck
+import app.honmani.reader.data.review.DeckStanding
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.action_cancel
+import app.honmani.reader.sharedui.resources.action_close
+import app.honmani.reader.sharedui.resources.deck_remove
+import app.honmani.reader.sharedui.resources.deck_remove_text
+import app.honmani.reader.sharedui.resources.deck_remove_title
+import app.honmani.reader.sharedui.resources.deck_standing_known
+import app.honmani.reader.sharedui.resources.deck_standing_learning
+import app.honmani.reader.sharedui.resources.deck_standing_total
+import app.honmani.reader.sharedui.resources.deck_standing_waiting
+import app.honmani.reader.ui.ProgressBar
+import app.honmani.reader.ui.theme.ja
+import kotlinx.coroutines.flow.Flow
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+
+/** The Anki decks on the Review page and what can be done with them; [onAdd] null: none can be added here. */
+class ReviewDecks(
+    val decks: List<StudyDeck> = emptyList(),
+    val standing: (StudyDeck) -> Flow<DeckStanding>? = { null },
+    val onAdd: (() -> Unit)? = null,
+    val onRemove: (StudyDeck) -> Unit = {},
+)
+
+/** How far the reader is with [deck], and removing it. */
+@Composable
+internal fun DeckDialog(deck: StudyDeck, decks: ReviewDecks, onDismiss: () -> Unit) {
+    var removing by rememberSaveable { mutableStateOf(false) }
+    if (removing) {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text(stringResource(Res.string.deck_remove_title, deck.name)) },
+            text = { Text(stringResource(Res.string.deck_remove_text)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    decks.onRemove(deck)
+                    onDismiss()
+                }) { Text(stringResource(Res.string.deck_remove)) }
+            },
+            dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
+        )
+        return
+    }
+    val flow = remember(deck) { decks.standing(deck) }
+    val standing = flow?.collectAsStateWithLifecycle(null)?.value
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(deck.name, style = MaterialTheme.typography.headlineSmall.ja()) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(pluralStringResource(Res.plurals.deck_standing_total, deck.cards.size, deck.cards.size))
+                if (standing != null) {
+                    ProgressBar(progress = { standing.known.toFloat() / standing.total.coerceAtLeast(1) }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+                    Figure(standing.known, stringResource(Res.string.deck_standing_known))
+                    Figure(standing.learning, stringResource(Res.string.deck_standing_learning))
+                    Figure(standing.waiting, stringResource(Res.string.deck_standing_waiting))
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_close)) } },
+        dismissButton = { TextButton(onClick = { removing = true }) { Text(stringResource(Res.string.deck_remove)) } },
+    )
+}
+
+@Composable
+private fun Figure(number: Int, label: String) {
+    Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
+        Text(label, modifier = Modifier.weight(1f))
+        Text("%,d".format(number), style = MaterialTheme.typography.titleMedium)
+    }
+}

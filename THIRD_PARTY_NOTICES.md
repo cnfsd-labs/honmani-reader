@@ -12,6 +12,7 @@ this file and shown in the app under Settings → Help and about → About Honma
 | Kotlin standard library, kotlinx.coroutines, kotlinx.serialization | Apache-2.0 |
 | Material Icons (`app/src/main/res/drawable/ic_*.xml`, `shared-ui/src/commonMain/composeResources/drawable/ic_*.xml`, Compose Material Icons) | Apache-2.0 |
 | ONNX Runtime (`1.32.0`, Microsoft Corporation, https://github.com/microsoft/onnxruntime) | MIT (`shared/assets/licenses/mit.txt`) |
+| zstd-jni (`1.5.7-29`, Luben Karavelov, https://github.com/luben/zstd-jni) with Zstandard (Meta Platforms, https://github.com/facebook/zstd) | BSD-2-Clause and BSD-3-Clause (`shared/assets/licenses/zstd.txt`) |
 | Apache PDFBox (`3.0.8`, Apache Software Foundation, https://pdfbox.apache.org/) | Apache-2.0 (`shared/assets/licenses/apache-2.0.txt`); contains the Liberation Sans font (SIL OFL 1.1) |
 | Microsoft WebView2 SDK (`1.0.4402.50`, https://developer.microsoft.com/en-us/microsoft-edge/webview2/) | BSD-3-Clause / Microsoft license (`shared/assets/licenses/webview2.txt`) |
 | Java Native Access (JNA) (`5.19.1`, https://github.com/java-native-access/jna) | Apache-2.0 / LGPL-2.1 dual-licensed (Apache-2.0 selected; `shared/assets/licenses/apache-2.0.txt`) |
