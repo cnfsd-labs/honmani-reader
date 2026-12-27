@@ -1,6 +1,5 @@
 package app.honmani.reader.ui.aozora
 
-import app.honmani.reader.ui.theme.MotionLinearProgress
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -108,7 +107,9 @@ import app.honmani.reader.ui.HonmaniTopAppBar
 import app.honmani.reader.ui.ProgressBar
 import app.honmani.reader.ui.PullDownSheet
 import app.honmani.reader.ui.difficultyBand
+import app.honmani.reader.ui.difficultyLevel
 import app.honmani.reader.ui.text.rememberTypedText
+import app.honmani.reader.ui.theme.MotionLinearProgress
 import app.honmani.reader.ui.theme.MotionSpinner
 import app.honmani.reader.ui.theme.ja
 import org.jetbrains.compose.resources.StringResource
@@ -329,6 +330,8 @@ private fun Browser(
 @Composable
 private fun subtitle(work: AozoraWork): String {
     val parts = listOfNotNull(
+        // What the number beside it means.
+        work.difficulty?.let { difficultyLevel(it) },
         work.author.takeIf { it.isNotEmpty() },
         stringResource(Res.string.aozora_old_kana).takeIf { work.oldKana },
     )

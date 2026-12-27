@@ -229,7 +229,7 @@
     <string name="paste_text_title_label">Title</string>
     <string name="paste_text_add">Add</string>
     <string name="add_book_aozora">Free books (Aozora Bunko)</string>
-    <string name="add_book_aozora_details">Search 17,000 Japanese books in the public domain</string>
+    <string name="add_book_aozora_details">Free Japanese books in the public domain, from very easy to hard</string>
     <string name="library_empty_dictionaries">With a dictionary, a tap on any word shows its meaning. Free, and it takes a minute.</string>
     <string name="library_empty_dictionaries_get">Get dictionaries</string>
     <string name="library_empty_dictionaries_loading">The dictionaries are still downloading.</string>
@@ -535,6 +535,8 @@
     </plurals>
     <string name="words_delete_many_text">They are removed with everything saved about them. You can undo this right after.</string>
     <string name="words_read_no_entry">Your dictionaries have no entry for this word.</string>
+    <!-- In the Learning list: read so often without a lookup that it counts as known; its reviews go on -->
+    <string name="word_known_by_reading">Known by reading</string>
     <string name="word_progress">%1$d% known</string>
     <plurals name="word_read_times">
         <item quantity="one">read %1$d time</item>
@@ -656,7 +658,7 @@
     <string name="reader_turn_hint_horizontal">Swipe left for the next page. Tap a word to look it up.</string>
     <string name="reader_turn_hint_scroll">Swipe to read on. Tap a word to look it up.</string>
     <!-- Once, after the first lookup in a book -->
-    <string name="reader_saved_hint">Words you look up are saved in Words, for review, and stay marked in the book while you learn them.</string>
+    <string name="reader_saved_hint">Words you look up are saved in Words, for review, and stay marked in the book while you learn them. Particles are left out.</string>
     <string name="reader_menu_hint">Swipe up or tap the bottom edge for the reader menu</string>
     <string name="reader_menu_settings">Reader settings</string>
     <string name="reader_menu_search">Search in book</string>
@@ -1256,7 +1258,7 @@
         <item quantity="one">%1$d stroke</item>
         <item quantity="other">%1$d strokes</item>
     </plurals>
-    <string name="lookup_show_more">More meanings</string>
+    <string name="lookup_show_more">More details</string>
     <string name="lookup_show_less">Fewer meanings</string>
     <string name="lookup_frequency_explained">Frequency rank in %1$s: number %2$s among the most common Japanese words. The lower the number, the more often you will meet the word.</string>
     <string name="lookup_frequency_count_explained">Frequency in %1$s: %2$s. This list counts how often the word occurs, so a higher number means a more common word.</string>
@@ -1393,8 +1395,26 @@
     </plurals>
     <string name="review_page_nothing_title">All caught up</string>
     <string name="review_page_nothing_body">Nothing to review today. Words you look up while reading join the review by themselves.</string>
-    <string name="review_page_ahead_title">Review ahead</string>
-    <string name="review_page_ahead_body">Practise the chosen words now, whether their cards are due or not.</string>
+    <string name="review_page_ahead_body">Due cards come first, then the others early. Answers count as normal reviews.</string>
+    <plurals name="review_page_ahead_cards">
+        <item quantity="one">card to practise</item>
+        <item quantity="other">cards to practise</item>
+    </plurals>
+    <string name="review_page_no_cards_title">No cards here</string>
+    <string name="review_page_no_cards_body">None of the words you are learning comes up in this book, or it has not been measured yet.</string>
+    <string name="review_scope_title">What to review</string>
+    <string name="review_scope_today">Today</string>
+    <string name="review_scope_group">Practise a group</string>
+    <string name="review_scope_books">Practise the words of a book</string>
+    <!-- Cards due today, and those that would be reviewed early or are new -->
+    <string name="review_scope_count">%1$d due · %2$d more</string>
+    <string name="review_scope_none">No cards</string>
+    <!-- Under the answer buttons: when the card comes back -->
+    <string name="review_next_forgot">again today</string>
+    <plurals name="review_next_got_it">
+        <item quantity="one">tomorrow</item>
+        <item quantity="other">in %1$d days</item>
+    </plurals>
     <string name="review_page_no_starred_title">No starred words</string>
     <string name="review_page_no_starred_body">None of the words you are learning is starred. Star a word in your Words list or in the lookup panel, then come back.</string>
     <string name="review_page_settings">Review settings</string>
@@ -1405,10 +1425,8 @@
     <string name="review_chip_due">Reviews and new words</string>
     <string name="review_chip_due_only">Reviews only</string>
     <string name="review_chip_this_book">The book you are reading</string>
-    <string name="review_chip_a_book">Another book…</string>
     <string name="review_chip_starred">Starred words</string>
     <string name="review_chip_all_learning">All words you are learning</string>
-    <string name="review_pick_book">Words of which book?</string>
     <plurals name="review_nav_badge">
         <item quantity="one">%1$d word due for review</item>
         <item quantity="other">%1$d words due for review</item>
@@ -1439,8 +1457,8 @@
         <item quantity="other">%1$d got it</item>
     </plurals>
     <plurals name="review_done_again">
-        <item quantity="one">%1$d forgotten, asked again soon</item>
-        <item quantity="other">%1$d forgotten, asked again soon</item>
+        <item quantity="one">%1$d forgotten at first</item>
+        <item quantity="other">%1$d forgotten at first</item>
     </plurals>
     <string name="review_done_empty">Nothing more is due right now. Words in Learning show up here as new words, except those you sent to Anki.</string>
     <string name="review_done_limit_reached">You have done today's reviews.</string>
@@ -1472,7 +1490,7 @@
     <string name="review_bury">Bury until tomorrow</string>
     <string name="review_mark_known">Mark as learned</string>
     <string name="review_suspend">Don't review</string>
-    <string name="review_now">Review now</string>
+    <string name="review_now">Ask again at the end</string>
     <string name="review_edit_meaning">Edit meaning</string>
     <string name="review_add_note">Add note</string>
     <string name="review_edit_note">Edit note</string>
@@ -1708,6 +1726,17 @@
     <string name="progress_retention_value">%1$d%</string>
     <string name="progress_retention_none">Not enough reviews yet</string>
     <string name="progress_words_in_review">words in review</string>
+    <string name="progress_review_coming">Coming up</string>
+    <string name="progress_review_coming_note">Cards due per day if you do them all. Overdue ones count today; new words and later reviews come on top.</string>
+    <plurals name="progress_review_day">
+        <item quantity="one">%1$s: %2$d card</item>
+        <item quantity="other">%1$s: %2$d cards</item>
+    </plurals>
+    <plurals name="progress_review_remembered_note">
+        <item quantity="one">Remembered is worked out from %1$d review of the last 30 days, first meetings with a word aside.</item>
+        <item quantity="other">Remembered is worked out from %1$d reviews of the last 30 days, first meetings with a word aside.</item>
+    </plurals>
+    <string name="progress_review_in_review_note">In review: words you have answered at least once. Known words are among them; words still waiting for their first review are not.</string>
     <string name="progress_next">Next milestone</string>
     <string name="progress_milestones">Milestones</string>
     <string name="progress_of_goal">%1$s of %2$s</string>
@@ -1787,6 +1816,10 @@
     <string name="stats_open_library">Open library</string>
     <string name="stats_today">Today</string>
     <string name="stats_week">Last 7 days</string>
+    <string name="stats_month">Last 30 days</string>
+    <!-- The same two on the buttons at the top -->
+    <string name="stats_week_short">7 days</string>
+    <string name="stats_month_short">30 days</string>
     <string name="stats_total">All time</string>
     <string name="stats_with_audio">%1$s of it with audio</string>
     <string name="stats_streak">Streak</string>
@@ -1809,6 +1842,7 @@
     <string name="stats_same_speed">Same as %1$s</string>
     <string name="stats_vs_last_week">the 7 days before today</string>
     <string name="stats_vs_week_before">the 7 days before</string>
+    <string name="stats_vs_month_before">the 30 days before</string>
     <string name="stats_vs_start">your first 2 weeks</string>
     <string name="stats_books_today">Books today</string>
     <string name="stats_removed_book">Removed book</string>
@@ -1842,6 +1876,8 @@
     </plurals>
     <string name="stats_speed">Reading speed</string>
     <string name="stats_speed_value">%1$s characters/hour</string>
+    <string name="stats_reviews">Cards reviewed</string>
+    <string name="stats_review_time">Review time</string>
     <string name="stats_books_finished">Books finished</string>
     <string name="stats_lookups">Lookups</string>
     <string name="stats_how">Time counts while a book is on screen; after 5 minutes without a page turn or tap it stops. Time with an audiobook or Read aloud playing is also counted as time with audio. Characters count for pages on screen for at least 5 seconds; pages flicked past and jumps through the table of contents don't.</string>

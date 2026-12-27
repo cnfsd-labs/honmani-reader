@@ -14,6 +14,7 @@ import app.honmani.reader.data.export.CsvExports
 import app.honmani.reader.data.export.RefoldExport
 import app.honmani.reader.data.library.BookEntity
 import app.honmani.reader.data.manga.mangaStatsBookId
+import app.honmani.reader.data.review.ReviewTotals
 import app.honmani.reader.data.stats.BookReading
 import app.honmani.reader.data.stats.DayTotal
 import app.honmani.reader.data.stats.FinishedBook
@@ -23,6 +24,7 @@ import app.honmani.reader.data.stats.PeriodSummary
 import app.honmani.reader.data.stats.ReadingDayEntity
 import app.honmani.reader.data.stats.ReadingStats
 import app.honmani.reader.data.stats.StatsPeriod
+import app.honmani.reader.data.stats.WeekValue
 import app.honmani.reader.data.time.DayClock
 import app.honmani.reader.data.words.BookCoverage
 import app.honmani.reader.data.words.UnknownWords
@@ -32,7 +34,6 @@ import app.honmani.reader.sharedui.platform.HonmaniContainer
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import app.honmani.reader.data.stats.WeekValue
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -63,6 +64,8 @@ data class StatisticsUiState(
     val lookups: Int = 0,
     /** All time only: how often words are looked up, per week ([ReadingStats.lookupTrend]). */
     val lookupTrend: List<WeekValue> = emptyList(),
+    /** Reviews in the period and the time on them. */
+    val reviews: ReviewTotals = ReviewTotals(),
     val words: WordCounts = WordCounts(),
     /** Titles of the books in [PeriodSummary.books], by book id. */
     val titles: Map<Long, String> = emptyMap(),
@@ -97,6 +100,8 @@ class StatisticsViewModel(
     private val bookLookups: (bookId: Long) -> Flow<Int>,
     /** When words were looked up since a time (epoch milliseconds). */
     private val lookupTimes: (from: Long) -> Flow<List<Long>> = { flowOf(emptyList()) },
+    /** Reviews since a time (epoch milliseconds; null: ever). */
+    private val reviews: (from: Long?) -> Flow<ReviewTotals> = { flowOf(ReviewTotals()) },
     private val words: Flow<WordCounts>,
     /** Book grades by content hash. */
     private val grades: Flow<Map<String, StoredDifficulty>> = flowOf(emptyMap()),
@@ -154,14 +159,14 @@ class StatisticsViewModel(
     /** Today's date, again when the day changes, so a screen left open moves on to the new day. */
     private val day: Flow<LocalDate> = dayClock.days(today)
 
-    /** The lookups of a period, counted in the database, and the days of the latest ones for the trend. */
-    private class PeriodLookups(val period: StatsPeriod, val today: LocalDate, val count: Int, val days: List<LocalDate>)
+    /** The lookups and reviews of a period, counted in the database, and the days of the latest ones for the trend. */
+    private class PeriodLookups(val period: StatsPeriod, val today: LocalDate, val count: Int, val days: List<LocalDate>, val reviews: ReviewTotals)
 
     private val periodLookups: Flow<PeriodLookups> =
         combine(_period, day) { period, today -> period to today }.flatMapLatest { (period, today) ->
             val from = firstDay(period, today)?.let(dayClock::start)
             val times = if (period == StatsPeriod.ALL) lookupTimes(dayClock.start(today.minusDays(ReadingStats.TREND_WEEKS * 7L - 1))) else flowOf(emptyList())
-            combine(lookups(from), times) { count, all -> PeriodLookups(period, today, count, all.map(dayClock::date)) }
+            combine(lookups(from), times, reviews(from)) { count, all, reviews -> PeriodLookups(period, today, count, all.map(dayClock::date), reviews) }
         }
 
     /** The library, and its finished books together with the recorded ones of books removed since. */
@@ -182,6 +187,7 @@ class StatisticsViewModel(
                 },
                 lookups = counted.count,
                 lookupTrend = if (period == StatsPeriod.ALL) ReadingStats.lookupTrend(days, counted.days, today) else emptyList(),
+                reviews = counted.reviews,
                 words = words,
                 titles = manga + books.associate { it.id to it.title },
             )
@@ -190,6 +196,7 @@ class StatisticsViewModel(
     private fun firstDay(period: StatsPeriod, today: LocalDate): LocalDate? = when (period) {
         StatsPeriod.TODAY -> today
         StatsPeriod.WEEK -> today.minusDays(6)
+        StatsPeriod.MONTH -> today.minusDays(ReadingStats.MONTH_DAYS - 1L)
         StatsPeriod.ALL -> null
     }
 
@@ -312,6 +319,7 @@ class StatisticsViewModel(
                     lookups = container.wordRepository::lookupCount,
                     bookLookups = container.wordRepository::bookLookupCount,
                     lookupTimes = container.wordRepository::lookupTimes,
+                    reviews = container.reviewRepository::observeTotals,
                     words = container.wordRepository.counts,
                     grades = container.difficultyStore.grades,
                     grading = container.bookGrader.state,

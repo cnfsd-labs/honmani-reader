@@ -1,10 +1,10 @@
 package app.honmani.reader.data.review
 
-import app.honmani.reader.platform.inWriteTransaction
 import app.honmani.reader.data.HonmaniDatabase
 import app.honmani.reader.data.words.LookupOrigin
 import app.honmani.reader.data.words.WordEntity
 import app.honmani.reader.data.words.WordScheduler
+import app.honmani.reader.platform.inWriteTransaction
 import java.time.ZoneId
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 
 /** A new card, or a Learning word that could become one ([card] null). */
 class NewCandidate(val wordId: Long, val expression: String, val card: CardWithWord?)
@@ -178,6 +179,18 @@ class ReviewRepository(
     suspend fun notDueLearningCards(): List<CardWithWord> =
         now().let { dao.notDueLearningCards(ReviewRules.dueCutoff(it, zone(), startHour()), it) }
 
+    /** What a session of any scope could take now, for [ReviewPool.count]. */
+    suspend fun pool(newPerDay: Int): ReviewPool = ReviewPool(
+        due = dueCards(Int.MAX_VALUE).map { it.word },
+        new = newCards(Int.MAX_VALUE).map { it.word } + dao.unintroducedWords(),
+        ahead = notDueLearningCards().map { it.word },
+        newLeft = maxOf(newPerDay - newWordsToday(), 0),
+    )
+
+    /** In how many days [card] comes back after a "Got it" now. */
+    fun daysAfterPass(card: ReviewCardEntity): Int =
+        daysUntil(ReviewRules.grade(card, Grade.GOOD, now(), zone(), real = true, inSession = true, startHour = startHour()).due)
+
     /** Puts a card back as it was (takes back a bury, a suspension or a change of memory). */
     suspend fun restore(card: ReviewCardEntity) {
         if (words.find(card.wordId) != null) dao.restoreBefore(card)
@@ -201,10 +214,16 @@ class ReviewRepository(
             dao.observeCardCount(),
             dao.observeCardsInReviewCount(),
             dao.observeFirstReviewsSince(dayStart),
-        ) { logs, cards, inReview, firstReviews ->
+            dao.observeDueTimes(ReviewRules.startOfDay(dayStart, zone(), ReviewStats.FORECAST_DAYS, startHour())),
+        ) { logs, cards, inReview, firstReviews, due ->
             ReviewStats.summary(logs, inReview, cards > 0, firstReviews, now(), zone(), startHour())
+                .copy(forecast = ReviewStats.forecast(due, now(), zone(), startHour()))
         }
     }
+
+    /** The reviews since [from] (epoch milliseconds; null: ever), again after each one. */
+    fun observeTotals(from: Long?): Flow<ReviewTotals> =
+        dao.observeLogsSince(from ?: 0).map { logs -> ReviewTotals(logs.size, ReviewStats.timeSpent(logs, from ?: 0)) }
 
     /** Every card, again after each change. */
     fun observeCards(): Flow<List<ReviewCardEntity>> = dao.observeAll()

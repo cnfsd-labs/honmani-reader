@@ -28,10 +28,16 @@ fun difficultyBand(score: Int): String {
             DifficultyBand.BEYOND_N1 -> Res.string.difficulty_beyond_n1
         },
     )
-    val jlpt = if (band == DifficultyBand.BEYOND_N1) {
+    return stringResource(Res.string.difficulty_band, name, difficultyLevel(score))
+}
+
+/** "≈ JLPT N2", for the same score. */
+@Composable
+fun difficultyLevel(score: Int): String {
+    val band = DifficultyBand.of(score)
+    return if (band == DifficultyBand.BEYOND_N1) {
         stringResource(Res.string.difficulty_jlpt_beyond)
     } else {
         stringResource(Res.string.difficulty_jlpt, band.name)
     }
-    return stringResource(Res.string.difficulty_band, name, jlpt)
 }

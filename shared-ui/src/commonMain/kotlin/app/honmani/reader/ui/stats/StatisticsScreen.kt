@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import app.honmani.reader.data.review.ReviewTotals
 import app.honmani.reader.data.stats.DayTotal
 import app.honmani.reader.data.stats.PeriodSummary
 import app.honmani.reader.data.stats.ReadingStats
@@ -119,8 +120,12 @@ import app.honmani.reader.sharedui.resources.stats_lookup_rate
 import app.honmani.reader.sharedui.resources.stats_lookup_trend
 import app.honmani.reader.sharedui.resources.stats_lookups
 import app.honmani.reader.sharedui.resources.stats_minutes
+import app.honmani.reader.sharedui.resources.stats_month
+import app.honmani.reader.sharedui.resources.stats_month_short
 import app.honmani.reader.sharedui.resources.stats_no_time
 import app.honmani.reader.sharedui.resources.stats_removed_book
+import app.honmani.reader.sharedui.resources.stats_review_time
+import app.honmani.reader.sharedui.resources.stats_reviews
 import app.honmani.reader.sharedui.resources.stats_same_speed
 import app.honmani.reader.sharedui.resources.stats_slower
 import app.honmani.reader.sharedui.resources.stats_speed
@@ -135,11 +140,13 @@ import app.honmani.reader.sharedui.resources.stats_today_none
 import app.honmani.reader.sharedui.resources.stats_total
 import app.honmani.reader.sharedui.resources.stats_under_a_minute
 import app.honmani.reader.sharedui.resources.stats_vs_last_week
+import app.honmani.reader.sharedui.resources.stats_vs_month_before
 import app.honmani.reader.sharedui.resources.stats_vs_start
 import app.honmani.reader.sharedui.resources.stats_vs_week_before
 import app.honmani.reader.sharedui.resources.stats_week
 import app.honmani.reader.sharedui.resources.stats_week_chart
 import app.honmani.reader.sharedui.resources.stats_week_of
+import app.honmani.reader.sharedui.resources.stats_week_short
 import app.honmani.reader.sharedui.resources.stats_with_audio
 import app.honmani.reader.sharedui.resources.stats_yesterday
 import app.honmani.reader.ui.InfoButton
@@ -235,20 +242,23 @@ fun StatisticsContent(
             } else {
                 Tiles(current)
             }
+            // Also on a day with reviews and no reading.
+            if (current.reviews.count > 0) ReviewTiles(current.reviews)
             when (summary.period) {
-                StatsPeriod.TODAY, StatsPeriod.WEEK -> {
+                StatsPeriod.TODAY, StatsPeriod.WEEK, StatsPeriod.MONTH -> {
                     BooksToday(summary.books.filter { (_, total) -> total.worthShowing }, current.titles)
                     // The order of day and month is the language's, not a fixed European one.
                     val locale = LocalLocale.current.platformLocale
                     val dayFormat = remember(locale) {
                         localizedDateFormat(locale, "EEEMMMd")
                     }
+                    val monthFormat = remember(locale) { localizedDateFormat(locale, "MMMd") }
                     val weekdayFormat = remember(locale) { DateTimeFormatter.ofPattern("EEE", locale) }
                     BarChart(
                         title = stringResource(Res.string.stats_day_chart),
                         bars = summary.chart,
                         label = { it.day.format(dayFormat) },
-                        axis = ChartAxis.EveryBar { it.day.format(weekdayFormat) },
+                        axis = if (summary.period == StatsPeriod.MONTH) ChartAxis.Ends { it.day.format(monthFormat) } else ChartAxis.EveryBar { it.day.format(weekdayFormat) },
                         // Under "Today" it starts on today, also when nothing was read yet.
                         latest = summary.period == StatsPeriod.TODAY,
                     )
@@ -356,17 +366,18 @@ private fun PeriodPicker(period: StatsPeriod, onPick: (StatsPeriod) -> Unit) {
                 ),
                 // No check mark (the fill shows the choice) and two lines at a large font, not "Last 7 d…".
                 icon = {},
-                label = { Text(periodName(entry), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center) },
+                label = { Text(periodName(entry, short = true), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center) },
             )
         }
     }
 }
 
 @Composable
-private fun periodName(period: StatsPeriod) = stringResource(
+private fun periodName(period: StatsPeriod, short: Boolean = false) = stringResource(
     when (period) {
         StatsPeriod.TODAY -> Res.string.stats_today
-        StatsPeriod.WEEK -> Res.string.stats_week
+        StatsPeriod.WEEK -> if (short) Res.string.stats_week_short else Res.string.stats_week
+        StatsPeriod.MONTH -> if (short) Res.string.stats_month_short else Res.string.stats_month
         StatsPeriod.ALL -> Res.string.stats_total
     },
 )
@@ -523,6 +534,23 @@ private fun Tiles(state: StatisticsUiState) {
     }
 }
 
+/** Reviews of the period and the time on them. */
+@Composable
+private fun ReviewTiles(reviews: ReviewTotals) {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.height(IntrinsicSize.Min)) {
+        StatTile(
+            label = stringResource(Res.string.stats_reviews),
+            value = number(reviews.count.toLong()),
+            modifier = Modifier.weight(1f).fillMaxHeight(),
+        )
+        StatTile(
+            label = stringResource(Res.string.stats_review_time),
+            value = duration(reviews.millis / 1000),
+            modifier = Modifier.weight(1f).fillMaxHeight(),
+        )
+    }
+}
+
 /** How the speed compares with an earlier span: "▲ 12% vs. the 7 days before". */
 @Composable
 private fun comparison(summary: PeriodSummary): String? {
@@ -532,6 +560,7 @@ private fun comparison(summary: PeriodSummary): String? {
         when (summary.period) {
             StatsPeriod.TODAY -> Res.string.stats_vs_last_week
             StatsPeriod.WEEK -> Res.string.stats_vs_week_before
+            StatsPeriod.MONTH -> Res.string.stats_vs_month_before
             StatsPeriod.ALL -> Res.string.stats_vs_start
         },
     )
@@ -604,7 +633,7 @@ private fun BooksToday(books: List<Pair<Long, DayTotal>>, titles: Map<Long, Stri
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        "${duration(total.seconds)} · ${characters(total.characters)}",
+                        listOfNotNull(duration(total.seconds), total.characters.takeIf { it > 0 }?.let { characters(it) }).joinToString(" · "),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -837,9 +866,8 @@ private fun WeekTrend(
             )
             val haptics = rememberHaptics()
             val values = measured.map { it.value.value!!.toFloat() }
-            // Some room above and below, so a flat line sits in the middle.
-            val low = values.min() * 0.9f
-            val high = (values.max() * 1.1f).coerceAtLeast(low + 1f)
+            val low = values.min()
+            val high = values.max()
             Row(verticalAlignment = Alignment.CenterVertically) {
               Canvas(
                 modifier = Modifier
@@ -901,7 +929,8 @@ private fun WeekTrend(
                 val slot = size.width / weeks.size
                 fun point(index: Int, value: Float) = Offset(
                     x = index * slot + slot / 2,
-                    y = size.height * (1 - (value - low) / (high - low)),
+                    // The lowest and highest week stand level with their labels; a flat line sits in the middle.
+                    y = SCALE_INSET.toPx() + (size.height - 2 * SCALE_INSET.toPx()) * (if (high > low) 1 - (value - low) / (high - low) else 0.5f),
                 )
                 drawLine(grid, Offset(0f, size.height), Offset(size.width, size.height), strokeWidth = 1.dp.toPx())
                 var previous: Offset? = null
@@ -925,12 +954,12 @@ private fun WeekTrend(
               }
               // The scale: the line starts at its lowest week, not at zero.
               Column(
-                verticalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = if (high > low) Arrangement.SpaceBetween else Arrangement.Center,
                 horizontalAlignment = Alignment.End,
                 modifier = Modifier.height(120.dp).padding(start = 8.dp).clearAndSetSemantics {},
               ) {
                 Text(short(high.toLong()), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(short(low.toLong()), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (high > low) Text(short(low.toLong()), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
               }
             }
             val labelStyle = MaterialTheme.typography.labelSmall
@@ -944,6 +973,9 @@ private fun WeekTrend(
         }
     }
 }
+
+/** Half a line of the scale's labels. */
+private val SCALE_INSET = 8.dp
 
 /** Reading speed per week. */
 @Composable

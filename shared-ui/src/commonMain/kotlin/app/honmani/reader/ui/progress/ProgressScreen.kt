@@ -428,7 +428,18 @@ private fun LevelCard(state: ProgressUiState, readNext: ReadNext?, onReadNext: (
 /** The review in one card: cards that wait today, or those answered once none do, how many were remembered over the last 30 days, and the words in review. */
 @Composable
 fun ReviewCard(reviews: ReviewSummary, onReview: () -> Unit) {
-    Card(onClick = onReview, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), modifier = Modifier.fillMaxWidth()) {
+    var details by rememberSaveable { mutableStateOf(false) }
+    if (details) {
+        ReviewDetails(
+            reviews,
+            onReview = {
+                details = false
+                onReview()
+            },
+            onDismiss = { details = false },
+        )
+    }
+    Card(onClick = { details = true }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), modifier = Modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(

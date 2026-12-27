@@ -8,6 +8,7 @@ import app.honmani.reader.data.words.WordRepository
 import app.honmani.reader.data.words.WordStatus
 import java.time.LocalDateTime
 import java.time.ZoneId
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -531,5 +532,43 @@ class ReviewSessionTest {
         val rest = ReviewSession(reviews, words, newPerDay = 10, reviewsPerDay = 1).also { it.startMore(20) }
         assertEquals(listOf(ids[2]), listOfNotNull(rest.current?.word?.id))
         assertEquals(1, rest.remaining)
+    }
+
+    @Test
+    fun thePoolCountsWhatASessionOfThatScopeWouldTake() = runTest {
+        dueWord("一")
+        val early = word("二")
+        reviews.introduce(early)
+        reviews.record(early, Grade.GOOD)
+        for (fresh in listOf("三", "四", "五")) word(fresh)
+        // One new word was started today, so two of the three are left.
+        val pool = reviews.pool(newPerDay = 3)
+        assertEquals(ScopeCount(due = 1, more = 3), pool.count { true })
+        assertEquals(ScopeCount(due = 0, more = 1), pool.count { it.expression == "二" })
+        assertEquals(ScopeCount(due = 0, more = 0), pool.count { false })
+        val all = ReviewSession(reviews, words, newPerDay = 3).also { it.start(ReviewFilter { true }) }
+        assertEquals(pool.count { true }.total, all.remaining)
+    }
+
+    @Test
+    fun theDaysTheButtonNamesAreTheDaysTheAnswerGives() = runTest {
+        val id = dueWord("一")
+        val session = session()
+        val named = reviews.daysAfterPass(session.current!!.card)
+        session.answer(Grade.GOOD)
+        assertEquals(named, reviews.daysUntil(reviews.card(id)!!.due))
+        assertTrue(named > 1)
+    }
+
+    @Test
+    fun theTotalsCountTheReviewsSinceADay() = runTest {
+        dueWord("一")
+        val before = now
+        session().also { it.answer(Grade.AGAIN) }
+        now += 20_000
+        session().also { it.answer(Grade.GOOD) }
+        val ever = reviews.observeTotals(null).first()
+        assertEquals(3, ever.count)
+        assertEquals(ReviewTotals(2, ReviewStats.FIRST_MS + 20_000), reviews.observeTotals(before).first())
     }
 }

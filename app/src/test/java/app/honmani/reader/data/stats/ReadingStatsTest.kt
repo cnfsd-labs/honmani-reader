@@ -219,4 +219,12 @@ class ReadingStatsTest {
         assertEquals(listOf(0L, null, 22L), trend.takeLast(3).map { it.value })
         assertEquals(today.minusDays(6), trend.last().start)
     }
+
+    @Test
+    fun theMonthHasThirtyDays() {
+        val summary = ReadingStats.period(listOf(row(1, 0, 10, 1_000), row(1, 29, 20, 2_000), row(1, 30, 40, 4_000)), today, StatsPeriod.MONTH)
+        assertEquals(30, summary.chart.size)
+        assertEquals(3_000L, summary.characters)
+        assertEquals(2, summary.daysRead)
+    }
 }

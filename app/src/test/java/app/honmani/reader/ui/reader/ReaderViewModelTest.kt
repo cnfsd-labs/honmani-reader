@@ -378,6 +378,32 @@ class ReaderViewModelTest {
     }
 
     @Test
+    fun aShorterMatchTakesTheLongerWordsLookupBack_butNotAStarredOne() {
+        val undone = mutableListOf<String>()
+        val saved = mutableListOf<String>()
+        val model = ReaderViewModel(
+            lookup = { text, _ -> LookupResult(listOf(if (text.startsWith("洞穴")) entry("洞穴", "洞穴") else entry("洞", "洞"))) },
+            compute = Dispatchers.Unconfined,
+            recordLookup = {
+                saved += it.expression
+                LookupUndo(WordUndo(1, WordRepository.key(it.expression, it.reading), null, 1, 1, emptyList()), null, null)
+            },
+            undoLookup = { undone += it.key.orEmpty() },
+            findBook = { null },
+        )
+        model.onTap(tap("洞穴の"))
+        model.changeMatch(longer = false)
+        assertEquals(listOf("洞穴", "洞"), saved)
+        assertEquals(1, undone.size)
+        assertTrue(undone.single().startsWith("洞穴"))
+
+        model.onTap(tap("洞穴の"))
+        model.setStarred((model.panel.value as LookupPanelState.Results).groups.first(), true)
+        model.changeMatch(longer = false)
+        assertEquals("the starred word stays", 1, undone.size)
+    }
+
+    @Test
     fun undoingDontCountRecordsTheLookupAgain() = runTest {
         val recorded = mutableListOf<LookedUpWord>()
         val model = ReaderViewModel(

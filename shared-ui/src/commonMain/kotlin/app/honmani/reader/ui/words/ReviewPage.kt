@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,6 +29,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -34,8 +37,6 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -44,7 +45,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -52,9 +55,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -62,10 +66,10 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.data.library.BookEntity
 import app.honmani.reader.data.review.ReviewScope
+import app.honmani.reader.data.review.ScopeCount
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_cancel
 import app.honmani.reader.sharedui.resources.library_empty_sample
-import app.honmani.reader.sharedui.resources.review_chip_a_book
 import app.honmani.reader.sharedui.resources.review_chip_all_learning
 import app.honmani.reader.sharedui.resources.review_chip_due
 import app.honmani.reader.sharedui.resources.review_chip_due_only
@@ -74,10 +78,12 @@ import app.honmani.reader.sharedui.resources.review_chip_this_book
 import app.honmani.reader.sharedui.resources.review_continue_reading
 import app.honmani.reader.sharedui.resources.review_go_to_library
 import app.honmani.reader.sharedui.resources.review_page_ahead_body
-import app.honmani.reader.sharedui.resources.review_page_ahead_title
+import app.honmani.reader.sharedui.resources.review_page_ahead_cards
 import app.honmani.reader.sharedui.resources.review_page_cards
 import app.honmani.reader.sharedui.resources.review_page_minutes
 import app.honmani.reader.sharedui.resources.review_page_new
+import app.honmani.reader.sharedui.resources.review_page_no_cards_body
+import app.honmani.reader.sharedui.resources.review_page_no_cards_title
 import app.honmani.reader.sharedui.resources.review_page_no_starred_body
 import app.honmani.reader.sharedui.resources.review_page_no_starred_title
 import app.honmani.reader.sharedui.resources.review_page_no_words_body
@@ -86,7 +92,12 @@ import app.honmani.reader.sharedui.resources.review_page_nothing_body
 import app.honmani.reader.sharedui.resources.review_page_nothing_title
 import app.honmani.reader.sharedui.resources.review_page_reviews
 import app.honmani.reader.sharedui.resources.review_page_settings
-import app.honmani.reader.sharedui.resources.review_pick_book
+import app.honmani.reader.sharedui.resources.review_scope_books
+import app.honmani.reader.sharedui.resources.review_scope_count
+import app.honmani.reader.sharedui.resources.review_scope_group
+import app.honmani.reader.sharedui.resources.review_scope_none
+import app.honmani.reader.sharedui.resources.review_scope_title
+import app.honmani.reader.sharedui.resources.review_scope_today
 import app.honmani.reader.sharedui.resources.review_start
 import app.honmani.reader.sharedui.resources.review_start_description
 import app.honmani.reader.ui.CardArt
@@ -169,7 +180,18 @@ fun ReviewPage(
     val state = reviewPageState(choice.scope, due, newWords, starredLearning, hasWords)
     // Reviews only starts no new word.
     val newShown = if (choice.scope == ReviewScope.DueOnly) 0 else newWords
-    var pickBook by rememberSaveable { mutableStateOf(false) }
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    val counts = remember { mutableStateMapOf<ReviewScope, ScopeCount>() }
+    LaunchedEffect(choice.scope, choosing, due, newWords, starredLearning) {
+        if (state.mode == ReviewPageMode.NoWords) return@LaunchedEffect
+        val chosen = listOfNotNull(choice.scope.takeIf { it != ReviewScope.Due && it != ReviewScope.DueOnly })
+        // The books one after another: each has its word list to read.
+        val wanted = if (choosing) chosen + GROUPS + choice.books.map { ReviewScope.Book(it.id, it.title) } else chosen
+        if (wanted.isEmpty()) return@LaunchedEffect
+        val count = choice.counter?.invoke() ?: return@LaunchedEffect
+        for (scope in wanted.distinct()) counts[scope] = count(scope)
+    }
+    val ahead = counts[choice.scope]
     var settings by rememberSaveable { mutableStateOf(false) }
     // Under another chip the counts would be wrong: the button reads plain "Start".
     val startDescription =
@@ -223,7 +245,23 @@ fun ReviewPage(
                     )
                 }
                 ReviewPageMode.Nothing -> Message("済", Res.string.review_page_nothing_title, Res.string.review_page_nothing_body)
-                ReviewPageMode.Ahead -> Message("先", Res.string.review_page_ahead_title, Res.string.review_page_ahead_body)
+                ReviewPageMode.Ahead -> if (ahead?.total == 0) {
+                    Message("空", Res.string.review_page_no_cards_title, Res.string.review_page_no_cards_body)
+                } else {
+                    val total = ahead?.total
+                    CardStack(cards = total ?: 1, onClick = onStart) {
+                        // Counted in a moment; the card keeps its place until then.
+                        Text(total?.toString().orEmpty(), style = MaterialTheme.typography.displayLarge, color = MaterialTheme.colorScheme.primary)
+                        Text(pluralStringResource(Res.plurals.review_page_ahead_cards, total ?: 2), style = MaterialTheme.typography.titleMedium)
+                    }
+                    if (ahead != null) Text(scopeCountText(ahead), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        stringResource(Res.string.review_page_ahead_body),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                }
                 ReviewPageMode.NoStarred -> Message("星", Res.string.review_page_no_starred_title, Res.string.review_page_no_starred_body)
                 ReviewPageMode.NoWords -> Message("語", Res.string.review_page_no_words_title, Res.string.review_page_no_words_body)
             }
@@ -232,10 +270,10 @@ fun ReviewPage(
                 ReadNextButton(readNext, onReadNext)
             }
             Spacer(Modifier.weight(1f))
-            if (state.mode != ReviewPageMode.NoWords) ScopePicker(choice, onPickBook = { pickBook = true })
+            if (state.mode != ReviewPageMode.NoWords) ScopePicker(choice, onOpen = { choosing = true })
             if (state.mode != ReviewPageMode.NoWords) Button(
                 onClick = onStart,
-                enabled = state.canStart,
+                enabled = state.canStart && !(state.mode == ReviewPageMode.Ahead && ahead?.total == 0),
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 64.dp)
@@ -256,15 +294,17 @@ fun ReviewPage(
             }
         }
     }
-    if (pickBook) {
-        BookPickerDialog(
-            books = choice.books,
-            title = stringResource(Res.string.review_pick_book),
-            onPick = { book ->
-                pickBook = false
-                if (book != null) choice.onChange(ReviewScope.Book(book.id, book.title))
+    if (choosing) {
+        ScopeSheet(
+            choice = choice,
+            due = due,
+            newWords = newWords,
+            counts = counts,
+            onPick = {
+                choosing = false
+                choice.onChange(it)
             },
-            onDismiss = { pickBook = false },
+            onDismiss = { choosing = false },
         )
     }
 }
@@ -302,62 +342,103 @@ private fun CardStack(cards: Int, onClick: () -> Unit, content: @Composable Colu
 private val STACK_WIDTH = 176.dp
 private val STACK_HEIGHT = 216.dp
 
-/** What to work on: the chosen group of words as one chip, the others in its menu. */
+/** What to work on: the chosen group of words as one chip that opens all of them with their cards ([ScopeSheet]). */
 @Composable
-private fun ScopePicker(choice: ReviewScopeChoice, onPickBook: () -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    val book = choice.scope as? ReviewScope.Book
-    val label = when (val scope = choice.scope) {
-        ReviewScope.Due -> stringResource(Res.string.review_chip_due)
-        ReviewScope.DueOnly -> stringResource(Res.string.review_chip_due_only)
-        ReviewScope.ThisBook -> stringResource(Res.string.review_chip_this_book)
-        ReviewScope.Starred -> stringResource(Res.string.review_chip_starred)
-        ReviewScope.AllLearning -> stringResource(Res.string.review_chip_all_learning)
-        is ReviewScope.Book -> scope.title
-    }
-    Box {
-        FilterChip(
-            // Tinted while it is not the usual review: a choice is never invisible.
-            selected = choice.scope != ReviewScope.Due,
-            onClick = { open = true },
-            label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 220.dp)) },
-            trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null, modifier = Modifier.size(18.dp)) },
-        )
-        DropdownMenu(
-            expanded = open,
-            onDismissRequest = { open = false },
-            shape = RoundedCornerShape(24.dp),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+private fun ScopePicker(choice: ReviewScopeChoice, onOpen: () -> Unit) {
+    FilterChip(
+        // Tinted while it is not the usual review: a choice is never invisible.
+        selected = choice.scope != ReviewScope.Due,
+        onClick = onOpen,
+        label = { Text(scopeName(choice.scope), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 220.dp)) },
+        trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null, modifier = Modifier.size(18.dp)) },
+    )
+}
+
+@Composable
+private fun scopeName(scope: ReviewScope): String = when (scope) {
+    ReviewScope.Due -> stringResource(Res.string.review_chip_due)
+    ReviewScope.DueOnly -> stringResource(Res.string.review_chip_due_only)
+    ReviewScope.ThisBook -> stringResource(Res.string.review_chip_this_book)
+    ReviewScope.Starred -> stringResource(Res.string.review_chip_starred)
+    ReviewScope.AllLearning -> stringResource(Res.string.review_chip_all_learning)
+    is ReviewScope.Book -> scope.title
+}
+
+@Composable
+private fun scopeCountText(count: ScopeCount): String =
+    if (count.total == 0) stringResource(Res.string.review_scope_none) else stringResource(Res.string.review_scope_count, count.due, count.more)
+
+/**
+ * Every group of words a review can take, with its cards: today's, the starred ones, and each book like a deck
+ * of its own. Books without a word being learned are left out.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ScopeSheet(choice: ReviewScopeChoice, due: Int, newWords: Int, counts: Map<ReviewScope, ScopeCount>, onPick: (ReviewScope) -> Unit, onDismiss: () -> Unit) {
+    @Composable
+    fun heading(text: StringResource) = Text(
+        stringResource(text),
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 4.dp).semantics { heading() },
+    )
+
+    @Composable
+    fun row(scope: ReviewScope, detail: String?) {
+        val chosen = choice.scope == scope
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .selectable(selected = chosen, role = Role.RadioButton) { onPick(scope) }
+                .heightIn(min = 56.dp)
+                .padding(horizontal = 24.dp, vertical = 8.dp),
         ) {
-            @Composable
-            fun item(label: StringResource, chosen: Boolean, onClick: () -> Unit) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(label), style = MaterialTheme.typography.bodyLarge) },
-                    leadingIcon = {
-                        if (chosen) Icon(Icons.Filled.Check, contentDescription = null) else Spacer(Modifier.size(24.dp))
-                    },
-                    onClick = {
-                        open = false
-                        onClick()
-                    },
-                    modifier = Modifier.semantics { selected = chosen },
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    scopeName(scope),
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (detail != null) Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (chosen) Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        }
+    }
+    val books = choice.books.map { ReviewScope.Book(it.id, it.title) }.filter { it == choice.scope || (counts[it]?.total ?: 0) > 0 }
+    PullDownSheet(onDismiss = onDismiss) {
+        LazyColumn(modifier = Modifier.navigationBarsPadding(), contentPadding = PaddingValues(bottom = 24.dp)) {
+            item(key = "title") {
+                Text(
+                    stringResource(Res.string.review_scope_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.padding(horizontal = 24.dp).semantics { heading() },
                 )
             }
-
-            @Composable
-            fun scope(scope: ReviewScope, label: StringResource) = item(label, choice.scope == scope) { choice.onChange(scope) }
-            scope(ReviewScope.Due, Res.string.review_chip_due)
-            scope(ReviewScope.DueOnly, Res.string.review_chip_due_only)
-            scope(ReviewScope.ThisBook, Res.string.review_chip_this_book)
-            if (choice.books.isNotEmpty() || book != null) item(Res.string.review_chip_a_book, book != null, onPickBook)
-            scope(ReviewScope.Starred, Res.string.review_chip_starred)
-            scope(ReviewScope.AllLearning, Res.string.review_chip_all_learning)
+            item(key = "today") {
+                heading(Res.string.review_scope_today)
+                val reviews = pluralStringResource(Res.plurals.review_page_reviews, due, due)
+                row(ReviewScope.Due, listOf(reviews, pluralStringResource(Res.plurals.review_page_new, newWords, newWords)).joinToString(" · "))
+                row(ReviewScope.DueOnly, reviews)
+            }
+            item(key = "groups") {
+                heading(Res.string.review_scope_group)
+                for (scope in GROUPS) row(scope, counts[scope]?.let { scopeCountText(it) })
+            }
+            if (books.isNotEmpty()) {
+                item(key = "books") { heading(Res.string.review_scope_books) }
+                items(books, key = { it.id }) { book -> row(book, counts[book]?.let { scopeCountText(it) }) }
+            }
         }
     }
 }
 
+private val GROUPS = listOf(ReviewScope.ThisBook, ReviewScope.Starred, ReviewScope.AllLearning)
+
 /**
- * Picks one of [books]: "A book…" on the Review page, the book filter of the Words list. [allLabel],
+ * Picks one of [books]: the book filter of the Words list. [allLabel],
  * if given, heads the list and picks no book (null).
  */
 @Composable

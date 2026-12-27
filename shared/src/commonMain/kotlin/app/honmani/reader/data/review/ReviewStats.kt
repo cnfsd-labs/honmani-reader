@@ -21,11 +21,17 @@ data class ReviewSummary(
     val millisPerCard: Long? = null,
     /** Cards that wait today, due and new ones, within the daily limits. */
     val due: Int = 0,
+    /** Cards due on each of the next [ReviewStats.FORECAST_DAYS] days, today (with everything overdue) first. */
+    val forecast: List<Int> = emptyList(),
 )
+
+/** Real reviews of a period and the estimated time on them ([ReviewStats.timeSpent]), milliseconds. */
+data class ReviewTotals(val count: Int = 0, val millis: Long = 0)
 
 /** Review statistics from the log. Pure, so the numbers can be tested without a database. */
 object ReviewStats {
     const val RETENTION_DAYS = 30
+    const val FORECAST_DAYS = 7
 
     /** So many reviews make a pace. */
     const val PACE_MIN_REVIEWS = 20
@@ -79,6 +85,13 @@ object ReviewStats {
         }
         if (reviews.isEmpty()) return null
         return reviews.count { it.grade != Grade.AGAIN.value }.toDouble() / reviews.size to reviews.size
+    }
+
+    /** [ReviewSummary.forecast] of cards due at [due]. */
+    fun forecast(due: List<Long>, now: Long, zone: ZoneId, startHour: Int = 0): List<Int> {
+        val ends = (1..FORECAST_DAYS).map { ReviewRules.startOfDay(now, zone, it, startHour) }
+        val perDay = due.groupingBy { time -> ends.indexOfFirst { time < it } }.eachCount()
+        return ends.indices.map { perDay[it] ?: 0 }
     }
 
     fun summary(logs: List<ReviewLogEntity>, cardsInReview: Int, anyCard: Boolean, newToday: Int, now: Long, zone: ZoneId, startHour: Int = 0): ReviewSummary {

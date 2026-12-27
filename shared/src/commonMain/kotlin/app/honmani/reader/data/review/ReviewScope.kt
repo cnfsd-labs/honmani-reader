@@ -22,6 +22,17 @@ sealed interface ReviewScope {
     data object AllLearning : ReviewScope
 }
 
+/** The cards of a scope: [due] today, and [more] that are new or would be reviewed early. */
+data class ScopeCount(val due: Int, val more: Int) {
+    val total: Int get() = due + more
+}
+
+/** The words a session could take, read once to count several scopes ([ReviewSession.start]'s rule). */
+class ReviewPool(private val due: List<WordEntity>, private val new: List<WordEntity>, private val ahead: List<WordEntity>, private val newLeft: Int) {
+    fun count(accepts: (WordEntity) -> Boolean): ScopeCount =
+        ScopeCount(due.count(accepts), minOf(newLeft, new.count(accepts)) + ahead.count(accepts))
+}
+
 /**
  * The words a scope other than [ReviewScope.Due] and [ReviewScope.DueOnly] takes ([accepts]), and how new cards are
  * ordered ([score] of a word by how it is written; null: as without a scope).

@@ -977,7 +977,7 @@ private fun WordsTab(
         onStartReview = onStartReview,
         readNext = readNext,
         onReadNext = onReadNext,
-        reviewChoice = ReviewScopeChoice(scope, books.filter { !it.hidden }) { container.reviewScope.value = it },
+        reviewChoice = ReviewScopeChoice(scope, books.filter { !it.hidden }, container::scopeCounter) { container.reviewScope.value = it },
         openable = openable,
         onOpenPlace = onOpenPlace,
     )

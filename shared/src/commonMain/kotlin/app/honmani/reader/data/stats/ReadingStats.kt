@@ -6,7 +6,7 @@ import java.time.LocalDate
 data class DayTotal(val day: LocalDate, val seconds: Long, val characters: Long, val listenSeconds: Long = 0)
 
 /** The time span the statistics screen shows. */
-enum class StatsPeriod { TODAY, WEEK, ALL }
+enum class StatsPeriod { TODAY, WEEK, MONTH, ALL }
 
 /** One figure of a week for a trend, such as characters per hour; null for a week with too little reading to tell. */
 data class WeekValue(val start: LocalDate, val value: Long?)
@@ -103,6 +103,9 @@ object ReadingStats {
     /** Speed for all time counts the last two weeks: how fast the reader reads now. */
     const val RECENT_DAYS = 14
 
+    /** The days of [StatsPeriod.MONTH]. */
+    const val MONTH_DAYS = 30
+
     const val TREND_WEEKS = 12
 
     /** A day counts as a reading day from one minute or any characters. */
@@ -145,11 +148,13 @@ object ReadingStats {
         val inPeriod = when (period) {
             StatsPeriod.TODAY -> listOf(total(today))
             StatsPeriod.WEEK -> days(7)
+            StatsPeriod.MONTH -> days(MONTH_DAYS)
             StatsPeriod.ALL -> byDay.values.sortedBy { it.day }
         }
         val (speedNow, speedBefore) = when (period) {
             StatsPeriod.TODAY -> speedOf(inPeriod) to earlier(days(7, daysAgo = 1))
             StatsPeriod.WEEK -> speedOf(inPeriod) to earlier(days(7, daysAgo = 7))
+            StatsPeriod.MONTH -> speedOf(inPeriod) to earlier(days(MONTH_DAYS, daysAgo = MONTH_DAYS.toLong()))
             StatsPeriod.ALL -> speedOf(days(RECENT_DAYS)) to firstSpeed(byDay.values.sortedBy { it.day })
         }
         val trend = if (period == StatsPeriod.ALL) {
@@ -175,7 +180,7 @@ object ReadingStats {
             chart = when (period) {
                 // Today by itself is one bar; the days before it say whether it is much.
                 StatsPeriod.TODAY -> days(7)
-                StatsPeriod.WEEK -> inPeriod
+                StatsPeriod.WEEK, StatsPeriod.MONTH -> inPeriod
                 StatsPeriod.ALL -> trend.map { week -> DayTotal(week.first().day, week.sumOf { it.seconds }, week.sumOf { it.characters }) }
             },
             speedTrend = trend.map { week -> WeekValue(week.first().day, speedOf(week)) },

@@ -65,6 +65,9 @@ internal class ReaderOverlays(bookmarkDraft: MutableState<BookmarkDraft?>) {
     /** The Dictionaries screen, under Settings; lookups without a dictionary open it directly. */
     var dictionariesShown by mutableStateOf(false)
 
+    /** The book (its id in ttu) the Dictionaries screen was opened from: Back returns to it. */
+    var dictionariesFromBook by mutableStateOf<Long?>(null)
+
     /** Settings' Anki page, from "Open card settings" (not kept: it is only ever a moment old). */
     var ankiSettingsShown by mutableStateOf(false)
 

@@ -187,6 +187,8 @@ import app.honmani.reader.sharedui.resources.review_left
 import app.honmani.reader.sharedui.resources.review_mark_known
 import app.honmani.reader.sharedui.resources.review_more
 import app.honmani.reader.sharedui.resources.review_new_label
+import app.honmani.reader.sharedui.resources.review_next_forgot
+import app.honmani.reader.sharedui.resources.review_next_got_it
 import app.honmani.reader.sharedui.resources.review_no_meaning
 import app.honmani.reader.sharedui.resources.review_not_a_word
 import app.honmani.reader.sharedui.resources.review_note_label
@@ -415,6 +417,7 @@ fun ReviewScreen(
                         }
                         AnswerButtons(
                             revealed = state.revealed || state.card == null,
+                            nextDays = state.card?.nextDays,
                             swipeHint = state.swipeHint && state.card != null,
                             onReveal = viewModel::reveal,
                             onForgot = { answer(false, 0f) },
@@ -1096,8 +1099,17 @@ private fun SpeakerButton(
     }
 }
 
+/** An answer and, small under it, when the card comes back after it. */
 @Composable
-private fun AnswerButtons(revealed: Boolean, swipeHint: Boolean, onReveal: () -> Unit, onForgot: () -> Unit, onGotIt: () -> Unit) {
+private fun AnswerLabel(answer: String, next: String?) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(answer, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+        if (next != null) Text(next, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun AnswerButtons(revealed: Boolean, nextDays: Int?, swipeHint: Boolean, onReveal: () -> Unit, onForgot: () -> Unit, onGotIt: () -> Unit) {
     // Brief guard after reveal so an accidental double tap on "Show answer" never grades the card.
     // Guarded in onClick rather than enabled so outgoing buttons never flash disabled during Crossfade.
     var gradeReady by remember { mutableStateOf(revealed) }
@@ -1131,13 +1143,13 @@ private fun AnswerButtons(revealed: Boolean, swipeHint: Boolean, onReveal: () ->
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = BUTTON_HEIGHT),
-                    ) { Text(stringResource(Res.string.review_forgot), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center) }
+                    ) { AnswerLabel(stringResource(Res.string.review_forgot), stringResource(Res.string.review_next_forgot)) }
                     Button(
                         onClick = { if (revealed && gradeReady) onGotIt() },
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = BUTTON_HEIGHT),
-                    ) { Text(stringResource(Res.string.review_got_it), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center) }
+                    ) { AnswerLabel(stringResource(Res.string.review_got_it), nextDays?.let { pluralStringResource(Res.plurals.review_next_got_it, it, it) }) }
                 }
                 if (swipeHint) Text(
                     stringResource(Res.string.review_swipe_hint),

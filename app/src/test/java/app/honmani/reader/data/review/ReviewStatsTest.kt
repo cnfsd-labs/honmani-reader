@@ -112,4 +112,13 @@ class ReviewStatsTest {
         val enough = few + log(dayStart + few.size * 6_000L)
         assertEquals((10_000L + 19 * 6_000L) / 20, ReviewStats.summary(enough, 1, true, 0, now, zone).millisPerCard)
     }
+
+    @Test
+    fun theForecastPutsOverdueCardsOnTodayAndLeavesOutLaterOnes() {
+        val zone = java.time.ZoneId.of("Europe/Berlin")
+        val now = java.time.LocalDateTime.of(2026, 5, 1, 12, 0).atZone(zone).toInstant().toEpochMilli()
+        val day = ReviewRules.DAY_MS
+        val due = listOf(now - 9 * day, now, now + day, now + day, now + 6 * day, now + 7 * day)
+        assertEquals(listOf(2, 2, 0, 0, 0, 0, 1), ReviewStats.forecast(due, now, zone))
+    }
 }

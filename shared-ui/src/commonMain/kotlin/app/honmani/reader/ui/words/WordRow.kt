@@ -82,6 +82,7 @@ import app.honmani.reader.sharedui.resources.review_open_in_manga
 import app.honmani.reader.sharedui.resources.word_due
 import app.honmani.reader.sharedui.resources.word_due_short
 import app.honmani.reader.sharedui.resources.word_in_anki
+import app.honmani.reader.sharedui.resources.word_known_by_reading
 import app.honmani.reader.sharedui.resources.word_label_anki
 import app.honmani.reader.sharedui.resources.word_label_ignore
 import app.honmani.reader.sharedui.resources.word_label_learned
@@ -181,7 +182,8 @@ internal fun ReadWordRow(expression: String, reads: Int, details: ReadWordDetail
 /** Progress towards known ([WordProgress.shown]) as a short bar, with "72% known" in the open row. */
 @Composable
 private fun WordProgressBar(progress: Float, inWords: Boolean) {
-    val spoken = stringResource(Res.string.word_progress, WordProgress.shownPercent(progress))
+    val percent = WordProgress.shownPercent(progress)
+    val spoken = if (percent == 100) stringResource(Res.string.word_known_by_reading) else stringResource(Res.string.word_progress, percent)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.clearAndSetSemantics { contentDescription = spoken }) {
         ProgressBar(progress = { progress }, modifier = Modifier.width(48.dp), growIn = false)
         if (inWords) {

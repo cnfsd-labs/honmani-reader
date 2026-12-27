@@ -103,6 +103,14 @@ interface ReviewDao : TombstoneWriter {
     @Query("SELECT COUNT(*) FROM review_card c JOIN word w ON w.id = c.word_id WHERE $DUE")
     suspend fun dueCount(cutoff: Long, now: Long): Int
 
+    /** When the cards of [dueCount]'s kind that come up before [until] are due, a buried one when it is back. */
+    @Query(
+        "SELECT MAX(c.due, COALESCE(c.buried_until, 0)) FROM review_card c JOIN word w ON w.id = c.word_id WHERE c.state = 'REVIEW' " +
+            "AND w.scheduler = 'HONMANI' AND w.ignored = 0 AND MAX(c.due, COALESCE(c.buried_until, 0)) < :until " +
+            "AND c.stability < ${ReviewRules.RETIRE_AFTER_DAYS}",
+    )
+    fun observeDueTimes(until: Long): Flow<List<Long>>
+
     /** [dueCount] limited to words reviewed since [from] (the start of today): the daily limit always lets these through. */
     @Query(
         "SELECT COUNT(*) FROM review_card c JOIN word w ON w.id = c.word_id WHERE $DUE " +

@@ -87,6 +87,7 @@ import app.honmani.reader.data.review.Relevance
 import app.honmani.reader.data.review.ReviewFilter
 import app.honmani.reader.data.review.ReviewRepository
 import app.honmani.reader.data.review.ReviewScope
+import app.honmani.reader.data.review.ScopeCount
 import app.honmani.reader.data.settings.AmbienceSettings
 import app.honmani.reader.data.settings.AppearanceSettings
 import app.honmani.reader.data.settings.DaySettings
@@ -133,6 +134,7 @@ import app.honmani.reader.data.words.LookupRecorder
 import app.honmani.reader.data.words.ReadStretchStore
 import app.honmani.reader.data.words.ReadStretches
 import app.honmani.reader.data.words.SpellingVariants
+import app.honmani.reader.data.words.WordEntity
 import app.honmani.reader.data.words.UnknownWords
 import app.honmani.reader.data.words.WelcomeBack
 import app.honmani.reader.data.words.WordDao
@@ -446,10 +448,34 @@ abstract class HonmaniContainer {
     private suspend fun bookFilter(book: BookEntity): ReviewFilter? {
         val words = withContext(Dispatchers.IO) { difficultyStore.words(book.contentHash) } ?: return null
         val relevance = Relevance.of(words, Relevance.step(book.progress))
-        val keys = words.keys.toHashSet()
         val variants = spellingVariants()
-        return ReviewFilter(score = { relevance.of(it, variants.of(it).asList()) }) { word ->
-            word.expression in keys || variants.of(word.expression).any { it in keys }
+        return ReviewFilter(score = { relevance.of(it, variants.of(it).asList()) }, accepts = wordsOf(words.keys, variants))
+    }
+
+    private fun wordsOf(words: List<String>, variants: SpellingVariants): (WordEntity) -> Boolean {
+        val keys = words.toHashSet()
+        return { word -> word.expression in keys || variants.of(word.expression).any { it in keys } }
+    }
+
+    /** Counts the cards of a scope, for the choice on the Review page; the words are read once, when this is called. */
+    suspend fun scopeCounter(): suspend (ReviewScope) -> ScopeCount {
+        val pool = reviewRepository.pool(reviewSettings.newPerDay.value)
+        return { scope ->
+            withContext(Dispatchers.Default) {
+                val book = when (scope) {
+                    ReviewScope.ThisBook -> openBook()
+                    is ReviewScope.Book -> bookDao.find(scope.id)
+                    else -> null
+                }
+                val accepts: (WordEntity) -> Boolean = if (book != null) {
+                    // Without the order of new words ([bookFilter]), which costs more than the count.
+                    val words = withContext(Dispatchers.IO) { difficultyStore.words(book.contentHash) }
+                    if (words == null) { _ -> false } else wordsOf(words.keys, spellingVariants())
+                } else {
+                    reviewFilter(scope)?.accepts ?: { _ -> true }
+                }
+                pool.count(accepts)
+            }
         }
     }
 

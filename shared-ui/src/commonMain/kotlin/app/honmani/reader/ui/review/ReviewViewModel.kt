@@ -54,6 +54,8 @@ data class ReviewCardUi(
     val furigana: String = "",
     val sentence: ReviewSentence?,
     val isNew: Boolean,
+    /** In how many days it comes back after "Got it". */
+    val nextDays: Int? = null,
 ) {
     /** The reading to show: the one the furigana correction spells, else the word's own. */
     val shownReading: String
@@ -442,6 +444,7 @@ class ReviewViewModel(
                 furigana = it.word.furigana,
                 sentence = ReviewSentences.pick(it.word, lookups, it.card.reps),
                 isNew = it.card.state == ReviewState.NEW,
+                nextDays = reviews.daysAfterPass(it.card),
             )
         }
         if (!sameCard) autoPlayed.clear()

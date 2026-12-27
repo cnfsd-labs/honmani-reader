@@ -34,6 +34,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
@@ -263,7 +264,7 @@ class ReaderViewModel(
         if (items.isNotEmpty()) viewModelScope.launch { takeBack(items) }
     }
 
-    private suspend fun takeBack(items: List<CountedLookup>) {
+    private suspend fun takeBack(items: List<CountedLookup>, tell: Boolean = true) {
         val takenBack = mutableListOf<LookedUpWord>()
         for (item in items.asReversed()) {
             try {
@@ -275,7 +276,23 @@ class ReaderViewModel(
                 log("Taking back a lookup failed: $e")
             }
         }
-        if (takenBack.isNotEmpty()) _changes.send(PanelChange.NotCounted(takenBack.asReversed()))
+        if (tell && takenBack.isNotEmpty()) _changes.send(PanelChange.NotCounted(takenBack.asReversed()))
+    }
+
+    /**
+     * The reader corrected the match of [tap] to the word [key]: what the earlier matches saved goes again, or
+     * 洞 of 洞穴 would turn up in the review. A word starred or added to Anki meanwhile stays ([keep]).
+     */
+    private suspend fun replaceMatch(tap: TapLookup, key: String) {
+        // One still being saved is counted when it is done.
+        tapRecording?.takeIf { it.first == tap }?.third?.await()
+        val (counted, items) = counted ?: return
+        if (counted != tap) return
+        val (same, earlier) = items.partition { it.undo.key == key }
+        if (earlier.isEmpty()) return
+        this.counted = tap to same
+        // A tap on another word must not stop it halfway.
+        withContext(NonCancellable) { takeBack(earlier, tell = false) }
     }
 
     /** The last tap and when its message came, until its panel is drawn ([onPanelDrawn]). */
@@ -533,7 +550,7 @@ class ReaderViewModel(
     /**
      * Makes the matched text one character shorter or longer ([longer]) and looks it up again from
      * the same start, within the tap's text; the mark in the book follows. The word the final
-     * match finds is saved like a tap's (a word looked up again in the same sentence soon after
+     * match finds is saved like a tap's, in place of the ones before it ([replaceMatch]; a word looked up again in the same sentence soon after
      * counts once).
      */
     fun changeMatch(longer: Boolean) {
@@ -577,6 +594,7 @@ class ReaderViewModel(
                 updateResults(tap) { if (longer) it.copy(longestMatch = length) else it.copy(shortestMatch = length) }
                 return@launch
             }
+            replaceMatch(tap, WordRepository.key(groups.first().expression, groups.first().reading))
             val records = recordsMatch(tap, groups.first())
             // A tap on a grammar word offered nothing to take back until this match saved a word.
             if (records && _countedTap.value == null && tap != discarded) _countedTap.value = tap

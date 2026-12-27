@@ -109,6 +109,7 @@ internal fun HomeTabs(
         tab = selected
         // A tab opens at its top level.
         overlays.dictionariesShown = false
+        overlays.dictionariesFromBook = null
         overlays.ankiSettingsShown = false
     }
     val counts = mapOf(HomeTab.WORDS to reviewDue)
@@ -195,7 +196,7 @@ internal fun HomeTabs(
                         onStartReview = { overlays.reviewShown = true },
                         readNext = libraryState.readNext(),
                         onReadNext = onReadNext,
-                        reviewChoice = ReviewScopeChoice(reviewScope, reviewBooks.filter { !it.hidden }) {
+                        reviewChoice = ReviewScopeChoice(reviewScope, reviewBooks.filter { !it.hidden }, container::scopeCounter) {
                             container.reviewScope.value = it
                         },
                         openable = openable,
@@ -226,7 +227,12 @@ internal fun HomeTabs(
                         bottomBar = tabBar,
                         resetToMain = settingsTaps,
                         showingDictionaries = overlays.dictionariesShown,
-                        onShowDictionaries = { overlays.dictionariesShown = it },
+                        onShowDictionaries = { show ->
+                            overlays.dictionariesShown = show
+                            val from = overlays.dictionariesFromBook
+                            overlays.dictionariesFromBook = null
+                            if (!show && from != null) reviewBooks.firstOrNull { it.ttuId == from }?.let { library.open(it.id) }
+                        },
                         showingAnkiSettings = overlays.ankiSettingsShown,
                         onShowAnkiSettings = { overlays.ankiSettingsShown = it },
                         onOpenReaderSettings = {

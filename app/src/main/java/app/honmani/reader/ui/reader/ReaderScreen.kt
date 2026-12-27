@@ -863,7 +863,8 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
                         onLongerMatch = { viewModel.changeMatch(longer = true) },
                         verticalText = appSettings.vertical,
                         onOpenDictionaries = {
-                            // Leave the book for the Dictionaries screen.
+                            // Leave the book for the Dictionaries screen, until Back.
+                            overlays.dictionariesFromBook = current.ttuId
                             tab = HomeTab.SETTINGS
                             overlays.dictionariesShown = true
                             viewModel.ttuLibrary.show(LIBRARY_PATH)
@@ -1371,12 +1372,19 @@ private fun FirstBookHints(
     val menu = stringResource(Res.string.reader_menu_hint)
     val saved = stringResource(Res.string.reader_saved_hint)
     var lookedUp by rememberSaveable { mutableStateOf(false) }
+    var turnShown by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(wordSaved) { if (wordSaved) lookedUp = true }
     LaunchedEffect(inBook, turnHint, pageTurned) {
         if (!inBook) return@LaunchedEffect
         if (lookedUp && container.savedWordsHint.take()) snackbar.showSnackbar(saved, withDismissAction = true, duration = SnackbarDuration.Long)
         if (!turnHint) return@LaunchedEffect
-        if (!pageTurned) snackbar.showSnackbar(turn, withDismissAction = true, duration = SnackbarDuration.Indefinite)
+        if (!pageTurned) {
+            // Whoever closed it, or looked up a word with it on screen, has read it.
+            if (turnShown) return@LaunchedEffect
+            turnShown = true
+            snackbar.showSnackbar(turn, withDismissAction = true, duration = SnackbarDuration.Indefinite)
+            return@LaunchedEffect
+        }
         snackbar.showSnackbar(menu, withDismissAction = true, duration = SnackbarDuration.Long)
         onTurnHintDone()
     }
