@@ -861,7 +861,6 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
                         onDontCount = if (state != null && countedTap == state.tap) viewModel::dontCount else null,
                         onShorterMatch = { viewModel.changeMatch(longer = false) },
                         onLongerMatch = { viewModel.changeMatch(longer = true) },
-                        verticalText = appSettings.vertical,
                         onOpenDictionaries = {
                             // Leave the book for the Dictionaries screen, until Back.
                             overlays.dictionariesFromBook = current.ttuId

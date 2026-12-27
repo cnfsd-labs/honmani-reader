@@ -554,6 +554,7 @@ fun LibraryScreen(
             onShowHidden = viewModel::showHidden,
             onSearch = viewModel::search,
             onSort = viewModel::setSort,
+            onHideFinished = viewModel::setHideFinished,
             onDismissContinue = viewModel::dismissContinue,
             highlightedBook = highlightedBook,
             onHighlightDone = { highlightedBook = null },
@@ -725,6 +726,7 @@ private fun LibraryContent(
     /** The difficulty to show on a cover; null for none. */
     difficulty: (LibraryBook) -> Int? = { null },
     onSort: (LibrarySort) -> Unit = {},
+    onHideFinished: (Boolean) -> Unit = {},
     onDismissContinue: () -> Unit = {},
     /** A book to scroll to and mark for a moment (after "Show" on an added book); null: none. */
     highlightedBook: Long? = null,
@@ -885,6 +887,7 @@ private fun LibraryContent(
                 onShowHidden = onShowHidden,
                 onAdd = onAdd,
                 onSort = onSort,
+                onHideFinished = onHideFinished,
                 onToggleFolders = { onSetFoldersOpen(!uiState.foldersOpen) },
             )
         }
@@ -1027,6 +1030,7 @@ private fun LibraryContent(
                         }
                     }
                     // E.g. every book hidden: the way to them must not disappear with the covers.
+                    if (uiState.finishedLeftOut > 0) FinishedLink(uiState.finishedLeftOut) { onFilter(ReadingStatus.FINISHED) }
                     if (showHiddenLink) HiddenBooksLink(uiState.hiddenCount) { onShowHidden(true) }
                 }
                 else -> PullToRefreshBox(
@@ -1065,6 +1069,11 @@ private fun LibraryContent(
                                 difficulty = difficulty(book),
                                 skill = uiState.skill,
                             )
+                        }
+                        if (uiState.finishedLeftOut > 0) {
+                            item(key = "finished-books", span = { GridItemSpan(maxLineSpan) }) {
+                                FinishedLink(uiState.finishedLeftOut) { onFilter(ReadingStatus.FINISHED) }
+                            }
                         }
                         if (showHiddenLink) {
                             item(key = "hidden-books", span = { GridItemSpan(maxLineSpan) }) {

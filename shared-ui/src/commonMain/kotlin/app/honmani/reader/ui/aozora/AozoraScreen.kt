@@ -2,6 +2,7 @@ package app.honmani.reader.ui.aozora
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,6 +32,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -67,6 +69,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.honmani.reader.data.aozora.AozoraException
 import app.honmani.reader.data.aozora.AozoraSort
 import app.honmani.reader.data.aozora.AozoraWork
+import app.honmani.reader.data.difficulty.DifficultyBand
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.platform.PlatformBackHandler
 import app.honmani.reader.sharedui.resources.Res
@@ -86,6 +89,7 @@ import app.honmani.reader.sharedui.resources.aozora_error_list_new
 import app.honmani.reader.sharedui.resources.aozora_include_old
 import app.honmani.reader.sharedui.resources.aozora_intro_message
 import app.honmani.reader.sharedui.resources.aozora_intro_title
+import app.honmani.reader.sharedui.resources.aozora_level_beyond
 import app.honmani.reader.sharedui.resources.aozora_load
 import app.honmani.reader.sharedui.resources.aozora_no_results
 import app.honmani.reader.sharedui.resources.aozora_old_kana
@@ -134,6 +138,7 @@ fun AozoraScreen(
         onQuery = viewModel::setQuery,
         onIncludeOld = viewModel::setIncludeOld,
         onSort = viewModel::setSort,
+        onLevel = viewModel::setLevel,
         onSelect = viewModel::select,
         onDeselect = viewModel::deselect,
         onAdd = viewModel::add,
@@ -149,6 +154,7 @@ private fun AozoraContent(
     onQuery: (String) -> Unit,
     onIncludeOld: (Boolean) -> Unit,
     onSort: (AozoraSort) -> Unit,
+    onLevel: (DifficultyBand?) -> Unit,
     onSelect: (AozoraWork) -> Unit,
     onDeselect: () -> Unit,
     onAdd: () -> Unit,
@@ -177,7 +183,7 @@ private fun AozoraContent(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) { MotionSpinner() }
                 !state.hasList -> Intro(state, onLoad)
-                else -> Browser(state, onQuery, onIncludeOld, onSort, onSelect)
+                else -> Browser(state, onQuery, onIncludeOld, onSort, onLevel, onSelect)
             }
         }
     }
@@ -232,6 +238,7 @@ private fun Browser(
     onQuery: (String) -> Unit,
     onIncludeOld: (Boolean) -> Unit,
     onSort: (AozoraSort) -> Unit,
+    onLevel: (DifficultyBand?) -> Unit,
     onSelect: (AozoraWork) -> Unit,
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
@@ -279,6 +286,21 @@ private fun Browser(
             modifier = Modifier.weight(1f),
         )
         Switch(checked = state.includeOld, onCheckedChange = null)
+    }
+    if (state.levels.size > 1) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+        ) {
+            for (level in state.levels) {
+                val chosen = level == state.level
+                FilterChip(
+                    selected = chosen,
+                    onClick = { onLevel(if (chosen) null else level) },
+                    label = { Text(if (level == DifficultyBand.BEYOND_N1) stringResource(Res.string.aozora_level_beyond) else level.name) },
+                )
+            }
+        }
     }
     if (state.loading) MotionLinearProgress(Modifier.fillMaxWidth())
     state.error?.let {

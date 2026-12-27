@@ -24,6 +24,7 @@ import app.honmani.reader.data.library.BookFormat
 import app.honmani.reader.data.library.BookImporter
 import app.honmani.reader.data.library.BookSource
 import app.honmani.reader.data.library.DocumentTree
+import app.honmani.reader.data.library.FolderEntity
 import app.honmani.reader.data.library.FolderResult
 import app.honmani.reader.data.library.Folders
 import app.honmani.reader.data.library.LibraryExporter
@@ -132,6 +133,10 @@ data class LibraryUiState(
     /** Showing the hidden books (and only those) instead of the library. */
     val showHidden: Boolean = false,
     val hiddenCount: Int = 0,
+    /** Finished books stay off the shelf (a remembered choice); the finished filter and a search still show them. */
+    val hideFinished: Boolean = false,
+    /** How many are left out of [books] for that reason. */
+    val finishedLeftOut: Int = 0,
     /** The book read last, if the reader is still reading it, even with the bubble swiped away: Review offers it. */
     val lastBook: LibraryBook? = null,
     /** [lastBook] unless its bubble was swiped away: offered as "Continue reading". */
@@ -291,6 +296,9 @@ interface ReaderStage {
 }
 
 /** Which books the library shows: one folder and one reading status (or all), or the hidden ones. */
+/** What decides which books are shown, beside the search. */
+private data class ShelfView(val shelf: Shelf, val folders: List<FolderEntity>, val open: Boolean, val hideFinished: Boolean)
+
 private data class Shelf(val status: ReadingStatus? = null, val hidden: Boolean = false, val folderId: Long? = null)
 
 class LibraryViewModel(
@@ -319,6 +327,9 @@ class LibraryViewModel(
     /** The chosen order (a [LibrarySort] name) and where a new choice is kept. */
     private val sortName: Flow<String?> = flowOf(null),
     private val saveSort: (String) -> Unit = {},
+    /** Whether finished books stay off the shelf, and where that is kept. */
+    private val hideFinished: Flow<Boolean> = flowOf(false),
+    private val saveHideFinished: (Boolean) -> Unit = {},
     /** The reader's skill (`Skill.estimate`), for [LibrarySort.BEST_FIT]. */
     private val skill: Flow<Int?> = flowOf(null),
     /** The "Continue reading" bubble swiped away ([continueKey]), and where that is kept. */
@@ -534,17 +545,19 @@ class LibraryViewModel(
             }.filterNotNull().flowOn(Dispatchers.Default),
             combine(adding, shownBatch) { adding, batch -> adding to batch },
             opening,
-            combine(shelf, folderList, foldersOpen) { shelf, folders, open -> Triple(shelf, folders, open) },
+            combine(shelf, folderList, foldersOpen, hideFinished, ::ShelfView),
             searchTerms,
-        ) { (entities, books, sort, skill, dismissed), (adding, batch), opening, (shelf, folders, open), terms ->
+        ) { (entities, books, sort, skill, dismissed), (adding, batch), opening, (shelf, folders, open, hideFinished), terms ->
             val (query, readings) = terms
             val (hidden, shown) = books.partition { it.hidden }
             // A folder that is gone (deleted) shows all books again.
             val folderId = shelf.folderId?.takeIf { id -> folders.any { it.id == id } }
             val inFolder = if (folderId == null) shown else shown.filter { it.folderId == folderId }
+            // A search looks at every book.
+            val leaveOut = hideFinished && !shelf.hidden && shelf.status == null && query.isBlank()
             val onShelf = when {
                 shelf.hidden -> hidden
-                shelf.status == null -> inFolder
+                shelf.status == null -> if (leaveOut) inFolder.filter { it.status != ReadingStatus.FINISHED } else inFolder
                 else -> inFolder.filter { it.status == shelf.status }
             }
             val inFolders = shown.groupingBy { it.folderId }.eachCount()
@@ -560,6 +573,8 @@ class LibraryViewModel(
                 filter = shelf.status,
                 showHidden = shelf.hidden,
                 hiddenCount = hidden.size,
+                hideFinished = hideFinished,
+                finishedLeftOut = if (leaveOut) inFolder.count { it.status == ReadingStatus.FINISHED } else 0,
                 lastBook = lastBook,
                 continueBook = lastBook?.takeIf { continueKey(last!!) != dismissed },
                 query = query,
@@ -1246,6 +1261,8 @@ class LibraryViewModel(
 
     fun setSort(sort: LibrarySort) = saveSort(sort.name)
 
+    fun setHideFinished(hide: Boolean) = saveHideFinished(hide)
+
     /** Hides the "Continue reading" bubble until a book is opened again. */
     fun dismissContinue() {
         val id = uiState.value.continueBook?.id ?: return
@@ -1458,6 +1475,8 @@ class LibraryViewModel(
                     openTree = container::openDocumentTree,
                     sortName = container.appearanceSettings.librarySort,
                     saveSort = container.appearanceSettings::setLibrarySort,
+                    hideFinished = container.appearanceSettings.hideFinished,
+                    saveHideFinished = container.appearanceSettings::setHideFinished,
                     skill = container.skillTracker.estimate.map { it.current }.distinctUntilChanged(),
                     dismissedContinue = container.dismissedContinue,
                     saveDismissedContinue = container::dismissContinue,

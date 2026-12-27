@@ -1,5 +1,6 @@
 package app.honmani.reader.ui.library
 
+import app.honmani.reader.sharedui.resources.library_all_finished
 import app.honmani.reader.sharedui.resources.library_refreshed_sync_failed
 import app.honmani.reader.sharedui.resources.library_refreshed_folder_failed
 import app.honmani.reader.sharedui.resources.library_refreshed_wifi
@@ -168,6 +169,7 @@ fun emptyShelfText(state: LibraryUiState): StringResource {
         state.searchNarrowed -> Res.string.library_search_empty_narrowed
         state.query.isNotBlank() -> Res.string.library_search_empty
         status != null -> statusEmptyText(status)
+        state.finishedLeftOut > 0 -> Res.string.library_all_finished
         state.folderId != null && !state.showHidden -> Res.string.library_folder_empty
         else -> Res.string.library_filter_empty
     }

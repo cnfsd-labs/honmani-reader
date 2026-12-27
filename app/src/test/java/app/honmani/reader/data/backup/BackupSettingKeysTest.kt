@@ -25,6 +25,7 @@ class BackupSettingKeysTest {
                 "manga_accent_custom_hue" to "float",
                 "show_difficulty" to "boolean",
                 "library_sort" to "string",
+                "library_hide_finished" to "boolean",
                 "words_sort_learning" to "string",
                 "words_sort_known" to "string",
                 "show_previous_sentence" to "boolean",

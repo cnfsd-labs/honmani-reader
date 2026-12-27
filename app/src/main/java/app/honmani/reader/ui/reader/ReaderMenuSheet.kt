@@ -195,6 +195,12 @@ fun ReaderMenuSheet(
                 MenuTile(vectorResource(Res.drawable.ic_listen), Res.string.reader_menu_read_aloud, onReadAloud, tile)
             }
             ListItem(
+                leadingContent = { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null) },
+                headlineContent = { Text(stringResource(Res.string.reader_menu_close_book)) },
+                colors = colors,
+                modifier = Modifier.clickable(role = Role.Button, onClick = onCloseBook),
+            )
+            ListItem(
                 leadingContent = { Icon(painterResource(Res.drawable.ic_tune), contentDescription = null) },
                 headlineContent = { Text(stringResource(Res.string.reader_menu_settings)) },
                 colors = colors,
@@ -263,13 +269,6 @@ fun ReaderMenuSheet(
                 },
                 colors = colors,
                 modifier = Modifier.toggleable(value = showProgress, role = Role.Switch, onValueChange = onSetShowProgress),
-            )
-            HorizontalDivider()
-            ListItem(
-                leadingContent = { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null) },
-                headlineContent = { Text(stringResource(Res.string.reader_menu_close_book)) },
-                colors = colors,
-                modifier = Modifier.clickable(role = Role.Button, onClick = onCloseBook),
             )
         }
     }

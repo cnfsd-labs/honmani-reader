@@ -66,6 +66,16 @@ class SegmenterTest {
     }
 
     @Test
+    fun noParticleStandsAfterASpaceOrAtTheStartOfASentence() {
+        val kana = Difficulty.addGrammar(Lexicon.Builder().add("は", 0, 2).add("な", 0, 10).add("はな", 0, 900).add("を", 0, 4).add("ぼく", 0, 200)).build()
+        fun split(text: String, sentence: Boolean = false) = buildList { Segmenter(kana).segment(text, sentence) { add(it.key) } }
+        assertEquals(listOf("ぼく", "は", "はな", "を"), split("ぼくは はなを"))
+        assertEquals(listOf("はな", "を"), split("はなを", sentence = true))
+        // Text from somewhere inside a sentence can begin with a particle.
+        assertEquals(listOf("は", "な", "を"), split("はなを"))
+    }
+
+    @Test
     fun aPhraseCommonEnoughStaysWhole() {
         // Rank 47,000 costs less than three words: the split follows how often text is written so.
         assertEquals(listOf("家の裏"), split("家の裏"))

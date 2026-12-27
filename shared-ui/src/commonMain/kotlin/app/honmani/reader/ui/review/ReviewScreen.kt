@@ -355,6 +355,9 @@ fun ReviewScreen(
         panelModel.ankiResults.collect { (expression, result) -> showAnkiResult(messages, expression, result) }
     }
     CollectHaptics(panelModel.haptics)
+    // The splitter for a tap inside a word (末っ子 for one on っ): loaded once the first answer shows.
+    val answerShown = state.revealed && state.card != null
+    LaunchedEffect(answerShown) { if (answerShown) container.wordMarker.prepare() }
     LaunchedEffect(panelModel) {
         panelModel.voiceProblems.collect { showVoiceProblem(messages, it) }
     }

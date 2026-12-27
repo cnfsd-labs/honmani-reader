@@ -126,6 +126,9 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
   stored deflated (`GlossaryPacker`). The word marks' splitter (`WordMarker.wordEnds`, waited for at most 80 ms; without it the longest match wins as before) keeps a match found only by its reading from running over the first word
   (はどう is は + どう, not 波動; `isGlued`); a kana entry that only shares its spelling with an everyday word stands behind it (こと: 事, not the particle; `namesakes`); a katakana run that merely sounds like a rare verb is a name
   (トム, not 富む) and gets the message "probably a name"; the text *before* the tap decides in `SentenceContext` (人 after a number: にん; 降ります after 雨: ふる) and gives a grammar word one line on what it does there (`SentenceNote`: な, ん, って …), since the dictionary leads with "don't" or "yes; yeah". Judged on 4,800 taps in spoken sentences and manga: tune against whole sentences, since a rule for one word nearly always broke another.
+- **Spaces are word borders** (`ParticlePlace`): children's books in kana put them between the parts of a sentence. By rank alone は + な beats はな, so the splitter
+  charges a one-letter particle extra after a space or where a sentence starts, and `SentenceContext` prefers the longest word there. Check changes on real
+  sentences with every dictionary, not only on the unit tests: a rule for one sentence easily breaks another.
 - **Saved words:** recorded on every tap lookup except of a grammar word (の, です: `LookupGroups.isGrammarWord`,
   as Anki "Add all" uses; the panel still shows it) (a long press records nothing until a panel action saves
   the word), ranked by a decayed score (half-life 14 days), never
@@ -167,6 +170,8 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
   window's X: `taskkill` also hits the launcher's hidden window and hangs it. Keep the shipped app free of test hooks.
 - **Manga:** the library is `manga-library.json`, not Room; recognised text is cached per page outside the backup. Text comes from a `.mokuro`
   file, then the cache, then the models; one page at a time (`MangaPageOcrService`), a new chapter job replaces the running one.
+- **Hide finished** (`library_hide_finished`, in the order menu of both shelves) is a lasting wish and so no fourth filter button: the three counters stay
+  one tap each. A search and the finished counter still show those books, and a line after the last cover says how many are left out.
 - **No decks of one's own:** the "What to review" sheet lists today's cards, starred words, all words and every book with its counts (`ReviewPool`, the same
   rule as `ReviewSession.start`). Own named decks would be upkeep and leave due cards lying in some of them.
 - **Lookups on a review card:** once the answer shows, a tap on the sentence or the word opens the lookup panel like in a book, with origin REVIEW:

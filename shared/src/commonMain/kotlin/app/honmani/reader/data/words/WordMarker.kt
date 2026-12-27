@@ -60,7 +60,7 @@ class WordMarker(
             lock.withLock {
                 val split = segmenter?.second ?: return@withLock null
                 var start: Int? = null
-                split.segment(text) { if (it.rank != Token.UNKNOWN && index > it.start && index < it.start + it.length) start = it.start }
+                split.segment(text, sentence = true) { if (it.rank != Token.UNKNOWN && index > it.start && index < it.start + it.length) start = it.start }
                 start
             }
         }

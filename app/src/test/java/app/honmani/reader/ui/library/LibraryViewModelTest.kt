@@ -368,6 +368,30 @@ class LibraryViewModelTest {
         assertNull(withTimeoutOrNull(500) { bestFit.uiState.first { it.books != null } })
     }
 
+    @Test
+    fun finishedBooksCanStayOffTheShelf_butAFilterAndASearchStillFindThem() = runBlocking {
+        viewModel.add(listOf(pick("neko.epub", TestBooks.epub())))
+        val book = eventually { dao.books.value.singleOrNull() }
+        val hide = MutableStateFlow(false)
+        val library = LibraryViewModel(
+            dao = dao, importer = importer, ttu = ttu, openFile = { null }, now = { 42L },
+            hideFinished = hide, saveHideFinished = { hide.value = it },
+        )
+        suspend fun shown(ready: (LibraryUiState) -> Boolean) = withTimeout(5_000) { library.uiState.first { it.books != null && ready(it) } }
+        library.setHideFinished(true)
+        assertEquals(1, shown { it.hideFinished }.books!!.size)
+        dao.setFinished(book.id, 5L)
+        assertEquals(emptyList<LibraryBook>(), shown { it.finishedLeftOut == 1 }.books)
+        library.setFilter(ReadingStatus.FINISHED)
+        assertEquals(1, shown { it.filter == ReadingStatus.FINISHED }.books!!.size)
+        library.setFilter(null)
+        library.search(book.title)
+        assertEquals(1, shown { it.query.isNotEmpty() && it.filter == null }.books!!.size)
+        library.search("")
+        library.setHideFinished(false)
+        assertEquals(1, shown { !it.hideFinished && it.query.isEmpty() }.books!!.size)
+    }
+
     /** A window that shows the reader itself, as on the desktop. */
     private class FakeStage(private val fail: Boolean = false) : ReaderStage {
         val calls = mutableListOf<String>()

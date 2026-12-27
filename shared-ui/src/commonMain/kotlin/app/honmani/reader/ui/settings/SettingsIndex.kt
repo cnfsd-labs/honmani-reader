@@ -159,6 +159,8 @@ import app.honmani.reader.sharedui.resources.settings_daily_goal
 import app.honmani.reader.sharedui.resources.settings_daily_goal_details
 import app.honmani.reader.sharedui.resources.settings_day_start
 import app.honmani.reader.sharedui.resources.settings_day_start_summary
+import app.honmani.reader.sharedui.resources.settings_deck_import
+import app.honmani.reader.sharedui.resources.settings_deck_import_details
 import app.honmani.reader.sharedui.resources.settings_diagnostics_details
 import app.honmani.reader.sharedui.resources.settings_examples
 import app.honmani.reader.sharedui.resources.settings_examples_details
@@ -242,6 +244,7 @@ enum class SettingsRow(val page: SettingsPage) {
     // Flashcards
     REVIEW(SettingsPage.FLASHCARDS),
     ANKI(SettingsPage.FLASHCARDS),
+    ANKI_DECK_IMPORT(SettingsPage.FLASHCARDS),
     VOICE(SettingsPage.FLASHCARDS),
     KNOWN_WORDS(SettingsPage.FLASHCARDS),
 
@@ -485,6 +488,10 @@ enum class SettingsEntry(
     ANKI_KNOWN_FROM_ANKI(SettingsPage.ANKI, Res.string.action_mark_known_from_anki, Res.string.anki_known_summary),
     ANKI_AUDIOBOOK_SENTENCES(
         SettingsPage.ANKI, Res.string.anki_audiobook_sentences, Res.string.anki_audiobook_sentences_details,
+    ),
+    ANKI_DECK_IMPORT(
+        SettingsPage.FLASHCARDS, Res.string.settings_deck_import, Res.string.settings_deck_import_details,
+        SettingsRow.ANKI_DECK_IMPORT, Res.string.search_words_deck,
     ),
     VOICE(SettingsPage.VOICE, Res.string.settings_voice, Res.string.settings_voice_details, SettingsRow.VOICE, Res.string.search_words_card_audio),
     VOICE_CARD_AUDIO(SettingsPage.VOICE, Res.string.settings_card_audio, keywords = Res.string.search_words_card_audio),

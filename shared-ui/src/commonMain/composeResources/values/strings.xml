@@ -249,6 +249,7 @@
         <item quantity="one">%1$s work · list of %2$s</item>
         <item quantity="other">%1$s works · list of %2$s</item>
     </plurals>
+    <string name="aozora_level_beyond">N1+</string>
     <string name="aozora_no_results">No works match.</string>
     <string name="aozora_old_kana">旧仮名</string>
     <string name="aozora_old_kana_details">Old kana usage (旧仮名遣い)</string>
@@ -475,6 +476,12 @@
     <string name="book_folder_new">New folder</string>
     <string name="library_hidden_shelf">Hidden · %1$d</string>
     <string name="action_close_hidden">Back to the library</string>
+    <string name="library_all_finished">You have finished every book here.</string>
+    <string name="library_hide_finished">Hide finished</string>
+    <plurals name="library_finished_left_out">
+        <item quantity="one">%1$d finished · Show</item>
+        <item quantity="other">%1$d finished · Show</item>
+    </plurals>
     <plurals name="library_hidden_books">
         <item quantity="one">%1$d hidden book · Show</item>
         <item quantity="other">%1$d hidden books · Show</item>
@@ -802,7 +809,7 @@
     <string name="session_stats_title">This session</string>
     <string name="session_stats_seconds">%1$d s</string>
     <string name="session_stats_characters">%1$s chars</string>
-    <string name="session_stats_speed">%1$s/h</string>
+    <string name="session_stats_speed">%1$s chars/hour</string>
     <plurals name="session_stats_lookups">
         <item quantity="one">%1$s lookup</item>
         <item quantity="other">%1$s lookups</item>
@@ -1395,6 +1402,8 @@
     </plurals>
     <string name="review_page_nothing_title">All caught up</string>
     <string name="review_page_nothing_body">Nothing to review today. Words you look up while reading join the review by themselves.</string>
+    <string name="review_page_nothing_tomorrow">The next reviews come tomorrow. Words you look up while reading join the review by themselves.</string>
+    <string name="review_page_nothing_in_days">The next reviews come in %1$d days. Words you look up while reading join the review by themselves.</string>
     <string name="review_page_ahead_body">Due cards come first, then the others early. Answers count as normal reviews.</string>
     <plurals name="review_page_ahead_cards">
         <item quantity="one">card to practise</item>
@@ -1416,6 +1425,8 @@
     <string name="review_page_deck_body">The words of this deck only. New ones start in the deck's order, up to your daily number.</string>
     <string name="review_page_deck_nothing_title">Done with this deck for today</string>
     <string name="review_page_deck_nothing_body">New words of it come tomorrow. You can raise the daily number in the review settings.</string>
+    <string name="settings_deck_import">Study an Anki deck</string>
+    <string name="settings_deck_import_details">Adds a deck file (.apkg) to your reviews, with its sound and pictures.</string>
     <string name="deck_add">Add an Anki deck…</string>
     <string name="deck_add_hint">A file ending in .apkg, for example from ankiweb.net/shared/decks</string>
     <string name="deck_about">About this deck: %1$s</string>
@@ -1628,6 +1639,7 @@
     <string name="sentence_note_must_not">After ては: “must not …”.</string>
     <string name="sentence_note_mono_da">ものだ after a plain form: how things are, what used to be, or a strong feeling.</string>
     <string name="sentence_note_must_short">At the end of a sentence: “have to …”; いけない is left out.</string>
+    <string name="sentence_note_but">After a whole statement: “but …”, or just a soft link to what follows.</string>
     <string name="sentence_note_may">After ても: “it’s fine to …”; after なくても: “don’t have to …”.</string>
     <string name="sentence_note_noni_for">のに with a purpose here: “for doing …”, “in order to …”.</string>
     <string name="sentence_note_counter">After a number: counts things of this kind.</string>

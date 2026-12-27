@@ -6,6 +6,7 @@ import app.honmani.reader.data.aozora.AozoraSort
 import app.honmani.reader.data.aozora.FakeAozoraSource
 import app.honmani.reader.data.aozora.indexJson
 import app.honmani.reader.data.aozora.work
+import app.honmani.reader.data.difficulty.DifficultyBand
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
@@ -268,6 +269,18 @@ class AozoraViewModelTest {
         assertEquals(listOf("4", "2", "1", "3"), vm.order())
         skill.value = 90
         assertEquals(listOf("1", "4", "2", "3"), vm.order())
+    }
+
+    @Test
+    fun aLevelShowsOnlyItsWorks() {
+        val vm = gradedViewModel(flowOf(null))
+        assertEquals(listOf(DifficultyBand.N4, DifficultyBand.N3, DifficultyBand.N1), vm.uiState.value.levels)
+        vm.setLevel(DifficultyBand.N3)
+        assertEquals(listOf("4"), vm.order())
+        vm.setQuery("い")
+        assertEquals(emptyList<String>(), vm.order())
+        vm.setLevel(null)
+        assertEquals(listOf("2"), vm.order())
     }
 
     @Test

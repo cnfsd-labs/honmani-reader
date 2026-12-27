@@ -231,7 +231,11 @@ internal fun HomeTabs(
                             overlays.dictionariesShown = show
                             val from = overlays.dictionariesFromBook
                             overlays.dictionariesFromBook = null
-                            if (!show && from != null) reviewBooks.firstOrNull { it.ttuId == from }?.let { library.open(it.id) }
+                            if (!show && from != null) reviewBooks.firstOrNull { it.ttuId == from }?.let {
+                                // Closing the book leads to the shelf, as when it was opened there.
+                                tab = HomeTab.LIBRARY
+                                library.open(it.id)
+                            }
                         },
                         showingAnkiSettings = overlays.ankiSettingsShown,
                         onShowAnkiSettings = { overlays.ankiSettingsShown = it },

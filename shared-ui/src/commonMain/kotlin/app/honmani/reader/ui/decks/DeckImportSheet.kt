@@ -1,7 +1,7 @@
 package app.honmani.reader.ui.decks
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -50,8 +51,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import app.honmani.reader.data.decks.DeckRole
 import app.honmani.reader.data.decks.DeckSample
+import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
+import app.honmani.reader.sharedui.platform.LocalPlatformActions
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_cancel
 import app.honmani.reader.sharedui.resources.deck_add_words
@@ -79,12 +83,26 @@ import app.honmani.reader.sharedui.resources.deck_role_word
 import app.honmani.reader.sharedui.resources.deck_role_word_audio
 import app.honmani.reader.ui.ProgressBar
 import app.honmani.reader.ui.PullDownSheet
+import app.honmani.reader.ui.settings.SettingsActionRow
+import app.honmani.reader.ui.settings.SettingsEntry
 import app.honmani.reader.ui.theme.LocalEInk
 import app.honmani.reader.ui.theme.MotionSpinner
 import app.honmani.reader.ui.theme.ja
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+
+/** Settings' way to the same import as the Review page's "What to review". */
+@Composable
+fun DeckImportRow() {
+    val container = LocalHonmaniContainer.current
+    val platform = LocalPlatformActions.current
+    val scope = rememberCoroutineScope()
+    val model: DeckImportViewModel = viewModel(key = "deck_settings", factory = DeckImportViewModel.factory(container))
+    DeckImportSheet(model)
+    SettingsActionRow(SettingsEntry.ANKI_DECK_IMPORT, onClick = { scope.launch { platform.pickBookFile(listOf("apkg"))?.let(model::open) } })
+}
 
 /** The steps of adding an Anki deck; nothing while none is under way. */
 @OptIn(ExperimentalMaterial3Api::class)

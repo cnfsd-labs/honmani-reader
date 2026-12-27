@@ -777,7 +777,7 @@ abstract class HonmaniContainer {
             val chapters = bookTexts(book)?.map { it.text }?.toList() ?: return@withContext emptyMap()
             val segmenter = Segmenter(lexicon)
             BookSentences.find(chapters, words, keys, step, ankiSettings.sentenceEnds.value) { text, onToken ->
-                segmenter.segment(text, onToken)
+                segmenter.segment(text, onToken = onToken)
             }
         }
     }

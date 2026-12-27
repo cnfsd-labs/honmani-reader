@@ -95,6 +95,14 @@ class ReviewRepository(
     /** How the words due today are written (the book marks them). */
     suspend fun dueExpressions(perDay: Int): Set<String> = dueToday(perDay).mapTo(HashSet()) { it.expression }
 
+    /** In how many days the next card is due, 1 for tomorrow; null if none is within a year. */
+    suspend fun daysToNextReview(): Int? {
+        val time = now()
+        val until = ReviewRules.startOfDay(time, zone(), 365, startHour())
+        val next = dao.observeDueTimes(until).first().filter { it >= ReviewRules.dueCutoff(time, zone(), startHour()) }.minOrNull() ?: return null
+        return (1..365).firstOrNull { next < ReviewRules.startOfDay(time, zone(), it + 1, startHour()) }
+    }
+
     suspend fun dueCount(): Int = now().let { dao.dueCount(ReviewRules.dueCutoff(it, zone(), startHour()), it) }
 
     /** Due cards, most overdue first. A card graded Again in a session comes back after 10 minutes: ask again then. */

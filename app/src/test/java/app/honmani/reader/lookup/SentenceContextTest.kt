@@ -54,6 +54,37 @@ class SentenceContextTest {
     }
 
     @Test
+    fun afterASpaceKanaBeginAWord_noParticle() {
+        val flower = arrayOf(entry("は", "は", "は"), entry("はな", "花", "はな"))
+        assertEquals("はな", at("おかあさんは　|はなを　かいました", *flower).readings().first())
+        assertEquals("はな", at("|はなを　かいました", *flower).readings().first())
+        // A particle follows a word, a quote or a name.
+        assertEquals("は", at("おかあさん|はなを", *flower).readings().first())
+        assertEquals("と", at("「はい」　|とり", entry("と", "と", "と"), entry("とり", "鳥", "とり")).readings().first())
+        assertEquals("と", at("そうだね。|とジョンが", entry("と", "と", "と"), entry("とジ", "刀自", "とじ")).readings().first())
+        assertEquals("歯", at("|はが　いたい", entry("は", "は", "は"), entry("は", "歯", "は")).entries.first().term.expression)
+        assertEquals("いたい", at("はが　|いたい", entry("いたい", "居る", "いる", "v1", Inflection.WANT), entry("いたい", "痛い", "いたい")).readings().first())
+    }
+
+    @Test
+    fun nounsInKanaAreNoVerbsCutShort() {
+        val match = arrayOf(entry("しあい", "し合う", "しあう", "v5", Inflection.STEM), entry("しあい", "試合", "しあい"))
+        assertEquals("しあい", at("はつ|しあいです", *match).readings().first())
+        assertEquals("しあう", at("はなしを|しあい、", *match).readings().first())
+        val kiss = arrayOf(entry("キスする", "期する", "きする", "vs", Inflection.SURU_VERB), entry("キス", "キス", "キス"))
+        assertEquals("キス", at("彼に|キスする", *kiss).readings().first())
+    }
+
+    @Test
+    fun gaAfterAStatementMeansBut() {
+        assertEquals(SentenceNote.BUT, note("行きます|が、今日は", "が"))
+        assertEquals(SentenceNote.BUT, note("走った|が、間に合わない", "が"))
+        assertNull(note("猫|がいる", "が"))
+        assertNull(note("違い|がある", "が"))
+        assertNull(note("あなた|が、好き", "が"))
+    }
+
+    @Test
     fun setPhrasesInsideAClauseAreTheirWords() {
         val good = arrayOf(entry("いいよ", "いいよ", "いいよ"), entry("いい", "いい", "いい"))
         assertEquals("いい", at("ずっと|いいよ", *good).entries.first().source)

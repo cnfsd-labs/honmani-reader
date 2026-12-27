@@ -44,6 +44,7 @@ import app.honmani.reader.sharedui.resources.inflection_volitional
 import app.honmani.reader.sharedui.resources.inflection_want
 import app.honmani.reader.sharedui.resources.inflection_while
 import app.honmani.reader.sharedui.resources.inflection_without
+import app.honmani.reader.sharedui.resources.sentence_note_but
 import app.honmani.reader.sharedui.resources.sentence_note_counter
 import app.honmani.reader.sharedui.resources.sentence_note_may
 import app.honmani.reader.sharedui.resources.sentence_note_mono_da
@@ -123,6 +124,7 @@ fun SentenceNote.labelRes(): StringResource = when (this) {
     SentenceNote.MUST_NOT -> Res.string.sentence_note_must_not
     SentenceNote.MONO_DA -> Res.string.sentence_note_mono_da
     SentenceNote.MUST_SHORT -> Res.string.sentence_note_must_short
+    SentenceNote.BUT -> Res.string.sentence_note_but
     SentenceNote.MAY -> Res.string.sentence_note_may
     SentenceNote.NONI_FOR -> Res.string.sentence_note_noni_for
     SentenceNote.COUNTER -> Res.string.sentence_note_counter

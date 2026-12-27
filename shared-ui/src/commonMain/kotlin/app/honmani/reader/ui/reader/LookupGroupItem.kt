@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -43,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -63,10 +65,13 @@ import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_add_to_anki
 import app.honmani.reader.sharedui.resources.action_listen
 import app.honmani.reader.sharedui.resources.action_remove_from_words
+import app.honmani.reader.sharedui.resources.action_star_word
+import app.honmani.reader.sharedui.resources.action_unstar_word
 import app.honmani.reader.sharedui.resources.anki_adding
 import app.honmani.reader.sharedui.resources.ic_add_card
 import app.honmani.reader.sharedui.resources.ic_in_anki
 import app.honmani.reader.sharedui.resources.ic_listen
+import app.honmani.reader.sharedui.resources.ic_star_border
 import app.honmani.reader.sharedui.resources.lookup_book_count
 import app.honmani.reader.sharedui.resources.lookup_book_count_forms
 import app.honmani.reader.sharedui.resources.lookup_book_count_search
@@ -117,6 +122,8 @@ internal fun LookupGroupItem(
     starred: Boolean,
     onLookupWord: (String) -> Unit,
     showAnki: Boolean = true,
+    /** The star, where the word has no Anki button; null: it is in the panel's menu, or there is none. */
+    onSetStarred: ((Boolean) -> Unit)? = null,
     onListen: () -> Unit = {},
     onLearn: (() -> Unit)? = null,
     /** Removes the saved word from Words; offered from the "In Words" label. */
@@ -205,6 +212,15 @@ internal fun LookupGroupItem(
                                 tint = if (inAnki) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
+                    }
+                }
+                if (onSetStarred != null) {
+                    IconButton(onClick = { onSetStarred(!starred) }) {
+                        Icon(
+                            painter = if (starred) rememberVectorPainter(Icons.Filled.Star) else painterResource(Res.drawable.ic_star_border),
+                            contentDescription = stringResource(if (starred) Res.string.action_unstar_word else Res.string.action_star_word),
+                            tint = if (starred) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
                 menu?.invoke()

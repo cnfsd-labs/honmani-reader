@@ -149,6 +149,7 @@ import app.honmani.reader.ui.library.BookTitle
 import app.honmani.reader.ui.library.ContinueBubble
 import app.honmani.reader.ui.library.CoverColumns
 import app.honmani.reader.ui.library.CoverProgress
+import app.honmani.reader.ui.library.FinishedLink
 import app.honmani.reader.ui.library.PlaceholderCover
 import app.honmani.reader.ui.library.ReadingStatus
 import app.honmani.reader.ui.library.SortMenuButton
@@ -218,6 +219,7 @@ fun MangaShelfScreen(
     val showDifficulty by container.appearanceSettings.showDifficulty.collectAsStateWithLifecycle()
 
     var filter by rememberSaveable { mutableStateOf<ReadingStatus?>(null) }
+    val hideFinished by container.appearanceSettings.hideFinished.collectAsStateWithLifecycle()
     var gone by rememberSaveable { mutableStateOf(false) }
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -232,10 +234,13 @@ fun MangaShelfScreen(
     val entries = remember(library) { MangaShelf.entries(library) }
     val onDevice = remember(entries) { entries.filter { it.onDevice } }
     val goneCount = entries.size - onDevice.size
-    val shown = remember(entries, grades, sort, filter, gone, query) {
+    // As on the book shelf: a search looks at every series.
+    val leaveOut = hideFinished && !gone && filter == null && query.isBlank()
+    val finishedLeftOut = if (leaveOut) onDevice.count { it.status == MangaSeriesStatus.FINISHED } else 0
+    val shown = remember(entries, grades, sort, filter, gone, query, leaveOut) {
         val shelf = if (gone) entries.filter { !it.onDevice } else onDevice
         MangaShelf.sorted(shelf, sort, ::difficulty)
-            .filter { (filter == null || it.status.reading() == filter) && MangaShelf.matches(it.series, query) }
+            .filter { (filter == null || it.status.reading() == filter) && !(leaveOut && it.status == MangaSeriesStatus.FINISHED) && MangaShelf.matches(it.series, query) }
     }
 
     LaunchedEffect(folders) { folders.scanOnce() }
@@ -342,6 +347,8 @@ fun MangaShelfScreen(
                     changed = sort != MangaSort.RECENT,
                     label = { sortName(it) },
                     onSort = settings::setSort,
+                    hideFinished = hideFinished,
+                    onHideFinished = container.appearanceSettings::setHideFinished,
                 )
                 ActionTooltip(stringResource(Res.string.action_search)) {
                     FilledTonalIconButton(
@@ -457,6 +464,7 @@ fun MangaShelfScreen(
                                 },
                             ) { Text(stringResource(Res.string.manga_show_all)) }
                         }
+                        if (finishedLeftOut > 0) FinishedLink(finishedLeftOut) { filter = ReadingStatus.FINISHED }
                         if (goneCount > 0 && !gone) GoneLink(goneCount) { openGone() }
                     }
                     else -> LazyVerticalGrid(
@@ -482,6 +490,11 @@ fun MangaShelfScreen(
                                 onDetails = { detailsFor = entry.series.seriesId },
                                 modifier = if (motion) Modifier.animateItem() else Modifier,
                             )
+                        }
+                        if (finishedLeftOut > 0) {
+                            item(key = "finished", span = { GridItemSpan(maxLineSpan) }) {
+                                FinishedLink(finishedLeftOut) { filter = ReadingStatus.FINISHED }
+                            }
                         }
                         if (inMihon != null) {
                             item(key = "mihon", span = { GridItemSpan(maxLineSpan) }) { inMihon() }

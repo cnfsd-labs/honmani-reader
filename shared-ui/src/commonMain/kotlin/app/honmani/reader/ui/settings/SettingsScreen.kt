@@ -141,6 +141,7 @@ import app.honmani.reader.sharedui.resources.settings_section_goal
 import app.honmani.reader.sharedui.resources.settings_section_help
 import app.honmani.reader.sharedui.resources.settings_section_reading
 import app.honmani.reader.ui.HonmaniTopAppBar
+import app.honmani.reader.ui.decks.DeckImportRow
 import app.honmani.reader.ui.dictionaries.DictionariesScreen
 import app.honmani.reader.ui.known.KnownWordsSettingsRow
 import app.honmani.reader.ui.theme.readableOn
@@ -516,6 +517,7 @@ private fun SettingsRowContent(
         SettingsRow.WORD_FREQUENCY -> WordFrequencySection()
         SettingsRow.REVIEW -> ReviewSettingsSection()
         SettingsRow.ANKI -> AnkiSettingsRow(onClick = { onOpenPage(SettingsPage.ANKI) })
+        SettingsRow.ANKI_DECK_IMPORT -> DeckImportRow()
         SettingsRow.VOICE -> VoiceSettingsRow(onClick = { onOpenPage(SettingsPage.VOICE) })
         SettingsRow.KNOWN_WORDS -> KnownWordsSettingsRow(onOpenDictionaries)
         SettingsRow.DAILY_GOAL -> ReadingGoalSection()

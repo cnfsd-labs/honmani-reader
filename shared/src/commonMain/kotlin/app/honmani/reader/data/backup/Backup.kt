@@ -665,6 +665,7 @@ class Backup(
             AppearanceSettings.KEY_MANGA_CUSTOM_HUE to BackupValue.FLOAT,
             AppearanceSettings.KEY_SHOW_DIFFICULTY to BackupValue.BOOLEAN,
             AppearanceSettings.KEY_LIBRARY_SORT to BackupValue.STRING,
+            AppearanceSettings.KEY_HIDE_FINISHED to BackupValue.BOOLEAN,
             AppearanceSettings.KEY_WORDS_SORT_LEARNING to BackupValue.STRING,
             AppearanceSettings.KEY_WORDS_SORT_KNOWN to BackupValue.STRING,
             AppearanceSettings.KEY_SHOW_PREVIOUS_SENTENCE to BackupValue.BOOLEAN,

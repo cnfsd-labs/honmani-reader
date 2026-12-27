@@ -31,12 +31,14 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -73,6 +75,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -92,9 +96,11 @@ import app.honmani.reader.sharedui.resources.ic_folder
 import app.honmani.reader.sharedui.resources.ic_hidden
 import app.honmani.reader.sharedui.resources.ic_sort
 import app.honmani.reader.sharedui.resources.ic_visible
+import app.honmani.reader.sharedui.resources.library_finished_left_out
 import app.honmani.reader.sharedui.resources.library_folders
 import app.honmani.reader.sharedui.resources.library_hidden_books
 import app.honmani.reader.sharedui.resources.library_hidden_shelf
+import app.honmani.reader.sharedui.resources.library_hide_finished
 import app.honmani.reader.sharedui.resources.library_search_hint
 import app.honmani.reader.sharedui.resources.library_select_all
 import app.honmani.reader.sharedui.resources.library_selected
@@ -225,6 +231,7 @@ internal fun LibraryToolbar(
     onShowHidden: (Boolean) -> Unit,
     onAdd: () -> Unit,
     onSort: (LibrarySort) -> Unit = {},
+    onHideFinished: (Boolean) -> Unit = {},
     onToggleFolders: () -> Unit = {},
 ) {
     Box {
@@ -291,7 +298,7 @@ internal fun LibraryToolbar(
                             }
                         }
                     }
-                    SortButton(uiState.sort, uiState.skill, onSort)
+                    SortButton(uiState.sort, uiState.skill, onSort, uiState.hideFinished, onHideFinished)
                     ActionTooltip(stringResource(Res.string.action_search)) {
                         FilledTonalIconButton(onClick = onStartSearch) {
                             Icon(Icons.Filled.Search, contentDescription = stringResource(Res.string.action_search))
@@ -347,7 +354,7 @@ internal fun ToolbarSearchField(query: String, hint: String, onSearch: (String) 
 
 /** The library's order, from a small rounded menu; the chosen order is marked and tinted. */
 @Composable
-private fun SortButton(sort: LibrarySort, skill: Int?, onSort: (LibrarySort) -> Unit) {
+private fun SortButton(sort: LibrarySort, skill: Int?, onSort: (LibrarySort) -> Unit, hideFinished: Boolean, onHideFinished: (Boolean) -> Unit) {
     SortMenuButton(
         // Best fit needs a skill; until there is one it is left out.
         entries = LibrarySort.entries.filter { it != LibrarySort.BEST_FIT || skill != null },
@@ -357,6 +364,8 @@ private fun SortButton(sort: LibrarySort, skill: Int?, onSort: (LibrarySort) -> 
         label = { stringResource(sortLabel(it)) },
         detail = { if (it == LibrarySort.BEST_FIT && skill != null) stringResource(Res.string.sort_best_fit_detail, skill) else null },
         onSort = onSort,
+        hideFinished = hideFinished,
+        onHideFinished = onHideFinished,
     )
 }
 
@@ -367,6 +376,9 @@ internal fun <T> SortMenuButton(
     changed: Boolean,
     label: @Composable (T) -> String,
     onSort: (T) -> Unit,
+    /** Whether finished ones stay off the shelf: a switch below the orders. */
+    hideFinished: Boolean,
+    onHideFinished: (Boolean) -> Unit,
     detail: @Composable (T) -> String? = { null },
 ) {
     var open by remember { mutableStateOf(false) }
@@ -375,7 +387,7 @@ internal fun <T> SortMenuButton(
         ActionTooltip(stringResource(Res.string.action_sort)) {
             FilledTonalIconButton(
                 onClick = { open = true },
-                colors = if (changed) {
+                colors = if (changed || hideFinished) {
                     IconButtonDefaults.filledTonalIconButtonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -437,6 +449,19 @@ internal fun <T> SortMenuButton(
                         .then(if (selected) Modifier.background(MaterialTheme.colorScheme.secondaryContainer) else Modifier),
                 )
             }
+            HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
+            DropdownMenuItem(
+                text = { Text(stringResource(Res.string.library_hide_finished), style = MaterialTheme.typography.bodyLarge) },
+                leadingIcon = { Checkbox(checked = hideFinished, onCheckedChange = null, modifier = Modifier.size(24.dp)) },
+                onClick = {
+                    open = false
+                    onHideFinished(!hideFinished)
+                },
+                modifier = Modifier
+                    .padding(horizontal = 8.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .semantics { toggleableState = ToggleableState(hideFinished) },
+            )
         }
     }
 }
@@ -514,6 +539,17 @@ internal fun StatusFilters(filter: ReadingStatus?, counts: Map<ReadingStatus, In
                     }
                 }
             }
+        }
+    }
+}
+
+/** A line after the last cover for the finished ones left out of the shelf ("Hide finished"). */
+@Composable
+internal fun FinishedLink(count: Int, onShow: () -> Unit) {
+    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        TextButton(onClick = onShow) {
+            Icon(statusIcon(ReadingStatus.FINISHED), contentDescription = null, modifier = Modifier.size(18.dp))
+            Text(pluralStringResource(Res.plurals.library_finished_left_out, count, count), modifier = Modifier.padding(start = 8.dp))
         }
     }
 }

@@ -52,6 +52,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -99,7 +100,9 @@ import app.honmani.reader.sharedui.resources.review_page_no_starred_title
 import app.honmani.reader.sharedui.resources.review_page_no_words_body
 import app.honmani.reader.sharedui.resources.review_page_no_words_title
 import app.honmani.reader.sharedui.resources.review_page_nothing_body
+import app.honmani.reader.sharedui.resources.review_page_nothing_in_days
 import app.honmani.reader.sharedui.resources.review_page_nothing_title
+import app.honmani.reader.sharedui.resources.review_page_nothing_tomorrow
 import app.honmani.reader.sharedui.resources.review_page_reviews
 import app.honmani.reader.sharedui.resources.review_page_settings
 import app.honmani.reader.sharedui.resources.review_scope_books
@@ -192,6 +195,8 @@ fun ReviewPage(
     readNext: ReadNext? = null,
     onReadNext: (ReadNext) -> Unit = {},
     decks: ReviewDecks = ReviewDecks(),
+    /** In how many days the next card is due, for the page with nothing to review; null: not known. */
+    daysToNext: suspend () -> Int? = { null },
 ) {
     val state = reviewPageState(choice.scope, due, newWords, starredLearning, hasWords || decks.decks.isNotEmpty())
     // Reviews only starts no new word.
@@ -262,7 +267,19 @@ fun ReviewPage(
                         textAlign = TextAlign.Center,
                     )
                 }
-                ReviewPageMode.Nothing -> Message("済", Res.string.review_page_nothing_title, Res.string.review_page_nothing_body)
+                ReviewPageMode.Nothing -> {
+                    val days by produceState<Int?>(null, due, newWords) { value = daysToNext() }
+                    val next = days
+                    Message(
+                        "済",
+                        stringResource(Res.string.review_page_nothing_title),
+                        when (next) {
+                            null -> stringResource(Res.string.review_page_nothing_body)
+                            1 -> stringResource(Res.string.review_page_nothing_tomorrow)
+                            else -> stringResource(Res.string.review_page_nothing_in_days, next)
+                        },
+                    )
+                }
                 ReviewPageMode.Ahead -> if (ahead?.total == 0) {
                     if (choice.scope is ReviewScope.Deck) {
                         Message("済", Res.string.review_page_deck_nothing_title, Res.string.review_page_deck_nothing_body)
@@ -546,11 +563,14 @@ internal fun BookPickerDialog(
 private val EMPTY_MODES = setOf(ReviewPageMode.Nothing, ReviewPageMode.NoStarred, ReviewPageMode.NoWords)
 
 @Composable
-private fun Message(kanji: String, title: StringResource, body: StringResource) {
+private fun Message(kanji: String, title: StringResource, body: StringResource) = Message(kanji, stringResource(title), stringResource(body))
+
+@Composable
+private fun Message(kanji: String, title: String, body: String) {
     CardArt(kanji)
-    Text(stringResource(title), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+    Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
     Text(
-        stringResource(body),
+        body,
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center,

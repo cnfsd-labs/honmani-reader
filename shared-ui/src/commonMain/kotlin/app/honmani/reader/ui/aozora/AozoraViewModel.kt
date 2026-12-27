@@ -12,6 +12,7 @@ import app.honmani.reader.data.aozora.AozoraSearch
 import app.honmani.reader.data.aozora.AozoraSort
 import app.honmani.reader.data.aozora.AozoraSource
 import app.honmani.reader.data.aozora.AozoraWork
+import app.honmani.reader.data.difficulty.DifficultyBand
 import app.honmani.reader.sharedui.platform.HonmaniContainer
 import app.honmani.reader.ui.library.SharedText
 import java.io.File
@@ -61,6 +62,10 @@ data class AozoraUiState(
     val skill: Int? = null,
     /** Whether any work of the list has a difficulty (else the order picker is useless). */
     val hasDifficulty: Boolean = false,
+    /** Only works of this level; null for all. */
+    val level: DifficultyBand? = null,
+    /** The levels the list has works of. */
+    val levels: List<DifficultyBand> = emptyList(),
     val results: List<AozoraWork> = emptyList(),
     /** The work whose details are open. */
     val selected: AozoraWork? = null,
@@ -128,16 +133,18 @@ class AozoraViewModel(
         index = list
         val current = state.value
         val found = withContext(worker) {
-            AozoraSearch.filter(list.works, current.query, current.includeOld, current.sort, current.skill)
+            found(list, current)
         }
+        val levels = withContext(worker) { list.works.mapNotNullTo(HashSet()) { work -> work.difficulty?.let(DifficultyBand::of) }.sorted() }
         val stale = state.value.let {
-            it.query != current.query || it.includeOld != current.includeOld || it.sort != current.sort || it.skill != current.skill
+            it.query != current.query || it.includeOld != current.includeOld || it.sort != current.sort || it.skill != current.skill || it.level != current.level
         }
         state.update {
             it.copy(
                 hasList = true,
                 generated = list.generated,
                 total = list.works.size,
+                levels = levels,
                 hasDifficulty = list.works.any { work -> work.difficulty != null },
                 results = if (stale) it.results else found,
             )
@@ -155,6 +162,18 @@ class AozoraViewModel(
         filter(0)
     }
 
+    /** Shows only works of [level]; null shows all. */
+    fun setLevel(level: DifficultyBand?) {
+        state.update { it.copy(level = level) }
+        filter(0)
+    }
+
+    private fun found(list: AozoraIndex, shown: AozoraUiState): List<AozoraWork> {
+        val works = AozoraSearch.filter(list.works, shown.query, shown.includeOld, shown.sort, shown.skill)
+        val level = shown.level ?: return works
+        return works.filter { work -> work.difficulty?.let(DifficultyBand::of) == level }
+    }
+
     fun setSort(sort: AozoraSort) {
         state.update { it.copy(sort = sort) }
         filter(0)
@@ -167,7 +186,7 @@ class AozoraViewModel(
             if (delayMs > 0) delay(delayMs)
             val current = state.value
             val found = withContext(worker) {
-                AozoraSearch.filter(list.works, current.query, current.includeOld, current.sort, current.skill)
+                found(list, current)
             }
             state.update { it.copy(results = found) }
         }

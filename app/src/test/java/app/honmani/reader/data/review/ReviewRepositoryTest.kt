@@ -444,6 +444,19 @@ class ReviewRepositoryTest {
     }
 
     @Test
+    fun theNextReviewIsTheFirstOneAfterToday() = runTest {
+        assertNull(repository.daysToNextReview())
+        val ids = fiveDueWords()
+        assertNull(repository.daysToNextReview())
+        repository.record(ids[0], Grade.GOOD)
+        val far = repository.daysToNextReview()!!
+        assertTrue(far > 1)
+        // A buried card is back tomorrow.
+        repository.bury(ids[1])
+        assertEquals(1, repository.daysToNextReview())
+    }
+
+    @Test
     fun theDailyLimitsHeldBackCardsAndTomorrowsReviewsAreCounted() = runTest {
         val ids = fiveDueWords()
         assertEquals(3, repository.heldBackToday(2))

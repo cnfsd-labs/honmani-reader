@@ -41,6 +41,9 @@ enum class SentenceNote {
     /** 行かなきゃ。 */
     MUST_SHORT,
 
+    /** 行きますが、: but. */
+    BUT,
+
     /** 食べてもいい. */
     MAY,
 
@@ -81,11 +84,28 @@ object SentenceContext {
         // Only what stands before in the same sentence.
         val before = sentence.take(offset).takeLastWhile { it !in SENTENCE_ENDS || it == 'ー' }
         val rest = sentence.substring(offset)
-        val ordered = result.copy(entries = reordered(result.entries, before, rest))
+        val ordered = result.copy(entries = reordered(hurts(wordNotParticle(result.entries, sentence, offset), sentence, offset), before, rest))
         val first = ordered.entries.first()
         val note = note(first, before, rest.drop(first.source.length), rest)
         // って and そう stand for themselves then, also where a longer entry was found.
         return ordered.copy(note = note)
+    }
+
+    /** はが いたい: 痛い, no いる. */
+    private fun hurts(entries: List<LookupEntry>, sentence: String, offset: Int): List<LookupEntry> {
+        if (HURTS.none { sentence.startsWith(it, offset) } || sentence.take(offset).trimEnd().lastOrNull() != 'が') return entries
+        return entries.partition { it.term.expression == "痛い" }.let { (these, others) -> these + others }
+    }
+
+    /** はな in おかあさんは はなを, not は: no particle stands there, so the longest word found is meant. */
+    private fun wordNotParticle(entries: List<LookupEntry>, sentence: String, offset: Int): List<LookupEntry> {
+        if (entries.first().source.length != 1 || !ParticlePlace.isParticle(sentence[offset]) || !ParticlePlace.noneAt(sentence, offset, sentence = true)) return entries
+        // In kana text only: と before ジョン is と.
+        if (sentence.getOrNull(offset + 1)?.let { it in 'ぁ'..'ゖ' } != true) return entries
+        val longest = entries.maxOf { it.source.length }
+        // はが いたい: 歯.
+        if (longest == 1 && sentence.startsWith("はが", offset)) return entries.partition { it.term.expression == "歯" }.let { (these, others) -> these + others }
+        return entries.partition { it.source.length == longest }.let { (these, others) -> these + others }
     }
 
     private fun reordered(entries: List<LookupEntry>, before: String, rest: String): List<LookupEntry> {
@@ -95,6 +115,7 @@ object SentenceContext {
         val source = best.source
         val after = rest.drop(source.length)
         val last = before.lastOrNull()
+        val katakana = source.takeWhile { it in 'ァ'..'ヺ' || it == 'ー' }
         fun word(expression: String, reading: String? = null) =
             prefer { it.term.expression == expression && (reading == null || it.term.reading == reading) && it.source.length <= source.length }
         fun shorter(written: String) = prefer { it.source == written }
@@ -151,6 +172,11 @@ object SentenceContext {
             last == 'の' && source.endsWith("って") && best.inflections.isNotEmpty() ->
                 prefer { it.source == source.dropLast(2) && it.term.score >= COMMON && it.inflections.isEmpty() }
             source == "後に" && last != null && last in "たの" -> word("後", "あと")
+            // キスする: キス, no 期する.
+            Inflection.SURU_VERB in best.inflections && katakana.length > 1 && !JapaneseText.containsKatakana(best.term.expression) -> prefer { it.term.expression == katakana }
+            // しあいです: 試合, no し合う cut short.
+            best.inflections == STEM && source.all { it in 'ぁ'..'ゖ' } && BEFORE_NOUN_END.any(after::startsWith) ->
+                prefer { it.source == source && it.inflections.isEmpty() && it.term.score >= COMMON }
             last == 'に' && source.startsWith("したが") -> prefer { it.term.expression == "従う" }
             rest.startsWith("うち") && rest.drop(2).startsWith("に") && last != null && last in "うくすつぬむぐぶいるたのな" -> word("内", "うち")
             rest.startsWith("開") && last != 'を' && Inflection.PASSIVE !in best.inflections && (Inflection.PROGRESSIVE in best.inflections || last == 'が') && best.inflections.isNotEmpty() -> word("開く", "あく")
@@ -188,6 +214,9 @@ object SentenceContext {
             "んだ", "んです" -> SentenceNote.N_EXPLAINS.takeIf { plain || last == 'な' }
             "の" -> SentenceNote.NO_END.takeIf { (isCopula(after) || after.startsWith("か") || after.isEmpty() || after.first() in SENTENCE_ENDS || after.first() in "よね") && (plain || last in "んな") }
             "って" -> SentenceNote.TTE
+            "が" -> SentenceNote.BUT.takeIf {
+                BEFORE_BUT.any(before::endsWith) || after.startsWith("、") && last in "うくすつぬむぐぶるただい" && NOT_BEFORE_BUT.none(before::endsWith)
+            }
             "のに" -> SentenceNote.NONI_FOR.takeIf { last in "うくすつぬむぐぶる" && NEEDS_FOR.any(after::startsWith) }
             "だって" -> SentenceNote.TTE.takeIf { last == 'ん' || listOf("言", "い", "聞", "思", "知", "さ", "よ", "ね").any(after::startsWith) }
             "と" -> SentenceNote.TO_QUOTE.takeIf { listOf("思", "おも", "言", "い", "聞", "考え", "感じ", "呼", "叫", "答え", "は言", "は思", "は限", "までは言", "まで言", "認", "名").any(after::startsWith) && !after.startsWith("いる") }
@@ -231,6 +260,10 @@ object SentenceContext {
     private val FLICKED = listOf("指", "玉", "弾丸", "汗", "水", "コイン", "そろばん")
     private val UNTIED = listOf("ひも", "紐", "帯", "誤解", "謎", "魔法", "呪い", "緊張", "結び")
     private val BREATHED = listOf("嘘", "うそ", "ウソ", "ため息", "溜息", "溜め息", "悪態", "息")
+    private val BEFORE_NOUN_END = listOf("です", "だった", "の", "を", "が", "は")
+    private val BEFORE_BUT = listOf("です", "ます", "ません", "でした", "ました", "だった", "かった", "ない", "のだ", "んだ")
+    private val NOT_BEFORE_BUT = listOf("ほう", "あなた", "いくつ", "かた")
+    private val HURTS = listOf("いたい", "いたく", "いたか")
     private val WEARS = setOf("履く", "穿く")
     private val WHERE = listOf("どっか", "どこか", "どこ", "に", "へ")
     private val JOBS = listOf("会社", "仕事", "学校", "部", "バイト", "職", "店")

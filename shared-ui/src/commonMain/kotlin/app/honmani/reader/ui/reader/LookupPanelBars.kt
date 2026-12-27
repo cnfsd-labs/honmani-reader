@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
@@ -70,6 +71,7 @@ import app.honmani.reader.sharedui.resources.highlight_extent_sentence
 import app.honmani.reader.sharedui.resources.highlight_remove
 import app.honmani.reader.sharedui.resources.highlight_share
 import app.honmani.reader.sharedui.resources.ic_copy
+import app.honmani.reader.sharedui.resources.ic_minus
 import app.honmani.reader.sharedui.resources.lookup_copied
 import app.honmani.reader.sharedui.resources.lookup_copy_sentence
 import app.honmani.reader.sharedui.resources.lookup_copy_word
@@ -234,8 +236,8 @@ internal fun rememberCopy(): (String) -> Unit {
 }
 
 /**
- * The tinted pill above the panel, see [SelectionBubble]: unlike a result's headword on purpose. An
- * arrow that can't do anything is dimmed, so the bubble keeps its shape while the match changes.
+ * The tinted pill above the panel, see [SelectionBubble]: unlike a result's headword on purpose. − and + take a
+ * character off the match or add one. A button that can't do anything is dimmed, so the bubble keeps its shape while the match changes.
  */
 @Composable
 internal fun SelectionBubbleRow(
@@ -244,7 +246,6 @@ internal fun SelectionBubbleRow(
     onLonger: () -> Unit,
     onCopy: () -> Unit,
     modifier: Modifier = Modifier,
-    verticalText: Boolean = false,
 ) {
     // The pill is BUBBLE_HEIGHT tall; its buttons take touches over the full BUBBLE_TOUCH_HEIGHT.
     Box(modifier = modifier.height(BUBBLE_TOUCH_HEIGHT)) {
@@ -265,7 +266,7 @@ internal fun SelectionBubbleRow(
                         label = stringResource(Res.string.lookup_match_shorter),
                         enabled = bubble.canShorten,
                         onClick = onShorter,
-                    ) { Icon(matchArrows(verticalText).first, contentDescription = null) }
+                    ) { Icon(painterResource(Res.drawable.ic_minus), contentDescription = null, modifier = Modifier.size(20.dp)) }
                 }
                 Text(
                     text = bubble.text,
@@ -283,7 +284,7 @@ internal fun SelectionBubbleRow(
                         label = stringResource(Res.string.lookup_match_longer),
                         enabled = bubble.canLengthen,
                         onClick = onLonger,
-                    ) { Icon(matchArrows(verticalText).second, contentDescription = null) }
+                    ) { Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(20.dp)) }
                 }
                 if (bubble.canCopy) {
                     BubbleButton(label = stringResource(Res.string.lookup_copy_word), onClick = onCopy) {

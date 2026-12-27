@@ -158,8 +158,6 @@ fun LookupPanel(
     onShorterMatch: () -> Unit = {},
     /** The matched text of a tap made one character longer. */
     onLongerMatch: () -> Unit = {},
-    /** The book runs top to bottom: the shorter/longer arrows point up and down. */
-    verticalText: Boolean = false,
     /** The sentence before the tapped one, shown dimmed above the results; blank to show none. */
     previousSentence: String = "",
     /** The read-aloud button: say the tapped sentence. */
@@ -379,7 +377,6 @@ fun LookupPanel(
             onShorter = onShorterMatch,
             onLonger = onLongerMatch,
             onCopy = { copy(bubble.text) },
-            verticalText = verticalText,
             modifier = Modifier
                 .windowInsetsPadding(
                     WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal)
@@ -479,7 +476,8 @@ fun LookupPanel(
                                 WordActions(
                                     word = menuWordLabel(group.expression, group.reading).takeIf { currentEntryAmbiguous(count, detailOf) },
                                     starred = key in results.starred,
-                                    onSetStarred = { onSetStarred(group, it) },
+                                    // Without Anki the star has the place of its button beside the word.
+                                    onSetStarred = if (showAnki) ({ onSetStarred(group, it) }) else null,
                                     onMarkLearned = onMarkLearned?.takeUnless { key in results.learned }?.let { { it(group) } },
                                     onCorrectFurigana = if (onSetFurigana != null && FuriganaOverride.canCorrect(group.expression)) {
                                         { correcting = group }
@@ -605,6 +603,7 @@ fun LookupPanel(
                                     onAddToAnki = { onAddToAnki(group) },
                                     showAnki = showAnki,
                                     starred = WordRepository.key(group.expression, group.reading) in state.starred,
+                                    onSetStarred = if (!showAnki && state.previous == null) ({ onSetStarred(group, it) }) else null,
                                     onListen = { onListen(group) },
                                     onLookupWord = onLookupWord,
                                     onLearn = if (onLearn != null && state.previous == null) {

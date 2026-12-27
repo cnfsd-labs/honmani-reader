@@ -4,6 +4,7 @@ import app.honmani.reader.lookup.Deinflection
 import app.honmani.reader.lookup.Deinflector
 import app.honmani.reader.lookup.Inflection
 import app.honmani.reader.lookup.JapaneseText
+import app.honmani.reader.lookup.ParticlePlace
 import app.honmani.reader.lookup.WordClass
 import kotlin.math.ln
 
@@ -52,7 +53,8 @@ class Segmenter(private val lexicon: Lexicon, private val maxCached: Int = MAX_C
     var lexiconSearches = 0L
         private set
 
-    fun segment(text: String, onToken: (Token) -> Unit) {
+    /** The words of [text]; [sentence]: it begins where a sentence does, not somewhere inside one. */
+    fun segment(text: String, sentence: Boolean = false, onToken: (Token) -> Unit) {
         var i = 0
         while (i < text.length) {
             if (!isJapanese(text[i])) {
@@ -61,13 +63,13 @@ class Segmenter(private val lexicon: Lexicon, private val maxCached: Int = MAX_C
             }
             var end = i
             while (end < text.length && isJapanese(text[end])) end++
-            segmentRun(text, i, end, onToken)
+            segmentRun(text, i, end, ParticlePlace.noneAt(text, i, sentence), onToken)
             i = end
         }
     }
 
     /** The cheapest split of text[from, to), all Japanese. */
-    private fun segmentRun(text: String, from: Int, to: Int, onToken: (Token) -> Unit) {
+    private fun segmentRun(text: String, from: Int, to: Int, noParticle: Boolean, onToken: (Token) -> Unit) {
         val size = to - from
         val best = DoubleArray(size + 1) { Double.MAX_VALUE }
         val previous = arrayOfNulls<Token>(size + 1)
@@ -91,7 +93,8 @@ class Segmenter(private val lexicon: Lexicon, private val maxCached: Int = MAX_C
             for (length in minLength..maxLength) {
                 if (!canEnd(text, start + length, from, to)) continue
                 val hit = match(text.substring(start, start + length), reach) ?: continue
-                offer(Token(start, length, hit.rank, hit.key), hit.cost)
+                val misplaced = noParticle && start == from && length == 1 && length < to - from && ParticlePlace.isParticle(text[start])
+                offer(Token(start, length, hit.rank, hit.key), if (misplaced) hit.cost + MISPLACED_COST else hit.cost)
             }
             var unknownEnd = if (katakanaEnd > start) katakanaEnd else start + 1
             while (!canEnd(text, unknownEnd, from, to)) unknownEnd++
@@ -171,6 +174,9 @@ class Segmenter(private val lexicon: Lexicon, private val maxCached: Int = MAX_C
 
         /** Letters and repeat marks of old texts (こゝろ, ゐる). */
         private const val OLD_KANA = "ゝゞヽヾゐゑヰヱ"
+
+        /** On top, for a particle where none can stand ([ParticlePlace]): は + な is far likelier than はな by rank alone. */
+        private const val MISPLACED_COST = 6.0
 
         private const val KANJI_DIGITS = "〇一二三四五六七八九十百千万億兆"
 

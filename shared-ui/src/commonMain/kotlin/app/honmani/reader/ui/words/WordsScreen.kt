@@ -462,6 +462,7 @@ fun WordsScreen(
                     hasWords = uiState.learning?.isEmpty() != true || uiState.known?.isEmpty() != true,
                     readNext = readNext,
                     onReadNext = onReadNext,
+                    daysToNext = container.reviewRepository::daysToNextReview,
                     decks = ReviewDecks(
                         decks = decks,
                         standing = container.reviewRepository::observeDeckProgress,
