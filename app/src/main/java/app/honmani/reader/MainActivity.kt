@@ -20,6 +20,7 @@ import app.honmani.reader.ui.HonmaniApp
 import app.honmani.reader.ui.anki.AnkiProblemDialog
 import app.honmani.reader.ui.reader.LocalExampleSentences
 import app.honmani.reader.ui.search.SearchRequests
+import app.honmani.reader.ui.theme.AppBarIcons
 import app.honmani.reader.ui.theme.HonmaniAppTheme
 import app.honmani.reader.widget.HonmaniWidget
 import kotlinx.coroutines.Dispatchers
@@ -89,6 +90,7 @@ class MainActivity : ComponentActivity() {
                     LocalHonmaniContainer provides container,
                     LocalPlatformActions provides platformActions,
                 ) {
+                    AppBarIcons()
                     HonmaniApp()
                     AnkiProblemDialog(onOpenCardSettings = { container.searchRequests.receive(Intent(SearchRequests.ACTION_ANKI_SETTINGS)) })
                 }

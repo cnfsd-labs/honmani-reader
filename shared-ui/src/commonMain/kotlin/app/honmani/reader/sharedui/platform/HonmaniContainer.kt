@@ -196,6 +196,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.StringResource
 
 /**
  * Manual dependency container, the same on Android and Windows. Objects are created lazily and live as
@@ -833,6 +834,9 @@ abstract class HonmaniContainer {
             sentenceEnds = { ankiSettings.sentenceEnds.value },
         )
     }
+
+    /** The reader setting a search in Settings found (its title), until the reader's settings open there. */
+    var soughtReaderSetting: StringResource? = null
 
     private val _dismissedContinue by lazy { MutableStateFlow(deviceStore.getString(KEY_DISMISSED_CONTINUE, null)) }
 

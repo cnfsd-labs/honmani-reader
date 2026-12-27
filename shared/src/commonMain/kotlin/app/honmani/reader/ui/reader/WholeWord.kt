@@ -7,7 +7,7 @@ import app.honmani.reader.lookup.RubySpan
 /**
  * A tap in the middle of a word means the word: 手袋 for a tap on 袋, はいりこんで for one on its り (not 離婚, りこん).
  * About half the characters of a book stand inside a word. Where words begin comes from the split the word marks use
- * ([app.honmani.reader.data.words.WordMarker.wordStart]); a long press still takes exactly what it marks.
+ * ([app.honmani.reader.data.words.WordMarker.wordStart]); a selection still takes exactly what it marks.
  */
 class WholeWord(
     /** Where in a sentence the word begins that the character at an index is inside; null if it begins there, or nobody knows. */

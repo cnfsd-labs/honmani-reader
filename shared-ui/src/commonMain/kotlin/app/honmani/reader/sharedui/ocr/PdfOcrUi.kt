@@ -486,5 +486,5 @@ private fun formatEta(seconds: Int): String {
 private fun formatMb(bytes: Long): String =
     String.format(Locale.ROOT, "%.1f", bytes.toDouble() / 1_000_000.0)
 
-private fun bytesToMbInt(bytes: Long): Int =
+internal fun bytesToMbInt(bytes: Long): Int =
     (bytes.toDouble() / 1_000_000.0).roundToInt().coerceAtLeast(1)

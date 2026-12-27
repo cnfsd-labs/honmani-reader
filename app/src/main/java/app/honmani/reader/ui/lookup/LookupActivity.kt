@@ -17,6 +17,7 @@ import app.honmani.reader.sharedui.platform.textOf
 import app.honmani.reader.ui.anki.AnkiProblemDialog
 import app.honmani.reader.ui.reader.LocalExampleSentences
 import app.honmani.reader.ui.search.SearchRequests
+import app.honmani.reader.ui.theme.AppBarIcons
 import app.honmani.reader.ui.theme.HonmaniAppTheme
 
 /**
@@ -50,6 +51,7 @@ class LookupActivity : ComponentActivity() {
                         startActivity(Intent(this, MainActivity::class.java).setAction(SearchRequests.ACTION_DICTIONARIES))
                         finish()
                     }
+                    AppBarIcons()
                     if (picture != null) {
                         PictureLookupScreen(load = { read(picture) }, onDone = ::finish, onOpenDictionaries = openDictionaries)
                     } else {

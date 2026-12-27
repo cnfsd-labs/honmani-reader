@@ -2160,7 +2160,7 @@
         <item quantity="one">%1$s · %2$d page · about %3$d min on this device</item>
         <item quantity="other">%1$s · %2$d pages · about %3$d min on this device</item>
     </plurals>
-    <string name="ocr_pdf_models_needed">NDLOCR-Lite recognition models (~80 MB) must be downloaded once before converting PDFs.</string>
+    <string name="ocr_pdf_models_needed">The text recognition (about 80 MB) is downloaded once first.</string>
     <string name="ocr_pdf_download_and_start">Download models &amp; convert</string>
     <string name="ocr_pdf_start">Convert to EPUB</string>
     <string name="ocr_pdf_cancel">Cancel</string>
@@ -2169,7 +2169,7 @@
         <item quantity="one">Queued (%1$d page)</item>
         <item quantity="other">Queued (%1$d pages)</item>
     </plurals>
-    <string name="ocr_pdf_stage_downloading">Downloading OCR models… %1$d%</string>
+    <string name="ocr_pdf_stage_downloading">Downloading the text recognition… %1$d%</string>
     <string name="ocr_pdf_stage_preparing">Preparing PDF…</string>
     <string name="ocr_pdf_stage_recognizing">Page %1$d of %2$d</string>
     <string name="ocr_pdf_stage_recognizing_eta">Page %1$d of %2$d · ~%3$s left</string>
@@ -2179,11 +2179,11 @@
     <string name="ocr_pdf_failed_other">The PDF could not be converted. Pick it again to retry.</string>
     <string name="ocr_pdf_not_added">The converted book could not be added to your library.</string>
     <string name="ocr_pdf_stage_failed">Conversion failed: %1$s</string>
-    <string name="ocr_models_title">On-device OCR models</string>
-    <string name="ocr_models_ndlocr_title">PDF OCR (NDLOCR-Lite)</string>
-    <string name="ocr_models_ndlocr_desc">National Diet Library Japanese OCR for converting scanned PDFs.</string>
-    <string name="ocr_models_manga_title">Manga OCR</string>
-    <string name="ocr_models_manga_desc">Speech bubble detector and Japanese manga recognizer.</string>
+    <string name="ocr_models_title">Works on this device, without internet</string>
+    <string name="ocr_models_ndlocr_title">For scanned PDFs</string>
+    <string name="ocr_models_ndlocr_desc">Reads the pages of a scanned Japanese PDF and makes a book of them. Also for screenshots. By the National Diet Library (NDLOCR-Lite).</string>
+    <string name="ocr_models_manga_title">For manga</string>
+    <string name="ocr_models_manga_desc">Finds the speech bubbles and reads them, so you can tap their words.</string>
     <string name="ocr_models_installed">Installed (%1$s MB)</string>
     <string name="ocr_models_not_installed">Not installed (%1$d MB to download)</string>
     <string name="ocr_models_download">Download</string>
@@ -2257,10 +2257,10 @@
     <string name="about_jna">Java Native Access (JNA)</string>
     <string name="about_jna_details">Native desktop window and WebView2 interop · Apache License 2.0</string>
 
-    <string name="settings_ocr_page_title">OCR models</string>
-    <string name="settings_ocr_models_title">PDF OCR models</string>
+    <string name="settings_ocr_page_title">Text recognition</string>
+    <string name="settings_ocr_models_title">Text recognition for PDFs</string>
     <string name="settings_ocr_models_summary">Read the text in scanned Japanese PDFs and turn them into books. Works offline after one download.</string>
-    <string name="settings_manga_ocr_models_title">Manga OCR models</string>
+    <string name="settings_manga_ocr_models_title">Text recognition for manga</string>
     <string name="settings_manga_ocr_models_summary">Read the text in speech bubbles so you can tap words. Works offline after one download.</string>
     <string name="settings_manga_folders_summary">Read where they are, nothing is copied. Mihon: choose the folder “Mihon” itself, not “downloads” inside it.</string>
     <string name="settings_mihon_auto_sync_summary">Apply newer Mihon .tachibk progress automatically on folder scan</string>
@@ -2275,8 +2275,8 @@
     <string name="library_shelf_manga">Manga</string>
     <string name="library_manga_imported">Added “%1$s” to Manga</string>
     <string name="settings_ocr_status_installed">Installed on this device</string>
-    <string name="settings_manga_ocr_cache_title">Manga OCR cache</string>
-    <string name="settings_manga_ocr_cache_size">%1$s MB cached on this device</string>
+    <string name="settings_manga_ocr_cache_title">Manga text read so far</string>
+    <string name="settings_manga_ocr_cache_size">%1$s MB, kept so pages open at once</string>
     <string name="settings_ai_explain_status_on">Enabled with your API key</string>
     <string name="about_cc_by_4_0">Creative Commons Attribution 4.0</string>
     <string name="about_mit">MIT Licence</string>
@@ -2352,7 +2352,8 @@
     <string name="manga_difficulty_none">The difficulty is worked out once some of its text has been recognised.</string>
     <string name="manga_ocr_button">OCR</string>
     <string name="manga_ocr_open_failed">This chapter’s pages could not be opened.</string>
-    <string name="manga_models_hint">To tap words, download the text recognition</string>
+    <string name="manga_models_hint">To tap words, download the text recognition once (%1$d MB)</string>
+    <string name="manga_models_downloading">Downloading the text recognition… %1$d%. You can go on reading.</string>
     <string name="manga_models_get">Download</string>
     <string name="settings_manga_read_ahead_title">Recognise manga text in advance</string>
     <string name="settings_manga_read_ahead_summary">Reads the next 3 unread chapters of each manga you are reading, and one of each new one, so words can be tapped right away and the difficulty is known. Uses more battery; pauses while it is low.</string>

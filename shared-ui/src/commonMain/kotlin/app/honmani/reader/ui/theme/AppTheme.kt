@@ -1,5 +1,6 @@
 package app.honmani.reader.ui.theme
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -29,6 +30,8 @@ fun HonmaniAppTheme(container: HonmaniContainer, content: @Composable () -> Unit
         mangaAccent = if (mangaAccentOn) mangaAccent to mangaCustomHue else null,
         manga = reading ?: shelf,
         fadeAccent = reading == null,
+        // Large black areas flash and leave shadows on E-ink: light, also on a phone in dark mode.
+        darkTheme = isSystemInDarkTheme() && !eInk,
         eInk = eInk,
         animations = animations,
         content = content,

@@ -251,6 +251,7 @@ fun SettingsScreen(
                 SettingsPage.READER_SETTINGS -> {
                     scrollTo = SettingsRow.READER
                     page = SettingsPage.READING
+                    container.soughtReaderSetting = entry.title
                     onOpenReaderSettings()
                 }
                 SettingsPage.DICTIONARIES -> onShowDictionaries(true)

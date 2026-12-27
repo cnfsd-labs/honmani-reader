@@ -43,7 +43,7 @@ Format: do -> expect. Run what a change touches; the Release pass for every rele
   (bar show, switch, rotate, reopen); menu, panel, volume, Back work; hidden again after leaving the app.
 - **E-ink** (off): page black on white in any theme (`getComputedStyle(document.body).backgroundColor`,
   `.book-content` via DevTools socket), Reader Settings preview also switches to black on white, no animations/shadows, flat grey word marks, lookup mark black
-  with white text; panel opens. Library keeps colours. Off restores the theme exactly
+  with white text; panel opens. The app is light and grey, also with the phone in dark mode (status bar icons dark). Off restores the theme exactly
   (`localStorage.theme` unchanged; Auto follows system).
 - **Custom CSS** (empty): field with byte counter (max 20 KB), Save/Clear/Cancel; mismatched braces or
   quotes, too much text -> error, Save off. `p { line-height: 3 }` -> `.book-content p` changes, ttu menu
@@ -571,7 +571,7 @@ adb shell bmgr enable false
 - ⋮ -> "Cut empty page margins" (off by default; not in continuous mode): the drawing fills the screen, taps still hit their words,
   double tap and pinch as before; two pages side by side meet without a gap. Off -> whole pages.
 - "Read the bubble again" in the word's menu (⋮), then tap another bubble at once: the panel stays on the second.
-- Long-press drag or the pencil -> the box is read; no OCR models -> the download page, back -> the same page; `.mokuro` chapters work anyway.
+- Long-press drag or the pencil -> the box is read; no text recognition -> the download page, back -> the same page; "Download" in the hint starts it in place, with its progress; `.mokuro` chapters work anyway.
 - Add to Anki -> card with the panel's picture; without AnkiDroid's permission it is asked for first.
 - "OCR chapter": notification with progress and Cancel, goes on in the background, resumes.
 - A word looked up in a bubble: Words -> the word -> "Open in manga" shows that page; back without turning a page -> the chapter still

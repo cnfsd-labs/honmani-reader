@@ -127,6 +127,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import app.honmani.reader.data.manga.MangaBox
 import app.honmani.reader.data.manga.MangaBubble
 import app.honmani.reader.data.manga.MangaLibraryStore
+import app.honmani.reader.data.manga.MangaOcrModelCatalog
 import app.honmani.reader.data.manga.MangaOcrSource
 import app.honmani.reader.data.manga.MangaPageOcr
 import app.honmani.reader.data.manga.MangaReadingMode
@@ -136,6 +137,7 @@ import app.honmani.reader.lookup.LookupGroups
 import app.honmani.reader.lookup.WordAtTap
 import app.honmani.reader.platform.HonmaniLog
 import app.honmani.reader.platform.inWriteTransaction
+import app.honmani.reader.sharedui.ocr.bytesToMbInt
 import app.honmani.reader.sharedui.platform.BackHandlers
 import app.honmani.reader.sharedui.platform.LayoutMode
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
@@ -161,6 +163,7 @@ import app.honmani.reader.sharedui.resources.manga_detecting_text
 import app.honmani.reader.sharedui.resources.manga_draw_box
 import app.honmani.reader.sharedui.resources.manga_draw_box_exit
 import app.honmani.reader.sharedui.resources.manga_draw_box_hint
+import app.honmani.reader.sharedui.resources.manga_models_downloading
 import app.honmani.reader.sharedui.resources.manga_models_get
 import app.honmani.reader.sharedui.resources.manga_models_hint
 import app.honmani.reader.sharedui.resources.manga_next_chapter
@@ -176,6 +179,7 @@ import app.honmani.reader.sharedui.resources.manga_scan_visible
 import app.honmani.reader.sharedui.resources.manga_scan_visible_running
 import app.honmani.reader.sharedui.resources.settings_ambience
 import app.honmani.reader.ui.PlainSlider
+import app.honmani.reader.ui.onboarding.messageRes
 import app.honmani.reader.ui.settings.AmbienceDialog
 import app.honmani.reader.ui.settings.AmbienceWhileReading
 import app.honmani.reader.ui.settings.OcrModelsSettingsScreen
@@ -1393,6 +1397,7 @@ fun MangaViewerScreen(
                 ocrByPage[currentPageIndex] == null
 
             if (showMissingModelsHint) {
+                val download by container.mangaOcrModelDownload.state.collectAsState()
                 Surface(
                     shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.95f),
@@ -1403,12 +1408,19 @@ fun MangaViewerScreen(
                         modifier = Modifier.padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
                     ) {
                         Text(
-                            text = stringResource(Res.string.manga_models_hint),
+                            text = when {
+                                download.running ->
+                                    stringResource(Res.string.manga_models_downloading, (download.fraction * 100).roundToInt())
+                                else -> download.error?.let { stringResource(it.messageRes()) }
+                                    ?: stringResource(Res.string.manga_models_hint, bytesToMbInt(MangaOcrModelCatalog.TOTAL_SIZE_BYTES))
+                            },
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.weight(1f, fill = false),
                         )
-                        TextButton(onClick = { showModels = true }) { Text(stringResource(Res.string.manga_models_get)) }
+                        if (!download.running) {
+                            TextButton(onClick = container.mangaOcrModelDownload::start) { Text(stringResource(Res.string.manga_models_get)) }
+                        }
                         IconButton(
                             onClick = { modelHintDismissed = true },
                             modifier = Modifier.size(28.dp),

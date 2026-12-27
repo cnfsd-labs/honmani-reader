@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -36,14 +38,20 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -53,6 +61,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -141,6 +150,8 @@ import app.honmani.reader.sharedui.resources.reader_settings_word_marks_new
 import app.honmani.reader.sharedui.resources.reader_settings_word_marks_new_details
 import app.honmani.reader.sharedui.resources.reader_settings_word_marks_off
 import app.honmani.reader.sharedui.resources.reader_settings_word_marks_off_details
+import app.honmani.reader.sharedui.resources.settings_index_line_spacing
+import app.honmani.reader.sharedui.resources.settings_index_text_size
 import app.honmani.reader.ui.HonmaniTopAppBar
 import app.honmani.reader.ui.onboarding.messageRes
 import app.honmani.reader.ui.theme.Haptic
@@ -171,6 +182,8 @@ fun ReaderSettingsScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val fontStates by viewModel.fontStates.collectAsStateWithLifecycle()
     val edgeTapsHint by viewModel.edgeTapsHint.collectAsStateWithLifecycle()
+    val container = LocalHonmaniContainer.current
+    val sought = remember { container.soughtReaderSetting.also { container.soughtReaderSetting = null } }
     val snackbar = remember { SnackbarHostState() }
     val edgeTapsHintText = stringResource(Res.string.reader_settings_edge_taps_hint)
     LaunchedEffect(edgeTapsHint) {
@@ -199,7 +212,7 @@ fun ReaderSettingsScreen(
                     modifier = Modifier.align(Alignment.Center).padding(24.dp),
                     textAlign = TextAlign.Center,
                 )
-                is ReaderSettingsState.Loaded -> ReaderSettingsContent(
+                is ReaderSettingsState.Loaded -> CompositionLocalProvider(LocalSoughtSetting provides sought) { ReaderSettingsContent(
                     settings = current.settings,
                     fonts = ReaderFonts(
                         states = fontStates,
@@ -212,7 +225,7 @@ fun ReaderSettingsScreen(
                         viewModel.openAll(TTU_SETTINGS_PATH)
                         onClose()
                     },
-                )
+                ) }
             }
         }
     }
@@ -235,14 +248,14 @@ private fun ReaderSettingsContent(
     ) {
         Preview(settings, fonts)
 
-        Section(stringResource(Res.string.reader_settings_theme)) {
+        Section(stringResource(Res.string.reader_settings_theme), Res.string.reader_settings_theme) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (theme in ReaderTheme.entries) {
                     ThemeSwatch(theme, selected = settings.theme == theme) { onChange(settings.copy(theme = theme)) }
                 }
             }
         }
-        Section(stringResource(Res.string.reader_settings_font)) {
+        Section(stringResource(Res.string.reader_settings_font), Res.string.reader_settings_font) {
             FontList(settings.font, fonts) { onChange(settings.copy(font = it)) }
             SwitchRow(Res.string.reader_settings_book_gothic, Res.string.reader_settings_book_gothic_details, settings.bookGothic) {
                 onChange(settings.copy(bookGothic = it))
@@ -250,7 +263,7 @@ private fun ReaderSettingsContent(
         }
         val haptics = rememberHaptics()
         val textSizeTitle = stringResource(Res.string.reader_settings_text_size, settings.fontSize)
-        Section(textSizeTitle) {
+        Section(textSizeTitle, Res.string.settings_index_text_size) {
             Slider(
                 modifier = Modifier.semantics { contentDescription = textSizeTitle },
                 value = settings.fontSize.toFloat(),
@@ -267,7 +280,7 @@ private fun ReaderSettingsContent(
             Res.string.reader_settings_line_spacing,
             String.format(Locale.getDefault(), "%.1f", settings.lineHeight),
         )
-        Section(lineSpacingTitle) {
+        Section(lineSpacingTitle, Res.string.settings_index_line_spacing) {
             Slider(
                 modifier = Modifier.semantics { contentDescription = lineSpacingTitle },
                 value = settings.lineHeight,
@@ -280,14 +293,14 @@ private fun ReaderSettingsContent(
                 steps = ((ReaderSettings.MAX_LINE_HEIGHT - ReaderSettings.MIN_LINE_HEIGHT) * 10).roundToInt() - 1,
             )
         }
-        Section(stringResource(Res.string.reader_settings_direction)) {
+        Section(stringResource(Res.string.reader_settings_direction), Res.string.reader_settings_direction) {
             Choice(
                 options = listOf(true to Res.string.reader_settings_vertical, false to Res.string.reader_settings_horizontal),
                 selected = settings.vertical,
                 onSelect = { onChange(settings.copy(vertical = it)) },
             )
         }
-        Section(stringResource(Res.string.reader_settings_page_turns)) {
+        Section(stringResource(Res.string.reader_settings_page_turns), Res.string.reader_settings_page_turns) {
             Choice(
                 options = listOf(true to Res.string.reader_settings_pages, false to Res.string.reader_settings_scrolling),
                 selected = settings.paginated,
@@ -303,7 +316,7 @@ private fun ReaderSettingsContent(
                 onChange(settings.copy(verticalPageSnap = it))
             }
         }
-        Section(stringResource(Res.string.reader_settings_word_marks)) {
+        Section(stringResource(Res.string.reader_settings_word_marks), Res.string.reader_settings_word_marks) {
             Choice(
                 options = listOf(
                     WordMarksMode.OFF to Res.string.reader_settings_word_marks_off,
@@ -610,8 +623,8 @@ private fun themeName(theme: ReaderTheme) = when (theme) {
 }
 
 @Composable
-private fun Section(title: String, content: @Composable () -> Unit) {
-    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun Section(title: String, name: StringResource? = null, content: @Composable () -> Unit) {
+    Column(modifier = Modifier.shownIfSought(name).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
         content()
     }
@@ -634,5 +647,22 @@ private fun <T> Choice(options: List<Pair<T, StringResource>>, selected: T?, onS
 
 @Composable
 private fun SwitchRow(title: StringResource, details: StringResource?, checked: Boolean, enabled: Boolean = true, onCheckedChange: (Boolean) -> Unit) {
-    SettingsSwitchRow(title, checked, onCheckedChange, summary = details, enabled = enabled)
+    Box(modifier = Modifier.shownIfSought(title)) {
+        SettingsSwitchRow(title, checked, onCheckedChange, summary = details, enabled = enabled)
+    }
+}
+
+/** The name of the setting a search in Settings was after: the screen opens scrolled to it. */
+private val LocalSoughtSetting = staticCompositionLocalOf<StringResource?> { null }
+
+@Composable
+private fun Modifier.shownIfSought(name: StringResource?): Modifier {
+    if (name == null || LocalSoughtSetting.current != name) return this
+    val requester = remember { BringIntoViewRequester() }
+    var size by remember { mutableStateOf(IntSize.Zero) }
+    LaunchedEffect(size != IntSize.Zero) {
+        // With room above and below, so that it stands clear of the screen's edge.
+        if (size != IntSize.Zero) requester.bringIntoView(Rect(0f, -2f * size.height, size.width.toFloat(), 3f * size.height))
+    }
+    return bringIntoViewRequester(requester).onSizeChanged { size = it }
 }

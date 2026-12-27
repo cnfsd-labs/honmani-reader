@@ -130,6 +130,7 @@ import app.honmani.reader.ui.stats.number
 import app.honmani.reader.ui.theme.CollectHaptics
 import app.honmani.reader.ui.theme.CollectSounds
 import app.honmani.reader.ui.theme.ReadingEffect
+import app.honmani.reader.ui.theme.darkBarIcons
 import app.honmani.reader.ui.words.OpenablePlaces
 import app.honmani.reader.widget.HonmaniWidget
 import kotlin.coroutines.cancellation.CancellationException
@@ -1262,18 +1263,17 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
 private fun BarIcons(background: Color?) {
     val view = LocalView.current
     val uiMode = LocalConfiguration.current.uiMode
-    DisposableEffect(view, background, uiMode) {
+    val eInk by LocalHonmaniContainer.current.appearanceSettings.eInk.collectAsStateWithLifecycle()
+    DisposableEffect(view, background, uiMode, eInk) {
         val window = view.context.findActivity()?.window
         if (background == null || window == null) return@DisposableEffect onDispose {}
         val controller = WindowCompat.getInsetsController(window, view)
-        val status = controller.isAppearanceLightStatusBars
-        val navigation = controller.isAppearanceLightNavigationBars
         val light = background.luminance() > 0.5f
         controller.isAppearanceLightStatusBars = light
         controller.isAppearanceLightNavigationBars = light
         onDispose {
-            controller.isAppearanceLightStatusBars = status
-            controller.isAppearanceLightNavigationBars = navigation
+            controller.isAppearanceLightStatusBars = darkBarIcons(uiMode, eInk)
+            controller.isAppearanceLightNavigationBars = darkBarIcons(uiMode, eInk)
         }
     }
 }

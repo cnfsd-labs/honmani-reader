@@ -753,7 +753,7 @@ private fun createReaderWebView(
     return ReaderWebViewWithoutToolbar(context, hideSelectionToolbar).apply {
         // Behind the page before ttu paints it: black in dark mode (ttu's black theme), not white.
         val night = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
-            Configuration.UI_MODE_NIGHT_YES
+            Configuration.UI_MODE_NIGHT_YES && !(context.applicationContext as HonmaniApplication).container.appearanceSettings.eInk.value
         setBackgroundColor(if (night) android.graphics.Color.BLACK else android.graphics.Color.WHITE)
         settings.javaScriptEnabled = true
         settings.domStorageEnabled = true
