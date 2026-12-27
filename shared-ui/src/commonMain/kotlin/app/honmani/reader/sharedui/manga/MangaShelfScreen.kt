@@ -69,6 +69,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -82,6 +83,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -117,6 +119,7 @@ import app.honmani.reader.sharedui.resources.manga_ahead_title
 import app.honmani.reader.sharedui.resources.manga_backup_hint
 import app.honmani.reader.sharedui.resources.manga_empty_folders_message
 import app.honmani.reader.sharedui.resources.manga_empty_message
+import app.honmani.reader.sharedui.resources.manga_empty_no_dictionary
 import app.honmani.reader.sharedui.resources.manga_empty_title
 import app.honmani.reader.sharedui.resources.manga_folder_choose
 import app.honmani.reader.sharedui.resources.manga_import_failed
@@ -710,6 +713,9 @@ private fun EmptyShelf(
     onMore: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // Without a dictionary a tapped word finds nothing: not promised then.
+    val container = LocalHonmaniContainer.current
+    val dictionaries by produceState<List<*>?>(null, container) { container.dictionaryRepository.dictionaries.collect { value = it } }
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
@@ -718,8 +724,14 @@ private fun EmptyShelf(
         MangaArt()
         Text(stringResource(Res.string.manga_empty_title), style = MaterialTheme.typography.titleLarge)
         Text(
-            text = stringResource(if (hasFolders) Res.string.manga_empty_folders_message else Res.string.manga_empty_message),
-            style = MaterialTheme.typography.bodyMedium,
+            text = stringResource(
+                when {
+                    hasFolders -> Res.string.manga_empty_folders_message
+                    dictionaries?.isEmpty() == true -> Res.string.manga_empty_no_dictionary
+                    else -> Res.string.manga_empty_message
+                },
+            ),
+            style = MaterialTheme.typography.bodyMedium.copy(lineBreak = LineBreak.Heading),
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

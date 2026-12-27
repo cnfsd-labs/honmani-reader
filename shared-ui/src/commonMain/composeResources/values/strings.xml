@@ -179,7 +179,7 @@
     <string name="sample_books_hint">Easiest first. A tap adds the book to your library and opens it.</string>
 
     <string name="library_empty_title">No books yet</string>
-    <string name="library_empty_message">Start with the sample book, or add an EPUB or a text file.</string>
+    <string name="library_empty_message">Start with the sample book, or add your own.</string>
     <string name="action_add_book">Add book</string>
     <string name="library_opening">Opening…</string>
     <string name="library_adding">Adding %1$s…</string>
@@ -234,6 +234,9 @@
     <string name="library_empty_dictionaries_get">Get dictionaries</string>
     <string name="library_empty_dictionaries_loading">The dictionaries are still downloading.</string>
     <string name="library_empty_aozora">Free classics from Aozora Bunko</string>
+    <string name="library_sample_dictionary_title">Get a dictionary first?</string>
+    <string name="library_sample_dictionary_message">Then a tap on any word shows its meaning. Free, and it takes a minute.</string>
+    <string name="library_sample_just_read">Just read</string>
     <string name="library_empty_sample">Read the sample book</string>
     <string name="aozora_title">Free books</string>
     <string name="aozora_refresh">Refresh list</string>
@@ -1471,7 +1474,7 @@
     <string name="review_settings_new_per_day">New words per day</string>
     <string name="review_settings_new_per_day_details">New words from your Learning list each day, the most common first.</string>
     <string name="review_settings_reviews_per_day">Reviews per day</string>
-    <string name="review_settings_reviews_per_day_details">Most due cards a day, most overdue first; the rest wait.</string>
+    <string name="review_settings_reviews_per_day_details">At most this many a day, the longest overdue first.</string>
     <string name="review_settings_no_limit">No limit</string>
     <string name="review_settings_front">Front of a card</string>
     <string name="review_settings_heading_day">Daily amount</string>
@@ -1624,6 +1627,10 @@
         <item quantity="one">About %1$d day at your recent pace</item>
         <item quantity="other">About %1$d days at your recent pace</item>
     </plurals>
+    <plurals name="progress_pace_minutes">
+        <item quantity="one">About %1$d minute of reading</item>
+        <item quantity="other">About %1$d minutes of reading</item>
+    </plurals>
     <string name="progress_level_pace_note">The “about” line is an estimate from your last 14 days of reading.</string>
     <string name="progress_recap_title">Last 7 days</string>
     <plurals name="progress_recap_line">
@@ -1646,7 +1653,7 @@
         <item quantity="one">On %1$s you looked up %2$d word here. You know it now.</item>
         <item quantity="other">On %1$s you looked up %2$d words here. You know them all now.</item>
     </plurals>
-    <string name="now_readable_check">Check yourself</string>
+    <string name="now_readable_check">Show the words</string>
     <string name="progress_reviews">Reviews</string>
     <string name="progress_reviews_today">reviewed today</string>
     <string name="progress_reviews_due">to review today</string>
@@ -1655,7 +1662,7 @@
         <item quantity="one">%1$d new word</item>
         <item quantity="other">%1$d new words</item>
     </plurals>
-    <string name="progress_retention">remembered in the last 30 days</string>
+    <string name="progress_retention">remembered (30\u00a0days)</string>
     <string name="progress_retention_value">%1$d%</string>
     <string name="progress_retention_none">Not enough reviews yet</string>
     <string name="progress_words_in_review">words in review</string>
@@ -2313,6 +2320,7 @@
     <string name="manga_show_all">Show all manga</string>
     <string name="manga_removed_chapters">No longer on this device (%1$d)</string>
     <string name="manga_empty_title">No manga yet</string>
+    <string name="manga_empty_no_dictionary">Add the folder your manga is in; nothing is copied.</string>
     <string name="manga_empty_message">Add the folder your manga is in; nothing is copied. While reading, tap a word in a speech bubble to look it up.</string>
     <string name="manga_empty_folders_message">There are no chapters in your folders yet. Download some in Mihon, or put .cbz files into a folder, then refresh.</string>
     <plurals name="manga_not_on_device">
@@ -2411,7 +2419,7 @@
     <string name="manga_no_more_chapters_details">Download more chapters to keep reading. Your progress here is saved.</string>
     <string name="manga_back_to_series">Back to series</string>
     <string name="manga_stay">Stay on page</string>
-    <string name="manga_reread">Read bubble again</string>
+    <string name="manga_reread">Read the bubble again</string>
     <string name="manga_reread_running">Reading again…</string>
     <string name="manga_reread_wider">With more of the picture around it</string>
     <string name="manga_reread_with">With %1$s</string>

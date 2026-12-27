@@ -289,16 +289,6 @@ internal fun WordRow(
                     }
                     if (expanded) frequency?.let { FrequencyBadge(it) }
                 }
-                if (word.starred) {
-                    Icon(
-                        Icons.Filled.Star,
-                        contentDescription = stringResource(Res.string.word_starred),
-                        tint = highlight,
-                        modifier = Modifier
-                            .padding(start = 8.dp)
-                            .size(16.dp),
-                    )
-                }
                 if (due) {
                     val description = stringResource(Res.string.word_due)
                     Text(
@@ -310,6 +300,17 @@ internal fun WordRow(
                             .background(MaterialTheme.colorScheme.primaryContainer, CircleShape)
                             .padding(horizontal = 8.dp, vertical = 2.dp)
                             .clearAndSetSemantics { contentDescription = description },
+                    )
+                }
+                // Last, so the stars stand below each other.
+                if (word.starred) {
+                    Icon(
+                        Icons.Filled.Star,
+                        contentDescription = stringResource(Res.string.word_starred),
+                        tint = highlight,
+                        modifier = Modifier
+                            .padding(start = 8.dp)
+                            .size(16.dp),
                     )
                 }
             }

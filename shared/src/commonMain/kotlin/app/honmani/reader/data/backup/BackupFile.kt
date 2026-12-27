@@ -235,6 +235,8 @@ data class BackupWord(
      * without a card. Adding the word again finds an existing note and marks it.
      */
     val ankiNoteId: Long? = null,
+    /** The word is reviewed in Anki (`WordScheduler.ANKI`), so a restore must not queue it here; false in older backups. */
+    val reviewedInAnki: Boolean = false,
     /** `WordProgress` steps, reads and lookups it was worked out from, and the learned mark. */
     val progress: BackupWordStep? = null,
     val lookups: List<BackupWordLookup> = emptyList(),

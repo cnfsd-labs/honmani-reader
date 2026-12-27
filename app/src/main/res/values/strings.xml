@@ -30,7 +30,9 @@
     </plurals>
     <string name="widget_goal_progress">%1$d of %2$d min today</string>
     <string name="widget_goal_met">Goal reached: %1$d min</string>
-    <string name="widget_goal_off">Set a goal in Progress</string>
+    <string name="widget_read_today">%1$d min read today</string>
+    <string name="widget_preview_today">12 min read today</string>
+    <string name="widget_nothing_today">Nothing read yet today</string>
     <string name="word_widget_label">Honmani: your words</string>
     <string name="word_widget_description">A word you are learning. Tap it for its reading and meaning, tap again for the next one.</string>
     <string name="word_widget_ask">Tap to reveal</string>

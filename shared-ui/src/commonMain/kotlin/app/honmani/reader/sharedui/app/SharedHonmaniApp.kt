@@ -1,8 +1,5 @@
 package app.honmani.reader.sharedui.app
 
-import app.honmani.reader.sharedui.resources.reader_menu_search
-import app.honmani.reader.sharedui.resources.reader_menu_settings
-import app.honmani.reader.ui.reader.BookSearchScreen
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -74,6 +71,7 @@ import app.honmani.reader.sharedui.platform.MangaLookupRequest
 import app.honmani.reader.sharedui.platform.PlatformActions
 import app.honmani.reader.sharedui.platform.PlatformBackHandler
 import app.honmani.reader.sharedui.platform.ReaderSlot
+import app.honmani.reader.sharedui.reader.LocalOpenDictionaries
 import app.honmani.reader.sharedui.reader.LookupRequest
 import app.honmani.reader.sharedui.reader.SharedLookupPanel
 import app.honmani.reader.sharedui.reader.SharedLookupPanelForManga
@@ -83,6 +81,8 @@ import app.honmani.reader.sharedui.resources.book_places_open
 import app.honmani.reader.sharedui.resources.ic_bookmark
 import app.honmani.reader.sharedui.resources.ic_tune
 import app.honmani.reader.sharedui.resources.reader_jump_back
+import app.honmani.reader.sharedui.resources.reader_menu_search
+import app.honmani.reader.sharedui.resources.reader_menu_settings
 import app.honmani.reader.ui.HomeNavigationBar
 import app.honmani.reader.ui.HomeNavigationRail
 import app.honmani.reader.ui.HomeTab
@@ -94,6 +94,7 @@ import app.honmani.reader.ui.library.SyncQuestionDialog
 import app.honmani.reader.ui.library.readNext
 import app.honmani.reader.ui.lookup.LookupScreen
 import app.honmani.reader.ui.progress.ProgressTab
+import app.honmani.reader.ui.reader.BookSearchScreen
 import app.honmani.reader.ui.reader.BridgeMessage
 import app.honmani.reader.ui.reader.CLEAR_HIGHLIGHT_MESSAGE
 import app.honmani.reader.ui.reader.LocalExampleSentences
@@ -767,7 +768,15 @@ private fun SharedHonmaniShell(
                             route.seriesId,
                             route.chapterKey,
                             { mangaRoute = MangaRoute.Series(route.seriesId) },
-                            { req, onDismiss -> SharedLookupPanelForManga(request = req, onClose = onDismiss) },
+                            { req, onDismiss ->
+                                val openDictionaries = {
+                                    mangaRoute = null
+                                    showDictionaries()
+                                }
+                                CompositionLocalProvider(LocalOpenDictionaries provides openDictionaries) {
+                                    SharedLookupPanelForManga(request = req, onClose = onDismiss)
+                                }
+                            },
                             { sid, chKey -> mangaRoute = MangaRoute.Viewer(sid, chKey) },
                             route.page,
                         )

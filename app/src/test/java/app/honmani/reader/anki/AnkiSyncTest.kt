@@ -407,7 +407,7 @@ class AnkiSyncTest {
                         term.startsWith("prop:due<=") -> card.due <= number
                         term.startsWith("prop:due=") -> card.due == number
                         term == "is:learn" -> card.interval == 0
-                        term == "is:suspended" -> card.suspended
+                        term == "-is:suspended" -> !card.suspended
                         else -> error("unknown search $term")
                     }
                 }

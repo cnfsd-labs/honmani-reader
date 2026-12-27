@@ -623,8 +623,8 @@ fun LookupPanel(
                                     onShowKanji = onShowKanji,
                                     furigana = state.furigana[WordRepository.key(group.expression, group.reading)].orEmpty(),
                                     metIn = state.tap.sentence.takeIf { i == 0 && state.previous == null },
+                                    underMeanings = highlightUnderWord?.takeIf { i == 0 }?.let { { HighlightBar(it, inset = 0.dp) } },
                                 )
-                                if (i == 0 && highlightUnderWord != null) HighlightBar(highlightUnderWord, inset = 0.dp)
                             }
                             if (aiExplain != null && state.previous == null) {
                                 item(key = "ai-explain") {

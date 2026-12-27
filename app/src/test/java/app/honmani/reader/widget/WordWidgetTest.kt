@@ -3,6 +3,7 @@ package app.honmani.reader.widget
 import androidx.datastore.preferences.core.mutablePreferencesOf
 import app.honmani.reader.data.words.WordEntity
 import app.honmani.reader.widget.WordWidget.Companion.tapped
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -23,7 +24,7 @@ class WordWidgetTest {
     )
 
     @Test
-    fun eachDayHasItsOwnOrderOfTheSameWords() {
+    fun eachDayHasItsOwnOrderOfTheSameWords() = runTest {
         val learning = List(60) { word("語$it") }
         val today = WidgetWord.ofDay(learning, day = 100)
 
@@ -33,9 +34,27 @@ class WordWidgetTest {
     }
 
     @Test
-    fun aWordWithoutAMeaningIsNoQuestion_andKanaNeedsNoReading() {
+    fun aWordWithoutAMeaningIsNoQuestion_andKanaNeedsNoReading() = runTest {
         assertTrue(WidgetWord.ofDay(listOf(word("語", gloss = "")), day = 1).isEmpty())
         assertEquals(listOf(WidgetWord("ねこ", "", "cat")), WidgetWord.ofDay(listOf(word("ねこ", "ねこ", "cat")), day = 1))
+    }
+
+    @Test
+    fun aSentenceFromAHiddenBookStaysOffTheHomeScreen() = runTest {
+        val word = word("猫").copy(lastSentence = "のそばに猫がいる。", lastSurfaceStart = 4, lastSurfaceEnd = 5)
+        assertEquals("のそばに猫がいる。", WidgetWord.ofDay(listOf(word), day = 1).single().sentence)
+        assertEquals("", WidgetWord.ofDay(listOf(word), day = 1) { true }.single().sentence)
+    }
+
+    @Test
+    fun aLongSentenceIsCutAroundTheWord() {
+        assertEquals("のそばに猫がいる。", WidgetWord.around("のそばに猫がいる。", 4, 5))
+        assertEquals("", WidgetWord.around("猫。", 0, 1))
+        val long = "あ".repeat(40) + "猫" + "い".repeat(40)
+        val cut = WidgetWord.around(long, 40, 41)
+        assertTrue(cut.startsWith("…") && cut.endsWith("…") && "猫" in cut && cut.length == 26)
+        assertTrue(WidgetWord.around(long, 0, 1).startsWith("あ"))
+        assertTrue(WidgetWord.around(long, 80, 81).endsWith("い"))
     }
 
     @Test

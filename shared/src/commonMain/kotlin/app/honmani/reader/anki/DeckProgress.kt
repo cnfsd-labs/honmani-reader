@@ -18,6 +18,9 @@ internal object DeckProgressReader {
     /** Due days asked for one by one; later ones follow from the interval. */
     private const val DUE_DAYS = 7
 
+    /** A suspended card is not to be reviewed anywhere; another card of its note still counts. */
+    private const val ACTIVE = "-is:suspended"
+
     /** Null if Anki does not answer such searches. A note counts with its best card, and is due with its first. */
     fun read(anki: AnkiApi, deck: String, knownAfterDays: Int): DeckProgress? {
         val known = anki.deckNoteIds(deck, "prop:ivl>=$knownAfterDays") ?: return null
@@ -25,16 +28,14 @@ internal object DeckProgressReader {
         val starts = INTERVALS.filter { it < knownAfterDays }
         for (i in starts.indices.reversed()) {
             val end = starts.getOrElse(i + 1) { knownAfterDays }
-            val ids = anki.deckNoteIds(deck, "prop:ivl>=${starts[i]} prop:ivl<$end") ?: return null
+            val ids = anki.deckNoteIds(deck, "prop:ivl>=${starts[i]} prop:ivl<$end $ACTIVE") ?: return null
             for (id in ids) if (id !in known) stability.putIfAbsent(id, (starts[i] + end - 1) / 2.0)
         }
-        for (id in anki.deckNoteIds(deck, "is:learn") ?: return null) if (id !in known) stability.putIfAbsent(id, 1.0)
-        // Suspended on purpose: not to be reviewed anywhere.
-        stability -= anki.deckNoteIds(deck, "is:suspended") ?: return null
+        for (id in anki.deckNoteIds(deck, "is:learn $ACTIVE") ?: return null) if (id !in known) stability.putIfAbsent(id, 1.0)
         val due = HashMap<Long, Int>()
         if (stability.isNotEmpty()) {
             for (day in 0..DUE_DAYS) {
-                val ids = anki.deckNoteIds(deck, if (day == 0) "prop:due<=0" else "prop:due=$day") ?: return null
+                val ids = anki.deckNoteIds(deck, (if (day == 0) "prop:due<=0" else "prop:due=$day") + " $ACTIVE") ?: return null
                 for (id in ids) due.putIfAbsent(id, day)
             }
         }

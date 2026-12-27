@@ -63,4 +63,18 @@ class PictureReaderTest {
         val again = area(NdlLayoutClass.LINE_CAPTION, 12, 49, 0.3f)
         assertEquals(listOf(line, next), PictureReader.onceEach(listOf(again, line, next)))
     }
+
+    @Test
+    fun aLongScrolledScreenshotIsReadInPieces() {
+        assertEquals(listOf(0 until 2400), PictureReader.slices(1080, 2400))
+        val pieces = PictureReader.slices(1000, 10_000)
+        assertEquals(0, pieces.first().first)
+        assertEquals(9_999, pieces.last().last)
+        assertTrue(pieces.all { it.count() == 2400 })
+        assertTrue("each shares some rows with the next", pieces.zipWithNext().all { (a, b) -> a.last - b.first >= 249 })
+
+        fun area(y1: Int, y2: Int) = LayoutDetection(NdlLayoutClass.LINE_MAIN, 0, y1, 500, y2, 0.9f)
+        // The line at the lower edge is cut; the next piece has it whole.
+        assertEquals(listOf(area(2250, 2300)), PictureReader.whole(listOf(area(0, 30), area(100, 150), area(2380, 2399)), 2150 until 4550, 10_000))
+    }
 }

@@ -72,6 +72,9 @@ class DifficultyStore(private val directory: File) {
         wordsVersion++
     }
 
+    /** Changes when this book's words are written anew; 0 without any. */
+    fun wordsStamp(contentHash: String): Long = File(directory, contentHash + WORDS_SUFFIX).lastModified()
+
     /** A book's words; null if it has none (not graded, or graded before words were kept). Off the main thread. */
     fun words(contentHash: String): BookWords? {
         val file = File(directory, contentHash + WORDS_SUFFIX)

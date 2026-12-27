@@ -11,14 +11,14 @@ data class WantedWord(val text: String, val reading: String? = null)
 
 /**
  * What [KnownWordResolver.resolve] found: the words to mark ([words]), what no dictionary knows
- * ([unmatched], as written) and how many were left out as names ([names]). [asked]: the text each
+ * ([unmatched], as written) and how many were left out as names ([names]). [asked]: what each
  * of [words] was found for.
  */
 data class ResolvedWords(
     val words: List<KnownCandidate>,
     val unmatched: List<String>,
     val names: Int = 0,
-    val asked: Map<KnownCandidate, String> = emptyMap(),
+    val asked: Map<KnownCandidate, Set<WantedWord>> = emptyMap(),
 )
 
 /**
@@ -36,7 +36,7 @@ class KnownWordResolver(private val lookup: DictionaryLookup) {
     ): ResolvedWords {
         val words = LinkedHashMap<String, KnownCandidate>()
         val unmatched = ArrayList<String>()
-        val asked = HashMap<KnownCandidate, String>()
+        val asked = HashMap<KnownCandidate, MutableSet<WantedWord>>()
         var names = 0
         var done = 0
         for (chunk in wanted.chunked(CHUNK)) {
@@ -66,7 +66,7 @@ class KnownWordResolver(private val lookup: DictionaryLookup) {
                 } else if (found != null) {
                     for (candidate in found) {
                         val first = words.getOrPut("${candidate.expression}\u0000${candidate.reading}") { candidate }
-                        asked.putIfAbsent(first, word.text)
+                        asked.getOrPut(first) { HashSet() } += word
                     }
                 } else if (written.isEmpty() || candidates.isNotEmpty()) {
                     unmatched += word.text

@@ -94,8 +94,8 @@ class HonmaniWidget : GlanceAppWidget() {
         /** Two columns wide on a phone, two rows high: no room for the cover, but for the bar and a tile. */
         val TALL = DpSize(110.dp, 150.dp)
 
-        /** The same on launchers with higher rows: today's goal fits in between. */
-        val TALLER = DpSize(110.dp, 176.dp)
+        /** The same with a little more height: today's goal or reading time (up to 26 dp) fits in between, the rest being about 128 dp. */
+        val TALLER = DpSize(110.dp, 158.dp)
 
         // A 3x2 widget is about 250x180 dp on common launchers (less on some): the large layout
         // fits from 2 rows, the small one stays for 1-row and narrow widgets.
@@ -152,10 +152,11 @@ class HonmaniWidget : GlanceAppWidget() {
                 withNew = container.reviewScope.value != ReviewScope.DueOnly,
             )
             // Only today's sum: the widget shows no streak, so no need to load all history.
+            val secondsToday = container.readingDao.secondsOn(container.dayClock.today().toString())
             val goal = container.readingGoalSettings.goalMinutes.first()?.let { minutes ->
-                GoalProgress(minutes.coerceAtLeast(1), container.readingDao.secondsOn(container.dayClock.today().toString()), streak = 0)
+                GoalProgress(minutes.coerceAtLeast(1), secondsToday, streak = 0)
             }
-            return WidgetModel.assemble(books, { container.bookImporter.coverFile(it)?.path }, due, goal)
+            return WidgetModel.assemble(books, { container.bookImporter.coverFile(it)?.path }, due, goal, secondsToday)
         }
 
         /** The cover cut down to thumbnail size: a widget's bitmaps travel to the launcher in one parcel. */
@@ -198,12 +199,16 @@ private fun Content(model: WidgetModel, cover: Bitmap?) {
             Row(modifier = GlanceModifier.fillMaxWidth()) {
                 DuePart(model.due, GlanceModifier.defaultWeight(), maxLines = 2, tile = true)
                 Spacer(GlanceModifier.width(8.dp))
-                GoalPart(model.goal, GlanceModifier.defaultWeight())
+                GoalPart(model.goal, model.minutesToday, GlanceModifier.defaultWeight())
             }
         } else if (tall) {
             Spacer(GlanceModifier.defaultWeight())
-            if (model.goal != null && LocalSize.current.height >= HonmaniWidget.TALLER.height) {
-                GoalFigures(model.goal, GlanceTheme.colors.onSurfaceVariant, GlanceTheme.colors.surfaceVariant)
+            if (LocalSize.current.height >= HonmaniWidget.TALLER.height) {
+                if (model.goal != null) {
+                    GoalFigures(model.goal, GlanceTheme.colors.onSurfaceVariant, GlanceTheme.colors.surfaceVariant)
+                } else {
+                    Text(readToday(context, model.minutesToday), style = bodyStyle(), maxLines = 1)
+                }
                 Spacer(GlanceModifier.defaultWeight())
             }
             DuePart(model.due, GlanceModifier.fillMaxWidth(), maxLines = 2, tile = true)
@@ -307,9 +312,9 @@ private fun DuePart(due: Int, modifier: GlanceModifier, maxLines: Int, tile: Boo
 }
 
 @Composable
-private fun GoalPart(goal: WidgetGoal?, modifier: GlanceModifier) {
+private fun GoalPart(goal: WidgetGoal?, minutesToday: Int, modifier: GlanceModifier) {
     val context = LocalContext.current
-    // No goal yet: the cell says to set one in Progress, so a tap opens Progress; otherwise it refreshes.
+    // Without a goal the time read stands alone, and a tap opens Progress; with one it refreshes.
     val action = if (goal == null) {
         actionStartActivity(Intent(context, MainActivity::class.java).setAction(SearchRequests.ACTION_PROGRESS))
     } else {
@@ -320,7 +325,7 @@ private fun GoalPart(goal: WidgetGoal?, modifier: GlanceModifier) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (goal == null) {
-            Text(context.getString(R.string.widget_goal_off), style = tileStyle(), maxLines = 2)
+            Text(readToday(context, minutesToday), style = tileStyle(), maxLines = 2)
             return@Column
         }
         GoalFigures(goal, GlanceTheme.colors.onSecondaryContainer, GlanceTheme.colors.widgetBackground)
@@ -349,6 +354,9 @@ private fun GoalFigures(goal: WidgetGoal, text: ColorProvider, track: ColorProvi
         )
     }
 }
+
+private fun readToday(context: Context, minutes: Int): String =
+    if (minutes > 0) context.getString(R.string.widget_read_today, minutes) else context.getString(R.string.widget_nothing_today)
 
 /** The height of the due and goal rows: Android's minimum tap target. */
 private val TAP_HEIGHT = 48.dp

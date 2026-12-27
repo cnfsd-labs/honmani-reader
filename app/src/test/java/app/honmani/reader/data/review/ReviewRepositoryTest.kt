@@ -54,7 +54,7 @@ class ReviewRepositoryTest {
             WordEntity(
                 expression = expression, reading = "よみ", gloss = "g", lookupCount = 1, firstLookedUpAt = now,
                 lastLookedUpAt = now, rankKey = 1.0, lastSentence = "", lastSurfaceStart = 0, lastSurfaceEnd = 0,
-                scheduler = scheduler,
+                scheduler = scheduler, ankiNoteId = if (scheduler == WordScheduler.ANKI) 1L else null,
             ),
         )
 

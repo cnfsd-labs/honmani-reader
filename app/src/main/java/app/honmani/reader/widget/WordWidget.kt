@@ -46,7 +46,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 /** What the word widget shows: one of the reader's own words, first as a question, then with its answer. */
-data class WidgetWord(val expression: String, val reading: String, val gloss: String) {
+data class WidgetWord(val expression: String, val reading: String, val gloss: String, val sentence: String = "") {
     companion object {
         /** The words that take turns on a day: the ones looked up most and last. */
         const val WORDS = 40
@@ -54,12 +54,32 @@ data class WidgetWord(val expression: String, val reading: String, val gloss: St
         /**
          * The words of [day] (days since 1970), one after another with each tap. [learning] comes with the most wanted
          * first; the day shuffles them, so each day begins with another one.
+         * What a hidden book says ([fromHiddenBook]) stays off the home screen.
          */
-        fun ofDay(learning: List<WordEntity>, day: Long): List<WidgetWord> =
+        suspend fun ofDay(learning: List<WordEntity>, day: Long, fromHiddenBook: suspend (WordEntity) -> Boolean = { false }): List<WidgetWord> =
             learning.filter { it.gloss.isNotBlank() }
                 .take(WORDS)
                 .shuffled(Random(day))
-                .map { WidgetWord(it.expression, it.reading.takeIf { reading -> reading != it.expression }.orEmpty(), it.gloss) }
+                .map {
+                    WidgetWord(
+                        it.expression,
+                        it.reading.takeIf { reading -> reading != it.expression }.orEmpty(),
+                        it.gloss,
+                        if (fromHiddenBook(it)) "" else around(it.lastSentence, it.lastSurfaceStart, it.lastSurfaceEnd),
+                    )
+                }
+
+        /** The words around [start] until [end] of [sentence], as much as fits a widget. */
+        internal fun around(sentence: String, start: Int, end: Int): String {
+            // A sentence that is hardly more than the word says nothing.
+            if (start !in 0..end || end > sentence.length || sentence.length < end - start + 3) return ""
+            if (sentence.length <= SENTENCE) return sentence
+            val from = (start - (SENTENCE - (end - start)) / 2).coerceIn(0, maxOf(0, sentence.length - SENTENCE))
+            val to = minOf(sentence.length, maxOf(from + SENTENCE, end))
+            return (if (from > 0) "…" else "") + sentence.substring(from, to) + (if (to < sentence.length) "…" else "")
+        }
+
+        private const val SENTENCE = 24
     }
 }
 
@@ -73,7 +93,10 @@ class WordWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val container = (context.applicationContext as HonmaniApplication).container
         val day = container.dayClock.today().toEpochDay()
-        val words = withContext(Dispatchers.IO) { WidgetWord.ofDay(container.wordRepository.learning.first(), day) }
+        val words = withContext(Dispatchers.IO) {
+            val hidden = container.bookDao.observeAll().first().filter { it.hidden }.mapTo(HashSet()) { it.id }
+            WidgetWord.ofDay(container.wordRepository.learning.first(), day) { container.wordRepository.lastBook(it.id) in hidden }
+        }
         provideContent {
             val state = currentState<Preferences>()
             val today = state[DAY] == day
@@ -143,6 +166,12 @@ private fun WordContent(word: WidgetWord?, open: Boolean) {
                 ),
                 maxLines = 1,
             )
+        }
+        if (!open && word.sentence.isNotEmpty() && LocalSize.current.height >= ROOMY) {
+            // Where it was met: enough to try and remember.
+            Text(word.sentence, style = small(), maxLines = 3, modifier = GlanceModifier.padding(top = 4.dp, bottom = 8.dp))
+            Text(context.getString(R.string.word_widget_ask), style = small().copy(fontSize = 11.sp), maxLines = 1)
+            return@Column
         }
         Text(if (open) word.gloss else context.getString(R.string.word_widget_ask), style = small(), maxLines = if (low) 1 else 2)
         if (open && LocalSize.current.height >= ROOMY) {

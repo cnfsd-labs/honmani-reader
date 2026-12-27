@@ -22,5 +22,11 @@ class WordsThatStuckTest {
         )
         assertEquals(listOf("帽子屋", "子狐", "手袋"), WordsThatStuck.of(words, progress))
         assertEquals(emptyList<String>(), WordsThatStuck.of(words, emptyMap()))
+
+        // A word without kanji only fills up a short list.
+        val withKana = words + word(7, "びっくり")
+        val kept = progress + (7L to step(WordProgress.KNOWN))
+        assertEquals(listOf("帽子屋", "子狐", "手袋"), WordsThatStuck.of(withKana, kept))
+        assertEquals(listOf("帽子屋", "子狐", "びっくり"), WordsThatStuck.of(withKana, kept - 1L))
     }
 }

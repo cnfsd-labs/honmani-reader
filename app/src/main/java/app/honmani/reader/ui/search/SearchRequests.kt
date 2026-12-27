@@ -33,6 +33,10 @@ class SearchRequests {
     /** "Open dictionaries" from the lookup window when no dictionaries are installed. */
     val dictionariesReceived: Flow<Unit> = dictionaries.receiveAsFlow()
 
+    fun openDictionaries() {
+        dictionaries.trySend(Unit)
+    }
+
     /** The home-screen widget's "Continue reading": the book (its id) to open in the reader. */
     val bookReceived: Flow<Long> = books.receiveAsFlow()
 

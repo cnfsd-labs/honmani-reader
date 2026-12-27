@@ -737,7 +737,7 @@ abstract class HonmaniContainer {
         ReadSentences(
             books = { bookDao.observeAll().first() },
             words = difficultyStore::words,
-            version = { difficultyStore.wordsVersion },
+            version = difficultyStore::wordsStamp,
             enabled = appearanceSettings.showBookCount,
             find = { sentencesOf(it.book, listOf(it.key), step = 0)?.get(it.key) },
         )

@@ -131,6 +131,8 @@ internal fun LookupGroupItem(
     furigana: String = "",
     /** The sentence the word was tapped in, for "met before" ([MetBefore]); null shows none. */
     metIn: String? = null,
+    /** Drawn right under the meanings, before the examples (the bar of a tapped highlight). */
+    underMeanings: (@Composable () -> Unit)? = null,
     /** A menu of the word's own, after its buttons. */
     menu: (@Composable () -> Unit)? = null,
 ) {
@@ -249,6 +251,7 @@ internal fun LookupGroupItem(
             brief && hidden -> DetailLink(stringResource(Res.string.lookup_show_more)) { onDetail(Detail.FULL) }
             detail == Detail.FULL -> DetailLink(stringResource(Res.string.lookup_show_less)) { onDetail(Detail.BRIEF) }
         }
+        underMeanings?.invoke()
         if (metIn != null) MetBefore(group.expression, group.reading, metIn)
         ExamplesRow(group.expression, group.reading, group.usuallyKana, onLookupWord)
     }

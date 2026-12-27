@@ -287,6 +287,12 @@ class KnownWordsFlow(
         step = Step.WaniKani
     }
 
+    /** Whether to remember the token; one remembered before is forgotten at once, not only after the next good answer. */
+    fun rememberWaniKani(on: Boolean) {
+        waniKaniRemember = on
+        if (!on) container.waniKaniToken.forget()
+    }
+
     /** Reads the reader's WaniKani items at Guru and above with [waniKaniToken], and then remembers the token or forgets it. */
     fun waniKani() = work {
         val token = waniKaniToken
@@ -703,7 +709,7 @@ private fun KnownWordsDialogs(flow: KnownWordsFlow, onOpenDictionaries: (() -> U
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.fillMaxWidth()
-                                .toggleable(flow.waniKaniRemember, role = Role.Checkbox) { flow.waniKaniRemember = it },
+                                .toggleable(flow.waniKaniRemember, role = Role.Checkbox) { flow.rememberWaniKani(it) },
                         ) {
                             Checkbox(checked = flow.waniKaniRemember, onCheckedChange = null)
                             Text(stringResource(Res.string.known_wanikani_remember), modifier = Modifier.padding(start = 8.dp))

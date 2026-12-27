@@ -434,6 +434,8 @@ adb shell bmgr enable false
 - Share a screenshot (gallery, or the screenshot's own share button) to "Look up words": the first time it offers the download (80 MB), then text gets
   frames within seconds. Tap a word -> marked, panel, the picture moves up if the panel would cover it. Pinch zooms. Horizontal and vertical text,
   light and dark screens. A picture without Japanese says so. Back closes the panel, then the picture. Airplane mode works after the download.
+- A long screenshot (several screens high) starts at its top, full width, and its words down to the last line can be tapped;
+  a photo taken upright shows upright.
 
 ## Shared and pasted text
 
@@ -489,7 +491,7 @@ adb shell bmgr enable false
 - The library's tab is named after its side (本 Books, 漫 Manga), also seen from Words. Settings -> Appearance -> Own
   colour for manga (off by default): that side, manga series and chapters take the second colour with a short fade; a
   book opened from Progress shows the books' colour, and its word marks never change.
-- Progress, two or more words of one sentence looked up long ago and known by now -> "You can read this now": Check yourself shows
+- Progress, two or more words of one sentence looked up long ago and known by now -> "You can read this now": "Show the words" shows
   the words' readings and meanings, "Open in book" the place.
 - Settings -> Appearance -> Sounds (off by default): short tones for review answers, session end and
   milestones on the media stream (ringer silent or vibrate does not mute them), never while read aloud,
@@ -568,7 +570,7 @@ adb shell bmgr enable false
 - Tap a word in a bubble, also in its middle -> that word, marked on the page; a tap on another word of its sentence in the panel moves both.
 - ⋮ -> "Cut empty page margins" (off by default; not in continuous mode): the drawing fills the screen, taps still hit their words,
   double tap and pinch as before; two pages side by side meet without a gap. Off -> whole pages.
-- The round arrow in the panel ("Read bubble again"), then tap another bubble at once: the panel stays on the second.
+- "Read the bubble again" in the word's menu (⋮), then tap another bubble at once: the panel stays on the second.
 - Long-press drag or the pencil -> the box is read; no OCR models -> the download page, back -> the same page; `.mokuro` chapters work anyway.
 - Add to Anki -> card with the panel's picture; without AnkiDroid's permission it is asked for first.
 - "OCR chapter": notification with progress and Cancel, goes on in the background, resumes.

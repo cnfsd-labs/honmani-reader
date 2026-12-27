@@ -3,12 +3,14 @@ package app.honmani.reader.data.words
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import app.honmani.reader.data.HonmaniDatabase
+import app.honmani.reader.data.review.ReviewRepository
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -159,5 +161,30 @@ class KnownBatchRepositoryTest {
         assertEquals(now, word.firstLookedUpAt)
         assertEquals(now, word.lastLookedUpAt)
         assertEquals(WordStatus.LEARNING, word.status)
+    }
+
+    private fun learning(expression: String, note: Long?) =
+        LearningCandidate(candidate(expression), note, if (note == null) ReviewRepository(database).carriedOver(8.0, 3) else null)
+
+    @Test
+    fun undoKeepsALearningWordThatIsTheReadersOwnByNow() = runTest {
+        val added = listOf(learning("untouched", null), learning("sent", null), learning("left", 7), learning("cleared", 8))
+        val (batch, change) = known.apply(KnownSource.ANKI_DECK, "Core", emptyList(), added)
+        assertEquals(4, change.learning)
+        // Sent to Anki later, and a mark cleared because the note is gone there.
+        words.setAnkiNote(find("sent")!!.id, 99)
+        words.setAnkiNote(find("cleared")!!.id, null)
+
+        assertEquals(KnownUndo(removed = 2, leftAlone = 2), known.undo(batch!!))
+        assertNull(find("untouched"))
+        assertNull(find("left"))
+        assertNotNull(find("sent"))
+        assertNotNull(find("cleared"))
+    }
+
+    @Test
+    fun anImportedLearningWordIsNewerThanAnEarlierDeletionOnAnotherPhone() = runTest {
+        known.apply(KnownSource.ANKI_DECK, "Core", emptyList(), listOf(learning("again", 7)))
+        assertTrue(find("again")!!.updatedAt > 0)
     }
 }

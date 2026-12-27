@@ -199,6 +199,7 @@ class KnownBatchRepository(
                         ankiNoteId = word.note,
                         scheduler = if (word.note != null) WordScheduler.ANKI else WordScheduler.HONMANI,
                     ),
+                    byReader = true,
                 )
                 word.card?.let { reviews.upsert(it.copy(wordId = id)) }
                 changes += { batch -> KnownBatchWordEntity(batch, id, created = true, previousStatus = WordStatus.LEARNING, lookupCount = 0) }
@@ -254,10 +255,14 @@ class KnownBatchRepository(
         KnownUndo(removed, restored, leftAlone)
     }
 
-    /** A word added as still being learned, and since then neither looked up, reviewed nor changed. */
+    /**
+     * A word added as still being learned, and since then neither looked up, reviewed nor changed: it is
+     * still Anki's and without a card, or has the card it came with and never went to Anki.
+     */
     private suspend fun stillAsAdded(word: WordEntity): Boolean =
         word.status == WordStatus.LEARNING && !word.ignored && word.lookupCount == 0 && !word.starred &&
-            word.note.isEmpty() && word.furigana.isEmpty() && (reviews.find(word.id)?.reps ?: 1) <= 1
+            word.note.isEmpty() && word.furigana.isEmpty() &&
+            (word.scheduler == WordScheduler.ANKI) == (reviews.find(word.id) == null) && reviews.logCount(word.id) == 0
 
     private fun neverLookedUp(candidate: KnownCandidate) = WordEntity(
         expression = candidate.expression,

@@ -235,6 +235,19 @@ class KnownWordsTest {
     }
 
     @Test
+    fun twoWordsWrittenAlikeKeepTheirOwnProgress() = runTest {
+        install("JMdict", listOf("辛い", "からい", "", 10, "spicy"), listOf("辛い", "つらい", "", 9, "painful"), listOf("猫", "ねこ", "", 10, "cat"))
+        // The same word twice in the deck, once in kana: the better known note counts.
+        val words = listOf(DeckWord(1, "辛い", "からい"), DeckWord(2, "辛い", "つらい"), DeckWord(3, "ねこ"), DeckWord(4, "猫", "ねこ"))
+        val every = known.planDeck("Core", words.map { WantedWord(it.form, it.reading) }, skippedNotes = 0)
+
+        val plan = known.planStudied(every, words, DeckProgress(known = setOf(1, 4), learning = emptyMap()))
+
+        assertEquals(setOf("からい", "ねこ"), plan.resolved.words.map { it.reading }.toSet())
+        assertEquals(1, plan.leftOut)
+    }
+
+    @Test
     fun quizPlanTakesTheCutoffWords_dropsDontKnowAnswers_addsKnownBeyondTheCutoff() = runTest {
         jmdict()
         jiten(Triple("の", "の", 1), Triple("猫", "ねこ", 2), Triple("犬", "いぬ", 3), Triple("食べる", "たべる", 4), Triple("高い", "たかい", 900))

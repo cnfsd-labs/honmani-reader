@@ -993,6 +993,8 @@ class BackupTest {
         new.backup.restore(throughFile(withNote))
 
         assertNull(new.words.find("猫", "よみ")!!.ankiNoteId)
+        // Still Anki's to review: it does not join the new phone's reviews.
+        assertEquals(app.honmani.reader.data.words.WordScheduler.ANKI, new.words.find("猫", "よみ")!!.scheduler)
         assertNull(old.backup.export(readerSettings = null).words.first { it.expression == "猫" }.ankiNoteId)
     }
 

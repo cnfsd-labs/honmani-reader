@@ -27,7 +27,8 @@ data class BookWithWord(val book: BookEntity, val key: String)
 class ReadSentences(
     private val books: suspend () -> List<BookEntity>,
     private val words: (contentHash: String) -> BookWords?,
-    private val version: () -> Long,
+    /** Changes when a book's words are kept anew. */
+    private val version: (contentHash: String) -> Long,
     private val enabled: StateFlow<Boolean>,
     private val find: suspend (BookWithWord) -> FoundSentence?,
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
@@ -36,8 +37,7 @@ class ReadSentences(
     private class FirstPlaces(val hashes: IntArray, val places: ShortArray)
 
     private val lock = Mutex()
-    private var places = emptyMap<String, FirstPlaces?>()
-    private var placesVersion = -1L
+    private var places = emptyMap<String, Pair<Long, FirstPlaces?>>()
     private val found = object : LinkedHashMap<Pair<String, String>, FoundSentence?>(16, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Pair<String, String>, FoundSentence?>?) = size > 30
     }
@@ -59,12 +59,12 @@ class ReadSentences(
         return withContext(dispatcher) {
             val read = books().filter { !it.hidden && stepsRead(it) > 0 }.sortedByDescending { it.lastOpenedAt ?: 0 }.take(MAX_BOOKS)
             lock.withLock {
-                val stamp = version()
-                if (stamp != placesVersion) places = emptyMap()
-                placesVersion = stamp
-                places = read.associate { it.contentHash to (places[it.contentHash] ?: firstPlaces(it.contentHash)) }
+                places = read.associate { book ->
+                    val stamp = version(book.contentHash)
+                    book.contentHash to (places[book.contentHash]?.takeIf { it.first == stamp } ?: (stamp to firstPlaces(book.contentHash)))
+                }
                 read.asSequence().mapNotNull { book ->
-                    val first = places[book.contentHash] ?: return@mapNotNull null
+                    val first = places[book.contentHash]?.second ?: return@mapNotNull null
                     keys.firstOrNull { key ->
                         val at = first.hashes.asList().binarySearch(key.hashCode())
                         at >= 0 && first.places[at] < stepsRead(book)

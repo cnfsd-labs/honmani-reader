@@ -879,23 +879,22 @@ private fun WordList(
             if (filter == WordFilter.LEARNING && uiState.query.isBlank() && uiState.book == null && offerKnown) {
                 item(key = "offerKnown") {
                     // Fades out when closed; still in E-ink mode. Settings > Anki and Words ⋮ keep the action.
-                    Row(
-                        modifier = (
-                            if (LocalMotionEnabled.current) {
-                                Modifier.animateItem(fadeInSpec = motionSpring(), placementSpec = motionSpring(), fadeOutSpec = motionSpring())
-                            } else {
-                                Modifier
-                            }
-                            )
-                            .padding(start = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                    Column(
+                        if (LocalMotionEnabled.current) {
+                            Modifier.animateItem(fadeInSpec = motionSpring(), placementSpec = motionSpring(), fadeOutSpec = motionSpring())
+                        } else {
+                            Modifier
+                        },
                     ) {
-                        Text(stringResource(Res.string.anki_known_offer), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        TextButton(onClick = onOfferKnown) { Text(stringResource(Res.string.anki_known_choose)) }
-                        Spacer(Modifier.weight(1f))
-                        IconButton(onClick = onDismissOffer) {
-                            Icon(Icons.Filled.Close, contentDescription = stringResource(Res.string.words_card_hide))
+                        Row(modifier = Modifier.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(stringResource(Res.string.anki_known_offer), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            TextButton(onClick = onOfferKnown) { Text(stringResource(Res.string.anki_known_choose)) }
+                            Spacer(Modifier.weight(1f))
+                            IconButton(onClick = onDismissOffer) {
+                                Icon(Icons.Filled.Close, contentDescription = stringResource(Res.string.words_card_hide))
+                            }
                         }
+                        HorizontalDivider()
                     }
                 }
             }

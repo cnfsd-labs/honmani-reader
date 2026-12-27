@@ -122,13 +122,14 @@ internal class PictureLookupViewModel(container: HonmaniContainer, load: suspend
         viewModelScope.launch {
             _state.value = try {
                 val bytes = withContext(Dispatchers.IO) { load() } ?: error("no picture")
-                _picture.value = withContext(Dispatchers.Default) { decodeImageBitmap(bytes) } ?: error("not a picture")
+                val picture = withContext(Dispatchers.Default) { decodeImageBitmap(bytes) } ?: error("not a picture")
+                _picture.value = picture
                 if (!container.ocrModelStore.checkInstalled()) {
                     _state.value = State.NeedsModels
                     container.ocrModelStore.isInstalled.first { it }
                     _state.value = State.Reading
                 }
-                val pixels = withContext(Dispatchers.Default) { PlatformImages.decode(bytes, MAX_SIDE) } ?: error("not a picture")
+                val pixels = withContext(Dispatchers.Default) { PlatformImages.decode(bytes, longestSide(picture.width, picture.height)) } ?: error("not a picture")
                 State.Ready(PictureReader(container.ocrModelStore).read(pixels))
             } catch (e: CancellationException) {
                 throw e
@@ -142,6 +143,12 @@ internal class PictureLookupViewModel(container: HonmaniContainer, load: suspend
     companion object {
         /** A phone's screenshot at full size; a photo from a camera is made smaller. */
         private const val MAX_SIDE = 2_600
+
+        /** The most a scrolled screenshot may have; it is read in pieces and stays as wide as it is. */
+        private const val MAX_LONG_SIDE = 12_000
+
+        private fun longestSide(width: Int, height: Int): Int =
+            if (height > width * LONG) MAX_LONG_SIDE else MAX_SIDE
 
         fun factory(container: HonmaniContainer, load: suspend () -> ByteArray?) = viewModelFactory {
             initializer { PictureLookupViewModel(container, load) }
@@ -214,21 +221,29 @@ private fun Picture(image: ImageBitmap, page: MangaPageOcr?, word: List<MangaBox
     var zoom by remember { mutableFloatStateOf(1f) }
     var moved by remember { mutableStateOf(Offset.Zero) }
     var area by remember { mutableStateOf(IntSize.Zero) }
+    val scale = if (area == IntSize.Zero) 0f else minOf(area.width.toFloat() / image.width, area.height.toFloat() / image.height)
+    val shown = Size(image.width * scale, image.height * scale)
+    val fullWidth = if (shown.width > 0f) area.width / shown.width else 1f
     val transform = rememberTransformableState { change, pan, _ ->
-        zoom = (zoom * change).coerceIn(1f, MAX_ZOOM)
-        val room = Offset(area.width * (zoom - 1) / 2, area.height * (zoom - 1) / 2)
+        zoom = (zoom * change).coerceIn(1f, maxOf(MAX_ZOOM, fullWidth * 2))
+        val room = Offset(maxOf(0f, shown.width * zoom - area.width) / 2, maxOf(0f, shown.height * zoom - area.height) / 2)
         val next = moved + pan
         moved = Offset(next.x.coerceIn(-room.x, room.x), next.y.coerceIn(-room.y, room.y))
+    }
+    // A long scrolled screenshot starts at its top, as wide as the screen.
+    LaunchedEffect(image, area) {
+        if (image.height > image.width * LONG && fullWidth > 1f) {
+            zoom = fullWidth
+            moved = Offset(0f, (shown.height * zoom - area.height) / 2)
+        }
     }
     val tint = MaterialTheme.colorScheme.primary
     val label = stringResource(Res.string.picture_label)
     BoxWithConstraints(
         contentAlignment = Alignment.Center,
-        modifier = Modifier.fillMaxSize().onSizeChanged { area = it }.transformable(transform).safeDrawingPadding(),
+        modifier = Modifier.fillMaxSize().transformable(transform).safeDrawingPadding().onSizeChanged { area = it },
     ) {
         val density = LocalDensity.current
-        val scale = with(density) { minOf(maxWidth.toPx() / image.width, maxHeight.toPx() / image.height) }
-        val shown = Size(image.width * scale, image.height * scale)
         // The panel covers the lower half: a word there moves up beside it.
         val lowest = word.maxOfOrNull { it.bottom } ?: 0f
         val at = with(density) { maxHeight.toPx() } / 2 + (lowest - 0.5f) * shown.height * zoom + moved.y
@@ -258,17 +273,18 @@ private fun Picture(image: ImageBitmap, page: MangaPageOcr?, word: List<MangaBox
                 },
         ) {
             drawImage(image, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), filterQuality = FilterQuality.Medium)
-            for (block in page?.bubbles.orEmpty()) mark(block.box, tint.copy(alpha = 0.7f), Stroke(1.dp.toPx()), 4.dp.toPx())
-            for (box in word) mark(box, tint.copy(alpha = 0.4f), Fill, 1.dp.toPx())
+            // As thin on a picture drawn larger.
+            for (block in page?.bubbles.orEmpty()) mark(block.box, tint.copy(alpha = 0.7f), Stroke(1.dp.toPx() / zoom), 4.dp.toPx() / zoom, 6.dp.toPx() / zoom)
+            for (box in word) mark(box, tint.copy(alpha = 0.4f), Fill, 1.dp.toPx() / zoom, 4.dp.toPx() / zoom)
         }
     }
 }
 
-private fun DrawScope.mark(box: MangaBox, color: Color, style: DrawStyle, around: Float) = drawRoundRect(
+private fun DrawScope.mark(box: MangaBox, color: Color, style: DrawStyle, around: Float, corner: Float) = drawRoundRect(
     color = color,
     topLeft = Offset(box.x * size.width - around, box.y * size.height - around),
     size = Size(box.width * size.width + 2 * around, box.height * size.height + 2 * around),
-    cornerRadius = CornerRadius(6.dp.toPx()),
+    cornerRadius = CornerRadius(corner),
     style = style,
 )
 
@@ -321,6 +337,9 @@ private fun Notice(state: PictureLookupViewModel.State, container: HonmaniContai
 }
 
 private const val MAX_ZOOM = 5f
+
+/** From this height by width on a picture is a scrolled screenshot, longer than any screen. */
+private const val LONG = 2.9f
 private const val LIFT_MS = 220
 
 /** A looked-up word is kept above this share of the height; the panel is below. */

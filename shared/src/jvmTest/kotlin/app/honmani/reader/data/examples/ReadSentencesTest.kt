@@ -23,10 +23,11 @@ class ReadSentencesTest {
     private var library = listOf<BookEntity>()
     private var kept = mapOf<String, BookWords>()
     private var version = 1L
+    private var loads = 0
     private var asked = 0
     private val sentences = ReadSentences(
         books = { library },
-        words = { kept[it] },
+        words = { loads++; kept[it] },
         version = { version },
         enabled = enabled,
         find = { asked++; FoundSentence("猫がいる。", 0, 1) },
@@ -72,6 +73,8 @@ class ReadSentencesTest {
         kept = mapOf("a" to words("猫" to listOf(5)))
         version++
         assertEquals(listOf("a"), titles("猫"))
+        titles("犬")
+        assertEquals("a book is read again only when its words changed", 2, loads)
         enabled.value = false
         assertEquals(emptyList<String>(), titles("猫"))
     }

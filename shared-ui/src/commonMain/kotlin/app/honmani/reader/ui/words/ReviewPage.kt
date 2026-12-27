@@ -241,7 +241,7 @@ fun ReviewPage(
                     .heightIn(min = 64.dp)
                     .then(if (startDescription != null) Modifier.semantics { contentDescription = startDescription } else Modifier),
             ) { Text(stringResource(Res.string.review_start), style = MaterialTheme.typography.titleLarge) }
-            TextButton(onClick = { settings = true }) { Text(stringResource(Res.string.review_page_settings)) }
+            if (state.mode != ReviewPageMode.NoWords) TextButton(onClick = { settings = true }) { Text(stringResource(Res.string.review_page_settings)) }
         }
     }
     if (settings) {

@@ -73,7 +73,8 @@ class LookupActivity : ComponentActivity() {
         intent?.takeIf { it.action == Intent.ACTION_SEND }
             ?.let { IntentCompat.getParcelableExtra(it, Intent.EXTRA_STREAM, Uri::class.java) }
 
-    private fun read(picture: Uri): ByteArray? = applicationContext.contentResolver.openInputStream(picture)?.use { it.readBytes() }
+    private fun read(picture: Uri): ByteArray? =
+        applicationContext.contentResolver.openInputStream(picture)?.use { it.readBytes() }?.let(PhotoRotation::upright)
 
     /** Hands a shared text file to the library, with this activity's permission to read it. */
     private fun forwardBook(file: Uri) {

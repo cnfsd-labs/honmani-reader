@@ -151,6 +151,9 @@ class WordRepository(
         return WelcomeBack.of(readOn, today, dao.lastSentenceOf(bookId, from).orEmpty(), dao.lastWordsOf(bookId, from, WelcomeBack.MAX_WORDS))
     }
 
+    /** The book the word was last looked up in; null if none, or never. */
+    suspend fun lastBook(id: Long): Long? = dao.latestLookup(id)?.bookId
+
     suspend fun setAnkiNote(id: Long, noteId: Long?) = dao.setAnkiNote(id, noteId)
 
     /** Marks many words as in Anki (word id to note id) in one transaction: the lists re-read once. */

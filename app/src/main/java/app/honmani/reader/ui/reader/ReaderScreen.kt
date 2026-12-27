@@ -86,6 +86,7 @@ import app.honmani.reader.sharedui.platform.LocalPlatformActions
 import app.honmani.reader.sharedui.platform.pluralOf
 import app.honmani.reader.sharedui.platform.rememberMessages
 import app.honmani.reader.sharedui.platform.textOf
+import app.honmani.reader.sharedui.reader.LocalOpenDictionaries
 import app.honmani.reader.sharedui.reader.SharedLookupPanelForManga
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_undo
@@ -968,7 +969,9 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
                         mangaViewerPage = null
                     },
                     lookupSlot = { request, onClose ->
-                        SharedLookupPanelForManga(request = request, onClose = onClose, whenAnkiReady = anki::whenReady)
+                        CompositionLocalProvider(LocalOpenDictionaries provides container.searchRequests::openDictionaries) {
+                            SharedLookupPanelForManga(request = request, onClose = onClose, whenAnkiReady = anki::whenReady)
+                        }
                     },
                     onOpenChapter = { s, c ->
                         mangaViewerPage = null

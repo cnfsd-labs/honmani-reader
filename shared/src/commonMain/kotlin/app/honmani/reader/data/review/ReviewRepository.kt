@@ -209,10 +209,21 @@ class ReviewRepository(
     /** Every card, again after each change. */
     fun observeCards(): Flow<List<ReviewCardEntity>> = dao.observeAll()
 
+    /**
+     * Whether [word] is reviewed in Anki. A word that only came from a backup as Anki's, without a card there
+     * that is known here, becomes Honmani's when the reader asks to review it.
+     */
+    private suspend fun isAnkis(word: WordEntity): Boolean {
+        if (word.scheduler == WordScheduler.HONMANI) return false
+        if (word.ankiNoteId != null) return true
+        words.setAnkiNote(word.id, null)
+        return false
+    }
+
     /** Puts a word into review as a new card; false if it is Anki's, unknown or already there. */
     suspend fun introduce(wordId: Long): Boolean = database.inWriteTransaction {
         val word = words.find(wordId) ?: return@inWriteTransaction false
-        if (word.scheduler != WordScheduler.HONMANI) return@inWriteTransaction false
+        if (isAnkis(word)) return@inWriteTransaction false
         val time = now()
         dao.insertIfMissing(ReviewCardEntity(wordId = wordId, due = time, addedAt = time)) != -1L
     }
@@ -225,7 +236,7 @@ class ReviewRepository(
      */
     suspend fun record(wordId: Long, grade: Grade, inSession: Boolean = true, from: ReviewCardEntity? = null): ReviewUndo? = database.inWriteTransaction {
         val word = words.find(wordId) ?: return@inWriteTransaction null
-        if (word.scheduler != WordScheduler.HONMANI) return@inWriteTransaction null
+        if (isAnkis(word)) return@inWriteTransaction null
         val time = now()
         val before = dao.find(wordId) ?: ReviewCardEntity(wordId = wordId, due = time, addedAt = time)
         if (before.state == ReviewState.SUSPENDED) return@inWriteTransaction null
@@ -284,7 +295,7 @@ class ReviewRepository(
      */
     suspend fun setKnown(wordId: Long, knownAfterDays: Int = ReviewRules.DEFAULT_KNOWN_AFTER_DAYS): Boolean = database.inWriteTransaction {
         val word = words.find(wordId) ?: return@inWriteTransaction false
-        if (word.scheduler != WordScheduler.HONMANI) return@inWriteTransaction false
+        if (isAnkis(word)) return@inWriteTransaction false
         val time = now()
         val card = dao.find(wordId) ?: ReviewCardEntity(wordId = wordId, due = time, addedAt = time)
         val stability = maxOf(card.stability, knownAfterDays.toDouble())

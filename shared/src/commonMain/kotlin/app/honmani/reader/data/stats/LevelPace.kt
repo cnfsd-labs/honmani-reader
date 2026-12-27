@@ -24,6 +24,19 @@ object LevelPace {
         return window.sumOf { it.characters }.toDouble() / WINDOW_DAYS
     }
 
+    /**
+     * Minutes of reading until [remaining] more characters are read, at the window's reading speed, rounded up to 1 at
+     * least; null when an hour or more is left, or when no pace can be told: then the days say it.
+     */
+    fun minutesToNext(rows: List<ReadingDayEntity>, today: LocalDate, remaining: Long): Int? {
+        if (remaining <= 0 || charactersPerDay(rows, today) == null) return null
+        val byDay = rows.dayTotals()
+        val window = (0 until WINDOW_DAYS).mapNotNull { byDay[today.minusDays(it.toLong())] }
+        val characters = window.sumOf { it.characters }.takeIf { it > 0 } ?: return null
+        val minutes = ceil(remaining.toDouble() * window.sumOf { it.seconds } / characters / 60)
+        return minutes.toInt().coerceAtLeast(1).takeIf { minutes < 60 }
+    }
+
     /** Days until [remaining] more characters are read, rounded up, at least 1; null when it can't be told or is far off. */
     fun daysToNext(rows: List<ReadingDayEntity>, today: LocalDate, remaining: Long): Int? {
         if (remaining <= 0) return null

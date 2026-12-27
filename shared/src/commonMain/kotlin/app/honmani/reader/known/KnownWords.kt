@@ -121,12 +121,12 @@ class KnownWords(
      * known words, and those still being learned with their progress. The rest is left out.
      */
     suspend fun planStudied(everyWord: KnownPlan, words: Collection<DeckWord>, progress: DeckProgress): KnownPlan {
-        val notes = words.groupBy({ it.form }, { it.note })
+        val notes = words.groupBy({ WantedWord(it.form, it.reading) }, { it.note })
         val known = ArrayList<KnownCandidate>()
         val learning = ArrayList<LearningWord>()
         var leftOut = 0
         for (word in everyWord.resolved.words) {
-            val ofWord = notes[everyWord.resolved.asked[word]].orEmpty()
+            val ofWord = everyWord.resolved.asked[word].orEmpty().flatMap { notes[it].orEmpty() }
             val note = ofWord.firstOrNull { it in progress.learning }
             when {
                 ofWord.any { it in progress.known } -> known += word

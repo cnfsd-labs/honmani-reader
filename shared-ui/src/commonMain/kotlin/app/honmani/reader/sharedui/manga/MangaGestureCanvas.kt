@@ -380,6 +380,18 @@ internal fun MangaGestureCanvas(
         }
     }
 
+    /** Whether the point lies on what is shown of the page: two pages' cut margins lie over each other. */
+    fun isOnShownPart(layout: PageLayoutRect, viewportPoint: Offset): Boolean {
+        val norm = MangaGestureMath.viewportToImageInRect(
+            viewportPoint = viewportPoint,
+            baseRect = layout.contentRect,
+            scale = controller.scale,
+            panOffset = controller.panOffset,
+            containerSize = containerSize,
+        )
+        return norm.x in 0f..1f && norm.y in 0f..1f
+    }
+
     fun findHitBubble(viewportPoint: Offset): BubbleHit? {
         val currentScale = controller.scale
         val currentPan = controller.panOffset
@@ -388,7 +400,7 @@ internal fun MangaGestureCanvas(
         for (layout in latestLayouts) {
             val baseRect = layout.baseRect
             val bubbles = layout.page.ocr?.bubbles.orEmpty()
-            if (baseRect.isEmpty || bubbles.isEmpty()) continue
+            if (baseRect.isEmpty || bubbles.isEmpty() || !isOnShownPart(layout, viewportPoint)) continue
             val norm = MangaGestureMath.viewportToImageInRect(
                 viewportPoint = viewportPoint,
                 baseRect = baseRect,
@@ -431,14 +443,7 @@ internal fun MangaGestureCanvas(
         if (layouts.isEmpty()) return null
         if (layouts.size == 1) return layouts.first()
         for (layout in layouts) {
-            val norm = MangaGestureMath.viewportToImageInRect(
-                viewportPoint = viewportPoint,
-                baseRect = layout.baseRect,
-                scale = controller.scale,
-                panOffset = controller.panOffset,
-                containerSize = containerSize,
-            )
-            if (norm.x in 0f..1f && norm.y in 0f..1f) return layout
+            if (isOnShownPart(layout, viewportPoint)) return layout
         }
         return layouts.first()
     }

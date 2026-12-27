@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -24,10 +25,15 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -45,6 +51,9 @@ import app.honmani.reader.sharedui.resources.library_exporting
 import app.honmani.reader.sharedui.resources.library_exporting_start
 import app.honmani.reader.sharedui.resources.library_folder_importing
 import app.honmani.reader.sharedui.resources.library_folder_searching
+import app.honmani.reader.sharedui.resources.library_sample_dictionary_message
+import app.honmani.reader.sharedui.resources.library_sample_dictionary_title
+import app.honmani.reader.sharedui.resources.library_sample_just_read
 import app.honmani.reader.sharedui.resources.lookup_open_dictionaries
 import app.honmani.reader.ui.EmptyArt
 import app.honmani.reader.ui.ProgressBar
@@ -123,6 +132,27 @@ internal fun EmptyLibrary(
     dictionaries: DictionaryNeed = DictionaryNeed.NONE,
     onOpenDictionaries: () -> Unit = {},
 ) {
+    // Asked before the first book opens: in it, a tap on a word would find nothing.
+    var asking by rememberSaveable { mutableStateOf(false) }
+    if (asking) {
+        AlertDialog(
+            onDismissRequest = { asking = false },
+            title = { Text(stringResource(Res.string.library_sample_dictionary_title)) },
+            text = { Text(stringResource(Res.string.library_sample_dictionary_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    asking = false
+                    onOpenDictionaries()
+                }) { Text(stringResource(Res.string.library_empty_dictionaries_get)) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    asking = false
+                    onSample()
+                }) { Text(stringResource(Res.string.library_sample_just_read)) }
+            },
+        )
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -139,12 +169,12 @@ internal fun EmptyLibrary(
         )
         Text(
             text = stringResource(Res.string.library_empty_message),
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyMedium.copy(lineBreak = LineBreak.Heading),
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 8.dp, bottom = 24.dp),
         )
         // The way in that always works comes first: not everybody has a Japanese book at hand.
-        Button(onClick = onSample) {
+        Button(onClick = { if (dictionaries == DictionaryNeed.MISSING) asking = true else onSample() }) {
             Text(stringResource(Res.string.library_empty_sample))
         }
         OutlinedButton(onClick = onAdd, modifier = Modifier.padding(top = 8.dp)) {
@@ -174,15 +204,15 @@ private fun DictionaryHint(need: DictionaryNeed, onOpen: () -> Unit) {
         border = if (LocalEInk.current) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null,
         modifier = Modifier.padding(top = 24.dp).widthIn(max = 420.dp),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(start = 18.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 4.dp),
         ) {
             val missing = need == DictionaryNeed.MISSING
             Text(
                 stringResource(if (missing) Res.string.library_empty_dictionaries else Res.string.library_empty_dictionaries_loading),
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.weight(1f).padding(vertical = 8.dp),
+                style = MaterialTheme.typography.bodyMedium.copy(lineBreak = LineBreak.Heading),
+                textAlign = TextAlign.Center,
             )
             TextButton(onClick = onOpen) {
                 Text(stringResource(if (missing) Res.string.library_empty_dictionaries_get else Res.string.lookup_open_dictionaries))

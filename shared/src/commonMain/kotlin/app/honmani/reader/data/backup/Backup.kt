@@ -56,6 +56,7 @@ import app.honmani.reader.data.words.WordEntity
 import app.honmani.reader.data.words.WordLookupEntity
 import app.honmani.reader.data.words.WordProgressStore
 import app.honmani.reader.data.words.WordRepository
+import app.honmani.reader.data.words.WordScheduler
 import app.honmani.reader.data.words.WordSort
 import app.honmani.reader.data.words.WordStatus
 import app.honmani.reader.data.words.WordStep
@@ -204,6 +205,7 @@ class Backup(
                 furigana = word.furigana,
                 updatedAt = if (sync != null) word.updatedAt else 0,
                 learnedAt = word.learnedAt,
+                reviewedInAnki = word.scheduler == WordScheduler.ANKI,
                 progress = progress[word.id]?.let { BackupWordStep(it.steps, it.reads, it.lookups, it.learned, it.kana) },
                 lookups = lookups[word.id].orEmpty().map { lookup ->
                     BackupWordLookup(
@@ -811,6 +813,7 @@ class Backup(
             note = word.note.take(WordRepository.MAX_NOTE_LENGTH),
             furigana = validFurigana(word),
             learnedAt = word.learnedAt.takeIf { status(word.status) == WordStatus.LEARNED },
+            scheduler = if (word.reviewedInAnki) WordScheduler.ANKI else WordScheduler.HONMANI,
         )
 
         /** The date a merged word was learned: the later of the Known sides' dates; none unless [status] is Known. */

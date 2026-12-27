@@ -97,6 +97,7 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
   unless the reader moves them. A batch word with `created` and status Learning is one still being learned.
 - **Shared pictures** (`PictureReader`, `PictureLookupScreen`): read with the PDF models, which know horizontal and vertical lines; dark screens are
   inverted first. An overlay over other apps was decided against: it needs the accessibility or screen-capture permissions Play asks to justify.
+  Tall pictures (a long screenshot) are read in overlapping slices; photos are turned by their EXIF note first (`PhotoRotation`).
 - **Empty manga margins** (`PageMargins`, off by default): only the fitted rectangle changes, so taps, bubbles and zoom work with the whole page's
   coordinates as before.
 - **Background sound's timer** lives in `AmbiencePlayer` only, never in the settings: tonight's timer must not silence tomorrow's book.
@@ -114,6 +115,7 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
   work: asked when the widget is placed (`WidgetConfigActivity`), Settings switch off by default, in `device`
   prefs (widgets are per phone); the periodic work exists only while the switch is on and a widget is placed.
   `WordWidget` asks a word being learned and answers on a tap; it never counts as a review (that would answer cards without the reader's judgement).
+  Its sentence stays away when the book is hidden: the home screen is open to anybody who looks.
 - **Lookup:** tap-based, scan length 20, longest match first, except an entry the book's furigana
   contradicts ranks below those it agrees with; a match that ends inside the next word (もので in ものです, `cutsNextWord`; in kana also when a shorter match plus the word after it are more common in kana, by Jiten's ㋕: は + まだ in 私はまだ, not 浜 + だ) ranks below the shorter ones; text in kana ranks by how common a word is in kana (Jiten's ㋕) plus the Segmenter's inflection cost, then by dictionary order; a tap inside a ruby base scans from the base's start only
   when the best entry there covers the whole base with its furigana; own deinflection (`lookup/Deinflector`; an entry without word classes borrows those of the same

@@ -66,6 +66,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -121,6 +122,7 @@ import app.honmani.reader.sharedui.resources.progress_of_goal
 import app.honmani.reader.sharedui.resources.progress_of_goal_best
 import app.honmani.reader.sharedui.resources.progress_overview
 import app.honmani.reader.sharedui.resources.progress_pace
+import app.honmani.reader.sharedui.resources.progress_pace_minutes
 import app.honmani.reader.sharedui.resources.progress_reached_on
 import app.honmani.reader.sharedui.resources.progress_retention
 import app.honmani.reader.sharedui.resources.progress_retention_none
@@ -241,11 +243,11 @@ private fun ProgressContent(
                 LevelCard(current, readNext, onReadNext)
                 GoalCard(current.goal)
                 if (current.anyReading && current.recap.any) RecapCard(current.recap, onShowStatistics)
+                if (current.reviews.any) ReviewCard(current.reviews, onReview)
                 if (current.skillKnown) SkillSection(current, onOpenBook)
                 KanjiMapEntry()
                 HighlightCard(onOpenPlace)
                 NowReadableCard(onOpenPlace)
-                if (current.reviews.any) ReviewCard(current.reviews, onReview)
                 if (current.anyReading) SummaryEntry()
             }
         } else {
@@ -257,12 +259,13 @@ private fun ProgressContent(
                     if (current.anyReading && current.recap.any) RecapCard(current.recap, onShowStatistics)
                     if (current.reviews.any) ReviewCard(current.reviews, onReview)
                     if (current.anyReading) SummaryEntry()
+                    // Here, not beside its fellow from the books: the columns end at about the same height.
+                    NowReadableCard(onOpenPlace)
                 }
                 Column(verticalArrangement = cards, modifier = Modifier.weight(1f)) {
                     if (current.skillKnown) SkillSection(current, onOpenBook)
                     KanjiMapEntry()
                     HighlightCard(onOpenPlace)
-                    NowReadableCard(onOpenPlace)
                 }
             }
         }
@@ -381,7 +384,7 @@ private fun LevelCard(state: ProgressUiState, readNext: ReadNext?, onReadNext: (
                 if (!state.anyReading) {
                     Text(
                         stringResource(Res.string.progress_empty),
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyMedium.copy(lineBreak = LineBreak.Heading),
                         color = onHero,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(top = 10.dp, bottom = 6.dp),
@@ -389,8 +392,13 @@ private fun LevelCard(state: ProgressUiState, readNext: ReadNext?, onReadNext: (
                     readNext?.let { ReadNextButton(it, onReadNext) }
                 }
                 state.paceDays?.let { days ->
+                    val minutes = state.paceMinutes
                     Text(
-                        pluralStringResource(Res.plurals.progress_pace, days, days),
+                        if (minutes != null) {
+                            pluralStringResource(Res.plurals.progress_pace_minutes, minutes, minutes)
+                        } else {
+                            pluralStringResource(Res.plurals.progress_pace, days, days)
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         color = if (eInk) onHero else onHero.copy(alpha = 0.8f),
                         textAlign = TextAlign.Center,

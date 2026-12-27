@@ -11,7 +11,7 @@ data class WidgetBook(val id: Long, val title: String, val percent: Int, val cov
 data class WidgetGoal(val minutesToday: Int, val goalMinutes: Int, val met: Boolean, val fraction: Float)
 
 /** What the home-screen widget shows. */
-data class WidgetModel(val book: WidgetBook?, val due: Int, val goal: WidgetGoal?) {
+data class WidgetModel(val book: WidgetBook?, val due: Int, val goal: WidgetGoal?, val minutesToday: Int = 0) {
     companion object {
         /**
          * Puts the widget's content together from the library, the cards due today (within the
@@ -22,6 +22,7 @@ data class WidgetModel(val book: WidgetBook?, val due: Int, val goal: WidgetGoal
             coverPath: (BookEntity) -> String?,
             due: Int,
             goal: GoalProgress?,
+            secondsToday: Long = 0,
         ): WidgetModel {
             val last = books.filter { !it.hidden && it.lastOpenedAt != null }.maxByOrNull { it.lastOpenedAt!! }
             return WidgetModel(
@@ -37,6 +38,7 @@ data class WidgetModel(val book: WidgetBook?, val due: Int, val goal: WidgetGoal
                         fraction = it.fraction,
                     )
                 },
+                minutesToday = (secondsToday / 60).toInt(),
             )
         }
     }

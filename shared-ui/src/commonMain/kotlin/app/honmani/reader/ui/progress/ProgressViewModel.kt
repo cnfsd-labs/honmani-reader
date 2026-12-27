@@ -54,6 +54,8 @@ data class ProgressUiState(
     val records: PersonalRecords?,
     /** An estimate of the days to the next level at the recent pace; null while there is too little reading to say. */
     val paceDays: Int?,
+    /** The minutes of reading to the next level where less than an hour is left; said instead of [paceDays]. */
+    val paceMinutes: Int? = null,
     /** Every milestone, in [Progression.TIERS] order. */
     val milestones: List<Milestone>,
     val next: List<Milestone>,
@@ -135,6 +137,7 @@ class ProgressViewModel(
                 recap = WeekRecap.of(rows, today),
                 records = PersonalRecords.of(rows, today),
                 paceDays = LevelPace.daysToNext(rows, today, level.nextLevelAt - level.characters),
+                paceMinutes = LevelPace.minutesToNext(rows, today, level.nextLevelAt - level.characters),
                 milestones = milestones,
                 next = Progression.next(milestones),
                 anyReading = rows.any { it.seconds > 0 || it.characters > 0 },

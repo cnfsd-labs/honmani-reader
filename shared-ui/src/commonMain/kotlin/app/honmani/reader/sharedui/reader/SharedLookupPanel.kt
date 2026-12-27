@@ -27,6 +27,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -52,6 +53,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -102,6 +104,8 @@ import app.honmani.reader.sharedui.resources.action_undo
 import app.honmani.reader.sharedui.resources.action_unignore_word
 import app.honmani.reader.sharedui.resources.action_unstar_word
 import app.honmani.reader.sharedui.resources.ic_listen
+import app.honmani.reader.sharedui.resources.library_empty_dictionaries
+import app.honmani.reader.sharedui.resources.library_empty_dictionaries_get
 import app.honmani.reader.sharedui.resources.lookup_failed
 import app.honmani.reader.sharedui.resources.lookup_known
 import app.honmani.reader.sharedui.resources.lookup_mark_known
@@ -182,6 +186,16 @@ private data class LookupStackEntry(
 
 /** Buttons of what holds the panel, drawn in its first row (the manga viewer's "read again" and Close). */
 internal val LocalPanelActions = compositionLocalOf<(@Composable () -> Unit)?> { null }
+
+/** Reading a speech bubble again: at the end of the word's menu, and a button of its own where no word was found. */
+internal class BubbleReread(val readBy: String, val ways: List<BubbleRereadWay>)
+
+internal class BubbleRereadWay(val label: String, val onClick: () -> Unit)
+
+internal val LocalBubbleReread = compositionLocalOf<BubbleReread?> { null }
+
+/** Opens the dictionaries, for a lookup that finds none installed. */
+val LocalOpenDictionaries = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 /** Whether the looked-up text is worth a title: not while it is only the end (or all) of the sentence shown below it. */
 internal fun titleAddsToSentence(query: String, sentence: String, nested: Boolean): Boolean =
@@ -490,19 +504,31 @@ fun SharedLookupPanel(
                     }
                 } else if (res != null && !res.dictionariesAvailable) {
                     item(key = "no_dicts") {
-                        Text(
-                            text = stringResource(Res.string.lookup_no_dictionaries),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        val open = LocalOpenDictionaries.current
+                        Column {
+                            Text(
+                                text = stringResource(if (open == null) Res.string.lookup_no_dictionaries else Res.string.library_empty_dictionaries),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            if (open != null) {
+                                Button(onClick = open, modifier = Modifier.padding(top = 12.dp)) {
+                                    Text(stringResource(Res.string.library_empty_dictionaries_get))
+                                }
+                            }
+                        }
                     }
                 } else if (groups.isEmpty()) {
                     item(key = "no_results") {
-                        Text(
-                            text = stringResource(Res.string.lookup_nothing_found, currentQuery.text),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        Column {
+                            Text(
+                                text = stringResource(Res.string.lookup_nothing_found, currentQuery.text),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            // A misread bubble often is why.
+                            LocalBubbleReread.current?.let { RereadButton(it) }
+                        }
                     }
                 } else {
                     itemsIndexed(
@@ -525,6 +551,11 @@ fun SharedLookupPanel(
                             detail = detail,
                             onDetail = { details[index] = it },
                             metIn = request.sentence.takeIf { index == 0 && stack.size == 1 && it.isNotBlank() },
+                            underMeanings = if (index == 0 && stack.size == 1) {
+                                highlights?.controls(highlightTap)?.takeIf { it.underWord }?.let { { HighlightBar(it, inset = 0.dp) } }
+                            } else {
+                                null
+                            },
                             isStarred = isStarred,
                             isLearned = isLearned,
                             isIgnored = isIgnored,
@@ -632,9 +663,6 @@ fun SharedLookupPanel(
                             },
                             onLookupJapanese = { query -> pushNested(query) },
                         )
-                        if (index == 0 && stack.size == 1) {
-                            highlights?.controls(highlightTap)?.takeIf { it.underWord }?.let { HighlightBar(it, inset = 0.dp) }
-                        }
                     }
                 }
 
@@ -848,6 +876,7 @@ private fun WordEntry(
     detail: Detail,
     onDetail: (Detail) -> Unit,
     metIn: String?,
+    underMeanings: (@Composable () -> Unit)?,
     isStarred: Boolean,
     isLearned: Boolean,
     isIgnored: Boolean,
@@ -877,6 +906,7 @@ private fun WordEntry(
             due = isDue,
             onReview = onGradeDue,
             metIn = metIn,
+            underMeanings = underMeanings,
             menu = {
                 WordMenu(
                     listOf(
@@ -929,6 +959,7 @@ private fun WordMenu(items: List<WordToggle>) {
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        val reread = LocalBubbleReread.current
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             for (item in items) {
                 DropdownMenuItem(
@@ -940,6 +971,47 @@ private fun WordMenu(items: List<WordToggle>) {
                     },
                 )
             }
+            reread?.let {
+                HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                RereadWays(it, onChosen = { open = false })
+            }
+        }
+    }
+}
+
+/** The ways to read a bubble again, under a heading that says who read it. */
+@Composable
+private fun RereadWays(reread: BubbleReread, onChosen: () -> Unit) {
+    Text(
+        stringResource(Res.string.manga_reread),
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp),
+    )
+    Text(
+        reread.readBy,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 4.dp),
+    )
+    for (way in reread.ways) {
+        DropdownMenuItem(
+            text = { Text(way.label) },
+            onClick = {
+                onChosen()
+                way.onClick()
+            },
+        )
+    }
+}
+
+@Composable
+private fun RereadButton(reread: BubbleReread) {
+    var open by remember { mutableStateOf(false) }
+    Box(Modifier.padding(top = 4.dp)) {
+        TextButton(onClick = { open = true }) { Text(stringResource(Res.string.manga_reread)) }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            RereadWays(reread, onChosen = { open = false })
         }
     }
 }

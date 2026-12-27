@@ -6,6 +6,7 @@ import app.honmani.reader.data.manga.MangaOcrSource
 import app.honmani.reader.data.manga.MangaPageOcr
 import java.io.File
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -27,7 +28,9 @@ class PictureReader(
         val sessions = ArrayList<OnnxSession>()
         try {
             fun open(model: OcrModelSpec, threads: Int) = openSession(modelStore.modelFile(model), threads).also { sessions += it }
-            val areas = DeimLayoutDetector(open(OcrModelCatalog.layoutModel, threads.finding)).detect(page)
+            val detector = DeimLayoutDetector(open(OcrModelCatalog.layoutModel, threads.finding))
+            val areas = slices(page.width, page.height)
+                .flatMap { rows -> whole(detector.detect(if (rows.count() == page.height) page else page.crop(0, rows.first, page.width, rows.count())), rows, page.height) }
                 .filter { it.layoutClass.isTextLine && it.width > 0 && it.height > 0 }
                 .let(::onceEach)
             val recognizer = ParseqRecognizer(
@@ -49,6 +52,35 @@ class PictureReader(
     }
 
     companion object {
+        /** A picture is looked at in pieces at most this much higher than wide: the model sees everything in one small square. */
+        private const val SLICE = 2.4f
+
+        /** How much of its width two pieces share, so a line cut by one is whole in the other. */
+        private const val SHARED = 0.25f
+
+        /** The rows of the pieces a very long picture (a scrolled screenshot) is read in; one piece for others. */
+        internal fun slices(width: Int, height: Int): List<IntRange> {
+            val size = (width * SLICE).toInt()
+            if (height <= size * 1.2f) return listOf(0 until height)
+            val shared = (width * SHARED).toInt()
+            val count = ceil((height - shared).toFloat() / (size - shared)).toInt()
+            return List(count) { i ->
+                // The last piece reaches the end and is as high as the others.
+                val from = minOf(i * (size - shared), height - size)
+                from until from + size
+            }
+        }
+
+        /** What was found in the piece [rows], in the whole picture's places, without what its edges cut. */
+        internal fun whole(found: List<LayoutDetection>, rows: IntRange, height: Int): List<LayoutDetection> {
+            val size = rows.count()
+            return found
+                .filter { (rows.first == 0 || it.y1 > EDGE) && (rows.last == height - 1 || it.y2 < size - EDGE) }
+                .map { it.copy(y1 = it.y1 + rows.first, y2 = it.y2 + rows.first) }
+        }
+
+        private const val EDGE = 3
+
         /** The model may take one line for two kinds, such as text and caption: of boxes at the same place the surest stays. */
         internal fun onceEach(areas: List<LayoutDetection>): List<LayoutDetection> {
             val kept = ArrayList<LayoutDetection>()
