@@ -66,6 +66,15 @@ class DeinflectorTest {
     }
 
     @Test
+    fun aSlurredTeIruIsNoNegative() {
+        fun steps(text: String, base: String) = Deinflector.deinflect(text).single { it.text == base && it.conditions == WordClass.V5 }.inflections
+        // 笑ってんだよ: "you're laughing", where 笑わん is "does not laugh".
+        assertEquals(listOf(Inflection.TE, Inflection.PROGRESSIVE), steps("笑ってん", "笑う"))
+        assertEquals(listOf(Inflection.NEGATIVE), steps("笑わん", "笑う"))
+        assertEquals(listOf(Inflection.NEGATIVE), steps("入んない", "入る"))
+    }
+
+    @Test
     fun theInputItselfIsACandidateMatchingAnyClass() {
         val first = Deinflector.deinflect("猫").first()
         assertEquals(Deinflection("猫", WordClass.ANY, emptyList()), first)

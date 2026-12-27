@@ -237,6 +237,10 @@ object Deinflector {
                 rule("つた", row.u, PAST, V5, Inflection.PAST)
             }
         }
+        // Spoken negatives with a slurred ら or れ: 入んない, 信じらんない, 〜てくんない.
+        rule("んない", "る", ADJ, V5, Inflection.NEGATIVE)
+        rule("らんない", "られる", ADJ, V1, Inflection.NEGATIVE)
+        rule("くんない", "くれる", ADJ, V1, Inflection.NEGATIVE)
         // 行く is the one く verb with って/った.
         for (iku in listOf("行く", "いく", "逝く", "往く")) {
             val stem = iku.dropLast(1)
@@ -366,6 +370,8 @@ object Deinflector {
         for ((te, voiced) in listOf("て" to false, "で" to true)) {
             rule(te + "いる", te, V1, TE, Inflection.PROGRESSIVE)
             rule(te + "る", te, V1, TE, Inflection.PROGRESSIVE)
+            // 笑ってんだ, 何してんの: ている with its る slurred, never the old negative of 知らん.
+            rule(te + "ん", te, FINAL, TE, Inflection.PROGRESSIVE)
             rule(te + "しまう", te, V5, TE, Inflection.COMPLETION)
             rule(if (voiced) "じゃう" else "ちゃう", te, V5, TE, Inflection.COMPLETION)
             rule(if (voiced) "じまう" else "ちまう", te, V5, TE, Inflection.COMPLETION)
