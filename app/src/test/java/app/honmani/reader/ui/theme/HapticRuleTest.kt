@@ -32,4 +32,18 @@ class HapticRuleTest {
         assertTrue(HapticRule.isDiscrete(Haptic.Confirm))
         assertTrue(!HapticRule.isDiscrete(Haptic.Tick))
     }
+
+    @Test
+    fun aFillingRingTicksOncePerStepAndLeavesTheEndToTheConfirm() {
+        val ticks = HapticSteps(from = 0.7f, steps = 20)
+        val felt = (0..100).map { 0.7f + 0.3f * it / 100 }.filter { ticks.update(it) != null }
+        assertEquals(5, felt.size)
+        assertTrue(felt.last() < 0.97f)
+        assertNull(ticks.update(1f))
+        // A slow frame jumps over steps: one tick, not a burst.
+        val slow = HapticSteps(from = 0.7f, steps = 20)
+        assertNull(slow.update(0.7f))
+        assertEquals(Haptic.Tick, slow.update(0.9f))
+        assertNull(slow.update(0.9f))
+    }
 }

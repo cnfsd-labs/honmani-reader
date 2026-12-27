@@ -66,7 +66,8 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
   `LocalMotionEnabled` (Appearance "Animations" switch on, not E-ink, Android animator scale above 0): new animations must check it.
   Interface sounds are self-made (computed koto strings, bowl and wood: `scripts/sounds`, listed in `AboutScreen`; the desktop build takes the same files), played by
   `UiSounds`, never while read aloud or audio plays; the Appearance "Sounds" switch (off by default) gates them; they use the media stream (the
-  sonification stream is muted by ringer silent/vibrate); haptics follow the system setting.
+  sonification stream is muted by ringer silent/vibrate); haptics follow the system setting
+  (rules in `ui/theme/Haptics.kt`: one pulse per moment, also when animations are off).
 - **Background sound** (off by default; rain, stream, sea): CC0 field recordings of a minute or two (`scripts/sounds/ambience.sh` lists their sources and
   makes the files), which `AmbienceSound` plays to their end and melts into another place near their beginning each time (short random stretches repeated single waves). IMA ADPCM, because a few
   lines of Kotlin unpack it the same on both platforms. Computed sounds were tried for a whole evening and always sounded synthetic; a fire was left out, as its snaps startle.

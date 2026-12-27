@@ -13,10 +13,11 @@ import kotlinx.coroutines.flow.Flow
  * active in E-ink mode where visual refreshes are slow.
  *
  * Restraint rules: never fire on page turns, tap lookups, reveal, navigation, switches, or bulk
- * loops; at most one semantic pulse per user action.
+ * loops; at most one semantic pulse per user action. A celebration has one [Confirm] at its height,
+ * and a level ring that fills up ticks towards it ([HapticSteps]).
  */
 enum class Haptic {
-    /** A deliberate action succeeded (Got it, Mark as learned, Added to Anki, manga chapter marked read, milestone, quiz estimate). */
+    /** A deliberate action succeeded (Got it, Mark as learned, Added to Anki, manga chapter marked read, milestone, quiz estimate), or a level or the end of a book was reached. */
     Confirm,
 
     /** A negative outcome or failure (Forgot, Anki add failed/refused). */
@@ -31,7 +32,7 @@ enum class Haptic {
     /** A drag retreated back inside its commit point. */
     ThresholdOff,
 
-    /** A fine stepped adjustment (chart scrub, match stepper, slider detent, each page on the manga slider). */
+    /** A fine stepped adjustment (chart scrub, match stepper, slider detent, each page on the manga slider, the level ring filling up). */
     Tick,
 
     /** Drag-extending a text selection mark across characters. */
@@ -50,6 +51,22 @@ class HapticThreshold {
 
     fun reset() {
         armed = false
+    }
+}
+
+/** A tick for each of [steps] parts of a whole that fills up beyond [from]; none at 1, which has its own cue. */
+class HapticSteps(from: Float, private val steps: Int) {
+    private var last = (from * steps + ROUNDING).toInt()
+
+    fun update(value: Float): Haptic? {
+        val step = (value * steps + ROUNDING).toInt()
+        if (step <= last || step >= steps) return null
+        last = step
+        return Haptic.Tick
+    }
+
+    private companion object {
+        const val ROUNDING = 0.001f
     }
 }
 

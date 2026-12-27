@@ -29,6 +29,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,8 +59,10 @@ import app.honmani.reader.ui.sharedPicture
 import app.honmani.reader.ui.stats.duration
 import app.honmani.reader.ui.stats.number
 import app.honmani.reader.ui.theme.CelebrationDialog
+import app.honmani.reader.ui.theme.Haptic
 import app.honmani.reader.ui.theme.ja
 import app.honmani.reader.ui.theme.motionBounce
+import app.honmani.reader.ui.theme.rememberHaptics
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -101,7 +104,14 @@ object NextBook {
 fun FinishCardDialog(card: FinishCard, facts: FinishFacts, onOpenNext: () -> Unit, onClose: () -> Unit) {
     // The cover pops in with a little bounce (it is simply there when animations are off).
     var arrived by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { arrived = true }
+    val haptics = rememberHaptics()
+    // Once, with the petals; not again when the screen is rotated.
+    var felt by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        arrived = true
+        if (!felt) haptics.perform(Haptic.Confirm)
+        felt = true
+    }
     val pop by animateFloatAsState(if (arrived) 1f else 0.6f, motionBounce(), label = "finished cover")
     val picture = rememberSharePicture()
     CelebrationDialog(onDismiss = onClose) {

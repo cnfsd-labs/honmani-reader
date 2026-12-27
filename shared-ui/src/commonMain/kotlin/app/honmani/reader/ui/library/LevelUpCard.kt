@@ -48,8 +48,11 @@ import app.honmani.reader.sharedui.resources.progress_to_next
 import app.honmani.reader.ui.progress.LevelRing
 import app.honmani.reader.ui.stats.number
 import app.honmani.reader.ui.theme.CelebrationDialog
+import app.honmani.reader.ui.theme.Haptic
+import app.honmani.reader.ui.theme.HapticSteps
 import app.honmani.reader.ui.theme.LocalMotionEnabled
 import app.honmani.reader.ui.theme.motionEffects
+import app.honmani.reader.ui.theme.rememberHaptics
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -68,10 +71,17 @@ fun LevelUpDialog(moment: LevelMoment, level: ReadingLevel, onReached: () -> Uni
     val pop = remember { Animatable(1f) }
     val ripple = remember { Animatable(1f) }
     val currentOnReached by rememberUpdatedState(onReached)
+    val haptics = rememberHaptics()
     LaunchedEffect(Unit) {
         if (reached) return@LaunchedEffect
-        if (playing) ring.animateTo(1f, tween(FILL_MS, delayMillis = FILL_DELAY_MS, easing = FastOutSlowInEasing))
+        if (playing) {
+            val ticks = HapticSteps(RING_FROM, RING_TICKS)
+            ring.animateTo(1f, tween(FILL_MS, delayMillis = FILL_DELAY_MS, easing = FastOutSlowInEasing)) {
+                ticks.update(value)?.let(haptics::perform)
+            }
+        }
         reached = true
+        haptics.perform(Haptic.Confirm)
         currentOnReached()
         if (!playing) return@LaunchedEffect
         launch {
@@ -138,6 +148,9 @@ fun LevelUpDialog(moment: LevelMoment, level: ReadingLevel, onReached: () -> Uni
 
 /** The ring is nearly full when the card opens: the level was reached moments ago. */
 private const val RING_FROM = 0.7f
+
+/** Ticks in a whole ring: five on the way from [RING_FROM] to the full one. */
+private const val RING_TICKS = 20
 private const val FILL_MS = 700
 private const val FILL_DELAY_MS = 250
 private const val RIPPLE_MS = 700
