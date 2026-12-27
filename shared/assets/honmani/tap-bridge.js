@@ -15,7 +15,9 @@
  * read とうきょう) also sends "rubyBase": { "before": "<the base before the tapped character>",
  * "end": <where the base ends in "text">, "reading": "<furigana>" }: the app looks the whole base
  * up instead when a word matches it with that reading, and then answers highlights with
- * "fromRubyBase": true, marking from the start of the base.
+ * "fromRubyBase": true, marking from the start of the base. "rubyBefore" lists the furigana shortly
+ * before "text" in the sentence (negative indexes): the app may find that the tap was inside a word,
+ * looks that word up and answers highlights with "back", how many characters earlier it begins.
  *   { "type": "dismiss" }   (a tap on book content that is not on text)
  *   { "type": "turnPage", "next": <bool> }
  *                           (a tap in the left or right edge zone of a paginated page, instead
@@ -387,6 +389,11 @@
     const message = { type: 'lookup', text, sentence, sentenceOffset: offset, tap: ++tapNumber };
     const ruby = rubyWithin(paragraphRuby, start, text.length);
     if (ruby.length > 0) message.ruby = ruby;
+    const reach = Math.min(offset, SCAN_LENGTH);
+    const rubyBefore = limit === Infinity ? rubyWithin(paragraphRuby, start - reach, reach) : [];
+    if (rubyBefore.length > 0) {
+      message.rubyBefore = rubyBefore.map((span) => ({ ...span, start: span.start - reach, end: span.end - reach }));
+    }
     // A tap on 京 of 東京 (one reading over both): the app may look the whole base up instead.
     const base = limit === Infinity && paragraphRuby.find((span) => span.start < start && start < span.end);
     if (base && base.end - start <= text.length && base.reading.length > 0 && base.reading.length <= MAX_READING_LENGTH) {
@@ -462,14 +469,23 @@
     style.textContent = `::highlight(${HIGHLIGHT_NAME}) { background-color: ${highlightBackground(color)}; }`;
   }
 
+  /** The place `back` characters of book text before the last tap's; null if it isn't text. */
+  function beforeTap(back) {
+    const { position } = blockText(lastTap.block, lastTap.node, lastTap.index);
+    const from = position + lastTap.skip - back;
+    const place = position < 0 || from < 0 ? null : rangeFromText(lastTap.block, from, from + 1);
+    if (!place || place.startContainer.nodeType !== Node.TEXT_NODE) return null;
+    return { node: place.startContainer, index: place.startOffset, skip: 0 };
+  }
+
   /**
    * Marks `length` characters of book text from the last tap, skipping furigana; from the start of
-   * the tapped ruby base when the app looked that up (`fromBase`).
+   * the tapped ruby base when the app looked that up (`fromBase`), or from `back` characters earlier.
    */
-  function highlight(length, color, fromBase, learning) {
+  function highlight(length, color, fromBase, learning, back) {
     clearHighlight();
     if (!lastTap || !lastTap.node.isConnected) return;
-    const start = fromBase && lastTap.base ? { ...lastTap.base, skip: 0 } : lastTap;
+    const start = (back > 0 && beforeTap(back)) || (fromBase && lastTap.base ? { ...lastTap.base, skip: 0 } : lastTap);
     if (!start.node.isConnected) return;
 
     const walker = textWalker(lastTap.block);
@@ -536,7 +552,7 @@
     if (message.type === 'highlight' && Number.isInteger(message.length)) {
       // A reply that comes after a newer tap would mark the wrong text.
       if (Number.isInteger(message.tap) && message.tap < tapNumber) return;
-      highlight(message.length, message.color, message.fromRubyBase === true, message.learning !== false);
+      highlight(message.length, message.color, message.fromRubyBase === true, message.learning !== false, message.back || 0);
     } else if (message.type === 'clear') {
       lastHoverHit = null;
       clearHighlight();

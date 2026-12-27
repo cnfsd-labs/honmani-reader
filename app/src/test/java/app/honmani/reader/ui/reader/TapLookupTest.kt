@@ -300,6 +300,30 @@ class TapLookupTest {
     }
 
     @Test
+    fun aTapInsideAWordCanStartWhereTheWordDoes() {
+        // って of 森へ行って under its furigana い: the furigana before the tap goes along.
+        val tap = TapLookup.parse(
+            """{"type":"lookup","text":"って遊んだ","sentence":"森へ行って遊んだ","sentenceOffset":3,"position":53,"tap":4,""" +
+                """"rubyBefore":[{"start":-3,"end":-2,"reading":"もり"},{"start":-1,"end":0,"reading":"い"}]}""",
+        )!!
+        val word = tap.fromWordStart(2)!!
+        assertEquals("行って遊んだ", word.text)
+        assertEquals(listOf(RubySpan(0, 1, "い")), word.ruby)
+        assertEquals(listOf(2, 1, 4), listOf(word.sentenceOffset, word.back, word.tapNumber))
+        assertEquals(52L, word.position)
+        assertNull(tap.fromWordStart(3))
+        assertNull(tap.fromWordStart(-1))
+    }
+
+    @Test
+    fun furiganaBeforeTheTapThatDoesNotFitIsDropped() {
+        val tap = TapLookup.parse(
+            """{"type":"lookup","text":"京へ","sentence":"東京へ","sentenceOffset":1,"rubyBefore":[{"start":-5,"end":-4,"reading":"とう"}]}""",
+        )
+        assertEquals(emptyList<RubySpan>(), tap?.rubyBefore)
+    }
+
+    @Test
     fun parsesTheTappedRubyBase_andDropsOneThatDoesNotFit() {
         fun message(base: String) =
             """{"type":"lookup","text":"京へ","sentence":"東京へ","sentenceOffset":1,"rubyBase":$base}"""

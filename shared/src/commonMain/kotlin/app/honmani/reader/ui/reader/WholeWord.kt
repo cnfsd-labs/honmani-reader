@@ -1,0 +1,38 @@
+package app.honmani.reader.ui.reader
+
+import app.honmani.reader.lookup.JapaneseText
+import app.honmani.reader.lookup.LookupResult
+import app.honmani.reader.lookup.RubySpan
+
+/**
+ * A tap in the middle of a word means the word: 手袋 for a tap on 袋, はいりこんで for one on its り (not 離婚, りこん).
+ * About half the characters of a book stand inside a word. Where words begin comes from the split the word marks use
+ * ([app.honmani.reader.data.words.WordMarker.wordStart]); a long press still takes exactly what it marks.
+ */
+class WholeWord(
+    /** Where in a sentence the word begins that the character at an index is inside; null if it begins there, or nobody knows. */
+    private val wordStart: suspend (sentence: String, index: Int) -> Int?,
+    private val lookup: suspend (text: String, ruby: List<RubySpan>) -> LookupResult,
+) {
+    /** [tap] from the start of its word and what was found there; null: the tapped character is looked up as it is. */
+    suspend fun of(tap: TapLookup): Pair<TapLookup, LookupResult>? {
+        if (tap.bySelection) return null
+        val word = wordStart(tap.sentence, tap.sentenceOffset)?.let(tap::fromWordStart) ?: return null
+        val found = lookup(word.text, word.ruby)
+        // The dictionary's word has to reach the tapped character.
+        if (found.entries.isEmpty() || found.matchedLength <= word.back) return null
+        return if (endsAPhrase(tap, word.back, found.matchedLength)) null else word to found
+    }
+
+    /** 旅人 in 空の旅人, 取る in 帽子を取る: a word after a particle that reaches as far as the phrase is meant by itself. */
+    private suspend fun endsAPhrase(tap: TapLookup, back: Int, length: Int): Boolean {
+        val before = tap.sentence[tap.sentenceOffset - 1]
+        if (back < 2 || before != 'を' && (before !in PARTICLES || !JapaneseText.isKanji(tap.text.codePointAt(0)))) return false
+        val own = lookup(tap.text, tap.ruby)
+        return own.entries.isNotEmpty() && own.matchedLength >= 2 && back + own.matchedLength >= length
+    }
+
+    private companion object {
+        const val PARTICLES = "がのにへで"
+    }
+}

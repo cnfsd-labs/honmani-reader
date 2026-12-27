@@ -73,6 +73,15 @@ fun KnownWordsCard(onOpenDictionaries: (() -> Unit)? = null) {
     }
 }
 
+/** Whether [KnownWordsCard] is there, as this screen opened. */
+@Composable
+internal fun rememberKnownCardShown(): Boolean {
+    val container = LocalHonmaniContainer.current
+    val closed = remember { container.smallStore(PREFS).getBoolean(KEY_CARD_DISMISSED, false) }
+    val known by container.knownWords.batches.knownCount.collectAsState(initial = 0)
+    return !closed && known < CARD_BELOW
+}
+
 /** The settings row that opens [KnownWordsSheet]. */
 @Composable
 fun KnownWordsSettingsRow(onOpenDictionaries: (() -> Unit)? = null) {

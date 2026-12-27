@@ -367,7 +367,7 @@ fun ReaderWebView(
         highlight.collect { shown ->
             val message = if (shown != null) {
                 val color = highlightColor.toHex()
-                highlightMessage(shown.length, color, shown.tapNumber, shown.fromRubyBase, shown.learning)
+                highlightMessage(shown.length, color, shown.tapNumber, shown.fromRubyBase, shown.learning, shown.back)
             } else {
                 CLEAR_HIGHLIGHT_MESSAGE
             }

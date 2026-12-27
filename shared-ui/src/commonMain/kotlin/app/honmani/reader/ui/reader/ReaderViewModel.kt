@@ -112,6 +112,8 @@ data class ReadingBook(val id: Long, val title: String)
 class ReaderViewModel(
     private val lookup: suspend (text: String, ruby: List<RubySpan>) -> LookupResult,
     private val log: (String) -> Unit = {},
+    /** Where in a sentence the word begins that the character at an index is inside ([WholeWord]); null: no such word. */
+    private val wordStart: suspend (sentence: String, index: Int) -> Int? = { _, _ -> null },
     /** The reader's link to the library; see [TtuLibrary]. */
     val ttuLibrary: TtuLibrary = TtuLibrary(),
     /** Where the library keeps book files, which the reader WebView serves to ttu. */
@@ -277,6 +279,7 @@ class ReaderViewModel(
 
     /** The last tap and when its message came, until its panel is drawn ([onPanelDrawn]). */
     private var tapStarted: Pair<TapLookup, TimeMark>? = null
+    private val wholeWord = WholeWord(wordStart, lookup)
 
     private val _ankiResults = Channel<Pair<String, AnkiResult>>(Channel.BUFFERED)
 
@@ -349,7 +352,7 @@ class ReaderViewModel(
             }
             log("Lookup of ${tap.text.length} chars: ${result.entries.size} entries in ${start.elapsedNow()}")
             if (result.entries.isNotEmpty()) {
-                _highlight.value = Highlight(lookupId, result.matchedLength, tap.tapNumber, tap.fromRubyBase)
+                _highlight.value = Highlight(lookupId, result.matchedLength, tap.tapNumber, tap.fromRubyBase, back = tap.back)
                 log("Mark sent ${start.elapsedNow()} after the tap's message")
             }
             // Keep the previous panel on screen until the new result is ready, to avoid flicker.
@@ -360,7 +363,7 @@ class ReaderViewModel(
                     val first = tap.text.takeIf { it.isNotEmpty() }
                         ?.let { String(Character.toChars(it.codePointAt(0))) }.orEmpty()
                     kanjiOf(first)[first]
-                        ?.let { LookupPanelState.Kanji(tap, it, highlight = Highlight(lookupId, first.length, tap.tapNumber, tap.fromRubyBase)) }
+                        ?.let { LookupPanelState.Kanji(tap, it, highlight = Highlight(lookupId, first.length, tap.tapNumber, tap.fromRubyBase, back = tap.back)) }
                         ?: LookupPanelState.NothingFound(tap)
                 }
                 else -> {
@@ -380,7 +383,7 @@ class ReaderViewModel(
                     LookupPanelState.Results(
                         tap = tap,
                         groups = groups,
-                        highlight = Highlight(lookupId, result.matchedLength, tap.tapNumber, tap.fromRubyBase),
+                        highlight = Highlight(lookupId, result.matchedLength, tap.tapNumber, tap.fromRubyBase, back = tap.back),
                         longestMatch = prefixLongest,
                     )
                 }
@@ -450,6 +453,9 @@ class ReaderViewModel(
             if (base.foundWholeRubyBase(result)) {
                 return Triple(base, result, result.entries.maxOfOrNull { it.source.length } ?: 0)
             }
+        }
+        wholeWord.of(tap)?.let { (word, result) ->
+            return Triple(word, result, result.entries.maxOfOrNull { it.source.length } ?: 0)
         }
         val first = lookup(tap.text, tap.ruby)
         val prefixLongest = first.entries.maxOfOrNull { it.source.length } ?: 0
@@ -574,7 +580,7 @@ class ReaderViewModel(
             // A tap on a grammar word offered nothing to take back until this match saved a word.
             if (records && _countedTap.value == null && tap != discarded) _countedTap.value = tap
             tapRecording = if (records) recordTap(tap, groups.first()) else null
-            val highlight = Highlight(lookupId, found.matchedLength, tap.tapNumber, tap.fromRubyBase)
+            val highlight = Highlight(lookupId, found.matchedLength, tap.tapNumber, tap.fromRubyBase, back = tap.back)
             // From the panel as it is now, not the copy taken before: an Anki add started meanwhile
             // keeps its spinner.
             updateResults(tap) { it.copy(groups = groups, highlight = highlight, inAnki = emptySet(), starred = emptySet(), ignored = emptySet(), learned = emptySet(), furigana = emptyMap(), kanji = emptyMap(), due = null) }
@@ -1361,6 +1367,7 @@ class ReaderViewModel(
                 ReaderViewModel(
                     lookup = { text, ruby -> lookup.lookup(text, ruby) },
                     log = container::logLookup,
+                    wordStart = { sentence, index -> if (origin == LookupOrigin.READER) container.wordMarker.wordStart(sentence, index) else null },
                     ttuLibrary = container.ttuLibrary,
                     booksDir = container.booksDir,
                     recordLookup = { word -> container.lookupRecorder.record(word) },

@@ -102,6 +102,21 @@ test('a tap inside a ruby base offers the whole base with its reading', async ({
   expect(await highlighted(page)).toEqual(['字', 'と']);
 });
 
+test('a tap inside a word: the furigana before it goes along and the mark can begin earlier', async ({ page }) => {
+  await tapChar(page, '#h3', '京');
+  const [message] = await messages(page);
+  // 漢字と東京と: 京 is the fifth character.
+  expect(message.rubyBefore).toEqual([
+    { start: -4, end: -2, reading: 'かんじ' },
+    { start: -1, end: 0, reading: 'とう' },
+  ]);
+  await reply(page, { type: 'highlight', length: 2, back: 1 });
+  expect((await highlighted(page)).join('')).toBe('東京');
+  // Earlier than the text goes: from the tapped character.
+  await reply(page, { type: 'highlight', length: 1, back: 40 });
+  expect(await highlighted(page)).toEqual(['京']);
+});
+
 test('no ruby base is offered for a tap on its first character or on per-character furigana', async ({ page }) => {
   await tapChar(page, '#h3', '漢');
   await tapChar(page, '#h3', '京');

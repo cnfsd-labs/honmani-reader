@@ -18,7 +18,7 @@ Format: do -> expect. Run what a change touches; the Release pass for every rele
 
 - First start (uninstall first; a blocked import worker only shows with nothing cached): open the sample
   from the empty library -> text within seconds.
-- Tap words (conjugated, furigana); add an EPUB and an Aozora `.txt`; tap an EPUB in the file manager and
+- Tap words (conjugated, furigana; also in their middle -> the whole word, marked from its start); add an EPUB and an Aozora `.txt`; tap an EPUB in the file manager and
   Chrome downloads -> Honmani under "Open with".
 - Text recognition in the **release code** (`app-internal.apk`): read one manga page and convert a short scanned PDF.
 - Vertical/horizontal; rotate; dark mode; volume down/up = next/previous page (volume in the library);

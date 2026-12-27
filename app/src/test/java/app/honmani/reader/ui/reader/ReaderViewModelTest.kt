@@ -1129,6 +1129,52 @@ class ReaderViewModelTest {
         assertFalse(panel.highlight.fromRubyBase)
     }
 
+    /** A model that takes a word to begin at [start], with a dictionary of [words]. */
+    private fun wordModel(start: Int?, vararg words: String) = ReaderViewModel(
+        lookup = { text, _ -> LookupResult(words.filter(text::startsWith).sortedByDescending { it.length }.map { entry(it, it) }) },
+        wordStart = { _, _ -> start },
+        compute = Dispatchers.Unconfined,
+    )
+
+    private fun ReaderViewModel.found(): Pair<String, Highlight> =
+        (panel.value as LookupPanelState.Results).let { it.groups.first().expression to it.highlight }
+
+    @Test
+    fun aTapInTheMiddleOfAWordLooksUpTheWord() {
+        val model = wordModel(2, "はいりこんで", "りこん")
+        model.onTap(TapLookup(text = "りこんで、", sentence = "下へはいりこんで、", sentenceOffset = 4, tapNumber = 3))
+
+        val (word, mark) = model.found()
+        assertEquals("はいりこんで", word)
+        assertEquals(listOf(6, 2, 3), listOf(mark.length, mark.back, mark.tapNumber))
+        assertEquals(2, (model.panel.value as LookupPanelState.Results).tap.sentenceOffset)
+    }
+
+    @Test
+    fun aWordThatEndsBeforeTheTapIsPassedOver() {
+        val model = wordModel(0, "はい", "りこん")
+        model.onTap(TapLookup(text = "りこんで", sentence = "はいりこんで", sentenceOffset = 2))
+        assertEquals("りこん" to 0, model.found().let { (word, mark) -> word to mark.back })
+    }
+
+    @Test
+    fun theLastWordOfAPhraseIsMeantByItself() {
+        val phrase = wordModel(0, "空の旅", "旅人")
+        phrase.onTap(TapLookup(text = "旅人を", sentence = "空の旅人を", sentenceOffset = 2))
+        assertEquals("旅人", phrase.found().first)
+        // But 気 alone is not what 気にかける is about.
+        val idiom = wordModel(0, "気にかける", "かけ")
+        idiom.onTap(TapLookup(text = "かける", sentence = "気にかける", sentenceOffset = 2))
+        assertEquals("気にかける", idiom.found().first)
+    }
+
+    @Test
+    fun aLongPressTakesWhatItMarks() {
+        val model = wordModel(0, "大学", "学")
+        model.onTap(TapLookup(text = "学", sentence = "大学", sentenceOffset = 1, bySelection = true))
+        assertEquals("学", model.found().first)
+    }
+
     @Test
     fun aTapOnTheFirstCharacterOfARubyBaseIsLookedUpOnce() {
         val lookups = mutableListOf<Pair<String, List<RubySpan>>>()

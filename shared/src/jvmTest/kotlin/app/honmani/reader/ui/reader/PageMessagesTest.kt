@@ -15,7 +15,7 @@ class PageMessagesTest {
     @Test
     fun aHighlightNamesTheTapItBelongsTo() {
         assertEquals(
-            """{"type":"highlight","length":3,"color":"#112233","tap":7,"fromRubyBase":true,"learning":false}""",
+            """{"type":"highlight","length":3,"color":"#112233","tap":7,"fromRubyBase":true,"learning":false,"back":0}""",
             highlightMessage(3, "#112233", tapNumber = 7, fromRubyBase = true),
         )
     }

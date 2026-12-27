@@ -24,9 +24,9 @@ const val MARKS_RESET_MESSAGE = """{"type":"marks.reset"}"""
 /** Takes the looked-up word's mark away (`tap-bridge.js`). */
 const val CLEAR_HIGHLIGHT_MESSAGE = """{"type":"clear"}"""
 
-/** Marks [length] characters from tap [tapNumber] in [color] (`#RRGGBB`), as `tap-bridge.js` reads it. */
-fun highlightMessage(length: Int, color: String, tapNumber: Int, fromRubyBase: Boolean = false, learning: Boolean = false): String =
-    """{"type":"highlight","length":$length,"color":"$color","tap":$tapNumber,"fromRubyBase":$fromRubyBase,"learning":$learning}"""
+/** Marks [length] characters from tap [tapNumber] (from [back] characters before it) in [color] (`#RRGGBB`), as `tap-bridge.js` reads it. */
+fun highlightMessage(length: Int, color: String, tapNumber: Int, fromRubyBase: Boolean = false, learning: Boolean = false, back: Int = 0): String =
+    """{"type":"highlight","length":$length,"color":"$color","tap":$tapNumber,"fromRubyBase":$fromRubyBase,"learning":$learning,"back":$back}"""
 
 /** The answer to a [BridgeMessage.Marks] request, as `word-marks.js` reads it. */
 fun marksReply(request: BridgeMessage.Marks, marks: List<List<WordMark>>, color: String): String =

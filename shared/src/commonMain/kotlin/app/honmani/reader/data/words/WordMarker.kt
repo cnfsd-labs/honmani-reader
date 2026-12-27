@@ -3,10 +3,12 @@ package app.honmani.reader.data.words
 import app.honmani.reader.data.difficulty.Lexicon
 import app.honmani.reader.data.difficulty.LexiconSources
 import app.honmani.reader.data.difficulty.Segmenter
+import app.honmani.reader.data.difficulty.Token
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Finds the words to mark in the paragraphs the reader is about to read ([WordMarks]). The
@@ -47,5 +49,24 @@ class WordMarker(
             val ends = sentenceEnds()
             texts.map { WordMarks.of(it, split, known, mode, knownWords, sentences, dueWords, ends) }
         }
+    }
+
+    /**
+     * Where the word of [text] begins that the character at [index] is inside. Null if a word begins at [index], if no
+     * dictionary knows the word, or if the splitter isn't ready at once: a tap doesn't wait for it.
+     */
+    suspend fun wordStart(text: String, index: Int): Int? = withContext(Dispatchers.Default) {
+        withTimeoutOrNull(PATIENCE_MS) {
+            lock.withLock {
+                val split = segmenter?.second ?: return@withLock null
+                var start: Int? = null
+                split.segment(text) { if (it.rank != Token.UNKNOWN && index > it.start && index < it.start + it.length) start = it.start }
+                start
+            }
+        }
+    }
+
+    private companion object {
+        const val PATIENCE_MS = 80L
     }
 }

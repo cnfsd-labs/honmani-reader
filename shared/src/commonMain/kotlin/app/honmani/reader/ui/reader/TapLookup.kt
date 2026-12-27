@@ -381,6 +381,10 @@ data class TapLookup(
     val rubyBase: RubyBase? = null,
     /** This lookup starts at the start of the tapped ruby base, [RubyBase.before] ahead of the tapped character. */
     val fromRubyBase: Boolean = false,
+    /** Furigana just before [text] in the sentence, with places counted back from its start (negative). */
+    val rubyBefore: List<RubySpan> = emptyList(),
+    /** This lookup starts at the start of the tapped word, so many characters ahead of the tapped one ([fromWordStart]). */
+    val back: Int = 0,
 ) {
     /** The part of a ruby base before the tapped character, where the base ends in the tap's text, and its furigana. */
     data class RubyBase(val before: String, val end: Int, val reading: String)
@@ -403,6 +407,24 @@ data class TapLookup(
         )
     }
 
+    /** The same tap looked up from [start] of the sentence, where the word it is inside begins; null if that is no place before the tap. */
+    fun fromWordStart(start: Int): TapLookup? {
+        val shift = sentenceOffset - start
+        if (start < 0 || shift !in 1 until MAX_WORD_TEXT || !sentence.startsWith(text.take(1), sentenceOffset)) return null
+        var word = (sentence.substring(start, sentenceOffset) + text).take(MAX_WORD_TEXT)
+        if (word.last().isHighSurrogate()) word = word.dropLast(1)
+        return copy(
+            text = word,
+            sentenceOffset = start,
+            ruby = (rubyBefore + ruby).map { it.copy(start = it.start + shift, end = it.end + shift) }
+                .filter { it.start >= 0 && it.end <= word.length },
+            position = position?.let { (it - shift).coerceAtLeast(0) },
+            rubyBase = null,
+            rubyBefore = emptyList(),
+            back = shift,
+        )
+    }
+
     /**
      * Whether [result], the lookup of [fromRubyBase], is kept: its best entry covers the whole ruby
      * base with the base's furigana as its reading. Else the tapped character is looked up.
@@ -416,6 +438,9 @@ data class TapLookup(
     companion object {
         // Generous bounds; the bridge sends at most 20 code points and 400 sentence chars.
         private const val MAX_TEXT_LENGTH = 64
+
+        /** As far as the bridge scans from a tapped character. */
+        private const val MAX_WORD_TEXT = 20
         private const val MAX_SENTENCE_LENGTH = 1_000
         private const val MAX_RUBY_SPANS = 20
         private const val MAX_READING_LENGTH = 32
@@ -455,7 +480,12 @@ data class TapLookup(
                     it.end in 1..lookup.text.length && withRuby.ruby.all { span -> span.start >= it.end } &&
                     it.reading.isNotBlank() && it.reading.length <= MAX_READING_LENGTH
             }
-            return if (base == null) withRuby else withRuby.copy(rubyBase = RubyBase(base.before, base.end, base.reading))
+            val before = envelope.rubyBefore.map { RubySpan(it.start + lookup.sentenceOffset, it.end + lookup.sentenceOffset, it.reading) }
+            val rubyBefore = if (isValidRuby(before, lookup.sentenceOffset)) envelope.rubyBefore.map { RubySpan(it.start, it.end, it.reading) } else emptyList()
+            return withRuby.copy(
+                rubyBase = base?.let { RubyBase(it.before, it.end, it.reading) },
+                rubyBefore = if (envelope.selection) emptyList() else rubyBefore,
+            )
         }
 
         private fun passage(wire: PassageEnvelope?): SelectedPassage? =
@@ -498,6 +528,7 @@ data class TapLookup(
         val highlightId: Long? = null,
         val position: Long? = null,
         val rubyBase: RubyBaseEnvelope? = null,
+        val rubyBefore: List<RubyEnvelope> = emptyList(),
     )
 
     @Serializable

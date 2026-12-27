@@ -150,6 +150,7 @@ import app.honmani.reader.ui.dismissOnTap
 import app.honmani.reader.ui.keepTaps
 import app.honmani.reader.ui.known.KnownWordsCard
 import app.honmani.reader.ui.known.KnownWordsSheet
+import app.honmani.reader.ui.known.rememberKnownCardShown
 import app.honmani.reader.ui.nextPageInCycle
 import app.honmani.reader.ui.reader.LookupPanel
 import app.honmani.reader.ui.reader.PanelUndo
@@ -261,8 +262,8 @@ fun WordsScreen(
     KnownFromAnkiDialogs(knownFromAnki)
     val ankiSettings = LocalHonmaniContainer.current.ankiSettings
     val offered by ankiSettings.knownFromAnkiOffered.collectAsStateWithLifecycle()
-    // Only for readers who have AnkiDroid at all.
-    val offerKnown = rememberAnkiInstalled() && !offered && !LocalPlatformActions.current.isDesktop
+    // Only for readers who have AnkiDroid at all, and not under the card that offers the same and more.
+    val offerKnown = rememberAnkiInstalled() && !rememberKnownCardShown() && !offered && !LocalPlatformActions.current.isDesktop
     var confirmAddAll by rememberSaveable { mutableStateOf(false) }
     if (confirmAddAll) {
         AlertDialog(

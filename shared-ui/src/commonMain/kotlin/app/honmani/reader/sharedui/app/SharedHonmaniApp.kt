@@ -102,6 +102,7 @@ import app.honmani.reader.ui.reader.MARKS_RESET_MESSAGE
 import app.honmani.reader.ui.reader.PictureViewer
 import app.honmani.reader.ui.reader.TapLookup
 import app.honmani.reader.ui.reader.TtuLibraryException
+import app.honmani.reader.ui.reader.WholeWord
 import app.honmani.reader.ui.reader.highlightMessage
 import app.honmani.reader.ui.reader.highlightsMessage
 import app.honmani.reader.ui.reader.marksReply
@@ -122,6 +123,7 @@ import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.combine
@@ -255,6 +257,8 @@ private fun SharedHonmaniShell(
     var mangaRoute by remember { mutableStateOf<MangaRoute?>(null) }
     // The tap [activeLookup] came from, for marking the word on the page.
     var lookupTap by remember { mutableStateOf<TapLookup?>(null) }
+    val wholeWord = remember { WholeWord({ sentence, index -> container.wordMarker.wordStart(sentence, index) }, { text, ruby -> container.dictionaryLookup.lookup(text, ruby) }) }
+    var wordJob by remember { mutableStateOf<Job?>(null) }
     var activeLookup by remember { mutableStateOf<LookupRequest?>(null) }
     val pageMessages = remember { MutableSharedFlow<String>(extraBufferCapacity = 64) }
     // Bumped at every reset of the word marks: the page has forgotten what it asked before.
@@ -510,24 +514,37 @@ private fun SharedHonmaniShell(
                 }
             }
             is BridgeMessage.Lookup -> {
-                val tap = message.tap
-                lookupTap = tap
                 highlights.onLookup()
                 val current = openEpub
-                activeLookup = LookupRequest(
-                    text = tap.text,
-                    sentence = tap.sentence,
-                    sentenceOffset = tap.sentenceOffset,
-                    previousSentence = tap.previousSentence,
-                    ruby = tap.ruby,
-                    bookId = current?.id,
-                    bookTitle = current?.title,
-                    position = tap.position,
-                    origin = LookupOrigin.READER,
-                    bySelection = tap.bySelection,
-                )
+                wordJob?.cancel()
+                wordJob = scope.launch {
+                    val tap = try {
+                        withContext(Dispatchers.Default) { wholeWord.of(message.tap) }?.first ?: message.tap
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        HonmaniLog.w("Honmani.reader", "Finding the word's start failed", e)
+                        message.tap
+                    }
+                    lookupTap = tap
+                    activeLookup = LookupRequest(
+                        text = tap.text,
+                        sentence = tap.sentence,
+                        sentenceOffset = tap.sentenceOffset,
+                        previousSentence = tap.previousSentence,
+                        ruby = tap.ruby,
+                        bookId = current?.id,
+                        bookTitle = current?.title,
+                        position = tap.position,
+                        origin = LookupOrigin.READER,
+                        bySelection = tap.bySelection,
+                    )
+                }
             }
-            BridgeMessage.Dismiss -> activeLookup = null
+            BridgeMessage.Dismiss -> {
+                wordJob?.cancel()
+                activeLookup = null
+            }
             is BridgeMessage.Image -> if (openEpub != null) picture = message.bytes
             BridgeMessage.Escape -> BackHandlers.back()
             BridgeMessage.Search -> {
@@ -572,7 +589,7 @@ private fun SharedHonmaniShell(
 
     fun markWord(length: Int) {
         val tap = lookupTap ?: return
-        pageMessages.tryEmit(highlightMessage(length, markColor, tap.tapNumber, tap.fromRubyBase))
+        pageMessages.tryEmit(highlightMessage(length, markColor, tap.tapNumber, tap.fromRubyBase, back = tap.back))
     }
 
     PlatformBackHandler(enabled = openEpub != null && readerVisible) {
