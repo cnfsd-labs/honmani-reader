@@ -610,6 +610,8 @@ private fun WordsContent(
             listStates[filter.ordinal]
         }
         val scope = rememberCoroutineScope()
+        // The keyboard makes room for what a tapped word shows.
+        val listFocus = LocalFocusManager.current
         // Words picked for a bulk action; only those on screen count.
         val selectedWords = remember(shownWords, uiState.selected) { shownWords.orEmpty().filter { it.id in uiState.selected } }
         val selecting = selectedWords.isNotEmpty()
@@ -802,8 +804,8 @@ private fun WordsContent(
             uiState = uiState,
             now = now,
             dueIds = dueIds,
-            onToggleExpanded = onToggleExpanded,
-            onToggleReadWord = onToggleReadWord,
+            onToggleExpanded = { listFocus.clearFocus(); onToggleExpanded(it) },
+            onToggleReadWord = { listFocus.clearFocus(); onToggleReadWord(it) },
             onSetStarred = onSetStarred,
             onMarkLearned = onMarkLearned,
             onMarkLearning = onMarkLearning,

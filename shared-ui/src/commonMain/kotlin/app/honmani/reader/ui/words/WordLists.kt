@@ -7,6 +7,7 @@ import app.honmani.reader.data.words.WordStatus
 import app.honmani.reader.lookup.FuriganaOverride
 import app.honmani.reader.lookup.JapaneseText
 import app.honmani.reader.lookup.LookupGroup
+import app.honmani.reader.lookup.Romaji
 import app.honmani.reader.lookup.SearchQuery
 
 /**
@@ -68,38 +69,42 @@ data class ReadWordDetails(val expression: String, val loading: Boolean = true, 
 
 /**
  * Search in the Words tab: [words] whose word, reading or meaning contains [query], ignoring case
- * (and surrounding spaces); an empty query keeps all.
+ * (and surrounding spaces), and those that begin with what it spells as kana (romaji "neko" finds
+ * 猫 ねこ, "tokyo" 東京); an empty query keeps all.
  */
 fun filterWords(words: List<WordEntity>, query: String): List<WordEntity> {
     val wanted = query.trim().lowercase()
     if (wanted.isEmpty()) return words
+    val starts = spelledStarts(query)
+    // "ramen" is ラーメン, "tokyo" とうきょう: long vowels are rarely typed.
+    val loose = if (Romaji.isRomaji(query)) Romaji.loose(query).takeIf { it.length >= 2 } else null
+    // Working out the loose form takes time with thousands of words: only for those with the same first sound.
+    val firstSounds = HashMap<Char, Char?>()
+    fun soundsLike(reading: String): Boolean {
+        val first = reading.firstOrNull() ?: return false
+        return firstSounds.getOrPut(first) { looseRomaji(first.toString()).firstOrNull() } == loose?.first() &&
+            looseRomaji(reading).startsWith(loose.orEmpty())
+    }
     return words.filter { word ->
         val corrected = FuriganaOverride.reading(word.expression, word.reading, word.furigana)
-        word.expression.lowercase().contains(wanted) ||
-            word.reading.lowercase().contains(wanted) ||
-            corrected.lowercase().contains(wanted) ||
-            word.gloss.lowercase().contains(wanted)
+        listOf(word.expression, word.reading, corrected).any { text ->
+            text.lowercase().contains(wanted) || JapaneseText.toHiragana(text).let { kana -> starts.any(kana::startsWith) }
+        } || word.gloss.lowercase().contains(wanted) ||
+            (loose != null && setOf(word.reading, corrected).any(::soundsLike))
     }
 }
 
-/**
- * "In your words" under a dictionary search: [filterWords], and also words whose reading or
- * written form starts with what [query] spells as kana (romaji "neko" finds 猫 ねこ).
- */
-fun searchWords(words: List<WordEntity>, query: String): List<WordEntity> {
-    if (query.isBlank()) return emptyList()
+private fun looseRomaji(kana: String): String = Romaji.loose(Romaji.fromKana(kana))
+
+/** What [query] may spell at the start of a word, in hiragana; none for a pattern with wildcards. */
+private fun spelledStarts(query: String): List<String> {
     val parsed = SearchQuery.parse(query)
-    val starts = (parsed.exact + parsed.prefixes).map(JapaneseText::toHiragana).distinct()
-    val plain = filterWords(words, query).toHashSet()
-    return words.filter { word ->
-        val corrected = FuriganaOverride.reading(word.expression, word.reading, word.furigana)
-        word in plain || starts.any {
-            JapaneseText.toHiragana(word.reading).startsWith(it) ||
-                JapaneseText.toHiragana(corrected).startsWith(it) ||
-                word.expression.startsWith(it)
-        }
-    }
+    return (parsed.exact + parsed.prefixes).map(JapaneseText::toHiragana).distinct()
 }
+
+/** "In your words" under a dictionary search: [filterWords], but nothing for an empty query. */
+fun searchWords(words: List<WordEntity>, query: String): List<WordEntity> =
+    if (query.isBlank()) emptyList() else filterWords(words, query)
 
 /** [words] looked up in the chosen book ([WordsUiState.bookWords]); null keeps all. */
 fun filterByBook(words: List<WordEntity>, bookWords: Set<Long>?): List<WordEntity> =
@@ -109,5 +114,8 @@ fun filterByBook(words: List<WordEntity>, bookWords: Set<Long>?): List<WordEntit
 fun filterReadWords(words: List<Pair<String, Int>>, query: String): List<Pair<String, Int>> {
     val wanted = query.trim().lowercase()
     if (wanted.isEmpty()) return words
-    return words.filter { it.first.lowercase().contains(wanted) }
+    val starts = spelledStarts(query)
+    return words.filter { (word, _) ->
+        word.lowercase().contains(wanted) || JapaneseText.toHiragana(word).let { kana -> starts.any(kana::startsWith) }
+    }
 }

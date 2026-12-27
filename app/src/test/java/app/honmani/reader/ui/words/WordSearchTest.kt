@@ -41,6 +41,16 @@ class WordSearchTest {
     }
 
     @Test
+    fun romajiFindsWordsInTheListToo() {
+        val all = words + word(5, "東京", "とうきょう", "capital of Japan") + word(6, "ラーメン", "ラーメン", "noodle soup")
+        assertEquals(listOf(1L), filterWords(all, "neko").map { it.id })
+        assertEquals(listOf(3L), filterWords(all, "nam").map { it.id })
+        assertEquals(listOf(5L), filterWords(all, "toky").map { it.id })
+        assertEquals(listOf(6L), filterWords(all, "ramen").map { it.id })
+        assertEquals(listOf("これ" to 4), filterReadWords(listOf("本" to 30, "これ" to 4), "kore"))
+    }
+
+    @Test
     fun readWordsMatchOnTheWord() {
         val read = listOf("本" to 30, "雨" to 3)
         assertEquals(listOf("雨" to 3), filterReadWords(read, "雨"))
