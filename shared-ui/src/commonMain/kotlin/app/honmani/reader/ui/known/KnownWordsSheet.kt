@@ -154,6 +154,7 @@ import app.honmani.reader.sharedui.resources.known_wanikani_no_token
 import app.honmani.reader.sharedui.resources.known_wanikani_offline
 import app.honmani.reader.sharedui.resources.known_wanikani_privacy
 import app.honmani.reader.sharedui.resources.known_wanikani_rate_limited
+import app.honmani.reader.sharedui.resources.known_wanikani_remember
 import app.honmani.reader.sharedui.resources.known_wanikani_token
 import app.honmani.reader.sharedui.resources.known_word_list
 import app.honmani.reader.sharedui.resources.known_word_list_details
@@ -204,7 +205,7 @@ class KnownWordsFlow(
 
         data object Paste : Step
 
-        /** Asks for the WaniKani token (kept only in [waniKaniToken], never saved). */
+        /** Asks for the WaniKani token (in [waniKaniToken]; saved only if the reader ticks "Remember"). */
         data object WaniKani : Step
 
         data class Review(val plan: KnownPlan, val dictionary: String? = null) : Step
@@ -238,6 +239,7 @@ class KnownWordsFlow(
     /** The WaniKani token while the steps are open, so "Try again" keeps it; in memory only, cleared on [cancel]. */
     var waniKaniToken by mutableStateOf("")
     var waniKaniKanji by mutableStateOf(false)
+    var waniKaniRemember by mutableStateOf(false)
 
     /**
      * What the most common words lack. "Downloading" only while the requested download is still
@@ -278,14 +280,20 @@ class KnownWordsFlow(
     }
 
     fun showWaniKani() {
+        container.waniKaniToken.remembered()?.let {
+            waniKaniToken = it
+            waniKaniRemember = true
+        }
         step = Step.WaniKani
     }
 
-    /** Reads the reader's WaniKani items at Guru and above with [waniKaniToken], which is not saved anywhere. */
+    /** Reads the reader's WaniKani items at Guru and above with [waniKaniToken], and then remembers the token or forgets it. */
     fun waniKani() = work {
         val token = waniKaniToken
         try {
-            container.knownWords.planWaniKani(token, waniKaniKanji)?.let { Step.Review(it) }
+            val plan = container.knownWords.planWaniKani(token, waniKaniKanji)
+            with(container.waniKaniToken) { if (waniKaniRemember) remember(token) else forget() }
+            plan?.let { Step.Review(it) }
                 ?: Step.Problem(textOf(Res.string.known_wanikani_empty))
         } catch (e: WaniKaniException) {
             Step.Problem(
@@ -407,6 +415,7 @@ class KnownWordsFlow(
         step = null
         waniKaniToken = ""
         waniKaniKanji = false
+        waniKaniRemember = false
     }
 
     var undoing by mutableStateOf(emptySet<Long>())
@@ -690,6 +699,14 @@ private fun KnownWordsDialogs(flow: KnownWordsFlow, onOpenDictionaries: (() -> U
                         ) {
                             Checkbox(checked = kanji, onCheckedChange = null)
                             Text(stringResource(Res.string.known_wanikani_kanji), modifier = Modifier.padding(start = 8.dp))
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
+                                .toggleable(flow.waniKaniRemember, role = Role.Checkbox) { flow.waniKaniRemember = it },
+                        ) {
+                            Checkbox(checked = flow.waniKaniRemember, onCheckedChange = null)
+                            Text(stringResource(Res.string.known_wanikani_remember), modifier = Modifier.padding(start = 8.dp))
                         }
                         Text(stringResource(Res.string.known_wanikani_privacy), style = MaterialTheme.typography.bodySmall)
                     }

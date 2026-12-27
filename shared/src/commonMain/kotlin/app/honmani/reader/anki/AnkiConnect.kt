@@ -246,6 +246,9 @@ class AnkiConnect(
     override fun deckNotes(deck: String): List<AnkiNote>? =
         queryNotes("deck:\"${escapeQuery(deck)}\"")
 
+    override fun deckNoteIds(deck: String, search: String): Set<Long>? =
+        findNoteIds("deck:\"${escapeQuery(deck)}\" $search")?.toSet()
+
     override fun fieldNames(noteType: Long): List<String> {
         val modelName = resolveModelName(noteType) ?: return emptyList()
         return fetchFieldNames(modelName)
@@ -290,12 +293,14 @@ class AnkiConnect(
         }.getOrDefault(emptyList())
     }
 
+    private fun findNoteIds(query: String): List<Long>? {
+        val response = invoke("findNotes", buildJsonObject { put("query", query) })
+        if (!response.ok) return null
+        return runCatching { response.result?.jsonArray?.mapNotNull { it.jsonPrimitive.longOrNull } }.getOrNull()
+    }
+
     private fun queryNotes(query: String): List<AnkiNote>? {
-        val findResponse = invoke("findNotes", buildJsonObject { put("query", query) })
-        if (!findResponse.ok) return null
-        val ids = runCatching {
-            findResponse.result?.jsonArray?.mapNotNull { it.jsonPrimitive.longOrNull }
-        }.getOrNull() ?: return null
+        val ids = findNoteIds(query) ?: return null
         if (ids.isEmpty()) return emptyList()
         val notes = ArrayList<AnkiNote>(ids.size)
         for (chunk in ids.chunked(NOTE_CHUNK)) {

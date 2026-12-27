@@ -11,9 +11,15 @@ data class WantedWord(val text: String, val reading: String? = null)
 
 /**
  * What [KnownWordResolver.resolve] found: the words to mark ([words]), what no dictionary knows
- * ([unmatched], as written) and how many were left out as names ([names]).
+ * ([unmatched], as written) and how many were left out as names ([names]). [asked]: the text each
+ * of [words] was found for.
  */
-data class ResolvedWords(val words: List<KnownCandidate>, val unmatched: List<String>, val names: Int = 0)
+data class ResolvedWords(
+    val words: List<KnownCandidate>,
+    val unmatched: List<String>,
+    val names: Int = 0,
+    val asked: Map<KnownCandidate, String> = emptyMap(),
+)
 
 /**
  * Turns written words into the dictionary forms and readings Honmani saves (the same ones a
@@ -30,6 +36,7 @@ class KnownWordResolver(private val lookup: DictionaryLookup) {
     ): ResolvedWords {
         val words = LinkedHashMap<String, KnownCandidate>()
         val unmatched = ArrayList<String>()
+        val asked = HashMap<KnownCandidate, String>()
         var names = 0
         var done = 0
         for (chunk in wanted.chunked(CHUNK)) {
@@ -57,14 +64,17 @@ class KnownWordResolver(private val lookup: DictionaryLookup) {
                 if (found != null && found.isEmpty()) {
                     names++
                 } else if (found != null) {
-                    for (candidate in found) words.putIfAbsent("${candidate.expression}\u0000${candidate.reading}", candidate)
+                    for (candidate in found) {
+                        val first = words.getOrPut("${candidate.expression}\u0000${candidate.reading}") { candidate }
+                        asked.putIfAbsent(first, word.text)
+                    }
                 } else if (written.isEmpty() || candidates.isNotEmpty()) {
                     unmatched += word.text
                 }
                 onProgress(++done)
             }
         }
-        return ResolvedWords(words.values.toList(), unmatched, names)
+        return ResolvedWords(words.values.toList(), unmatched, names, asked)
     }
 
     /**

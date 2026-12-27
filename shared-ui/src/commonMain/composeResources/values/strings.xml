@@ -119,8 +119,8 @@
     <string name="settings_lookup_text_size_details">Scales the text in the lookup panel; 100% is the usual size</string>
     <string name="settings_show_pitch">Show pitch accent</string>
     <string name="settings_show_pitch_details">Pitch accent over the reading. Anki cards get it either way.</string>
-    <string name="settings_show_book_count">Show uses in this book</string>
-    <string name="settings_show_book_count_details">How often the word occurs in the open book, with all its forms; a tap searches the book. Once the book is graded.</string>
+    <string name="settings_show_book_count">Show uses in your books</string>
+    <string name="settings_show_book_count_details">How often the word occurs in the open book, with all its forms; a tap searches the book. Under “Examples”, sentences with the word from what you have already read. Once a book is graded.</string>
     <string name="settings_previous_sentence_details">Shows the sentence before the tapped one, dimmed, in the lookup panel</string>
     <string name="settings_animations">Animations</string>
     <string name="settings_animations_details">Screens fade, panels slide and cards move. The book page never animates.</string>
@@ -882,23 +882,45 @@
         <item quantity="other">%1$d words found in Anki</item>
     </plurals>
     <string name="anki_check_failed">Could not read Anki. Open Anki once, then try again.</string>
-    <string name="action_mark_known_from_anki">Mark words from an Anki deck as known</string>
-    <string name="anki_known_summary">Words learned in Anki show as known here.</string>
+    <string name="action_mark_known_from_anki">Bring over what you learned in Anki</string>
+    <string name="anki_known_summary">Known words, and those you are still learning with their progress.</string>
     <string name="anki_known_offer">Using Anki?</string>
-    <string name="anki_known_choose">Mark known words</string>
+    <string name="anki_known_choose">Bring your words</string>
     <string name="words_card_hide">Hide this suggestion</string>
     <string name="anki_known_pick_deck">Which deck?</string>
     <string name="anki_known_no_decks">Anki has no decks to read. Open Anki once, then try again.</string>
     <string name="anki_known_failed">Could not read the deck. Open Anki once, then try again.</string>
-    <plurals name="anki_known_none">
-        <item quantity="one">%2$s has %1$d note, but no word on it is new to Known.</item>
-        <item quantity="other">%2$s has %1$d notes, but no word on them is new to Known.</item>
-    </plurals>
     <plurals name="anki_known_title">
         <item quantity="one">Mark %1$d word as known?</item>
         <item quantity="other">Mark %1$d words as known?</item>
     </plurals>
-    <string name="anki_known_text">The %1$s deck has %2$d notes. %3$d of its words you already saved move to Known, and %4$d more are added as known. %5$d notes without a word are skipped. You can undo this under “Tell Honmani what you already know”.</string>
+    <plurals name="anki_known_none">
+        <item quantity="one">%2$s has %1$d note, but no word on it is new to Known.</item>
+        <item quantity="other">%2$s has %1$d notes, but no word on them is new to Known.</item>
+    </plurals>
+    <string name="anki_known_studied">What I have learned</string>
+    <string name="anki_known_every">Every word of the deck</string>
+    <string name="anki_known_become">become known</string>
+    <string name="anki_known_learning">still learning, with your progress</string>
+    <string name="anki_known_saved">saved already, stay as they are</string>
+    <string name="anki_known_left_out">not studied yet, left out</string>
+    <string name="anki_known_unmatched">not in your dictionaries</string>
+    <string name="anki_known_where">Review the words you are learning</string>
+    <string name="anki_known_in_anki">In Anki, as before</string>
+    <string name="anki_known_in_honmani">In Honmani from now on</string>
+    <string name="anki_known_undo">Your Anki deck stays unchanged. You can undo this under “Tell Honmani what you already know”.</string>
+    <string name="anki_known_bring">Bring them over</string>
+    <plurals name="anki_known_done_learning">
+        <item quantity="one">%1$d word you are learning added</item>
+        <item quantity="other">%1$d words you are learning added</item>
+    </plurals>
+    <string name="picture_label">Picture with text to tap</string>
+    <string name="picture_reading">Reading the text</string>
+    <string name="picture_tap">Tap a word to look it up</string>
+    <string name="picture_no_text">No Japanese text found in this picture</string>
+    <string name="picture_failed">This picture could not be read.</string>
+    <string name="picture_models">To read the text in pictures, Honmani needs a one-time download of %1$d MB. After that it works offline, and pictures never leave your device.</string>
+    <string name="picture_download">Download</string>
     <string name="anki_known_mark">Mark as known</string>
     <plurals name="anki_known_done">
         <item quantity="one">%1$d word marked as known</item>
@@ -913,13 +935,14 @@
     <string name="known_paste_hint">One word per line</string>
     <string name="known_check">Check</string>
     <string name="known_anki_deck">Anki deck</string>
-    <string name="known_anki_deck_details">Every word of one of your Anki decks.</string>
+    <string name="known_anki_deck_details">What you learned in one of your decks, with its progress.</string>
     <string name="known_wanikani">WaniKani</string>
-    <string name="known_wanikani_details">Your vocabulary at Guru (stage 5) and above.</string>
+    <string name="known_wanikani_details">Your vocabulary at Guru (stage 5) and above. Do it again later to bring the new words.</string>
     <string name="known_wanikani_intro">Marks the WaniKani vocabulary you have at Guru (stage 5) and above as known. In WaniKani, open Settings → API Tokens and create a token without any permissions; paste it here.</string>
     <string name="known_wanikani_token">API token</string>
     <string name="known_wanikani_kanji">Also mark kanji at Guru (stage 5) and above</string>
-    <string name="known_wanikani_privacy">The token is sent only to api.wanikani.com, only now, and Honmani does not keep it.</string>
+    <string name="known_wanikani_privacy">The token is sent only to api.wanikani.com, only when you press Check. If remembered, it is kept encrypted on this device and never backed up.</string>
+    <string name="known_wanikani_remember">Remember the token, to bring new words later</string>
     <string name="known_wanikani_no_token">Paste your WaniKani API token first.</string>
     <string name="known_wanikani_bad_token">WaniKani did not accept that token. Check that you copied all of it.</string>
     <string name="known_wanikani_offline">Could not reach WaniKani. Check your internet connection and try again.</string>
@@ -1001,7 +1024,7 @@
         <item quantity="other">%1$d you changed since stay.</item>
     </plurals>
     <string name="known_card_text">Tell Honmani what you already know</string>
-    <string name="known_card_details">Mark the most common words, a word list or an Anki deck as known, so new words stand out.</string>
+    <string name="known_card_details">From Anki, WaniKani, a word list or a quick quiz, so new words stand out.</string>
     <string name="known_card_open">Choose</string>
     <string name="anki_failed">The card could not be added. Open Anki once, then try again.</string>
     <string name="anki_failed_no_space">The card could not be added: there is not enough free space on this device.</string>
@@ -2245,6 +2268,7 @@
     <string name="about_mihon_schema">Mihon backup schema</string>
     <string name="about_mihon_schema_details">Compatible .tachibk progress reader · Apache 2.0</string>
     <string name="reader_jump_back">Back to where you were</string>
+    <string name="manga_crop_margins">Cut empty page margins</string>
     <string name="manga_bubble_frames">Frames around speech bubbles</string>
     <string name="manga_add">Add manga</string>
     <string name="manga_add_folder">Add manga folder</string>

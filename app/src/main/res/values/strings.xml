@@ -3,6 +3,7 @@
     <!-- The launcher name of release builds (manifest placeholder, so lint sees no use). -->
     <string name="app_name" tools:ignore="UnusedResources">Honmani</string>
 
+    <string name="share_picture_label">Look up words</string>
     <string name="share_as_book_label">Add as a book</string>
 
     <string name="read_aloud_play">Play</string>

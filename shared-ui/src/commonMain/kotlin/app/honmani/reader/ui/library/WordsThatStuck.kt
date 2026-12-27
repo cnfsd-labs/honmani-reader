@@ -11,10 +11,10 @@ object WordsThatStuck {
     /** Read on so many times since the lookup; a short story offers few more. */
     private const val KEPT = 3
 
-    /** The best kept of a book's looked-up [words], by the reader's [progress]; the longest first among equals. */
+    /** The best kept of a book's looked-up [words], by the reader's [progress]; words with kanji first, the longest first among equals. */
     fun of(words: List<WordEntity>, progress: Map<Long, WordStep>): List<String> = words
         .filter { !it.ignored && !isLooseKana(it) && (progress[it.id]?.steps ?: 0) >= KEPT }
-        .sortedWith(compareByDescending<WordEntity> { progress[it.id]?.steps }.thenByDescending { it.expression.length })
+        .sortedWith(compareByDescending<WordEntity> { word -> word.expression.any { it in '一'..'鿿' } }.thenByDescending { progress[it.id]?.steps }.thenByDescending { it.expression.length })
         .map { it.expression }
         .distinct()
         .take(SHOWN)

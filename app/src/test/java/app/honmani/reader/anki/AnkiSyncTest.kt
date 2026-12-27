@@ -231,8 +231,51 @@ class AnkiSyncTest {
         val found = sync.deckWords("Core") as DeckWords.Found
 
         assertEquals(4, found.notes)
-        assertEquals(listOf("名前", "猫", "大きい"), found.forms)
+        assertEquals(listOf("名前", "猫", "大きい"), found.words.map { it.form })
         assertEquals(1, found.skipped)
+    }
+
+    @Test
+    fun tellsHowFarTheReaderGotWithEachNote() = runBlocking {
+        for (word in listOf("猫", "犬", "鳥", "魚", "馬", "牛")) deckNote("Core", "Basic", listOf("Word", "Reading"), listOf(word, "よみ"))
+        val ids = anki.deckContents.getValue("Core")
+        anki.cards!!.putAll(
+            mapOf(
+                ids[0] to Card(interval = 40, due = 12),
+                ids[1] to Card(interval = 10, due = 3),
+                ids[2] to Card(interval = 0, due = 0),
+                ids[3] to Card(interval = 5, due = -9),
+                ids[4] to Card(interval = 5, due = 2, suspended = true),
+            ),
+        )
+
+        val found = sync.deckWords("Core") as DeckWords.Found
+
+        assertEquals("よみ", found.words.first().reading)
+        val progress = found.progress!!
+        assertEquals(setOf(ids[0]), progress.known)
+        assertEquals(setOf(ids[1], ids[2], ids[3]), progress.learning.keys)
+        assertEquals(AnkiProgress(11.0, 3), progress.learning[ids[1]])
+        assertEquals(AnkiProgress(1.0, 0), progress.learning[ids[2]])
+        assertEquals(0, progress.learning.getValue(ids[3]).dueInDays)
+
+        anki.cards = null
+        assertNull((sync.deckWords("Core") as DeckWords.Found).progress)
+    }
+
+    @Test
+    fun theWordIsFoundWhereExpressionHoldsTheSentence() {
+        val names = listOf("Expression", "Meaning", "Vocab", "Reading")
+        val notes = listOf(
+            listOf("猫が好きです。", "I like cats", "猫", "ねこ"),
+            listOf("今日は暑いですね。", "It is hot today", "暑い", "あつい"),
+        )
+        assertEquals(2, AnkiWords.wordField(names, notes))
+        assertEquals(0, AnkiWords.wordField(names, notes.map { listOf(it[2]) + it.drop(1) }))
+        assertEquals(1, AnkiWords.wordField(listOf("Expression", "Vocabulary-Kanji"), notes.map { listOf(it[0], it[2]) }))
+        assertEquals(3, AnkiWords.readingField(names))
+        assertEquals("ねこ", AnkiWords.kana("<b>ねこ</b>"))
+        assertNull(AnkiWords.kana("猫"))
     }
 
     @Test
@@ -274,6 +317,8 @@ class AnkiSyncTest {
         assertNull(AnkiWords.extract("[sound:a.mp3]"))
         assertNull(AnkiWords.extract("hello"))
     }
+
+    private data class Card(val interval: Int, val due: Int, val suspended: Boolean = false)
 
     private class FakeAnki : AnkiApi {
         var installed = true
@@ -344,6 +389,29 @@ class AnkiSyncTest {
         override fun deckNotes(deck: String): List<AnkiNote>? {
             failure?.let { throw it }
             return deckContents[deck]?.mapNotNull { notes[it] }
+        }
+
+        /** Interval, due day and state of the card of a note; a note without one is new. Null: no searches. */
+        var cards: MutableMap<Long, Card>? = mutableMapOf()
+
+        /** The few terms of Anki's search that Honmani uses. */
+        override fun deckNoteIds(deck: String, search: String): Set<Long>? {
+            val known = cards ?: return null
+            return deckContents[deck].orEmpty().filter { id ->
+                val card = known[id] ?: return@filter false
+                search.split(' ').all { term ->
+                    val number = term.substringAfterLast('=').substringAfterLast('<').toIntOrNull() ?: 0
+                    when {
+                        term.startsWith("prop:ivl>=") -> card.interval >= number
+                        term.startsWith("prop:ivl<") -> card.interval < number
+                        term.startsWith("prop:due<=") -> card.due <= number
+                        term.startsWith("prop:due=") -> card.due == number
+                        term == "is:learn" -> card.interval == 0
+                        term == "is:suspended" -> card.suspended
+                        else -> error("unknown search $term")
+                    }
+                }
+            }.toSet()
         }
 
         override fun fieldNames(noteType: Long) = fieldNamesByType[noteType].orEmpty()

@@ -22,14 +22,17 @@ import app.honmani.reader.ui.theme.HonmaniAppTheme
 /**
  * Looks up words outside a book, over whatever was on screen: text selected in another app
  * ("Honmani" in its selection menu), text shared to Honmani, or a word typed in (from Words).
- * A text file shared to Honmani is a book: it goes on to the library.
+ * A picture shared to Honmani (a screenshot) shows its text to tap. A text file shared to Honmani
+ * is a book: it goes on to the library.
  */
 class LookupActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        sharedFile(intent)?.let { file ->
-            forwardBook(file)
+        val shared = sharedFile(intent)
+        val picture = shared?.takeIf { intent.type.orEmpty().startsWith("image/") }
+        if (shared != null && picture == null) {
+            forwardBook(shared)
             finish()
             return
         }
@@ -43,15 +46,20 @@ class LookupActivity : ComponentActivity() {
                     LocalHonmaniContainer provides container,
                     LocalPlatformActions provides actions,
                 ) {
-                    LookupScreen(
-                        initialText = text,
-                        onDone = ::finish,
-                        onOpenDictionaries = {
-                            startActivity(Intent(this, MainActivity::class.java).setAction(SearchRequests.ACTION_DICTIONARIES))
-                            finish()
-                        },
-                        preview = isPreview(intent),
-                    )
+                    val openDictionaries = {
+                        startActivity(Intent(this, MainActivity::class.java).setAction(SearchRequests.ACTION_DICTIONARIES))
+                        finish()
+                    }
+                    if (picture != null) {
+                        PictureLookupScreen(load = { read(picture) }, onDone = ::finish, onOpenDictionaries = openDictionaries)
+                    } else {
+                        LookupScreen(
+                            initialText = text,
+                            onDone = ::finish,
+                            onOpenDictionaries = openDictionaries,
+                            preview = isPreview(intent),
+                        )
+                    }
                     AnkiProblemDialog(onOpenCardSettings = {
                         startActivity(Intent(this, MainActivity::class.java).setAction(SearchRequests.ACTION_ANKI_SETTINGS))
                         finish()
@@ -64,6 +72,8 @@ class LookupActivity : ComponentActivity() {
     private fun sharedFile(intent: Intent?): Uri? =
         intent?.takeIf { it.action == Intent.ACTION_SEND }
             ?.let { IntentCompat.getParcelableExtra(it, Intent.EXTRA_STREAM, Uri::class.java) }
+
+    private fun read(picture: Uri): ByteArray? = applicationContext.contentResolver.openInputStream(picture)?.use { it.readBytes() }
 
     /** Hands a shared text file to the library, with this activity's permission to read it. */
     private fun forwardBook(file: Uri) {

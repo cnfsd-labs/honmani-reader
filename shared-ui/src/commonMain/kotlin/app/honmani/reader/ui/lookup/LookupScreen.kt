@@ -95,10 +95,6 @@ fun LookupScreen(
     preview: Boolean = false,
     viewModel: ReaderViewModel = viewModel(factory = if (preview) ReaderViewModel.searchFactory(LocalHonmaniContainer.current) else ReaderViewModel.factory(LocalHonmaniContainer.current)),
 ) {
-    val messages = rememberMessages()
-    val panel by viewModel.panel.collectAsStateWithLifecycle()
-    val anki = rememberAnkiAccess()
-    val ankiEnabled = rememberAnkiEnabled()
     var query by rememberSaveable { mutableStateOf(initialText) }
     // The text looked up and where in it; -1 before the first lookup.
     var looked by rememberSaveable { mutableStateOf(initialText) }
@@ -121,16 +117,6 @@ fun LookupScreen(
             focus.requestFocus()
         }
     }
-    LaunchedEffect(viewModel) {
-        viewModel.ankiResults.collect { (expression, result) -> showAnkiResult(messages, expression, result) }
-    }
-    CollectHaptics(viewModel.haptics)
-    CollectSounds(viewModel.sounds)
-    LaunchedEffect(viewModel) {
-        viewModel.voiceProblems.collect { showVoiceProblem(messages, it) }
-    }
-    val undoSnackbar = remember { SnackbarHostState() }
-    PanelUndo(viewModel, undoSnackbar)
     PlatformBackHandler { if (!viewModel.back()) onDone() }
 
     Column(
@@ -181,42 +167,71 @@ fun LookupScreen(
                 }
             }
         }
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                // A tap beside the panel closes the lookup, as one beside a dialog does.
-                .dismissOnTap(onDone),
-        ) {
-            val state = panel
-            if (state != null) {
-                LookupPanel(
-                    state = state,
-                    onClose = onDone,
-                    onAddToAnki = { group -> anki.whenReady { viewModel.addToAnki(group) } },
-                    showAnki = ankiEnabled,
-                    onSetStarred = viewModel::setStarred,
-                    onSetFurigana = viewModel::setFurigana,
-                    onSetIgnored = viewModel::setIgnored,
-                    onMarkLearned = viewModel::markLearned,
-                    onListen = viewModel::listen,
-                    onLookupWord = viewModel::lookupWord,
-                    onShowKanji = viewModel::showKanji,
-                    onBack = { viewModel.back() },
-                    onReadSentence = viewModel::readSentence,
-                    onLearn = if (preview) viewModel::learn else null,
-                    onRemove = if (preview) viewModel::removeWord else null,
-                    onShorterMatch = { viewModel.changeMatch(longer = false) },
-                    onLongerMatch = { viewModel.changeMatch(longer = true) },
-                    onOpenDictionaries = onOpenDictionaries,
-                    availableHeight = maxHeight,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .keepTaps(),
-                )
-            }
-            SnackbarHost(undoSnackbar, modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+        LookupPanelArea(
+            viewModel, preview, onDone, onOpenDictionaries,
+            // A tap beside the panel closes the lookup, as one beside a dialog does.
+            dismissBeside = true,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+/**
+ * The lookup panel at the bottom of the space, with its messages, sounds and undo.
+ * [dismissBeside]: a tap beside the panel closes it; else such taps reach what is behind.
+ */
+@Composable
+internal fun LookupPanelArea(
+    viewModel: ReaderViewModel,
+    preview: Boolean,
+    onClose: () -> Unit,
+    onOpenDictionaries: () -> Unit,
+    dismissBeside: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val messages = rememberMessages()
+    val panel by viewModel.panel.collectAsStateWithLifecycle()
+    val anki = rememberAnkiAccess()
+    val ankiEnabled = rememberAnkiEnabled()
+    LaunchedEffect(viewModel) {
+        viewModel.ankiResults.collect { (expression, result) -> showAnkiResult(messages, expression, result) }
+    }
+    CollectHaptics(viewModel.haptics)
+    CollectSounds(viewModel.sounds)
+    LaunchedEffect(viewModel) {
+        viewModel.voiceProblems.collect { showVoiceProblem(messages, it) }
+    }
+    val undoSnackbar = remember { SnackbarHostState() }
+    PanelUndo(viewModel, undoSnackbar)
+    BoxWithConstraints(modifier.fillMaxWidth().then(if (dismissBeside) Modifier.dismissOnTap(onClose) else Modifier)) {
+        val state = panel
+        if (state != null) {
+            LookupPanel(
+                state = state,
+                onClose = onClose,
+                onAddToAnki = { group -> anki.whenReady { viewModel.addToAnki(group) } },
+                showAnki = ankiEnabled,
+                onSetStarred = viewModel::setStarred,
+                onSetFurigana = viewModel::setFurigana,
+                onSetIgnored = viewModel::setIgnored,
+                onMarkLearned = viewModel::markLearned,
+                onListen = viewModel::listen,
+                onLookupWord = viewModel::lookupWord,
+                onShowKanji = viewModel::showKanji,
+                onBack = { viewModel.back() },
+                onReadSentence = viewModel::readSentence,
+                onLearn = if (preview) viewModel::learn else null,
+                onRemove = if (preview) viewModel::removeWord else null,
+                onShorterMatch = { viewModel.changeMatch(longer = false) },
+                onLongerMatch = { viewModel.changeMatch(longer = true) },
+                onOpenDictionaries = onOpenDictionaries,
+                availableHeight = maxHeight,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .keepTaps(),
+            )
         }
+        SnackbarHost(undoSnackbar, modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
     }
 }
 

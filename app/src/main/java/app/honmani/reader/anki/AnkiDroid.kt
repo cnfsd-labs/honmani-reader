@@ -242,9 +242,17 @@ class AnkiDroid(context: Context) : AnkiApi {
 
     override fun notes(noteType: Long): List<AnkiNote>? = readNotes(NOTES_V2, "$NOTE_TYPE=$noteType")
 
-    override fun deckNotes(deck: String): List<AnkiNote>? {
+    override fun deckNotes(deck: String): List<AnkiNote>? = readNotes(NOTES, inDeck(deck))
+
+    // AnkiDroid answers a search without hits with no cursor at all; a search it can't do throws.
+    override fun deckNoteIds(deck: String, search: String): Set<Long>? =
+        resolver.query(NOTES, arrayOf(ID), "${inDeck(deck)} $search", null, null)?.use { cursor ->
+            buildSet { while (cursor.moveToNext()) cursor.long(ID)?.let(::add) }
+        }.orEmpty()
+
+    private fun inDeck(deck: String): String {
         val quoted = deck.replace("\\", "\\\\").replace("\"", "\\\"").replace("*", "\\*").replace("_", "\\_")
-        return readNotes(NOTES, "deck:\"$quoted\"")
+        return "deck:\"$quoted\""
     }
 
     private fun readNotes(uri: Uri, selection: String): List<AnkiNote>? =

@@ -2,17 +2,24 @@ package app.honmani.reader.known
 
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import app.honmani.reader.anki.AnkiProgress
+import app.honmani.reader.anki.DeckProgress
+import app.honmani.reader.anki.DeckWord
 import app.honmani.reader.data.HonmaniDatabase
 import app.honmani.reader.data.dictionary.DictionaryImporter
 import app.honmani.reader.data.dictionary.index
 import app.honmani.reader.data.dictionary.writeZip
 import app.honmani.reader.data.difficulty.LexiconLoader
 import app.honmani.reader.data.difficulty.LexiconSources
+import app.honmani.reader.data.review.Grade
+import app.honmani.reader.data.review.ReviewRepository
 import app.honmani.reader.data.words.KnownBatchRepository
 import app.honmani.reader.data.words.KnownCandidate
 import app.honmani.reader.data.words.KnownSource
+import app.honmani.reader.data.words.KnownUndo
 import app.honmani.reader.data.words.LookedUpWord
 import app.honmani.reader.data.words.WordRepository
+import app.honmani.reader.data.words.WordScheduler
 import app.honmani.reader.data.words.WordStatus
 import app.honmani.reader.lookup.DictionaryLookup
 import kotlinx.coroutines.test.runTest
@@ -178,7 +185,7 @@ class KnownWordsTest {
         WordRepository(database).record(LookedUpWord("猫", "ねこ", "cat", "猫", "猫だ。", 0))
         known.confirm(known.planWordList("l", WordListParser.parse("犬\n")))
 
-        val plan = known.planDeck("Core", listOf("猫", "犬", "食べる", "qqq"), skippedNotes = 2)
+        val plan = known.planDeck("Core", listOf("猫", "犬", "食べる", "qqq").map { WantedWord(it) }, skippedNotes = 2)
 
         assertEquals(1, plan.change.created)
         assertEquals(1, plan.change.upgraded)
@@ -188,6 +195,43 @@ class KnownWordsTest {
         val (id, _) = known.confirm(plan)
         assertEquals(KnownSource.ANKI_DECK, database.knownBatchDao().batch(id!!)!!.source)
         assertEquals(WordStatus.LEARNED, statusOf("猫"))
+    }
+
+    @Test
+    fun aStudiedDeckBringsKnownWords_andThoseBeingLearnedWithTheirProgress_andCanBeUndone() = runTest {
+        jmdict()
+        val words = listOf(DeckWord(1, "猫"), DeckWord(2, "犬"), DeckWord(3, "食べる"), DeckWord(4, "高い"))
+        val progress = DeckProgress(known = setOf(1), learning = mapOf(2L to AnkiProgress(8.0, 3), 4L to AnkiProgress(2.0, 0)))
+        val every = known.planDeck("Core", words.map { WantedWord(it.form) }, skippedNotes = 0)
+        val reviews = ReviewRepository(database)
+
+        val plan = known.planStudied(every, words, progress)
+        assertEquals(1, plan.change.created)
+        assertEquals(2, plan.change.learning)
+        assertEquals(1, plan.leftOut)
+
+        // Still Anki's to review: marked as in Anki, no card here.
+        val (inAnki, _) = known.confirm(plan)
+        val dog = database.wordDao().find("犬", "いぬ")!!
+        assertEquals(WordStatus.LEARNING, dog.status)
+        assertEquals(2L, dog.ankiNoteId)
+        assertEquals(WordScheduler.ANKI, dog.scheduler)
+        assertNull(reviews.card(dog.id))
+        assertEquals(WordStatus.LEARNED, statusOf("猫"))
+        assertEquals(3, known.batches.undo(inAnki!!).removed)
+        assertNull(database.wordDao().find("犬", "いぬ"))
+
+        // Honmani's from now on: a card that goes on where Anki was.
+        val (here, _) = known.confirm(plan) { reviews.carriedOver(it.stability, it.dueInDays) }
+        val moved = database.wordDao().find("犬", "いぬ")!!
+        val card = reviews.card(moved.id)!!
+        assertNull(moved.ankiNoteId)
+        assertEquals(8.0, card.stability, 0.0)
+        assertEquals(3, reviews.daysUntil(card.due))
+        assertEquals(1, reviews.dueCount())
+        // A word reviewed since is the reader's own now.
+        reviews.record(moved.id, Grade.GOOD)
+        assertEquals(KnownUndo(removed = 2, leftAlone = 1), known.batches.undo(here!!))
     }
 
     @Test

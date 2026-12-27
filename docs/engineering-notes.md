@@ -74,6 +74,8 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
   A new recording must be CC0 at its source, free of voices and sudden noises, and pass `AmbienceRecordingsTest` (loudness).
 - **What a word's mark says:** its tint fades as reading takes it from new over learning and familiar (`WordProgress.FAMILIAR`) to known,
   so a known page is a clean page. "Met before" in the lookup shows the last *other* sentence of a word (`EarlierMeeting`).
+  `ReadSentences` adds sentences of books read before to "Examples": only parts already read (no spoilers), not for words a book uses all the time;
+  each word's first place per book stays in memory, the sentence is read from the file when the row is opened.
 - **The road ahead** (`BookRoad`) counts only words beyond the most common ones: common words not known yet are everywhere alike and would flatten it.
 - **Chapters in the reader menu** are the book's documents (`BookText.chapters`), as ttu's table of contents often has no usable places; tiny ones
   (cover, title page) count to the next. **Highlight of the day** (`HighlightOfTheDay`, Progress) needs no stored state: the day picks it.
@@ -87,6 +89,16 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
   so a deleted chapter only means no picture. The sentence is found in the page's recognised text, which may differ a little.
 - **The lookup panel over manga** (and on the desktop) draws words with the book panel's `LookupGroupItem`; the page slides up while the panel
   would cover the bubble (`MangaGestureMath.shiftAbovePanel`).
+- **"You can read this now"** (`NowReadable`, Progress): a sentence in which several words were looked up long ago and all are known by now. The day picks it;
+  nothing is stored.
+- **What was learned in Anki** (`DeckProgressReader`, `KnownWords.planStudied`): no Anki interface hands out many cards' schedules quickly, but all take
+  Anki's search, so the notes are asked for in ranges (`prop:ivl`, `prop:due`). Words known by Honmani's own line become Known, those being learned
+  come with their interval, new ones stay out. A one-time copy into an undoable batch, nothing is ever written to the deck; reviews stay in Anki
+  unless the reader moves them. A batch word with `created` and status Learning is one still being learned.
+- **Shared pictures** (`PictureReader`, `PictureLookupScreen`): read with the PDF models, which know horizontal and vertical lines; dark screens are
+  inverted first. An overlay over other apps was decided against: it needs the accessibility or screen-capture permissions Play asks to justify.
+- **Empty manga margins** (`PageMargins`, off by default): only the fitted rectangle changes, so taps, bubbles and zoom work with the whole page's
+  coordinates as before.
 - **Background sound's timer** lives in `AmbiencePlayer` only, never in the settings: tonight's timer must not silence tomorrow's book.
 - **Colours of a highlight stand under the first word** (`HighlightControls.underWord`): a tap inside one is mostly a question about the word.
   For a new highlight they stand on top, as that is what the long press was for.

@@ -1,5 +1,6 @@
 package app.honmani.reader.anki
 
+import app.honmani.reader.data.review.ReviewRules
 import app.honmani.reader.data.words.WordRepository
 import app.honmani.reader.diagnostics.logWarning
 import kotlin.coroutines.cancellation.CancellationException
@@ -23,10 +24,22 @@ sealed interface AnkiCheck {
     data class Failed(val reason: String) : AnkiCheck
 }
 
+/** The word on the note [note]: as written, with its reading if the note has one in kana. */
+data class DeckWord(val note: Long, val form: String, val reading: String? = null)
+
 /** The outcome of [AnkiSync.deckWords]. */
 sealed interface DeckWords {
-    /** The deck has [notes] notes; [forms] are the words on them, [skipped] notes had no word to take. */
-    data class Found(val deck: String, val notes: Int, val forms: List<String>, val skipped: Int) : DeckWords
+    /**
+     * The deck has [notes] notes; [words] are the words on them, [skipped] notes had no word to take.
+     * [progress] is how far the reader got with them, null if Anki did not tell.
+     */
+    data class Found(
+        val deck: String,
+        val notes: Int,
+        val words: List<DeckWord>,
+        val skipped: Int,
+        val progress: DeckProgress? = null,
+    ) : DeckWords
 
     data object NotInstalled : DeckWords
 
@@ -99,19 +112,32 @@ class AnkiSync(
     }
 
     /**
-     * Reads the notes of [deck] and the word on each. The word of a note is its field named like Expression, Word or Front, else its first field,
-     * cleaned of markup and readings ([AnkiWords]).
+     * Reads the notes of [deck], the word on each and how far the reader got with it. The word of a
+     * note is found by the names of its fields and by what they hold, cleaned of markup and readings
+     * ([AnkiWords]). A word with an interval of [knownAfterDays] or more counts as known.
      */
-    suspend fun deckWords(deck: String): DeckWords = guarded({ DeckWords.Failed(it) }) {
+    suspend fun deckWords(deck: String, knownAfterDays: Int = ReviewRules.DEFAULT_KNOWN_AFTER_DAYS): DeckWords = guarded({ DeckWords.Failed(it) }) {
         if (anki.packageName() == null) return@guarded DeckWords.NotInstalled
         if (!anki.hasPermission()) return@guarded DeckWords.NoPermission
         val notes = anki.deckNotes(deck) ?: return@guarded DeckWords.Failed("AnkiDroid gave no answer")
-        val fieldNames = notes.map { it.noteType }.distinct().associateWith { anki.fieldNames(it) }
-        val forms = notes.map { note ->
-            val index = AnkiWords.fieldIndex(fieldNames[note.noteType].orEmpty())
-            AnkiWords.extract(note.fields.getOrNull(index).orEmpty())
+        val fields = notes.groupBy { it.noteType }.mapValues { (type, ofType) ->
+            val names = anki.fieldNames(type)
+            AnkiWords.wordField(names, ofType.map { it.fields }) to AnkiWords.readingField(names)
         }
-        DeckWords.Found(deck, notes.size, forms.filterNotNull().distinct(), forms.count { it == null })
+        val words = notes.mapNotNull { note ->
+            val (word, reading) = fields.getValue(note.noteType)
+            val form = AnkiWords.extract(note.fields.getOrNull(word).orEmpty()) ?: return@mapNotNull null
+            DeckWord(note.id, form, reading?.let { AnkiWords.kana(note.fields.getOrNull(it).orEmpty()) })
+        }
+        DeckWords.Found(deck, notes.size, words, notes.size - words.size, progress(deck, knownAfterDays))
+    }
+
+    /** Null when this Anki can't be searched for it: the words can still be marked without. */
+    private fun progress(deck: String, knownAfterDays: Int): DeckProgress? = try {
+        DeckProgressReader.read(anki, deck, knownAfterDays)
+    } catch (e: Exception) {
+        logWarning("Honmani.anki", "Anki did not tell the progress of a deck", e)
+        null
     }
 
     /** Records that a deck was imported as known, so the Words list stops offering it. */
@@ -134,18 +160,52 @@ class AnkiSync(
 /** Finds the Japanese word on an Anki note. */
 object AnkiWords {
     private val NAMES = listOf(
+        "vocabularykanji", "vocabkanji", "wordkanji", "wordexpression", "targetword",
         "expression", "word", "front", "vocab", "vocabulary", "kanji", "japanese", "term",
         "単語", "表現", "語", "言葉", "漢字", "表",
     )
 
+    private val READING_NAMES = listOf(
+        "vocabularykana", "vocabkana", "wordkana", "wordreading", "expressionreading", "vocabularyreading", "vocabreading",
+        "reading", "kana", "hiragana", "読み", "読み方", "よみ", "かな",
+    )
+
+    /** Notes looked at to tell a field of words from one of sentences, and the longest text that is a word. */
+    private const val SAMPLE = 60
+    private const val WORD_LENGTH = 10
+
+    private fun plain(name: String) = name.lowercase().filterNot { it.isWhitespace() || it == '-' || it == '_' }
+
     /** The field of a note type to take the word from: one named like [NAMES], else the first. */
     fun fieldIndex(fieldNames: List<String>): Int {
-        for (name in NAMES) {
-            val i = fieldNames.indexOfFirst { it.trim().equals(name, ignoreCase = true) }
-            if (i >= 0) return i
-        }
-        return 0
+        val names = fieldNames.map(::plain)
+        return NAMES.firstNotNullOfOrNull { name -> names.indexOf(name).takeIf { it >= 0 } } ?: 0
     }
+
+    /** The field of a note type with the reading of the word, if one is named like that. */
+    fun readingField(fieldNames: List<String>): Int? {
+        val names = fieldNames.map(::plain)
+        return READING_NAMES.firstNotNullOfOrNull { name -> names.indexOf(name).takeIf { it >= 0 } }
+    }
+
+    /**
+     * The field to take the word from, for [notes] of one note type: the one [fieldIndex] names,
+     * unless it mostly holds something else (many decks call the sentence "Expression"); then the
+     * field that holds a word most often, the first of equals.
+     */
+    fun wordField(fieldNames: List<String>, notes: List<List<String>>): Int {
+        val named = fieldIndex(fieldNames)
+        val sample = notes.take(SAMPLE)
+        fun words(field: Int) = sample.count { note -> extract(note.getOrNull(field).orEmpty())?.let(::isWord) == true }
+        if (sample.isEmpty() || words(named) * 2 >= sample.size) return named
+        val best = (0 until (sample.maxOf { it.size })).maxByOrNull(::words) ?: return named
+        return if (words(best) > words(named)) best else named
+    }
+
+    private fun isWord(text: String) = text.length <= WORD_LENGTH && text.none { it in "。、！？!?「」" }
+
+    /** The reading in a field's [html], if it is one word in kana. */
+    fun kana(html: String): String? = extract(html)?.takeIf { text -> text.all { it in 'ぁ'..'ゖ' || it in 'ァ'..'ヶ' || it == 'ー' } }
 
     private val READING_RUBY = Regex("<rt>.*?</rt>|<rp>.*?</rp>", RegexOption.IGNORE_CASE)
     private val LINE_BREAK = Regex("<br\\s*/?>|</div>|</p>", RegexOption.IGNORE_CASE)

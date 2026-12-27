@@ -8,14 +8,10 @@
  */
 package app.honmani.reader.sharedui.manga
 
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.currentCoroutineContext
-import java.util.concurrent.ConcurrentHashMap
 import androidx.compose.ui.graphics.ImageBitmap
 import app.honmani.reader.data.library.DocumentTree
 import app.honmani.reader.data.manga.MangaArchive
+import app.honmani.reader.data.manga.MangaBox
 import app.honmani.reader.data.manga.MangaChapter
 import app.honmani.reader.data.manga.MangaChapterSource
 import app.honmani.reader.data.manga.MangaLibraryStore
@@ -31,9 +27,14 @@ import app.honmani.reader.platform.HonmaniLog
 import app.honmani.reader.sharedui.platform.HonmaniContainer
 import java.io.File
 import java.io.FileOutputStream
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 private const val IO_TAG = "Honmani.manga.ui"
@@ -85,15 +86,24 @@ internal class MangaBitmapCache<K>(
  */
 internal class MangaPageLoader(
     private val cache: MangaBitmapCache<Int>,
+    /** Finds the drawing within a page's empty edges; null to show whole pages. */
+    private val contentOf: ((ImageBitmap) -> MangaBox?)? = null,
     private val decode: (pageIndex: Int) -> ImageBitmap?,
 ) {
+    /** The drawing's part of each loaded page, [WHOLE] where there is no edge to cut. */
+    private val contents = ConcurrentHashMap<Int, MangaBox>()
     private val loading = ConcurrentHashMap<Int, Mutex>()
 
-    fun loaded(pageIndex: Int): ImageBitmap? = cache[pageIndex]
+    /** The page if it is ready to be shown: with its edges found, if they are cut. */
+    fun loaded(pageIndex: Int): ImageBitmap? = cache[pageIndex]?.takeIf { contentOf == null || contents.containsKey(pageIndex) }
+
+    /** The part of the page to fit on the screen; null for all of it. */
+    fun content(pageIndex: Int): MangaBox? = contents[pageIndex]?.takeIf { it != WHOLE }
 
     /** The picture of [pageIndex]; null if it can't be read. Blocks its thread while decoding. */
     suspend fun load(pageIndex: Int): ImageBitmap? = loading.getOrPut(pageIndex) { Mutex() }.withLock {
-        cache[pageIndex] ?: runCatching { decode(pageIndex) }.getOrNull()?.also { cache.put(pageIndex, it) }
+        val page = cache[pageIndex] ?: runCatching { decode(pageIndex) }.getOrNull()?.also { cache.put(pageIndex, it) }
+        page?.also { if (contentOf != null) contents.getOrPut(pageIndex) { contentOf(it) ?: WHOLE } }
     }
 
     /**
@@ -108,6 +118,10 @@ internal class MangaPageLoader(
             currentCoroutineContext().ensureActive()
             if (page in 0 until pageCount) load(page)
         }
+    }
+
+    private companion object {
+        val WHOLE = MangaBox(0f, 0f, 1f, 1f)
     }
 }
 

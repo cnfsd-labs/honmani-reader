@@ -16,6 +16,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -48,29 +49,47 @@ internal fun MetBefore(expression: String, reading: String, sentence: String) {
     val date = remember(met.metAt) {
         mediumDateFormat().format(Instant.ofEpochMilli(met.metAt).atZone(ZoneId.systemDefault()).toLocalDate())
     }
-    val accent = MaterialTheme.colorScheme.primary
-    Column(
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-        modifier = Modifier
-            .padding(vertical = 4.dp)
-            .fillMaxWidth()
-            // A quote's rule at the side, in the accent.
-            .drawBehind { drawRoundRect(accent.copy(alpha = 0.6f), Offset.Zero, Size(3.dp.toPx(), size.height), CornerRadius(1.5.dp.toPx())) }
-            .padding(start = 12.dp)
-            .semantics(mergeDescendants = true) {},
+    QuotedPassage(
+        met.bookTitle?.let { stringResource(Res.string.lookup_met_before_in, date, it) } ?: stringResource(Res.string.lookup_met_before, date),
+        Modifier.semantics(mergeDescendants = true) {},
     ) {
         Text(
-            buildAnnotatedString {
-                append(met.sentence.substring(0, met.start))
-                withStyle(SpanStyle(color = accent, fontWeight = FontWeight.SemiBold)) { append(met.sentence.substring(met.start, met.end)) }
-                append(met.sentence.substring(met.end))
-            },
+            wordInSentence(met.sentence, met.start, met.end),
             style = MaterialTheme.typography.bodyMedium.ja(),
             maxLines = 3,
             overflow = TextOverflow.Ellipsis,
         )
+    }
+}
+
+/** [sentence] with the word at [start] until [end] in the accent colour. */
+@Composable
+internal fun wordInSentence(sentence: String, start: Int, end: Int): AnnotatedString {
+    val accent = MaterialTheme.colorScheme.primary
+    return remember(sentence, start, end, accent) {
+        buildAnnotatedString {
+            append(sentence.substring(0, start))
+            withStyle(SpanStyle(color = accent, fontWeight = FontWeight.SemiBold)) { append(sentence.substring(start, end)) }
+            append(sentence.substring(end))
+        }
+    }
+}
+
+/** A passage of a book in the lookup panel: a quote's rule at the side, and below it [source], where it stands. */
+@Composable
+internal fun QuotedPassage(source: String, modifier: Modifier = Modifier, passage: @Composable () -> Unit) {
+    val accent = MaterialTheme.colorScheme.primary
+    Column(
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+        modifier = modifier
+            .padding(vertical = 4.dp)
+            .fillMaxWidth()
+            .drawBehind { drawRoundRect(accent.copy(alpha = 0.6f), Offset.Zero, Size(3.dp.toPx(), size.height), CornerRadius(1.5.dp.toPx())) }
+            .padding(start = 12.dp),
+    ) {
+        passage()
         Text(
-            met.bookTitle?.let { stringResource(Res.string.lookup_met_before_in, date, it) } ?: stringResource(Res.string.lookup_met_before, date),
+            source,
             style = MaterialTheme.typography.labelMedium.ja(),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,

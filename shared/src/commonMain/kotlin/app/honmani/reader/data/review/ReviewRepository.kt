@@ -304,6 +304,21 @@ class ReviewRepository(
         true
     }
 
+    /**
+     * The card of a word learned elsewhere (Anki): remembered for [stability] days, due in [dueInDays]
+     * days, as after one passed review. Its word id is still to be filled in.
+     */
+    fun carriedOver(stability: Double, dueInDays: Int): ReviewCardEntity {
+        val time = now()
+        val due = ReviewRules.startOfDay(time, zone(), dueInDays, startHour())
+        return ReviewCardEntity(
+            wordId = 0, state = ReviewState.REVIEW, due = due, stability = stability, difficulty = 5.0,
+            reps = 1, passedReviews = 1, lastGrade = Grade.GOOD.value,
+            lastReviewAt = minOf(time, due - (stability * ReviewRules.DAY_MS).toLong()),
+            reviewStability = stability, addedAt = time,
+        )
+    }
+
     /** Forgets what the card knew: a new card again (the review log stays). */
     suspend fun reset(wordId: Long) = change(wordId) {
         val time = now()

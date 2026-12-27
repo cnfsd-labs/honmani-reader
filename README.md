@@ -45,13 +45,15 @@ conjugated: 食べさせられなかった leads straight to 食べる.
 - Highlights in four colours (EPUB): long press a word, choose what to mark (selection, sentence, or paragraph; a sentence
   at first, then the one you chose last) and a colour in the lookup panel; a new highlight replaces any it overlaps. They
   show in every theme; a tap on one shows the word's meaning, then its colours and a bin (Undo); the reader menu
-  lists them and jumps to one; Progress shows all of all books as small pages. In the backup. Making them needs "Look up selected text" (existing ones
+  lists them and jumps to one; Progress shows all of all books as small pages, and any can be shared as a picture. In the backup. Making them needs "Look up selected text" (existing ones
   stay when it is off)
 - Readings, definitions, word frequency, pitch accent and kanji details for every tap; tap a Japanese
   word inside a definition or example sentence to look it up in turn (Back steps out, nothing counted);
   Settings → Reading can hide the pitch accent (dictionaries stay installed) and resize the panel's text
 - "N× in this book" next to a word in a graded book: how often the book uses it (all its forms); a tap
   searches the book for it (Settings → Reading can hide it)
+- Example sentences from your own books: under "Examples", up to three sentences with the word from what you
+  have already read, never from what is still ahead
 - Marks in the book on words you are learning or have not met yet, and a list of the words a book (or the
   chapter ahead) holds that you don't know; "Ignore word" sets aside names and wrongly split words (no mark, no card, not
   counted), with a list in Words to undo it
@@ -67,6 +69,11 @@ conjugated: 食べさせられなかった leads straight to 食べる.
   by the book you are reading, a daily review limit (50, 100, 200 or none), words due today tinted in the
   book and answered right in the lookup panel when you tap one (Settings → Flashcards), cards known for a year retired, speaker buttons for the word and the sentence (optionally played by
   themselves, with the phone's voice), and a book's words learned before you read it (book sheet)
+- Coming from Anki or WaniKani: bring over what you learned in an Anki deck, with the progress of the words you are still learning
+  (review them on in Anki or in Honmani), your WaniKani vocabulary, a word list, or take a quick quiz; every step can be undone
+- Look up words in other apps: select text, or share a screenshot (a game, a chat) and tap its words; the picture is read on the
+  device, after a one-time download (Android)
+- "You can read this now": sentences you once needed several lookups for, shown again when you know all their words (Progress)
 - Reading statistics (time, characters, speed), a reading level with titles, milestones as red seals in a stamp book, a map of all
   everyday kanji that fills as you read, optional soft sounds, rain, stream or sea in the background (with a timer for reading in bed), a day that can start
   later than midnight (Settings → Goal and time); reading time per day and book (time with an audiobook or Read aloud playing is counted

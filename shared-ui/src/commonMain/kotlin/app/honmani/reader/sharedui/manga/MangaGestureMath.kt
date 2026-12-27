@@ -94,6 +94,16 @@ object MangaGestureMath {
         return Rect(left, top, left + fittedW, top + fittedH)
     }
 
+    /** Where the whole page lies when its part [content] fills [contentRect]; [contentRect] itself for a whole page. */
+    fun wholePage(contentRect: Rect, content: MangaBox?): Rect {
+        if (content == null || contentRect.isEmpty || content.isEmpty) return contentRect
+        val width = contentRect.width / content.width
+        val height = contentRect.height / content.height
+        val left = contentRect.left - content.x * width
+        val top = contentRect.top - content.y * height
+        return Rect(left, top, left + width, top + height)
+    }
+
     /**
      * Maps a normalized image point (`0f..1f` x `0f..1f`) into viewport coordinates for a single
      * page centered in [containerSize].
@@ -336,13 +346,16 @@ object MangaGestureMath {
         containerSize: Size,
         imageSize: Size,
         tappedBubble: MangaBox? = null,
+        content: MangaBox? = null,
         defaultZoom: Float = DEFAULT_DOUBLE_TAP_ZOOM,
         maxBubbleZoom: Float = MAX_BUBBLE_ZOOM,
     ): ZoomTarget {
         if (currentScale > ZOOMED_THRESHOLD) {
             return ZoomTarget(scale = MIN_SCALE, panOffset = Offset.Zero)
         }
-        val base = fitImageRect(containerSize, imageSize)
+        val shown = if (content == null) imageSize else Size(imageSize.width * content.width, imageSize.height * content.height)
+        val contentRect = fitImageRect(containerSize, shown)
+        val base = wholePage(contentRect, content)
         if (base.isEmpty) {
             return ZoomTarget(scale = MIN_SCALE, panOffset = Offset.Zero)
         }
@@ -377,7 +390,7 @@ object MangaGestureMath {
         )
         return ZoomTarget(
             scale = targetScale,
-            panOffset = clampOffsetForContent(desiredPan, targetScale, containerSize, base.size),
+            panOffset = clampOffsetForContent(desiredPan, targetScale, containerSize, contentRect.size),
         )
     }
 

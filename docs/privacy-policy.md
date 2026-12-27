@@ -1,6 +1,6 @@
 # Privacy policy for Honmani
 
-*Last updated: 2026-12-24.*
+*Last updated: 2026-12-27.*
 
 Honmani is a free reader for Japanese books and manga for Android and Windows, published by CNFSD Labs. It has no
 account, no ads, no analytics and no tracking. CNFSD Labs does not receive any data from the app.
@@ -46,6 +46,11 @@ flashcard reviews, reading time, bookmarks, highlights, manga progress, a few se
 of the device (no passwords or keys) into a folder you choose, and reads the
 files of your other devices from it. The file is not encrypted. Honmani makes no network connection for this; a sync app
 (Syncthing, Nextcloud, OneDrive, Dropbox, Google Drive and the like) that you point at that folder can move the files off your device.
+
+### Pictures you share
+
+A picture you share to Honmani to look up its words (a screenshot, for example) is read on your device, is not sent anywhere and
+is not kept. A word you look up in it is saved with its sentence, like one from a book.
 
 ### Manga
 
@@ -162,7 +167,8 @@ not your device's model or operating system version (progress sync sends the nam
 - **WaniKani, only when you start it** (Settings or Words → Tell Honmani what you already know → WaniKani):
   Honmani sends the read-only API token you pasted to WaniKani (api.wanikani.com), over an encrypted connection, and
   reads back which vocabulary words (and, if you ask, kanji) you have at Guru (stage 5) or above, to mark them as known. The token
-  is used for that one run only and is not stored, backed up or logged. WaniKani's privacy policy applies.
+  is used for that one run only and is not stored, unless you tick "Remember the token": then it is kept encrypted on your
+  device (Android Keystore on Android, Windows DPAPI on Windows). It is never backed up or logged, and Honmani still contacts WaniKani only when you start it. WaniKani's privacy policy applies.
 - **Optional AI sentence explanation (bring your own key via Google Gemini API):** 100% optional and off by default.
   Honmani makes zero network calls to Gemini unless you enable the feature, provide your own API key (a dedicated Gemini
   API key or, optionally, a reused Google Cloud key), and explicitly tap to explain a sentence or re-read a manga bubble.

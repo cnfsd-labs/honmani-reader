@@ -53,10 +53,10 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -78,7 +78,6 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateSetOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -152,10 +151,12 @@ import app.honmani.reader.sharedui.resources.action_more_options
 import app.honmani.reader.sharedui.resources.ic_ambience
 import app.honmani.reader.sharedui.resources.ic_bubble
 import app.honmani.reader.sharedui.resources.ic_bubble_outline
+import app.honmani.reader.sharedui.resources.ic_crop
 import app.honmani.reader.sharedui.resources.manga_bubble_frames
 import app.honmani.reader.sharedui.resources.manga_chapter_empty
 import app.honmani.reader.sharedui.resources.manga_chapter_open_failed
 import app.honmani.reader.sharedui.resources.manga_chapter_unknown
+import app.honmani.reader.sharedui.resources.manga_crop_margins
 import app.honmani.reader.sharedui.resources.manga_detecting_text
 import app.honmani.reader.sharedui.resources.manga_draw_box
 import app.honmani.reader.sharedui.resources.manga_draw_box_exit
@@ -349,6 +350,7 @@ fun MangaViewerScreen(
     }
 
     var showBubbleOutlines by rememberSaveable { mutableStateOf(false) }
+    val cropMargins by container.mangaShelfSettings.cropMargins.collectAsState()
     var drawBoxMode by remember { mutableStateOf(false) }
     var showModeMenu by remember { mutableStateOf(false) }
     var showEndOverlay by remember(seriesId, chapterKey) { mutableStateOf(false) }
@@ -949,8 +951,8 @@ fun MangaViewerScreen(
             }
             else -> {
                 val opened = openedChapter!!
-                val pageLoader = remember(opened) {
-                    MangaPageLoader(bitmapCache) { page -> opened.source.readPageBytes(page)?.let(::decodeImageBitmap) }
+                val pageLoader = remember(opened, cropMargins) {
+                    MangaPageLoader(bitmapCache, if (cropMargins) PageMargins::contentOf else null) { page -> opened.source.readPageBytes(page)?.let(::decodeImageBitmap) }
                 }
                 // The next pages are ready before they are turned to.
                 LaunchedEffect(pageLoader, visiblePageIndices) {
@@ -989,7 +991,7 @@ fun MangaViewerScreen(
                         ) { pageIdx ->
                             val page = rememberPageBitmap(pageLoader, pageIdx)
                             MangaGestureCanvas(
-                                rightPage = MangaRenderedPage(pageIdx, page.bitmap, ocrByPage[pageIdx], page.failed),
+                                rightPage = MangaRenderedPage(pageIdx, page.bitmap, ocrByPage[pageIdx], page.failed, page.content),
                                 controller = zoomControllerOf(pageIdx),
                                 showBubbleOutlines = showBubbleOutlines,
                                 drawBoxMode = drawBoxMode,
@@ -1049,6 +1051,7 @@ fun MangaViewerScreen(
                                     bitmap = rightImage.bitmap,
                                     ocr = ocrByPage[spread.rightPageIndex],
                                     failed = rightImage.failed,
+                                    content = rightImage.content,
                                 ),
                                 leftPage = spread.leftPageIndex?.let { lIdx ->
                                     MangaRenderedPage(
@@ -1056,6 +1059,7 @@ fun MangaViewerScreen(
                                         bitmap = leftImage?.bitmap,
                                         ocr = ocrByPage[lIdx],
                                         failed = leftImage?.failed == true,
+                                        content = leftImage?.content,
                                     )
                                 },
                                 controller = zoomControllerOf(spreadIdx),
@@ -1101,7 +1105,7 @@ fun MangaViewerScreen(
                         ) { pageIdx ->
                             val page = rememberPageBitmap(pageLoader, pageIdx)
                             MangaGestureCanvas(
-                                rightPage = MangaRenderedPage(pageIdx, page.bitmap, ocrByPage[pageIdx], page.failed),
+                                rightPage = MangaRenderedPage(pageIdx, page.bitmap, ocrByPage[pageIdx], page.failed, page.content),
                                 controller = zoomControllerOf(pageIdx),
                                 showBubbleOutlines = showBubbleOutlines,
                                 drawBoxMode = drawBoxMode,
@@ -1297,6 +1301,19 @@ fun MangaViewerScreen(
                                     showBubbleOutlines = !showBubbleOutlines
                                 },
                             )
+                            // Strips of pages are as wide as the screen anyway.
+                            if (readingMode != MangaReadingMode.CONTINUOUS_VERTICAL) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(Res.string.manga_crop_margins)) },
+                                    leadingIcon = { Icon(painterResource(Res.drawable.ic_crop), contentDescription = null) },
+                                    trailingIcon = if (cropMargins) ({ MenuCheck() }) else null,
+                                    modifier = Modifier.semantics { selected = cropMargins },
+                                    onClick = {
+                                        showModeMenu = false
+                                        container.mangaShelfSettings.setCropMargins(!cropMargins)
+                                    },
+                                )
+                            }
                             DropdownMenuItem(
                                 text = { Text(stringResource(Res.string.settings_ambience)) },
                                 leadingIcon = { Icon(painterResource(Res.drawable.ic_ambience), contentDescription = null) },
@@ -1686,17 +1703,18 @@ private fun Modifier.onSwipePastEnd(pagerState: PagerState, forward: Offset, act
 }
 
 /** The picture of a page: not there while it loads, and never when the file is damaged or gone ([failed]). */
-private class PageBitmap(val bitmap: ImageBitmap?, val failed: Boolean = false)
+private class PageBitmap(val bitmap: ImageBitmap?, val failed: Boolean = false, val content: MangaBox? = null)
 
 @Composable
 private fun rememberPageBitmap(loader: MangaPageLoader, pageIndex: Int): PageBitmap {
-    val cached = remember(loader, pageIndex) { PageBitmap(loader.loaded(pageIndex)) }
-    val loaded by produceState(initialValue = cached, key1 = loader, key2 = pageIndex) {
-        if (value.bitmap != null) return@produceState
-        val bitmap = withContext(Dispatchers.IO) { loader.load(pageIndex) }
-        value = PageBitmap(bitmap, failed = bitmap == null)
+    var shown by remember(pageIndex) { mutableStateOf(PageBitmap(loader.loaded(pageIndex), content = loader.content(pageIndex))) }
+    // Another loader (page margins cut or not): what was shown stays until the page is ready again.
+    LaunchedEffect(loader, pageIndex) {
+        val bitmap = loader.loaded(pageIndex) ?: withContext(Dispatchers.IO) { loader.load(pageIndex) }
+        val content = loader.content(pageIndex)
+        if (bitmap == null || bitmap !== shown.bitmap || content != shown.content) shown = PageBitmap(bitmap, failed = bitmap == null, content = content)
     }
-    return loaded
+    return shown
 }
 
 /** The tick of what is on or chosen in the menu. */

@@ -65,6 +65,12 @@ interface AnkiApi {
     /** The notes in the deck called [deck] (and its subdecks); null if Anki gave no answer. */
     fun deckNotes(deck: String): List<AnkiNote>?
 
+    /**
+     * The ids of the notes in [deck] (and its subdecks) that have a card matching [search], in the
+     * words of Anki's own search (`prop:ivl>=21`, `is:learn`); null if Anki gave no answer.
+     */
+    fun deckNoteIds(deck: String, search: String): Set<Long>?
+
     /** The field names of [noteType], in order. */
     fun fieldNames(noteType: Long): List<String>
 }

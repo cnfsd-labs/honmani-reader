@@ -114,12 +114,15 @@ Format: do -> expect. Run what a change touches; the Release pass for every rele
 
 - **"Tell Honmani what you already know"** (Words ⋮, Settings, or the Learning card while under 50
   Known; its X hides it for good): top 500-5000 words (needs a frequency dictionary, e.g. Jiten), a text/CSV
-  list (one word per line, optional reading after tab/comma, `#` ignored, over 5 MB refused) or an Anki
-  deck -> preview (matched, new, already known, not found) before "Mark as known". "Earlier steps" Undo
+  list (one word per line, optional reading after tab/comma, `#` ignored, over 5 MB refused)
+  -> preview (matched, new, already known, not found) before "Mark as known". "Earlier steps" Undo
   removes what the step added, moves back what it moved, keeps words changed since. Top 1000 -> Known
   filter and book "% known" rise; Undo -> fall.
+- **Anki deck** (same sheet, Anki settings or the line in Words): pick a deck -> "What I have learned" with counts (known, still learning,
+  not studied yet) or "Every word of the deck". "In Anki, as before": the learning words show as in Anki and never come up in Review; "In
+  Honmani from now on": they come up on the day Anki had planned. The deck itself stays unchanged. Undo removes all but what was used since.
 - **WaniKani** (same sheet; needs a read-only API token from wanikani.com, no permissions): paste
-  token (masked; cleared when the dialog closes, never saved to disk) -> preview of vocabulary at Guru
+  token (masked; cleared when the dialog closes, saved (encrypted) only with "Remember" ticked; ticked off again it is forgotten) -> preview of vocabulary at Guru
   (stage 5) and above; kanji off by default, tick it for kanji too. Bad token -> readable message;
   airplane mode -> "Could not reach WaniKani". Batch "WaniKani vocabulary", Undo removes it. Settings
   -> Help and about -> Network activity lists "WaniKani" with host api.wanikani.com only. Backup/restore carries no token.
@@ -147,9 +150,8 @@ Format: do -> expect. Run what a change touches; the Release pass for every rele
 ## Anki
 
 - Words -> Learning "Check against Anki": forgets the "in Anki" mark of cards deleted in AnkiDroid, marks
-  words whose card exists; only the chosen "Card type" note type and saved words. "Choose a deck"
-  (also Settings -> Flashcards -> Anki): saved words found in a deck's word field become learned, every word on its
-  notes Known (also never looked up); confirm shows both numbers. Sentence decks match almost nothing.
+  words whose card exists; only the chosen "Card type" note type and saved words. What was learned
+  in a deck: see "Anki deck" under Word marks and known words. A deck whose "Expression" field holds sentences still gives its words.
 - Settings -> Flashcards -> Anki -> Card type "Honmani" (default) or "Sentence": adding a word creates "Honmani
   Sentence": front = source sentence without mark on the word, back = word, reading, meanings (no
   sentence: the word). "Check against Anki" uses it; export "Anki package" follows; the text file is
@@ -339,14 +341,14 @@ paged/continuous; with/without furigana:
 - A new highlight replaces overlapping ones (any colour); Undo brings them back.
 - Reopen, change font size, rotate -> same text highlighted.
 - Tap inside one: the word's meaning comes first, under it the colours (current ticked) and a bin in one row; another colour
-  changes it; the bin deletes (Undo). Nothing found: the colours stand alone.
+  changes it; the bin deletes (Undo), the button beside it shares the passage as a picture. A highlight that begins after 「 covers the 「 too. Nothing found: the colours stand alone.
 - TalkBack on the colours: each is a radio button ("Yellow" ...), the current one read as selected.
 - Reader menu -> Highlights: passage, colour dot, place; tap jumps ("Back to where you were"), bin
   removes (Undo). Removing the book removes them. Backup/restore on a fresh install keeps them.
 - Share on a highlight -> "As text" or "As a picture": the passage set vertically (brackets, long dash and small kana turned right), three
   papers (cream, night, the cover's colour); Share picture -> preview shows the same card.
 - Progress -> "From your highlights" -> "All N" (from two on): small pages of every book, newest first; a colour chip shows only
-  that colour, a second tap all; a tap opens the book there.
+  that colour, a second tap all; a tap shows the whole passage, from there the book opens or it is shared.
 - Selection lookup off: none can be made; existing ones drawn, listed, removable. TXT offers no Highlight.
 - E-ink: four solid light greys (220, 200, 180, 160); word mark translucent black over them; lookup mark
   and search hit solid, cover it. Word mark, lookup mark, search hit never hide the text.
@@ -427,6 +429,12 @@ adb shell bmgr enable false
 - Delete the folder in the file app (or revoke access): the row says "Cannot read ..." in red, the
   library shows no error. "Stop watching" keeps every imported book.
 
+## Shared pictures
+
+- Share a screenshot (gallery, or the screenshot's own share button) to "Look up words": the first time it offers the download (80 MB), then text gets
+  frames within seconds. Tap a word -> marked, panel, the picture moves up if the panel would cover it. Pinch zooms. Horizontal and vertical text,
+  light and dark screens. A picture without Japanese says so. Back closes the panel, then the picture. Airplane mode works after the download.
+
 ## Shared and pasted text
 
 - In Chrome select an article, Share -> **Add as a book** (beside "Look up"): the library opens the
@@ -481,6 +489,8 @@ adb shell bmgr enable false
 - The library's tab is named after its side (本 Books, 漫 Manga), also seen from Words. Settings -> Appearance -> Own
   colour for manga (off by default): that side, manga series and chapters take the second colour with a short fade; a
   book opened from Progress shows the books' colour, and its word marks never change.
+- Progress, two or more words of one sentence looked up long ago and known by now -> "You can read this now": Check yourself shows
+  the words' readings and meanings, "Open in book" the place.
 - Settings -> Appearance -> Sounds (off by default): short tones for review answers, session end and
   milestones on the media stream (ringer silent or vibrate does not mute them), never while read aloud,
   an audiobook or other media plays.
@@ -556,7 +566,9 @@ adb shell bmgr enable false
 - Slider: a tick for each page, the thumb stays under the finger (`logcat -s Honmani.haptic`). Speech bubble symbol -> frames on and off.
 - Double tap right after a swipe, while the page still moves -> it zooms at once; a single tap then still only stops or shows the bars.
 - Tap a word in a bubble, also in its middle -> that word, marked on the page; a tap on another word of its sentence in the panel moves both.
-- "Re-read bubble", then tap another bubble at once: the panel stays on the second.
+- ⋮ -> "Cut empty page margins" (off by default; not in continuous mode): the drawing fills the screen, taps still hit their words,
+  double tap and pinch as before; two pages side by side meet without a gap. Off -> whole pages.
+- The round arrow in the panel ("Read bubble again"), then tap another bubble at once: the panel stays on the second.
 - Long-press drag or the pencil -> the box is read; no OCR models -> the download page, back -> the same page; `.mokuro` chapters work anyway.
 - Add to Anki -> card with the panel's picture; without AnkiDroid's permission it is asked for first.
 - "OCR chapter": notification with progress and Cancel, goes on in the background, resumes.

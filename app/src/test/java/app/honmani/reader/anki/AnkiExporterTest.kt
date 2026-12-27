@@ -800,6 +800,8 @@ class AnkiExporterTest {
 
         override fun deckNotes(deck: String): List<AnkiNote>? = null
 
+        override fun deckNoteIds(deck: String, search: String): Set<Long>? = null
+
         override fun fieldNames(noteType: Long): List<String> = fieldsOf[noteType].orEmpty()
 
         override fun addSound(file: File, preferredName: String): String {

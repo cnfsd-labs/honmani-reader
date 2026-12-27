@@ -9,10 +9,11 @@ import androidx.room.Insert
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Transaction
+import app.honmani.reader.data.HonmaniDatabase
 import app.honmani.reader.data.merge.SyncKeys
 import app.honmani.reader.data.merge.TombstoneWriter
+import app.honmani.reader.data.review.ReviewCardEntity
 import app.honmani.reader.platform.inWriteTransaction
-import app.honmani.reader.data.HonmaniDatabase
 import kotlinx.coroutines.flow.Flow
 
 /** Longest [KnownBatchEntity.detail] kept. */
@@ -44,6 +45,7 @@ data class KnownBatchEntity(
  * A word a batch changed: [created] if the batch added it, otherwise it was [previousStatus] and
  * the batch made it Known. [lookupCount] is the word's lookups at that time, to see on undo that
  * the reader has not looked it up since. Words that were Known already are not in a batch.
+ * [created] with [previousStatus] LEARNING: added as a word still being learned ([LearningCandidate]).
  */
 @Entity(
     tableName = "known_batch_word",
@@ -102,8 +104,19 @@ interface KnownBatchDao : TombstoneWriter {
 /** A word to mark as Known: its dictionary form, reading and first meaning. */
 data class KnownCandidate(val expression: String, val reading: String, val gloss: String = "")
 
-/** What marking [KnownCandidate]s does (or did): new words, saved words made Known, and words left as they were. */
-data class KnownChange(val created: Int = 0, val upgraded: Int = 0, val unchanged: Int = 0) {
+/**
+ * A word the reader is learning in Anki, to join the saved words as one being learned: with its
+ * [note] if it stays Anki's to review, else with the review [card] it goes on with (its word id is
+ * filled in here).
+ */
+class LearningCandidate(val candidate: KnownCandidate, val note: Long?, val card: ReviewCardEntity?)
+
+/**
+ * What marking [KnownCandidate]s does (or did): new words, saved words made Known, and words left
+ * as they were; [learning] words were added as still being learned.
+ */
+data class KnownChange(val created: Int = 0, val upgraded: Int = 0, val unchanged: Int = 0, val learning: Int = 0) {
+    /** The words marked as Known. */
     val changed: Int get() = created + upgraded
 }
 
@@ -121,6 +134,7 @@ class KnownBatchRepository(
 ) {
     private val dao = database.knownBatchDao()
     private val words = database.wordDao()
+    private val reviews = database.reviewDao()
 
     /** How many words are Known now. */
     val knownCount: Flow<Int> = words.observeLearnedCount()
@@ -128,7 +142,7 @@ class KnownBatchRepository(
     val batches: Flow<List<KnownBatchEntity>> = dao.observeBatches()
 
     /** What [apply] would do, without doing it. */
-    suspend fun preview(candidates: Collection<KnownCandidate>): KnownChange = database.inWriteTransaction {
+    suspend fun preview(candidates: Collection<KnownCandidate>, learning: Collection<KnownCandidate> = emptyList()): KnownChange = database.inWriteTransaction {
         var created = 0
         var upgraded = 0
         var unchanged = 0
@@ -140,11 +154,20 @@ class KnownBatchRepository(
                 else -> unchanged++
             }
         }
-        KnownChange(created, upgraded, unchanged)
+        val added = distinct(learning).count { words.find(it.expression, it.reading) == null }
+        KnownChange(created, upgraded, unchanged, added)
     }
 
-    /** Marks [candidates] as Known in one batch; nothing is saved if none of them changes. */
-    suspend fun apply(source: KnownSource, detail: String, candidates: Collection<KnownCandidate>): Pair<Long?, KnownChange> =
+    /**
+     * Marks [candidates] as Known and adds the [learning] words that are not saved yet, in one batch;
+     * nothing is saved if none of them changes.
+     */
+    suspend fun apply(
+        source: KnownSource,
+        detail: String,
+        candidates: Collection<KnownCandidate>,
+        learning: Collection<LearningCandidate> = emptyList(),
+    ): Pair<Long?, KnownChange> =
         database.inWriteTransaction {
             val rows = ArrayList<KnownBatchWordEntity>()
             var created = 0
@@ -155,21 +178,7 @@ class KnownBatchRepository(
                 val existing = words.find(candidate.expression, candidate.reading)
                 when {
                     existing == null -> {
-                        val id = words.insert(
-                            WordEntity(
-                                expression = candidate.expression,
-                                reading = candidate.reading,
-                                gloss = candidate.gloss.take(MAX_GLOSS_LENGTH),
-                                status = WordStatus.LEARNED,
-                                lookupCount = 0,
-                                firstLookedUpAt = 0,
-                                lastLookedUpAt = 0,
-                                rankKey = 0.0,
-                                lastSentence = "",
-                                lastSurfaceStart = 0,
-                                lastSurfaceEnd = 0,
-                            ),
-                        )
+                        val id = words.insert(neverLookedUp(candidate).copy(status = WordStatus.LEARNED))
                         changes += { batch -> KnownBatchWordEntity(batch, id, created = true, previousStatus = null, lookupCount = 0) }
                         created++
                     }
@@ -181,7 +190,21 @@ class KnownBatchRepository(
                     else -> unchanged++
                 }
             }
-            val change = KnownChange(created, upgraded, unchanged)
+            var added = 0
+            for (word in learning.distinctBy { WordRepository.key(it.candidate.expression, it.candidate.reading) }) {
+                // A word saved already keeps what the reader made of it here.
+                if (words.find(word.candidate.expression, word.candidate.reading) != null) continue
+                val id = words.insert(
+                    neverLookedUp(word.candidate).copy(
+                        ankiNoteId = word.note,
+                        scheduler = if (word.note != null) WordScheduler.ANKI else WordScheduler.HONMANI,
+                    ),
+                )
+                word.card?.let { reviews.upsert(it.copy(wordId = id)) }
+                changes += { batch -> KnownBatchWordEntity(batch, id, created = true, previousStatus = WordStatus.LEARNING, lookupCount = 0) }
+                added++
+            }
+            val change = KnownChange(created, upgraded, unchanged, added)
             if (changes.isEmpty()) return@inWriteTransaction null to change
             val batch = dao.insertBatch(KnownBatchEntity(source = source, detail = detail.take(KNOWN_DETAIL_MAX), createdAt = now(), count = changes.size))
             changes.mapTo(rows) { it(batch) }
@@ -204,6 +227,14 @@ class KnownBatchRepository(
             val word = words.find(entry.wordId)
             val untouched = word != null && word.status == WordStatus.LEARNED && !word.ignored && word.lookupCount == entry.lookupCount
             when {
+                entry.created && entry.previousStatus == WordStatus.LEARNING -> {
+                    if (word != null && stillAsAdded(word)) {
+                        words.delete(word.id)
+                        removed++
+                    } else {
+                        leftAlone++
+                    }
+                }
                 !untouched -> leftAlone++
                 entry.created -> {
                     if (word.starred || word.ankiNoteId != null || word.note.isNotEmpty() || word.furigana.isNotEmpty()) {
@@ -222,6 +253,24 @@ class KnownBatchRepository(
         dao.deleteBatch(batchId)
         KnownUndo(removed, restored, leftAlone)
     }
+
+    /** A word added as still being learned, and since then neither looked up, reviewed nor changed. */
+    private suspend fun stillAsAdded(word: WordEntity): Boolean =
+        word.status == WordStatus.LEARNING && !word.ignored && word.lookupCount == 0 && !word.starred &&
+            word.note.isEmpty() && word.furigana.isEmpty() && (reviews.find(word.id)?.reps ?: 1) <= 1
+
+    private fun neverLookedUp(candidate: KnownCandidate) = WordEntity(
+        expression = candidate.expression,
+        reading = candidate.reading,
+        gloss = candidate.gloss.take(MAX_GLOSS_LENGTH),
+        lookupCount = 0,
+        firstLookedUpAt = 0,
+        lastLookedUpAt = 0,
+        rankKey = 0.0,
+        lastSentence = "",
+        lastSurfaceStart = 0,
+        lastSurfaceEnd = 0,
+    )
 
     private fun distinct(candidates: Collection<KnownCandidate>): List<KnownCandidate> {
         val seen = HashSet<String>()

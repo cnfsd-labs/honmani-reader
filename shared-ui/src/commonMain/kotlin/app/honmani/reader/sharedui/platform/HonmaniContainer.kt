@@ -41,6 +41,7 @@ import app.honmani.reader.data.difficulty.Segmenter
 import app.honmani.reader.data.difficulty.StoredDifficulty
 import app.honmani.reader.data.examples.ExampleSentences
 import app.honmani.reader.data.examples.ExampleStore
+import app.honmani.reader.data.examples.ReadSentences
 import app.honmani.reader.data.fonts.FontStore
 import app.honmani.reader.data.library.BookDao
 import app.honmani.reader.data.library.BookEntity
@@ -79,6 +80,7 @@ import app.honmani.reader.data.opds.OpdsAutoImport
 import app.honmani.reader.data.opds.OpdsClient
 import app.honmani.reader.data.opds.OpdsRepository
 import app.honmani.reader.data.review.BookSentences
+import app.honmani.reader.data.review.FoundSentence
 import app.honmani.reader.data.review.PanelReview
 import app.honmani.reader.data.review.ReadingPasses
 import app.honmani.reader.data.review.Relevance
@@ -145,6 +147,7 @@ import app.honmani.reader.diagnostics.NetworkPurpose
 import app.honmani.reader.known.KnownWordResolver
 import app.honmani.reader.known.KnownWords
 import app.honmani.reader.known.RankedWord
+import app.honmani.reader.known.WaniKaniToken
 import app.honmani.reader.lookup.DictionaryLookup
 import app.honmani.reader.lookup.LookupGroups
 import app.honmani.reader.lookup.RadicalIndex
@@ -152,8 +155,8 @@ import app.honmani.reader.platform.HonmaniLog
 import app.honmani.reader.platform.KeyValueStore
 import app.honmani.reader.platform.inWriteTransaction
 import app.honmani.reader.readaloud.LibraryAudiobooks
-import app.honmani.reader.sharedui.manga.MangaPictures
 import app.honmani.reader.sharedui.manga.MangaFolders
+import app.honmani.reader.sharedui.manga.MangaPictures
 import app.honmani.reader.sharedui.manga.deleteOnlineCovers
 import app.honmani.reader.sharedui.manga.startChapterOcr
 import app.honmani.reader.sharedui.manga.writeOnlineCover
@@ -460,6 +463,7 @@ abstract class HonmaniContainer {
         AnkiSettings(settingsStore, credentialCipher, deviceStore)
     }
 
+    val waniKaniToken: WaniKaniToken by lazy { WaniKaniToken(deviceStore, credentialCipher) }
     val koSyncSettings: KoSyncSettings by lazy { KoSyncSettings(deviceStore, credentialCipher) }
 
     val koSyncStatus: KoSyncStatus by lazy { KoSyncStatus(deviceStore) }
@@ -715,21 +719,37 @@ abstract class HonmaniContainer {
         EpubPositions.sectionStarts(file)?.also { synchronized(sectionTables) { sectionTables[book.contentHash] = it } }
     }
 
+    /** For each of [keys] the sentence of [book] where it comes up next from [step] on; null for a book not graded. */
+    private suspend fun sentencesOf(book: BookEntity, keys: List<String>, step: Int): Map<String, FoundSentence>? {
+        val words = withContext(Dispatchers.IO) { difficultyStore.words(book.contentHash) } ?: return null
+        val lexicon = lexiconSources()?.let { lexicon(it) } ?: return null
+        return withContext(Dispatchers.Default) {
+            val chapters = bookTexts(book)?.map { it.text }?.toList() ?: return@withContext emptyMap()
+            val segmenter = Segmenter(lexicon)
+            BookSentences.find(chapters, words, keys, step, ankiSettings.sentenceEnds.value) { text, onToken ->
+                segmenter.segment(text, onToken)
+            }
+        }
+    }
+
+    /** Sentences from the read parts of the library's books, for the lookup panel (see [ReadSentences]). */
+    val readSentences: ReadSentences by lazy {
+        ReadSentences(
+            books = { bookDao.observeAll().first() },
+            words = difficultyStore::words,
+            version = { difficultyStore.wordsVersion },
+            enabled = appearanceSettings.showBookCount,
+            find = { sentencesOf(it.book, listOf(it.key), step = 0)?.get(it.key) },
+        )
+    }
+
     /**
      * "Prepare a book": adds [keys] (words of [book], see [UnknownWords]) to Learning as new
      * review cards, each with the sentence of the book where it comes up next from the reading
      * point ([BookSentences]). Returns how many words are in review now.
      */
     suspend fun prepareBook(book: BookEntity, keys: List<String>): Int {
-        val words = withContext(Dispatchers.IO) { difficultyStore.words(book.contentHash) } ?: return 0
-        val lexicon = lexiconSources()?.let { lexicon(it) } ?: return 0
-        val sentences = withContext(Dispatchers.Default) {
-            val chapters = bookTexts(book)?.map { it.text }?.toList() ?: return@withContext emptyMap()
-            val segmenter = Segmenter(lexicon)
-            BookSentences.find(chapters, words, keys, Relevance.step(book.progress), ankiSettings.sentenceEnds.value) { text, onToken ->
-                segmenter.segment(text, onToken)
-            }
-        }
+        val sentences = sentencesOf(book, keys, Relevance.step(book.progress)) ?: return 0
         var added = 0
         for (key in keys) {
             val groups = LookupGroups.from(dictionaryLookup.lookup(key))

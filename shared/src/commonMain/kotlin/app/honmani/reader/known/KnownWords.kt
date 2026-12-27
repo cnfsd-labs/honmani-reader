@@ -1,9 +1,14 @@
 package app.honmani.reader.known
 
+import app.honmani.reader.anki.AnkiProgress
+import app.honmani.reader.anki.DeckProgress
+import app.honmani.reader.anki.DeckWord
+import app.honmani.reader.data.review.ReviewCardEntity
 import app.honmani.reader.data.words.KnownBatchRepository
 import app.honmani.reader.data.words.KnownCandidate
 import app.honmani.reader.data.words.KnownChange
 import app.honmani.reader.data.words.KnownSource
+import app.honmani.reader.data.words.LearningCandidate
 import app.honmani.reader.lookup.JapaneseText
 import kotlin.random.Random
 
@@ -17,7 +22,14 @@ class KnownPlan(
     val resolved: ResolvedWords,
     val change: KnownChange,
     val skipped: Int = 0,
+    /** Words the reader is still learning, which join their saved words (only from an Anki deck). */
+    val learning: List<LearningWord> = emptyList(),
+    /** Words of the deck the plan leaves out because the reader has not studied them yet. */
+    val leftOut: Int = 0,
 )
+
+/** A word the reader is learning in Anki: its note there and how well it is remembered. */
+class LearningWord(val candidate: KnownCandidate, val note: Long, val progress: AnkiProgress)
 
 /** The answer to [KnownWords.planTopN]. */
 sealed interface TopNResult {
@@ -101,8 +113,33 @@ class KnownWords(
         plan(KnownSource.WORD_LIST, name, list.entries.map { WantedWord(it.word, it.reading) }, deinflect = true, skipped = list.skippedLines, onProgress)
 
     /** The words of an Anki deck's notes, as the notes spell them. */
-    suspend fun planDeck(deck: String, forms: Collection<String>, skippedNotes: Int, onProgress: (Int) -> Unit = {}): KnownPlan =
-        plan(KnownSource.ANKI_DECK, deck, forms.map { WantedWord(it) }, deinflect = true, skipped = skippedNotes, onProgress)
+    suspend fun planDeck(deck: String, words: Collection<WantedWord>, skippedNotes: Int, onProgress: (Int) -> Unit = {}): KnownPlan =
+        plan(KnownSource.ANKI_DECK, deck, words, deinflect = true, skipped = skippedNotes, onProgress)
+
+    /**
+     * Of [everyWord] (from [planDeck] with the same [words]) only what the reader has studied: the
+     * known words, and those still being learned with their progress. The rest is left out.
+     */
+    suspend fun planStudied(everyWord: KnownPlan, words: Collection<DeckWord>, progress: DeckProgress): KnownPlan {
+        val notes = words.groupBy({ it.form }, { it.note })
+        val known = ArrayList<KnownCandidate>()
+        val learning = ArrayList<LearningWord>()
+        var leftOut = 0
+        for (word in everyWord.resolved.words) {
+            val ofWord = notes[everyWord.resolved.asked[word]].orEmpty()
+            val note = ofWord.firstOrNull { it in progress.learning }
+            when {
+                ofWord.any { it in progress.known } -> known += word
+                note != null -> learning += LearningWord(word, note, progress.learning.getValue(note))
+                else -> leftOut++
+            }
+        }
+        return KnownPlan(
+            everyWord.source, everyWord.detail,
+            ResolvedWords(known, everyWord.resolved.unmatched, everyWord.resolved.names),
+            batches.preview(known, learning.map { it.candidate }), everyWord.skipped, learning, leftOut,
+        )
+    }
 
     /**
      * The [n] most common words by the frequency dictionary, particles and basic grammar words
@@ -200,18 +237,25 @@ class KnownWords(
         return ResolvedWords(words.values.toList(), resolved.unmatched, resolved.names)
     }
 
-    /** Saves the plan as one batch; returns its id (null if nothing changed) and what changed. */
-    suspend fun confirm(plan: KnownPlan) = batches.apply(plan.source, plan.detail, plan.resolved.words)
+    /**
+     * Saves the plan as one batch; returns its id (null if nothing changed) and what changed.
+     * [review]: the review card a word still being learned goes on with here; null if the reader
+     * keeps reviewing those in Anki.
+     */
+    suspend fun confirm(plan: KnownPlan, review: ((AnkiProgress) -> ReviewCardEntity)? = null) = batches.apply(
+        plan.source, plan.detail, plan.resolved.words,
+        plan.learning.map { LearningCandidate(it.candidate, it.note.takeIf { review == null }, review?.invoke(it.progress)) },
+    )
 
     private suspend fun plan(
         source: KnownSource,
         detail: String,
-        wanted: List<WantedWord>,
+        wanted: Collection<WantedWord>,
         deinflect: Boolean,
         skipped: Int,
         onProgress: (Int) -> Unit,
     ): KnownPlan {
-        val resolved = resolver.resolve(wanted, deinflect, onProgress)
+        val resolved = resolver.resolve(wanted.toList(), deinflect, onProgress)
         return KnownPlan(source, detail, resolved, batches.preview(resolved.words), skipped)
     }
 

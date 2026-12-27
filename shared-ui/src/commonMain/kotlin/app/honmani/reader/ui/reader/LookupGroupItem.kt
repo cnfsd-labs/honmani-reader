@@ -250,7 +250,7 @@ internal fun LookupGroupItem(
             detail == Detail.FULL -> DetailLink(stringResource(Res.string.lookup_show_less)) { onDetail(Detail.BRIEF) }
         }
         if (metIn != null) MetBefore(group.expression, group.reading, metIn)
-        ExamplesRow(group.expression, group.reading, onLookupWord)
+        ExamplesRow(group.expression, group.reading, group.usuallyKana, onLookupWord)
     }
 }
 

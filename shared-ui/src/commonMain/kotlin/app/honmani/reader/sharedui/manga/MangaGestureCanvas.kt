@@ -156,7 +156,12 @@ internal data class MangaRenderedPage(
     val ocr: MangaPageOcr?,
     /** The picture could not be read, so waiting for it is pointless. */
     val failed: Boolean = false,
-)
+    /** The part to show, without the page's empty edges; null for the whole page. */
+    val content: MangaBox? = null,
+) {
+    /** The size of what is shown of [bitmap]. */
+    fun shownSize(bitmap: ImageBitmap) = Size(bitmap.width * (content?.width ?: 1f), bitmap.height * (content?.height ?: 1f))
+}
 
 /**
  * Shared zoom/pan state controller exposed to [MangaViewerScreen] so keyboard shortcuts (`+`/`-`/`0`)
@@ -237,9 +242,11 @@ internal class MangaZoomController {
     }
 }
 
+/** [contentRect] is where the shown part of the page lies, [baseRect] the whole page around it (its edges are not drawn). */
 private data class PageLayoutRect(
     val page: MangaRenderedPage,
-    val baseRect: Rect,
+    val contentRect: Rect,
+    val baseRect: Rect = MangaGestureMath.wholePage(contentRect, page.content),
 )
 
 /**
@@ -307,7 +314,7 @@ internal fun MangaGestureCanvas(
             val rect = if (bmp != null) {
                 MangaGestureMath.fitImageRect(
                     containerSize = containerSize,
-                    imageSize = Size(bmp.width.toFloat(), bmp.height.toFloat()),
+                    imageSize = rightPage.shownSize(bmp),
                 )
             } else {
                 Rect.Zero
@@ -320,14 +327,14 @@ internal fun MangaGestureCanvas(
             val leftRect = leftPage.bitmap?.let { bmp ->
                 MangaGestureMath.fitImageInSlot(
                     slotRect = leftSlot,
-                    imageSize = Size(bmp.width.toFloat(), bmp.height.toFloat()),
+                    imageSize = leftPage.shownSize(bmp),
                     alignRight = true,
                 )
             } ?: Rect.Zero
             val rightRect = rightPage.bitmap?.let { bmp ->
                 MangaGestureMath.fitImageInSlot(
                     slotRect = rightSlot,
-                    imageSize = Size(bmp.width.toFloat(), bmp.height.toFloat()),
+                    imageSize = rightPage.shownSize(bmp),
                     alignRight = false,
                 )
             } ?: Rect.Zero
@@ -339,7 +346,7 @@ internal fun MangaGestureCanvas(
     }
 
     val contentBaseSize: Size = remember(pageLayouts) {
-        val nonEmpty = pageLayouts.map { it.baseRect }.filter { !it.isEmpty }
+        val nonEmpty = pageLayouts.map { it.contentRect }.filter { !it.isEmpty }
         if (nonEmpty.isEmpty()) {
             Size.Zero
         } else {
@@ -489,6 +496,7 @@ internal fun MangaGestureCanvas(
                 containerSize = containerSize,
                 imageSize = Size(primaryBmp.width.toFloat(), primaryBmp.height.toFloat()),
                 tappedBubble = hit?.bubble?.box,
+                content = latestRightPage.content,
             )
         } else {
             // Double-spread zoom centered around the tapped viewport location.
@@ -769,10 +777,18 @@ internal fun MangaGestureCanvas(
             ) {
                 for (layout in pageLayouts) {
                     val bmp = layout.page.bitmap ?: continue
-                    val rect = layout.baseRect
+                    val rect = layout.contentRect
                     if (rect.isEmpty) continue
+                    val part = layout.page.content
+                    val from = part?.let { IntOffset((it.x * bmp.width).toInt(), (it.y * bmp.height).toInt()) } ?: IntOffset.Zero
+                    val shown = layout.page.shownSize(bmp)
                     drawImage(
                         image = bmp,
+                        srcOffset = from,
+                        srcSize = IntSize(
+                            shown.width.roundToInt().coerceIn(1, bmp.width - from.x),
+                            shown.height.roundToInt().coerceIn(1, bmp.height - from.y),
+                        ),
                         dstOffset = IntOffset(rect.left.roundToInt(), rect.top.roundToInt()),
                         dstSize = IntSize(
                             width = rect.width.roundToInt().coerceAtLeast(1),
