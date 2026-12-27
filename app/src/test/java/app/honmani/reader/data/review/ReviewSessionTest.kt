@@ -6,6 +6,7 @@ import app.honmani.reader.data.HonmaniDatabase
 import app.honmani.reader.data.words.WordEntity
 import app.honmani.reader.data.words.WordRepository
 import app.honmani.reader.data.words.WordStatus
+import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlinx.coroutines.flow.first
@@ -569,6 +570,18 @@ class ReviewSessionTest {
         session().also { it.answer(Grade.GOOD) }
         val ever = reviews.observeTotals(null).first()
         assertEquals(3, ever.count)
-        assertEquals(ReviewTotals(2, ReviewStats.FIRST_MS + 20_000), reviews.observeTotals(before).first())
+        // Only the first answer asked the memory; the second was the same card again.
+        val today = Instant.ofEpochMilli(before).atZone(zone).toLocalDate()
+        assertEquals(ReviewTotals(2, ReviewStats.FIRST_MS + 20_000, retention = 0.0, perDay = mapOf(today to 2)), reviews.observeTotals(before).first())
+    }
+
+    @Test
+    fun aCardForgottenShortlyBeforeMidnightStaysInTodaysCount() = runTest {
+        dueWord("一")
+        now = LocalDateTime.of(2026, 6, 10, 23, 55).atZone(zone).toInstant().toEpochMilli()
+        session().answer(Grade.AGAIN)
+        // The reader leaves the session: the card still waits today.
+        assertEquals(1, reviews.dueCountToday(50))
+        assertEquals("一", session().current!!.word.expression)
     }
 }

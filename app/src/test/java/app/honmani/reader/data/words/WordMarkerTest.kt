@@ -37,8 +37,9 @@ class WordMarkerTest {
         assertNull(marker.wordStart("大学へ行って", 1))
         marker.mark(listOf("本"), WordMarksMode.LEARNING)
         assertEquals(listOf(null, 0, null, null, 3, 3), "大学へ行って".indices.map { marker.wordStart("大学へ行って", it) })
-        // Nobody knows メロス.
-        assertNull(marker.wordStart("メロス", 1))
+        // Nobody knows メロス: most likely a name, and one word all the same.
+        assertEquals(0, marker.wordStart("メロス", 1))
+        assertNull(marker.wordStart("猫又", 1))
     }
 
     @Test

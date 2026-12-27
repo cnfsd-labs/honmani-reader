@@ -28,6 +28,8 @@ import app.honmani.reader.sharedui.resources.deck_no_space
 import app.honmani.reader.sharedui.resources.deck_no_words
 import app.honmani.reader.sharedui.resources.deck_not_a_deck
 import app.honmani.reader.sharedui.resources.deck_too_large
+import app.honmani.reader.sharedui.resources.deck_updated
+import app.honmani.reader.sharedui.resources.deck_updated_none
 import app.honmani.reader.ui.review.loadPicture
 import java.io.File
 import java.io.IOException
@@ -52,6 +54,8 @@ class DeckImportViewModel(private val container: HonmaniContainer) : ViewModel()
             val type: Int,
             val roles: Map<DeckRole, Int>,
             val withProgress: Boolean = true,
+            /** A deck of this name was added before: its words and media are replaced. */
+            val again: Boolean = false,
             /** The note shown as the example, among those with a word. */
             val example: Int = 0,
         ) : Step {
@@ -108,7 +112,7 @@ class DeckImportViewModel(private val container: HonmaniContainer) : ViewModel()
                     types.mapIndexed { i, (_, roles) -> Step.Choose(source, source.name.ifEmpty { fileName }, i, roles) }
                         .maxByOrNull { it.samples.size }?.takeIf { it.samples.isNotEmpty() }?.withExample()
                 }
-                if (chosen == null) finish(textOf(Res.string.deck_no_words)) else step = chosen
+                if (chosen == null) finish(textOf(Res.string.deck_no_words)) else step = chosen.copy(again = container.deckStore.all().any { it.name == chosen.name })
             }
         }
     }
@@ -179,7 +183,12 @@ class DeckImportViewModel(private val container: HonmaniContainer) : ViewModel()
                     val shown = (step as? Step.Copying)?.progress ?: return@import
                     if (progress - shown >= 0.01f || progress >= 1f) step = Step.Copying(choose.name, progress)
                 }
-                val added = pluralOf(Res.plurals.deck_added, done.deck.cards.size, done.deck.cards.size, choose.name)
+                val new = done.added
+                val added = when (new) {
+                    null -> pluralOf(Res.plurals.deck_added, done.deck.cards.size, done.deck.cards.size, choose.name)
+                    0 -> textOf(Res.string.deck_updated_none, choose.name)
+                    else -> pluralOf(Res.plurals.deck_updated, new, new, choose.name)
+                }
                 finish(if (done.known + done.learning == 0) added else added + " " + textOf(Res.string.deck_added_progress, done.known, done.learning))
             }
         }

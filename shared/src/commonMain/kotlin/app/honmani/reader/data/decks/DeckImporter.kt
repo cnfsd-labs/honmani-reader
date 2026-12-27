@@ -29,8 +29,11 @@ data class DeckSample(
     val picture: String?,
 )
 
-/** What came of an import: [skipped] notes held no word; [known] and [learning] words came with the deck's reviews. */
-class DeckImport(val deck: StudyDeck, val skipped: Int, val known: Int, val learning: Int)
+/**
+ * What came of an import: [skipped] notes held no word; [known] and [learning] words came with the deck's reviews;
+ * [added]: the words that a deck of the same name did not have before, null if there was none.
+ */
+class DeckImport(val deck: StudyDeck, val skipped: Int, val known: Int, val learning: Int, val added: Int? = null)
 
 /** The phone has no room for the deck. */
 class NoSpaceForDeckException : IOException("Not enough free space")
@@ -82,6 +85,8 @@ class DeckImporter(
             )
             note.progress?.let { progress[card.key] = it }
         }
+        val before = store.all().firstOrNull { it.name == name }
+        val added = before?.let { old -> cards.keys.count { old.card(it) == null } }
         val deck = store.add(name) { dir ->
             withContext(Dispatchers.IO) {
                 val missing = HashSet<String>()
@@ -97,14 +102,14 @@ class DeckImporter(
             }
         }
         val skipped = type.notes.size - usable.size
-        if (!withProgress || progress.isEmpty()) return DeckImport(deck, skipped, 0, 0)
+        if (!withProgress || progress.isEmpty()) return DeckImport(deck, skipped, 0, 0, added)
         val (known, learning) = deck.cards.filter { it.key in progress }.partition { progress.getValue(it.key).interval >= knownAfterDays }
         val (_, change) = batches.apply(
             KnownSource.ANKI_DECK, name, known.map { it.candidate() },
             learning.map { card -> LearningCandidate(card.candidate(), note = null, card = progress.getValue(card.key).let { carriedOver(AnkiProgress(it.interval.toDouble(), it.dueInDays)) }) },
         )
         store.markStarted(deck.id, progress.keys)
-        return DeckImport(deck, skipped, change.changed, change.learning)
+        return DeckImport(deck, skipped, change.changed, change.learning, added)
     }
 
     private fun DeckCard.candidate() = KnownCandidate(expression, reading, gloss)

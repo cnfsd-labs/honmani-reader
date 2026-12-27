@@ -1,5 +1,7 @@
 package app.honmani.reader.data.review
 
+import app.honmani.reader.data.time.DayClock
+import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.math.roundToLong
 
@@ -25,8 +27,11 @@ data class ReviewSummary(
     val forecast: List<Int> = emptyList(),
 )
 
-/** Real reviews of a period and the estimated time on them ([ReviewStats.timeSpent]), milliseconds. */
-data class ReviewTotals(val count: Int = 0, val millis: Long = 0)
+/**
+ * Real reviews of a period and the estimated time on them ([ReviewStats.timeSpent]), milliseconds; the share of words
+ * remembered ([ReviewStats.retention], null without any) and the reviews of each day that had some.
+ */
+data class ReviewTotals(val count: Int = 0, val millis: Long = 0, val retention: Double? = null, val perDay: Map<LocalDate, Int> = emptyMap())
 
 /** Review statistics from the log. Pure, so the numbers can be tested without a database. */
 object ReviewStats {
@@ -86,6 +91,14 @@ object ReviewStats {
         if (reviews.isEmpty()) return null
         return reviews.count { it.grade != Grade.AGAIN.value }.toDouble() / reviews.size to reviews.size
     }
+
+    /** The [ReviewTotals] of [logs] since [from]. */
+    fun totals(logs: List<ReviewLogEntity>, from: Long, zone: ZoneId, startHour: Int = 0) = ReviewTotals(
+        count = logs.size,
+        millis = timeSpent(logs, from),
+        retention = retention(logs, from, zone, startHour)?.first,
+        perDay = logs.groupingBy { DayClock.date(it.at, zone, startHour) }.eachCount(),
+    )
 
     /** [ReviewSummary.forecast] of cards due at [due]. */
     fun forecast(due: List<Long>, now: Long, zone: ZoneId, startHour: Int = 0): List<Int> {

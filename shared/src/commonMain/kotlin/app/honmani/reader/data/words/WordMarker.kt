@@ -53,14 +53,18 @@ class WordMarker(
 
     /**
      * Where the word of [text] begins that the character at [index] is inside. Null if a word begins at [index], if no
-     * dictionary knows the word, or if the splitter isn't ready at once: a tap doesn't wait for it.
+     * dictionary knows the word (but for a run of katakana, such as a name), or if the splitter isn't ready at once: a tap doesn't wait for it.
      */
     suspend fun wordStart(text: String, index: Int): Int? = withContext(Dispatchers.Default) {
         withTimeoutOrNull(PATIENCE_MS) {
             lock.withLock {
                 val split = segmenter?.second ?: return@withLock null
                 var start: Int? = null
-                split.segment(text, sentence = true) { if (it.rank != Token.UNKNOWN && index > it.start && index < it.start + it.length) start = it.start }
+                split.segment(text, sentence = true) { 
+                    // An unknown run of katakana is most likely a name: looked up, and named, as a whole.
+                    val word = it.rank != Token.UNKNOWN || it.length > 1
+                    if (word && index > it.start && index < it.start + it.length) start = it.start
+                }
                 start
             }
         }

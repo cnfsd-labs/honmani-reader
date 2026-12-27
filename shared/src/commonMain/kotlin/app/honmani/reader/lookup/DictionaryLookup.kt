@@ -42,7 +42,10 @@ data class Frequency(
     val rank: Double?,
 ) {
     /** What the badge shows: "#395" for a rank, the dictionary's own text for a count ("4242㋕"). */
-    val badge: String get() = if (rank != null) "#$display" else display
+    val badge: String get() = if (rank != null) "#$plainDisplay" else plainDisplay
+
+    /** [display] without Jiten's mark for a word written in kana, which reads like a misprint. */
+    val plainDisplay: String get() = display.trimEnd('㋕', ' ')
 
     /** "Jiten #395", as on cards; "Corpus 4242" for a count. */
     val label: String get() = "$dictionaryTitle $badge"

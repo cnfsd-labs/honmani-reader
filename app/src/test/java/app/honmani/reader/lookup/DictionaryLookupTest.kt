@@ -81,8 +81,8 @@ class DictionaryLookupTest {
     fun aRankShowsWithHash_aCountDoesNot() {
         assertEquals("#395", Frequency("Jiten", "395", 395.0).badge)
         assertEquals("Jiten #395", Frequency("Jiten", "395", 395.0).label)
-        assertEquals("4242㋕", Frequency("My freq", "4242㋕", null).badge)
-        assertEquals("My freq 4242㋕", Frequency("My freq", "4242㋕", null).label)
+        assertEquals("4242", Frequency("My freq", "4242㋕", null).badge)
+        assertEquals("My freq 4242", Frequency("My freq", "4242㋕", null).label)
     }
 
     @Test

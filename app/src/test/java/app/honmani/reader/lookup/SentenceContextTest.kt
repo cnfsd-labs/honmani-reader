@@ -47,6 +47,21 @@ class SentenceContextTest {
     }
 
     @Test
+    fun aCryIsItsOwnWord() {
+        val cry = arrayOf(entry("あっ", "あ", "あ"), entry("あっ", "あっ", "あっ"))
+        assertEquals("あっ", at("|あっ、猫だ", *cry).readings().first())
+    }
+
+    @Test
+    fun theOtherSideIsNoVerbBeforeAParticle() {
+        val beyond = arrayOf(entry("向う", "向う", "むかう", "v5"), entry("向う", "向う", "むこう"))
+        assertEquals("むこう", at("踏んで|向うへ越す", *beyond).readings().first())
+        assertEquals("むこう", at("|向うから来た", *beyond).readings().first())
+        assertEquals("むかう", at("東へ|向う", *beyond).readings().first())
+        assertEquals("むかう", at("東へ|向うが", *beyond).readings().first())
+    }
+
+    @Test
     fun aVerbStemBeforeAnotherVerbIsNoNoun() {
         val read = arrayOf(entry("読み", "読み", "よみ"), entry("読み", "読む", "よむ", "v5", Inflection.STEM))
         assertEquals("よむ", at("本を|読み始めた", *read).readings().first())

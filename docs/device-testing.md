@@ -88,10 +88,10 @@ Format: do -> expect. Run what a change touches; the Release pass for every rele
 - **Ignore word**: panel ⋮ -> "Ignore word" (shows "Stop ignoring"); Words row -> "Ignore word" (Undo).
   Ignored: no tint, out of Learning/Learned/All, card out of the queue, not in book-sheet N%/M/"Words to
   learn". Words ⋮ -> "Ignored words"; "Stop ignoring" restores state. Lookup works; backup keeps it.
-- **Panel ⋮ (one menu)**: word actions (Star, Mark as learned, Correct furigana, Ignore word) for the open
+- **Panel ⋮ (one menu)**: word actions (Star, Mark as known, Correct furigana, Ignore word) for the open
   entry (the one opened last; first if all folded), a divider, then Read sentence ... Copy sentence. No ⋮ on
   entries. Two entries open (or all folded): the word is named above its actions with its reading ("生 なま"); one open: no name.
-- **Mark as learned**: open a result that is not the tapped word, panel ⋮ -> "Mark as learned": toast
+- **Mark as known**: open a result that is not the tapped word, panel ⋮ -> "Mark as known": toast
   "<word> moved to Known", word in Words -> Known, the entry gone from that ⋮. The tapped word (just moved
   back to Learning by the lookup) offers it too; tapping that word again later moves it back to Learning.
 - **Show pitch accent** (Settings -> Reading, on by default; needs a pitch dictionary, e.g. Kanjium):
@@ -178,12 +178,12 @@ Format: do -> expect. Run what a change touches; the Release pass for every rele
 - Look up words in a book; next day the Review tab (first in Words; Words always opens on it) shows
   "Review · n" and an icon badge. Page: a stack of cards with today's number, one chip (what to review), a
   large Start and "Review settings". With no words yet: "No words yet", no Start button or chip. Button answers,
-  swiping past the commit point, the end of a session, panel review/Mark as learned/Anki results,
+  swiping past the commit point, the end of a session, panel review/Mark as known/Anki results,
   long-press selection extension, panel close threshold, and milestones give predefined haptics
   (system touch feedback, logged under `Honmani.haptic`) and, with Sounds on (see Appearance below), a
   sound. The end screen shows the result and animates in. Front = sentence with
   the word marked; tap = answer; Forgot / Got it (or swipe); Undo; Back mid-session keeps answers.
-- ⋮: Bury until tomorrow, Mark as learned, Don't review, Review now, Edit meaning, Correct furigana (field per
+- ⋮: Bury until tomorrow, Mark as known, Don't review, Review now, Edit meaning, Correct furigana (field per
   kanji part, kana only, Reset; also in the panel ⋮; changes only Honmani's built furigana, never the
   book), Add/Edit note (max 500 chars; back of the card; empty removes; survives re-lookup, remove and
   take back, restore; Words shows it), Look up, Open in book (at the sentence; Back -> Words), Not a
@@ -460,13 +460,13 @@ adb shell bmgr enable false
   Natsume's works. Two words (夏目 こころ) both must match. A search with no hit: "No works match".
 - The old-spelling switch: with it off, a work in 旧仮名 (e.g. こゝろ) is missing and works marked 旧仮名
   never show; switch on: they appear with a 旧仮名 label.
-- Tap a work -> details (author, 旧仮名/旧字 notes, date) -> **Add to library**: progress shows, the
+- Tap a work -> details (author, 旧仮名/旧字 notes, length) -> **Download and read**: progress shows, the
   book appears in the library and opens with furigana over the kanji (not 《》 marks) and the work's title.
   Network activity shows www.aozora.gr.jp.
 - Add the same work twice: the second time the usual "already in your library" notice, no duplicate.
 - **Refresh list**: second request (a short "not modified" answer if nothing changed), the list stays.
 - Add a large work (e.g. a long novel) and cancel while it downloads (or close the details): the
-  download stops, no book appears, adding it again afterwards works. In airplane mode **Add to library**
+  download stops, no book appears, adding it again afterwards works. In airplane mode **Download and read**
   shows a readable error and can be retried.
 
 ## Library selection

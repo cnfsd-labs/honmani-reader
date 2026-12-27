@@ -176,12 +176,16 @@ class ReviewRepository(
         if (all.isEmpty()) flowOf(0) else words.observeWordKeys().map { saved -> waiting(all, saved).sumOf { it.cards.size } }
     }?.distinctUntilChanged() ?: flowOf(0)
 
-    /** How many of [deck]'s words are in the reader's own by how well they are known, again after each change. */
-    fun observeDeckProgress(deck: StudyDeck): Flow<DeckStanding> = words.observeWordKeys().map { saved ->
+    /**
+     * How many of [deck]'s words are in the reader's own by how well they are known, again after each change. A word
+     * a session took but nobody answered is still to come, as in [ReviewPool.count].
+     */
+    fun observeDeckProgress(deck: StudyDeck): Flow<DeckStanding> = combine(words.observeWordKeys(), words.observeUnansweredKeys()) { saved, unanswered ->
+        val untouched = unanswered.mapTo(HashSet()) { WordRepository.key(it.expression, it.reading) }
         val status = saved.associate { WordRepository.key(it.expression, it.reading) to it.status }
         val known = deck.cards.count { status[it.key] == WordStatus.LEARNED }
-        val learning = deck.cards.count { status[it.key] == WordStatus.LEARNING }
-        DeckStanding(known, learning, deck.cards.count { it.key !in status && it.key !in deck.started }, deck.cards.size)
+        val learning = deck.cards.count { status[it.key] == WordStatus.LEARNING && it.key !in untouched }
+        DeckStanding(known, learning, deck.cards.count { it.key in untouched || it.key !in status && it.key !in deck.started }, deck.cards.size)
     }.distinctUntilChanged()
 
     /** Cards introduced but never reviewed, oldest first. */
@@ -337,7 +341,7 @@ class ReviewRepository(
 
     /** The reviews since [from] (epoch milliseconds; null: ever), again after each one. */
     fun observeTotals(from: Long?): Flow<ReviewTotals> =
-        dao.observeLogsSince(from ?: 0).map { logs -> ReviewTotals(logs.size, ReviewStats.timeSpent(logs, from ?: 0)) }
+        dao.observeLogsSince(from ?: 0).map { logs -> ReviewStats.totals(logs, from ?: 0, zone(), startHour()) }
 
     /** Every card, again after each change. */
     fun observeCards(): Flow<List<ReviewCardEntity>> = dao.observeAll()

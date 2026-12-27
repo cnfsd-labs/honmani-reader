@@ -90,6 +90,7 @@ import app.honmani.reader.sharedui.resources.panel_review_forgot_description
 import app.honmani.reader.sharedui.resources.panel_review_got_it
 import app.honmani.reader.sharedui.resources.panel_review_got_it_description
 import app.honmani.reader.sharedui.resources.word_in_anki
+import app.honmani.reader.sharedui.resources.word_label_anki
 import app.honmani.reader.ui.theme.LocalMotionEnabled
 import app.honmani.reader.ui.theme.MotionSpinner
 import app.honmani.reader.ui.theme.ja
@@ -204,13 +205,23 @@ internal fun LookupGroupItem(
                                 strokeWidth = 2.dp,
                             )
                         } else {
-                            Icon(
-                                painter = painterResource(if (inAnki) Res.drawable.ic_in_anki else Res.drawable.ic_add_card),
-                                contentDescription = stringResource(
-                                    if (inAnki) Res.string.word_in_anki else Res.string.action_add_to_anki,
-                                ),
-                                tint = if (inAnki) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            // Named: the plus alone looks like "save this word".
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Icon(
+                                    painter = painterResource(if (inAnki) Res.drawable.ic_in_anki else Res.drawable.ic_add_card),
+                                    contentDescription = stringResource(
+                                        if (inAnki) Res.string.word_in_anki else Res.string.action_add_to_anki,
+                                    ),
+                                    tint = if (inAnki) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    stringResource(Res.string.word_label_anki),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    modifier = Modifier.clearAndSetSemantics {},
+                                )
+                            }
                         }
                     }
                 }

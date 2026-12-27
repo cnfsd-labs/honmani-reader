@@ -59,6 +59,7 @@ import app.honmani.reader.sharedui.platform.LocalPlatformActions
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_cancel
 import app.honmani.reader.sharedui.resources.deck_add_words
+import app.honmani.reader.sharedui.resources.deck_again
 import app.honmani.reader.sharedui.resources.deck_card_type
 import app.honmani.reader.sharedui.resources.deck_copying
 import app.honmani.reader.sharedui.resources.deck_example
@@ -71,6 +72,7 @@ import app.honmani.reader.sharedui.resources.deck_fields
 import app.honmani.reader.sharedui.resources.deck_how
 import app.honmani.reader.sharedui.resources.deck_next_example
 import app.honmani.reader.sharedui.resources.deck_progress
+import app.honmani.reader.sharedui.resources.deck_progress_none
 import app.honmani.reader.sharedui.resources.deck_progress_note
 import app.honmani.reader.sharedui.resources.deck_reading_file
 import app.honmani.reader.sharedui.resources.deck_role_meaning
@@ -81,6 +83,7 @@ import app.honmani.reader.sharedui.resources.deck_role_sentence_audio
 import app.honmani.reader.sharedui.resources.deck_role_sentence_meaning
 import app.honmani.reader.sharedui.resources.deck_role_word
 import app.honmani.reader.sharedui.resources.deck_role_word_audio
+import app.honmani.reader.sharedui.resources.deck_update
 import app.honmani.reader.ui.ProgressBar
 import app.honmani.reader.ui.PullDownSheet
 import app.honmani.reader.ui.settings.SettingsActionRow
@@ -194,9 +197,11 @@ private fun Choose(step: DeckImportViewModel.Step.Choose, model: DeckImportViewM
             Switch(checked = step.withProgress, onCheckedChange = null)
         }
     }
+    if (step.studied == 0) Text(stringResource(Res.string.deck_progress_none), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (step.again) Text(stringResource(Res.string.deck_again), style = MaterialTheme.typography.bodyMedium)
     Text(stringResource(Res.string.deck_how), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Button(onClick = model::import, enabled = step.samples.isNotEmpty(), modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-        Text(pluralStringResource(Res.plurals.deck_add_words, step.samples.size, step.samples.size))
+        Text(if (step.again) stringResource(Res.string.deck_update) else pluralStringResource(Res.plurals.deck_add_words, step.samples.size, step.samples.size))
     }
 }
 

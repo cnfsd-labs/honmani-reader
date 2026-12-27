@@ -207,17 +207,20 @@ class ReadingStatsTest {
     fun lookupsAreComparedWithWhatWasRead() {
         val read = listOf(
             ReadingDayEntity(1, today.toString(), seconds = 600, characters = 4_000),
-            ReadingDayEntity(1, today.minusDays(6).toString(), seconds = 600, characters = 1_000),
+            ReadingDayEntity(1, today.minusDays(5).toString(), seconds = 600, characters = 1_000),
             // The week before: too little to say anything.
-            ReadingDayEntity(1, today.minusDays(8).toString(), seconds = 60, characters = 300),
-            ReadingDayEntity(1, today.minusDays(14).toString(), seconds = 600, characters = 2_000),
+            ReadingDayEntity(1, today.minusDays(6).toString(), seconds = 60, characters = 2_000),
+            ReadingDayEntity(1, today.minusDays(14).toString(), seconds = 600, characters = 4_000),
         )
-        val lookups = List(10) { today } + today.minusDays(6) + today.minusDays(8)
+        val lookups = List(10) { today } + today.minusDays(5) + today.minusDays(6)
         val trend = ReadingStats.lookupTrend(read, lookups, today)
         assertEquals(ReadingStats.TREND_WEEKS, trend.size)
         // 11 lookups in 5,000 characters; the week read without a lookup counts as none, not as a gap.
         assertEquals(listOf(0L, null, 22L), trend.takeLast(3).map { it.value })
-        assertEquals(today.minusDays(6), trend.last().start)
+        // A Saturday: the week began on Monday and is not over.
+        assertEquals(today.minusDays(5), trend.last().start)
+        assertTrue(ReadingStats.isThisWeek(trend.last().start, today))
+        assertFalse(ReadingStats.isThisWeek(trend[trend.lastIndex - 1].start, today))
     }
 
     @Test

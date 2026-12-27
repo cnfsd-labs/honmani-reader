@@ -66,6 +66,13 @@ interface WordDao : TombstoneWriter {
     @Query("SELECT expression, reading, status FROM word")
     fun observeWordKeys(): Flow<List<WordKey>>
 
+    /** [observeWordKeys] of the words being learned in Honmani that no review was answered for yet. */
+    @Query(
+        "SELECT w.expression, w.reading, w.status FROM word w WHERE w.status = 'LEARNING' AND w.scheduler = 'HONMANI' " +
+            "AND NOT EXISTS (SELECT 1 FROM review_card c WHERE c.word_id = w.id AND c.state != 'NEW')",
+    )
+    fun observeUnansweredKeys(): Flow<List<WordKey>>
+
     /** Every word including the ignored ones, to work out [WordKnowledge]. */
     @Query("SELECT * FROM word")
     fun observeEvery(): Flow<List<WordEntity>>

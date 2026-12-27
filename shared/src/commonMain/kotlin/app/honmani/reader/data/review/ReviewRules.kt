@@ -40,7 +40,8 @@ object ReviewRules {
     /**
      * [card] after a [grade] at [now]. A [real] review (review screen) is logged by the caller,
      * counts towards [ReviewCardEntity.passedReviews] and unburies; evidence doesn't. An Again
-     * [inSession] comes back in 10 minutes, otherwise tomorrow; any other grade comes after the
+     * [inSession] comes back in 10 minutes, though never later than this day's end (in the evening it would
+     * leave the day's count and wait for tomorrow), otherwise tomorrow; any other grade comes after the
      * FSRS interval (at least a day).
      */
     fun grade(
@@ -63,7 +64,8 @@ object ReviewRules {
             Fsrs.first(grade)
         }
         val due = if (grade == Grade.AGAIN) {
-            if (inSession) now + AGAIN_DELAY_MS else startOfDay(now, zone, 1, startHour)
+            val tomorrow = startOfDay(now, zone, 1, startHour)
+            if (inSession) minOf(now + AGAIN_DELAY_MS, tomorrow - 1) else tomorrow
         } else {
             startOfDay(now, zone, Fsrs.interval(memory.stability), startHour)
         }

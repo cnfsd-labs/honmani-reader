@@ -348,9 +348,9 @@ internal fun FrequencyBadge(frequency: Frequency, quiet: Boolean = false) {
             PlainTooltip {
                 Text(
                     if (frequency.rank != null) {
-                        stringResource(Res.string.lookup_frequency_explained, frequency.dictionaryTitle, frequency.display)
+                        stringResource(Res.string.lookup_frequency_explained, frequency.dictionaryTitle, frequency.plainDisplay)
                     } else {
-                        stringResource(Res.string.lookup_frequency_count_explained, frequency.dictionaryTitle, frequency.display)
+                        stringResource(Res.string.lookup_frequency_count_explained, frequency.dictionaryTitle, frequency.plainDisplay)
                     },
                 )
             }

@@ -97,6 +97,7 @@ import app.honmani.reader.sharedui.resources.stats_best_streak
 import app.honmani.reader.sharedui.resources.stats_best_streak_now
 import app.honmani.reader.sharedui.resources.stats_books_finished
 import app.honmani.reader.sharedui.resources.stats_books_today
+import app.honmani.reader.sharedui.resources.stats_cards
 import app.honmani.reader.sharedui.resources.stats_characters
 import app.honmani.reader.sharedui.resources.stats_chart_description
 import app.honmani.reader.sharedui.resources.stats_chart_highest
@@ -124,8 +125,10 @@ import app.honmani.reader.sharedui.resources.stats_month
 import app.honmani.reader.sharedui.resources.stats_month_short
 import app.honmani.reader.sharedui.resources.stats_no_time
 import app.honmani.reader.sharedui.resources.stats_removed_book
+import app.honmani.reader.sharedui.resources.stats_review_chart
 import app.honmani.reader.sharedui.resources.stats_review_time
 import app.honmani.reader.sharedui.resources.stats_reviews
+import app.honmani.reader.sharedui.resources.stats_reviews_remembered
 import app.honmani.reader.sharedui.resources.stats_same_speed
 import app.honmani.reader.sharedui.resources.stats_slower
 import app.honmani.reader.sharedui.resources.stats_speed
@@ -134,6 +137,7 @@ import app.honmani.reader.sharedui.resources.stats_speed_trend
 import app.honmani.reader.sharedui.resources.stats_speed_trend_empty
 import app.honmani.reader.sharedui.resources.stats_speed_value
 import app.honmani.reader.sharedui.resources.stats_streak
+import app.honmani.reader.sharedui.resources.stats_this_week
 import app.honmani.reader.sharedui.resources.stats_title
 import app.honmani.reader.sharedui.resources.stats_today
 import app.honmani.reader.sharedui.resources.stats_today_none
@@ -160,6 +164,7 @@ import app.honmani.reader.ui.theme.ja
 import app.honmani.reader.ui.theme.rememberHaptics
 import java.io.File
 import java.text.NumberFormat
+import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -262,6 +267,17 @@ fun StatisticsContent(
                         // Under "Today" it starts on today, also when nothing was read yet.
                         latest = summary.period == StatsPeriod.TODAY,
                     )
+                    if (summary.period != StatsPeriod.TODAY && current.reviews.count > 0) {
+                        BarChart(
+                            title = stringResource(Res.string.stats_review_chart),
+                            // A bar's height is its cards.
+                            bars = summary.chart.map { DayTotal(it.day, seconds = (current.reviews.perDay[it.day] ?: 0).toLong(), characters = 0) },
+                            label = { it.day.format(dayFormat) },
+                            axis = if (summary.period == StatsPeriod.MONTH) ChartAxis.Ends { it.day.format(monthFormat) } else ChartAxis.EveryBar { it.day.format(weekdayFormat) },
+                            amount = { cards(it) },
+                            least = 1f,
+                        )
+                    }
                 }
                 StatsPeriod.ALL -> {
                     val locale = LocalLocale.current.platformLocale
@@ -269,13 +285,13 @@ fun StatisticsContent(
                         localizedDateFormat(locale, "MMMd")
                     }
                     calendar()
-                    SpeedTrend(summary.speedTrend, shortDate)
-                    LookupTrend(current.lookupTrend, shortDate)
+                    SpeedTrend(summary.speedTrend, shortDate, current.today)
+                    LookupTrend(current.lookupTrend, shortDate, current.today)
                     val dateFormat = remember { mediumDateFormat() }
                     BarChart(
                         title = stringResource(Res.string.stats_week_chart, ReadingStats.TREND_WEEKS),
                         bars = summary.chart,
-                        label = { stringResource(Res.string.stats_week_of, it.day.format(dateFormat)) },
+                        label = { weekName(it.day, current.today, dateFormat) },
                         axis = ChartAxis.Ends { it.day.format(shortDate) },
                     )
                 }
@@ -541,6 +557,7 @@ private fun ReviewTiles(reviews: ReviewTotals) {
         StatTile(
             label = stringResource(Res.string.stats_reviews),
             value = number(reviews.count.toLong()),
+            detail = reviews.retention?.let { stringResource(Res.string.stats_reviews_remembered, (it * 100).roundToInt()) },
             modifier = Modifier.weight(1f).fillMaxHeight(),
         )
         StatTile(
@@ -648,13 +665,17 @@ private fun BooksToday(books: List<Pair<Long, DayTotal>>, titles: Map<Long, Stri
  * shows its [label] and values above the chart (the latest bar's by default).
  */
 @Composable
-private fun BarChart(title: String, bars: List<DayTotal>, label: @Composable (DayTotal) -> String, axis: ChartAxis, latest: Boolean = false) {
+private fun BarChart(title: String, bars: List<DayTotal>, label: @Composable (DayTotal) -> String, axis: ChartAxis, latest: Boolean = false,
+    /** What a bar's height says, in words, and the height of the smallest full scale. */
+    amount: @Composable (Long) -> String = { duration(it) },
+    least: Float = 60f,
+) {
     if (bars.isEmpty()) return
     var selected by rememberSaveable(bars.size, latest) { mutableStateOf(bars.indexOfLast { it.seconds > 0 }.takeIf { it >= 0 && !latest } ?: bars.lastIndex) }
     val bar = bars[selected.coerceIn(bars.indices)]
     val color = MaterialTheme.colorScheme.primary
     val baseline = MaterialTheme.colorScheme.outlineVariant
-    val readout = "${label(bar)} · ${duration(bar.seconds)} · ${characters(bar.characters)}"
+    val readout = "${label(bar)} · ${amount(bar.seconds)}" + if (bar.characters > 0) " · ${characters(bar.characters)}" else ""
     val description = pluralStringResource(Res.plurals.stats_chart_description, bars.size, title, bars.size)
     val previousLabel = stringResource(Res.string.stats_chart_previous)
     val nextLabel = stringResource(Res.string.stats_chart_next)
@@ -672,7 +693,7 @@ private fun BarChart(title: String, bars: List<DayTotal>, label: @Composable (Da
             )
             val haptics = rememberHaptics()
             val eInk = LocalEInk.current
-            val maxMinutes = bars.maxOf { it.seconds / 60f }.coerceAtLeast(1f)
+            val full = bars.maxOf { it.seconds.toFloat() }.coerceAtLeast(least)
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -730,7 +751,7 @@ private fun BarChart(title: String, bars: List<DayTotal>, label: @Composable (Da
                 // Thin bars, at least 2 dp apart.
                 val width = minOf(slot * 0.6f, slot - gap, 24.dp.toPx())
                 bars.forEachIndexed { i, total ->
-                    val height = size.height * (total.seconds / 60f) / maxMinutes
+                    val height = size.height * total.seconds / full
                     if (height <= 0f) return@forEachIndexed
                     val left = i * slot + (slot - width) / 2
                     val barHeight = height.coerceAtLeast(2.dp.toPx())
@@ -761,8 +782,8 @@ private fun BarChart(title: String, bars: List<DayTotal>, label: @Composable (Da
             val summary = barSummary(bars)
             val highest = summary.highest
             val totals = listOfNotNull(
-                stringResource(Res.string.stats_chart_total, duration(summary.totalSeconds)),
-                highest?.takeIf { it != bars.getOrNull(selected) }?.let { stringResource(Res.string.stats_chart_highest, label(it), duration(it.seconds)) },
+                stringResource(Res.string.stats_chart_total, amount(summary.totalSeconds)),
+                highest?.takeIf { it != bars.getOrNull(selected) }?.let { stringResource(Res.string.stats_chart_highest, label(it), amount(it.seconds)) },
             ).joinToString(" \u00B7 ")
             Text(totals, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -821,6 +842,7 @@ private fun WeekTrend(
     short: (Long) -> String,
     /** The line under the chart. */
     note: @Composable (DateTimeFormatter) -> String?,
+    today: LocalDate,
 ) {
     val measured = weeks.withIndex().filter { it.value.value != null }
     var selected by rememberSaveable(weeks.size) { mutableStateOf(measured.lastOrNull()?.index ?: -1) }
@@ -849,7 +871,7 @@ private fun WeekTrend(
                 )
                 return@Column
             }
-            val readout = "${stringResource(Res.string.stats_week_of, week.start.format(dateFormat))} · ${full(weekValue)}"
+            val readout = "${weekName(week.start, today, dateFormat)} · ${full(weekValue)}"
             val description = pluralStringResource(
                 Res.plurals.stats_chart_description,
                 measured.size,
@@ -974,12 +996,21 @@ private fun WeekTrend(
     }
 }
 
+/** "Week of Dec 7, 2026"; the one that is not over: "This week so far". */
+@Composable
+private fun weekName(monday: LocalDate, today: LocalDate, format: DateTimeFormatter): String =
+    if (ReadingStats.isThisWeek(monday, today)) stringResource(Res.string.stats_this_week) else stringResource(Res.string.stats_week_of, monday.format(format))
+
+@Composable
+private fun cards(count: Long): String = pluralStringResource(Res.plurals.stats_cards, count.toInt(), count.toInt())
+
 /** Half a line of the scale's labels. */
 private val SCALE_INSET = 8.dp
 
 /** Reading speed per week. */
 @Composable
-private fun SpeedTrend(weeks: List<WeekValue>, shortDate: DateTimeFormatter) = WeekTrend(
+private fun SpeedTrend(weeks: List<WeekValue>, shortDate: DateTimeFormatter, today: LocalDate) = WeekTrend(
+    today = today,
     title = stringResource(Res.string.stats_speed_trend, ReadingStats.TREND_WEEKS),
     empty = stringResource(Res.string.stats_speed_trend_empty),
     weeks = weeks,
@@ -988,16 +1019,17 @@ private fun SpeedTrend(weeks: List<WeekValue>, shortDate: DateTimeFormatter) = W
     short = ::number,
     note = { dateFormat ->
         highestWeek(weeks)?.let {
-            stringResource(Res.string.stats_chart_highest, stringResource(Res.string.stats_week_of, it.start.format(dateFormat)), speed(it.value ?: 0L))
+            stringResource(Res.string.stats_chart_highest, weekName(it.start, today, dateFormat), speed(it.value ?: 0L))
         }
     },
 )
 
 /** How often words are looked up, per week: what falls as reading gets easier. */
 @Composable
-private fun LookupTrend(weeks: List<WeekValue>, shortDate: DateTimeFormatter) {
+private fun LookupTrend(weeks: List<WeekValue>, shortDate: DateTimeFormatter, today: LocalDate) {
     if (weeks.count { it.value != null } < 2) return
     WeekTrend(
+        today = today,
         title = stringResource(Res.string.stats_lookup_trend, ReadingStats.TREND_WEEKS),
         empty = "",
         weeks = weeks,
@@ -1006,7 +1038,7 @@ private fun LookupTrend(weeks: List<WeekValue>, shortDate: DateTimeFormatter) {
         short = ::tenths,
         note = { dateFormat ->
             lowestWeek(weeks)?.let {
-                stringResource(Res.string.stats_chart_lowest, stringResource(Res.string.stats_week_of, it.start.format(dateFormat)), tenths(it.value ?: 0L))
+                stringResource(Res.string.stats_chart_lowest, weekName(it.start, today, dateFormat), tenths(it.value ?: 0L))
             }
         },
     )

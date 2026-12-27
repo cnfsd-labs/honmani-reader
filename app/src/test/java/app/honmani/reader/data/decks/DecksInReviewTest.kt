@@ -143,7 +143,13 @@ class DecksInReviewTest {
             deck.card(WordRepository.key(it.expression, it.reading)) != null
         }
         assertEquals(ScopeCount(due = 0, more = 2, later = 2), reviews.pool(2).count(filter.decks, filter.early, filter.accepts))
-        assertEquals(listOf("一", "二"), session(2).also { it.start(filter) }.rest())
+        // Taken by a session but not answered: still to come, in both places.
+        val opened = session(2).also { it.start(filter) }
+        assertEquals(DeckStanding(known = 0, learning = 0, waiting = 4, total = 4), reviews.observeDeckProgress(deck).first())
+        opened.answer(Grade.GOOD)
+        assertEquals(DeckStanding(known = 0, learning = 1, waiting = 3, total = 4), reviews.observeDeckProgress(deck).first())
+        assertEquals(ScopeCount(due = 0, more = 1, later = 2), reviews.pool(2).count(filter.decks, filter.early, filter.accepts))
+        assertEquals(listOf("二"), opened.rest())
         // In review now and not due: a deck is not a place to review early.
         assertEquals(emptyList<String>(), session(2).also { it.start(filter) }.rest())
         now += 3 * ReviewRules.DAY_MS
@@ -209,10 +215,13 @@ class DecksInReviewTest {
     fun aDeckFileBringsWordsSoundAndProgress() = runTest {
         val lookup = DictionaryLookup(database.dictionaryDao(), database.termDao(), database.termMetaDao(), database.kanjiDao())
         val importer = DeckImporter(store, KnownWordResolver(lookup), KnownBatchRepository(database), { reviews.carriedOver(it.stability, it.dueInDays) }, { Long.MAX_VALUE })
-        val result = AnkiPackage.open(apkg(), temp.newFolder(), now).use { source ->
+        val file = apkg()
+        suspend fun add() = AnkiPackage.open(file, temp.newFolder(), now).use { source ->
             val type = source.noteTypes.single()
             importer.import(source, type, DeckFields.guess(type.fieldNames, type.notes.map { it.fields }), source.name, withProgress = true, knownAfterDays = 30)
         }
+        val result = add()
+        assertNull("no deck of this name before", result.added)
         assertEquals("My deck", result.deck.name)
         // Studied ones first, the second 猫 is the same word, the welcome holds none.
         assertEquals(listOf("犬", "鳥", "猫"), result.deck.cards.map { it.expression })
@@ -225,5 +234,7 @@ class DecksInReviewTest {
         assertEquals("sound", cat.wordAudio!!.readText())
         assertNull("the file lacks this sound", store.extras("犬", "いぬ")!!.wordAudio)
         assertEquals(listOf("猫"), session(5).also { it.start() }.rest())
+        now += 1
+        assertEquals("the same deck again", 0, add().added)
     }
 }

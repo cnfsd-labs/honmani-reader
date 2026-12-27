@@ -1,5 +1,6 @@
 package app.honmani.reader.ui.reader
 
+import app.honmani.reader.data.difficulty.Segmenter
 import app.honmani.reader.lookup.JapaneseText
 import app.honmani.reader.lookup.LookupResult
 import app.honmani.reader.lookup.RubySpan
@@ -20,6 +21,8 @@ class WholeWord(
         if (tap.bySelection) return null
         val word = wordStart(tap.sentence, tap.sentenceOffset)?.let(tap::fromWordStart) ?: return null
         val found = SentenceContext.apply(lookup(word.text, word.ruby), word.sentence, word.sentenceOffset)
+        // Nothing begins at the start of a name: ジョウフクイン, not ョウフクイン, is what is not in the dictionaries.
+        if (found.entries.isEmpty() && Segmenter.isKatakana(tap.text.first()) && lookup(tap.text, tap.ruby).entries.isEmpty()) return word to found
         // The dictionary's word has to reach the tapped character.
         if (found.entries.isEmpty() || found.matchedLength <= word.back) return null
         return if (endsAPhrase(tap, word.back, found.matchedLength)) null else word to found

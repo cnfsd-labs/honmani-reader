@@ -431,6 +431,12 @@ class WordsViewModel(
         closeReadWord()
     }
 
+    /** Hides the details that are open. */
+    fun collapse() {
+        expanded.value = null
+        closeReadWord()
+    }
+
     /**
      * Shows or hides the meaning of [expression], a word known from reading alone: it was never
      * looked up, so the dictionaries are asked now.

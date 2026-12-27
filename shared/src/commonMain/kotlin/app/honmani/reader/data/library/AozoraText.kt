@@ -87,7 +87,7 @@ object AozoraText {
 
     /** An Aozora Bunko file proper starts with title and author lines. */
     private fun hasAozoraHeader(text: String) =
-        NOTATION_GUIDE in text || ('《' in text && '》' in text && COLOPHON in text)
+        NOTATION_GUIDE in text || (COLOPHON in text && ('《' in text && '》' in text || MADE_BY in text))
 
     fun parse(text: String, fallbackTitle: String): AozoraBook {
         val lines = text.removePrefix("\uFEFF").replace("\r\n", "\n").replace('\r', '\n').split('\n')
@@ -379,6 +379,8 @@ object AozoraText {
     private const val NOTATION_GUIDE = "【テキスト中に現れる記号について】"
     private const val MIN_RUBY_MARKS = 3
     private val RUBY_MARKUP = Regex("(｜[^《》\\n]+|[\\u3400-\\u9FFF\\uF900-\\uFAFF々〆ヶ])《[\\u3041-\\u30FF・ー]+》")
+    /** A file without any furigana has no guide to it, only the colophon. */
+    private const val MADE_BY = "青空文庫作成ファイル"
     private const val COLOPHON = "底本："
     private val DASHES = Regex("^-{20,}\\s*$")
     private val PAGE_BREAK = Regex("^［＃改(ページ|丁|段|見開き)］$")

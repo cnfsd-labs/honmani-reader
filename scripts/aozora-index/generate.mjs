@@ -40,7 +40,7 @@ export function firstZipEntry(buf) {
 }
 
 /**
- * Difficulty scores from the grader's JSON-lines file (see README.md): work ID -> score. The last line
+ * Difficulty scores from the grader's JSON-lines file (see README.md): work ID -> { score, characters }. The last line
  * of an ID wins; lines without an ID (the `meta` lines), broken lines and scores that are not a
  * whole number above 0 (failed gradings) are skipped.
  */
@@ -51,7 +51,8 @@ export function parseScores(text) {
     let row;
     try { row = JSON.parse(line); } catch { continue; }
     if (!row || typeof row.id !== 'string') continue;
-    scores.set(row.id, Number.isInteger(row.score) && row.score > 0 && !row.error ? row.score : 0);
+    const whole = (n) => (Number.isInteger(n) && n > 0 && !row.error ? n : 0);
+    scores.set(row.id, { score: whole(row.score), characters: whole(row.characters) });
   }
   return scores;
 }
@@ -137,8 +138,9 @@ export function buildIndex(csvText, generated, scores = new Map()) {
     const key = `${w.author}\u0000${w.authorReading}`;
     if (!authorIndex.has(key)) { authorIndex.set(key, authors.length); authors.push([w.author, w.authorReading]); }
     const entry = { i: w.id, t: w.title, r: w.titleReading, a: authorIndex.get(key), s: w.script, p: w.published, u: w.file };
-    const d = scores.get(w.id);
+    const { score: d = 0, characters: c = 0 } = scores.get(w.id) ?? {};
     if (d > 0) entry.d = d; // difficulty 1-100, left out when the work is not graded
+    if (c > 0) entry.c = c; // characters of text, left out when unknown
     return entry;
   });
   return {

@@ -148,6 +148,10 @@ object SentenceContext {
             rest.startsWith("やめ") && JOBS.none { it in before.takeLast(5) } -> prefer { it.term.expression == "止める" && it.term.reading == "やめる" }
             source == "臭い" && last == 'の' -> word("臭い", "におい")
             source == "ひと" && after.firstOrNull()?.let { it in "瓶袋皿杯束箱匙" } == true -> word("一", "ひと")
+            // あっ is あっ, before あ.
+            source.endsWith("っ") && best.term.expression != source && best.term.reading != source -> word(source)
+            // 踏んで向うへ越す: the other side; not 東へ向うが.
+            source == "向う" && (last == null || last !in "にへ") && OTHER_SIDE.any(after::startsWith) -> word("向う", "むこう")
             source == "方" && (last != null && last in "きしちにひみりぎじびえけせねべめれ" || listOf("この", "その", "あの").any(before::endsWith) && after.firstOrNull()?.let { it in "はをにとも" } == true) -> word("方", "かた")
             // ある日; not 机にある本.
             rest.startsWith("ある") && (last == null || last == 'は') && rest.getOrNull(2)?.let { JapaneseText.isKanji(it.code) } == true -> word("或る", "ある")
@@ -263,6 +267,7 @@ object SentenceContext {
     private val BEFORE_NOUN_END = listOf("です", "だった", "の", "を", "が", "は")
     private val BEFORE_BUT = listOf("です", "ます", "ません", "でした", "ました", "だった", "かった", "ない", "のだ", "んだ")
     private val NOT_BEFORE_BUT = listOf("ほう", "あなた", "いくつ", "かた")
+    private val OTHER_SIDE = listOf("の", "は", "が", "に", "へ", "を", "も", "から", "まで", "側")
     private val HURTS = listOf("いたい", "いたく", "いたか")
     private val WEARS = setOf("履く", "穿く")
     private val WHERE = listOf("どっか", "どこか", "どこ", "に", "へ")

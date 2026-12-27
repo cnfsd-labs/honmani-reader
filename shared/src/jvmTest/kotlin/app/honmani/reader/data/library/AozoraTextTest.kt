@@ -29,6 +29,15 @@ class AozoraTextTest {
     }
 
     @Test
+    fun aFileWithoutFuriganaHasItsAuthorToo() {
+        val text = "ひよりげた\n新美南吉\n\n　あめが　はれました。\n\n底本：「新美南吉全集」\n青空文庫作成ファイル：\n"
+        assertTrue(AozoraText.isAozora(text))
+        val book = AozoraText.parse(text, "fallback")
+        assertEquals("ひよりげた", book.title)
+        assertEquals("新美南吉", book.author)
+    }
+
+    @Test
     fun otherTextsWithAozoraFuriganaCountToo() {
         val text = "　村瀬《むらせ》のおいしい話に乗った。\nその村瀬｜勝也《かつや》は、小峰《こみね》に背を向けた。\n"
         assertTrue(AozoraText.isAozora(text))

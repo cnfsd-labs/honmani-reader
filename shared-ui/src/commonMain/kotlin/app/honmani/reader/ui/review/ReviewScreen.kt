@@ -191,18 +191,21 @@ import app.honmani.reader.sharedui.resources.review_from_book
 import app.honmani.reader.sharedui.resources.review_got_it
 import app.honmani.reader.sharedui.resources.review_left
 import app.honmani.reader.sharedui.resources.review_mark_known
+import app.honmani.reader.sharedui.resources.review_mark_known_note
 import app.honmani.reader.sharedui.resources.review_more
 import app.honmani.reader.sharedui.resources.review_new_label
 import app.honmani.reader.sharedui.resources.review_next_forgot
 import app.honmani.reader.sharedui.resources.review_next_got_it
 import app.honmani.reader.sharedui.resources.review_no_meaning
 import app.honmani.reader.sharedui.resources.review_not_a_word
+import app.honmani.reader.sharedui.resources.review_not_a_word_note
 import app.honmani.reader.sharedui.resources.review_note_label
 import app.honmani.reader.sharedui.resources.review_note_title
 import app.honmani.reader.sharedui.resources.review_now
 import app.honmani.reader.sharedui.resources.review_open_in_book
 import app.honmani.reader.sharedui.resources.review_open_in_manga
 import app.honmani.reader.sharedui.resources.review_remove
+import app.honmani.reader.sharedui.resources.review_remove_note
 import app.honmani.reader.sharedui.resources.review_shortcuts_hint
 import app.honmani.reader.sharedui.resources.review_show_answer
 import app.honmani.reader.sharedui.resources.review_speak_sentence
@@ -212,6 +215,7 @@ import app.honmani.reader.sharedui.resources.review_speaker_stop
 import app.honmani.reader.sharedui.resources.review_speaker_word
 import app.honmani.reader.sharedui.resources.review_stop_audio
 import app.honmani.reader.sharedui.resources.review_suspend
+import app.honmani.reader.sharedui.resources.review_suspend_note
 import app.honmani.reader.sharedui.resources.review_swipe_hint
 import app.honmani.reader.sharedui.resources.review_title
 import app.honmani.reader.ui.ProgressBar
@@ -607,10 +611,10 @@ private fun ReviewTopBar(
                     }
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                         val close = { menuOpen = false }
-                        MenuItem(Res.string.review_bury, close, viewModel::bury)
-                        MenuItem(Res.string.review_mark_known, close, viewModel::markKnown)
-                        MenuItem(Res.string.review_suspend, close, viewModel::suspend)
-                        MenuItem(Res.string.review_now, close, viewModel::reviewNow)
+                        MenuItem(Res.string.review_bury, close, action = viewModel::bury)
+                        MenuItem(Res.string.review_mark_known, close, Res.string.review_mark_known_note, viewModel::markKnown)
+                        MenuItem(Res.string.review_suspend, close, Res.string.review_suspend_note, viewModel::suspend)
+                        MenuItem(Res.string.review_now, close, action = viewModel::reviewNow)
                         MenuItem(Res.string.review_edit_meaning, close) { editing = true }
                         MenuItem(if (card.note.isEmpty()) Res.string.review_add_note else Res.string.review_edit_note, close) {
                             editingNote = true
@@ -624,8 +628,8 @@ private fun ReviewTopBar(
                         if (bookId != null) MenuItem(Res.string.review_open_in_book, close) { onOpenBook(bookId, sentence.position) }
                         val manga = sentence?.manga?.takeIf(openable::has)
                         if (manga != null) MenuItem(Res.string.review_open_in_manga, close) { onOpenManga(manga) }
-                        MenuItem(Res.string.review_not_a_word, close, viewModel::ignore)
-                        MenuItem(Res.string.review_remove, close, viewModel::remove)
+                        MenuItem(Res.string.review_not_a_word, close, Res.string.review_not_a_word_note, viewModel::ignore)
+                        MenuItem(Res.string.review_remove, close, Res.string.review_remove_note, viewModel::remove)
                     }
                 }
             }
@@ -716,9 +720,14 @@ private fun ReviewTopBar(
 }
 
 @Composable
-private fun MenuItem(@androidx.annotation.StringRes label: StringResource, close: () -> Unit, action: () -> Unit) {
+private fun MenuItem(label: StringResource, close: () -> Unit, note: StringResource? = null, action: () -> Unit) {
     DropdownMenuItem(
-        text = { Text(stringResource(label)) },
+        text = {
+            Column {
+                Text(stringResource(label))
+                if (note != null) Text(stringResource(note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
         onClick = {
             close()
             action()

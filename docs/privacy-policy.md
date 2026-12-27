@@ -100,7 +100,7 @@ not your device's model or operating system version (progress sync sends the nam
   looked up on your device; nothing about the words you look up is sent.
 - **Free books (Aozora Bunko), only if you open "Free books" and tap "Load the list"**: Honmani
   asks cnfsd-labs.github.io (GitHub Pages) for the list of public-domain works (about 2.5 MB,
-  less compressed), and, when you tap "Add to library" on a book, downloads that book's text
+  less compressed), and, when you tap "Download and read" on a book, downloads that book's text
   from www.aozora.gr.jp. Both over https. Nothing is sent but the request itself (the address
   asked for and the app's name; no account, no identifier, nothing about your reading or
   searches: the search runs on your device). Neither host is contacted before you tap, and

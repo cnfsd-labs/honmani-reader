@@ -58,6 +58,7 @@ import kotlinx.coroutines.launch
 /** Everything the statistics screen shows, for the period picked. */
 data class StatisticsUiState(
     val summary: PeriodSummary,
+    val today: LocalDate,
     /** Books finished in the period. */
     val booksFinished: Int = 0,
     /** Lookups in the period. */
@@ -181,6 +182,7 @@ class StatisticsViewModel(
             fun inPeriod(millis: Long) = from == null || !dayClock.date(millis).isBefore(from)
             StatisticsUiState(
                 summary = ReadingStats.period(days, today, period),
+                today = today,
                 booksFinished = finished.count { book ->
                     val finishedAt = book.finishedAt
                     if (finishedAt != null) inPeriod(finishedAt) else from == null

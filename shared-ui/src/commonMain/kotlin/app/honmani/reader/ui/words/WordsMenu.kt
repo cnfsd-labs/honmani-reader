@@ -47,6 +47,7 @@ import app.honmani.reader.sharedui.resources.ignored_words_open
 import app.honmani.reader.sharedui.resources.known_title
 import app.honmani.reader.sharedui.resources.session_open
 import app.honmani.reader.sharedui.resources.words_export
+import app.honmani.reader.sharedui.resources.words_export_open
 import app.honmani.reader.sharedui.resources.words_pick_book_open
 import app.honmani.reader.sharedui.resources.words_review_here
 import app.honmani.reader.sharedui.resources.words_sort
@@ -87,10 +88,15 @@ internal fun WordsMenu(
     onSort: (() -> Unit)? = null,
 ) {
     var open by remember { mutableStateOf(false) }
+    /** The menu shows the exports. */
+    var exporting by remember { mutableStateOf(false) }
     var showKnown by rememberSaveable { mutableStateOf(false) }
     if (showKnown) KnownWordsSheet(onDismiss = { showKnown = false }, onOpenDictionaries = onOpenDictionaries)
     Box {
-        IconButton(onClick = { open = true }) {
+        IconButton(onClick = {
+            exporting = false
+            open = true
+        }) {
             Icon(Icons.Filled.MoreVert, contentDescription = stringResource(Res.string.action_more_options))
         }
         DropdownMenu(
@@ -99,6 +105,46 @@ internal fun WordsMenu(
             shape = RoundedCornerShape(24.dp),
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
+            if (exporting) {
+                Text(
+                    text = stringResource(Res.string.words_export),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 8.dp),
+                )
+                if (ankiEnabled) ExportItem(
+                    title = Res.string.export_package,
+                    detail = Res.string.export_package_detail,
+                    icon = Res.drawable.ic_add_card,
+                    enabled = exportEnabled,
+                    onClick = {
+                        open = false
+                        onExportPackage()
+                    },
+                )
+                if (ankiEnabled) ExportItem(
+                    title = Res.string.export_text,
+                    detail = Res.string.export_text_detail,
+                    icon = Res.drawable.ic_export,
+                    enabled = exportEnabled,
+                    onClick = {
+                        open = false
+                        onExport()
+                    },
+                )
+                HorizontalDivider()
+                ExportItem(
+                    title = Res.string.export_csv,
+                    detail = Res.string.export_csv_detail,
+                    icon = Res.drawable.ic_export,
+                    enabled = exportEnabled,
+                    onClick = {
+                        open = false
+                        onExportCsv()
+                    },
+                )
+                return@DropdownMenu
+            }
             if (onSort != null) {
                 DropdownMenuItem(
                     text = { Text(stringResource(Res.string.words_sort), style = MaterialTheme.typography.bodyLarge) },
@@ -217,42 +263,14 @@ internal fun WordsMenu(
                 )
             }
             HorizontalDivider()
-            Text(
-                text = stringResource(Res.string.words_export),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 8.dp),
-            )
-            if (ankiEnabled) ExportItem(
-                title = Res.string.export_package,
-                detail = Res.string.export_package_detail,
-                icon = Res.drawable.ic_add_card,
-                enabled = exportEnabled,
-                onClick = {
-                    open = false
-                    onExportPackage()
-                },
-            )
-            if (ankiEnabled) ExportItem(
-                title = Res.string.export_text,
-                detail = Res.string.export_text_detail,
-                icon = Res.drawable.ic_export,
-                enabled = exportEnabled,
-                onClick = {
-                    open = false
-                    onExport()
-                },
-            )
-            HorizontalDivider()
-            ExportItem(
-                title = Res.string.export_csv,
-                detail = Res.string.export_csv_detail,
-                icon = Res.drawable.ic_export,
-                enabled = exportEnabled,
-                onClick = {
-                    open = false
-                    onExportCsv()
-                },
+            DropdownMenuItem(
+                text = { Text(stringResource(Res.string.words_export_open), style = MaterialTheme.typography.bodyLarge) },
+                leadingIcon = { Icon(painterResource(Res.drawable.ic_export), contentDescription = null) },
+                colors = MenuDefaults.itemColors(leadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant),
+                onClick = { exporting = true },
+                modifier = Modifier
+                    .padding(horizontal = 8.dp)
+                    .clip(RoundedCornerShape(16.dp)),
             )
         }
     }

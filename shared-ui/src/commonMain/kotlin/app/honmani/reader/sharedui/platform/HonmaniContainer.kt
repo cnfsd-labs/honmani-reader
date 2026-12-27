@@ -506,7 +506,8 @@ abstract class HonmaniContainer {
             }
         } ?: ReviewFilter { false }
         ReviewScope.Starred -> ReviewFilter { it.starred }
-        ReviewScope.AllLearning -> ReviewFilter { it.status == WordStatus.LEARNING }
+        // Known words whose review is due too, so it never has fewer cards than today.
+        ReviewScope.AllLearning -> ReviewFilter { true }
     }
 
     val ankiSettings: AnkiSettings by lazy {

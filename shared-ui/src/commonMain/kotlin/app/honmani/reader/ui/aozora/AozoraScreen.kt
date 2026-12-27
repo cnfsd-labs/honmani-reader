@@ -89,13 +89,13 @@ import app.honmani.reader.sharedui.resources.aozora_error_list_new
 import app.honmani.reader.sharedui.resources.aozora_include_old
 import app.honmani.reader.sharedui.resources.aozora_intro_message
 import app.honmani.reader.sharedui.resources.aozora_intro_title
+import app.honmani.reader.sharedui.resources.aozora_length
 import app.honmani.reader.sharedui.resources.aozora_level_beyond
 import app.honmani.reader.sharedui.resources.aozora_load
 import app.honmani.reader.sharedui.resources.aozora_no_results
 import app.honmani.reader.sharedui.resources.aozora_old_kana
 import app.honmani.reader.sharedui.resources.aozora_old_kana_details
 import app.honmani.reader.sharedui.resources.aozora_old_kanji_details
-import app.honmani.reader.sharedui.resources.aozora_published
 import app.honmani.reader.sharedui.resources.aozora_refresh
 import app.honmani.reader.sharedui.resources.aozora_search
 import app.honmani.reader.sharedui.resources.aozora_sort_no_skill
@@ -112,6 +112,7 @@ import app.honmani.reader.ui.ProgressBar
 import app.honmani.reader.ui.PullDownSheet
 import app.honmani.reader.ui.difficultyBand
 import app.honmani.reader.ui.difficultyLevel
+import app.honmani.reader.ui.stats.characters
 import app.honmani.reader.ui.text.rememberTypedText
 import app.honmani.reader.ui.theme.MotionLinearProgress
 import app.honmani.reader.ui.theme.MotionSpinner
@@ -354,6 +355,7 @@ private fun subtitle(work: AozoraWork): String {
     val parts = listOfNotNull(
         // What the number beside it means.
         work.difficulty?.let { difficultyLevel(it) },
+        work.characters?.let { characters(roundedLength(it)) },
         work.author.takeIf { it.isNotEmpty() },
         stringResource(Res.string.aozora_old_kana).takeIf { work.oldKana },
     )
@@ -374,7 +376,7 @@ private fun WorkDetails(work: AozoraWork, download: AozoraDownload?, onAdd: () -
             Text(work.author, style = MaterialTheme.typography.bodyLarge.ja(), modifier = Modifier.padding(top = 4.dp))
         }
         val details = listOfNotNull(
-            stringResource(Res.string.aozora_published, work.published).takeIf { work.published.isNotEmpty() },
+            work.characters?.let { stringResource(Res.string.aozora_length, characters(roundedLength(it))) },
             stringResource(Res.string.aozora_old_kana_details).takeIf { work.oldKana },
             stringResource(Res.string.aozora_old_kanji_details).takeIf { work.oldKanji },
         )
@@ -424,6 +426,13 @@ private fun WorkDetails(work: AozoraWork, download: AozoraDownload?, onAdd: () -
             }
         }
     }
+}
+
+/** A length to choose by, not to count with: two figures of it (1,974 is 2,000). */
+internal fun roundedLength(characters: Int): Long {
+    var unit = 1
+    while (characters / unit >= 100) unit *= 10
+    return (characters + unit / 2) / unit * unit.toLong()
 }
 
 private fun listErrorText(reason: AozoraException.Reason): StringResource = when (reason) {

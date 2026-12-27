@@ -52,6 +52,7 @@ instead of downloading. `--scores` adds the difficulty (`d`) from a grader outpu
 | `works[].p` | Publication date on Aozora (`公開日`), `YYYY-MM-DD`. |
 | `works[].u` | Text file as `<card>/<file>`. The URL is `https://www.aozora.gr.jp/cards/<card>/files/<file>`. |
 | `works[].d` | Optional: approximate difficulty on the app's 1-100 scale (see "Difficulty scores"). Left out when the work is not graded. Readers must treat it as absent. |
+| `works[].c` | Optional: characters of text, counted by the grader. |
 
 The file has one author or work per line (readable diffs). Works are sorted by author reading
 (katakana compared as hiragana), then author name, then title reading, then ID, so `a` never
@@ -115,9 +116,9 @@ lexicon` (the dictionaries and revisions used) and `error` when it failed (score
 reasons (`network`, `http429`, `http5xx`) are tried again on the next start, so the last line of an
 id counts. Re-grade after `Difficulty.VERSION` changes with a new output file.
 
-`generate.mjs --scores <that file>` puts each work's `score` into the index as `d` (the last line
-of an ID wins; failed works, score 0, get no `d`). Adding `d` keeps the format at version 1: older
-readers ignore the key. The score is approximate (it depends on the dictionaries and on how the
+`generate.mjs --scores <that file>` puts each work's `score` into the index as `d` and its `characters` as `c` (the last line
+of an ID wins; failed works, score 0, get neither). Adding them keeps the format at version 1: older
+readers ignore the keys. The score is approximate (it depends on the dictionaries and on how the
 text was cut into words), so the app labels it that way.
 
 ## Credits

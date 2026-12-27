@@ -81,6 +81,7 @@ import app.honmani.reader.data.stats.Milestone
 import app.honmani.reader.data.stats.MilestoneKind
 import app.honmani.reader.data.stats.Progression
 import app.honmani.reader.data.stats.SealText
+import app.honmani.reader.data.stats.StatsPeriod
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.platform.PlatformBackHandler
 import app.honmani.reader.sharedui.platform.localizedDateFormat
@@ -148,6 +149,7 @@ import app.honmani.reader.ui.review.ReadNext
 import app.honmani.reader.ui.review.ReadNextButton
 import app.honmani.reader.ui.stats.NO_VALUE
 import app.honmani.reader.ui.stats.StatisticsContent
+import app.honmani.reader.ui.stats.StatisticsViewModel
 import app.honmani.reader.ui.stats.characters
 import app.honmani.reader.ui.stats.duration
 import app.honmani.reader.ui.stats.number
@@ -189,6 +191,7 @@ fun ProgressTab(
 ) {
     val pager = rememberPagerState { ProgressSection.entries.size }
     val scope = rememberCoroutineScope()
+    val statistics: StatisticsViewModel = viewModel(factory = StatisticsViewModel.factory(LocalHonmaniContainer.current))
     // A tap on the Progress tab while it is open: on to the next section, the first after the last.
     val motion = LocalMotionEnabled.current
     val firstPageCycle = remember { pageCycle }
@@ -215,9 +218,13 @@ fun ProgressTab(
                 .fillMaxSize(),
         ) { page ->
             when (ProgressSection.entries[page]) {
-                ProgressSection.OVERVIEW -> ProgressContent(onOpenBook = onOpenBook, readNext = readNext, onReadNext = onReadNext, onOpenPlace = onOpenPlace, onReview = onReview, onShowStatistics = { scope.launch { pager.motionScrollToPage(ProgressSection.STATISTICS.ordinal, motion) } })
+                ProgressSection.OVERVIEW -> ProgressContent(onOpenBook = onOpenBook, readNext = readNext, onReadNext = onReadNext, onOpenPlace = onOpenPlace, onReview = onReview, onShowStatistics = {
+                    // The card tells of the last 7 days.
+                    statistics.setPeriod(StatsPeriod.WEEK)
+                    scope.launch { pager.motionScrollToPage(ProgressSection.STATISTICS.ordinal, motion) }
+                })
                 ProgressSection.MILESTONES -> MilestonesContent()
-                ProgressSection.STATISTICS -> StatisticsContent(readNext = readNext, onReadNext = onReadNext, calendar = { CalendarAndRecords() })
+                ProgressSection.STATISTICS -> StatisticsContent(readNext = readNext, onReadNext = onReadNext, calendar = { CalendarAndRecords() }, viewModel = statistics)
             }
         }
     }

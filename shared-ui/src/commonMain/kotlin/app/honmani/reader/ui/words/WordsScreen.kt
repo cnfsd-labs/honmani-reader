@@ -365,6 +365,8 @@ fun WordsScreen(
     PlatformBackHandler(enabled = panel == null && pager.currentPage != WordsPage.REVIEW.ordinal) {
         scope.launch { pager.motionScrollToPage(WordsPage.REVIEW.ordinal, motion) }
     }
+    // An open word closes first.
+    PlatformBackHandler(enabled = panel == null && pager.currentPage == WordsPage.WORDS.ordinal && (uiState.expanded != null || uiState.readWord != null)) { viewModel.collapse() }
     val searchWords = remember(searchQuery, uiState.learning, uiState.known) {
         searchWords(uiState.learning.orEmpty() + uiState.known.orEmpty(), searchQuery).take(MAX_WORDS_IN_SEARCH)
     }

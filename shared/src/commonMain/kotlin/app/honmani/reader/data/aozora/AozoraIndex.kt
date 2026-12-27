@@ -31,6 +31,8 @@ class AozoraWork(
      * with the app's own measure), or null if the work has not been graded.
      */
     val difficulty: Int? = null,
+    /** Characters of its text, or null if they were not counted. */
+    val characters: Int? = null,
 ) {
     /** Whether the work is in old kana (旧仮名); a work with an unknown script is not counted as old. */
     val oldKana: Boolean get() = script.getOrNull(1) == 'o'
@@ -74,6 +76,8 @@ object AozoraIndexParser {
         val u: String = "",
         /** Difficulty, optional (left out for works not graded). */
         val d: Int? = null,
+        /** Characters of text, optional. */
+        val c: Int? = null,
     )
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -112,6 +116,7 @@ object AozoraIndexParser {
                 published = w.p,
                 file = w.u,
                 difficulty = w.d?.takeIf { it in 1..100 },
+                characters = w.c?.takeIf { it > 0 },
             )
         }
         return AozoraIndex(dto.generated, works)

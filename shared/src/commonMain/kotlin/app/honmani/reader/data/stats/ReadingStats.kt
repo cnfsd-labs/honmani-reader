@@ -1,5 +1,6 @@
 package app.honmani.reader.data.stats
 
+import java.time.DayOfWeek
 import java.time.LocalDate
 
 /** Reading on one day (or, in [PeriodSummary.chart] for all time, one week), all books together. */
@@ -118,7 +119,7 @@ object ReadingStats {
     private const val MIN_EARLIER_SECONDS = 1_800L
 
     /** A week with fewer characters than this says nothing about how often words are looked up. */
-    private const val MIN_LOOKUP_CHARACTERS = 1_000L
+    private const val MIN_LOOKUP_CHARACTERS = 3_000L
 
     /**
      * How often the reader looks a word up, per week over the last [TREND_WEEKS] weeks, oldest first: lookups per
@@ -128,11 +129,18 @@ object ReadingStats {
         val characters = rows.dayTotals().mapValues { it.value.characters }
         val perDay = lookups.groupingBy { it }.eachCount()
         return (TREND_WEEKS - 1 downTo 0).map { week ->
-            val days = (6 downTo 0).map { today.minusDays(it + week * 7L) }
+            val days = week(today, week)
             val read = days.sumOf { characters[it] ?: 0L }
             WeekValue(days.first(), if (read < MIN_LOOKUP_CHARACTERS) null else days.sumOf { perDay[it] ?: 0 } * 10_000L / read)
         }
     }
+
+    /** The days from Monday to Sunday, as in the calendar, of the week [ago] weeks before this one; this one's ahead are empty still. */
+    private fun week(today: LocalDate, ago: Int): List<LocalDate> =
+        today.with(DayOfWeek.MONDAY).minusWeeks(ago.toLong()).let { monday -> (0L..6L).map(monday::plusDays) }
+
+    /** Whether the week starting on [monday] is not over on [today]. */
+    fun isThisWeek(monday: LocalDate, today: LocalDate): Boolean = monday == today.with(DayOfWeek.MONDAY)
 
     fun period(rows: List<ReadingDayEntity>, today: LocalDate, period: StatsPeriod): PeriodSummary {
         val byDay = rows.dayTotals()
@@ -158,7 +166,7 @@ object ReadingStats {
             StatsPeriod.ALL -> speedOf(days(RECENT_DAYS)) to firstSpeed(byDay.values.sortedBy { it.day })
         }
         val trend = if (period == StatsPeriod.ALL) {
-            (TREND_WEEKS - 1 downTo 0).map { week -> days(7, daysAgo = week * 7L) }
+            (TREND_WEEKS - 1 downTo 0).map { week -> week(today, week).map(::total) }
         } else {
             emptyList()
         }

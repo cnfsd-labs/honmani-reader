@@ -17,7 +17,8 @@ internal fun work(
     script: String,
     file: String = "000148/${id}_ruby.zip",
     difficulty: Int? = null,
-) = """{"i":"$id","t":"$title","r":"$reading","a":$author,"s":"$script","p":"2000-01-01","u":"$file"${difficulty?.let { ""","d":$it""" }.orEmpty()}}"""
+    characters: Int? = null,
+) = """{"i":"$id","t":"$title","r":"$reading","a":$author,"s":"$script","p":"2000-01-01","u":"$file"${difficulty?.let { ""","d":$it""" }.orEmpty()}${characters?.let { ""","c":$it""" }.orEmpty()}}"""
 
 internal fun parse(json: String): AozoraIndex = AozoraIndexParser.parse(json.byteInputStream())
 
@@ -92,13 +93,14 @@ class AozoraIndexTest {
         val list = parse(
             indexJson(
                 works = listOf(
-                    work("1", "易しい", "やさしい", 0, "nn", difficulty = 35),
+                    work("1", "易しい", "やさしい", 0, "nn", difficulty = 35, characters = 1_974),
                     work("2", "無印", "むじるし", 0, "nn"),
                     work("3", "上限", "じょうげん", 0, "nn", difficulty = 100),
                 ).joinToString(","),
             ),
         )
         assertEquals(listOf(35, null, 100), list.works.map { it.difficulty })
+        assertEquals(listOf(1_974, null, null), list.works.map { it.characters })
     }
 
     @Test

@@ -1182,6 +1182,13 @@ class ReaderViewModelTest {
     }
 
     @Test
+    fun aNameNobodyKnowsIsNamedFromItsStart() {
+        val model = wordModel(0)
+        model.onTap(TapLookup(text = "ョウフクインの", sentence = "ジョウフクインの", sentenceOffset = 1))
+        assertEquals("ジョウフクインの", (model.panel.value as LookupPanelState.NothingFound).tap.text)
+    }
+
+    @Test
     fun aWordThatEndsBeforeTheTapIsPassedOver() {
         val model = wordModel(0, "はい", "りこん")
         model.onTap(TapLookup(text = "りこんで", sentence = "はいりこんで", sentenceOffset = 2))

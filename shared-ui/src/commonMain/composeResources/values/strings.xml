@@ -241,7 +241,7 @@
     <string name="aozora_title">Free books</string>
     <string name="aozora_refresh">Refresh list</string>
     <string name="aozora_intro_title">Free books from Aozora Bunko</string>
-    <string name="aozora_intro_message">Aozora Bunko is a free library of Japanese books whose copyright has run out.\n\n“Load the list” fetches the work list (about 2.5 MB, less compressed) once from cnfsd-labs.github.io; adding a book downloads it from www.aozora.gr.jp. Nothing about you is sent.</string>
+    <string name="aozora_intro_message">Aozora Bunko is a free library of Japanese books whose copyright has run out.\n\nThe list is one small download (2.5 MB, from cnfsd-labs.github.io); each book you choose comes from aozora.gr.jp. Nothing about you is sent.</string>
     <string name="aozora_load">Load the list</string>
     <string name="aozora_search">Search by title or author</string>
     <string name="aozora_include_old">Include old spelling (旧仮名・旧字)</string>
@@ -257,8 +257,8 @@
     <string name="aozora_sort_no_skill">Easiest first until your skill is measured</string>
     <string name="aozora_difficulty">Approximate difficulty %1$d</string>
     <string name="aozora_difficulty_details">Approximate difficulty (1–100): %1$s</string>
-    <string name="aozora_published">Published on Aozora Bunko: %1$s</string>
-    <string name="aozora_add">Add to library</string>
+    <string name="aozora_length">Length: about %1$s</string>
+    <string name="aozora_add">Download and read</string>
     <string name="aozora_error_list_network">The list could not be loaded. Check your internet connection and try again.</string>
     <string name="aozora_error_list_new">The list needs a newer version of Honmani.</string>
     <string name="aozora_error_list">The list could not be loaded because the server answered something unexpected. Try again later.</string>
@@ -509,7 +509,7 @@
     <string name="words_filter_learning">Learning (%1$d)</string>
     <string name="words_filter_known">Known (%1$d)</string>
     <string name="words_empty_learning">Words you look up while reading appear here.</string>
-    <string name="words_empty_known">Words you mark as learned or have read often enough appear here. If you already know many words, tell Honmani so new words stand out.</string>
+    <string name="words_empty_known">Words you mark as known or have read often enough appear here. If you already know many words, tell Honmani so new words stand out.</string>
     <string name="words_sort">Sort words</string>
     <string name="words_sort_priority">Most looked up lately</string>
     <string name="words_sort_newest">Recently saved</string>
@@ -559,7 +559,7 @@
     <!-- Under the icons of an opened word in the list: one short word each -->
     <string name="word_label_anki">Anki</string>
     <string name="word_label_star">Star</string>
-    <string name="word_label_learned">Learned</string>
+    <string name="word_label_learned">Known</string>
     <string name="word_label_learning">Learn again</string>
     <string name="word_label_ignore">Ignore</string>
     <string name="action_star_word">Star</string>
@@ -574,7 +574,7 @@
     <string name="ignored_words_hint">Ignored words get no marks in books and are left out of counts and review. Lookups still work.</string>
     <string name="ignored_words_empty">No ignored words. Ignore a name or a wrong split from the lookup panel (\u22EE) or a word in this list.</string>
     <string name="word_ignored">%1$s ignored</string>
-    <string name="action_mark_learned">Mark as learned</string>
+    <string name="action_mark_learned">Mark as known</string>
     <string name="action_mark_learning">Move back to “Learning”</string>
     <string name="action_undo">Undo</string>
     <string name="download_cancel_description">Cancel download of %1$s</string>
@@ -820,6 +820,7 @@
     </plurals>
     <string name="session_left_book_action">Review</string>
     <string name="words_export">Export</string>
+    <string name="words_export_open">Export…</string>
     <string name="export_csv">CSV file</string>
     <string name="export_csv_detail">All saved words with their lookup history, for a spreadsheet</string>
     <string name="csv_words_file_name">Honmani words.csv</string>
@@ -1329,6 +1330,8 @@
     <string name="picture_viewer_picture">Picture from the book. Pinch or double tap to zoom.</string>
     <string name="picture_viewer_close">Close picture</string>
     <string name="lookup_dont_count">Don't save this lookup</string>
+    <string name="lookup_dont_count_note">Takes back this one lookup</string>
+    <string name="lookup_mark_known_note">No more marks in books</string>
     <string name="lookup_not_counted">Lookup of %1$s not saved</string>
     <string name="lookup_copy_word">Copy word</string>
     <string name="lookup_copy_sentence">Copy sentence</string>
@@ -1383,7 +1386,7 @@
     <string name="how_marks_title">Marks in the book</string>
     <string name="how_marks_body">In the reader settings, Mark words tints the words you are still learning, and optionally the ones that are new to you, right in the text. A word you know loses its mark.</string>
     <string name="how_review_title">Review and Known</string>
-    <string name="how_review_body">The Review page asks for the words in Learning like flashcards: a few new ones and the cards that are due each day. A card you get right comes back later and later. When you can wait 21 days between reviews, the word counts as known. You can change the days and the daily limits under Review settings. Words you mark as learned (the tick) are known at once.</string>
+    <string name="how_review_body">The Review page asks for the words in Learning like flashcards: a few new ones and the cards that are due each day. A card you get right comes back later and later. When you can wait 21 days between reviews, the word counts as known. You can change the days and the daily limits under Review settings. Words you mark as known (the tick) are known at once.</string>
     <string name="how_starred_title">Starred words</string>
     <string name="how_starred_body">A star puts a word at the top of the list and lets you review just the starred words. Use it for words you really want to remember.</string>
     <string name="how_ignored_title">Ignored words</string>
@@ -1455,7 +1458,15 @@
         <item quantity="one">%1$d card was already studied in Anki and goes on from there.</item>
         <item quantity="other">%1$d cards were already studied in Anki and go on from there.</item>
     </plurals>
-    <string name="deck_how">New words join your daily reviews, taking turns with the words you save while reading. Words you already know are left out.</string>
+    <string name="deck_progress_none">This deck comes without review progress from Anki: its words start as new. To bring your own, export the deck from Anki with scheduling included.</string>
+    <string name="deck_again">You added this deck before. Its words, pictures and sounds are updated; your progress stays.</string>
+    <string name="deck_update">Update the deck</string>
+    <plurals name="deck_updated">
+        <item quantity="one">%2$s updated, %1$d new word.</item>
+        <item quantity="other">%2$s updated, %1$d new words.</item>
+    </plurals>
+    <string name="deck_updated_none">%1$s updated. It has no new words.</string>
+    <string name="deck_how">Its words and the words you save while reading take turns and share your daily number of new words. Words you already know are left out.</string>
     <plurals name="deck_add_words">
         <item quantity="one">Add %1$d word</item>
         <item quantity="other">Add %1$d words</item>
@@ -1557,10 +1568,12 @@
     </plurals>
     <string name="review_done_close">Close</string>
     <string name="review_continue_reading">Continue reading %1$s</string>
-    <string name="review_go_to_library">Go to Library</string>
+    <string name="review_go_to_library">Go to Books</string>
     <string name="review_bury">Bury until tomorrow</string>
-    <string name="review_mark_known">Mark as learned</string>
+    <string name="review_mark_known">Mark as known</string>
+    <string name="review_mark_known_note">Counts as known, asked again much later</string>
     <string name="review_suspend">Don't review</string>
+    <string name="review_suspend_note">Stays in your words, never asked</string>
     <string name="review_now">Ask again at the end</string>
     <string name="review_edit_meaning">Edit meaning</string>
     <string name="review_add_note">Add note</string>
@@ -1576,15 +1589,16 @@
     <string name="review_open_in_book">Open in book</string>
     <string name="review_open_in_manga">Open in manga</string>
     <string name="review_not_a_word">Not a word</string>
+    <string name="review_not_a_word_note">No marks in books, no reviews</string>
     <string name="review_remove">Remove</string>
     <string name="review_edit_title">Meaning of %1$s</string>
     <string name="review_edit_label">Meaning</string>
     <string name="review_buried">%1$s hidden until tomorrow</string>
     <string name="review_suspended">%1$s won't be reviewed</string>
-    <string name="review_known">%1$s marked as learned</string>
+    <string name="review_known">%1$s marked as known</string>
     <string name="review_asked_again">%1$s comes back at the end</string>
     <string name="review_settings_new_per_day">New words per day</string>
-    <string name="review_settings_new_per_day_details">New words from your Learning list each day, the most common first.</string>
+    <string name="review_settings_new_per_day_details">New words each day, from your Learning list and your Anki decks together.</string>
     <string name="review_settings_reviews_per_day">Reviews per day</string>
     <string name="review_settings_reviews_per_day_details">At most this many a day, the longest overdue first.</string>
     <string name="review_settings_no_limit">No limit</string>
@@ -1714,7 +1728,7 @@
     </plurals>
     <string name="skill_trend_description">From %1$d to %2$d, lowest %3$d, highest %4$d</string>
     <string name="skill_fitting">Books that fit you</string>
-    <string name="skill_how">Skill is on the same scale as book difficulty and has two parts. Fluency comes from how fast you read books of known difficulty: a book of difficulty 50 read at 8,000 characters an hour counts as 50, twice as fast as 60; recent weeks count more, and reading a book again doesn't count (you remember it). Speed depends on your screen and settings, so compare it only with itself. Vocabulary comes from the words on the pages you have read in those books (pages flicked past or skipped don't count): words you looked up and haven't marked as learned count as unknown, all others as known. It is an estimate, a little high when you skip lookups.</string>
+    <string name="skill_how">Skill is on the same scale as book difficulty and has two parts. Fluency comes from how fast you read books of known difficulty: a book of difficulty 50 read at 8,000 characters an hour counts as 50, twice as fast as 60; recent weeks count more, and reading a book again doesn't count (you remember it). Speed depends on your screen and settings, so compare it only with itself. Vocabulary comes from the words on the pages you have read in those books (pages flicked past or skipped don't count): words you looked up and haven't marked as known count as unknown, all others as known. It is an estimate, a little high when you skip lookups.</string>
     <string name="kanji_readings_more">+%1$d more</string>
     <string name="kanji_map_title">Kanji map</string>
     <!-- Of the everyday kanji: met so far, all, known. -->
@@ -1949,6 +1963,14 @@
     <string name="stats_speed">Reading speed</string>
     <string name="stats_speed_value">%1$s characters/hour</string>
     <string name="stats_reviews">Cards reviewed</string>
+    <string name="review_remove_note">Deletes the word and its sentences</string>
+    <string name="stats_reviews_remembered">%1$d% remembered</string>
+    <string name="stats_review_chart">Cards reviewed per day</string>
+    <plurals name="stats_cards">
+        <item quantity="one">%1$d card</item>
+        <item quantity="other">%1$d cards</item>
+    </plurals>
+    <string name="stats_this_week">This week so far</string>
     <string name="stats_review_time">Review time</string>
     <string name="stats_books_finished">Books finished</string>
     <string name="stats_lookups">Lookups</string>

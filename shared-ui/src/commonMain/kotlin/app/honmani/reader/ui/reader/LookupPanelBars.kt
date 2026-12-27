@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -76,11 +77,15 @@ import app.honmani.reader.sharedui.resources.lookup_copied
 import app.honmani.reader.sharedui.resources.lookup_copy_sentence
 import app.honmani.reader.sharedui.resources.lookup_copy_word
 import app.honmani.reader.sharedui.resources.lookup_dont_count
+import app.honmani.reader.sharedui.resources.lookup_dont_count_note
+import app.honmani.reader.sharedui.resources.lookup_mark_known_note
 import app.honmani.reader.sharedui.resources.lookup_match_longer
 import app.honmani.reader.sharedui.resources.lookup_match_shorter
 import app.honmani.reader.sharedui.resources.lookup_read_aloud_from_here
 import app.honmani.reader.sharedui.resources.lookup_read_sentence
+import app.honmani.reader.sharedui.resources.review_not_a_word_note
 import app.honmani.reader.ui.theme.ja
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -402,7 +407,7 @@ internal fun PanelMenu(
                 }
                 for ((label, action) in wordEntries) {
                     DropdownMenuItem(
-                        text = { Text(stringResource(label)) },
+                        text = { MenuLabel(label) },
                         onClick = {
                             open = false
                             action()
@@ -412,7 +417,7 @@ internal fun PanelMenu(
                 if (wordEntries.isNotEmpty() && entries.isNotEmpty()) HorizontalDivider()
                 for ((label, action) in entries) {
                     DropdownMenuItem(
-                        text = { Text(stringResource(label)) },
+                        text = { MenuLabel(label) },
                         onClick = {
                             open = false
                             action()
@@ -421,6 +426,21 @@ internal fun PanelMenu(
                 }
             }
         }
+    }
+}
+
+/** A menu entry's name, with a line under the ones whose effect the name doesn't tell. */
+@Composable
+private fun MenuLabel(label: StringResource) {
+    val note = when (label) {
+        Res.string.action_mark_learned -> Res.string.lookup_mark_known_note
+        Res.string.action_ignore_word -> Res.string.review_not_a_word_note
+        Res.string.lookup_dont_count -> Res.string.lookup_dont_count_note
+        else -> null
+    }
+    Column {
+        Text(stringResource(label))
+        if (note != null) Text(stringResource(note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
