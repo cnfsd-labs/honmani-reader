@@ -18,6 +18,7 @@ import app.honmani.reader.data.words.WordEntity
 import app.honmani.reader.data.words.WordKnowledge
 import app.honmani.reader.data.words.WordLookupEntity
 import app.honmani.reader.data.words.WordRepository
+import app.honmani.reader.data.words.WordScheduler
 import app.honmani.reader.data.words.WordStep
 import app.honmani.reader.diagnostics.logWarning
 import app.honmani.reader.lookup.Frequency
@@ -81,6 +82,8 @@ data class WordsUiState(
     val knownCount: Int = 0,
     /** Words in the learning list without an Anki card, for "Add all to Anki" (grammar words it left out not counted). */
     val notInAnki: Int = 0,
+    /** Words in the learning list that are Anki's to review without a card known here (after a restore): nobody asks them. */
+    val waitingForAnki: Int = 0,
     /** The word whose details are shown, if any. */
     val expanded: Long? = null,
     /** The expanded word's latest lookups, newest first. */
@@ -143,6 +146,9 @@ sealed interface AnkiOutcome {
 
     /** [count] words were written to a CSV file. */
     data class CsvExported(val count: Int) : AnkiOutcome
+
+    /** So many words left waiting by Anki are reviewed in Honmani now. */
+    data class ReviewedHere(val count: Int) : AnkiOutcome
 
     data object ExportFailed : AnkiOutcome
 
@@ -321,6 +327,7 @@ class WordsViewModel(
                 steps = lists.steps,
                 knownCount = lists.knownCount,
                 notInAnki = lists.learning.count { it.ankiNoteId == null },
+                waitingForAnki = lists.learning.count { it.scheduler == WordScheduler.ANKI && it.ankiNoteId == null },
                 expanded = expanded,
                 lookups = if (expanded == null) emptyList() else lookups,
             )
@@ -589,6 +596,11 @@ class WordsViewModel(
                 checkingAnki.value = false
             }
         }
+    }
+
+    /** Words Anki no longer asks here are asked by Honmani. */
+    fun reviewHere() {
+        viewModelScope.launch { _ankiOutcomes.send(AnkiOutcome.ReviewedHere(repository.reviewHere())) }
     }
 
     /** Writes the words of the current list to [uri] as a file for Anki's import. */

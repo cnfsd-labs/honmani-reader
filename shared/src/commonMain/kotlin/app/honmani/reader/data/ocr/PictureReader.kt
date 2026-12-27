@@ -30,8 +30,12 @@ class PictureReader(
             fun open(model: OcrModelSpec, threads: Int) = openSession(modelStore.modelFile(model), threads).also { sessions += it }
             val detector = DeimLayoutDetector(open(OcrModelCatalog.layoutModel, threads.finding))
             val areas = slices(page.width, page.height)
-                .flatMap { rows -> whole(detector.detect(if (rows.count() == page.height) page else page.crop(0, rows.first, page.width, rows.count())), rows, page.height) }
-                .filter { it.layoutClass.isTextLine && it.width > 0 && it.height > 0 }
+                .flatMap { rows ->
+                    detector.detect(if (rows.count() == page.height) page else page.crop(0, rows.first, page.width, rows.count()))
+                        .filter { it.layoutClass.isTextLine && it.width > 0 && it.height > 0 }
+                        .map { Found.of(it, rows, page.height) }
+                }
+                .let(::whole)
                 .let(::onceEach)
             val recognizer = ParseqRecognizer(
                 open(OcrModelCatalog.parseq30Model, threads.perLine),
@@ -71,13 +75,59 @@ class PictureReader(
             }
         }
 
-        /** What was found in the piece [rows], in the whole picture's places, without what its edges cut. */
-        internal fun whole(found: List<LayoutDetection>, rows: IntRange, height: Int): List<LayoutDetection> {
-            val size = rows.count()
-            return found
-                .filter { (rows.first == 0 || it.y1 > EDGE) && (rows.last == height - 1 || it.y2 < size - EDGE) }
-                .map { it.copy(y1 = it.y1 + rows.first, y2 = it.y2 + rows.first) }
+        /** A line found in a piece, in the whole picture's places; [cutAbove] and [cutBelow]: it runs over the piece's edge. */
+        internal class Found(val line: LayoutDetection, val cutAbove: Boolean, val cutBelow: Boolean) {
+            companion object {
+                fun of(line: LayoutDetection, rows: IntRange, height: Int) = Found(
+                    line.copy(y1 = line.y1 + rows.first, y2 = line.y2 + rows.first),
+                    cutAbove = rows.first > 0 && line.y1 <= EDGE,
+                    cutBelow = rows.last < height - 1 && line.y2 >= rows.count() - EDGE,
+                )
+            }
         }
+
+        /**
+         * The lines of all pieces, from the top down. What an edge cuts is mostly whole in the next piece and left out;
+         * a column longer than two pieces share is cut in both, and its parts are joined.
+         */
+        internal fun whole(found: List<Found>): List<LayoutDetection> {
+            val (cut, whole) = found.partition { it.cutAbove || it.cutBelow }
+            val columns = ArrayList<Found>()
+            for (part in cut.sortedBy { it.line.y1 }) {
+                if (whole.any { covers(it.line, part.line) }) continue
+                val above = columns.indexOfFirst { part.cutAbove && it.cutBelow && goesOn(it.line, part.line) }
+                if (above < 0) {
+                    columns += part
+                    continue
+                }
+                val start = columns[above].line
+                val joined = start.copy(
+                    x1 = minOf(start.x1, part.line.x1), x2 = maxOf(start.x2, part.line.x2), y2 = maxOf(start.y2, part.line.y2),
+                    score = minOf(start.score, part.line.score),
+                    // How many characters it has is no longer known: the model for long lines reads short ones too.
+                    predCharCount = LONGEST,
+                )
+                columns[above] = Found(joined, columns[above].cutAbove, part.cutBelow)
+            }
+            // A row that is still cut has only half its letters.
+            val joined = columns.map { it.line }.filter { it.height > it.width }
+            // Cut between two letters, the lower part of a column looks whole.
+            return whole.map { it.line }.filter { line -> joined.none { covers(it, line) } } + joined
+        }
+
+        private fun covers(line: LayoutDetection, part: LayoutDetection): Boolean {
+            val width = (minOf(line.x2, part.x2) - maxOf(line.x1, part.x1)).coerceAtLeast(0).toLong()
+            val height = (minOf(line.y2, part.y2) - maxOf(line.y1, part.y1)).coerceAtLeast(0).toLong()
+            return width * height * 10 > part.area * 7
+        }
+
+        /** [below] is the same column further down: at the same place across, and meeting it. */
+        private fun goesOn(above: LayoutDetection, below: LayoutDetection): Boolean {
+            val shared = minOf(above.x2, below.x2) - maxOf(above.x1, below.x1)
+            return shared * 2 > minOf(above.width, below.width) && below.y1 <= above.y2 + EDGE && below.y2 > above.y2
+        }
+
+        private const val LONGEST = 100
 
         private const val EDGE = 3
 

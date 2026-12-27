@@ -36,10 +36,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -235,37 +237,50 @@ private fun ProgressContent(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val current = state ?: return
+    val shown by rememberUpdatedState(current)
+    val next by rememberUpdatedState(readNext)
+    val toNext by rememberUpdatedState(onReadNext)
+    val toBook by rememberUpdatedState(onOpenBook)
+    val toPlace by rememberUpdatedState(onOpenPlace)
+    // Moved, not made anew, when a turned phone or a resized window changes the columns: what is open in them stays open.
+    val levelCard = remember { movableContentOf { LevelCard(shown, next) { toNext(it) } } }
+    val goalCard = remember { movableContentOf { GoalCard(shown.goal) } }
+    val skillSection = remember { movableContentOf { SkillSection(shown) { toBook(it) } } }
+    val kanjiMap = remember { movableContentOf { KanjiMapEntry() } }
+    val highlightCard = remember { movableContentOf { HighlightCard { book, position -> toPlace(book, position) } } }
+    val nowReadable = remember { movableContentOf { NowReadableCard { book, position -> toPlace(book, position) } } }
+    val summary = remember { movableContentOf { SummaryEntry() } }
     BoxWithConstraints(modifier.fillMaxSize()) {
         val page = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp)
         val cards = Arrangement.spacedBy(12.dp)
         if (maxWidth < TWO_COLUMNS) {
             Column(verticalArrangement = cards, modifier = page) {
-                LevelCard(current, readNext, onReadNext)
-                GoalCard(current.goal)
+                levelCard()
+                goalCard()
                 if (current.anyReading && current.recap.any) RecapCard(current.recap, onShowStatistics)
                 if (current.reviews.any) ReviewCard(current.reviews, onReview)
-                if (current.skillKnown) SkillSection(current, onOpenBook)
-                KanjiMapEntry()
-                HighlightCard(onOpenPlace)
-                NowReadableCard(onOpenPlace)
-                if (current.anyReading) SummaryEntry()
+                if (current.skillKnown) skillSection()
+                kanjiMap()
+                highlightCard()
+                nowReadable()
+                if (current.anyReading) summary()
             }
         } else {
             // A window or a tablet on its side: how far the reader is on the left, what the reading brought on the right.
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = page) {
                 Column(verticalArrangement = cards, modifier = Modifier.weight(1f)) {
-                    LevelCard(current, readNext, onReadNext)
-                    GoalCard(current.goal)
+                    levelCard()
+                    goalCard()
                     if (current.anyReading && current.recap.any) RecapCard(current.recap, onShowStatistics)
                     if (current.reviews.any) ReviewCard(current.reviews, onReview)
-                    if (current.anyReading) SummaryEntry()
                     // Here, not beside its fellow from the books: the columns end at about the same height.
-                    NowReadableCard(onOpenPlace)
+                    nowReadable()
                 }
                 Column(verticalArrangement = cards, modifier = Modifier.weight(1f)) {
-                    if (current.skillKnown) SkillSection(current, onOpenBook)
-                    KanjiMapEntry()
-                    HighlightCard(onOpenPlace)
+                    if (current.skillKnown) skillSection()
+                    kanjiMap()
+                    highlightCard()
+                    if (current.anyReading) summary()
                 }
             }
         }

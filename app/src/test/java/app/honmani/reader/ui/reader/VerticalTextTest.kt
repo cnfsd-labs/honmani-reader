@@ -34,6 +34,14 @@ class VerticalTextTest {
     }
 
     @Test
+    fun whatFitsAtNoSizeEndsInDots() {
+        val page = VerticalText.fit("一二三四五六七八".repeat(10), 60f, 90f, listOf(20f, 10f))
+        assertEquals(3, page.columns.size)
+        assertEquals("一二三四五六七八", page.columns.first().joinToString("") { it.glyph })
+        assertEquals("一二三四五六七︙", page.columns.last().joinToString("") { it.glyph })
+    }
+
+    @Test
     fun aLongerPassageIsSetSmaller() {
         val sizes = listOf(30f, 20f, 10f)
         val short = VerticalText.fit("猫".repeat(10), 300f, 400f, sizes)

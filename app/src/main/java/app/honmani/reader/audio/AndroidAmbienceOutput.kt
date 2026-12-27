@@ -1,23 +1,36 @@
 package app.honmani.reader.audio
 
+import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import app.honmani.reader.readaloud.BecomingNoisy
 
 /**
  * The background sound on the phone: media volume, and no audio focus, so the reader's own music or
  * podcast is neither paused nor made quieter by it.
  */
-class AndroidAmbienceOutput private constructor(private val track: AudioTrack) : AmbienceOutput {
-    override fun write(samples: ShortArray): Boolean = track.write(samples, 0, samples.size) >= 0
+class AndroidAmbienceOutput private constructor(context: Context, private val track: AudioTrack) : AmbienceOutput {
+    /** The headphones are gone: rather quiet than aloud on the train. */
+    @Volatile
+    private var unplugged = false
+    private val noisy = BecomingNoisy(context) {
+        unplugged = true
+        track.setVolume(0f)
+    }.apply { start() }
 
-    override fun close() = track.release()
+    override fun write(samples: ShortArray): Boolean = !unplugged && track.write(samples, 0, samples.size) >= 0
+
+    override fun close() {
+        noisy.stop()
+        track.release()
+    }
 
     companion object {
         /** A quarter of a second ahead, so a busy moment leaves no gap. */
         private const val BUFFER_BYTES = AmbienceSound.RATE
 
-        fun open(): AmbienceOutput? {
+        fun open(context: Context): AmbienceOutput? {
             val smallest = AudioTrack.getMinBufferSize(AmbienceSound.RATE, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT)
             if (smallest <= 0) return null
             val track = AudioTrack.Builder()
@@ -36,7 +49,7 @@ class AndroidAmbienceOutput private constructor(private val track: AudioTrack) :
                 return null
             }
             track.play()
-            return AndroidAmbienceOutput(track)
+            return AndroidAmbienceOutput(context, track)
         }
     }
 }

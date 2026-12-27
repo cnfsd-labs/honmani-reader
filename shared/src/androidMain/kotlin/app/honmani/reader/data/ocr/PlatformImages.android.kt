@@ -6,7 +6,7 @@ import java.io.ByteArrayOutputStream
 import kotlin.math.roundToInt
 
 actual object PlatformImages {
-    actual fun decode(bytes: ByteArray, maxDimension: Int): RgbImage? {
+    actual fun decode(bytes: ByteArray, maxDimension: Int, maxPixels: Long): RgbImage? {
         if (bytes.isEmpty()) return null
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
@@ -19,6 +19,7 @@ actual object PlatformImages {
                 sampleSize *= 2
             }
         }
+        while (bounds.outWidth.toLong() / sampleSize * (bounds.outHeight / sampleSize) > maxPixels) sampleSize *= 2
         val options = BitmapFactory.Options().apply {
             inSampleSize = sampleSize
             inPreferredConfig = Bitmap.Config.ARGB_8888

@@ -42,6 +42,13 @@ class MangaCutTest {
     }
 
     @Test
+    fun theBubbleThatSaysJustThis_notALongerOne() {
+        val long = bubble("うん、そうだね", MangaBox(0.1f, 0.8f, 0.1f, 0.1f))
+        val cut = MangaCut.find(page(long, bubble("うん", box)), "うん", 0, 2)!!
+        assertEquals(box.y, cut.word.single().y, 0.001f)
+    }
+
+    @Test
     fun ofASentenceOverTwoBubblesTheOneWithTheWord() {
         val second = MangaBox(0.2f, 0.7f, 0.1f, 0.2f)
         val page = page(bubble("患者は", box), bubble("胸を打った", second))

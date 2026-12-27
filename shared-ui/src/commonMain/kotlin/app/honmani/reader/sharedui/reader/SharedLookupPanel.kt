@@ -984,8 +984,8 @@ private fun WordMenu(items: List<WordToggle>) {
 private fun RereadWays(reread: BubbleReread, onChosen: () -> Unit) {
     Text(
         stringResource(Res.string.manga_reread),
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp),
     )
     Text(

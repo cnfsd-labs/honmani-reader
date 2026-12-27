@@ -330,7 +330,7 @@ private fun SharedHonmaniShell(
     LaunchedEffect(openEpub != null) {
         if (openEpub == null) return@LaunchedEffect
         combine(
-            container.wordKnowledge.map { listOf(it.learning, it.learningForms, it.known, it.ignored) },
+            container.wordKnowledge.map { listOf(it.learning, it.learningForms, it.known, it.ignored, it.familiar) },
             container.reviewRepository.observeDueToday(container.reviewSettings.reviewsPerDay).map { due -> due.mapTo(HashSet()) { it.expression } },
             container.ankiSettings.sentenceEnds,
         ) { words, due, ends -> Triple(words, due, ends) }

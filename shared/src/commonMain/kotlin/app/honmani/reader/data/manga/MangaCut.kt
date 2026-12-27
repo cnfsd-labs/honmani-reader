@@ -40,7 +40,10 @@ data class MangaCut(
                     within >= 0 && wanted.indexOf(start) in within until within + said.length -> Found(bubble, kept, -within)
                     else -> null
                 }
-            }.maxByOrNull { it.places.size } ?: return null
+            }.minByOrNull {
+                // The bubble that says just this, before a longer one that says it too; of parts the longest.
+                if (it.places.size >= text.length) it.places.size else Int.MAX_VALUE - it.places.size
+            } ?: return null
             val letters = (wanted.indices.filter { wanted[it] in start until end }).mapNotNull { places.getOrNull(it + shift) }
             val word = if (letters.isEmpty()) emptyList() else bubble.boxesOf(letters.min()..letters.max())
             return MangaCut(around(bubble.box, page.imageWidth.toFloat() / page.imageHeight), word)

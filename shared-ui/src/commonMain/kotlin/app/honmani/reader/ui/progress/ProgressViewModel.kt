@@ -196,7 +196,9 @@ class ProgressViewModel(
                     reviews = combine(
                         container.reviewRepository.observeSummary(),
                         container.reviewRepository.observeDueToday(container.reviewSettings.reviewsPerDay),
-                    ) { summary, due -> summary.copy(due = due.size) },
+                        // The new ones too, as on the Words tab: one number everywhere.
+                        container.reviewRepository.observeNewAvailable(container.reviewSettings.newPerDay),
+                    ) { summary, due, new -> summary.copy(due = due.size + new) },
                     goalMinutes = container.readingGoalSettings.goalMinutes,
                 )
             }

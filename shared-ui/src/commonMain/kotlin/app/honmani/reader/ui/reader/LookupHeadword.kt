@@ -283,7 +283,7 @@ internal fun HeadwordWithPitch(
         // Readings merged into this entry (same meanings), after the main one.
         if (group.otherReadings.isNotEmpty()) {
             Text(
-                text = group.otherReadings.joinToString("・", prefix = "・"),
+                text = group.otherReadings.joinToString("・"),
                 style = MaterialTheme.typography.bodyMedium.ja(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 6.dp),

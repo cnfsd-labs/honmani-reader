@@ -608,7 +608,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
         value = null
         if (!atLibrary) {
             container.wordKnowledge
-                .map { listOf(it.learning, it.learningForms, it.known, it.ignored) }
+                .map { listOf(it.learning, it.learningForms, it.known, it.ignored, it.familiar) }
                 .distinctUntilChanged()
                 .collect { value = it }
         }
@@ -893,6 +893,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
                 bookId = current.book?.id,
                 shown = !atLibrary && bookShown,
                 position = savedPosition?.takeIf { it.first == current.ttuId }?.second,
+                stored = current.book?.characters,
                 hidden = panel != null || appOverlay,
                 modifier = Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = bookBottom),
             )
@@ -939,6 +940,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
                     },
                     openable = openable,
                     onOpenManga = openMangaAt,
+                    covered = mangaSeriesId != null || mangaViewerSeriesId != null,
                 )
             }
         }

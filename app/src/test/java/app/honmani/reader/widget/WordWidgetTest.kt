@@ -2,6 +2,7 @@ package app.honmani.reader.widget
 
 import androidx.datastore.preferences.core.mutablePreferencesOf
 import app.honmani.reader.data.words.WordEntity
+import app.honmani.reader.data.words.WordLookupEntity
 import app.honmani.reader.widget.WordWidget.Companion.tapped
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -44,6 +45,11 @@ class WordWidgetTest {
         val word = word("猫").copy(lastSentence = "のそばに猫がいる。", lastSurfaceStart = 4, lastSurfaceEnd = 5)
         assertEquals("のそばに猫がいる。", WidgetWord.ofDay(listOf(word), day = 1).single().sentence)
         assertEquals("", WidgetWord.ofDay(listOf(word), day = 1) { true }.single().sentence)
+
+        fun lookup(book: Long?) = WordLookupEntity(wordId = 1, surface = "猫", sentence = "", surfaceStart = 0, surfaceEnd = 1, bookId = book, lookedUpAt = 0)
+        assertEquals(false, WidgetWord.isPrivate(lookup(7), shown = setOf(7)))
+        assertEquals("manga and other apps have no book", false, WidgetWord.isPrivate(lookup(null), shown = setOf(7)))
+        assertEquals("hidden, deleted or not back after a restore", true, WidgetWord.isPrivate(lookup(8), shown = setOf(7)))
     }
 
     @Test
@@ -68,6 +74,11 @@ class WordWidgetTest {
         state.tapped(day = 5)
         assertEquals(1 to true, shown())
         state.tapped(day = 6)
+        assertEquals(0 to true, shown())
+        // Yesterday's word still stood there: the tap brings today's question, not the answer to a word never asked.
+        state.tapped(day = 7, shown = 6)
+        assertEquals(0 to false, shown())
+        state.tapped(day = 7)
         assertEquals(0 to true, shown())
     }
 }

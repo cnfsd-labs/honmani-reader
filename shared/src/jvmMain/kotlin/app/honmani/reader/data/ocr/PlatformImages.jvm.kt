@@ -17,7 +17,7 @@ actual object PlatformImages {
     @Volatile
     var fallbackDecoder: ((ByteArray) -> RgbImage?)? = null
 
-    actual fun decode(bytes: ByteArray, maxDimension: Int): RgbImage? {
+    actual fun decode(bytes: ByteArray, maxDimension: Int, maxPixels: Long): RgbImage? {
         if (bytes.isEmpty()) return null
         val buffered = runCatching { ImageIO.read(ByteArrayInputStream(bytes)) }.getOrNull()
             ?: return fallbackDecoder?.invoke(bytes)?.let { shrink(it, maxDimension) }

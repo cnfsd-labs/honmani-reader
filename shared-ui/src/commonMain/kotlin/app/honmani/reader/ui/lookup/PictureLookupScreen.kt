@@ -129,12 +129,16 @@ internal class PictureLookupViewModel(container: HonmaniContainer, load: suspend
                     container.ocrModelStore.isInstalled.first { it }
                     _state.value = State.Reading
                 }
-                val pixels = withContext(Dispatchers.Default) { PlatformImages.decode(bytes, longestSide(picture.width, picture.height)) } ?: error("not a picture")
+                val pixels = withContext(Dispatchers.Default) { PlatformImages.decode(bytes, longestSide(picture.width, picture.height), MAX_PIXELS) } ?: error("not a picture")
                 State.Ready(PictureReader(container.ocrModelStore).read(pixels))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 logWarning("Honmani.lookup", "Reading a shared picture failed", e)
+                State.Failed
+            } catch (e: OutOfMemoryError) {
+                // A giant picture on a small phone: said, not a crash.
+                logWarning("Honmani.lookup", "A shared picture is too large", e)
                 State.Failed
             }
         }
@@ -146,6 +150,9 @@ internal class PictureLookupViewModel(container: HonmaniContainer, load: suspend
 
         /** The most a scrolled screenshot may have; it is read in pieces and stays as wide as it is. */
         private const val MAX_LONG_SIDE = 12_000
+
+        /** 64 MB each as a bitmap and as numbers: what a phone with a small heap still has. */
+        private const val MAX_PIXELS = 16_000_000L
 
         private fun longestSide(width: Int, height: Int): Int =
             if (height > width * LONG) MAX_LONG_SIDE else MAX_SIDE

@@ -75,6 +75,19 @@ class PictureReaderTest {
 
         fun area(y1: Int, y2: Int) = LayoutDetection(NdlLayoutClass.LINE_MAIN, 0, y1, 500, y2, 0.9f)
         // The line at the lower edge is cut; the next piece has it whole.
-        assertEquals(listOf(area(2250, 2300)), PictureReader.whole(listOf(area(0, 30), area(100, 150), area(2380, 2399)), 2150 until 4550, 10_000))
+        fun found(rows: IntRange, vararg lines: LayoutDetection) = lines.map { PictureReader.Companion.Found.of(it, rows, 10_000) }
+        val second = 2150 until 4550
+        assertEquals(listOf(area(2250, 2300)), PictureReader.whole(found(second, area(0, 30), area(100, 150), area(2380, 2399))))
+
+        // A column longer than what two pieces share is cut in both: its parts become one again.
+        fun column(y1: Int, y2: Int, x: Int = 300) = LayoutDetection(NdlLayoutClass.LINE_MAIN, x, y1, x + 40, y2, 0.9f, predCharCount = 3)
+        val parts = found(0 until 2400, column(2000, 2400), column(2300, 2390, x = 600)) + found(second, column(0, 700, x = 302), column(150, 240, x = 600))
+        assertEquals(
+            listOf(column(2300, 2390, x = 600), column(2300, 2390, x = 600), column(2000, 2850).copy(x2 = 342, predCharCount = 100)),
+            PictureReader.whole(parts),
+        )
+        // The third piece may begin between two letters of it, and shows their rest as a line of its own.
+        val rest = found(2700 until 5100, column(10, 148))
+        assertEquals(PictureReader.whole(parts), PictureReader.whole(parts + rest))
     }
 }

@@ -41,8 +41,13 @@ class AmbiencePlayer(
     /** When the sound goes quiet by itself (reading in bed); null: it plays on. */
     val timer: StateFlow<Timer?> = _timer.asStateFlow()
 
+    /** The timer ran out: quiet until a sound or time is chosen, or the next book. */
+    @Volatile
+    private var over = false
+
     /** Goes quiet [minutes] from now, slowly over the last one; null plays on. */
     fun stopAfter(minutes: Int?) {
+        over = false
         _timer.value = minutes?.let { Timer(it, now() + it * 60_000L) }
         wake()
     }
@@ -50,7 +55,7 @@ class AmbiencePlayer(
     /** [holder] wants the sound until it lets go ([release]). A timer that ran out is over with the next book. */
     fun hold(holder: Any) {
         synchronized(lock) {
-            if (holders.isEmpty() && share() == 0f) _timer.value = null
+            if (holders.isEmpty()) startAnew()
             holders += holder
         }
         wake()
@@ -61,12 +66,19 @@ class AmbiencePlayer(
     }
 
     fun choose(scene: AmbienceScene) {
+        startAnew()
         settings.setScene(scene)
         wake()
     }
 
+    /** A timer that ran out no longer keeps it quiet; one still running stays. */
+    private fun startAnew() {
+        over = false
+        if (share() == 0f) _timer.value = null
+    }
+
     private fun wanted(): AmbienceScene =
-        if (synchronized(lock) { holders.isEmpty() } || share() == 0f) AmbienceScene.OFF else settings.scene.value
+        if (synchronized(lock) { holders.isEmpty() } || over || share() == 0f) AmbienceScene.OFF else settings.scene.value
 
     /** How much of the loudness the timer leaves: all of it until the last minute, then less and less. */
     private fun share(): Float = _timer.value?.let { ((it.at - now()) / LAST_MINUTE_MS).coerceIn(0f, 1f) } ?: 1f
@@ -113,7 +125,13 @@ class AmbiencePlayer(
                 else -> loudness(settings.volume.value) * share()
             }
             if (gain <= SILENT && wish != scene) {
-                if (wish == AmbienceScene.OFF) break
+                if (wish == AmbienceScene.OFF) {
+                    if (share() == 0f) {
+                        over = true
+                        _timer.value = null
+                    }
+                    break
+                }
                 scene = wish
                 sound = sound(scene) ?: return
                 continue

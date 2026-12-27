@@ -55,8 +55,8 @@ interface HighlightDao : TombstoneWriter {
     @Query("SELECT * FROM highlight WHERE content_hash = :contentHash ORDER BY start, id")
     fun observe(contentHash: String): Flow<List<HighlightEntity>>
 
-    /** The highlights of every book in the library. */
-    @Query("SELECT * FROM highlight WHERE content_hash IN (SELECT content_hash FROM book)")
+    /** The highlights of every book in the library that is not hidden. */
+    @Query("SELECT * FROM highlight WHERE content_hash IN (SELECT content_hash FROM book WHERE hidden = 0)")
     fun observeInLibrary(): Flow<List<HighlightEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)

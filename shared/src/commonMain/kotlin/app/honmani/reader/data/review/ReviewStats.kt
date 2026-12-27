@@ -19,7 +19,7 @@ data class ReviewSummary(
     val any: Boolean = false,
     /** What one card takes this reader, milliseconds; null before [ReviewStats.PACE_MIN_REVIEWS]. */
     val millisPerCard: Long? = null,
-    /** Cards that wait for a review today, within the daily limit. */
+    /** Cards that wait today, due and new ones, within the daily limits. */
     val due: Int = 0,
 )
 

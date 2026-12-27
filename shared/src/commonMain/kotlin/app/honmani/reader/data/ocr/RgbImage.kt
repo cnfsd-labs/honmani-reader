@@ -192,8 +192,11 @@ class RgbImage(
 
 /** Platform image decoding and encoding backed by BitmapFactory on Android and ImageIO on JVM. */
 expect object PlatformImages {
-    /** Decodes image bytes into an [RgbImage], optionally downscaling so the longest side <= [maxDimension]. */
-    fun decode(bytes: ByteArray, maxDimension: Int = 0): RgbImage?
+    /**
+     * Decodes image bytes into an [RgbImage], optionally downscaling so the longest side <= [maxDimension];
+     * on Android decoded smaller at once while it has more than [maxPixels] (a phone gives an app little memory).
+     */
+    fun decode(bytes: ByteArray, maxDimension: Int = 0, maxPixels: Long = Long.MAX_VALUE): RgbImage?
 
     fun encodeJpeg(image: RgbImage, quality: Int = 85): ByteArray
 

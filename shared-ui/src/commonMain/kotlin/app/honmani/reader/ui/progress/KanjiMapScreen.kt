@@ -95,6 +95,7 @@ import app.honmani.reader.ui.reader.Headword
 import app.honmani.reader.ui.reader.KanjiCard
 import app.honmani.reader.ui.stats.number
 import app.honmani.reader.ui.theme.LocalEInk
+import app.honmani.reader.ui.theme.LocalMotionEnabled
 import app.honmani.reader.ui.theme.ja
 import app.honmani.reader.ui.words.ReadWordDetails
 import app.honmani.reader.ui.words.selectedChipColors
@@ -240,7 +241,11 @@ private fun KanjiMapDialog(map: KanjiMap, onDismiss: () -> Unit) {
 @Composable
 private fun GroupChips(groups: List<KanjiGroup>, current: Int, onGroup: (Int) -> Unit) {
     val row = rememberLazyListState()
-    LaunchedEffect(current) { row.animateScrollToItem((current - 1).coerceAtLeast(0)) }
+    val motion = LocalMotionEnabled.current
+    LaunchedEffect(current) {
+        val to = (current - 1).coerceAtLeast(0)
+        if (motion) row.animateScrollToItem(to) else row.scrollToItem(to)
+    }
     LazyRow(state = row, horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = 16.dp)) {
         itemsIndexed(groups) { index, group ->
             FilterChip(selected = index == current, onClick = { onGroup(index) }, label = { Text(nameOf(group)) }, colors = selectedChipColors())

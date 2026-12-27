@@ -73,7 +73,7 @@ import kotlinx.coroutines.withContext
  * comes from this phone's database; nothing goes over the network.
  */
 class HonmaniWidget : GlanceAppWidget() {
-    override val sizeMode = SizeMode.Responsive(setOf(SMALL, TALL, TALLER, LARGE))
+    override val sizeMode = SizeMode.Responsive(setOf(SMALL, TALL, TALLER, WIDER, LARGE))
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         // A running session (about 45 s) is only recomposed by later updates, never started
@@ -105,8 +105,11 @@ class HonmaniWidget : GlanceAppWidget() {
         // not fit there.
         val LARGE = DpSize(180.dp, 150.dp)
 
+        /** Two columns on most phones: wide enough for the review tile's number and label in one line. */
+        val WIDER = DpSize(132.dp, 158.dp)
+
         /** Bumped by [update]: a running session reloads its figures on each change. */
-        private val updates = MutableStateFlow(0L)
+        internal val updates = MutableStateFlow(0L)
 
         /** Reloads every placed widget, including a session that is still running. */
         suspend fun update(context: Context) {
@@ -250,6 +253,7 @@ private fun BookPart(book: WidgetBook?, cover: Bitmap?, roomy: Boolean) {
                 book.title,
                 style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Medium),
                 maxLines = if (roomy) 2 else 1,
+                modifier = GlanceModifier.padding(top = if (roomy) 2.dp else 0.dp),
             )
             if (!roomy) {
                 Text(context.getString(R.string.widget_percent_read, book.percent), style = bodyStyle(), maxLines = 1)
@@ -285,17 +289,33 @@ private fun DuePart(due: Int, modifier: GlanceModifier, maxLines: Int, tile: Boo
     Box(modifier = shape.height(TAP_HEIGHT).clickable(review).semantics { contentDescription = text }, contentAlignment = Alignment.CenterStart) {
         if (tile && due > 0) {
             // The number is what a glance is for.
-            Column {
+            val number = @Composable { size: Int ->
                 Text(
                     due.toString(),
-                    style = TextStyle(color = GlanceTheme.colors.onPrimaryContainer, fontSize = 20.sp, fontWeight = FontWeight.Bold),
+                    style = TextStyle(color = GlanceTheme.colors.onPrimaryContainer, fontSize = size.sp, fontWeight = FontWeight.Bold),
                     maxLines = 1,
                 )
+            }
+            val label = @Composable {
                 Text(
                     context.getString(R.string.widget_to_review),
                     style = TextStyle(color = GlanceTheme.colors.onPrimaryContainer, fontSize = 12.sp),
                     maxLines = 1,
                 )
+            }
+            // Beside each other where both fit: below each other they fill the tile to its edges.
+            val width = LocalSize.current.width
+            if (width >= HonmaniWidget.WIDER.width && width < HonmaniWidget.LARGE.width && due < 100) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    number(22)
+                    Spacer(GlanceModifier.width(6.dp))
+                    label()
+                }
+            } else {
+                Column {
+                    number(17)
+                    label()
+                }
             }
             return@Box
         }

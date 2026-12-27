@@ -875,6 +875,14 @@
     <string name="anki_list_failed">Anki didn't answer. Open it once, then try again.</string>
     <string name="anki_refused">Anki didn't take the card. Open Anki once (so it has a collection), then try again.</string>
     <string name="action_check_against_anki">Check against Anki</string>
+    <plurals name="words_review_here">
+        <item quantity="one">Review %1$d word here, not in Anki</item>
+        <item quantity="other">Review %1$d words here, not in Anki</item>
+    </plurals>
+    <plurals name="words_reviewed_here">
+        <item quantity="one">%1$d word is reviewed in Honmani now</item>
+        <item quantity="other">%1$d words are reviewed in Honmani now</item>
+    </plurals>
     <string name="anki_check_nothing">The Anki marks match Anki.</string>
     <plurals name="anki_check_cleared">
         <item quantity="one">%1$d word is no longer in Anki</item>
@@ -1599,7 +1607,7 @@
     <!-- %1$s a date, %2$s the word it was in. -->
     <string name="kanji_first_met">First met on %1$s in the word %2$s</string>
     <string name="kanji_map_no_words">You have not met it in a book yet.</string>
-    <string name="progress_empty">Nothing read yet. Your level and milestones grow as you read.</string>
+    <string name="progress_empty">Your level and milestones grow as you read.</string>
     <string name="progress_level">Level %1$d</string>
     <string name="level_title_1">New Reader</string>
     <string name="level_title_5">Page Turner</string>

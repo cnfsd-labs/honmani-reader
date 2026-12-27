@@ -127,6 +127,7 @@ import app.honmani.reader.sharedui.resources.words_ignored_many
 import app.honmani.reader.sharedui.resources.words_moved_to_learned_many
 import app.honmani.reader.sharedui.resources.words_moved_to_learning_many
 import app.honmani.reader.sharedui.resources.words_pick_book
+import app.honmani.reader.sharedui.resources.words_reviewed_here
 import app.honmani.reader.sharedui.resources.words_search_close
 import app.honmani.reader.sharedui.resources.words_search_empty
 import app.honmani.reader.sharedui.resources.words_search_hint
@@ -248,6 +249,7 @@ fun WordsScreen(
                 is AnkiOutcome.One -> showAnkiResult(messages, outcome.expression, outcome.result)
                 is AnkiOutcome.Many -> showAnkiMany(messages, outcome)
                 is AnkiOutcome.Exported -> messages.show(exportedMessage(outcome))
+                is AnkiOutcome.ReviewedHere -> messages.show(pluralOf(Res.plurals.words_reviewed_here, outcome.count, outcome.count))
                 is AnkiOutcome.CsvExported -> messages.show(pluralOf(Res.plurals.csv_words_exported, outcome.count, outcome.count))
                 is AnkiOutcome.Checked -> showAnkiCheck(messages, outcome.result)
                 AnkiOutcome.ExportFailed ->
@@ -428,6 +430,7 @@ fun WordsScreen(
                     onShowSession = { showSession = true },
                     onShowHelp = { showHelp = true },
                     onCheckAnki = { anki.whenReady(viewModel::checkAgainstAnki) },
+                    onReviewHere = viewModel::reviewHere,
                     offerKnown = offerKnown && ankiEnabled,
                     ankiEnabled = ankiEnabled,
                     onOfferKnown = knownFromAnki::start,
@@ -571,6 +574,7 @@ private fun WordsContent(
     onShowSession: () -> Unit = {},
     onShowHelp: () -> Unit = {},
     onCheckAnki: () -> Unit = {},
+    onReviewHere: () -> Unit = {},
     offerKnown: Boolean = false,
     ankiEnabled: Boolean = true,
     onOfferKnown: () -> Unit = {},
@@ -727,6 +731,8 @@ private fun WordsContent(
                 onAddAllToAnki = onAddAllToAnki.takeIf { filter == WordFilter.LEARNING && uiState.ankiProgress == null && uiState.notInAnki > 0 },
                 notInAnki = uiState.notInAnki,
                 onCheckAnki = onCheckAnki.takeIf { !uiState.checkingAnki && uiState.ankiProgress == null },
+                onReviewHere = onReviewHere.takeIf { uiState.waitingForAnki > 0 },
+                waitingForAnki = uiState.waitingForAnki,
                 onOpenDictionaries = onOpenDictionaries,
                 exportEnabled = !shown.isNullOrEmpty() && uiState.ankiProgress == null,
             )

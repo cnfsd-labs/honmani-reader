@@ -79,6 +79,8 @@ internal fun HomeTabs(
     onOpenMangaChapter: (seriesId: String, chapterKey: String) -> Unit = { _, _ -> },
     openable: OpenablePlaces = OpenablePlaces(),
     onOpenManga: (MangaPlace) -> Unit = {},
+    /** A manga is open over the tabs. */
+    covered: Boolean = false,
 ) {
     var tab by tabState
     var focusSearch by focusSearchState
@@ -175,6 +177,7 @@ internal fun HomeTabs(
                         pageCycle = libraryTaps,
                         onOpenMangaSeries = onOpenMangaSeries,
                         onOpenMangaChapter = onOpenMangaChapter,
+                        covered = covered || overlays.reviewShown || overlays.readerSettings,
                     )
                     HomeTab.WORDS -> WordsScreen(
                         bottomBar = tabBar,

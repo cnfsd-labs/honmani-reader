@@ -50,8 +50,8 @@ class SharedDatabaseTest {
                 rankKey = 1.0, lastSentence = "", lastSurfaceStart = 0, lastSurfaceEnd = 0,
             ),
         )
-        suspend fun lookup(word: Long, sentence: String) =
-            dao.insertLookup(WordLookupEntity(wordId = word, surface = "", sentence = sentence, surfaceStart = 0, surfaceEnd = 1, lookedUpAt = 1))
+        suspend fun lookup(word: Long, sentence: String, book: Long? = null) =
+            dao.insertLookup(WordLookupEntity(wordId = word, surface = "", sentence = sentence, surfaceStart = 0, surfaceEnd = 1, bookId = book, lookedUpAt = 1))
         val cat = word("猫")
         val dog = word("犬")
         val name = word("太郎", ignored = true)
@@ -61,6 +61,9 @@ class SharedDatabaseTest {
         lookup(word("は"), "猫と犬。")
         lookup(cat, "猫だけ。")
         lookup(cat, "猫だけ。")
+        // From a book that is not here (any more): it may have been hidden.
+        lookup(cat, "猫と犬の本。", book = 99)
+        lookup(dog, "猫と犬の本。", book = 99)
         assertEquals(setOf(cat to "猫と犬。", dog to "猫と犬。"), dao.lookupsSharingASentence().map { it.wordId to it.sentence }.toSet())
     }
 

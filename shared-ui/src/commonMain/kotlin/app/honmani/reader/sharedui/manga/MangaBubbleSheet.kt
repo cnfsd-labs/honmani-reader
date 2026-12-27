@@ -121,7 +121,8 @@ internal fun MangaBubbleSheet(
                         request.copy(
                             text = rereadText,
                             sentence = rereadText,
-                            wordStart = 0,
+                            // Usually a character or two differ: the word looked up stays the one tapped.
+                            wordStart = request.wordStart.coerceAtMost(rereadText.lastIndex),
                         ),
                         targetEngine,
                     )

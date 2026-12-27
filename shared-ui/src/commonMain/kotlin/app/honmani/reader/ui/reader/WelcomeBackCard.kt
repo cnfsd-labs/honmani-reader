@@ -47,10 +47,11 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * Over a book opened again after days: the last sentence something was looked up in, and the last
- * words. Goes with a tap, with the first page turned ([position] changes), or when [hidden].
+ * words. Goes with a tap, with the first page turned ([position] changes, or is told
+ * for the first time and is not where the book was left, [stored]), or when [hidden].
  */
 @Composable
-fun WelcomeBackCard(bookId: Long?, shown: Boolean, position: Long?, hidden: Boolean, modifier: Modifier = Modifier) {
+fun WelcomeBackCard(bookId: Long?, shown: Boolean, position: Long?, stored: Long?, hidden: Boolean, modifier: Modifier = Modifier) {
     val container = LocalHonmaniContainer.current
     var recall by remember(bookId) { mutableStateOf<WelcomeBack?>(null) }
     var open by remember(bookId) { mutableStateOf(false) }
@@ -68,7 +69,7 @@ fun WelcomeBackCard(bookId: Long?, shown: Boolean, position: Long?, hidden: Bool
     LaunchedEffect(position, open) {
         if (!open) return@LaunchedEffect
         val from = openedAt
-        if (from == null) openedAt = position else if (position != null && position != from) open = false
+        if (from == null) openedAt = position ?: stored else if (position != null && position != from) open = false
     }
     val motion = LocalMotionEnabled.current
     AnimatedVisibility(

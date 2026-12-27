@@ -3,6 +3,8 @@ package app.honmani.reader.widget
 import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.MutablePreferences
@@ -16,6 +18,7 @@ import androidx.glance.GlanceTheme
 import androidx.glance.LocalContext
 import androidx.glance.LocalSize
 import androidx.glance.action.ActionParameters
+import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
@@ -40,9 +43,13 @@ import app.honmani.reader.HonmaniApplication
 import app.honmani.reader.MainActivity
 import app.honmani.reader.R
 import app.honmani.reader.data.words.WordEntity
+import app.honmani.reader.data.words.WordLookupEntity
 import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 
 /** What the word widget shows: one of the reader's own words, first as a question, then with its answer. */
@@ -69,6 +76,10 @@ data class WidgetWord(val expression: String, val reading: String, val gloss: St
                     )
                 }
 
+        /** Of a book that is hidden, or no longer here to say whether it was: only [shown] books, manga and other apps give a sentence. */
+        internal fun isPrivate(lookup: WordLookupEntity?, shown: Set<Long>): Boolean =
+            lookup == null || lookup.bookId?.let { it !in shown } ?: false
+
         /** The words around [start] until [end] of [sentence], as much as fits a widget. */
         internal fun around(sentence: String, start: Int, end: Int): String {
             // A sentence that is hardly more than the word says nothing.
@@ -91,17 +102,25 @@ class WordWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val container = (context.applicationContext as HonmaniApplication).container
-        val day = container.dayClock.today().toEpochDay()
-        val words = withContext(Dispatchers.IO) {
-            val hidden = container.bookDao.observeAll().first().filter { it.hidden }.mapTo(HashSet()) { it.id }
-            WidgetWord.ofDay(container.wordRepository.learning.first(), day) { container.wordRepository.lastBook(it.id) in hidden }
-        }
+        // As in [HonmaniWidget]: a session still running reloads.
+        val loadedAt = HonmaniWidget.updates.value
+        val first = load(context)
         provideContent {
+            val (day, words) = remember { HonmaniWidget.updates.dropWhile { it == loadedAt }.map { load(context) } }.collectAsState(first).value
             val state = currentState<Preferences>()
             val today = state[DAY] == day
             val word = words.takeIf { it.isNotEmpty() }?.let { it[(if (today) state[STEP] ?: 0 else 0) % it.size] }
-            GlanceTheme { WordContent(word, open = today && state[OPEN] == true) }
+            GlanceTheme { WordContent(word, open = today && state[OPEN] == true, day) }
+        }
+    }
+
+    /** Today and its words. */
+    private suspend fun load(context: Context): Pair<Long, List<WidgetWord>> {
+        val container = (context.applicationContext as HonmaniApplication).container
+        val day = container.dayClock.today().toEpochDay()
+        return day to withContext(Dispatchers.IO) {
+            val shown = container.bookDao.observeAll().first().filterNot { it.hidden }.mapTo(HashSet()) { it.id }
+            WidgetWord.ofDay(container.wordRepository.learning.first(), day) { WidgetWord.isPrivate(container.wordRepository.lastLookup(it.id), shown) }
         }
     }
 
@@ -110,8 +129,17 @@ class WordWidget : GlanceAppWidget() {
         internal val STEP = intPreferencesKey("step")
         internal val OPEN = booleanPreferencesKey("open")
 
-        /** What a tap on the word does on [day]: the answer first, then the next word. */
-        internal fun MutablePreferences.tapped(day: Long) {
+        /** The day whose word a tap is on: yesterday's stands there until the widget is drawn anew. */
+        internal val SHOWN_DAY = ActionParameters.Key<Long>("shown_day")
+
+        /** What a tap on the word of [shown] does on [day]: the answer first, then the next word; today's first word if it was yesterday's. */
+        internal fun MutablePreferences.tapped(day: Long, shown: Long = day) {
+            if (shown != day) {
+                this[DAY] = day
+                this[STEP] = 0
+                this[OPEN] = false
+                return
+            }
             val today = this[DAY] == day
             val step = if (today) this[STEP] ?: 0 else 0
             val open = today && this[OPEN] == true
@@ -130,15 +158,17 @@ class WordWidgetReceiver : GlanceAppWidgetReceiver() {
 class TurnWordAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val day = (context.applicationContext as HonmaniApplication).container.dayClock.today().toEpochDay()
-        updateAppWidgetState(context, glanceId) { state -> with(WordWidget) { state.tapped(day) } }
+        val shown = parameters[WordWidget.SHOWN_DAY] ?: day
+        updateAppWidgetState(context, glanceId) { state -> with(WordWidget) { state.tapped(day, shown) } }
+        if (shown != day) HonmaniWidget.updates.update { it + 1 }
         WordWidget().update(context, glanceId)
     }
 }
 
 @Composable
-private fun WordContent(word: WidgetWord?, open: Boolean) {
+private fun WordContent(word: WidgetWord?, open: Boolean, day: Long) {
     val context = LocalContext.current
-    val tap = if (word == null) actionStartActivity(Intent(context, MainActivity::class.java)) else actionRunCallback<TurnWordAction>()
+    val tap = if (word == null) actionStartActivity(Intent(context, MainActivity::class.java)) else actionRunCallback<TurnWordAction>(actionParametersOf(WordWidget.SHOWN_DAY to day))
     // One row of the home screen is about 60 dp high: the answer takes the word's place.
     val low = LocalSize.current.height < LOW
     Column(

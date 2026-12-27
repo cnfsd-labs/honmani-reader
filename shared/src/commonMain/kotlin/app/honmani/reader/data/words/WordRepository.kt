@@ -151,8 +151,11 @@ class WordRepository(
         return WelcomeBack.of(readOn, today, dao.lastSentenceOf(bookId, from).orEmpty(), dao.lastWordsOf(bookId, from, WelcomeBack.MAX_WORDS))
     }
 
-    /** The book the word was last looked up in; null if none, or never. */
-    suspend fun lastBook(id: Long): Long? = dao.latestLookup(id)?.bookId
+    /** Where the word was last looked up; null if never. */
+    suspend fun lastLookup(id: Long): WordLookupEntity? = dao.latestLookup(id)
+
+    /** Takes over the reviews of words that wait for Anki without a card known here. */
+    suspend fun reviewHere(): Int = dao.reviewHere()
 
     suspend fun setAnkiNote(id: Long, noteId: Long?) = dao.setAnkiNote(id, noteId)
 

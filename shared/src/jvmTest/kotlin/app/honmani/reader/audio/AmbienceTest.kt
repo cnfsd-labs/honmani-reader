@@ -160,8 +160,16 @@ class AmbienceTest {
         player.hold("another")
         assertEquals(null, player.timer.value)
         eventually("plays again") { outputs.size == 2 && outputs[1].blocks.isNotEmpty() }
+
+        // Run out with the book still open: choosing a sound is a wish to hear it.
+        player.stopAfter(15)
+        time += 15 * 60_000L
+        eventually("stops with the book open") { outputs[1].closed && !player.playing }
+        eventually("the time is no longer marked") { player.timer.value == null }
+        player.choose(AmbienceScene.RAIN)
+        eventually("plays when chosen") { outputs.size == 3 && outputs[2].blocks.isNotEmpty() }
         player.release("another")
-        eventually("stops again") { outputs[1].closed }
+        eventually("stops again") { outputs[2].closed }
     }
 
     @Test

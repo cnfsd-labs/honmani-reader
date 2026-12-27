@@ -35,7 +35,7 @@ object VerticalText {
 
     /**
      * The largest of [sizes] (largest first) at which [text] fits into [width] by [height], a
-     * column being [COLUMN_PITCH] characters wide; the smallest one when none does.
+     * column being [COLUMN_PITCH] characters wide; at the smallest one, what does not fit is left out ("︙").
      */
     fun fit(text: String, width: Float, height: Float, sizes: List<Float>): Page {
         var page = Page(sizes.first(), emptyList())
@@ -45,7 +45,9 @@ object VerticalText {
             page = Page(size, columns)
             if (columns.size * size * COLUMN_PITCH <= width) return page.copy(columns = balanced(text, columns))
         }
-        return page
+        val room = (width / (page.size * COLUMN_PITCH)).toInt().coerceAtLeast(1)
+        val last = page.columns[room - 1]
+        return page.copy(columns = page.columns.take(room - 1) + listOf(last.dropLast(1) + Cell("︙", small = false)))
     }
 
     /** A last column of a character or two looks forgotten: the columns get a little shorter then, as long as no new one starts. */

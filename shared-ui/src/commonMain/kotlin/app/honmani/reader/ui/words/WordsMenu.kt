@@ -48,11 +48,13 @@ import app.honmani.reader.sharedui.resources.known_title
 import app.honmani.reader.sharedui.resources.session_open
 import app.honmani.reader.sharedui.resources.words_export
 import app.honmani.reader.sharedui.resources.words_pick_book_open
+import app.honmani.reader.sharedui.resources.words_review_here
 import app.honmani.reader.sharedui.resources.words_sort
 import app.honmani.reader.ui.known.KnownWordsSheet
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -77,6 +79,9 @@ internal fun WordsMenu(
     notInAnki: Int = 0,
     /** Asks Anki whether the cards marked here are still there; null while it can't. */
     onCheckAnki: (() -> Unit)? = null,
+    /** Reviews the [waitingForAnki] words here that are Anki's without a card; null while there are none. */
+    onReviewHere: (() -> Unit)? = null,
+    waitingForAnki: Int = 0,
     onOpenDictionaries: (() -> Unit)? = null,
     /** Opens the list's order menu. */
     onSort: (() -> Unit)? = null,
@@ -163,6 +168,21 @@ internal fun WordsMenu(
                 onClick = {
                     open = false
                     showKnown = true
+                },
+                modifier = Modifier
+                    .padding(horizontal = 8.dp)
+                    .clip(RoundedCornerShape(16.dp)),
+            )
+            // Also without Anki on this device: that is when it is needed.
+            if (onReviewHere != null) DropdownMenuItem(
+                text = {
+                    Text(pluralStringResource(Res.plurals.words_review_here, waitingForAnki, waitingForAnki), style = MaterialTheme.typography.bodyLarge)
+                },
+                leadingIcon = { Icon(Icons.Filled.Refresh, contentDescription = null) },
+                colors = MenuDefaults.itemColors(leadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant),
+                onClick = {
+                    open = false
+                    onReviewHere()
                 },
                 modifier = Modifier
                     .padding(horizontal = 8.dp)

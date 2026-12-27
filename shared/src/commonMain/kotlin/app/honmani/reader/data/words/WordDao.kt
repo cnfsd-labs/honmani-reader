@@ -215,6 +215,10 @@ interface WordDao : TombstoneWriter {
     @Query("UPDATE word SET anki_note_id = :noteId, scheduler = CASE WHEN :noteId IS NULL THEN 'HONMANI' ELSE 'ANKI' END WHERE id = :id")
     suspend fun setAnkiNote(id: Long, noteId: Long?)
 
+    /** Words that are Anki's to review but have no card known here (they came from a backup) become Honmani's; how many. */
+    @Query("UPDATE word SET scheduler = 'HONMANI' WHERE scheduler = 'ANKI' AND anki_note_id IS NULL")
+    suspend fun reviewHere(): Int
+
     /** Words among [expressions] that are in Anki, to mark them in the lookup panel. */
     @Query("SELECT * FROM word WHERE anki_note_id IS NOT NULL AND expression IN (:expressions)")
     suspend fun inAnki(expressions: List<String>): List<WordEntity>
@@ -281,10 +285,14 @@ interface WordDao : TombstoneWriter {
     )
     suspend fun firstLookedUpWith(kanji: String): WordEntity?
 
-    /** The kept lookups of sentences in which several words were looked up; those of ignored words and of a single kana (a tap that missed) left out. */
+    /**
+     * The kept lookups of sentences in which several words were looked up; those of ignored words and of a single kana (a tap that missed) left out, as
+     * are those of books that are hidden, or gone, so that nobody can say whether they were.
+     */
     @Query(
         "SELECT word_lookup.* FROM word_lookup JOIN word ON word.id = word_lookup.word_id " +
-            "WHERE word.ignored = 0 AND (length(word.expression) > 1 OR word.expression >= '一') AND word_lookup.sentence IN (" +
+            "WHERE word.ignored = 0 AND (word_lookup.book_id IS NULL OR word_lookup.book_id IN (SELECT id FROM book WHERE hidden = 0)) " +
+            "AND (length(word.expression) > 1 OR word.expression >= '一') AND word_lookup.sentence IN (" +
             "SELECT sentence FROM word_lookup WHERE origin = 'READER' AND sentence <> '' GROUP BY sentence HAVING COUNT(DISTINCT word_id) > 1)",
     )
     suspend fun lookupsSharingASentence(): List<WordLookupEntity>
