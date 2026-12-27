@@ -7,9 +7,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -731,8 +731,8 @@ private fun WordsContent(
                 onAddAllToAnki = onAddAllToAnki.takeIf { filter == WordFilter.LEARNING && uiState.ankiProgress == null && uiState.notInAnki > 0 },
                 notInAnki = uiState.notInAnki,
                 onCheckAnki = onCheckAnki.takeIf { !uiState.checkingAnki && uiState.ankiProgress == null },
-                onReviewHere = onReviewHere.takeIf { uiState.waitingForAnki > 0 },
-                waitingForAnki = uiState.waitingForAnki,
+                onReviewHere = onReviewHere.takeIf { uiState.waitingForAnki.isNotEmpty() },
+                waitingForAnki = uiState.waitingForAnki.size,
                 onOpenDictionaries = onOpenDictionaries,
                 exportEnabled = !shown.isNullOrEmpty() && uiState.ankiProgress == null,
             )
@@ -893,9 +893,11 @@ private fun WordList(
                         },
                     ) {
                         Row(modifier = Modifier.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(stringResource(Res.string.anki_known_offer), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            TextButton(onClick = onOfferKnown) { Text(stringResource(Res.string.anki_known_choose)) }
-                            Spacer(Modifier.weight(1f))
+                            // The offer in two lines at a large font, so it can always be closed.
+                            FlowRow(itemVerticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                                Text(stringResource(Res.string.anki_known_offer), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                TextButton(onClick = onOfferKnown) { Text(stringResource(Res.string.anki_known_choose)) }
+                            }
                             IconButton(onClick = onDismissOffer) {
                                 Icon(Icons.Filled.Close, contentDescription = stringResource(Res.string.words_card_hide))
                             }

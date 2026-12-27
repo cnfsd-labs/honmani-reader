@@ -413,6 +413,11 @@ class LibraryViewModel(
     /** The end card of a book that just became finished; null: none. */
     val finishCard: StateFlow<FinishCard?> = _finishCard
 
+    private val _finishCardComing = MutableStateFlow(false)
+
+    /** A book read to its end was closed and its card is being worked out: other celebrations wait for it. */
+    val finishCardComing: StateFlow<Boolean> = _finishCardComing
+
     private val _pendingPdfOcr = MutableStateFlow<PendingPdfOcr?>(null)
 
     /** A picked/opened PDF waiting for the user to confirm OCR conversion; null: none. */
@@ -443,7 +448,14 @@ class LibraryViewModel(
         if (passed > 0) _notices.trySend(LibraryNotice.PassedWhileReading(passed))
         reachedEnd?.let { id ->
             reachedEnd = null
-            viewModelScope.launch { showFinishCard(id, marked = false, previousFinishedAt = null) }
+            _finishCardComing.value = true
+            viewModelScope.launch {
+                try {
+                    showFinishCard(id, marked = false, previousFinishedAt = null)
+                } finally {
+                    _finishCardComing.value = false
+                }
+            }
         }
     }
 

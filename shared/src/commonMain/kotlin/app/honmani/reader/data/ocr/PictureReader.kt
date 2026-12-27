@@ -76,13 +76,18 @@ class PictureReader(
         }
 
         /** A line found in a piece, in the whole picture's places; [cutAbove] and [cutBelow]: it runs over the piece's edge. */
-        internal class Found(val line: LayoutDetection, val cutAbove: Boolean, val cutBelow: Boolean) {
+        internal class Found(val line: LayoutDetection, val cutAbove: Boolean, val cutBelow: Boolean, val edge: Int) {
             companion object {
-                fun of(line: LayoutDetection, rows: IntRange, height: Int) = Found(
-                    line.copy(y1 = line.y1 + rows.first, y2 = line.y2 + rows.first),
-                    cutAbove = rows.first > 0 && line.y1 <= EDGE,
-                    cutBelow = rows.last < height - 1 && line.y2 >= rows.count() - EDGE,
-                )
+                fun of(line: LayoutDetection, rows: IntRange, height: Int): Found {
+                    // The model sees the piece much smaller: one of its steps is several rows of the picture.
+                    val edge = maxOf(EDGE, EDGE * rows.count() / MODEL_SIDE)
+                    return Found(
+                        line.copy(y1 = line.y1 + rows.first, y2 = line.y2 + rows.first),
+                        cutAbove = rows.first > 0 && line.y1 <= edge,
+                        cutBelow = rows.last < height - 1 && line.y2 >= rows.count() - edge,
+                        edge = edge,
+                    )
+                }
             }
         }
 
@@ -95,7 +100,7 @@ class PictureReader(
             val columns = ArrayList<Found>()
             for (part in cut.sortedBy { it.line.y1 }) {
                 if (whole.any { covers(it.line, part.line) }) continue
-                val above = columns.indexOfFirst { part.cutAbove && it.cutBelow && goesOn(it.line, part.line) }
+                val above = columns.indexOfFirst { part.cutAbove && it.cutBelow && goesOn(it.line, part.line, part.edge) }
                 if (above < 0) {
                     columns += part
                     continue
@@ -107,7 +112,7 @@ class PictureReader(
                     // How many characters it has is no longer known: the model for long lines reads short ones too.
                     predCharCount = LONGEST,
                 )
-                columns[above] = Found(joined, columns[above].cutAbove, part.cutBelow)
+                columns[above] = Found(joined, columns[above].cutAbove, part.cutBelow, part.edge)
             }
             // A row that is still cut has only half its letters.
             val joined = columns.map { it.line }.filter { it.height > it.width }
@@ -122,14 +127,17 @@ class PictureReader(
         }
 
         /** [below] is the same column further down: at the same place across, and meeting it. */
-        private fun goesOn(above: LayoutDetection, below: LayoutDetection): Boolean {
+        private fun goesOn(above: LayoutDetection, below: LayoutDetection, edge: Int): Boolean {
             val shared = minOf(above.x2, below.x2) - maxOf(above.x1, below.x1)
-            return shared * 2 > minOf(above.width, below.width) && below.y1 <= above.y2 + EDGE && below.y2 > above.y2
+            return shared * 2 > minOf(above.width, below.width) && below.y1 <= above.y2 + edge && below.y2 > above.y2
         }
 
         private const val LONGEST = 100
 
+        /** How near a piece's edge a line counts as cut, in steps of the model, which sees [MODEL_SIDE] of them. */
         private const val EDGE = 3
+
+        private const val MODEL_SIDE = 800
 
         /** The model may take one line for two kinds, such as text and caption: of boxes at the same place the surest stays. */
         internal fun onceEach(areas: List<LayoutDetection>): List<LayoutDetection> {

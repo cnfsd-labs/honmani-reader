@@ -61,14 +61,14 @@ fun main(args: Array<String>) {
     container.difficultyStore.load()
     val status = runBlocking {
         withContext(Dispatchers.Main) {
-            runCatching { Look(container, out, dark = "light" !in options, wide = "wide" in options).run(steps) }
+            runCatching { Look(container, out, dark = "light" !in options, wide = "wide" in options, large = "large" in options).run(steps) }
         }
     }
     status.exceptionOrNull()?.printStackTrace()
     exitProcess(if (status.isSuccess) 0 else 1)
 }
 
-private class Look(private val container: DesktopContainer, private val out: File, dark: Boolean, wide: Boolean) {
+private class Look(private val container: DesktopContainer, private val out: File, dark: Boolean, wide: Boolean, large: Boolean) {
     private val density = if (wide) 1.5f else 2.625f
     private val width = if (wide) 1800 else 1080
     private val height = if (wide) 1200 else 2220
@@ -104,7 +104,7 @@ private class Look(private val container: DesktopContainer, private val out: Fil
         override val supportsWidget = true
     }
 
-    private val scene = ImageComposeScene(width, height, Density(density), coroutineContext = Dispatchers.Main) {
+    private val scene = ImageComposeScene(width, height, Density(density, if (large) 2f else 1f), coroutineContext = Dispatchers.Main) {
         CompositionLocalProvider(
             LocalLifecycleOwner provides owner,
             LocalViewModelStoreOwner provides owner,

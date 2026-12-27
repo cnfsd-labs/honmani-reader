@@ -3,9 +3,12 @@ package app.honmani.reader.ui.settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
@@ -325,11 +328,12 @@ private fun CardStylePicker(selected: CardStyle, onSelect: (CardStyle) -> Unit) 
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(IntrinsicSize.Min)) {
             CardStyle.entries.forEachIndexed { index, style ->
                 SegmentedButton(
                     selected = style == selected,
                     onClick = { onSelect(style) },
+                    modifier = Modifier.fillMaxHeight(),
                     shape = SegmentedButtonDefaults.itemShape(index, CardStyle.entries.size),
                     label = {
                         val label = when (style) {

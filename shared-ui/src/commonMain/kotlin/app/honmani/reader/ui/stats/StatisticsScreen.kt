@@ -340,12 +340,15 @@ private fun PeriodPicker(period: StatsPeriod, onPick: (StatsPeriod) -> Unit) {
     SingleChoiceSegmentedButtonRow(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            // One with two lines at a large font makes the others as high.
+            .height(IntrinsicSize.Min),
     ) {
         StatsPeriod.entries.forEachIndexed { index, entry ->
             SegmentedButton(
                 selected = entry == period,
                 onClick = { onPick(entry) },
+                modifier = Modifier.fillMaxHeight(),
                 shape = SegmentedButtonDefaults.itemShape(index, StatsPeriod.entries.size),
                 colors = SegmentedButtonDefaults.colors(
                     activeContainerColor = MaterialTheme.colorScheme.primary,

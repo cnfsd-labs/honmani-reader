@@ -184,6 +184,7 @@ class AppContainer(context: Context) : HonmaniContainer() {
     override val uiSounds: UiSounds by lazy { UiSounds(appContext, appearanceSettings.sounds, wordAudio, ambiencePlaying = { ambience.playing }) }
 
     override fun openAmbienceOutput(): AmbienceOutput? = AndroidAmbienceOutput.open(appContext)
+    override fun heardInPrivate(): Boolean = AndroidAmbienceOutput.inPrivate(appContext)
 
     override val wordAudio: WordAudio by lazy {
         WordAudio(

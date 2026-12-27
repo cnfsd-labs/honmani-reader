@@ -342,6 +342,7 @@ fun LibraryScreen(
     // A book just finished: its end card, with a next book to read.
     val finished by viewModel.finishCard.collectAsStateWithLifecycle()
     val finishCard = finished.takeUnless { covered }
+    val finishCardComing by viewModel.finishCardComing.collectAsStateWithLifecycle()
     finishCard?.let { card ->
         val facts by remember(card.bookId) { viewModel.finishFacts(card.bookId) }.collectAsStateWithLifecycle(FinishFacts())
         FinishCardDialog(
@@ -379,7 +380,8 @@ fun LibraryScreen(
 
     // Milestones reached since the library was last on screen, quietly, once the books show and a finished book has had its card.
     val milestones by progress.pending.collectAsStateWithLifecycle()
-    val milestoneText = milestones.takeIf { !covered && !freeBooks && !ocrModels && browsing == null && finishCard == null && it.isNotEmpty() }?.let {
+    val libraryShown = !covered && !freeBooks && !ocrModels && browsing == null && finishCard == null && !finishCardComing
+    val milestoneText = milestones.takeIf { libraryShown && it.isNotEmpty() }?.let {
         if (it.size == 1) {
             stringResource(Res.string.milestone_reached, milestoneTitle(it.single()))
         } else {
@@ -404,8 +406,7 @@ fun LibraryScreen(
     val progressState by progress.uiState.collectAsStateWithLifecycle()
     val reachedLevel = levelMoment
     val currentLevel = progressState?.level
-    val libraryShown = !covered && !freeBooks && !ocrModels && browsing == null
-    if (libraryShown && milestones.isEmpty() && finishCard == null && reachedLevel != null && currentLevel != null) {
+    if (libraryShown && milestones.isEmpty() && reachedLevel != null && currentLevel != null) {
         LevelUpDialog(
             moment = reachedLevel,
             level = currentLevel,

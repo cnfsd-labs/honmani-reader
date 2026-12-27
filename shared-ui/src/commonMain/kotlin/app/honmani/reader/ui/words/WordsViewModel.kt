@@ -83,7 +83,7 @@ data class WordsUiState(
     /** Words in the learning list without an Anki card, for "Add all to Anki" (grammar words it left out not counted). */
     val notInAnki: Int = 0,
     /** Words in the learning list that are Anki's to review without a card known here (after a restore): nobody asks them. */
-    val waitingForAnki: Int = 0,
+    val waitingForAnki: List<Long> = emptyList(),
     /** The word whose details are shown, if any. */
     val expanded: Long? = null,
     /** The expanded word's latest lookups, newest first. */
@@ -327,7 +327,7 @@ class WordsViewModel(
                 steps = lists.steps,
                 knownCount = lists.knownCount,
                 notInAnki = lists.learning.count { it.ankiNoteId == null },
-                waitingForAnki = lists.learning.count { it.scheduler == WordScheduler.ANKI && it.ankiNoteId == null },
+                waitingForAnki = lists.learning.filter { it.scheduler == WordScheduler.ANKI && it.ankiNoteId == null }.map { it.id },
                 expanded = expanded,
                 lookups = if (expanded == null) emptyList() else lookups,
             )
@@ -600,7 +600,8 @@ class WordsViewModel(
 
     /** Words Anki no longer asks here are asked by Honmani. */
     fun reviewHere() {
-        viewModelScope.launch { _ankiOutcomes.send(AnkiOutcome.ReviewedHere(repository.reviewHere())) }
+        val waiting = uiState.value?.waitingForAnki.orEmpty()
+        viewModelScope.launch { _ankiOutcomes.send(AnkiOutcome.ReviewedHere(repository.reviewHere(waiting))) }
     }
 
     /** Writes the words of the current list to [uri] as a file for Anki's import. */

@@ -18,6 +18,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -79,11 +80,13 @@ fun SkillRoad(skill: Int, modifier: Modifier = Modifier) {
                 drawCircle(pin, size.height / 2 - 3.dp.toPx(), Offset(x, center.y))
                 drawCircle(fill, size.height / 2 - 6.dp.toPx(), Offset(x, center.y))
             }
+            // Marks on a drawing with little room each: they grow only a little with a large font, the text around says it all.
+            val style = MaterialTheme.typography.labelSmall.let { it.copy(fontSize = it.fontSize * minOf(1f, 1.25f / LocalDensity.current.fontScale)) }
             Row(modifier = Modifier.fillMaxWidth()) {
                 for (band in DifficultyBand.entries) {
                     Text(
                         band.label(),
-                        style = MaterialTheme.typography.labelSmall,
+                        style = style,
                         fontWeight = if (band == here) FontWeight.Bold else null,
                         color = if (band == here) fill else MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,

@@ -439,18 +439,23 @@ fun ReviewCard(reviews: ReviewSummary, onReview: () -> Unit) {
                 )
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            val figures = listOf(
                 if (reviews.due > 0) {
-                    ReviewFigure(number(reviews.due.toLong()), stringResource(Res.string.progress_reviews_due), Modifier.weight(1f))
+                    number(reviews.due.toLong()) to stringResource(Res.string.progress_reviews_due)
                 } else {
-                    ReviewFigure(number(reviews.today.toLong()), stringResource(Res.string.progress_reviews_today), Modifier.weight(1f))
-                }
-                ReviewFigure(
-                    reviews.retention?.let { stringResource(Res.string.progress_retention_value, Math.round(it * 100).toInt()) } ?: NO_VALUE,
+                    number(reviews.today.toLong()) to stringResource(Res.string.progress_reviews_today)
+                },
+                (reviews.retention?.let { stringResource(Res.string.progress_retention_value, Math.round(it * 100).toInt()) } ?: NO_VALUE) to
                     stringResource(Res.string.progress_retention),
-                    Modifier.weight(1f),
-                )
-                ReviewFigure(number(reviews.inReview.toLong()), stringResource(Res.string.progress_words_in_review), Modifier.weight(1f))
+                number(reviews.inReview.toLong()) to stringResource(Res.string.progress_words_in_review),
+            )
+            // Below each other when large letters would break the words.
+            if (LocalDensity.current.fontScale > 1.4f) {
+                for ((value, label) in figures) ReviewFigure(value, label, Modifier)
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    for ((value, label) in figures) ReviewFigure(value, label, Modifier.weight(1f))
+                }
             }
             val note = when {
                 reviews.today > 0 -> listOfNotNull(

@@ -1,9 +1,11 @@
 package app.honmani.reader.ui.library
 
-import app.honmani.reader.ui.theme.MotionSpinner
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -67,6 +69,7 @@ import app.honmani.reader.sharedui.resources.unknown_words_whole_book
 import app.honmani.reader.ui.PullDownSheet
 import app.honmani.reader.ui.stats.StatisticsViewModel
 import app.honmani.reader.ui.stats.number
+import app.honmani.reader.ui.theme.MotionSpinner
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -235,12 +238,14 @@ private fun RangePicker(ofChapter: Boolean, onPick: (Boolean) -> Unit) {
     SingleChoiceSegmentedButtonRow(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 8.dp),
+            .padding(horizontal = 24.dp, vertical = 8.dp)
+            .height(IntrinsicSize.Min),
     ) {
         listOf(false, true).forEachIndexed { index, chapter ->
             SegmentedButton(
                 selected = chapter == ofChapter,
                 onClick = { onPick(chapter) },
+                modifier = Modifier.fillMaxHeight(),
                 shape = SegmentedButtonDefaults.itemShape(index, 2),
                 icon = {},
                 label = {

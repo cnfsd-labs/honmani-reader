@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Pictures of the app's screens without a phone: look.sh <output folder> [--light] [--wide] [--build] <steps file>...
+# Pictures of the app's screens without a phone: look.sh <output folder> [--light] [--wide] [--large] [--build] <steps file>...
 # See README.md here.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)

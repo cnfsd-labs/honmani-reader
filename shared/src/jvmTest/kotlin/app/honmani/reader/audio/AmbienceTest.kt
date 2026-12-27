@@ -79,7 +79,11 @@ class AmbienceTest {
         @Volatile
         var closed = false
 
+        @Volatile
+        var unplugged = false
+
         override fun write(samples: ShortArray): Boolean {
+            if (unplugged) return false
             blocks += samples.copyOf()
             Thread.sleep(1)
             return true
@@ -166,10 +170,64 @@ class AmbienceTest {
         time += 15 * 60_000L
         eventually("stops with the book open") { outputs[1].closed && !player.playing }
         eventually("the time is no longer marked") { player.timer.value == null }
+        // The phone locked and unlocked is still the same evening.
+        player.release("another")
+        player.hold("another")
+        Thread.sleep(50)
+        assertEquals(2, outputs.size)
         player.choose(AmbienceScene.RAIN)
         eventually("plays when chosen") { outputs.size == 3 && outputs[2].blocks.isNotEmpty() }
         player.release("another")
         eventually("stops again") { outputs[2].closed }
+    }
+
+    @Test
+    fun pulledOutHeadphonesKeepItQuiet_untilTheReaderWantsItAgain() {
+        val settings = AmbienceSettings(InMemoryKeyValueStore()).apply { setScene(AmbienceScene.RAIN) }
+        val outputs = CopyOnWriteArrayList<Recorder>()
+        val player = AmbiencePlayer(settings, open = { Recorder().also(outputs::add) }, recording = { recording() })
+        player.hold("book")
+        eventually("plays") { outputs.size == 1 && outputs[0].blocks.isNotEmpty() }
+        outputs[0].unplugged = true
+        eventually("stops") { outputs[0].closed && !player.playing }
+        player.release("book")
+        player.hold("book")
+        Thread.sleep(50)
+        assertEquals("not from the speaker after unlocking the phone", 1, outputs.size)
+        player.choose(AmbienceScene.RAIN)
+        eventually("plays when chosen") { outputs.size == 2 && outputs[1].blocks.isNotEmpty() }
+        outputs[1].unplugged = true
+        eventually("stops again") { outputs[1].closed && !player.playing }
+        player.hold("another book")
+        eventually("plays with the next book") { outputs.size == 3 && outputs[2].blocks.isNotEmpty() }
+        player.release("book")
+        player.release("another book")
+        eventually("ends") { outputs[2].closed }
+    }
+
+    @Test
+    fun headphonesPulledOutWhileThePhoneIsLocked_keepItQuiet() {
+        val settings = AmbienceSettings(InMemoryKeyValueStore()).apply { setScene(AmbienceScene.RAIN) }
+        val outputs = CopyOnWriteArrayList<Recorder>()
+        var headphones = true
+        val player = AmbiencePlayer(settings, open = { Recorder().also(outputs::add) }, recording = { recording() }, inPrivate = { headphones })
+        player.hold("book")
+        eventually("plays") { outputs.size == 1 && outputs[0].blocks.isNotEmpty() }
+        player.release("book")
+        eventually("stops") { outputs[0].closed && !player.playing }
+        player.hold("book")
+        eventually("goes on with the headphones still in") { outputs.size == 2 && outputs[1].blocks.isNotEmpty() }
+        player.release("book")
+        eventually("stops again") { outputs[1].closed && !player.playing }
+        headphones = false
+        player.hold("book")
+        Thread.sleep(50)
+        assertEquals(2, outputs.size)
+        player.release("book")
+        player.hold("another book")
+        eventually("plays with the next book") { outputs.size == 3 && outputs[2].blocks.isNotEmpty() }
+        player.release("another book")
+        eventually("ends") { outputs[2].closed }
     }
 
     @Test

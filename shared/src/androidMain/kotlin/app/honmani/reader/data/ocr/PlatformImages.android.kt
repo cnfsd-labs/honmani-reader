@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import java.io.ByteArrayOutputStream
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 actual object PlatformImages {
     actual fun decode(bytes: ByteArray, maxDimension: Int, maxPixels: Long): RgbImage? {
@@ -19,10 +20,21 @@ actual object PlatformImages {
                 sampleSize *= 2
             }
         }
-        while (bounds.outWidth.toLong() / sampleSize * (bounds.outHeight / sampleSize) > maxPixels) sampleSize *= 2
+        // Halving alone could cost a long screenshot half its sharpness: up to twice too many
+        // pixels are scaled by the decoder to the size wanted.
+        val pixels = bounds.outWidth.toDouble() * bounds.outHeight
+        while (pixels / sampleSize / sampleSize > maxPixels * 2.0) sampleSize *= 2
         val options = BitmapFactory.Options().apply {
             inSampleSize = sampleSize
             inPreferredConfig = Bitmap.Config.ARGB_8888
+            if (pixels / sampleSize / sampleSize > maxPixels) {
+                val longest = maxOf(bounds.outWidth, bounds.outHeight).toDouble()
+                val target = longest * sqrt(maxPixels / pixels)
+                inScaled = true
+                inDensity = (longest / sampleSize).roundToInt()
+                // One less, as the decoder rounds up.
+                inTargetDensity = (if (maxDimension > 0) minOf(target, maxDimension.toDouble()) else target).toInt() - 1
+            }
         }
         val raw = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) ?: return null
         val image = try {

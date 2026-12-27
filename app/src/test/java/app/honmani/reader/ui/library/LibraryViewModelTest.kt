@@ -1081,10 +1081,12 @@ class LibraryViewModelTest {
         eventually { dao.find(book.id)?.finishedAt }
         assertNull(viewModel.finishCard.value)
         viewModel.bookClosed()
+        assertTrue("milestones wait for the card", viewModel.finishCardComing.value || viewModel.finishCard.value != null)
         val card = withTimeout(5_000) { viewModel.finishCard.first { it != null } }!!
         assertEquals(book.id, card.bookId)
         assertEquals(false, card.marked)
         assertNull(card.next)
+        withTimeout(5_000) { viewModel.finishCardComing.first { !it } }
         viewModel.closeFinishCard(openNext = false)
 
         // Already finished: reaching the end again brings no second card.

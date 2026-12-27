@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -246,10 +247,12 @@ private fun DictionariesContent(
                 for ((index, group) in listOf(meanings, extras).filter { it.isNotEmpty() }.withIndex()) {
                     item(key = "installed-$index") {
                         Column {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(modifier = Modifier.weight(1f)) {
-                                    SectionTitle(stringResource(if (group === meanings) Res.string.dictionaries_meanings else Res.string.dictionaries_extras))
-                                }
+                            FlowRow(
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                itemVerticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                SectionTitle(stringResource(if (group === meanings) Res.string.dictionaries_meanings else Res.string.dictionaries_extras))
                                 if (index == 0) UpdateCheckButton(uiState, onCheckUpdates)
                             }
                             if (group === meanings && group.size > 1) {

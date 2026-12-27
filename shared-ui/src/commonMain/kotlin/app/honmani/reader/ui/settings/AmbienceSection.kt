@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,6 +62,7 @@ import app.honmani.reader.ui.PlainSlider
 import app.honmani.reader.ui.theme.LocalEInk
 import app.honmani.reader.ui.theme.ja
 import kotlin.math.roundToInt
+import kotlin.random.Random
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -90,7 +92,8 @@ suspend fun ambienceRecording(scene: AmbienceScene): ByteArray? =
 @Composable
 fun AmbienceWhileReading(reading: Boolean = true) {
     val player = LocalHonmaniContainer.current.ambience
-    val holder = remember { Any() }
+    // One for each opening of a book: a turned or unlocked phone is still the same.
+    val holder = rememberSaveable(reading) { Random.nextLong() }
     LifecycleStartEffect(player, reading) {
         if (reading) player.hold(holder)
         onStopOrDispose { player.release(holder) }

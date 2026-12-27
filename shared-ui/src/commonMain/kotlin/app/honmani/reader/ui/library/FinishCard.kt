@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -32,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -151,14 +153,25 @@ fun FinishCardDialog(card: FinishCard, facts: FinishFacts, onOpenNext: () -> Uni
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 4.dp),
                 )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(top = 20.dp).fillMaxWidth().height(IntrinsicSize.Min),
-                ) {
-                    val fact = Modifier.weight(1f).fillMaxHeight()
-                    Fact(duration(facts.seconds), stringResource(Res.string.finish_card_time), fact)
-                    Fact(number(facts.lookups.toLong()), pluralStringResource(Res.plurals.finish_card_lookups, facts.lookups), fact)
-                    Fact(number(facts.words.toLong()), pluralStringResource(Res.plurals.finish_card_words, facts.words), fact)
+                val shown = listOf(
+                    duration(facts.seconds) to stringResource(Res.string.finish_card_time),
+                    number(facts.lookups.toLong()) to pluralStringResource(Res.plurals.finish_card_lookups, facts.lookups),
+                    number(facts.words.toLong()) to pluralStringResource(Res.plurals.finish_card_words, facts.words),
+                )
+                if (LocalDensity.current.fontScale > 1.4f) {
+                    // Large letters have no room side by side.
+                    Spacer(Modifier.height(12.dp))
+                    for ((value, label) in shown) Fact(value, label, Modifier.padding(top = 8.dp))
+                } else {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(top = 20.dp).fillMaxWidth().height(IntrinsicSize.Min),
+                    ) {
+                        shown.forEachIndexed { index, (value, label) ->
+                            // "12 h 21 min" is the longest.
+                            Fact(value, label, Modifier.weight(if (index == 0) 1.35f else 1f).fillMaxHeight())
+                        }
+                    }
                 }
                 if (facts.stuck.isNotEmpty()) {
                     Text(

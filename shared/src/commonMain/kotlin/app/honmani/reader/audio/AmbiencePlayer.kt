@@ -25,10 +25,21 @@ class AmbiencePlayer(
     private val recording: (AmbienceScene) -> ByteArray?,
     /** Read aloud, an audiobook or a word is being said: the background sound goes down. */
     private val speaking: () -> Boolean = { false },
+    /** Whether only the reader hears it (headphones). */
+    private val inPrivate: () -> Boolean = { false },
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     private val lock = Any()
     private val holders = HashSet<Any>()
+
+    /** Everyone who ever held it: one of them coming back (the phone unlocked) is no new book. */
+    private val known = HashSet<Any>()
+
+    /** It was heard through headphones when the last one let go. */
+    private var wasPrivate = false
+
+    /** Counts the reader's wishes for sound, so one made while the output closes is not lost. */
+    private var wishes = 0
     private var worker: Thread? = null
 
     /** Whether it is heard now. */
@@ -41,44 +52,60 @@ class AmbiencePlayer(
     /** When the sound goes quiet by itself (reading in bed); null: it plays on. */
     val timer: StateFlow<Timer?> = _timer.asStateFlow()
 
-    /** The timer ran out: quiet until a sound or time is chosen, or the next book. */
-    @Volatile
+    /** The timer ran out or the headphones were pulled out: quiet until a sound or time is chosen, or the next book. */
     private var over = false
 
     /** Goes quiet [minutes] from now, slowly over the last one; null plays on. */
     fun stopAfter(minutes: Int?) {
-        over = false
-        _timer.value = minutes?.let { Timer(it, now() + it * 60_000L) }
+        synchronized(lock) {
+            wishes++
+            over = false
+            _timer.value = minutes?.let { Timer(it, now() + it * 60_000L) }
+        }
         wake()
     }
 
-    /** [holder] wants the sound until it lets go ([release]). A timer that ran out is over with the next book. */
+    /** [holder] (one for each opening of a book) wants the sound until it lets go ([release]). A new one ends the quiet after a timer. */
     fun hold(holder: Any) {
         synchronized(lock) {
-            if (holders.isEmpty()) startAnew()
+            // Pulled out while the phone was locked: rather quiet than aloud on the train.
+            if (known.add(holder)) startAnew() else if (ranOut() || wasPrivate && !inPrivate()) goQuiet()
+            wasPrivate = false
             holders += holder
         }
         wake()
     }
 
     fun release(holder: Any) {
-        synchronized(lock) { holders -= holder }
+        synchronized(lock) {
+            if (holders.remove(holder) && holders.isEmpty()) wasPrivate = settings.scene.value != AmbienceScene.OFF && inPrivate()
+        }
     }
 
     fun choose(scene: AmbienceScene) {
-        startAnew()
-        settings.setScene(scene)
+        synchronized(lock) {
+            startAnew()
+            settings.setScene(scene)
+        }
         wake()
     }
 
     /** A timer that ran out no longer keeps it quiet; one still running stays. */
     private fun startAnew() {
+        wishes++
         over = false
-        if (share() == 0f) _timer.value = null
+        if (ranOut()) _timer.value = null
     }
 
+    private fun goQuiet() {
+        over = true
+        if (ranOut()) _timer.value = null
+    }
+
+    private fun ranOut() = share() == 0f
+
     private fun wanted(): AmbienceScene =
-        if (synchronized(lock) { holders.isEmpty() } || over || share() == 0f) AmbienceScene.OFF else settings.scene.value
+        if (synchronized(lock) { holders.isEmpty() || over } || ranOut()) AmbienceScene.OFF else settings.scene.value
 
     /** How much of the loudness the timer leaves: all of it until the last minute, then less and less. */
     private fun share(): Float = _timer.value?.let { ((it.at - now()) / LAST_MINUTE_MS).coerceIn(0f, 1f) } ?: 1f
@@ -97,20 +124,20 @@ class AmbiencePlayer(
         } catch (_: Exception) {
             // The sound stops; reading goes on.
         } finally {
-            playing = false
+            synchronized(lock) { leave() }
             runCatching { output?.close() }
-            synchronized(lock) { worker = null }
         }
-        // Asked for again while the last fade was ending.
-        if (output != null && restart) wake()
     }
 
-    @Volatile
-    private var restart = false
+    /** This worker is done: from now on a wish for sound starts another. */
+    private fun leave() {
+        if (worker !== Thread.currentThread()) return
+        worker = null
+        playing = false
+    }
 
     private fun play(output: AmbienceOutput) {
-        restart = false
-        var scene = wanted()
+        var scene = synchronized(lock) { wanted().also { if (it == AmbienceScene.OFF) leave() } }
         if (scene == AmbienceScene.OFF) return
         var sound = sound(scene) ?: return
         val block = FloatArray(BLOCK * 2)
@@ -126,11 +153,15 @@ class AmbiencePlayer(
             }
             if (gain <= SILENT && wish != scene) {
                 if (wish == AmbienceScene.OFF) {
-                    if (share() == 0f) {
-                        over = true
-                        _timer.value = null
+                    val done = synchronized(lock) {
+                        // Asked for again in this very moment: it goes on.
+                        (wanted() == AmbienceScene.OFF).also {
+                            if (it && ranOut()) goQuiet()
+                            if (it) leave()
+                        }
                     }
-                    break
+                    if (done) return
+                    continue
                 }
                 scene = wish
                 sound = sound(scene) ?: return
@@ -144,9 +175,17 @@ class AmbiencePlayer(
                 samples[2 * i] = pcm(block[2 * i] * gain)
                 samples[2 * i + 1] = pcm(block[2 * i + 1] * gain)
             }
-            if (!output.write(samples)) return
+            val before = synchronized(lock) { wishes }
+            if (!output.write(samples)) {
+                val again = synchronized(lock) {
+                    if (wishes == before) over = true
+                    leave()
+                    !over
+                }
+                if (again) wake()
+                return
+            }
         }
-        restart = true
     }
 
     private fun sound(scene: AmbienceScene): AmbienceSound? = recording(scene)?.let(AmbienceRecording::of)?.let { AmbienceSound(it) }

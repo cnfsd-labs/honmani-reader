@@ -19,6 +19,9 @@ Settings → Reading → Sample books. `SampleBook.kt` lists them, roughly easie
 
 ## Building
 
+The files in the assets are released and never change again, not even a cover: a book is known by its file's hash, and
+reading progress, highlights and backups hang on it (`SampleBookTest` checks). This is for new books.
+
 1. For each line of `books.txt`, download the ruby zip from the card's page
    (`https://www.aozora.gr.jp/cards/<author>/<card>.html`) and unpack its `.txt`.
 2. Put the two fonts in `fonts/` next to `cover.html`, open `cover.html?v=<key>` in Chromium at

@@ -86,6 +86,9 @@ class PictureReaderTest {
             listOf(column(2300, 2390, x = 600), column(2300, 2390, x = 600), column(2000, 2850).copy(x2 = 342, predCharCount = 100)),
             PictureReader.whole(parts),
         )
+        // The model's boxes end a few rows before the edge: still cut.
+        val inexact = found(0 until 2400, column(2000, 2393)) + found(second, column(7, 700))
+        assertEquals(listOf(column(2000, 2850).copy(predCharCount = 100)), PictureReader.whole(inexact))
         // The third piece may begin between two letters of it, and shows their rest as a line of its own.
         val rest = found(2700 until 5100, column(10, 148))
         assertEquals(PictureReader.whole(parts), PictureReader.whole(parts + rest))

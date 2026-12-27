@@ -9,6 +9,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
@@ -31,12 +32,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -73,6 +76,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -80,6 +84,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -96,6 +101,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -117,6 +123,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
@@ -209,8 +216,8 @@ import app.honmani.reader.ui.keepTaps
 import app.honmani.reader.ui.reader.FuriganaDialog
 import app.honmani.reader.ui.reader.Headword
 import app.honmani.reader.ui.reader.LookupPanel
-import app.honmani.reader.ui.reader.ReaderViewModel
 import app.honmani.reader.ui.reader.PitchReading
+import app.honmani.reader.ui.reader.ReaderViewModel
 import app.honmani.reader.ui.reader.rememberPitch
 import app.honmani.reader.ui.stats.duration as statsDuration
 import app.honmani.reader.ui.theme.CollectHaptics
@@ -230,6 +237,7 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
@@ -267,6 +275,8 @@ fun ReviewScreen(
     // itself is recorded at once, so a tap during the animation works.
     val motionOn = LocalMotionEnabled.current
     var leaving by remember { mutableStateOf<Leaving?>(null) }
+    // How far the shown card is scrolled: it leaves as it was read.
+    var cardScrolled by remember { mutableIntStateOf(0) }
     val undo: (Long?) -> Unit = { action ->
         leaving = null
         viewModel.undo(action)
@@ -339,7 +349,7 @@ fun ReviewScreen(
     val answer: (Boolean, Float) -> Unit = { gotIt, from ->
         val shown = state.card
         if (motionOn && shown != null && (state.revealed || state.swipeBeforeReveal)) {
-            leaving = Leaving(shown, state.revealed, state.showSentence, cardKey(state), gotIt, from)
+            leaving = Leaving(shown, state.revealed, state.showSentence, cardKey(state), gotIt, from, cardScrolled)
         }
         if (from != 0f) viewModel.swiped()
         if (gotIt) viewModel.gotIt(swiped = from != 0f) else viewModel.forgot(swiped = from != 0f)
@@ -443,6 +453,7 @@ fun ReviewScreen(
                                     entering = entering,
                                     onReveal = viewModel::reveal,
                                     onAnswer = answer,
+                                    onScrolled = { cardScrolled = it },
                                     modifier = Modifier.fillMaxSize(),
                                 )
                             }
@@ -691,6 +702,7 @@ private fun CardFace(
     /** Not a live card but the one that was just answered, leaving in the direction of its answer. */
     leave: Leaving? = null,
     onLeft: () -> Unit = {},
+    onScrolled: (Int) -> Unit = {},
 ) {
     val sentence = card.sentence.takeIf { showSentence }
     val offset = remember { Animatable(0f) }
@@ -765,6 +777,22 @@ private fun CardFace(
         val picture by produceState(pictures?.loaded(card.sentence), card.sentence, pictures) {
             value = card.sentence?.takeIf { it.manga != null }?.let { pictures?.load(it) }
         }
+        val scroll = rememberScrollState()
+        var backTop by remember { mutableIntStateOf(0) }
+        val viewport = constraints.maxHeight
+        val glance = with(LocalDensity.current) { ANSWER_GLANCE.toPx() }
+        if (leave == null) {
+            LaunchedEffect(Unit) { snapshotFlow { scroll.value }.collect { onScrolled(it) } }
+            // Under a long sentence (or with large letters) the answer would come out of sight: the card moves up to it.
+            LaunchedEffect(revealed) {
+                if (!revealed) return@LaunchedEffect
+                snapshotFlow { backTop }.first { it > 0 }
+                if (backTop + glance <= scroll.value + viewport) return@LaunchedEffect
+                val target = minOf((backTop - viewport * ANSWER_AT).toInt(), scroll.maxValue)
+                if (target <= scroll.value) return@LaunchedEffect
+                if (motionOn) scroll.animateScrollTo(target, tween(SCROLL_MS)) else scroll.scrollTo(target)
+            }
+        }
         val cardBody: @Composable () -> Unit = {
             Column(
                 modifier = Modifier
@@ -773,16 +801,16 @@ private fun CardFace(
                         if (leave == null) {
                             Modifier
                                 .then(if (!revealed) Modifier.clickable(onClickLabel = showLabel, onClick = onReveal) else Modifier)
-                                .verticalScroll(rememberScrollState())
+                                .verticalScroll(scroll)
                         } else {
-                            Modifier
+                            Modifier.wrapContentHeight(Alignment.Top, unbounded = true).offset { IntOffset(0, -leave.scrolled) }
                         },
                     )
                     .padding(CARD_PADDING),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
               // The front keeps its place when the answer comes: the eye stays on the sentence.
-              FrontAndBack(minHeight = roomHeight) {
+              FrontAndBack(minHeight = roomHeight, onBackTop = { backTop = it }) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                     if (card.isNew) {
                         Text(
@@ -939,12 +967,19 @@ private fun CardFace(
 
 private val CARD_PADDING = 20.dp
 
+/** What must be seen of the answer without scrolling: the word and the start of its meaning. */
+private val ANSWER_GLANCE = 170.dp
+
+/** Where the answer comes to stand otherwise, as a share of the card: the end of the sentence stays above it. */
+private const val ANSWER_AT = 0.3f
+private const val SCROLL_MS = 350
+
 /**
  * The front in the upper part of the card and the back below it. The front moves up only when the back
  * needs the room; both together may be taller than [minHeight] (the card then scrolls).
  */
 @Composable
-private fun FrontAndBack(minHeight: Dp, content: @Composable () -> Unit) {
+private fun FrontAndBack(minHeight: Dp, onBackTop: (Int) -> Unit, content: @Composable () -> Unit) {
     Layout(content = content) { measurables, constraints ->
         val placeables = measurables.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
         val front = placeables.first()
@@ -953,6 +988,7 @@ private fun FrontAndBack(minHeight: Dp, content: @Composable () -> Unit) {
         val room = minHeight.roundToPx()
         val height = maxOf(room, front.height + backHeight)
         val top = minOf(((room - front.height) * FRONT_BIAS).toInt(), height - front.height - backHeight).coerceAtLeast(0)
+        if (backHeight > 0) onBackTop(top + front.height)
         layout(constraints.maxWidth, height) {
             front.place((constraints.maxWidth - front.width) / 2, top)
             var y = top + front.height
@@ -1361,6 +1397,7 @@ private class Leaving(
     val gotIt: Boolean,
     /** Where the card was when answered (a swipe's drag), 0 for a button. */
     val from: Float,
+    val scrolled: Int,
 )
 
 /** Identifies the card shown: the same word can come back after a lapse, but not at the same count. */

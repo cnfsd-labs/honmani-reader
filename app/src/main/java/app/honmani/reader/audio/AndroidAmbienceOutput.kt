@@ -2,7 +2,9 @@ package app.honmani.reader.audio
 
 import android.content.Context
 import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioTrack
 import app.honmani.reader.readaloud.BecomingNoisy
 
@@ -29,6 +31,15 @@ class AndroidAmbienceOutput private constructor(context: Context, private val tr
     companion object {
         /** A quarter of a second ahead, so a busy moment leaves no gap. */
         private const val BUFFER_BYTES = AmbienceSound.RATE
+
+        private val HEADPHONES = setOf(
+            AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_USB_HEADSET,
+            AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLE_HEADSET, AudioDeviceInfo.TYPE_HEARING_AID,
+        )
+
+        /** Whether sound goes to headphones now. */
+        fun inPrivate(context: Context): Boolean =
+            context.getSystemService(AudioManager::class.java).getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { it.type in HEADPHONES }
 
         fun open(context: Context): AmbienceOutput? {
             val smallest = AudioTrack.getMinBufferSize(AmbienceSound.RATE, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT)

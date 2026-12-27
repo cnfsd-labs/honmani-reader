@@ -299,11 +299,15 @@ abstract class HonmaniContainer {
             open = ::openAmbienceOutput,
             recording = { scene -> runBlocking { ambienceRecording(scene) } },
             speaking = { uiSounds.readerSpeaking || wordAudio.playing },
+            inPrivate = ::heardInPrivate,
         )
     }
 
     /** The device's sound output for [ambience]; null: none. */
     protected abstract fun openAmbienceOutput(): AmbienceOutput?
+
+    /** Whether sound goes to headphones; false where that is not known. */
+    protected open fun heardInPrivate(): Boolean = false
 
     /** Audio of a sentence in a book's audiobook, for cards; null: the voice speaks. */
     open suspend fun sentenceClip(bookId: Long?, bookTitle: String?, sentence: String): File? = null

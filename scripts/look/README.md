@@ -5,8 +5,8 @@ with the data of the test phone. The reader page and manga pages are Android vie
 check those on the phone.
 
 1. `from-phone.sh` copies the test app's data (`app.honmani.reader.debug`) to `~/.cache/honmani-look`. Repeat when it is too old.
-2. `look.sh <output folder> [--light] [--wide] [--build] <steps file>...`
-   `--build` compiles first; `--wide` is the desktop layout. Every run starts from the same copied data.
+2. `look.sh <output folder> [--light] [--wide] [--large] [--build] <steps file>...`
+   `--build` compiles first; `--wide` is the desktop layout, `--large` text at 200%. Every run starts from the same copied data.
 
 Steps, one per line (`#` for a comment):
 

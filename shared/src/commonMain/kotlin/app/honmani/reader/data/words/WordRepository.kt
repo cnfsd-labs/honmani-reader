@@ -154,8 +154,8 @@ class WordRepository(
     /** Where the word was last looked up; null if never. */
     suspend fun lastLookup(id: Long): WordLookupEntity? = dao.latestLookup(id)
 
-    /** Takes over the reviews of words that wait for Anki without a card known here. */
-    suspend fun reviewHere(): Int = dao.reviewHere()
+    /** Takes over the reviews of those [ids] that wait for Anki without a card known here; how many. */
+    suspend fun reviewHere(ids: List<Long>): Int = ids.chunked(900).sumOf { dao.reviewHere(it) }
 
     suspend fun setAnkiNote(id: Long, noteId: Long?) = dao.setAnkiNote(id, noteId)
 

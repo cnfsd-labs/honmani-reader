@@ -996,9 +996,11 @@ class BackupTest {
         // Still Anki's to review: it does not join the new phone's reviews.
         assertEquals(app.honmani.reader.data.words.WordScheduler.ANKI, new.words.find("猫", "よみ")!!.scheduler)
         // Without Anki on the new phone the reader takes such words over.
-        assertEquals(1, new.words.reviewHere())
+        val cat = new.words.find("猫", "よみ")!!.id
+        assertEquals("only the words asked for", 0, new.words.reviewHere(listOf(cat + 1_000)))
+        assertEquals(1, new.words.reviewHere(listOf(cat)))
         assertEquals(app.honmani.reader.data.words.WordScheduler.HONMANI, new.words.find("猫", "よみ")!!.scheduler)
-        assertEquals(0, new.words.reviewHere())
+        assertEquals(0, new.words.reviewHere(listOf(cat)))
         assertNull(old.backup.export(readerSettings = null).words.first { it.expression == "猫" }.ankiNoteId)
     }
 

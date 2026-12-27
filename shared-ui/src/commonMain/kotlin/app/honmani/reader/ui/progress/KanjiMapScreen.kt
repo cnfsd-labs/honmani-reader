@@ -49,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -193,7 +194,8 @@ private fun KanjiMapDialog(map: KanjiMap, onDismiss: () -> Unit) {
             GroupChips(map.groups, current, onGroup = { grid.requestScrollToItem(starts[it]) })
             LazyVerticalGrid(
                 state = grid,
-                columns = GridCells.Adaptive(44.dp),
+                // Larger squares for larger letters.
+                columns = GridCells.Adaptive(44.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.6f)),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
                 contentPadding = PaddingValues(16.dp),
@@ -212,8 +214,11 @@ private fun KanjiMapDialog(map: KanjiMap, onDismiss: () -> Unit) {
                 }
                 for (group in map.groups) {
                     item(span = { GridItemSpan(maxLineSpan) }, key = "group ${group.grade}", contentType = "group") {
-                        Row(modifier = Modifier.padding(top = 16.dp, bottom = 6.dp).semantics(mergeDescendants = true) { heading() }) {
-                            Text(nameOf(group), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                        FlowRow(
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 6.dp).semantics(mergeDescendants = true) { heading() },
+                        ) {
+                            Text(nameOf(group), style = MaterialTheme.typography.titleSmall)
                             if (group.grade != null) {
                                 Text(
                                     if (group.known > 0) {

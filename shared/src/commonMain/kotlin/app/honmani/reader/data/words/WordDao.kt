@@ -215,9 +215,9 @@ interface WordDao : TombstoneWriter {
     @Query("UPDATE word SET anki_note_id = :noteId, scheduler = CASE WHEN :noteId IS NULL THEN 'HONMANI' ELSE 'ANKI' END WHERE id = :id")
     suspend fun setAnkiNote(id: Long, noteId: Long?)
 
-    /** Words that are Anki's to review but have no card known here (they came from a backup) become Honmani's; how many. */
-    @Query("UPDATE word SET scheduler = 'HONMANI' WHERE scheduler = 'ANKI' AND anki_note_id IS NULL")
-    suspend fun reviewHere(): Int
+    /** Those of [ids] that are Anki's to review but have no card known here (they came from a backup) become Honmani's; how many. */
+    @Query("UPDATE word SET scheduler = 'HONMANI' WHERE id IN (:ids) AND scheduler = 'ANKI' AND anki_note_id IS NULL")
+    suspend fun reviewHere(ids: List<Long>): Int
 
     /** Words among [expressions] that are in Anki, to mark them in the lookup panel. */
     @Query("SELECT * FROM word WHERE anki_note_id IS NOT NULL AND expression IN (:expressions)")

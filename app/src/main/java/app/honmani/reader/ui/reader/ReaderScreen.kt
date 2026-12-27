@@ -375,7 +375,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
         val read = lastBook?.let(tracker::sessionSnapshot)
             ?.takeIf { it.seconds - secondsAtOpen >= ReadingSession.WORTH_SAYING_SECONDS && it.characters > 0 }
             // A finished book's card says it.
-            ?.takeIf { library.finishCard.value == null }
+            ?.takeIf { library.finishCard.value == null && !library.finishCardComing.value }
         val readText = read?.let {
             textOf(Res.string.session_read, durationOf(it.seconds), pluralOf(Res.plurals.stats_characters, it.characters.toInt(), number(it.characters)))
         }
