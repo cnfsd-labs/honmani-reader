@@ -8,6 +8,9 @@ import android.provider.Settings
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,11 +24,16 @@ import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.platform.rememberMessages
 import app.honmani.reader.sharedui.platform.textOf
 import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.action_cancel
+import app.honmani.reader.sharedui.resources.anki_explain_continue
+import app.honmani.reader.sharedui.resources.anki_explain_text
+import app.honmani.reader.sharedui.resources.anki_explain_title
 import app.honmani.reader.sharedui.resources.anki_no_permission
 import app.honmani.reader.sharedui.resources.anki_no_permission_settings
 import app.honmani.reader.sharedui.resources.anki_not_installed
 import app.honmani.reader.sharedui.resources.anki_permission_granted_tap_again
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 
 /** AnkiDroid's permission to add cards; the app's manifest asks for it. */
 const val ANKIDROID_PERMISSION = "com.ichi2.anki.permission.READ_WRITE_DATABASE"
@@ -60,6 +68,25 @@ actual fun rememberAnkiAccess(): AnkiAccess {
             else -> container.showMessage(textOf(Res.string.anki_no_permission))
         }
     }
+    // Android's own question names neither Anki nor why: told first.
+    var explaining by rememberSaveable { mutableStateOf(false) }
+    if (explaining) {
+        AlertDialog(
+            onDismissRequest = { explaining = false },
+            title = { Text(stringResource(Res.string.anki_explain_title)) },
+            text = { Text(stringResource(Res.string.anki_explain_text)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        explaining = false
+                        rationaleBefore = activity != null && ActivityCompat.shouldShowRequestPermissionRationale(activity, ANKIDROID_PERMISSION)
+                        launcher.launch(ANKIDROID_PERMISSION)
+                    },
+                ) { Text(stringResource(Res.string.anki_explain_continue)) }
+            },
+            dismissButton = { TextButton(onClick = { explaining = false }) { Text(stringResource(Res.string.action_cancel)) } },
+        )
+    }
     return remember(launcher) {
         AnkiAccess { action ->
             when {
@@ -70,8 +97,7 @@ actual fun rememberAnkiAccess(): AnkiAccess {
                 anki.hasPermission() -> action()
                 else -> {
                     pending[0] = action
-                    rationaleBefore = activity != null && ActivityCompat.shouldShowRequestPermissionRationale(activity, ANKIDROID_PERMISSION)
-                    launcher.launch(ANKIDROID_PERMISSION)
+                    explaining = true
                 }
             }
         }

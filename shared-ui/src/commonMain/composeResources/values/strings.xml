@@ -253,7 +253,7 @@
     <string name="aozora_old_kana">旧仮名</string>
     <string name="aozora_old_kana_details">Old kana usage (旧仮名遣い)</string>
     <string name="aozora_old_kanji_details">Old kanji forms (旧字体)</string>
-    <string name="aozora_sort_no_skill">Alphabetical until your skill is measured</string>
+    <string name="aozora_sort_no_skill">Easiest first until your skill is measured</string>
     <string name="aozora_difficulty">Approximate difficulty %1$d</string>
     <string name="aozora_difficulty_details">Approximate difficulty (1–100): %1$s</string>
     <string name="aozora_published">Published on Aozora Bunko: %1$s</string>
@@ -547,6 +547,12 @@
         <item quantity="one">%1$d lookup</item>
         <item quantity="other">%1$d lookups</item>
     </plurals>
+    <!-- Under the icons of an opened word in the list: one short word each -->
+    <string name="word_label_anki">Anki</string>
+    <string name="word_label_star">Star</string>
+    <string name="word_label_learned">Learned</string>
+    <string name="word_label_learning">Learn again</string>
+    <string name="word_label_ignore">Ignore</string>
     <string name="action_star_word">Star</string>
     <string name="action_unstar_word">Remove star</string>
     <string name="word_starred">Starred</string>
@@ -645,6 +651,12 @@
     <string name="network_purpose_manga_covers">Manga covers</string>
     <string name="network_purpose_ai_explain">AI explanation</string>
     <string name="reader_menu_contents">Contents</string>
+    <!-- Over the first book ever opened, until the first page is turned -->
+    <string name="reader_turn_hint_vertical">Swipe right for the next page: this book reads from right to left. Tap a word to look it up.</string>
+    <string name="reader_turn_hint_horizontal">Swipe left for the next page. Tap a word to look it up.</string>
+    <string name="reader_turn_hint_scroll">Swipe to read on. Tap a word to look it up.</string>
+    <!-- Once, after the first lookup in a book -->
+    <string name="reader_saved_hint">Words you look up are saved in Words, for review, and stay marked in the book while you learn them.</string>
     <string name="reader_menu_hint">Swipe up or tap the bottom edge for the reader menu</string>
     <string name="reader_menu_settings">Reader settings</string>
     <string name="reader_menu_search">Search in book</string>
@@ -869,6 +881,9 @@
     <string name="sentence_ends_default">Default</string>
     <string name="anki_already">%1$s is already in Anki</string>
     <string name="anki_not_installed">Adding cards needs AnkiDroid. Install it from Google Play, open it once, then try again.</string>
+    <string name="anki_explain_title">Send words to AnkiDroid?</string>
+    <string name="anki_explain_text">AnkiDroid is a separate flashcard app on this device. Android asks next whether Honmani may add cards there. You don’t need it: words you look up are already saved in Honmani, with its own review.</string>
+    <string name="anki_explain_continue">Continue</string>
     <string name="anki_no_permission">Honmani needs permission to add cards to AnkiDroid.</string>
     <string name="anki_no_permission_settings">Honmani needs permission to add cards to AnkiDroid. Allow it under Permissions in Honmani's app settings.</string>
     <string name="anki_permission_granted_tap_again">Allowed. Tap again to continue.</string>
@@ -1420,12 +1435,12 @@
     <!-- Joins review_done_remembered and review_done_again when both are above zero. -->
     <string name="review_done_counts">%1$s · %2$s</string>
     <plurals name="review_done_remembered">
-        <item quantity="one">%1$d remembered</item>
-        <item quantity="other">%1$d remembered</item>
+        <item quantity="one">%1$d got it</item>
+        <item quantity="other">%1$d got it</item>
     </plurals>
     <plurals name="review_done_again">
-        <item quantity="one">%1$d to practise again</item>
-        <item quantity="other">%1$d to practise again</item>
+        <item quantity="one">%1$d forgotten, asked again soon</item>
+        <item quantity="other">%1$d forgotten, asked again soon</item>
     </plurals>
     <string name="review_done_empty">Nothing more is due right now. Words in Learning show up here as new words, except those you sent to Anki.</string>
     <string name="review_done_limit_reached">You have done today's reviews.</string>
@@ -1847,6 +1862,7 @@
     <string name="book_time_whole">About %1$s to read</string>
     <string name="book_time_left">About %1$s left</string>
     <string name="book_coverage_all">You know all its words, or are learning them.</string>
+    <string name="book_known_words_tell">Not right? Tell Honmani what you know</string>
     <string name="book_known_words">Known words %1$d%</string>
     <plurals name="book_new_words">
         <item quantity="one">%1$s new word</item>
@@ -1960,9 +1976,10 @@
     <string name="library_dictionaries_failed">The dictionaries were not downloaded. %1$s</string>
     <string name="onboarding_retry">Try again</string>
     <string name="onboarding_book_title">Open a book</string>
-    <string name="onboarding_book_message">Try 手袋を買いに (Niimi Nankichi), a short children's story, or add your own: an EPUB or text file, or the books on your Calibre-Web or other OPDS server.</string>
+    <string name="onboarding_book_message">Try 手袋を買いに (Niimi Nankichi), a children's story of about JLPT N3 level. Free books from very easy to hard are in Aozora Bunko’s classics, or add your own EPUB or text file.</string>
     <string name="onboarding_sample">Read the sample book</string>
     <string name="onboarding_add_book">Add a book from this device</string>
+    <string name="onboarding_free_books">Find free books, from very easy to hard</string>
     <string name="onboarding_add_server">Add a book server</string>
     <string name="onboarding_skip">Skip for now</string>
     <string name="onboarding_skip_dictionaries">Skip</string>
@@ -2342,6 +2359,7 @@
         <item quantity="other">%1$d chapters you read there are not marked here yet.</item>
     </plurals>
     <string name="manga_ahead_accept">Take over</string>
+    <string name="manga_search_mihon">Search for “%1$s” in Mihon</string>
     <string name="manga_search_hint">Title</string>
     <string name="manga_sort_unread">Most unread chapters</string>
     <string name="manga_sort_recent">Recently read</string>

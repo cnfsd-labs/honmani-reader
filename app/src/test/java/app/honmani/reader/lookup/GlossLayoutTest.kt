@@ -148,6 +148,7 @@ class GlossLayoutTest {
     @Test
     fun `labels side by side join with one separator and no stray spaces`() {
         assertEquals("n", GlossItem.Tag.join(listOf(GlossItem.Tag("n "))))
+        assertEquals("expression · irregular (来る) · usually in kana", GlossItem.Tag.join(listOf("exp", "kuru", "kana").map { GlossItem.Tag(it) }))
         assertEquals("cop · aux-v", GlossItem.Tag.join(listOf(GlossItem.Tag(" cop"), GlossItem.Tag(""), GlossItem.Tag("aux-v  "))))
     }
 }

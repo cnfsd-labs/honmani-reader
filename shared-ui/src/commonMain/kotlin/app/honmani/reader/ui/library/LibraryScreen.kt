@@ -163,7 +163,7 @@ import org.jetbrains.compose.resources.stringResource
 private val BOOK_FILES = FileKind(mimeTypes = listOf("*/*"), extensions = listOf("epub", "txt", "pdf", "cbz"))
 
 /** Where the first-start screen asked for a first book: the phone's files or a book server. */
-enum class AddBookStart { FILES, SERVER }
+enum class AddBookStart { FILES, SERVER, FREE_BOOKS }
 
 /** The library's two pages, to tap or swipe between as those of Words. */
 private enum class LibraryShelfMode { BOOKS, MANGA }
@@ -249,6 +249,7 @@ fun LibraryScreen(
         when (addBookOnStart) {
             AddBookStart.FILES -> picker()
             AddBookStart.SERVER -> opds.startAdding()
+            AddBookStart.FREE_BOOKS -> freeBooks = true
             null -> return@LaunchedEffect
         }
         onAddBookStarted()
@@ -1042,6 +1043,15 @@ private fun LibraryContent(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
+                        uiState.filter?.let { status ->
+                            // The chosen counter hides the other books: said in words, with the way back.
+                            item(key = "filter", span = { GridItemSpan(maxLineSpan) }) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(stringResource(statusLabel(status)), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                                    TextButton(onClick = { onFilter(null) }) { Text(stringResource(Res.string.library_show_all)) }
+                                }
+                            }
+                        }
                         items(books, key = { it.id }) { book ->
                             BookCard(
                                 modifier = if (LocalMotionEnabled.current) Modifier.animateItem() else Modifier,

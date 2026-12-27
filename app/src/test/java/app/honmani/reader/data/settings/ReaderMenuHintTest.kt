@@ -22,4 +22,11 @@ class ReaderMenuHintTest {
         assertFalse(ReaderMenuHint(preferences()).take())
         assertFalse(ReaderMenuHint(preferences()).take())
     }
+
+    @Test
+    fun theHintAboutSavedWordsIsItsOwn() {
+        ReaderMenuHint(preferences()).take()
+        assertTrue(ReaderMenuHint(preferences(), ReaderMenuHint.SAVED_WORDS).take())
+        assertFalse(ReaderMenuHint(preferences(), ReaderMenuHint.SAVED_WORDS).take())
+    }
 }

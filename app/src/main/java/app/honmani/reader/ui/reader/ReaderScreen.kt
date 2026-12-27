@@ -99,6 +99,10 @@ import app.honmani.reader.sharedui.resources.bookmark_rename
 import app.honmani.reader.sharedui.resources.jump_back_action
 import app.honmani.reader.sharedui.resources.jump_back_message
 import app.honmani.reader.sharedui.resources.reader_menu_hint
+import app.honmani.reader.sharedui.resources.reader_saved_hint
+import app.honmani.reader.sharedui.resources.reader_turn_hint_horizontal
+import app.honmani.reader.sharedui.resources.reader_turn_hint_scroll
+import app.honmani.reader.sharedui.resources.reader_turn_hint_vertical
 import app.honmani.reader.sharedui.resources.reader_webview_unsupported
 import app.honmani.reader.sharedui.resources.session_left_book
 import app.honmani.reader.sharedui.resources.session_left_book_action
@@ -419,7 +423,8 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
     var announcedBook by rememberSaveable { mutableStateOf<String?>(null) }
     val audiobookAvailable = stringResource(Res.string.audiobook_available)
     val audiobookAvailablePlay = stringResource(Res.string.audiobook_available_play)
-    val menuHint = stringResource(Res.string.reader_menu_hint)
+    // The first book ever opened: how to turn the page, until one was turned; then where the menu is.
+    var turnHint by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(current.hash, atLibrary) {
         val hash = current.hash
         if (hash == null) {
@@ -439,10 +444,8 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
                 if (result == SnackbarResult.ActionPerformed) audio.play(id)
             }
         }
-        // The one-time menu hint queues behind the audiobook snackbar (showSnackbar waits its turn).
-        if (container.readerMenuHint.take()) {
-            jumpSnackbar.showSnackbar(menuHint, withDismissAction = true, duration = SnackbarDuration.Long)
-        }
+        // The one-time hint queues behind the audiobook snackbar (showSnackbar waits its turn).
+        if (container.readerMenuHint.take()) turnHint = true
     }
     // The first playback of a session makes the book "listened to" for the library's Continue bubble.
     LaunchedEffect(audio.audiobookState.phase) {
@@ -645,6 +648,16 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
     }
     BarIcons(background = frame)
     ImmersiveBars(hidden = appSettings.hidesBars(atLibrary, appOverlay))
+    val looksUp by viewModel.countedTap.collectAsStateWithLifecycle()
+    FirstBookHints(
+        inBook = !atLibrary && panel == null,
+        wordSaved = looksUp != null,
+        turnHint = turnHint,
+        onTurnHintDone = { turnHint = false },
+        pageTurned = (savedPosition?.takeIf { it.first == current.ttuId }?.second ?: 0) > 0,
+        settings = appSettings,
+        snackbar = jumpSnackbar,
+    )
 
     // The room the read-aloud bar takes: the book lays itself out above it, since a bar over the
     // page would cut the end off every column of vertical text.
@@ -916,6 +929,11 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
                     onAddBook = {
                         tab = HomeTab.LIBRARY
                         addBookOnStart = AddBookStart.FILES
+                        container.onboardingSettings.finish()
+                    },
+                    onFreeBooks = {
+                        tab = HomeTab.LIBRARY
+                        addBookOnStart = AddBookStart.FREE_BOOKS
                         container.onboardingSettings.finish()
                     },
                     onAddServer = {
@@ -1329,3 +1347,37 @@ private const val LIBRARY_PATH = "/manage"
 
 
 /** The panel leaves most of the page visible. */
+
+/** What a reader new to the app has to know in a book, one at a time and out of the way of the lookup panel. */
+@Composable
+private fun FirstBookHints(
+    /** A book page is on screen, no panel over it. */
+    inBook: Boolean,
+    wordSaved: Boolean,
+    turnHint: Boolean,
+    onTurnHintDone: () -> Unit,
+    pageTurned: Boolean,
+    settings: ReaderSettings,
+    snackbar: SnackbarHostState,
+) {
+    val container = LocalHonmaniContainer.current
+    val turn = stringResource(
+        when {
+            !settings.paginated -> Res.string.reader_turn_hint_scroll
+            settings.vertical -> Res.string.reader_turn_hint_vertical
+            else -> Res.string.reader_turn_hint_horizontal
+        },
+    )
+    val menu = stringResource(Res.string.reader_menu_hint)
+    val saved = stringResource(Res.string.reader_saved_hint)
+    var lookedUp by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(wordSaved) { if (wordSaved) lookedUp = true }
+    LaunchedEffect(inBook, turnHint, pageTurned) {
+        if (!inBook) return@LaunchedEffect
+        if (lookedUp && container.savedWordsHint.take()) snackbar.showSnackbar(saved, withDismissAction = true, duration = SnackbarDuration.Long)
+        if (!turnHint) return@LaunchedEffect
+        if (!pageTurned) snackbar.showSnackbar(turn, withDismissAction = true, duration = SnackbarDuration.Indefinite)
+        snackbar.showSnackbar(menu, withDismissAction = true, duration = SnackbarDuration.Long)
+        onTurnHintDone()
+    }
+}

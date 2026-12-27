@@ -264,8 +264,8 @@ class AozoraSortTest {
     }
 
     @Test
-    fun bestFitWithoutASkillIsAlphabetical() {
-        assertEquals(ids(AozoraSort.ALPHABETICAL), ids(AozoraSort.BEST_FIT, null))
+    fun bestFitWithoutASkillIsEasiestFirst() {
+        assertEquals(ids(AozoraSort.EASIEST), ids(AozoraSort.BEST_FIT, null))
     }
 
     @Test

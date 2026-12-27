@@ -3,20 +3,21 @@ package app.honmani.reader.data.settings
 import app.honmani.reader.platform.KeyValueStore
 
 /**
- * The one-time hint, on the first book that opens, that the reader menu is behind a swipe up or a
- * tap on the bottom edge. Kept in the "device" preferences: it is about this phone's first use
+ * A one-time hint: on the first book that opens, how to turn pages and where the reader menu is; after the first
+ * lookup, that the word was saved ([SAVED_WORDS]). Kept in the "device" preferences: it is about this phone's first use
  * and is never backed up.
  */
-class ReaderMenuHint(private val preferences: KeyValueStore) {
+class ReaderMenuHint(private val preferences: KeyValueStore, private val key: String = MENU) {
     /** True the first time it is asked, ever; the hint counts as shown from then on. */
     @Synchronized
     fun take(): Boolean {
-        if (preferences.getBoolean(KEY_SHOWN, false)) return false
-        preferences.edit { putBoolean(KEY_SHOWN, true) }
+        if (preferences.getBoolean(key, false)) return false
+        preferences.edit { putBoolean(key, true) }
         return true
     }
 
-    private companion object {
-        const val KEY_SHOWN = "reader_menu_hint_shown"
+    companion object {
+        const val SAVED_WORDS = "saved_words_hint_shown"
+        private const val MENU = "reader_menu_hint_shown"
     }
 }

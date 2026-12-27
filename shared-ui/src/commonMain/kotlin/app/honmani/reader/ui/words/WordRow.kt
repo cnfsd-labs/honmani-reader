@@ -82,6 +82,11 @@ import app.honmani.reader.sharedui.resources.review_open_in_manga
 import app.honmani.reader.sharedui.resources.word_due
 import app.honmani.reader.sharedui.resources.word_due_short
 import app.honmani.reader.sharedui.resources.word_in_anki
+import app.honmani.reader.sharedui.resources.word_label_anki
+import app.honmani.reader.sharedui.resources.word_label_ignore
+import app.honmani.reader.sharedui.resources.word_label_learned
+import app.honmani.reader.sharedui.resources.word_label_learning
+import app.honmani.reader.sharedui.resources.word_label_star
 import app.honmani.reader.sharedui.resources.word_not_selected
 import app.honmani.reader.sharedui.resources.word_note_line
 import app.honmani.reader.sharedui.resources.word_progress
@@ -102,6 +107,7 @@ import app.honmani.reader.ui.theme.LocalEInk
 import app.honmani.reader.ui.theme.MotionSpinner
 import app.honmani.reader.ui.theme.ja
 import app.honmani.reader.ui.theme.rememberHaptics
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -408,63 +414,73 @@ internal fun WordRow(
                     .fillMaxWidth()
                     .padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
             ) {
-                if (ankiEnabled) AnkiButton(inAnki = word.ankiNoteId != null, adding = adding, onClick = { onAddToAnki(null) })
-                IconToggleButton(
-                    checked = word.starred,
-                    onCheckedChange = onSetStarred,
-                    modifier = Modifier.size(ACTION_SIZE),
-                ) {
-                    if (word.starred) {
-                        Icon(
-                            imageVector = Icons.Filled.Star,
-                            contentDescription = stringResource(Res.string.action_unstar_word),
-                            tint = highlight,
-                        )
-                    } else {
-                        Icon(
-                            painter = painterResource(Res.drawable.ic_star_border),
-                            contentDescription = stringResource(Res.string.action_star_word),
-                            tint = muted,
-                        )
-                    }
+                if (ankiEnabled) {
+                    Labelled(Res.string.word_label_anki) { AnkiButton(inAnki = word.ankiNoteId != null, adding = adding, onClick = { onAddToAnki(null) }) }
                 }
-                if (word.status == WordStatus.LEARNED) {
-                    IconButton(onClick = onMarkLearning, modifier = Modifier.size(ACTION_SIZE)) {
-                        Icon(
-                            Icons.Filled.Refresh,
-                            contentDescription = stringResource(Res.string.action_mark_learning),
-                            tint = muted,
-                        )
-                    }
-                } else {
-                    IconButton(
-                        onClick = {
-                            haptics.perform(Haptic.Confirm)
-                            onMarkLearned()
-                        },
+                Labelled(Res.string.word_label_star) {
+                    IconToggleButton(
+                        checked = word.starred,
+                        onCheckedChange = onSetStarred,
                         modifier = Modifier.size(ACTION_SIZE),
                     ) {
-                        Icon(
-                            Icons.Filled.Check,
-                            contentDescription = stringResource(Res.string.action_mark_learned),
-                            tint = muted,
-                        )
+                        if (word.starred) {
+                            Icon(
+                                imageVector = Icons.Filled.Star,
+                                contentDescription = stringResource(Res.string.action_unstar_word),
+                                tint = highlight,
+                            )
+                        } else {
+                            Icon(
+                                painter = painterResource(Res.drawable.ic_star_border),
+                                contentDescription = stringResource(Res.string.action_star_word),
+                                tint = muted,
+                            )
+                        }
+                    }
+                }
+                Labelled(if (word.status == WordStatus.LEARNED) Res.string.word_label_learning else Res.string.word_label_learned) {
+                    if (word.status == WordStatus.LEARNED) {
+                        IconButton(onClick = onMarkLearning, modifier = Modifier.size(ACTION_SIZE)) {
+                            Icon(
+                                Icons.Filled.Refresh,
+                                contentDescription = stringResource(Res.string.action_mark_learning),
+                                tint = muted,
+                            )
+                        }
+                    } else {
+                        IconButton(
+                            onClick = {
+                                haptics.perform(Haptic.Confirm)
+                                onMarkLearned()
+                            },
+                            modifier = Modifier.size(ACTION_SIZE),
+                        ) {
+                            Icon(
+                                Icons.Filled.Check,
+                                contentDescription = stringResource(Res.string.action_mark_learned),
+                                tint = muted,
+                            )
+                        }
                     }
                 }
                 // Names and wrong splits: no marks, no counts, no review (see WordEntity.ignored).
-                IconButton(onClick = onIgnore, modifier = Modifier.size(ACTION_SIZE)) {
-                    Icon(
-                        painterResource(Res.drawable.ic_hidden),
-                        contentDescription = stringResource(Res.string.action_ignore_word),
-                        tint = muted,
-                    )
+                Labelled(Res.string.word_label_ignore) {
+                    IconButton(onClick = onIgnore, modifier = Modifier.size(ACTION_SIZE)) {
+                        Icon(
+                            painterResource(Res.drawable.ic_hidden),
+                            contentDescription = stringResource(Res.string.action_ignore_word),
+                            tint = muted,
+                        )
+                    }
                 }
-                IconButton(onClick = onDelete, modifier = Modifier.size(ACTION_SIZE)) {
-                    Icon(
-                        Icons.Filled.Delete,
-                        contentDescription = stringResource(Res.string.action_delete),
-                        tint = MaterialTheme.colorScheme.error,
-                    )
+                Labelled(Res.string.action_delete) {
+                    IconButton(onClick = onDelete, modifier = Modifier.size(ACTION_SIZE)) {
+                        Icon(
+                            Icons.Filled.Delete,
+                            contentDescription = stringResource(Res.string.action_delete),
+                            tint = MaterialTheme.colorScheme.error,
+                        )
+                    }
                 }
             }
         }
@@ -501,6 +517,20 @@ private fun LookupPicture(lookup: WordLookupEntity) {
 
 /** The word actions' touch size. */
 private val ACTION_SIZE = 48.dp
+
+/** An icon button with its one-word name under it: a crossed-out eye alone tells nobody "ignore". TalkBack has the button's own label. */
+@Composable
+private fun Labelled(label: StringResource, button: @Composable () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        button()
+        Text(
+            stringResource(label),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.clearAndSetSemantics {},
+        )
+    }
+}
 
 @Composable
 private fun Sentence(sentence: AnnotatedString, source: String?, maxLines: Int) {

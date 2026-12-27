@@ -120,7 +120,7 @@ object AozoraIndexParser {
 
 /** The order of the work list. Works without a difficulty come last in the difficulty orders. */
 enum class AozoraSort {
-    /** Nearest to a little above the reader's skill first; alphabetical until there is a skill. */
+    /** Nearest to a little above the reader's skill first; easiest first until there is a skill. */
     BEST_FIT,
     EASIEST,
     ALPHABETICAL,
@@ -130,7 +130,7 @@ enum class AozoraSort {
     /** [works] in this order. [skill] is the reader's skill on the 1–100 scale (`Skill`), or null. */
     fun apply(works: List<AozoraWork>, skill: Int?): List<AozoraWork> = when (this) {
         BEST_FIT -> if (skill == null) {
-            ALPHABETICAL.apply(works, null)
+            EASIEST.apply(works, null)
         } else {
             val target = skill + Skill.STRETCH
             works.sortedWith(

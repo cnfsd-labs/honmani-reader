@@ -260,8 +260,8 @@ class AozoraViewModelTest {
         val skill = MutableStateFlow<Int?>(null)
         val vm = gradedViewModel(skill)
         assertEquals(AozoraSort.BEST_FIT, vm.uiState.value.sort)
-        // No skill yet: alphabetical.
-        assertEquals(listOf("1", "2", "3", "4"), vm.order())
+        // No skill yet: easiest first.
+        assertEquals(listOf("2", "4", "1", "3"), vm.order())
         // Skill 50: a little above it (52) is the best fit, then 30, 80; no difficulty last.
         skill.value = 50
         assertEquals(50, vm.uiState.value.skill)

@@ -18,7 +18,11 @@ sealed interface GlossItem {
     data class Tag(val text: String) : GlossItem {
         companion object {
             /** Labels next to each other as drawn in one chip: "cop · aux-v", one separator each, no stray spaces. */
-            fun join(tags: List<Tag>): String = tags.map { it.text.trim() }.filter { it.isNotEmpty() }.joinToString(" · ")
+            fun join(tags: List<Tag>): String = tags.map { it.text.trim() }.filter { it.isNotEmpty() }
+                .joinToString(" · ") { PLAIN[it] ?: it }
+
+            /** Jitendex's shorthand in plain words. */
+            private val PLAIN = mapOf("exp" to "expression", "kuru" to "irregular (来る)", "kana" to "usually in kana")
         }
     }
 }

@@ -91,6 +91,7 @@ import app.honmani.reader.sharedui.resources.book_fit_hard
 import app.honmani.reader.sharedui.resources.book_folder_add
 import app.honmani.reader.sharedui.resources.book_hidden
 import app.honmani.reader.sharedui.resources.book_known_words
+import app.honmani.reader.sharedui.resources.book_known_words_tell
 import app.honmani.reader.sharedui.resources.book_learned_since
 import app.honmani.reader.sharedui.resources.book_new_words
 import app.honmani.reader.sharedui.resources.book_new_words_choose
@@ -123,6 +124,7 @@ import app.honmani.reader.sharedui.resources.stats_speed
 import app.honmani.reader.ui.ProgressBar
 import app.honmani.reader.ui.PullDownSheet
 import app.honmani.reader.ui.difficultyBand
+import app.honmani.reader.ui.known.KnownWordsSheet
 import app.honmani.reader.ui.mediumDateFormat
 import app.honmani.reader.ui.progress.ProgressViewModel
 import app.honmani.reader.ui.reader.BookPlace
@@ -498,6 +500,7 @@ private fun DifficultyCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 ProgressBar(progress = { coverage.known.toFloat() }, modifier = Modifier.fillMaxWidth())
+                if (percent < TOLD_LITTLE_PERCENT) TellKnownWords()
             }
             stats.coverage?.road?.let { BookRoadChart(it, stats.progress) }
             onLearn?.let { NewWordsRow(stats.coverage, it) }
@@ -825,4 +828,15 @@ private fun ActionTile(
             )
         }
     }
+}
+
+/** Below this share of known words the reader has most likely told Honmani nothing yet. */
+private const val TOLD_LITTLE_PERCENT = 20
+
+/** "0% known" is wrong for nearly everybody who starts: the way to put it right. */
+@Composable
+private fun TellKnownWords() {
+    var open by rememberSaveable { mutableStateOf(false) }
+    if (open) KnownWordsSheet(onDismiss = { open = false }, onOpenDictionaries = null)
+    TextButton(onClick = { open = true }) { Text(stringResource(Res.string.book_known_words_tell)) }
 }

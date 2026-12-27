@@ -1,6 +1,5 @@
 package app.honmani.reader.ui.onboarding
 
-import app.honmani.reader.ui.theme.MotionLinearProgress
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -86,8 +85,8 @@ import app.honmani.reader.data.dictionary.DictionaryCatalog
 import app.honmani.reader.data.dictionary.FailureReason
 import app.honmani.reader.data.dictionary.ImportStatus
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
-import app.honmani.reader.sharedui.platform.PlatformBackHandler
 import app.honmani.reader.sharedui.platform.LocalPlatformActions
+import app.honmani.reader.sharedui.platform.PlatformBackHandler
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.download_failed_no_space
 import app.honmani.reader.sharedui.resources.download_failed_offline
@@ -108,6 +107,7 @@ import app.honmani.reader.sharedui.resources.onboarding_downloading_hint
 import app.honmani.reader.sharedui.resources.onboarding_downloading_hint_desktop
 import app.honmani.reader.sharedui.resources.onboarding_english
 import app.honmani.reader.sharedui.resources.onboarding_failed_skip
+import app.honmani.reader.sharedui.resources.onboarding_free_books
 import app.honmani.reader.sharedui.resources.onboarding_get_dictionaries
 import app.honmani.reader.sharedui.resources.onboarding_japanese
 import app.honmani.reader.sharedui.resources.onboarding_message
@@ -135,6 +135,7 @@ import app.honmani.reader.ui.dictionaries.DictionariesViewModel
 import app.honmani.reader.ui.rememberWithNotifications
 import app.honmani.reader.ui.theme.LocalEInk
 import app.honmani.reader.ui.theme.LocalMotionEnabled
+import app.honmani.reader.ui.theme.MotionLinearProgress
 import app.honmani.reader.ui.theme.ja
 import app.honmani.reader.ui.theme.motionEffects
 import app.honmani.reader.ui.theme.motionSpatial
@@ -275,6 +276,7 @@ enum class OnboardingPage {
 fun OnboardingScreen(
     onTrySample: () -> Unit,
     onAddBook: () -> Unit,
+    onFreeBooks: () -> Unit,
     onAddServer: () -> Unit,
     onSkip: () -> Unit,
     dictionaries: DictionariesViewModel = viewModel(factory = DictionariesViewModel.factory(LocalHonmaniContainer.current)),
@@ -309,6 +311,7 @@ fun OnboardingScreen(
         onBackToDictionaries = { page.back()?.let { page = it } },
         onTrySample = onTrySample,
         onAddBook = onAddBook,
+        onFreeBooks = onFreeBooks,
         onAddServer = onAddServer,
         onSkip = onSkip,
     )
@@ -327,6 +330,7 @@ private fun OnboardingContent(
     onBackToDictionaries: () -> Unit,
     onTrySample: () -> Unit,
     onAddBook: () -> Unit,
+    onFreeBooks: () -> Unit,
     onAddServer: () -> Unit,
     onSkip: () -> Unit,
 ) {
@@ -405,6 +409,7 @@ private fun OnboardingContent(
                                 onGetDictionaries = onBackToDictionaries,
                                 onTrySample = onTrySample,
                                 onAddBook = onAddBook,
+                                onFreeBooks = onFreeBooks,
                                 onAddServer = onAddServer,
                                 onSkip = onSkip,
                             )
@@ -494,6 +499,7 @@ private fun BookStep(
     onGetDictionaries: () -> Unit,
     onTrySample: () -> Unit,
     onAddBook: () -> Unit,
+    onFreeBooks: () -> Unit,
     onAddServer: () -> Unit,
     onSkip: () -> Unit,
 ) {
@@ -507,6 +513,7 @@ private fun BookStep(
             Text(stringResource(Res.string.onboarding_sample))
         }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            SecondaryBookOption(Res.drawable.ic_download, stringResource(Res.string.onboarding_free_books), onFreeBooks)
             SecondaryBookOption(Res.drawable.ic_folder, stringResource(Res.string.onboarding_add_book), onAddBook)
             SecondaryBookOption(Res.drawable.ic_download, stringResource(Res.string.onboarding_add_server), onAddServer)
         }
