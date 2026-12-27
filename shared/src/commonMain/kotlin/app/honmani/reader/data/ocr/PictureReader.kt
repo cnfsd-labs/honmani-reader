@@ -195,7 +195,7 @@ class PictureReader(
             fun box(x1: Float, y1: Float, x2: Float, y2: Float) = MangaBox.fromPixelRect(x1, y1, x2, y2, width, height)
             val characters = lines.flatMap { line ->
                 // Every character of a line takes its share: a Latin letter or a digit half of a Japanese one.
-                val shares = line.text.map { if (it.code < 0x100) 0.5f else 1f }
+                val shares = if (vertical) UprightNumbers.shares(line.text).toList() else line.text.map { if (it.code < 0x100) 0.5f else 1f }
                 val along = (if (vertical) line.height else line.width) / shares.sum()
                 var at = (if (vertical) line.y1 else line.x1).toFloat()
                 shares.map { share ->

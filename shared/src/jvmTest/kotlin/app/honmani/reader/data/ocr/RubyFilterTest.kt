@@ -54,6 +54,24 @@ class RubyFilterTest {
         assertEquals("吾輩は猫です", result[0].plainText)
     }
 
+    /** 100 stands in the room of one character: what comes after it is not pushed down by two. */
+    @Test
+    fun aNumberUprightInTheColumnDoesNotShiftTheRuby() {
+        val text = "100人の敵が道に立っていたのでひどくおどろいた"
+        fun line(text: String, kind: NdlLayoutClass, x: IntRange, rows: IntRange) =
+            OcrLine(text, kind.classIndex, x1 = x.first, y1 = rows.first * 50, x2 = x.last, y2 = (rows.last + 1) * 50)
+        val result = OcrPostProcessor.attachRuby(
+            mainLines = listOf(line(text, NdlLayoutClass.LINE_MAIN, 200..240, 0..text.length - 3)),
+            // Beside the fourth character: 100, 人, の, 敵.
+            rubyBoxes = listOf(line("かたき", NdlLayoutClass.BLOCK_RUBI, 242..258, 3..3)),
+            direction = WritingDirection.VERTICAL_RL,
+        )
+        assertEquals(
+            listOf(OcrInline.Text("100人の"), OcrInline.Ruby("敵", "かたき"), OcrInline.Text("が道に立っていたのでひどくおどろいた")),
+            result.single().inlines,
+        )
+    }
+
     @Test
     fun reconstructsHighConfidenceHorizontalRubyAboveKanjiRun() {
         // Horizontal line at x=100..700, y=200..240 (6 chars, 100px per char): "これは漢字だ"

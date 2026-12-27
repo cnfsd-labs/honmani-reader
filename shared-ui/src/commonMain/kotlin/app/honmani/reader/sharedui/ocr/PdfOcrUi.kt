@@ -1,6 +1,5 @@
 package app.honmani.reader.sharedui.ocr
 
-import app.honmani.reader.sharedui.resources.ocr_pdf_open
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -29,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import app.honmani.reader.data.dictionary.FailureReason
 import app.honmani.reader.data.manga.MangaOcrModelCatalog
 import app.honmani.reader.data.manga.MangaOcrModelStore
 import app.honmani.reader.data.ocr.OcrModelCatalog
@@ -38,11 +38,8 @@ import app.honmani.reader.data.ocr.PdfOcrPipeline
 import app.honmani.reader.data.ocr.PdfOcrStage
 import app.honmani.reader.sharedui.platform.LayoutMode
 import app.honmani.reader.sharedui.platform.LocalLayoutMode
-import app.honmani.reader.data.dictionary.FailureReason
 import app.honmani.reader.sharedui.platform.textOf
 import app.honmani.reader.sharedui.resources.Res
-import app.honmani.reader.sharedui.resources.ocr_pdf_failed_other
-import app.honmani.reader.ui.onboarding.messageRes
 import app.honmani.reader.sharedui.resources.ocr_models_delete
 import app.honmani.reader.sharedui.resources.ocr_models_download
 import app.honmani.reader.sharedui.resources.ocr_models_downloading
@@ -58,7 +55,9 @@ import app.honmani.reader.sharedui.resources.ocr_pdf_confirm_summary
 import app.honmani.reader.sharedui.resources.ocr_pdf_confirm_title
 import app.honmani.reader.sharedui.resources.ocr_pdf_dismiss
 import app.honmani.reader.sharedui.resources.ocr_pdf_download_and_start
+import app.honmani.reader.sharedui.resources.ocr_pdf_failed_other
 import app.honmani.reader.sharedui.resources.ocr_pdf_models_needed
+import app.honmani.reader.sharedui.resources.ocr_pdf_open
 import app.honmani.reader.sharedui.resources.ocr_pdf_stage_assembling
 import app.honmani.reader.sharedui.resources.ocr_pdf_stage_cancelled
 import app.honmani.reader.sharedui.resources.ocr_pdf_stage_done
@@ -69,12 +68,14 @@ import app.honmani.reader.sharedui.resources.ocr_pdf_stage_queued
 import app.honmani.reader.sharedui.resources.ocr_pdf_stage_recognizing
 import app.honmani.reader.sharedui.resources.ocr_pdf_stage_recognizing_eta
 import app.honmani.reader.sharedui.resources.ocr_pdf_start
+import app.honmani.reader.ui.onboarding.messageRes
 import app.honmani.reader.ui.theme.MotionLinearProgress
 import java.util.Locale
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -92,7 +93,7 @@ fun PdfOcrConfirmSheet(
     onDismiss: () -> Unit,
 ) {
     val estimatedMinutes = remember(pageCount) { PdfOcrPipeline.estimateMinutes(pageCount) }
-    val summary = stringResource(Res.string.ocr_pdf_confirm_summary, fileName, pageCount, estimatedMinutes)
+    val summary = pluralStringResource(Res.plurals.ocr_pdf_confirm_summary, pageCount, fileName, pageCount, estimatedMinutes)
 
     if (LocalLayoutMode.current == LayoutMode.Expanded) {
         AlertDialog(
@@ -194,7 +195,7 @@ fun PdfOcrProgressCard(
                 is PdfOcrJobState.Queued -> {
                     Text(state.title, style = MaterialTheme.typography.titleSmall)
                     Text(
-                        text = stringResource(Res.string.ocr_pdf_stage_queued, state.pageCount),
+                        text = pluralStringResource(Res.plurals.ocr_pdf_stage_queued, state.pageCount, state.pageCount),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -393,6 +394,10 @@ fun ReviewScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .wrapContentWidth()
+                            // Its padding is inside, the card's outside.
+                            .widthIn(max = CARD_MAX_WIDTH + 32.dp)
+                            .fillMaxWidth()
                             .windowInsetsPadding(WindowInsets.navigationBars)
                             .padding(horizontal = 16.dp, vertical = 8.dp)
                             .graphicsLayer { alpha = if (state.card == null) 0f else 1f }
@@ -437,7 +442,7 @@ fun ReviewScreen(
             ) {
                 val card = state.card
                 // Shared container so the last card's exit animation plays cleanly over Finished and clears leaving.
-                Box(Modifier.weight(1f).fillMaxWidth()) {
+                Box(Modifier.weight(1f).widthIn(max = CARD_MAX_WIDTH).fillMaxWidth()) {
                     if (card != null) {
                         val shownKey = cardKey(state)
                         // A fresh state per card; the one after an answered card comes in with a small scale and fade.
@@ -966,6 +971,9 @@ private fun CardFace(
 }
 
 private val CARD_PADDING = 20.dp
+
+/** In a wide window: longer lines are hard to follow. */
+private val CARD_MAX_WIDTH = 760.dp
 
 /** What must be seen of the answer without scrolling: the word and the start of its meaning. */
 private val ANSWER_GLANCE = 170.dp

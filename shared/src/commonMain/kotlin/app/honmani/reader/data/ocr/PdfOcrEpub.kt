@@ -81,7 +81,7 @@ object PdfOcrEpub {
                 chapters.forEachIndexed { index, chapter ->
                     zip.addText(
                         "OEBPS/${chapterFile(index)}",
-                        chapterDocument(book.title, chapter),
+                        chapterDocument(book.title, chapter, vertical = book.direction == WritingDirection.VERTICAL_RL),
                     )
                 }
             }
@@ -157,7 +157,7 @@ object PdfOcrEpub {
         append("</ol></nav></body></html>")
     }
 
-    private fun chapterDocument(bookTitle: String, chapter: OcrEpubChapter): String = buildString {
+    private fun chapterDocument(bookTitle: String, chapter: OcrEpubChapter, vertical: Boolean): String = buildString {
         append(XHTML_START)
         append("<head><title>").append(escape(chapter.title.ifBlank { bookTitle })).append("</title>")
         append("<link rel=\"stylesheet\" type=\"text/css\" href=\"style.css\"/></head><body>")
@@ -165,10 +165,10 @@ object PdfOcrEpub {
             when (block) {
                 is OcrEpubBlock.Heading -> {
                     val tag = "h${block.level.coerceIn(1, 6)}"
-                    append("<$tag>").appendInlines(block.inlines).append("</$tag>")
+                    append("<$tag>").appendInlines(block.inlines, vertical).append("</$tag>")
                 }
                 is OcrEpubBlock.Paragraph -> {
-                    append("<p>").appendInlines(block.inlines).append("</p>")
+                    append("<p>").appendInlines(block.inlines, vertical).append("</p>")
                 }
                 is OcrEpubBlock.Figure -> {
                     val safe = sanitizeFileName(block.fileName)
@@ -186,10 +186,10 @@ object PdfOcrEpub {
         append("</body></html>")
     }
 
-    private fun StringBuilder.appendInlines(inlines: List<OcrInline>): StringBuilder {
+    private fun StringBuilder.appendInlines(inlines: List<OcrInline>, vertical: Boolean): StringBuilder {
         for (inline in inlines) {
             when (inline) {
-                is OcrInline.Text -> append(escape(inline.text))
+                is OcrInline.Text -> append(escape(inline.text).let { if (vertical) SHORT_NUMBER.replace(it, "<span class=\"upright\">$0</span>") else it })
                 is OcrInline.Ruby -> {
                     append("<ruby>")
                         .append(escape(inline.base))
@@ -202,6 +202,9 @@ object PdfOcrEpub {
         return this
     }
 
+    /** Numbers that vertical text sets upright in the room of one character, as printed books do; longer ones lie on their side. */
+    private val SHORT_NUMBER = Regex("(?<![0-9０-９A-Za-z.,:/\\-‐−])[0-9]{1,3}(?![0-9０-９A-Za-z.,:/%\\-‐−])")
+
     private fun stylesheet(direction: WritingDirection): String {
         val mode = if (direction == WritingDirection.VERTICAL_RL) "vertical-rl" else "horizontal-tb"
         return buildString {
@@ -211,6 +214,7 @@ object PdfOcrEpub {
             append("figure { margin: 1em 0; text-align: center; page-break-inside: avoid; }\n")
             append("figure img { max-width: 100%; max-height: 95vh; object-fit: contain; }\n")
             append("ruby rt { font-size: 0.5em; }\n")
+            append("span.upright { -webkit-text-combine: horizontal; text-combine-upright: all; }\n")
         }
     }
 

@@ -557,13 +557,17 @@ object OcrPostProcessor {
         }
         if (fracEnd <= fracStart) return null
 
-        val charStart = fracStart * textLen
-        val charEnd = fracEnd * textLen
+        // Where each character begins along the line; a short number stands in the room of one.
+        val shares = if (direction == WritingDirection.VERTICAL_RL) UprightNumbers.shares(main.text) else FloatArray(textLen) { 1f }
+        val starts = FloatArray(textLen + 1)
+        for (i in 0 until textLen) starts[i + 1] = starts[i] + shares[i]
+        val charStart = fracStart * starts[textLen]
+        val charEnd = fracEnd * starts[textLen]
         val tolerance = 0.35f
 
         val overlapping = runs.filter { run ->
-            val runStart = run.first.toFloat()
-            val runEnd = (run.last + 1).toFloat()
+            val runStart = starts[run.first]
+            val runEnd = starts[run.last + 1]
             minOf(charEnd + tolerance, runEnd) > maxOf(charStart - tolerance, runStart)
         }
         if (overlapping.size != 1) return null

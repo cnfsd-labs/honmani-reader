@@ -48,7 +48,7 @@ class PdfOcrEpubTest {
                     title = "第二章",
                     blocks = listOf(
                         OcrEpubBlock.Heading(2, listOf(OcrInline.Text("第二章"))),
-                        OcrEpubBlock.Paragraph(listOf(OcrInline.Text("続きの本文。"))),
+                        OcrEpubBlock.Paragraph(listOf(OcrInline.Text("昭和25年、120人、1985年、3.14、7匹、03-1234-567。"))),
                     ),
                 ),
             ),
@@ -89,6 +89,11 @@ class PdfOcrEpubTest {
             assertTrue(ch1, "<h1>第一章</h1>" in ch1)
             assertTrue(ch1, "<p><ruby>吾輩<rt>わがはい</rt></ruby>は&lt;猫&gt; &amp; &quot;犬&quot; である。</p>" in ch1)
             assertTrue(ch1, "<figure><img src=\"images/fig-p1-1.jpg\" alt=\"挿絵\"/></figure>" in ch1)
+            // Short numbers stand upright in the room of one character, as in print.
+            fun upright(number: String) = "<span class=\"upright\">$number</span>"
+            val ch2 = text("OEBPS/chapter-2.xhtml")
+            assertTrue(ch2, "<p>昭和${upright("25")}年、${upright("120")}人、1985年、3.14、${upright("7")}匹、03-1234-567。</p>" in ch2)
+            assertTrue(style, "span.upright" in style)
             assertNotNull(zip.getEntry("OEBPS/images/cover.jpg"))
             assertNotNull(zip.getEntry("OEBPS/images/fig-p1-1.jpg"))
 

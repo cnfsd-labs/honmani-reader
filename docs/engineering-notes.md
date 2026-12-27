@@ -207,6 +207,9 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
   in advance (ORT's optimised files) is not worth its storage. CharSpot wants Pillow's bicubic resizing with antialiasing (`resizeBicubic`) and a
   margin around the detector's box, else a final 。 is lost. Per-pixel Kotlin loops need whole numbers and no calls, and tensors a direct buffer:
   that alone was 3.5 of 5 seconds a page. Measure in the app, not only the models.
+- **Numbers upright in vertical text** (25 in the room of one character): PARSeq sees the column turned on its side and reads some kanji instead (4 of 10
+  right with two digits, none with three). `UprightNumbers` finds them by shape, they are read upright on their own (8 and 5 of 10; no kana or kanji
+  taken for one, one extra short reading in about 190 characters). Manga goes through CharSpot and is not covered.
 
 ## Lessons (each cost a CI or device round trip)
 

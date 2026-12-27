@@ -1,5 +1,6 @@
 package app.honmani.reader.data.ocr
 
+import kotlin.math.exp
 import kotlin.math.roundToInt
 
 /**
@@ -20,6 +21,47 @@ class ParseqRecognizer(
      * - else -> run 100-char model (splitting wide horizontal lines in half if length >= 98)
      */
     fun recognizeLine(crop: RgbImage, predCharCount: Int = 100): String {
+        if (crop.height > crop.width * PIECE_ASPECT) readWithNumbers(crop, predCharCount)?.let { return it }
+        return recognizePlain(crop, predCharCount)
+    }
+
+    /** A column with upright numbers: these and the text between them read one by one; null if there are none. */
+    private fun readWithNumbers(column: RgbImage, predCharCount: Int): String? {
+        val out = StringBuilder()
+        val line = UprightNumbers.find(column)
+        var read = 0
+        fun textUntil(end: Int) {
+            val inked = line.inked(read until end) ?: return
+            if (inked.count() > line.size * ONE_CHARACTER) {
+                // A short piece needs only the model for short lines, which hands on what is longer than it looked.
+                val tier = if (end - read < line.size * SHORT_PIECE) TIER_30 else predCharCount
+                out.append(recognizePlain(column.crop(0, read, column.width, end - read), tier))
+            } else {
+                // A single character is read as it stands, not turned as a column is.
+                val top = maxOf(read, inked.first - line.size / 4)
+                val bottom = minOf(end, inked.last + 1 + line.size / 4)
+                out.append(run30(column.crop(0, top, column.width, bottom - top), upright = true).text)
+            }
+        }
+        for (place in line.places) {
+            val margin = maxOf(2, place.rows.count() / 6)
+            val top = maxOf(0, place.rows.first - margin)
+            val bottom = minOf(column.height, place.rows.last + 1 + margin)
+            val number = run30(column.crop(0, top, column.width, bottom - top), upright = true)
+            val sure = number.leastSure >= SURE_NUMBER && number.text.length in place.digits..4 && number.text.all { it in '0'..'9' } &&
+                // Three strokes are 川.
+                !(number.text.length > 2 && number.text.all { it == '1' })
+            if (!sure) continue
+            textUntil(place.rows.first)
+            out.append(number.text)
+            read = place.rows.last + 1
+        }
+        if (read == 0) return null
+        textUntil(column.height)
+        return out.toString()
+    }
+
+    private fun recognizePlain(crop: RgbImage, predCharCount: Int): String {
         return when (predCharCount) {
             TIER_30 -> {
                 val res30 = runTier(session30, WIDTH_30, crop)
@@ -77,8 +119,19 @@ class ParseqRecognizer(
         return full
     }
 
-    private fun runTier(session: OnnxSession, inputWidth: Int, crop: RgbImage): String {
-        val data = preprocessParseqCrop(crop, inputWidth)
+    /** What was read, and how sure the model was of the sign it was least sure of (0 to 1). */
+    internal class Reading(val text: String, val leastSure: Float)
+
+    private fun run30(crop: RgbImage, upright: Boolean): Reading {
+        val logits = logits(session30, WIDTH_30, crop, upright) ?: return Reading("", 0f)
+        return Reading(decodeLogits(logits.data, logits.shape, charset), leastSure(logits.data, logits.shape))
+    }
+
+    private fun runTier(session: OnnxSession, inputWidth: Int, crop: RgbImage): String =
+        logits(session, inputWidth, crop)?.let { decodeLogits(it.data, it.shape, charset) }.orEmpty()
+
+    private fun logits(session: OnnxSession, inputWidth: Int, crop: RgbImage, upright: Boolean = false): OnnxTensorValue.FloatTensor? {
+        val data = preprocessParseqCrop(crop, inputWidth, upright)
         val inputName = session.inputNames.firstOrNull() ?: "input"
         val outputs = session.run(
             mapOf(
@@ -88,10 +141,8 @@ class ParseqRecognizer(
                 ),
             ),
         )
-        val logitsTensor = (session.outputNames.firstOrNull()?.let { outputs[it] } ?: outputs.values.firstOrNull())
+        return (session.outputNames.firstOrNull()?.let { outputs[it] } ?: outputs.values.firstOrNull())
             as? OnnxTensorValue.FloatTensor
-            ?: return ""
-        return decodeLogits(logitsTensor.data, logitsTensor.shape, charset)
     }
 
     override fun close() {
@@ -111,6 +162,15 @@ class ParseqRecognizer(
         const val TIER_100 = 1
 
         private const val VERTICAL_ASPECT_THRESHOLD = 0.8f
+
+        /** Shorter crops are no column to look for numbers in. */
+        private const val PIECE_ASPECT = 1.5f
+
+        /** What is no longer than this, in characters, is one. */
+        private const val ONE_CHARACTER = 1.3f
+        private const val SHORT_PIECE = 20
+        private const val SURE_NUMBER = 0.6f
+
         private const val PROMOTE_30_THRESHOLD = 25
         private const val PROMOTE_50_THRESHOLD = 45
         private const val SPLIT_100_THRESHOLD = 98
@@ -120,13 +180,13 @@ class ParseqRecognizer(
 
         /**
          * Preprocesses [crop] for NDLOCR-Lite PARSeq inference:
-         * 1. Rotates 90° CCW when `height > width * 0.8f` (vertical line -> horizontal).
+         * 1. Rotates 90° CCW when `height > width * 0.8f` (vertical line -> horizontal), unless it is [upright].
          * 2. Bilinearly resizes to `[inputWidth] x 24`.
          * 3. Swaps RGB -> BGR channel order (`c0 = B, c1 = G, c2 = R`) and normalizes
          *    `v / 127.5f - 1.0f` in NCHW `[1, 3, 24, inputWidth]` layout.
          */
-        fun preprocessParseqCrop(crop: RgbImage, inputWidth: Int): FloatArray {
-            val oriented = if (crop.height > crop.width * VERTICAL_ASPECT_THRESHOLD) {
+        fun preprocessParseqCrop(crop: RgbImage, inputWidth: Int, upright: Boolean = false): FloatArray {
+            val oriented = if (!upright && crop.height > crop.width * VERTICAL_ASPECT_THRESHOLD) {
                 crop.rotate90Ccw()
             } else {
                 crop
@@ -191,6 +251,24 @@ class ParseqRecognizer(
                 }
             }
             return cleanPunctuationSpaces(out.toString())
+        }
+
+        /** The lowest of the probabilities of the signs [decodeLogits] reads; 0 if it reads none. */
+        internal fun leastSure(logits: FloatArray, shape: LongArray): Float {
+            val vocabSize = shape.last().toInt()
+            if (vocabSize <= 0) return 0f
+            var least = 1f
+            var step = 0
+            while ((step + 1) * vocabSize <= logits.size) {
+                val base = step * vocabSize
+                val best = (0 until vocabSize).maxByOrNull { logits[base + it] } ?: break
+                if (best == 0) break
+                var sum = 0.0
+                for (v in 0 until vocabSize) sum += exp((logits[base + v] - logits[base + best]).toDouble())
+                least = minOf(least, (1 / sum).toFloat())
+                step++
+            }
+            return if (step == 0) 0f else least
         }
 
         /** Strips ASCII spaces immediately adjacent to Japanese comma `、` and period `。`. */
