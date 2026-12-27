@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -13,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.honmani.reader.data.review.ReviewLimit
@@ -62,7 +64,7 @@ fun ReviewSettingsSection(inSheet: Boolean = false) {
             FilterChip(
                 selected = choice == newPerDay,
                 onClick = { settings.setNewPerDay(choice) },
-                label = { Text(choice.toString()) },
+                label = { ChipNumber(choice.toString()) },
             )
         }
     }
@@ -75,9 +77,7 @@ fun ReviewSettingsSection(inSheet: Boolean = false) {
                 selected = choice == reviewsPerDay,
                 onClick = { settings.setReviewsPerDay(choice) },
                 label = {
-                    Text(
-                        if (choice == ReviewLimit.NO_LIMIT) stringResource(Res.string.review_settings_no_limit) else choice.toString(),
-                    )
+                    ChipNumber(if (choice == ReviewLimit.NO_LIMIT) stringResource(Res.string.review_settings_no_limit) else choice.toString())
                 },
             )
         }
@@ -156,6 +156,10 @@ fun ReviewSettingsSection(inSheet: Boolean = false) {
         colors = itemColors,
     )
 }
+
+/** A single digit makes a chip as wide as two do: narrower ones stand apart, as a touch target needs its width. */
+@Composable
+private fun ChipNumber(text: String) = Text(text, textAlign = TextAlign.Center, modifier = Modifier.widthIn(min = 20.dp))
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

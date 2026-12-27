@@ -191,6 +191,7 @@ internal fun rememberHighlightControls(
         if (existing != null) {
             return HighlightControls(
                 current = existing.color,
+                existing = existing,
                 onPick = { color, _ ->
                     scope.launch {
                         container.highlightDao.setColor(existing.id, color)

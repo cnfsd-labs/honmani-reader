@@ -754,6 +754,7 @@
     <string name="highlight_as_text">As text</string>
     <string name="highlight_as_picture">As a picture</string>
     <!-- The screen that shows a highlighted passage as a picture to share, and its three looks. -->
+    <string name="highlight_one">Highlight</string>
     <string name="quote_title">Quote picture</string>
     <string name="quote_share">Share picture</string>
     <string name="quote_paper">Paper</string>
@@ -883,8 +884,8 @@
     <string name="anki_check_failed">Could not read Anki. Open Anki once, then try again.</string>
     <string name="action_mark_known_from_anki">Mark words from an Anki deck as known</string>
     <string name="anki_known_summary">Words learned in Anki show as known here.</string>
-    <string name="anki_known_offer">Already learn with Anki? Words from one of your decks can be marked as known.</string>
-    <string name="anki_known_choose">Choose a deck</string>
+    <string name="anki_known_offer">Using Anki?</string>
+    <string name="anki_known_choose">Mark known words</string>
     <string name="words_card_hide">Hide this suggestion</string>
     <string name="anki_known_pick_deck">Which deck?</string>
     <string name="anki_known_no_decks">Anki has no decks to read. Open Anki once, then try again.</string>
@@ -1082,7 +1083,7 @@
     <string name="dictionary_menu">Options for %1$s</string>
     <string name="action_move_up">Move up</string>
     <string name="action_move_down">Move down</string>
-    <string name="dictionaries_order_hint">Meanings are shown in this order. Pitch accents and word frequencies appear beside the word.</string>
+    <string name="dictionaries_order_hint">A word’s meanings are shown in this order. Move a dictionary from its menu.</string>
     <string name="action_update">Update</string>
     <string name="action_check_updates">Check for updates</string>
     <string name="updates_checking">Checking…</string>
@@ -1220,7 +1221,8 @@
     <string name="action_download">Download</string>
     <string name="catalog_installed">Installed</string>
     <string name="catalog_in_progress">Installing…</string>
-    <string name="installed_title">Installed</string>
+    <string name="dictionaries_meanings">Meanings</string>
+    <string name="dictionaries_extras">Pitch accent, frequency and kanji</string>
 
     <!-- Inflection labels: the grammar undone in a lookup, with what it means. -->
     <string name="inflection_negative">negative (not …)</string>
@@ -1443,13 +1445,13 @@
     <string name="review_suspended">%1$s won't be reviewed</string>
     <string name="review_known">%1$s marked as learned</string>
     <string name="review_asked_again">%1$s comes back at the end</string>
-    <string name="review_settings_new_per_day">New words a day</string>
+    <string name="review_settings_new_per_day">New words per day</string>
     <string name="review_settings_new_per_day_details">New words from your Learning list each day, the most common first.</string>
     <string name="review_settings_reviews_per_day">Reviews per day</string>
     <string name="review_settings_reviews_per_day_details">Most due cards a day, most overdue first; the rest wait.</string>
     <string name="review_settings_no_limit">No limit</string>
     <string name="review_settings_front">Front of a card</string>
-    <string name="review_settings_heading_day">A day</string>
+    <string name="review_settings_heading_day">Daily amount</string>
     <string name="review_settings_heading_card">The card</string>
     <string name="review_settings_heading_sound">Listening</string>
     <string name="review_settings_heading_answers">Answering</string>
@@ -1531,6 +1533,7 @@
     <string name="progress_calendar_range">%1$s – %2$s</string>
     <string name="progress_calendar_less">Less</string>
     <string name="progress_calendar_more">More</string>
+    <string name="progress_calendar_day">%1$s: %2$s</string>
     <string name="progress_calendar_legend">From no reading to an hour or more a day</string>
     <string name="progress_skill">Skill</string>
     <string name="skill_value">Skill %1$d</string>
@@ -1615,8 +1618,16 @@
     <string name="progress_record_now">Going now</string>
     <string name="progress_record_today">Today</string>
     <string name="progress_record_range">%1$s – %2$s</string>
+    <string name="now_readable_title">You can read this now</string>
+    <plurals name="now_readable_then">
+        <item quantity="one">On %1$s you looked up %2$d word here. You know it now.</item>
+        <item quantity="other">On %1$s you looked up %2$d words here. You know them all now.</item>
+    </plurals>
+    <string name="now_readable_check">Check yourself</string>
     <string name="progress_reviews">Reviews</string>
     <string name="progress_reviews_today">reviewed today</string>
+    <string name="progress_reviews_due">to review today</string>
+    <string name="progress_reviews_done">%1$d reviewed today</string>
     <plurals name="progress_reviews_new">
         <item quantity="one">%1$d new word</item>
         <item quantity="other">%1$d new words</item>
@@ -1699,6 +1710,7 @@
     <string name="level_up_continue">Continue</string>
     <!-- Reading statistics -->
     <string name="stats_title">Statistics</string>
+    <string name="stats_today_none">Nothing read yet today</string>
     <string name="stats_empty">Nothing counted yet. Reading time and characters are counted from now on while you read.</string>
     <string name="stats_open_library">Open library</string>
     <string name="stats_today">Today</string>

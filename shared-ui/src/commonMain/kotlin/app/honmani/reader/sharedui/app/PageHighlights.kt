@@ -71,6 +71,7 @@ class HighlightEditor(
 
     private fun change(existing: HighlightEntity) = HighlightControls(
         current = existing.color,
+        existing = existing,
         onPick = { color, _ ->
             scope.launch {
                 dao.setColor(existing.id, color)

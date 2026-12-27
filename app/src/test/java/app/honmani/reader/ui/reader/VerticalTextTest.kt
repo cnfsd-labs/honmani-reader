@@ -25,6 +25,15 @@ class VerticalTextTest {
     }
 
     @Test
+    fun aLastColumnOfACharacterOrTwoIsFilledUp() {
+        val page = VerticalText.fit("一二三四五六七八九十一二三四五六七八九十一二", 300f, 110f, listOf(10f))
+        assertEquals(3, page.columns.size)
+        assertEquals(listOf(9, 9, 4), page.columns.map { it.size })
+        // A short passage stays in its one column.
+        assertEquals(1, VerticalText.fit("猫", 300f, 110f, listOf(10f)).columns.size)
+    }
+
+    @Test
     fun aLongerPassageIsSetSmaller() {
         val sizes = listOf(30f, 20f, 10f)
         val short = VerticalText.fit("猫".repeat(10), 300f, 400f, sizes)

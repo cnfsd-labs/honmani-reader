@@ -32,7 +32,8 @@
     <string name="widget_goal_off">Set a goal in Progress</string>
     <string name="word_widget_label">Honmani: your words</string>
     <string name="word_widget_description">A word you are learning. Tap it for its reading and meaning, tap again for the next one.</string>
-    <string name="word_widget_ask">Tap for the answer</string>
+    <string name="word_widget_ask">Tap to reveal</string>
+    <string name="word_widget_next">Tap for the next word</string>
     <string name="word_widget_none">Words you look up in your books appear here.</string>
     <string name="widget_config_title">Refresh every hour?</string>
     <string name="widget_config_text">The widget updates whenever you use Honmani. It can also update once an hour, so the cards due and today\'s goal stay current while you don\'t. You can change this in Settings → Goal and time.</string>

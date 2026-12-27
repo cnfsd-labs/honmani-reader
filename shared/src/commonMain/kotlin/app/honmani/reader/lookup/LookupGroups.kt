@@ -74,7 +74,12 @@ object LookupGroups {
         result.entries.forEach { entry ->
             ownReading(entry.term).takeIf { it.isNotEmpty() }?.let { readings.putIfAbsent(entry.term.expression, it) }
         }
-        fun readingOf(term: TermEntity) = ownReading(term).ifEmpty { readings[term.expression].orEmpty() }
+        fun readingOf(term: TermEntity): String {
+            val own = ownReading(term)
+            val best = readings[term.expression].orEmpty()
+            // The Japanese Wiktionary files 栗 under リチ, too, with a definition that begins （くり）.
+            return if (own.isEmpty() || own != best && saysReading(term, best)) best else own
+        }
         val groups = result.entries
             .groupBy { it.term.expression to readingOf(it.term) }
             .entries
@@ -129,6 +134,10 @@ object LookupGroups {
     /** The reading [term] gives; none if a dictionary only repeats the kanji there (Wiktionary: 正面衝突 "read" 正面衝突). */
     private fun ownReading(term: TermEntity): String =
         term.reading.takeUnless { it == term.expression && JapaneseText.kanjiIn(it).isNotEmpty() }.orEmpty()
+
+    /** Whether the definition of [term] itself begins with [reading] in brackets. */
+    private fun saysReading(term: TermEntity, reading: String): Boolean =
+        GlossaryFormatter.format(GlossaryFormatter.definitions(term.glossary.json)).firstOrNull()?.glosses?.firstOrNull()?.trimStart()?.startsWith("（$reading）") == true
 
     /**
      * One entry for readings with the same meanings: a later group of the same written form

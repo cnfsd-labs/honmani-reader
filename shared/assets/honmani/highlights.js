@@ -40,6 +40,8 @@
   const REBUILD_DELAY_MS = 200;
   /** The closing punctuation right after a highlight's last character, which its mark takes along. */
   const CLOSING = /^[。．！？!?…‥」』）］】〕〉》”’]*/u;
+  /** The opening quotes and brackets right before a highlight's first character: they belong to it as the closing ones do. */
+  const OPENING = /[「『（［【〔〈《“‘]*$/u;
   /** ttu's counted characters (get-character-count.ts), the same flags. */
   const COUNTED = /[0-9A-Z○◯々-〇〻ぁ-ゖゝ-ゞァ-ヺー０-９Ａ-Ｚｦ-ﾝ\p{Radical}\p{Unified_Ideograph}]/iu;
   const { isGaiji } = window.honmaniText;
@@ -159,7 +161,11 @@
     if (!first || !last) return null;
     const range = document.createRange();
     if (first.gaiji) range.setStartBefore(first.node);
-    else range.setStart(first.node, offsetOfCounted(first.node.data, from - first.from));
+    else {
+      const text = first.node.data;
+      const at = offsetOfCounted(text, from - first.from);
+      range.setStart(first.node, at - text.slice(0, at).match(OPENING)[0].length);
+    }
     if (last.gaiji) range.setEndAfter(last.node);
     else {
       const text = last.node.data;

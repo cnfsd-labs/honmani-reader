@@ -30,6 +30,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -46,7 +47,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -64,11 +67,13 @@ import androidx.compose.ui.window.DialogProperties
 import app.honmani.reader.data.library.BookEntity
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.highlight_one
 import app.honmani.reader.sharedui.resources.quote_cloth
 import app.honmani.reader.sharedui.resources.quote_night
 import app.honmani.reader.sharedui.resources.quote_paper
 import app.honmani.reader.sharedui.resources.quote_share
 import app.honmani.reader.sharedui.resources.quote_title
+import app.honmani.reader.sharedui.resources.review_open_in_book
 import app.honmani.reader.ui.HonmaniTopAppBar
 import app.honmani.reader.ui.library.CoverCache
 import app.honmani.reader.ui.library.CoverTitle
@@ -85,10 +90,11 @@ internal class QuoteLook(val name: StringResource, val paper: Color, val ink: Co
 /**
  * A highlighted passage as a picture to share: set like a page of a Japanese book, from top to
  * bottom and right to left, on paper, on a night sky or on the cloth of the book's cover.
+ * [onOpenInBook]: opened to read the passage, from the wall of highlights: on the cloth it has there, with the way into the book.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun QuoteDialog(text: String, book: BookEntity?, onDismiss: () -> Unit) {
+fun QuoteDialog(text: String, book: BookEntity?, onOpenInBook: (() -> Unit)? = null, onDismiss: () -> Unit) {
     val title = book?.title
     val picture = rememberSharePicture()
     val clothLook = rememberClothLook(book)
@@ -99,9 +105,9 @@ fun QuoteDialog(text: String, book: BookEntity?, onDismiss: () -> Unit) {
             clothLook,
         )
     }
-    var chosen by rememberSaveable { mutableIntStateOf(0) }
+    var chosen by rememberSaveable { mutableIntStateOf(if (onOpenInBook == null) 0 else looks.lastIndex) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Scaffold(topBar = { HonmaniTopAppBar(title = stringResource(Res.string.quote_title), onBack = onDismiss) }) { padding ->
+        Scaffold(topBar = { HonmaniTopAppBar(title = stringResource(if (onOpenInBook == null) Res.string.quote_title else Res.string.highlight_one), onBack = onDismiss) }) { padding ->
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(20.dp),
@@ -127,6 +133,9 @@ fun QuoteDialog(text: String, book: BookEntity?, onDismiss: () -> Unit) {
                 ) {
                     Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.padding(end = 8.dp).size(18.dp))
                     Text(stringResource(Res.string.quote_share))
+                }
+                if (onOpenInBook != null) {
+                    TextButton(onClick = onOpenInBook) { Text(stringResource(Res.string.review_open_in_book)) }
                 }
             }
         }
@@ -180,10 +189,10 @@ private fun Swatch(look: QuoteLook, selected: Boolean, onClick: () -> Unit) {
 
 /**
  * The passage as a page. [ratio]: its width by its height; [signed]: with the app's seal, for a picture that leaves
- * the app; [small]: one of several beside each other.
+ * the app; [small]: one of several beside each other; [ribbon]: the colour of a bookmark that hangs over its edge.
  */
 @Composable
-internal fun QuoteCard(text: String, title: String?, look: QuoteLook, ratio: Float = CARD_RATIO, signed: Boolean = true, small: Boolean = false) {
+internal fun QuoteCard(text: String, title: String?, look: QuoteLook, ratio: Float = CARD_RATIO, signed: Boolean = true, small: Boolean = false, ribbon: Color? = null) {
     val measurer = rememberTextMeasurer(cacheSize = 256)
     val soft = look.ink.copy(alpha = 0.72f)
     Column(
@@ -194,6 +203,7 @@ internal fun QuoteCard(text: String, title: String?, look: QuoteLook, ratio: Flo
             .drawWithContent {
                 drawFibres(look.ink)
                 drawContent()
+                if (ribbon != null) drawRibbon(ribbon)
             }
             .padding(if (small) PaddingValues(start = 18.dp, end = 18.dp, top = 20.dp, bottom = 16.dp) else PaddingValues(start = 28.dp, end = 28.dp, top = 32.dp, bottom = 22.dp)),
     ) {
@@ -291,6 +301,24 @@ private fun DrawScope.drawFibres(ink: Color) {
         cornerRadius = CornerRadius(4.dp.toPx()),
         style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()),
     )
+}
+
+/** A bookmark's ribbon over the page's upper left edge, its end cut in a notch. */
+private fun DrawScope.drawRibbon(color: Color) {
+    val left = 14.dp.toPx()
+    val right = left + 9.dp.toPx()
+    val end = 25.dp.toPx()
+    val notch = 4.dp.toPx()
+    val shape = Path().apply {
+        moveTo(left, 0f)
+        lineTo(right, 0f)
+        lineTo(right, end)
+        lineTo((left + right) / 2, end - notch)
+        lineTo(left, end)
+        close()
+    }
+    translate(1.dp.toPx(), 1.dp.toPx()) { drawPath(shape, Color.Black.copy(alpha = 0.25f)) }
+    drawPath(shape, color)
 }
 
 private const val CARD_RATIO = 4f / 5f

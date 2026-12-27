@@ -95,6 +95,13 @@ test('a mark takes along the closing punctuation ttu does not count, but not a c
   expect(await drawn(page, 1)).toEqual(['次に']);
 });
 
+test('a mark takes along the opening quote before it, which ttu does not count either', async ({ page }) => {
+  await openBook(page, '<div id="ttu-a"><p>母は「『寒い冬』が来た。」と言う。</p></div>');
+  await send(page, [['ttu-a', 0]], [{ id: 1, start: 2, end: 8, color: 0 }, { id: 2, start: 0, end: 2, color: 1 }]);
+  await expect.poll(() => drawn(page, 0)).toEqual(['「『寒い冬』が来た。」']);
+  expect(await drawn(page, 1)).toEqual(['母は']);
+});
+
 test('an answer for another book is ignored', async ({ page }) => {
   await openBook(page, TWO_SECTIONS);
   await send(page, A_B, [{ id: 1, start: 0, end: 3, color: 0 }], 2);

@@ -25,7 +25,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -62,7 +62,6 @@ import app.honmani.reader.sharedui.reader.LocalPanelActions
 import app.honmani.reader.sharedui.reader.LookupPaneSizing
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_close
-import app.honmani.reader.sharedui.resources.action_more_options
 import app.honmani.reader.sharedui.resources.manga_read_by
 import app.honmani.reader.sharedui.resources.manga_reread
 import app.honmani.reader.sharedui.resources.manga_reread_empty
@@ -151,7 +150,8 @@ internal fun MangaBubbleSheet(
     val actions: @Composable () -> Unit = {
         Box {
             IconButton(onClick = { menuExpanded = true }, enabled = !rereading) {
-                Icon(Icons.Filled.MoreVert, contentDescription = stringResource(Res.string.action_more_options))
+                // Its own sign: the three dots are the word's menu below.
+                Icon(Icons.Filled.Refresh, contentDescription = stringResource(Res.string.manga_reread))
             }
             DropdownMenu(
                 expanded = menuExpanded,

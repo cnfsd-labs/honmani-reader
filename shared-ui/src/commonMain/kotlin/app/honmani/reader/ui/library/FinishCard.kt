@@ -131,8 +131,8 @@ fun FinishCardDialog(card: FinishCard, facts: FinishFacts, onOpenNext: () -> Uni
                         delayMillis = 350,
                         modifier = Modifier
                             .clearAndSetSemantics {}
-                            .then(if (card.book == null) Modifier.align(Alignment.Center) else Modifier.align(Alignment.BottomEnd).offset(18.dp, 14.dp))
-                            .size(60.dp),
+                            .then(if (card.book == null) Modifier.align(Alignment.Center) else Modifier.align(Alignment.BottomEnd).offset(24.dp, 18.dp))
+                            .size(54.dp),
                     )
                 }
                 Text(

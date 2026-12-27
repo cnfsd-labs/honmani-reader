@@ -24,8 +24,10 @@ class DictionaryRepository(
     suspend fun move(id: Long, by: Int) {
         val ordered = dao.allReady().sortedWith(compareBy({ it.priority }, { it.title })).toMutableList()
         val from = ordered.indexOfFirst { it.id == id }
-        val to = from + by
-        if (from < 0 || to !in ordered.indices) return
+        if (from < 0) return
+        // Past the next one of its kind: the screen lists those with meanings and the others apart.
+        val to = generateSequence(from + by) { it + by }.takeWhile { it in ordered.indices }
+            .firstOrNull { ordered[it].hasMeanings == ordered[from].hasMeanings } ?: return
         ordered.add(to, ordered.removeAt(from))
         ordered.forEachIndexed { place, dictionary ->
             if (dictionary.priority != place) dao.setPriority(dictionary.id, place)

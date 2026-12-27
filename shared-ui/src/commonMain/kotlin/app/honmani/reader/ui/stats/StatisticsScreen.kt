@@ -131,6 +131,7 @@ import app.honmani.reader.sharedui.resources.stats_speed_value
 import app.honmani.reader.sharedui.resources.stats_streak
 import app.honmani.reader.sharedui.resources.stats_title
 import app.honmani.reader.sharedui.resources.stats_today
+import app.honmani.reader.sharedui.resources.stats_today_none
 import app.honmani.reader.sharedui.resources.stats_total
 import app.honmani.reader.sharedui.resources.stats_under_a_minute
 import app.honmani.reader.sharedui.resources.stats_vs_last_week
@@ -388,8 +389,12 @@ private fun Headline(summary: PeriodSummary, onInfo: () -> Unit) {
                 )
                 InfoButton(stringResource(Res.string.stats_title), onClick = onInfo)
             }
-            Text(duration(summary.seconds), style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.primary)
-            Text(characters(summary.characters), style = MaterialTheme.typography.titleMedium)
+            if (summary.period == StatsPeriod.TODAY && summary.seconds == 0L && summary.characters == 0L) {
+                Text(stringResource(Res.string.stats_today_none), style = MaterialTheme.typography.headlineSmall)
+            } else {
+                Text(duration(summary.seconds), style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.primary)
+                Text(characters(summary.characters), style = MaterialTheme.typography.titleMedium)
+            }
             when (val hint = TodayHint.of(summary)) {
                 is TodayHint.KeepStreak -> stringResource(Res.string.stats_keep_streak, hint.days)
                 is TodayHint.Yesterday -> stringResource(Res.string.stats_yesterday, duration(hint.seconds))

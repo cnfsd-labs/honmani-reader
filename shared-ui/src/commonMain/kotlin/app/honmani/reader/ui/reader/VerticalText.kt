@@ -43,12 +43,24 @@ object VerticalText {
             // One character of room for punctuation that hangs.
             val columns = columns(text, (height / size).toInt() - 1)
             page = Page(size, columns)
-            if (columns.size * size * COLUMN_PITCH <= width) return page
+            if (columns.size * size * COLUMN_PITCH <= width) return page.copy(columns = balanced(text, columns))
         }
         return page
     }
 
+    /** A last column of a character or two looks forgotten: the columns get a little shorter then, as long as no new one starts. */
+    private fun balanced(text: String, columns: List<List<Cell>>): List<List<Cell>> {
+        if (columns.size < 2) return columns
+        val longest = columns.maxOf { it.size }
+        return generateSequence(longest) { it - 1 }.takeWhile { it >= longest * 2 / 3 }
+            .map { columns(text, it) }
+            .takeWhile { it.size <= columns.size }
+            .firstOrNull { shorter -> shorter.last().count { it.glyph !in HANGING } > FORGOTTEN } ?: columns
+    }
+
     const val COLUMN_PITCH = 1.7f
+
+    private const val FORGOTTEN = 2
 
     private val SMALL = "ぁぃぅぇぉっゃゅょゎゕゖァィゥェォッャュョヮヵヶ".map { it.toString() }.toSet()
 

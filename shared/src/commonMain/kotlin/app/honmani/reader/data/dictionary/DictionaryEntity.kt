@@ -44,6 +44,9 @@ data class DictionaryEntity(
     /** Characters of a kanji dictionary ([KanjiEntity]). */
     @ColumnInfo(name = "kanji_count") val kanjiCount: Int = 0,
 ) {
+    /** Whether it says what words mean; the others hold pitch accents, frequencies or kanji. */
+    val hasMeanings: Boolean get() = termCount > 0
+
     companion object {
         const val OCCURRENCE_BASED = "occurrence-based"
     }

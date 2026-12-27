@@ -10,6 +10,7 @@ import app.honmani.reader.data.library.BookImporter
 import app.honmani.reader.data.library.FolderResult
 import app.honmani.reader.data.library.Folders
 import app.honmani.reader.data.words.WordEntity
+import app.honmani.reader.data.words.WordLookupEntity
 import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -38,6 +39,29 @@ class SharedDatabaseTest {
     @After
     fun tearDown() {
         database.close()
+    }
+
+    @Test
+    fun findsLookupsThatShareASentence() = runBlocking {
+        val dao = database.wordDao()
+        suspend fun word(expression: String, ignored: Boolean = false) = dao.insert(
+            WordEntity(
+                expression = expression, reading = "", gloss = "", ignored = ignored, lookupCount = 1, firstLookedUpAt = 1, lastLookedUpAt = 1,
+                rankKey = 1.0, lastSentence = "", lastSurfaceStart = 0, lastSurfaceEnd = 0,
+            ),
+        )
+        suspend fun lookup(word: Long, sentence: String) =
+            dao.insertLookup(WordLookupEntity(wordId = word, surface = "", sentence = sentence, surfaceStart = 0, surfaceEnd = 1, lookedUpAt = 1))
+        val cat = word("猫")
+        val dog = word("犬")
+        val name = word("太郎", ignored = true)
+        lookup(cat, "猫と犬。")
+        lookup(dog, "猫と犬。")
+        lookup(name, "猫と犬。")
+        lookup(word("は"), "猫と犬。")
+        lookup(cat, "猫だけ。")
+        lookup(cat, "猫だけ。")
+        assertEquals(setOf(cat to "猫と犬。", dog to "猫と犬。"), dao.lookupsSharingASentence().map { it.wordId to it.sentence }.toSet())
     }
 
     @Test

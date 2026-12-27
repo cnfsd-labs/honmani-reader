@@ -3,6 +3,7 @@ package app.honmani.reader.ui.progress
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -50,12 +51,15 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -88,6 +92,7 @@ import app.honmani.reader.sharedui.resources.milestone_hours
 import app.honmani.reader.sharedui.resources.milestone_speed
 import app.honmani.reader.sharedui.resources.milestone_words
 import app.honmani.reader.sharedui.resources.progress_calendar
+import app.honmani.reader.sharedui.resources.progress_calendar_day
 import app.honmani.reader.sharedui.resources.progress_calendar_legend
 import app.honmani.reader.sharedui.resources.progress_calendar_less
 import app.honmani.reader.sharedui.resources.progress_calendar_minutes
@@ -121,6 +126,8 @@ import app.honmani.reader.sharedui.resources.progress_retention
 import app.honmani.reader.sharedui.resources.progress_retention_none
 import app.honmani.reader.sharedui.resources.progress_retention_value
 import app.honmani.reader.sharedui.resources.progress_reviews
+import app.honmani.reader.sharedui.resources.progress_reviews_done
+import app.honmani.reader.sharedui.resources.progress_reviews_due
 import app.honmani.reader.sharedui.resources.progress_reviews_new
 import app.honmani.reader.sharedui.resources.progress_reviews_today
 import app.honmani.reader.sharedui.resources.progress_to_next
@@ -237,6 +244,7 @@ private fun ProgressContent(
                 if (current.skillKnown) SkillSection(current, onOpenBook)
                 KanjiMapEntry()
                 HighlightCard(onOpenPlace)
+                NowReadableCard(onOpenPlace)
                 if (current.reviews.any) ReviewCard(current.reviews, onReview)
                 if (current.anyReading) SummaryEntry()
             }
@@ -254,6 +262,7 @@ private fun ProgressContent(
                     if (current.skillKnown) SkillSection(current, onOpenBook)
                     KanjiMapEntry()
                     HighlightCard(onOpenPlace)
+                    NowReadableCard(onOpenPlace)
                 }
             }
         }
@@ -393,7 +402,7 @@ private fun LevelCard(state: ProgressUiState, readNext: ReadNext?, onReadNext: (
     }
 }
 
-/** The review in one card: cards answered today, how many were remembered over the last 30 days, and the words in review. */
+/** The review in one card: cards that wait today, or those answered once none do, how many were remembered over the last 30 days, and the words in review. */
 @Composable
 fun ReviewCard(reviews: ReviewSummary, onReview: () -> Unit) {
     Card(onClick = onReview, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), modifier = Modifier.fillMaxWidth()) {
@@ -408,7 +417,11 @@ fun ReviewCard(reviews: ReviewSummary, onReview: () -> Unit) {
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ReviewFigure(number(reviews.today.toLong()), stringResource(Res.string.progress_reviews_today), Modifier.weight(1f))
+                if (reviews.due > 0) {
+                    ReviewFigure(number(reviews.due.toLong()), stringResource(Res.string.progress_reviews_due), Modifier.weight(1f))
+                } else {
+                    ReviewFigure(number(reviews.today.toLong()), stringResource(Res.string.progress_reviews_today), Modifier.weight(1f))
+                }
                 ReviewFigure(
                     reviews.retention?.let { stringResource(Res.string.progress_retention_value, Math.round(it * 100).toInt()) } ?: NO_VALUE,
                     stringResource(Res.string.progress_retention),
@@ -417,7 +430,8 @@ fun ReviewCard(reviews: ReviewSummary, onReview: () -> Unit) {
                 ReviewFigure(number(reviews.inReview.toLong()), stringResource(Res.string.progress_words_in_review), Modifier.weight(1f))
             }
             val note = when {
-                reviews.today > 0 -> listOf(
+                reviews.today > 0 -> listOfNotNull(
+                    if (reviews.due > 0) stringResource(Res.string.progress_reviews_done, reviews.today) else null,
                     pluralStringResource(Res.plurals.progress_reviews_new, reviews.newToday, reviews.newToday),
                     duration(reviews.todayMillis / 1000),
                 ).joinToString(" · ")
@@ -503,7 +517,8 @@ private fun StampDialog(milestone: Milestone, onDismiss: () -> Unit) {
 
 /**
  * Every milestone by kind: reached ones with their date, the others greyed with their goal. Each
- * kind fills its rows evenly (seven goals as four and three), so none sits alone in a row.
+ * kind fills its rows evenly (seven goals as four and three), so none sits alone in a row; where every
+ * kind fits one row, the tiles of all stand in the same columns.
  */
 @Composable
 private fun AllMilestones(milestones: List<Milestone>, onShow: (Milestone) -> Unit, recentSince: LocalDate) {
@@ -517,7 +532,9 @@ private fun AllMilestones(milestones: List<Milestone>, onShow: (Milestone) -> Un
             val minTile = MIN_TILE_WIDTH * LocalDensity.current.fontScale.coerceAtLeast(1f)
             val maxColumns = ((maxWidth - PAGE_PADDING * 2 + TILE_SPACING) / (minTile + TILE_SPACING)).toInt().coerceAtLeast(2)
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                for ((kind, goals) in milestones.groupBy { it.kind }) {
+                val kinds = milestones.groupBy { it.kind }
+                val most = kinds.values.maxOfOrNull { it.size } ?: 0
+                for ((kind, goals) in kinds) {
                     Column(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier
@@ -526,7 +543,7 @@ private fun AllMilestones(milestones: List<Milestone>, onShow: (Milestone) -> Un
                             .padding(horizontal = PAGE_PADDING, vertical = 16.dp),
                     ) {
                         Text(stringResource(kindName(kind)), style = MaterialTheme.typography.titleSmall)
-                        val columns = Progression.columns(goals.size, maxColumns)
+                        val columns = if (most <= maxColumns) most else Progression.columns(goals.size, maxColumns)
                         for (row in goals.chunked(columns)) {
                             Row(horizontalArrangement = Arrangement.spacedBy(TILE_SPACING)) {
                                 for (milestone in row) {
@@ -606,6 +623,7 @@ private fun ReadingCalendar(calendar: Map<LocalDate, Long>, today: LocalDate) {
         eInk = LocalEInk.current,
     )
     val days = calendar.count { (day, seconds) -> day >= firstMonday && seconds >= 60 }
+    var chosen by rememberSaveable { mutableStateOf<LocalDate?>(null) }
     // How many weeks the newest shown week is from this one.
     var newerBy by rememberSaveable { mutableIntStateOf(0) }
     val locale = LocalLocale.current.platformLocale
@@ -655,7 +673,17 @@ private fun ReadingCalendar(calendar: Map<LocalDate, Long>, today: LocalDate) {
                     MonthLabels(shownFirst, weeks, today, cellDp + GAP, Modifier.padding(start = DAY_NAMES))
                     Row {
                         DayNames(cellDp + GAP)
-                        Canvas(modifier = Modifier.weight(1f).height((cellDp + GAP) * 7 - GAP).semantics { contentDescription = summary }) {
+                        val marked = MaterialTheme.colorScheme.onSurface
+                        Canvas(
+                            modifier = Modifier.weight(1f).height((cellDp + GAP) * 7 - GAP).semantics { contentDescription = summary }
+                                .pointerInput(shownFirst, weeks, today) {
+                                    detectTapGestures { at ->
+                                        val step = (cellDp + GAP).toPx()
+                                        val day = shownFirst.plusDays((at.x / step).toInt().coerceIn(0, weeks - 1) * 7L + (at.y / step).toInt().coerceIn(0, 6))
+                                        chosen = day.takeIf { it <= today && it != chosen }
+                                    }
+                                },
+                        ) {
                             val cell = cellDp.toPx()
                             val step = (cellDp + GAP).toPx()
                             for (week in 0 until weeks) {
@@ -665,6 +693,9 @@ private fun ReadingCalendar(calendar: Map<LocalDate, Long>, today: LocalDate) {
                                     val minutes = (calendar[day] ?: 0L) / 60
                                     val origin = Offset(week * step, weekday * step)
                                     drawDay(minutes, origin, cell, look)
+                                    if (day == chosen) {
+                                        drawRoundRect(marked, topLeft = origin, size = Size(cell, cell), cornerRadius = CornerRadius(2.dp.toPx()), style = Stroke(1.5.dp.toPx()))
+                                    }
                                 }
                             }
                         }
@@ -672,16 +703,24 @@ private fun ReadingCalendar(calendar: Map<LocalDate, Long>, today: LocalDate) {
                 }
             }
             val legend = stringResource(Res.string.progress_calendar_legend)
-            Row(
+            val dateFormat = remember { mediumDateFormat() }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              Text(
+                  chosen?.let { stringResource(Res.string.progress_calendar_day, it.format(dateFormat), duration(calendar[it] ?: 0L)) }.orEmpty(),
+                  style = MaterialTheme.typography.bodyMedium,
+                  modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+              )
+              Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
-                modifier = Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = legend },
-            ) {
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.clearAndSetSemantics { contentDescription = legend },
+              ) {
                 Text(stringResource(Res.string.progress_calendar_less), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Canvas(Modifier.size((MIN_CELL + GAP) * LEGEND_MINUTES.size - GAP, MIN_CELL)) {
                     LEGEND_MINUTES.forEachIndexed { i, minutes -> drawDay(minutes, Offset(i * (MIN_CELL + GAP).toPx(), 0f), MIN_CELL.toPx(), look) }
                 }
                 Text(stringResource(Res.string.progress_calendar_more), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+              }
             }
         }
     }

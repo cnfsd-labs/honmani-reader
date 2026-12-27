@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
@@ -32,7 +33,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,6 +49,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.honmani.reader.data.library.BookEntity
+import app.honmani.reader.data.library.HighlightEntity
+import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.platform.LocalPlatformActions
 import app.honmani.reader.sharedui.platform.rememberMessages
 import app.honmani.reader.sharedui.platform.textOf
@@ -62,6 +68,7 @@ import app.honmani.reader.sharedui.resources.highlight_extent_paragraph
 import app.honmani.reader.sharedui.resources.highlight_extent_selection
 import app.honmani.reader.sharedui.resources.highlight_extent_sentence
 import app.honmani.reader.sharedui.resources.highlight_remove
+import app.honmani.reader.sharedui.resources.highlight_share
 import app.honmani.reader.sharedui.resources.ic_copy
 import app.honmani.reader.sharedui.resources.lookup_copied
 import app.honmani.reader.sharedui.resources.lookup_copy_sentence
@@ -90,6 +97,8 @@ data class HighlightControls(
     /** The extent the reader chose last (see [HighlightExtent.initial]) and what remembers a chip they tap. */
     val rememberedExtent: String? = null,
     val onExtentChosen: (HighlightExtent) -> Unit = {},
+    /** The tapped highlight, to share as a picture; null for a new one. */
+    val existing: HighlightEntity? = null,
 )
 
 /** Whether the colours stand under the first word: who taps a word inside a highlight mostly wants its meaning. */
@@ -184,6 +193,21 @@ internal fun HighlightBar(controls: HighlightControls, inset: Dp = 20.dp) {
                         Icon(Icons.Filled.Check, contentDescription = null, tint = Color.Black, modifier = Modifier.size(16.dp))
                     }
                 }
+            }
+        }
+        controls.existing?.let { highlight ->
+            var picturing by rememberSaveable(highlight.id) { mutableStateOf(false) }
+            IconButton(onClick = { picturing = true }) {
+                Icon(
+                    Icons.Filled.Share,
+                    contentDescription = stringResource(Res.string.highlight_share),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (picturing) {
+                val container = LocalHonmaniContainer.current
+                val book by produceState<BookEntity?>(null, highlight.contentHash) { value = container.bookDao.findByHash(highlight.contentHash) }
+                QuoteDialog(highlight.text, book, onDismiss = { picturing = false })
             }
         }
         if (controls.onRemove != null) {

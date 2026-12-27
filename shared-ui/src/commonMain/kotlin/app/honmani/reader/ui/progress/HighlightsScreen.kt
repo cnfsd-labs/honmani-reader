@@ -35,14 +35,16 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.honmani.reader.data.library.BookEntity
 import app.honmani.reader.data.library.HighlightEntity
+import app.honmani.reader.sharedui.platform.LayoutMode
+import app.honmani.reader.sharedui.platform.LocalLayoutMode
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_back
 import app.honmani.reader.sharedui.resources.highlights_title
-import app.honmani.reader.sharedui.resources.review_open_in_book
 import app.honmani.reader.ui.HonmaniTopAppBar
 import app.honmani.reader.ui.reader.HIGHLIGHT_NAMES
 import app.honmani.reader.ui.reader.HIGHLIGHT_SWATCHES
 import app.honmani.reader.ui.reader.QuoteCard
+import app.honmani.reader.ui.reader.QuoteDialog
 import app.honmani.reader.ui.reader.rememberClothLook
 import org.jetbrains.compose.resources.stringResource
 
@@ -68,12 +70,16 @@ internal data class Clipping(val highlight: HighlightEntity, val book: BookEntit
     }
 }
 
-/** Every highlight of every book as a wall of small pages, each in its book's colour; a tap opens the book there. */
+/** Every highlight of every book as a wall of small pages, each in its book's colour; a tap opens the whole passage. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun HighlightsDialog(all: List<Clipping>, onOpen: (Clipping) -> Unit, onDismiss: () -> Unit) {
     var color by rememberSaveable { mutableStateOf<Int?>(null) }
     val counts = remember(all) { all.groupingBy { it.highlight.color.coerceIn(HIGHLIGHT_SWATCHES.indices) }.eachCount().toSortedMap() }
+    var openId by rememberSaveable { mutableStateOf<Long?>(null) }
+    openId?.let { id -> all.find { it.highlight.id == id } }?.let { clipping ->
+        QuoteDialog(clipping.highlight.text, clipping.book, onOpenInBook = { onOpen(clipping) }, onDismiss = { openId = null })
+    }
     val shown = remember(all, color) { all.filter { color == null || it.highlight.color == color } }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Scaffold(
@@ -98,7 +104,7 @@ internal fun HighlightsDialog(all: List<Clipping>, onOpen: (Clipping) -> Unit, o
                     }
                 }
                 LazyVerticalStaggeredGrid(
-                    columns = StaggeredGridCells.Adaptive(156.dp),
+                    columns = StaggeredGridCells.Adaptive(if (LocalLayoutMode.current == LayoutMode.Expanded) 220.dp else 156.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalItemSpacing = 12.dp,
                     contentPadding = PaddingValues(16.dp),
@@ -108,9 +114,9 @@ internal fun HighlightsDialog(all: List<Clipping>, onOpen: (Clipping) -> Unit, o
                         Box(
                             Modifier
                                 .clip(RoundedCornerShape(12.dp))
-                                .clickable(role = Role.Button, onClickLabel = stringResource(Res.string.review_open_in_book)) { onOpen(clipping) },
+                                .clickable(role = Role.Button) { openId = clipping.highlight.id },
                         ) {
-                            QuoteCard(clipping.excerpt, clipping.book.title, rememberClothLook(clipping.book), ratio = clipping.ratio, signed = false, small = true)
+                            QuoteCard(clipping.excerpt, clipping.book.title, rememberClothLook(clipping.book), ratio = clipping.ratio, signed = false, small = true, ribbon = if (counts.size > 1) HIGHLIGHT_SWATCHES[clipping.highlight.color.coerceIn(HIGHLIGHT_SWATCHES.indices)] else null)
                         }
                     }
                 }

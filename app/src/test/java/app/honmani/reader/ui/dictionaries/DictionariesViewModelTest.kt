@@ -94,6 +94,20 @@ class DictionariesViewModelTest {
     }
 
     @Test
+    fun aDictionaryMovesPastThoseOfTheOtherKind() = runTest {
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+        fun meanings() = (viewModel.uiState.value as DictionariesUiState.Loaded).dictionaries.filter { it.hasMeanings }.map { it.title }
+        dao.insert(dictionary("A").copy(termCount = 5))
+        dao.insert(dictionary("B pitch").copy(metaCount = 5))
+        val last = dao.insert(dictionary("C").copy(termCount = 5))
+        assertEquals(listOf("A", "C"), meanings())
+
+        viewModel.move(last, up = true)
+
+        assertEquals(listOf("C", "A"), meanings())
+    }
+
+    @Test
     fun import_enqueuesTheUri_andImportsShowInState() = runTest {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
 

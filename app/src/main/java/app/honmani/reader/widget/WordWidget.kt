@@ -145,10 +145,14 @@ private fun WordContent(word: WidgetWord?, open: Boolean) {
             )
         }
         Text(if (open) word.gloss else context.getString(R.string.word_widget_ask), style = small(), maxLines = if (low) 1 else 2)
+        if (open && LocalSize.current.height >= ROOMY) {
+            Text(context.getString(R.string.word_widget_next), style = small().copy(fontSize = 11.sp), maxLines = 1, modifier = GlanceModifier.padding(top = 8.dp))
+        }
     }
 }
 
 private val LOW = 90.dp
+private val ROOMY = 150.dp
 
 @Composable
 private fun small() = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 13.sp, textAlign = TextAlign.Center)

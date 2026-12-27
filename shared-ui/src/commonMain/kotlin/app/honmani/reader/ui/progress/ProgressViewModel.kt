@@ -190,7 +190,10 @@ class ProgressViewModel(
                     grades = container.difficultyStore.grades,
                     skill = container.skillTracker.estimate,
                     startHour = { container.daySettings.startHour.value },
-                    reviews = container.reviewRepository.observeSummary(),
+                    reviews = combine(
+                        container.reviewRepository.observeSummary(),
+                        container.reviewRepository.observeDueToday(container.reviewSettings.reviewsPerDay),
+                    ) { summary, due -> summary.copy(due = due.size) },
                     goalMinutes = container.readingGoalSettings.goalMinutes,
                 )
             }

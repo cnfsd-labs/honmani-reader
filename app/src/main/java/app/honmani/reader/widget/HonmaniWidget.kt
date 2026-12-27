@@ -73,7 +73,7 @@ import kotlinx.coroutines.withContext
  * comes from this phone's database; nothing goes over the network.
  */
 class HonmaniWidget : GlanceAppWidget() {
-    override val sizeMode = SizeMode.Responsive(setOf(SMALL, TALL, LARGE))
+    override val sizeMode = SizeMode.Responsive(setOf(SMALL, TALL, TALLER, LARGE))
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         // A running session (about 45 s) is only recomposed by later updates, never started
@@ -93,6 +93,9 @@ class HonmaniWidget : GlanceAppWidget() {
 
         /** Two columns wide on a phone, two rows high: no room for the cover, but for the bar and a tile. */
         val TALL = DpSize(110.dp, 150.dp)
+
+        /** The same on launchers with higher rows: today's goal fits in between. */
+        val TALLER = DpSize(110.dp, 176.dp)
 
         // A 3x2 widget is about 250x180 dp on common launchers (less on some): the large layout
         // fits from 2 rows, the small one stays for 1-row and narrow widgets.
@@ -199,6 +202,10 @@ private fun Content(model: WidgetModel, cover: Bitmap?) {
             }
         } else if (tall) {
             Spacer(GlanceModifier.defaultWeight())
+            if (model.goal != null && LocalSize.current.height >= HonmaniWidget.TALLER.height) {
+                GoalFigures(model.goal, GlanceTheme.colors.onSurfaceVariant, GlanceTheme.colors.surfaceVariant)
+                Spacer(GlanceModifier.defaultWeight())
+            }
             DuePart(model.due, GlanceModifier.fillMaxWidth(), maxLines = 2, tile = true)
             Spacer(GlanceModifier.height(4.dp))
         } else {
@@ -316,24 +323,30 @@ private fun GoalPart(goal: WidgetGoal?, modifier: GlanceModifier) {
             Text(context.getString(R.string.widget_goal_off), style = tileStyle(), maxLines = 2)
             return@Column
         }
+        GoalFigures(goal, GlanceTheme.colors.onSecondaryContainer, GlanceTheme.colors.widgetBackground)
+    }
+}
+
+@Composable
+private fun GoalFigures(goal: WidgetGoal, text: ColorProvider, track: ColorProvider) {
+    val context = LocalContext.current
+    Column(modifier = GlanceModifier.fillMaxWidth()) {
         Text(
             if (goal.met) {
                 context.getString(R.string.widget_goal_met, goal.minutesToday)
             } else {
                 context.getString(R.string.widget_goal_progress, goal.minutesToday, goal.goalMinutes)
             },
-            style = tileStyle(),
+            style = TextStyle(color = text, fontSize = 13.sp, fontWeight = FontWeight.Medium),
             maxLines = 2,
         )
         Spacer(GlanceModifier.height(4.dp))
-        Box(modifier = GlanceModifier.fillMaxWidth()) {
-            LinearProgressIndicator(
-                progress = goal.fraction,
-                modifier = GlanceModifier.fillMaxWidth().height(4.dp),
-                color = GlanceTheme.colors.primary,
-                backgroundColor = GlanceTheme.colors.widgetBackground,
-            )
-        }
+        LinearProgressIndicator(
+            progress = goal.fraction,
+            modifier = GlanceModifier.fillMaxWidth().height(4.dp),
+            color = GlanceTheme.colors.primary,
+            backgroundColor = track,
+        )
     }
 }
 

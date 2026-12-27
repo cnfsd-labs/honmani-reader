@@ -55,6 +55,21 @@ class LookupGroupsTest {
     }
 
     @Test
+    fun aReadingTheDefinitionItselfCorrectsIsNotShown() {
+        val groups = LookupGroups.from(
+            LookupResult(
+                listOf(
+                    entry(jitendex, "栗", "くり", "chestnut"),
+                    entry(jmdict, "栗", "リチ", "（くり）ブナ科の植物。"),
+                    entry(jmdict, "栗", "リツ", "きびしいさま。"),
+                ),
+            ),
+        )
+        assertEquals(listOf("くり", "リツ"), groups.map { it.reading })
+        assertEquals(listOf("JMdict", "Jitendex"), groups.first().sections.map { it.dictionaryTitle }.sorted())
+    }
+
+    @Test
     fun readingsWithTheSameMeaningsBecomeOneEntry() {
         val result = LookupResult(
             listOf(

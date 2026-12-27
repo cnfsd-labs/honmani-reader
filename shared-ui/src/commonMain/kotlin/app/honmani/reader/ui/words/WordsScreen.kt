@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -886,12 +887,12 @@ private fun WordList(
                                 Modifier
                             }
                             )
-                            .padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
+                            .padding(start = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(stringResource(Res.string.anki_known_offer), style = MaterialTheme.typography.bodyMedium)
-                            TextButton(onClick = onOfferKnown) { Text(stringResource(Res.string.anki_known_choose)) }
-                        }
+                        Text(stringResource(Res.string.anki_known_offer), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        TextButton(onClick = onOfferKnown) { Text(stringResource(Res.string.anki_known_choose)) }
+                        Spacer(Modifier.weight(1f))
                         IconButton(onClick = onDismissOffer) {
                             Icon(Icons.Filled.Close, contentDescription = stringResource(Res.string.words_card_hide))
                         }

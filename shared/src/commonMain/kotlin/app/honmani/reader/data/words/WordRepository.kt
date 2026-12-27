@@ -139,6 +139,12 @@ class WordRepository(
     /** The first word with [kanji] in it that was ever looked up; null if there was none. */
     suspend fun firstLookedUpWith(kanji: String): WordEntity? = dao.firstLookedUpWith(kanji)
 
+    /** The sentence of [day] whose looked-up words are all [known] (word ids) by now, with those words; null without one. */
+    suspend fun nowReadable(known: Set<Long>, settled: Long, day: LocalDate): Pair<NowReadable, List<WordEntity>>? {
+        val picked = NowReadable.pick(NowReadable.all(dao.lookupsSharingASentence(), known, settled), day) ?: return null
+        return picked to picked.lookups.mapNotNull { dao.find(it.wordId) }
+    }
+
     /** What to recall of book [bookId], read on [readOn] (ascending), when it is opened [today]. */
     suspend fun welcomeBack(bookId: Long, readOn: List<LocalDate>, today: LocalDate, startOf: (LocalDate) -> Long): WelcomeBack? {
         val from = startOf(readOn.lastOrNull() ?: return null)

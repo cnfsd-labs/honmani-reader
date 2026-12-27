@@ -103,6 +103,8 @@ import app.honmani.reader.sharedui.resources.dictionaries_details_kanji
 import app.honmani.reader.sharedui.resources.dictionaries_details_meta
 import app.honmani.reader.sharedui.resources.dictionaries_details_pitch
 import app.honmani.reader.sharedui.resources.dictionaries_empty
+import app.honmani.reader.sharedui.resources.dictionaries_extras
+import app.honmani.reader.sharedui.resources.dictionaries_meanings
 import app.honmani.reader.sharedui.resources.dictionaries_order_hint
 import app.honmani.reader.sharedui.resources.dictionaries_title
 import app.honmani.reader.sharedui.resources.dictionary_deleted
@@ -126,7 +128,6 @@ import app.honmani.reader.sharedui.resources.import_keep_open_desktop
 import app.honmani.reader.sharedui.resources.import_preparing
 import app.honmani.reader.sharedui.resources.import_queued
 import app.honmani.reader.sharedui.resources.import_running
-import app.honmani.reader.sharedui.resources.installed_title
 import app.honmani.reader.sharedui.resources.updates_checking
 import app.honmani.reader.sharedui.resources.updates_none
 import app.honmani.reader.ui.HonmaniTopAppBar
@@ -240,14 +241,18 @@ private fun DictionariesContent(
                         )
                     }
                 }
-                if (uiState.dictionaries.isNotEmpty()) {
-                    item(key = "installed-title") {
+                // Those with meanings are read in their order; the others add something beside the word.
+                val (meanings, extras) = uiState.dictionaries.partition { it.hasMeanings }
+                for ((index, group) in listOf(meanings, extras).filter { it.isNotEmpty() }.withIndex()) {
+                    item(key = "installed-$index") {
                         Column {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(modifier = Modifier.weight(1f)) { SectionTitle(stringResource(Res.string.installed_title)) }
-                                UpdateCheckButton(uiState, onCheckUpdates)
+                                Box(modifier = Modifier.weight(1f)) {
+                                    SectionTitle(stringResource(if (group === meanings) Res.string.dictionaries_meanings else Res.string.dictionaries_extras))
+                                }
+                                if (index == 0) UpdateCheckButton(uiState, onCheckUpdates)
                             }
-                            if (uiState.dictionaries.size > 1) {
+                            if (group === meanings && group.size > 1) {
                                 Text(
                                     text = stringResource(Res.string.dictionaries_order_hint),
                                     style = MaterialTheme.typography.bodySmall,
@@ -257,20 +262,20 @@ private fun DictionariesContent(
                             }
                         }
                     }
-                }
-                itemsIndexed(uiState.dictionaries, key = { _, it -> it.id }) { i, dictionary ->
-                    DictionaryRow(
-                        dictionary = dictionary,
-                        canMoveUp = i > 0,
-                        canMoveDown = i < uiState.dictionaries.lastIndex,
-                        onMove = { up -> onMove(dictionary.id, up) },
-                        deleting = dictionary.id in uiState.deleting,
-                        update = uiState.updates[dictionary.id],
-                        updating = dictionary.id in uiState.updating,
-                        onSetEnabled = { onSetEnabled(dictionary.id, it) },
-                        onDelete = { pendingDeleteId = dictionary.id },
-                        onUpdate = onUpdate,
-                    )
+                    itemsIndexed(group, key = { _, it -> it.id }) { i, dictionary ->
+                        DictionaryRow(
+                            dictionary = dictionary,
+                            canMoveUp = i > 0,
+                            canMoveDown = i < group.lastIndex,
+                            onMove = { up -> onMove(dictionary.id, up) },
+                            deleting = dictionary.id in uiState.deleting,
+                            update = uiState.updates[dictionary.id],
+                            updating = dictionary.id in uiState.updating,
+                            onSetEnabled = { onSetEnabled(dictionary.id, it) },
+                            onDelete = { pendingDeleteId = dictionary.id },
+                            onUpdate = onUpdate,
+                        )
+                    }
                 }
                 if (uiState.dictionaries.isEmpty() && uiState.imports.isEmpty()) {
                     item {

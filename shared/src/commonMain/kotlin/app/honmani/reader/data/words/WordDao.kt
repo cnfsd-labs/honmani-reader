@@ -281,6 +281,14 @@ interface WordDao : TombstoneWriter {
     )
     suspend fun firstLookedUpWith(kanji: String): WordEntity?
 
+    /** The kept lookups of sentences in which several words were looked up; those of ignored words and of a single kana (a tap that missed) left out. */
+    @Query(
+        "SELECT word_lookup.* FROM word_lookup JOIN word ON word.id = word_lookup.word_id " +
+            "WHERE word.ignored = 0 AND (length(word.expression) > 1 OR word.expression >= '一') AND word_lookup.sentence IN (" +
+            "SELECT sentence FROM word_lookup WHERE origin = 'READER' AND sentence <> '' GROUP BY sentence HAVING COUNT(DISTINCT word_id) > 1)",
+    )
+    suspend fun lookupsSharingASentence(): List<WordLookupEntity>
+
     /** The words looked up in a book at [from] or later, the latest first. */
     @Query(
         "SELECT word.* FROM word JOIN word_lookup ON word_lookup.word_id = word.id " +
