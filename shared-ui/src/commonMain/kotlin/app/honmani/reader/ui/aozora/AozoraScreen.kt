@@ -358,7 +358,8 @@ private fun subtitle(work: AozoraWork): String {
     val parts = listOfNotNull(
         // What the number beside it means.
         work.difficulty?.let { difficultyLevel(it) },
-        work.characters?.let { lengthText(it) },
+        // Short, so the author fits beside it; the details have the characters too.
+        work.characters?.let { shortLength(it) },
         work.author.takeIf { it.isNotEmpty() },
         stringResource(Res.string.aozora_old_kana).takeIf { work.oldKana },
     )
@@ -432,6 +433,11 @@ private fun WorkDetails(work: AozoraWork, download: AozoraDownload?, onAdd: () -
 }
 
 /** "2,000 characters (3 pages)": the pages of a paperback, up to a whole one. */
+@Composable
+private fun shortLength(characters: Int): String =
+    (PrintedAmount.of(characters.toLong()) as? PrintedAmount.Pages)?.count?.let { pluralStringResource(Res.plurals.aozora_pages, it, it) }
+        ?: characters(roundedLength(characters))
+
 @Composable
 private fun lengthText(characters: Int): String {
     val length = characters(roundedLength(characters))

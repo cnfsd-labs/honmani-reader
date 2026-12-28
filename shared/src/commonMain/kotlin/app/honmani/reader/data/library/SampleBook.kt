@@ -11,6 +11,8 @@ package app.honmani.reader.data.library
  */
 enum class SampleBook(val fileName: String, val title: String, val author: String) {
     // In order of their grade (version 7): 44, 51, 56, 64, 73, 80, 85, 92, 93.
+    /** Two pages, too short for a grade: the easiest of all. */
+    KYONEN("kyonen.epub", "去年の木", "新美南吉"),
     RYORI("ryori.epub", "注文の多い料理店", "宮沢賢治"),
     GON("gon.epub", "ごんぎつね", "新美南吉"),
     TEBUKURO("tebukuro.epub", "手袋を買いに", "新美南吉"),
@@ -25,7 +27,10 @@ enum class SampleBook(val fileName: String, val title: String, val author: Strin
     val asset: String get() = "samples/$fileName"
 
     companion object {
-        /** A short children's story: a first book a learner can finish. */
-        val FIRST = TEBUKURO
+        /** A story of two pages in simple words: a first book a learner can finish at once. */
+        val FIRST = KYONEN
+
+        /** For who wants more than two pages to begin with. */
+        val LONGER = TEBUKURO
     }
 }

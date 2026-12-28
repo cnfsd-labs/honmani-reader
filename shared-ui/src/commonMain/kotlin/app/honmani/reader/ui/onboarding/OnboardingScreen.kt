@@ -84,6 +84,7 @@ import app.honmani.reader.data.dictionary.CatalogDictionary
 import app.honmani.reader.data.dictionary.DictionaryCatalog
 import app.honmani.reader.data.dictionary.FailureReason
 import app.honmani.reader.data.dictionary.ImportStatus
+import app.honmani.reader.data.library.SampleBook
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.platform.LocalPlatformActions
 import app.honmani.reader.sharedui.platform.PlatformBackHandler
@@ -95,6 +96,7 @@ import app.honmani.reader.sharedui.resources.download_failed_server
 import app.honmani.reader.sharedui.resources.ic_download
 import app.honmani.reader.sharedui.resources.ic_folder
 import app.honmani.reader.sharedui.resources.ic_launcher_art
+import app.honmani.reader.sharedui.resources.ic_open_book
 import app.honmani.reader.sharedui.resources.onboarding_add_book
 import app.honmani.reader.sharedui.resources.onboarding_add_server
 import app.honmani.reader.sharedui.resources.onboarding_book_message
@@ -124,6 +126,7 @@ import app.honmani.reader.sharedui.resources.onboarding_preview_word
 import app.honmani.reader.sharedui.resources.onboarding_ready
 import app.honmani.reader.sharedui.resources.onboarding_retry
 import app.honmani.reader.sharedui.resources.onboarding_sample
+import app.honmani.reader.sharedui.resources.onboarding_sample_longer
 import app.honmani.reader.sharedui.resources.onboarding_skip
 import app.honmani.reader.sharedui.resources.onboarding_skip_dictionaries
 import app.honmani.reader.sharedui.resources.onboarding_step
@@ -274,7 +277,7 @@ enum class OnboardingPage {
  */
 @Composable
 fun OnboardingScreen(
-    onTrySample: () -> Unit,
+    onTrySample: (SampleBook) -> Unit,
     onAddBook: () -> Unit,
     onFreeBooks: () -> Unit,
     onAddServer: () -> Unit,
@@ -328,7 +331,7 @@ private fun OnboardingContent(
     onRetry: () -> Unit,
     onSkipDictionaries: () -> Unit,
     onBackToDictionaries: () -> Unit,
-    onTrySample: () -> Unit,
+    onTrySample: (SampleBook) -> Unit,
     onAddBook: () -> Unit,
     onFreeBooks: () -> Unit,
     onAddServer: () -> Unit,
@@ -497,7 +500,7 @@ private fun BookStep(
     pack: StarterPackState,
     onRetry: () -> Unit,
     onGetDictionaries: () -> Unit,
-    onTrySample: () -> Unit,
+    onTrySample: (SampleBook) -> Unit,
     onAddBook: () -> Unit,
     onFreeBooks: () -> Unit,
     onAddServer: () -> Unit,
@@ -509,10 +512,11 @@ private fun BookStep(
     if (failed) DictionariesCard(pack, onRetry, onGetDictionaries)
     Step(number = 2, title = stringResource(Res.string.onboarding_book_title)) {
         Text(stringResource(Res.string.onboarding_book_message), style = MaterialTheme.typography.bodyMedium.ja())
-        Button(onClick = onTrySample, modifier = Modifier.fillMaxWidth()) {
+        Button(onClick = { onTrySample(SampleBook.FIRST) }, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(Res.string.onboarding_sample))
         }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            SecondaryBookOption(Res.drawable.ic_open_book, stringResource(Res.string.onboarding_sample_longer), { onTrySample(SampleBook.LONGER) })
             SecondaryBookOption(Res.drawable.ic_download, stringResource(Res.string.onboarding_free_books), onFreeBooks)
             SecondaryBookOption(Res.drawable.ic_folder, stringResource(Res.string.onboarding_add_book), onAddBook)
             SecondaryBookOption(Res.drawable.ic_download, stringResource(Res.string.onboarding_add_server), onAddServer)

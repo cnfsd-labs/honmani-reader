@@ -150,6 +150,7 @@ import app.honmani.reader.sharedui.resources.stats_speed_trend
 import app.honmani.reader.sharedui.resources.stats_speed_trend_empty
 import app.honmani.reader.sharedui.resources.stats_speed_value
 import app.honmani.reader.sharedui.resources.stats_speed_wait
+import app.honmani.reader.sharedui.resources.stats_speed_wait_minutes
 import app.honmani.reader.sharedui.resources.stats_streak
 import app.honmani.reader.sharedui.resources.stats_this_week
 import app.honmani.reader.sharedui.resources.stats_title
@@ -552,7 +553,8 @@ private fun Tiles(state: StatisticsUiState) {
     val speedTile: @Composable (Modifier) -> Unit = { modifier ->
         val speedValue = if (allTime) summary.averageCharactersPerHour else summary.charactersPerHour
         val speedDetail = if (speedValue == null) {
-            stringResource(Res.string.stats_speed_wait)
+            val minutes = ((ReadingStats.MIN_SPEED_SECONDS - summary.seconds + 59) / 60).toInt()
+            if (summary.seconds >= 60 && minutes > 0) pluralStringResource(Res.plurals.stats_speed_wait_minutes, minutes, minutes) else stringResource(Res.string.stats_speed_wait)
         } else {
             listOfNotNull(
                 stringResource(Res.string.book_per_hour),

@@ -17,9 +17,9 @@ data class SessionStats(
     val characters: Long = 0L,
     val startedAt: Long? = null,
 ) {
-    /** Characters per hour once at least a minute and some characters have been read; null otherwise. */
+    /** Characters per hour once as much was read as Statistics asks for ([ReadingStats.MIN_SPEED_SECONDS]); null otherwise. */
     val charactersPerHour: Long?
-        get() = if (seconds >= 60 && characters > 0) (characters * 3_600L) / seconds else null
+        get() = if (seconds >= ReadingStats.MIN_SPEED_SECONDS && characters > 0) (characters * 3_600L) / seconds else null
 }
 
 /** Where [ReadingTracker] keeps what it counted, by ttu's book id. */

@@ -592,7 +592,8 @@ class ReadingTrackerTest {
         val live = tracker.sessionSnapshot(7)
         assertEquals(120L, live.seconds)
         assertEquals(450L, live.characters)
-        assertEquals(13_500L, live.charactersPerHour)
+        assertEquals("too little for a speed, as in Statistics", null, live.charactersPerHour)
+        assertEquals(2_700L, live.copy(seconds = 600).charactersPerHour)
 
         // Switching to another book starts a fresh session for that book.
         tracker.setBook(8)

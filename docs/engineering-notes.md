@@ -148,6 +148,7 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
 - **"Don't review"** can be undone in the open word row and in "Ignored and not reviewed".
 - **Editing a card's sentence** changes the kept lookups (`WordRepository.setSentence`); a merge tells lookups by time and written text, not by sentence,
   or the long one would come back.
+- **First book:** 去年の木, two pages in simple words (`SampleBook.FIRST`); 手袋を買いに (about N3) was too hard for the first tap of a beginner and is offered as the longer one.
 - **Review reminder** (`ReviewReminderWorker`): off by default, silent, a device setting (not backed up). Each run plans the next, so it keeps its hour over a clock change.
 - **Meanings on the answer** (`FurtherMeanings.kt`): the next two dictionary senses follow in small text only while the card still
   shows the unedited first sense; own wording and a deck's meaning stand alone. Looked up, not stored.

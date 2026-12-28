@@ -27,6 +27,7 @@ class SampleBookTest {
             "gon.epub" to "77e8f47be27060a82dd65c85659e2bc1198e6970292f2f11cdd8cbdc438003ec",
             "kokoro.epub" to "6402a3a86abb3c8bfe788d6bac263dfbdd2621ac354e1c3a37594c4b4bd8b7e6",
             "kumo.epub" to "6a6b43ed233fe9f84c79eb8f6b6c60b4e2d5a1f3240edd9cea2aec012246399c",
+            "kyonen.epub" to "5f3ff8297be1fde4249440f3c7ed73372701eab0b5e35d663fac6e52761ee91a",
             "neko.epub" to "550d9b1414d861040a8c1745813f1411c107658f564d0663505945f240502d74",
             "rasho.epub" to "955c76ac4e674127698be888ce552de891f8f0cb304e99f9ae8044e343d69e18",
             "ryori.epub" to "e8f949e241a90579f04b6770699efee05932ab4bdf25a5d442c6773f7e6210c2",

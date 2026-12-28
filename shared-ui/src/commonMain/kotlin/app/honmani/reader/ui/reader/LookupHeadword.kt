@@ -35,6 +35,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -63,8 +64,11 @@ import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.lookup_frequency_badge
 import app.honmani.reader.sharedui.resources.lookup_frequency_count_explained
 import app.honmani.reader.sharedui.resources.lookup_frequency_explained
+import app.honmani.reader.sharedui.resources.lookup_pitch_explained
+import app.honmani.reader.sharedui.resources.lookup_pitch_title
 import app.honmani.reader.sharedui.resources.lookup_show_kanji
 import app.honmani.reader.sharedui.resources.word_starred
+import app.honmani.reader.ui.InfoDialog
 import app.honmani.reader.ui.theme.ja
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -276,8 +280,21 @@ internal fun HeadwordWithPitch(
         if (plain) return@FlowRow
         if (LocalShowPitch.current) {
             // Silent for TalkBack: the headword says its reading once, these would be read mora by mora.
-            patterns.drop(if (pitchOnHeadword) 1 else 0).forEach {
-                PitchReading(it, Modifier.padding(bottom = 4.dp).clearAndSetSemantics {})
+            var explaining by remember(group) { mutableStateOf(false) }
+            patterns.forEachIndexed { i, pattern ->
+                if (i == 0 && pitchOnHeadword) return@forEachIndexed
+                PitchReading(
+                    pattern,
+                    Modifier
+                        .padding(bottom = 4.dp)
+                        // The usual accent first; the others step back.
+                        .alpha(if (i == 0) 1f else 0.6f)
+                        .clearAndSetSemantics {}
+                        .pointerInput(Unit) { detectTapGestures { explaining = true } },
+                )
+            }
+            if (explaining) {
+                InfoDialog(stringResource(Res.string.lookup_pitch_title), stringResource(Res.string.lookup_pitch_explained), onDismiss = { explaining = false })
             }
         }
         // Readings merged into this entry (same meanings), after the main one.

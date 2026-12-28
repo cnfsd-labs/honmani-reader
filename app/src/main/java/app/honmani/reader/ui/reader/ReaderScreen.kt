@@ -119,6 +119,7 @@ import app.honmani.reader.ui.anki.rememberCardAccess
 import app.honmani.reader.ui.anki.rememberAnkiEnabled
 import app.honmani.reader.ui.anki.showAnkiResult
 import app.honmani.reader.ui.anki.showVoiceProblem
+import app.honmani.reader.ui.library.ABOVE_CONTINUE
 import app.honmani.reader.ui.library.ABOVE_TOOLBAR
 import app.honmani.reader.ui.library.AddBookStart
 import app.honmani.reader.ui.library.LibraryViewModel
@@ -928,7 +929,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
                     onTrySample = {
                         tab = HomeTab.LIBRARY
                         container.onboardingSettings.finish()
-                        library.addSample()
+                        library.addSample(it)
                     },
                     onAddBook = {
                         tab = HomeTab.LIBRARY
@@ -1271,11 +1272,16 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
             jumpSnackbar,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .then(if (bookBottom > 0.dp) Modifier.padding(bottom = bookBottom) else Modifier.navigationBarsPadding()),
+                .then(if (bookBottom > 0.dp) Modifier.padding(bottom = bookBottom) else Modifier.navigationBarsPadding())
+                // The first hints speak of the bottom edge: it stays free for the tap they ask for.
+                .padding(bottom = if (turnHint) HINT_ABOVE_EDGE else 0.dp),
         )
         // Above the home screen's navigation bar.
         if (atLibrary && !mangaOpen) {
-            SwipeableSnackbarHost(sessionSnackbar, modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 80.dp + ABOVE_TOOLBAR))
+            // And of "Continue reading", what is wanted most after closing a book.
+            val shelf by library.uiState.collectAsStateWithLifecycle()
+            val bubble = if (shelf.continueBook != null) ABOVE_CONTINUE else 0.dp
+            SwipeableSnackbarHost(sessionSnackbar, modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 80.dp + ABOVE_TOOLBAR + bubble))
         }
         }
     }
@@ -1352,6 +1358,9 @@ internal val FOOTER_HEIGHT = 32.dp
 
 /** ttu's book list, which the tabs cover. */
 private const val LIBRARY_PATH = "/manage"
+
+/** Room for a tap at the bottom edge below a hint (about the "medium" edge zone of `tap-bridge.js` minus the bar). */
+private val HINT_ABOVE_EDGE = 48.dp
 
 
 /** The panel leaves most of the page visible. */

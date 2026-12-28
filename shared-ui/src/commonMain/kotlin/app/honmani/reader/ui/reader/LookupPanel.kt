@@ -380,6 +380,7 @@ fun LookupPanel(
             onShorter = onShorterMatch,
             onLonger = onLongerMatch,
             onCopy = { copy(bubble.text) },
+            visible = visible,
             modifier = Modifier
                 .windowInsetsPadding(
                     WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal)

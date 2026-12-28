@@ -79,6 +79,7 @@ import app.honmani.reader.sharedui.resources.lookup_copy_word
 import app.honmani.reader.sharedui.resources.lookup_dont_count
 import app.honmani.reader.sharedui.resources.lookup_dont_count_note
 import app.honmani.reader.sharedui.resources.lookup_mark_known_note
+import app.honmani.reader.sharedui.resources.lookup_match_hint
 import app.honmani.reader.sharedui.resources.lookup_match_longer
 import app.honmani.reader.sharedui.resources.lookup_match_shorter
 import app.honmani.reader.sharedui.resources.lookup_read_aloud_from_here
@@ -252,7 +253,13 @@ internal fun SelectionBubbleRow(
     onLonger: () -> Unit,
     onCopy: () -> Unit,
     modifier: Modifier = Modifier,
+    /** The panel is on screen. */
+    visible: Boolean = true,
 ) {
+    // The first time ever it says what its buttons are for.
+    val container = LocalHonmaniContainer.current
+    // Not while the panel is only drawn in advance, unseen.
+    val explains = remember(visible) { visible && bubble.hasArrows && container.matchHint.take() }
     // The pill is BUBBLE_HEIGHT tall; its buttons take touches over the full BUBBLE_TOUCH_HEIGHT.
     Box(modifier = modifier.height(BUBBLE_TOUCH_HEIGHT)) {
         Box(
@@ -291,6 +298,14 @@ internal fun SelectionBubbleRow(
                         enabled = bubble.canLengthen,
                         onClick = onLonger,
                     ) { Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(20.dp)) }
+                }
+                if (explains) {
+                    Text(
+                        stringResource(Res.string.lookup_match_hint),
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 2,
+                        modifier = Modifier.weight(1f, fill = false).padding(end = 16.dp),
+                    )
                 }
                 if (bubble.canCopy) {
                     BubbleButton(label = stringResource(Res.string.lookup_copy_word), onClick = onCopy) {

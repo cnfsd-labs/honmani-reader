@@ -120,7 +120,7 @@ object ReadingStats {
     private const val MIN_DAY_SECONDS = 60L
 
     /** Speed is shown from ten minutes of reading. */
-    private const val MIN_SPEED_SECONDS = 600L
+    const val MIN_SPEED_SECONDS = 600L
 
     /** The speed is compared with an earlier week from half an hour of reading in that week. */
     private const val MIN_EARLIER_SECONDS = 1_800L

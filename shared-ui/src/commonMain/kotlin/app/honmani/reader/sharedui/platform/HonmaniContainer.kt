@@ -385,6 +385,7 @@ abstract class HonmaniContainer {
     val onboardingSettings: OnboardingSettings by lazy { OnboardingSettings(deviceStore) }
     val readerMenuHint: ReaderMenuHint by lazy { ReaderMenuHint(deviceStore) }
     val savedWordsHint: ReaderMenuHint by lazy { ReaderMenuHint(deviceStore, ReaderMenuHint.SAVED_WORDS) }
+    val matchHint: ReaderMenuHint by lazy { ReaderMenuHint(deviceStore, ReaderMenuHint.MATCH) }
     val edgeTapsHint: EdgeTapsHint by lazy { EdgeTapsHint(deviceStore) }
 
     /** The home-screen widget's, where there is one. */

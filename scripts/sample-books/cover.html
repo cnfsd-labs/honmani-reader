@@ -25,6 +25,7 @@ const B = {
   kokoro: { t: "こころ", a: "夏目漱石", bg: "#5E7D68", ink: "#F6F2E8", line: "rgba(246,242,232,.45)", seal: "#2F3E33", s: "心", size: 190 },
   kumo:   { t: "蜘蛛の糸", a: "芥川龍之介", bg: "#8593A3", ink: "#FFFFFF", line: "rgba(255,255,255,.5)", seal: "#2F3540", s: "糸", size: 160, thread: true },
   tebukuro: { t: "手袋を買いに", a: "新美南吉", bg: "#E9EEF2", ink: "#2C3A4A", line: "rgba(44,58,74,.35)", seal: "#B5533C", s: "狐", size: 140, snow: true },
+  kyonen: { t: "去年の木", a: "新美南吉", bg: "#F1E4CB", ink: "#4A3A28", line: "rgba(74,58,40,.35)", seal: "#4F6B4A", s: "鳥", size: 180, tree: true },
   gon: { t: "ごんぎつね", a: "新美南吉", bg: "#C8642E", ink: "#FFF6EA", line: "rgba(255,246,234,.5)", seal: "#3A2A1E", s: "栗", size: 150 },
   ryori:  { t: "注文の多い料理店", a: "宮沢賢治", bg: "#3E5C3A", ink: "#F3EEDC", line: "rgba(243,238,220,.45)", seal: "#B7792E", s: "森", size: 112 },
 }[new URLSearchParams(location.search).get("v")];
@@ -38,6 +39,18 @@ if (B.snow) for (let i = 0; i < 90; i++) {
   motif += `<circle cx="${x}" cy="${y}" r="${r}" fill="#9fb3c8" opacity="${0.25 + (i % 4) * 0.1}"/>`;
 }
 if (B.thread) motif = `<line x1="400" y1="0" x2="400" y2="1200" stroke="#fff" stroke-width="2" opacity=".55"/>`;
+if (B.tree) {
+  // A bare tree at the foot, a bird on one of its branches.
+  const branch = (x, y, angle, length, width) => {
+    if (length < 16) return;
+    const x2 = x + Math.cos(angle) * length, y2 = y + Math.sin(angle) * length;
+    motif += `<line x1="${x}" y1="${y}" x2="${x2}" y2="${y2}" stroke="#8A6A45" stroke-width="${width}" stroke-linecap="round" opacity=".5"/>`;
+    branch(x2, y2, angle - 0.42, length * 0.74, width * 0.66);
+    branch(x2, y2, angle + 0.36, length * 0.78, width * 0.66);
+  };
+  branch(330, 1150, -Math.PI / 2, 190, 26);
+  motif += `<path d="M300 408 q26 -40 62 -22 l24 -6 -16 20 q-8 34 -44 34 l-46 14 z" fill="#4F6B4A" opacity=".95"/>`;
+}
 document.getElementById("root").innerHTML = `<div class="c" style="--bg:${B.bg};--ink:${B.ink};--line:${B.line};--seal:${B.seal};--size:${B.size}px">
   <svg class="motif" viewBox="0 0 800 1200">${motif}</svg>
   <div class="frame"></div>

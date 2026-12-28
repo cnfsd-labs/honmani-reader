@@ -276,7 +276,7 @@ internal fun LibraryToolbar(
                                 )
                             },
                         )
-                    } else {
+                    } else if (uiState.filter != null || uiState.counts.values.sum() >= FILTERS_FROM) {
                         StatusFilters(uiState.filter, uiState.counts, onFilter)
                     }
                 }
@@ -615,3 +615,9 @@ internal fun ActionTooltip(label: String, content: @Composable () -> Unit) {
 
 /** Lifts a message over the floating toolbar, so its buttons stay in reach. */
 val ABOVE_TOOLBAR = 64.dp
+
+/** And over the "Continue reading" above it. */
+val ABOVE_CONTINUE = 60.dp
+
+/** With fewer books than this all of them are in sight, and the reading-status filters only raise questions. */
+private const val FILTERS_FROM = 6

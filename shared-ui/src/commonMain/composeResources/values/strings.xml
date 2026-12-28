@@ -246,8 +246,8 @@
     <string name="aozora_search">Search by title or author</string>
     <string name="aozora_include_old">Include old spelling (旧仮名・旧字)</string>
     <plurals name="aozora_count">
-        <item quantity="one">%1$s work · list of %2$s</item>
-        <item quantity="other">%1$s works · list of %2$s</item>
+        <item quantity="one">%1$s work (%2$s) · number: difficulty 1–100</item>
+        <item quantity="other">%1$s works (%2$s) · number: difficulty 1–100</item>
     </plurals>
     <string name="aozora_level_beyond">N1+</string>
     <string name="aozora_no_results">No works match.</string>
@@ -1317,8 +1317,11 @@
         <item quantity="one">%1$d stroke</item>
         <item quantity="other">%1$d strokes</item>
     </plurals>
+    <string name="lookup_pitch_title">Pitch accent</string>
+    <string name="lookup_pitch_explained">The line shows where the voice is high; where it steps down, the voice drops. A word can have several accents: all of them are right, the first is the usual one. You can turn this off in Settings → Reading.</string>
+    <string name="lookup_match_hint">Wrong word? Shorter or longer</string>
     <string name="lookup_show_more">More details</string>
-    <string name="lookup_show_less">Fewer meanings</string>
+    <string name="lookup_show_less">Fewer details</string>
     <string name="lookup_frequency_explained">Frequency rank in %1$s: number %2$s among the most common Japanese words. The lower the number, the more often you will meet the word.</string>
     <string name="lookup_frequency_count_explained">Frequency in %1$s: %2$s. This list counts how often the word occurs, so a higher number means a more common word.</string>
     <string name="lookup_expand">Show this word</string>
@@ -1389,7 +1392,7 @@
     <string name="lookup_copy_sentence">Copy sentence</string>
     <string name="lookup_edit">Edit and look up</string>
     <string name="lookup_copied">Copied</string>
-    <string name="lookup_read_sentence">Read sentence</string>
+    <string name="lookup_read_sentence">Read sentence aloud</string>
     <string name="lookup_read_aloud_from_here">Read aloud from here</string>
     <string name="lookup_match_shorter">Match one character less</string>
     <string name="lookup_match_longer">Match one character more</string>
@@ -1481,8 +1484,8 @@
     <string name="review_scope_today">Today</string>
     <string name="review_scope_group">Practise a group</string>
     <string name="review_scope_books">Practise the words of a book</string>
-    <!-- Cards due today, and those that would be reviewed early or are new -->
-    <string name="review_scope_count">%1$d due · %2$d more</string>
+    <!-- Cards due today, and those that are new or would be reviewed early -->
+    <string name="review_scope_count">%1$d due today · %2$d not yet</string>
     <string name="review_scope_none">No cards</string>
     <string name="review_scope_decks">Anki decks</string>
     <!-- Of an Anki deck: cards due, new words today, words for later days -->
@@ -2056,6 +2059,10 @@
         <item quantity="other">%1$s characters</item>
     </plurals>
     <string name="stats_speed">Reading speed</string>
+    <plurals name="stats_speed_wait_minutes">
+        <item quantity="one">after %1$d more minute of reading</item>
+        <item quantity="other">after %1$d more minutes of reading</item>
+    </plurals>
     <string name="stats_speed_wait">after 10 minutes of reading</string>
     <string name="stats_speed_value">%1$s characters/hour</string>
     <string name="stats_reviews">Cards reviewed</string>
@@ -2204,8 +2211,9 @@
     <string name="library_dictionaries_failed">The dictionaries were not downloaded. %1$s</string>
     <string name="onboarding_retry">Try again</string>
     <string name="onboarding_book_title">Open a book</string>
-    <string name="onboarding_book_message">Try 手袋を買いに (Niimi Nankichi), a children's story of about JLPT N3 level. Free books from very easy to hard are in Aozora Bunko’s classics, or add your own EPUB or text file.</string>
-    <string name="onboarding_sample">Read the sample book</string>
+    <string name="onboarding_book_message">Start with 去年の木 by Niimi Nankichi, a simple story of two pages. Free books from very easy to hard are in Aozora Bunko’s classics, or add your own EPUB or text file.</string>
+    <string name="onboarding_sample">Read a short, easy story</string>
+    <string name="onboarding_sample_longer">A longer story: 手袋を買いに, about JLPT N3</string>
     <string name="onboarding_add_book">Add a book from this device</string>
     <string name="onboarding_free_books">Find free books, from very easy to hard</string>
     <string name="onboarding_add_server">Add a book server</string>

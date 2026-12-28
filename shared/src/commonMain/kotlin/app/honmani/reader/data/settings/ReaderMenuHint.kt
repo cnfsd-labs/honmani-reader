@@ -18,6 +18,9 @@ class ReaderMenuHint(private val preferences: KeyValueStore, private val key: St
 
     companion object {
         const val SAVED_WORDS = "saved_words_hint_shown"
+
+        /** What − and + beside the looked-up word do. */
+        const val MATCH = "match_hint_shown"
         private const val MENU = "reader_menu_hint_shown"
     }
 }

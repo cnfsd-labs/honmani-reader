@@ -1,4 +1,5 @@
 # key|Aozora card (author/card)|title|author|options — easiest first, as the app lists them
+kyonen|000121/card4719|去年の木|新美南吉|
 tebukuro|000121/card637|手袋を買いに|新美南吉|
 gon|000121/card628|ごんぎつね|新美南吉|
 ryori|000081/card43754|注文の多い料理店|宮沢賢治|
