@@ -62,7 +62,7 @@ internal fun WordEditButton(word: WordEntity, lookups: List<WordLookupEntity>) {
     }
     when (edit) {
         null -> Unit
-        WordEdit.MEANING -> MeaningDialog(word.expression, word.gloss, onSave = { save { words.setGloss(word.id, it) } }, onDismiss = dismiss)
+        WordEdit.MEANING -> MeaningDialog(word.expression, word.reading, word.gloss, onSave = { save { words.setGloss(word.id, it) } }, onDismiss = dismiss)
         WordEdit.SENTENCE -> if (sentence != null) {
             SentenceDialog(word.expression, sentence, onSave = { save { words.setSentence(word.id, sentence, it) } }, onDismiss = dismiss)
         }

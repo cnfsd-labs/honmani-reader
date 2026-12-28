@@ -159,6 +159,9 @@ class WordRepository(
     /** Takes over the reviews of those [ids] that wait for Anki without a card known here; how many. */
     suspend fun reviewHere(ids: List<Long>): Int = ids.chunked(900).sumOf { dao.reviewHere(it) }
 
+    /** Honmani asks the word too; its card in Anki stays known. */
+    suspend fun reviewHereToo(id: Long) = dao.reviewHereToo(id)
+
     suspend fun setAnkiNote(id: Long, noteId: Long?) = dao.setAnkiNote(id, noteId)
 
     /** Marks many words as in Anki (word id to note id) in one transaction: the lists re-read once. */

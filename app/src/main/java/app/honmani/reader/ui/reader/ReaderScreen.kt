@@ -75,6 +75,7 @@ import app.honmani.reader.audio.UiSound
 import app.honmani.reader.data.ai.AiSentenceContext
 import app.honmani.reader.data.library.BookEntity
 import app.honmani.reader.data.library.BookText
+import app.honmani.reader.data.review.NewWords
 import app.honmani.reader.data.settings.ReaderSettings
 import app.honmani.reader.data.stats.ReadingStats
 import app.honmani.reader.data.words.MangaPlace
@@ -607,8 +608,8 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
         flow { emitAll(container.reviewRepository.observeDueToday(container.reviewSettings.reviewsPerDay)) }
     }.collectAsStateWithLifecycle(emptyList())
     val reviewNew by remember(container) {
-        flow { emitAll(container.reviewRepository.observeNewAvailable(container.reviewSettings.newPerDay)) }
-    }.collectAsStateWithLifecycle(0)
+        flow { emitAll(container.reviewRepository.observeNew(container.reviewSettings.newPerDay)) }
+    }.collectAsStateWithLifecycle(NewWords(0, 0))
     LaunchedEffect(viewModel) {
         viewModel.ankiResults.collect { (expression, result) -> showAnkiResult(messages, expression, result) }
     }

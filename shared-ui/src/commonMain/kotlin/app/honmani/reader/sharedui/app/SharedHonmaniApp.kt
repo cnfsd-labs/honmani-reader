@@ -117,7 +117,6 @@ import app.honmani.reader.ui.theme.HonmaniAppTheme
 import app.honmani.reader.ui.theme.LocalBookColors
 import app.honmani.reader.ui.theme.ReadingEffect
 import app.honmani.reader.ui.theme.ja
-import app.honmani.reader.ui.words.LEARN_MORE
 import app.honmani.reader.ui.words.OpenablePlaces
 import app.honmani.reader.ui.words.WordPlace
 import app.honmani.reader.ui.words.WordsScreen
@@ -969,7 +968,6 @@ private fun WordsTab(
 ) {
     val scope by container.reviewScope.collectAsState()
     val newWords by remember(container) { container.reviewRepository.observeNew(container.reviewSettings.newPerDay) }.collectAsState(NewWords(0, 0))
-    val coroutineScope = rememberCoroutineScope()
     WordsScreen(
         bottomBar = {},
         onOpenLibrary = onOpenLibrary,
@@ -978,7 +976,7 @@ private fun WordsTab(
         reviewDue = dueToday.size,
         reviewNew = newWords.available,
         reviewHeld = newWords.held,
-        onLearnMore = { coroutineScope.launch { container.reviewRepository.learnMoreToday(container.reviewSettings.newPerDay.value, LEARN_MORE) } },
+        onLearnMore = container::learnMoreToday,
         dueIds = remember(dueToday) { dueToday.mapTo(HashSet()) { it.id } },
         onStartReview = onStartReview,
         readNext = readNext,

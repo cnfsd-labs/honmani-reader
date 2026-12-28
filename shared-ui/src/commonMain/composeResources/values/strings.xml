@@ -449,10 +449,11 @@
     <string name="search_words_new_per_day">limit srs flashcards learning anki</string>
     <string name="search_words_review_reminder">notification notify alarm habit</string>
     <string name="search_words_reviews_per_day">limit srs flashcards due</string>
+    <string name="search_words_card_front">flashcard template layout sentence furigana srs</string>
     <string name="search_words_known_after">learned mature interval</string>
     <string name="search_words_dictionaries">yomitan yomichan jmdict import download</string>
     <string name="search_words_about">version licence license credits source</string>
-    <string name="search_words_how_it_works">help explained learning steps marks fsrs srs algorithm schedule</string>
+    <string name="search_words_how_it_works">help explained learning steps marks fsrs srs algorithm schedule suspend bury leech pause retention ease interval statistics</string>
     <string name="action_mark_finished">Mark as finished</string>
     <string name="library_search_hint">Title or author</string>
     <string name="library_search_empty">No books match.</string>
@@ -631,6 +632,8 @@
 
     <string name="action_add_to_anki">Add to Anki</string>
     <string name="action_add_to_anki_with_sentence">Add to Anki with this sentence</string>
+    <string name="word_reviewed_in_anki">Reviewed in Anki, not here</string>
+    <string name="word_review_here_too">Review here too</string>
     <string name="word_in_anki">In Anki</string>
     <string name="anki_adding">Adding to Anki…</string>
     <string name="action_add_all_to_anki">Add all %1$d to Anki</string>
@@ -659,8 +662,8 @@
         <item quantity="other">%1$d words saved for Anki. In Anki on a computer: File → Import.</item>
     </plurals>
     <plurals name="anki_exported_package">
-        <item quantity="one">%1$d word saved as an Anki package. In Anki on a computer: File → Import.</item>
-        <item quantity="other">%1$d words saved as an Anki package. In Anki on a computer: File → Import.</item>
+        <item quantity="one">%1$d word saved as an Anki package. In Anki on a computer: File → Import, with “Import any learning progress” on.</item>
+        <item quantity="other">%1$d words saved as an Anki package. In Anki on a computer: File → Import, with “Import any learning progress” on.</item>
     </plurals>
     <string name="anki_export_failed">The file could not be saved. Check that there is free space, or pick another place.</string>
     <string name="anki_package_file_name">Honmani words.apkg</string>
@@ -884,7 +887,7 @@
     <string name="refold_failed">The Refold file could not be prepared. Check that there is free space on this device, then try again.</string>
     <string name="refold_nothing">No new reading to export.</string>
     <string name="export_package">Anki package</string>
-    <string name="export_package_detail">Cards with audio, for Anki on a computer (.apkg)</string>
+    <string name="export_package_detail">Cards with sound, pictures and your review progress, for Anki on a computer (.apkg)</string>
     <string name="export_text">Text file</string>
     <string name="export_text_detail">Words, readings and meanings for Anki. Import the Anki package once first so Anki knows the Honmani note type, or match the columns in Anki's import screen</string>
     <string name="anki_deck">Deck</string>
@@ -1555,6 +1558,14 @@
         <item quantity="one">%2$s added with %1$d word.</item>
         <item quantity="other">%2$s added with %1$d words.</item>
     </plurals>
+    <plurals name="deck_combined">
+        <item quantity="one">%1$d card repeated a word and was combined with it.</item>
+        <item quantity="other">%1$d cards repeated a word and were combined with it.</item>
+    </plurals>
+    <plurals name="deck_skipped">
+        <item quantity="one">%1$d card has no Japanese word and was left out.</item>
+        <item quantity="other">%1$d cards have no Japanese word and were left out.</item>
+    </plurals>
     <string name="deck_added_progress">From Anki: %1$d known, %2$d in review.</string>
     <string name="deck_failed">The deck could not be added. Try downloading the file again.</string>
     <string name="deck_not_a_deck">This file is not an Anki deck. Anki decks end in .apkg.</string>
@@ -1638,6 +1649,7 @@
         <item quantity="one">word now Known</item>
         <item quantity="other">words now Known</item>
     </plurals>
+    <string name="review_done_today">answers today</string>
     <string name="review_done_tomorrow">due tomorrow</string>
     <string name="review_done_known_words">Now Known: %1$s</string>
     <string name="review_done_known_words_more">Now Known: %1$s and %2$d more</string>
@@ -1709,6 +1721,7 @@
     <string name="review_not_a_word_note">No marks in books, no reviews</string>
     <string name="review_remove">Remove</string>
     <string name="review_edit_title">Meaning of %1$s</string>
+    <string name="review_edit_senses">Or choose from the dictionary</string>
     <string name="review_edit_label">Meaning</string>
     <string name="review_buried">%1$s hidden until tomorrow</string>
     <string name="review_suspended">%1$s won't be reviewed</string>

@@ -109,7 +109,7 @@ data class KnownCandidate(val expression: String, val reading: String, val gloss
  * [note] if it stays Anki's to review, else with the review [card] it goes on with (its word id is
  * filled in here).
  */
-class LearningCandidate(val candidate: KnownCandidate, val note: Long?, val card: ReviewCardEntity?)
+class LearningCandidate(val candidate: KnownCandidate, val note: Long?, val card: ReviewCardEntity?, val text: String = "")
 
 /**
  * What marking [KnownCandidate]s does (or did): new words, saved words made Known, and words left
@@ -197,6 +197,7 @@ class KnownBatchRepository(
                 val id = words.insert(
                     neverLookedUp(word.candidate).copy(
                         ankiNoteId = word.note,
+                        note = word.text,
                         scheduler = if (word.note != null) WordScheduler.ANKI else WordScheduler.HONMANI,
                     ),
                     byReader = true,
@@ -220,7 +221,7 @@ class KnownBatchRepository(
      * were Known before the batch are not in it. The batch is gone afterwards.
      */
     suspend fun undo(batchId: Long): KnownUndo = database.inWriteTransaction {
-        if (dao.batch(batchId) == null) return@inWriteTransaction KnownUndo()
+        val batch = dao.batch(batchId) ?: return@inWriteTransaction KnownUndo()
         var removed = 0
         var restored = 0
         var leftAlone = 0
@@ -229,7 +230,7 @@ class KnownBatchRepository(
             val untouched = word != null && word.status == WordStatus.LEARNED && !word.ignored && word.lookupCount == entry.lookupCount
             when {
                 entry.created && entry.previousStatus == WordStatus.LEARNING -> {
-                    if (word != null && stillAsAdded(word)) {
+                    if (word != null && stillAsAdded(word, batch)) {
                         words.delete(word.id)
                         removed++
                     } else {
@@ -259,9 +260,10 @@ class KnownBatchRepository(
      * A word added as still being learned, and since then neither looked up, reviewed nor changed: it is
      * still Anki's and without a card, or has the card it came with and never went to Anki.
      */
-    private suspend fun stillAsAdded(word: WordEntity): Boolean =
+    private suspend fun stillAsAdded(word: WordEntity, batch: KnownBatchEntity): Boolean =
         word.status == WordStatus.LEARNING && !word.ignored && word.lookupCount == 0 && !word.starred &&
-            word.note.isEmpty() && word.furigana.isEmpty() &&
+            // A deck's word may have come with a note; one written since is newer than the batch.
+            (word.note.isEmpty() || word.updatedAt <= batch.createdAt) && word.furigana.isEmpty() &&
             (word.scheduler == WordScheduler.ANKI) == (reviews.find(word.id) == null) && reviews.logCount(word.id) == 0
 
     private fun neverLookedUp(candidate: KnownCandidate) = WordEntity(

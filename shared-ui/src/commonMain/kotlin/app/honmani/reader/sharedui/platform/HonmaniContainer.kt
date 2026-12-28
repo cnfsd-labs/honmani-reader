@@ -175,6 +175,7 @@ import app.honmani.reader.ui.library.PickedFile
 import app.honmani.reader.ui.reader.TtuLibrary
 import app.honmani.reader.ui.reader.TtuLibraryException
 import app.honmani.reader.ui.settings.ambienceRecording
+import app.honmani.reader.ui.words.LEARN_MORE
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -583,6 +584,11 @@ abstract class HonmaniContainer {
         (listOf(kana, hiragana) + words.map { it.expression }).distinct().take(MAX_WRITTEN_FORMS)
     }
 
+    /** "Learn more now": some of the new words the day's limit keeps for later. */
+    fun learnMoreToday() {
+        applicationScope.launch { reviewRepository.learnMoreToday(reviewSettings.newPerDay.value, LEARN_MORE) }
+    }
+
     val ankiExporter: AnkiExporter by lazy {
         AnkiExporter(
             anki = ankiApi,
@@ -592,6 +598,8 @@ abstract class HonmaniContainer {
             audioDir = ankiAudioDir,
             clip = { content -> sentenceClip(content.bookId, content.bookTitle, content.sentence) },
             readingAt = ::readingAt,
+            ofDeck = deckStore::extras,
+            progressOf = reviewRepository::progressForAnki,
             // Off the main thread: "Add all" and the text file look up every word.
             details = { expression, reading ->
                 withContext(Dispatchers.Default) {

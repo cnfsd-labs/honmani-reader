@@ -219,15 +219,15 @@ class DecksInReviewTest {
             db.execSQL("CREATE TABLE col (id integer, crt integer, models text, decks text)")
             db.execSQL("CREATE TABLE notes (id integer PRIMARY KEY, mid integer, flds text)")
             db.execSQL("CREATE TABLE cards (id integer PRIMARY KEY, nid integer, did integer, type integer, queue integer, due integer, ivl integer)")
-            val fields = listOf("Word", "Reading", "Meaning", "Audio").mapIndexed { i, name -> """{"name":"$name","ord":$i}""" }
+            val fields = listOf("Word", "Reading", "Meaning", "Audio", "Notes").mapIndexed { i, name -> """{"name":"$name","ord":$i}""" }
             val crt = now / 1000 - 100 * 86_400
             db.execSQL("INSERT INTO col VALUES (1, $crt, '{\"7\":{\"name\":\"Vocab\",\"flds\":$fields}}', '{\"2\":{\"name\":\"My deck\"}}')")
             fun note(id: Int, vararg values: String) = db.execSQL("INSERT INTO notes VALUES (?, 7, ?)", arrayOf<Any>(id, values.joinToString("\u001f")))
-            note(1, "猫", "ねこ", "cat", "[sound:neko.mp3]")
-            note(2, "犬", "いぬ", "dog", "[sound:gone.mp3]")
-            note(3, "鳥", "とり", "bird", "")
-            note(4, "猫", "ねこ", "cat again", "")
-            note(5, "Welcome!", "", "", "")
+            note(1, "猫", "ねこ", "cat", "[sound:neko.mp3]", "purrs")
+            note(2, "犬", "いぬ", "dog", "[sound:gone.mp3]", "barks")
+            note(3, "鳥", "とり", "bird", "", "")
+            note(4, "猫", "ねこ", "cat again", "", "")
+            note(5, "Welcome!", "", "", "", "")
             db.execSQL("INSERT INTO cards VALUES (1,1,2,0,0,1,0), (2,2,2,2,2,105,10), (3,3,2,2,2,150,60), (4,4,2,0,0,4,0), (5,5,2,0,0,5,0)")
         }
         return File(temp.root, "deck.apkg").also { file ->
@@ -255,14 +255,17 @@ class DecksInReviewTest {
         // Studied ones first, the second 猫 is the same word, the welcome holds none.
         assertEquals(listOf("犬", "鳥", "猫"), result.deck.cards.map { it.expression })
         assertEquals(1, result.skipped)
+        assertEquals(1, result.combined)
         assertEquals(1 to 1, result.known to result.learning)
         assertEquals(WordStatus.LEARNED, words.find("鳥", "とり")?.status)
         val dog = words.find("犬", "いぬ")!!
         assertEquals(5, reviews.daysUntil(reviews.card(dog.id)!!.due))
+        assertEquals("barks", dog.note)
         val cat = store.extras("猫", "ねこ")!!
         assertEquals("sound", cat.wordAudio!!.readText())
         assertNull("the file lacks this sound", store.extras("犬", "いぬ")!!.wordAudio)
         assertEquals(listOf("猫"), session(5).also { it.start() }.rest())
+        assertEquals("purrs", words.find("猫", "ねこ")?.note)
         now += 1
         assertEquals("the same deck again", 0, add().added)
     }

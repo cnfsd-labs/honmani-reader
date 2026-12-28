@@ -34,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -114,6 +115,8 @@ import app.honmani.reader.sharedui.resources.word_progress
 import app.honmani.reader.sharedui.resources.word_progress_how
 import app.honmani.reader.sharedui.resources.word_read_times
 import app.honmani.reader.sharedui.resources.word_remembered
+import app.honmani.reader.sharedui.resources.word_review_here_too
+import app.honmani.reader.sharedui.resources.word_reviewed_in_anki
 import app.honmani.reader.sharedui.resources.word_selected
 import app.honmani.reader.sharedui.resources.word_starred
 import app.honmani.reader.sharedui.resources.words_just_now
@@ -131,6 +134,7 @@ import app.honmani.reader.ui.theme.LocalEInk
 import app.honmani.reader.ui.theme.MotionSpinner
 import app.honmani.reader.ui.theme.ja
 import app.honmani.reader.ui.theme.rememberHaptics
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
@@ -586,10 +590,19 @@ private fun nextReview(word: WordEntity, card: ReviewCardEntity?): String? {
 /** When [word] is asked next and how it went so far; for one taken out of the reviews the way back. */
 @Composable
 private fun ReviewSchedule(word: WordEntity, card: ReviewCardEntity?, due: Boolean, onReviewAgain: () -> Unit) {
-    // Anki asks its own words; Honmani knows nothing of when.
-    if (word.scheduler != WordScheduler.HONMANI) return
-    val repository = LocalHonmaniContainer.current.reviewRepository
+    val container = LocalHonmaniContainer.current
+    val repository = container.reviewRepository
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    if (word.scheduler != WordScheduler.HONMANI) {
+        // Anki asks its own words; Honmani knows nothing of when.
+        if (word.status == WordStatus.LEARNED) return
+        val scope = rememberCoroutineScope()
+        FlowRow(itemVerticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 16.dp, end = 8.dp)) {
+            Text(stringResource(Res.string.word_reviewed_in_anki), style = MaterialTheme.typography.bodySmall, color = muted)
+            TextButton(onClick = { scope.launch { container.wordRepository.reviewHereToo(word.id) } }) { Text(stringResource(Res.string.word_review_here_too)) }
+        }
+        return
+    }
     if (card?.state == ReviewState.SUSPENDED) {
         FlowRow(itemVerticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 16.dp, end = 8.dp)) {
             Text(stringResource(Res.string.word_paused), style = MaterialTheme.typography.bodySmall, color = muted)

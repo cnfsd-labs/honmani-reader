@@ -105,6 +105,7 @@ import app.honmani.reader.sharedui.resources.search_words_anki_tags
 import app.honmani.reader.sharedui.resources.search_words_auto_import
 import app.honmani.reader.sharedui.resources.search_words_backup
 import app.honmani.reader.sharedui.resources.search_words_card_audio
+import app.honmani.reader.sharedui.resources.search_words_card_front
 import app.honmani.reader.sharedui.resources.search_words_colours
 import app.honmani.reader.sharedui.resources.search_words_daily_goal
 import app.honmani.reader.sharedui.resources.search_words_deck
@@ -474,7 +475,7 @@ enum class SettingsEntry(
         SettingsPage.FLASHCARDS, Res.string.review_reminder, Res.string.review_reminder_details,
         SettingsRow.REVIEW, Res.string.search_words_review_reminder,
     ),
-    CARD_FRONT(SettingsPage.FLASHCARDS, Res.string.review_settings_front, row = SettingsRow.REVIEW),
+    CARD_FRONT(SettingsPage.FLASHCARDS, Res.string.review_settings_front, row = SettingsRow.REVIEW, keywords = Res.string.search_words_card_front),
     MANGA_PICTURE(
         SettingsPage.FLASHCARDS, Res.string.review_settings_manga_picture, Res.string.review_settings_manga_picture_details,
         SettingsRow.REVIEW,

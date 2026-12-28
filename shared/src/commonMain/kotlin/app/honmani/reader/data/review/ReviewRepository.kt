@@ -1,5 +1,6 @@
 package app.honmani.reader.data.review
 
+import app.honmani.reader.anki.AnkiPackage
 import app.honmani.reader.data.HonmaniDatabase
 import app.honmani.reader.data.decks.DeckCard
 import app.honmani.reader.data.decks.DeckStore
@@ -13,6 +14,7 @@ import app.honmani.reader.data.words.WordScheduler
 import app.honmani.reader.data.words.WordScore
 import app.honmani.reader.data.words.WordStatus
 import app.honmani.reader.platform.inWriteTransaction
+import java.time.Instant
 import java.time.ZoneId
 import kotlin.math.roundToInt
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -413,6 +415,22 @@ class ReviewRepository(
     suspend fun history(wordId: Long): ReviewHistory {
         val card = dao.find(wordId)?.takeIf { it.state != ReviewState.NEW && it.stability > 0 }
         return ReviewHistory(dao.logsOf(wordId), card?.stability?.roundToInt()?.coerceAtLeast(1), card?.let { ReviewRules.retrievability(it, now()) })
+    }
+
+    /** How far [word] is, for a package Anki imports; null if it is new or Anki asks it already. */
+    suspend fun progressForAnki(word: WordEntity): AnkiPackage.CardProgress? {
+        if (word.scheduler != WordScheduler.HONMANI) return null
+        val card = dao.find(word.id)?.takeIf { it.state != ReviewState.NEW } ?: return null
+        return AnkiPackage.CardProgress(
+            due = Instant.ofEpochMilli(maxOf(card.due, card.buriedUntil ?: 0)).atZone(zone()).minusHours(startHour().toLong()).toLocalDate(),
+            stability = card.stability,
+            difficulty = card.difficulty,
+            reps = card.reps,
+            lapses = card.lapses,
+            suspended = card.state == ReviewState.SUSPENDED,
+            lastReview = card.lastReviewAt?.takeIf { card.stability > 0 }?.let(Instant::ofEpochMilli),
+            reviews = dao.logsOf(word.id).asReversed().map { AnkiPackage.Review(Instant.ofEpochMilli(it.at), it.grade) },
+        )
     }
 
     /** Every card, again after each change. */

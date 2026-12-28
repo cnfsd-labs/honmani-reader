@@ -195,6 +195,7 @@ import app.honmani.reader.sharedui.resources.review_done_remembered
 import app.honmani.reader.sharedui.resources.review_done_still_today
 import app.honmani.reader.sharedui.resources.review_done_time
 import app.honmani.reader.sharedui.resources.review_done_title
+import app.honmani.reader.sharedui.resources.review_done_today
 import app.honmani.reader.sharedui.resources.review_done_tomorrow
 import app.honmani.reader.sharedui.resources.review_edit_label
 import app.honmani.reader.sharedui.resources.review_edit_meaning
@@ -708,6 +709,7 @@ private fun ReviewTopBar(
     if (editing && card != null) {
         MeaningDialog(
             expression = card.expression,
+            reading = card.reading,
             meaning = card.gloss,
             onSave = {
                 editing = false
@@ -1555,6 +1557,7 @@ private fun SessionFigures(state: ReviewUiState) {
         Figure(statsDuration(state.millis / 1000), stringResource(Res.string.review_done_time))
         val known = state.newlyKnown.size
         if (known > 0) Figure(known.toString(), pluralStringResource(Res.plurals.review_done_now_known, known))
+        if (state.today > state.done) Figure(state.today.toString(), stringResource(Res.string.review_done_today))
         state.tomorrow?.let { Figure(it.toString(), stringResource(Res.string.review_done_tomorrow)) }
     }
 }

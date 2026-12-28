@@ -114,6 +114,8 @@ data class ReviewUiState(
     val listenFirst: Boolean = false,
     /** Once finished: the reviews a session tomorrow opens with; null before the end. */
     val tomorrow: Int? = null,
+    /** Once finished: all reviews answered today, in this session and earlier ones. */
+    val today: Int = 0,
 ) {
     /** How far the session is, 0..1: the steps taken over those plus the cards left (an Again adds one). */
     val progress: Float
@@ -507,6 +509,7 @@ class ReviewViewModel(
         val heldBack = if (card == null && limited) reviews.heldBackToday(perDay) else 0
         val dueToday = if (card == null && !limited) reviews.dueCountToday(perDay) else 0
         val tomorrow = if (card == null) reviews.dueTomorrow(perDay) else null
+        val today = if (card == null) reviews.reviewsToday() else 0
         if (!keepRevealed) showing++
         val shown = _state.value.let {
             it.copy(
@@ -528,6 +531,7 @@ class ReviewViewModel(
                 heldBack = heldBack,
                 dueToday = dueToday,
                 tomorrow = tomorrow,
+                today = today,
             )
         }
         // The sound is asked for before the card shows, so whoever sees the card knows the sound is on its way.

@@ -1,14 +1,22 @@
 package app.honmani.reader.ui.review
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -16,10 +24,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import app.honmani.reader.data.review.ReviewSentence
 import app.honmani.reader.data.review.ReviewSentences
@@ -28,6 +39,7 @@ import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_cancel
 import app.honmani.reader.sharedui.resources.action_save
 import app.honmani.reader.sharedui.resources.review_edit_label
+import app.honmani.reader.sharedui.resources.review_edit_senses
 import app.honmani.reader.sharedui.resources.review_edit_title
 import app.honmani.reader.sharedui.resources.review_note_label
 import app.honmani.reader.sharedui.resources.review_note_title
@@ -38,9 +50,10 @@ import app.honmani.reader.sharedui.resources.review_sentence_without
 import app.honmani.reader.ui.theme.ja
 import org.jetbrains.compose.resources.stringResource
 
-/** Changes the meaning kept for a word. */
+/** Changes the meaning kept for a word: another sense of the dictionary, or the reader's own words. */
 @Composable
-internal fun MeaningDialog(expression: String, meaning: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun MeaningDialog(expression: String, reading: String, meaning: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    val senses = rememberSenses(expression, reading)
     TextDialog(stringResource(Res.string.review_edit_title, expression), meaning, onSave = { onSave(it.trim()) }, onDismiss = onDismiss) { text, onChange, onDone ->
         OutlinedTextField(
             value = text,
@@ -52,6 +65,31 @@ internal fun MeaningDialog(expression: String, meaning: String, onSave: (String)
             keyboardActions = KeyboardActions(onDone = { onDone() }),
             modifier = Modifier.fillMaxWidth(),
         )
+        if (senses.isNotEmpty()) {
+            Text(
+                stringResource(Res.string.review_edit_senses),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 16.dp, bottom = 4.dp),
+            )
+            Column(Modifier.selectableGroup()) {
+                for (sense in senses) {
+                    val chosen = text.text.trim() == sense
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .selectable(selected = chosen, role = Role.RadioButton) { onChange(TextFieldValue(sense, TextRange(sense.length))) }
+                            .padding(vertical = 4.dp),
+                    ) {
+                        RadioButton(selected = chosen, onClick = null)
+                        Text(sense, style = MaterialTheme.typography.bodyMedium.ja())
+                    }
+                }
+            }
+        }
     }
 }
 

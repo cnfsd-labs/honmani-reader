@@ -1,5 +1,7 @@
 package app.honmani.reader.anki
 
+import app.honmani.reader.data.decks.DeckCard
+import app.honmani.reader.data.decks.DeckExtras
 import app.honmani.reader.data.dictionary.FailureReason
 import android.content.Context
 import androidx.room.Room
@@ -70,7 +72,7 @@ class AnkiExporterTest {
             LookedUpWord(
                 expression = "名前",
                 reading = "なまえ",
-                gloss = "name",
+                gloss = "name; full name",
                 surface = "名前",
                 sentence = "名前はまだ無い。",
                 surfaceStart = 0,
@@ -540,6 +542,45 @@ class AnkiExporterTest {
                     assertEquals("名前", it.getString(3))
                 }
             }
+    }
+
+    @Test
+    fun aDecksWordKeepsTheDecksSoundPictureAndMeaning() = runBlocking {
+        val recording = folder.newFile("0.mp3").apply { writeText("spoken") }
+        val said = folder.newFile("1.mp3").apply { writeText("sentence") }
+        val drawing = folder.newFile("2.jpg").apply { writeText("picture") }
+        val card = DeckCard("名前", "なまえ", "a name", "名前は何ですか。", 0, 2)
+        val ofDeck = AnkiExporter(
+            anki, settings, words, { voice }, folder.root,
+            ofDeck = { _, _ -> DeckExtras("Core", card, drawing, recording, said) },
+        ) { _, _ -> WordDetails(listOf(listOf("name", "full name"), listOf("reputation"))) }
+        val word = savedWord().copy(gloss = "a name", lastSentence = "")
+
+        ofDeck.add(word)
+
+        val fields = anki.notes.single().fields
+        assertTrue(voice.spoken.isEmpty())
+        assertTrue(fields.any { "a name" in it } && fields.none { "reputation" in it })
+        assertTrue(fields.any { "は何ですか。" in it })
+        assertEquals(2, fields.count { it.startsWith("[sound:") })
+        assertTrue(fields.any { it.startsWith("<img") })
+
+        val out = java.io.ByteArrayOutputStream()
+        ofDeck.ankiPackage(listOf(word), out)
+        val contents = java.util.zip.ZipInputStream(out.toByteArray().inputStream()).use { zip ->
+            buildList { while (zip.nextEntry != null) add(zip.readBytes().decodeToString()) }
+        }
+        assertTrue(contents.containsAll(listOf("spoken", "sentence", "picture")))
+        assertTrue(voice.spoken.isEmpty())
+    }
+
+    @Test
+    fun anotherSenseChosenForAWordIsTheOneOnItsCard() = runBlocking {
+        exporter.add(savedWord().copy(gloss = "reputation"))
+
+        val fields = anki.notes.single().fields
+        assertTrue(fields.any { "reputation" in it })
+        assertTrue(fields.none { "full name" in it })
     }
 
     @Test

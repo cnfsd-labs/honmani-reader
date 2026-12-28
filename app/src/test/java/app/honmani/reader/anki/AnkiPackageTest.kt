@@ -1,8 +1,11 @@
 package app.honmani.reader.anki
 
 import android.database.sqlite.SQLiteDatabase
+import app.honmani.reader.data.decks.NoteProgress
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.time.Instant
+import java.time.ZoneId
 import java.util.zip.ZipInputStream
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -65,6 +68,54 @@ class AnkiPackageTest {
 
         assertEquals(listOf("collection.anki2", "media"), entries.keys.toList())
         assertEquals("{}", entries.getValue("media").decodeToString())
+    }
+
+    @Test
+    fun reviewProgressComesAlong_andHonmaniReadsItBack() {
+        val zone = ZoneId.systemDefault()
+        val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        fun noon(daysAgo: Long) = today.minusDays(daysAgo).atTime(12, 0).atZone(zone).toInstant()
+        fun progress(due: Long, suspended: Boolean = false) = AnkiPackage.CardProgress(
+            due = today.plusDays(due), stability = 9.87654321, difficulty = 5.4321, reps = 3, lapses = 1, suspended = suspended, lastReview = noon(4),
+            reviews = listOf(AnkiPackage.Review(noon(10), 3), AnkiPackage.Review(noon(5), 1), AnkiPackage.Review(noon(4), 3)),
+        )
+        val file = folder.newFile("progress.apkg")
+        file.outputStream().use { out ->
+            AnkiPackage.write(
+                listOf(
+                    AnkiPackage.Note(fields("新")),
+                    AnkiPackage.Note(fields("六"), progress = progress(6)),
+                    AnkiPackage.Note(fields("遅"), progress = progress(-2)),
+                    AnkiPackage.Note(fields("休"), progress = progress(6, suspended = true)),
+                ),
+                "Honmani", folder.newFolder(), out, now,
+            )
+        }
+        val entries = linkedMapOf<String, ByteArray>()
+        ZipInputStream(file.inputStream()).use { zip -> while (true) entries[(zip.nextEntry ?: break).name] = zip.readBytes() }
+        entries.collection { db ->
+            db.rawQuery("SELECT type, queue, due, ivl, reps, lapses, data FROM cards ORDER BY id", null).use {
+                fun row() = (0..5).map(it::getInt).also { _ -> it.moveToNext() }
+                it.moveToFirst()
+                assertEquals(listOf(0, 0, 1, 0, 0, 0), row())
+                assertTrue("\"s\":9.8765" in it.getString(6) && "\"d\":5.432" in it.getString(6))
+                // Day 0 is that of the overdue card.
+                assertEquals(listOf(2, 2, 8, 10, 3, 1), row())
+                assertEquals(listOf(2, 2, 0, 2, 3, 1), row())
+                assertEquals(listOf(2, -1, 8, 10, 3, 1), row())
+            }
+            db.rawQuery("SELECT ease, ivl, lastIvl, type FROM revlog WHERE cid = (SELECT MIN(cid) FROM revlog) ORDER BY id", null).use {
+                val rows = generateSequence { if (it.moveToNext()) (0..3).map(it::getInt) else null }.toList()
+                assertEquals(listOf(listOf(3, 5, 0, 0), listOf(1, 1, 5, 1), listOf(3, 10, 1, 1)), rows)
+            }
+        }
+        app.honmani.reader.data.decks.AnkiPackage.open(file, folder.newFolder(), now).use { read ->
+            val byWord = read.noteTypes.single().notes.associate { it.fields[0] to it.progress }
+            assertEquals(NoteProgress(10, 6), byWord["六"])
+            assertEquals(NoteProgress(2, 0), byWord["遅"])
+            assertEquals(null, byWord["新"])
+            assertEquals(null, byWord["休"])
+        }
     }
 
     @Test

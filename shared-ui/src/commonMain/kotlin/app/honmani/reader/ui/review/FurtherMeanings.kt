@@ -34,4 +34,19 @@ internal fun rememberFurtherMeanings(expression: String, reading: String, gloss:
     return found
 }
 
+/** What the reader's first dictionary with the word says, sense by sense, to choose a card's meaning from; empty until found. */
+@Composable
+internal fun rememberSenses(expression: String, reading: String): List<String> {
+    val container = LocalHonmaniContainer.current
+    val found by produceState(emptyList<String>(), expression, reading) {
+        value = withContext(Dispatchers.Default) {
+            LookupGroups.from(container.dictionaryLookup.lookup(expression))
+                .firstOrNull { it.expression == expression && it.reading == reading }
+                ?.sections?.firstOrNull()?.senses.orEmpty()
+                .map { it.glosses.joinToString("; ").take(WordRepository.MAX_GLOSS_LENGTH) }.filter { it.isNotBlank() }.distinct()
+        }
+    }
+    return found
+}
+
 private const val FURTHER_MEANINGS = 2

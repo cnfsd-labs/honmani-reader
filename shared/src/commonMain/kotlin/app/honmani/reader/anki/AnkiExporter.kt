@@ -1,5 +1,6 @@
 package app.honmani.reader.anki
 
+import app.honmani.reader.data.decks.DeckExtras
 import app.honmani.reader.data.dictionary.FailureReason
 import app.honmani.reader.diagnostics.logWarning
 import app.honmani.reader.data.words.WordEntity
@@ -62,6 +63,10 @@ class AnkiExporter(
     private val clip: suspend (CardContent) -> File? = { null },
     /** The word at the start of a text: its length and how it is read ([app.honmani.reader.lookup.TextReading.of]). */
     private val readingAt: suspend (String) -> Pair<Int, String>? = { null },
+    /** What the reader's Anki decks have for a word: recordings by people and pictures, which go before a made voice. */
+    private val ofDeck: suspend (expression: String, reading: String) -> DeckExtras? = { _, _ -> null },
+    /** How far a word is in Honmani's reviews, which goes into a package with it. */
+    private val progressOf: suspend (WordEntity) -> AnkiPackage.CardProgress? = { null },
     /** What the installed dictionaries say about a word (senses from the best dictionary). */
     private val details: suspend (expression: String, reading: String) -> WordDetails,
 ) {
@@ -104,37 +109,36 @@ class AnkiExporter(
                     var problem: VoiceProblem? = null
                     val notes = words.mapIndexed { i, word ->
                         val content = content(word, null)
+                        val deck = ofDeck(word.expression, word.reading)
                         val media = mutableListOf<File>()
                         var wordAudio = ""
                         var sentenceAudio = ""
                         var picture = ""
-                        content.pictureFile?.takeIf { it.isFile }?.let { file ->
-                            val ext = file.extension.ifBlank { "png" }
-                            val copy = File(dir, pictureName(file) + "." + ext)
-                            try {
+                        /** Puts [file] into the package under [name]; null if it vanished or the disk is full: the card goes without it. */
+                        fun pack(file: File, name: String): String? {
+                            val copy = File(dir, name + "." + file.extension.ifBlank { "png" })
+                            return try {
                                 if (!copy.exists()) file.copyTo(copy)
                                 media += copy
-                                picture = "<img src=\"${copy.name}\">"
+                                copy.name
                             } catch (e: IOException) {
-                                logWarning("Honmani.anki", "Copying the panel picture failed", e)
+                                logWarning("Honmani.anki", "Copying a card's file failed", e)
                                 copy.delete()
+                                null
                             }
                         }
-                        findClip(content)?.let { file ->
-                            val copy = File(dir, clipName(file) + "." + file.extension)
-                            try {
-                                if (!copy.exists()) file.copyTo(copy)
-                                media += copy
-                                sentenceAudio = "[sound:${copy.name}]"
-                            } catch (e: IOException) {
-                                // A vanished clip or a full disk: this card goes without the recording.
-                                logWarning("Honmani.anki", "Copying the sentence recording failed", e)
-                                copy.delete()
-                            }
+                        (content.pictureFile ?: deck?.picture)?.takeIf { it.isFile }?.let { file ->
+                            pack(file, pictureName(file))?.let { picture = "<img src=\"$it\">" }
+                        }
+                        deck?.wordAudio?.takeIf { it.isFile }?.let { file -> pack(file, recordingName(file))?.let { wordAudio = "[sound:$it]" } }
+                        val clip = findClip(content)
+                        val sentence = clip ?: deck?.sentenceOf(content)
+                        if (sentence != null) {
+                            pack(sentence, if (clip != null) clipName(sentence) else recordingName(sentence))?.let { sentenceAudio = "[sound:$it]" }
                         }
                         if (voice != null && problem == null) {
                             try {
-                                wordAudio = packageSound(voice, spokenWord(content), dir, media)
+                                if (wordAudio.isEmpty()) wordAudio = packageSound(voice, spokenWord(content), dir, media)
                                 // Too long for the voice: this card's sentence goes without audio, the rest go on.
                                 if (sentenceAudio.isEmpty() && content.sentence.isNotBlank() &&
                                     content.sentence.length <= voice.maxInputLength
@@ -153,7 +157,7 @@ class AnkiExporter(
                             }
                         }
                         onProgress(i + 1)
-                        AnkiPackage.Note(model.build(content, wordAudio, sentenceAudio, picture), media, tags = settings.tagsFor(content.bookTitle))
+                        AnkiPackage.Note(model.build(content, wordAudio, sentenceAudio, picture), media, tags = settings.tagsFor(content.bookTitle), progress = progressOf(word))
                     }
                     AnkiPackage.write(notes, settings.deck.value, dir, out, model = model)
                     problem
@@ -177,10 +181,12 @@ class AnkiExporter(
 
     /** The card for [word] with the sentence of [lookup] (null: the latest). */
     private suspend fun content(word: WordEntity, lookup: WordLookupEntity?): CardContent {
-        val sentence = lookup?.sentence ?: word.lastSentence
-        val start = lookup?.surfaceStart ?: word.lastSurfaceStart
-        val end = lookup?.surfaceEnd ?: word.lastSurfaceEnd
-        val book = if (lookup != null) lookup.bookTitle else word.lastBookTitle
+        // A deck's word that was never met in a book has the deck's sentence.
+        val decks = if (lookup == null && word.lastSentence.isBlank()) ofDeck(word.expression, word.reading) else null
+        val sentence = decks?.card?.sentence ?: lookup?.sentence ?: word.lastSentence
+        val start = decks?.card?.start ?: lookup?.surfaceStart ?: word.lastSurfaceStart
+        val end = decks?.card?.end ?: lookup?.surfaceEnd ?: word.lastSurfaceEnd
+        val book = decks?.deck ?: if (lookup != null) lookup.bookTitle else word.lastBookTitle
         // A saved word keeps only the title of its latest lookup's book; the clips find the book by it.
         val bookId = lookup?.bookId
         val found = try {
@@ -194,7 +200,7 @@ class AnkiExporter(
         return CardContent(
             expression = word.expression,
             reading = word.reading,
-            senses = found.senses.ifEmpty { listOf(listOf(word.gloss)) },
+            senses = ownMeaning(word.gloss, found),
             sentence = sentence,
             surfaceStart = start,
             surfaceEnd = end,
@@ -206,6 +212,19 @@ class AnkiExporter(
             furigana = word.furigana,
         )
     }
+
+    /**
+     * The meaning on a card. Normally all the dictionary says; a saved [gloss] that is not a dictionary's first sense was
+     * chosen (another sense, the reader's own words or an Anki deck's meaning) and stands alone, as on the review card.
+     */
+    private fun ownMeaning(gloss: String, found: WordDetails): List<List<String>> {
+        val firsts = (listOf(found.senses) + found.glossary.map { it.senses }).mapNotNull { senses -> senses.firstOrNull()?.joinToString("; ")?.take(WordRepository.MAX_GLOSS_LENGTH) }
+        return if (found.senses.isNotEmpty() && (gloss.isBlank() || gloss in firsts)) found.senses else listOf(listOf(gloss))
+    }
+
+    /** The deck's recording of the sentence, if the card shows the deck's sentence. */
+    private fun DeckExtras.sentenceOf(content: CardContent): File? =
+        sentenceAudio?.takeIf { it.isFile && content.sentence.isNotBlank() && content.sentence == card.sentence }
 
     /** Adds a card for [content] and marks the saved word, if there is one, as in Anki. */
     suspend fun add(content: CardContent, deferred: MutableMap<Long, Long>? = null, speak: Boolean = true): AnkiResult = mutex.withLock {
@@ -257,18 +276,24 @@ class AnkiExporter(
             var wordAudio = ""
             var sentenceAudio = ""
             var picture = ""
+            val recorded = ofDeck(content.expression, content.reading)
             // The audiobook's recording needs no voice. No clip (or one AnkiDroid won't take) is not a problem: the voice speaks.
             if (custom == null || custom.usesSentenceAudio) {
-                sentenceAudio = clipSound(content, made)
+                val clip = findClip(content)
+                val sentence = clip ?: recorded?.sentenceOf(content)
+                if (sentence != null) sentenceAudio = recordingSound(sentence, if (clip != null) clipName(sentence) else recordingName(sentence), made)
             }
-            if ((custom == null || custom.usesPicture) && content.pictureFile != null) {
-                picture = pictureHtml(content.pictureFile, made)
+            if (custom == null || custom.usesWordAudio) {
+                recorded?.wordAudio?.takeIf { it.isFile }?.let { wordAudio = recordingSound(it, recordingName(it), made) }
+            }
+            if (custom == null || custom.usesPicture) {
+                (content.pictureFile ?: recorded?.picture)?.let { picture = pictureHtml(it, made) }
             }
             // A note type of the reader's own may have no audio field: then nothing is spoken.
             val voice = if (!speak) null else settings.voice(phoneVoice)?.takeIf { custom == null || custom.usesWordAudio || custom.usesSentenceAudio }
             if (voice != null) {
                 try {
-                    if (custom == null || custom.usesWordAudio) {
+                    if ((custom == null || custom.usesWordAudio) && wordAudio.isEmpty()) {
                         wordAudio = sound(voice, spokenWord(content), made)
                     }
                     // A sentence too long for the voice goes without audio; the card still gets its word.
@@ -325,10 +350,8 @@ class AnkiExporter(
         }
     }
 
-    /** Hands the clip of [content] to AnkiDroid through a copy in [audioDir]; the `[sound:…]` or "" if none. */
-    private suspend fun clipSound(content: CardContent, made: MutableList<File>): String {
-        val file = findClip(content) ?: return ""
-        val name = clipName(file)
+    /** Hands a recording to AnkiDroid as [name] through a copy in [audioDir]; the `[sound:…]` or "" if that failed. */
+    private fun recordingSound(file: File, name: String, made: MutableList<File>): String {
         // AnkiDroid takes the stored extension from the file's MIME type, and Android's table calls .m4a "audio/mpeg":
         // the card then said .mp3 over AAC. .mp4 keeps its name (checked on the 7 Pro).
         val copy = File(audioDir, "$name." + if (file.extension == "m4a") "mp4" else file.extension)
@@ -337,8 +360,6 @@ class AnkiExporter(
             file.copyTo(copy, overwrite = true)
             made += copy
             anki.addSound(copy, name) ?: ""
-        } catch (e: CancellationException) {
-            throw e
         } catch (e: Exception) {
             logWarning("Honmani.anki", "Handing the sentence recording to AnkiDroid failed", e)
             ""
@@ -367,6 +388,9 @@ class AnkiExporter(
 
     /** The clip's file name says book, audio and range, so the name is unique per clip (Anki keeps the first file of a name). */
     private fun clipName(file: File) = "honmani_" + shortHash(file.nameWithoutExtension)
+
+    /** A deck's files are called 0.mp3, 1.mp3, …: the folder and the size tell them apart. */
+    private fun recordingName(file: File) = "honmani_" + shortHash(file.path + "\u0000" + file.length())
 
     /** The rate is part of the name: Anki keeps the first file of a name. */
     private fun soundName(voice: CardVoice, text: String, rate: Double) =

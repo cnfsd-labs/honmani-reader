@@ -34,6 +34,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.honmani.reader.AppContainer
 import app.honmani.reader.data.library.BookEntity
+import app.honmani.reader.data.review.NewWords
 import app.honmani.reader.data.review.ReviewScope
 import app.honmani.reader.data.review.ReviewWord
 import app.honmani.reader.data.words.MangaPlace
@@ -72,7 +73,7 @@ internal fun HomeTabs(
     container: AppContainer,
     diagnostics: ReaderDiagnostics,
     dueToday: List<ReviewWord>,
-    reviewNew: Int,
+    reviewNew: NewWords,
     reviewScope: ReviewScope,
     reviewBooks: List<BookEntity>,
     onOpenMangaSeries: (String) -> Unit = {},
@@ -191,7 +192,9 @@ internal fun HomeTabs(
                         focusSearch = focusSearch,
                         onSearchFocused = { focusSearch = false },
                         reviewDue = reviewDue,
-                        reviewNew = reviewNew,
+                        reviewNew = reviewNew.available,
+                        reviewHeld = reviewNew.held,
+                        onLearnMore = container::learnMoreToday,
                         dueIds = dueToday.mapTo(HashSet()) { it.id },
                         onStartReview = { overlays.reviewShown = true },
                         readNext = libraryState.readNext(),
