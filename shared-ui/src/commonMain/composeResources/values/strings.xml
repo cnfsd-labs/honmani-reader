@@ -662,8 +662,8 @@
         <item quantity="other">%1$d words saved for Anki. In Anki on a computer: File → Import.</item>
     </plurals>
     <plurals name="anki_exported_package">
-        <item quantity="one">%1$d word saved as an Anki package. In Anki on a computer: File → Import, with “Import any learning progress” on.</item>
-        <item quantity="other">%1$d words saved as an Anki package. In Anki on a computer: File → Import, with “Import any learning progress” on.</item>
+        <item quantity="one">%1$d word saved. When importing in Anki, switch on “learning progress”.</item>
+        <item quantity="other">%1$d words saved. When importing in Anki, switch on “learning progress”.</item>
     </plurals>
     <string name="anki_export_failed">The file could not be saved. Check that there is free space, or pick another place.</string>
     <string name="anki_package_file_name">Honmani words.apkg</string>
