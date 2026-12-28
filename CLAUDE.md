@@ -5,8 +5,9 @@ Books are rendered by ッツ Ebook Reader (ttu) in a WebView / WebView2; the res
 
 - `:shared` data and logic, incl. `shared/assets/honmani/` (JS injected into ttu); `:shared-ui` the
   screens of both apps (the reader screen is per platform); `:app` Android; `:desktop` Windows (C++ bridge in `desktop/native`).
-- **Before changing an area, read its entry in `docs/engineering-notes.md`** (decisions, lessons).
-  Phone checks: `docs/device-testing.md`.
+- **Before changing an area, read its section in `docs/engineering-notes.md`** (decisions, lessons); phone checks:
+  `docs/device-testing.md`. List the sections with `grep -n '^## '` and read only the one you need, never the whole file.
+- Source files and logs: search first, then print only the part you need (up to about 200 lines), not whole files.
 - Maintainer's notes (state, open tasks): private repository `cnfsd-labs/notes`, `honmani/README.md`
   (`~/projects/notes`, or `gh api repos/cnfsd-labs/notes/contents/<path> --jq .content | base64 -d`).
   This repository is public: never copy those notes or personal details into it.

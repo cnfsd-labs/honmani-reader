@@ -1,28 +1,16 @@
 # Engineering notes
 
-Design decisions and lessons, by area. Read the entry for the area you change; the rules that apply
-everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
+Design decisions and lessons, by area: the why that the code can't show. List the areas with `grep -n '^## '` and read the one
+you change; the rules that apply everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts. A new entry goes under its
+area, only if the code can't show it: the reason and what breaks otherwise, not how a screen looks. One to three lines.
 
-## Decisions
+## Builds, versions, releases
 
-- **ttu** is a pinned submodule built by `:shared:buildTtu` (copied by `:app:buildTtu`) with `third_party/patches/` applied. Keep
-  patches minimal; prefer scripts injected from `shared/assets/honmani/`. Patches 0001 and 0003
-  are proposed upstream (ttu-ttu/ebook-reader#549, #548): drop them once merged.
-- **Reader origin** `https://appassets.androidplatform.net` (`WebViewAssetLoader`) must never change
-  (ttu's library lives in its IndexedDB). The WebView blocks network loads. Book HTML is not sanitised
-  by ttu: pages carry a Content-Security-Policy (`ReaderPolicy`, mirrored in
-  `web-tests/support/ttu-server.js`); links leave the reader only on a tap.
-- **Network use** is listed in `docs/privacy-policy.md`, which must change with any new network use.
-- **OCR, AI, and Mihon invariants:**
-  - ONNX Runtime telemetry stays off: `OnnxRuntime` on both platforms, and strip `ai.onnxruntime.TelemetryInitializer` in `app/src/main/AndroidManifest.xml` (verified by `scripts/check-apk.sh`).
-  - OCR models download from the release `ocr-models-1` of this repository (`OcrModelCatalog.BASE_URL`, both sets); `scripts/ocr-models/build_models.py`
-    makes them. Never replace a file in a release: its hash is pinned in published apps. New models get a new release (`ocr-models-2`) and new file names.
-  - Optional Gemini API calls (`GeminiClient`) stay strictly opt-in, off by default, header-only (`x-goog-api-key`), redirects disabled, and context-capped.
-  - Mihon integration is zero-copy over watched folders (no `MANAGE_EXTERNAL_STORAGE`) with decoupled, ahead-only `.tachibk` progress sync.
-  - Keep `Backup.SETTING_TYPES` aligned with persisted/restored setting keys and types (`BackupSettingKeysTest`).
-- **Library:** Honmani owns the book files (app storage, named by SHA-256); ttu's IndexedDB is a
-  rebuildable cache fed through ttu's import input (`library-bridge.js`). Watched book folder: one (manga has its own list of folders), rescanned
-  when the library opens, no background work; a book removed from it stays away (`removed_book`).
+- **Application ID** `app.honmani.reader` is permanent. Play bundles come from the "Release bundle"
+  workflow (tag `release/<version>`: version name from the tag, version code = run number × 10 + attempt); other builds stay unsigned or debug-signed. `scripts/play-upload` puts one into the
+  closed test (key outside git, testing tracks only; it stops if an earlier version is still in review).
+- **Versions:** AGP 9.5 with built-in Kotlin (no `org.jetbrains.kotlin.android`), Gradle 9.9, Kotlin
+  2.5, KSP 2.3 (move together), compileSdk 37.2 (Compose 1.13 needs 37.1+), targetSdk 36 (raise deliberately).
 - **Database:** one Room database, schema version 1 in `app/schemas` (configured by `shared/build.gradle.kts`), manual DI in `AppContainer` / `DesktopContainer`
   (no Hilt). Version 1 is frozen since 2026-12-22, for the closed test; it was edited in place before, so
   an install from before that day must be uninstalled (identity-hash crash, "Room cannot
@@ -35,17 +23,53 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
   Settings backup zip, rewritten when the reader leaves a book or the app goes to the background, only
   if its content changed (never on start), dropped over 10 MB, offered once on a new install). Everything tied to this phone (first start, encrypted keys,
   AnkiDroid ids, sync account) is in `device` preferences, never backed up (`BackupRulesTest`). Backed-up setting names and types, the backup file name and the Anki note type ids are permanent (`BackupSettingKeysTest`).
-- **Application ID** `app.honmani.reader` is permanent. Play bundles come from the "Release bundle"
-  workflow (tag `release/<version>`: version name from the tag, version code = run number × 10 + attempt); other builds stay unsigned or debug-signed. `scripts/play-upload` puts one into the
-  closed test (key outside git, testing tracks only; it stops if an earlier version is still in review).
-- **Versions:** AGP 9.5 with built-in Kotlin (no `org.jetbrains.kotlin.android`), Gradle 9.9, Kotlin
-  2.5, KSP 2.3 (move together), compileSdk 37.2 (Compose 1.13 needs 37.1+), targetSdk 36 (raise deliberately).
-- **Settings index:** `ui/settings/SettingsIndex.kt` is the one list behind the Settings pages and their search:
-  a new setting needs a `SettingsEntry` (title, details, search words), a new block a `SettingsRow`
-  (`SettingsIndexTest` fails otherwise). Both apps use it; `isShown(hasCatalogs, isDesktop)` leaves out what the platform lacks.
+- **Windows version:** `0.1.<run number>` from CI (`HONMANI_DESKTOP_VERSION`): Windows Installer replaces an installed version only by a higher one.
+  `upgradeUuid` is permanent.
+- **Shrunk builds:** native code finds Java classes by name, which R8 can't see. Every text recognition ended the release app until 2026-12-23,
+  unnoticed because the phone checks used the debug build: check native code in `app-internal.apk`. `check-apk.sh` now looks for ONNX Runtime's
+  classes. A native crash can't be caught and WorkManager starts the job again each time, so `JobCrashGuard` gives up after three starts.
+- Lint fails on a literal BOM in source (write escapes). Overriding `ComponentActivity.dispatchKeyEvent`
+  is a RestrictedApi error: use `onKeyDown`/`onKeyUp`.
+- Room in-memory test DBs need `allowMainThreadQueries()` for raw queries. `MigrationTestHelper` fails
+  on Windows; passes on Linux CI.
+
+## App structure, settings, look
+
 - **One set of screens:** library, words, review, dictionaries, progress, settings and backup live in `:shared-ui` and are the same on Android and
   Windows; only the reader (page, bars, lookup panel) is separate. Platform differences go through `HonmaniContainer`, `PlatformActions`,
   the pickers and expect/actual. A screen used by both is tested from `:app`, so what its tests need is `public`.
+- **One of each for both apps:** `BookSearchScreen` (search inside a book) and `GlossLines` (definitions, also in the manga panel). Don't rebuild them.
+- **Settings index:** `ui/settings/SettingsIndex.kt` is the one list behind the Settings pages and their search:
+  a new setting needs a `SettingsEntry` (title, details, search words), a new block a `SettingsRow`
+  (`SettingsIndexTest` fails otherwise). Both apps use it; `isShown(hasCatalogs, isDesktop)` leaves out what the platform lacks.
+- **Reader settings:** ttu's localStorage is the only store (Honmani's own as `honmani*` keys); theme
+  follows the system until the reader picks one (`honmaniAutoTheme`).
+- **Motion and sounds.** Animations use the springs in `ui/theme/Motion.kt` and run only when
+  `LocalMotionEnabled` (Appearance "Animations" switch on, not E-ink, Android animator scale above 0): new animations must check it.
+  Interface sounds are self-made (computed koto strings, bowl and wood: `scripts/sounds`, listed in `AboutScreen`; the desktop build takes the same files), played by
+  `UiSounds`, never while read aloud or audio plays; the Appearance "Sounds" switch (off by default) gates them; they use the media stream (the
+  sonification stream is muted by ringer silent/vibrate); haptics follow the system setting
+  (rules in `ui/theme/Haptics.kt`: one pulse per moment, also when animations are off).
+- **Wide windows** (`LayoutMode.Expanded`): the shelf's buttons stand on top, tabs keep a normal width; on a phone everything is in thumb reach.
+- **Manga's own accent** (off by default): `HonmaniAppTheme` shows it while manga is read or the library was left on its manga
+  side. The book page takes its colours from `LocalBookColors`, never the theme's. The fade
+  is a picture of the old screen: fading the colours themselves composed everything at each step (30-40 ms a frame).
+- **Background sound's timer** lives in `AmbiencePlayer` only, never in the settings: tonight's timer must not silence tomorrow's book.
+- **Background sound** (off by default; rain, stream, sea): CC0 field recordings of a minute or two (`scripts/sounds/ambience.sh` lists their sources and
+  makes the files), which `AmbienceSound` plays to their end and melts into another place near their beginning each time (short random stretches repeated single waves). IMA ADPCM, because a few
+  lines of Kotlin unpack it the same on both platforms. Computed sounds were tried for a whole evening and always sounded synthetic; a fire was left out, as its snaps startle.
+  `AmbiencePlayer` plays only while a book or manga is on screen and the app in front, fades, and gets softer under read aloud.
+  A new recording must be CC0 at its source, free of voices and sudden noises, and pass `AmbienceRecordingsTest` (loudness).
+
+## ttu and the book page
+
+- **ttu** is a pinned submodule built by `:shared:buildTtu` (copied by `:app:buildTtu`) with `third_party/patches/` applied. Keep
+  patches minimal; prefer scripts injected from `shared/assets/honmani/`. Patches 0001 and 0003
+  are proposed upstream (ttu-ttu/ebook-reader#549, #548): drop them once merged.
+- **Reader origin** `https://appassets.androidplatform.net` (`WebViewAssetLoader`) must never change
+  (ttu's library lives in its IndexedDB). The WebView blocks network loads. Book HTML is not sanitised
+  by ttu: pages carry a Content-Security-Policy (`ReaderPolicy`, mirrored in
+  `web-tests/support/ttu-server.js`); links leave the reader only on a tap.
 - **Rotation while a book loads:** ttu loses the place if the page changes size while it lays the book out, so `ReaderWebView` holds the
   screen's orientation until the book is shown and `keep-position.js` has noted its place.
 - **Opening a book fast:** the book left last stays laid out in the hidden WebView ("parked", `ParkedBookState`), and at the library the one
@@ -57,91 +81,45 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
 - **Patch 0008** splits a book into chapters without parsing it when their character counts are stored (localStorage
   `honmani-sec-counts-v1`, by id and `lastBookModified`). Raise that `v1` whenever counting or the import changes, or places shift.
   The page is measured at once, so before its layout is final: `measureAgainOnceSettled` must stay, or places are off by a paragraph.
-- **Reader settings:** ttu's localStorage is the only store (Honmani's own as `honmani*` keys); theme
-  follows the system until the reader picks one (`honmaniAutoTheme`).
-- **Manga's own accent** (off by default): `HonmaniAppTheme` shows it while manga is read or the library was left on its manga
-  side. The book page takes its colours from `LocalBookColors`, never the theme's. The fade
-  is a picture of the old screen: fading the colours themselves composed everything at each step (30-40 ms a frame).
-- **Motion and sounds.** Animations use the springs in `ui/theme/Motion.kt` and run only when
-  `LocalMotionEnabled` (Appearance "Animations" switch on, not E-ink, Android animator scale above 0): new animations must check it.
-  Interface sounds are self-made (computed koto strings, bowl and wood: `scripts/sounds`, listed in `AboutScreen`; the desktop build takes the same files), played by
-  `UiSounds`, never while read aloud or audio plays; the Appearance "Sounds" switch (off by default) gates them; they use the media stream (the
-  sonification stream is muted by ringer silent/vibrate); haptics follow the system setting
-  (rules in `ui/theme/Haptics.kt`: one pulse per moment, also when animations are off).
-- **Background sound** (off by default; rain, stream, sea): CC0 field recordings of a minute or two (`scripts/sounds/ambience.sh` lists their sources and
-  makes the files), which `AmbienceSound` plays to their end and melts into another place near their beginning each time (short random stretches repeated single waves). IMA ADPCM, because a few
-  lines of Kotlin unpack it the same on both platforms. Computed sounds were tried for a whole evening and always sounded synthetic; a fire was left out, as its snaps startle.
-  `AmbiencePlayer` plays only while a book or manga is on screen and the app in front, fades, and gets softer under read aloud.
-  A new recording must be CC0 at its source, free of voices and sudden noises, and pass `AmbienceRecordingsTest` (loudness).
-- **What a word's mark says:** its tint fades as reading takes it from new over learning and familiar (`WordProgress.FAMILIAR`) to known,
-  so a known page is a clean page. "Met before" in the lookup shows the last *other* sentence of a word (`EarlierMeeting`).
-  `ReadSentences` adds sentences of books read before to "Examples": only parts already read (no spoilers), not for words a book uses all the time;
-  each word's first place per book stays in memory, the sentence is read from the file when the row is opened.
-- **The road ahead** (`BookRoad`) counts only words beyond the most common ones: common words not known yet are everywhere alike and would flatten it.
 - **Chapters in the reader menu** are the book's documents (`BookText.chapters`), as ttu's table of contents often has no usable places; tiny ones
   (cover, title page) count to the next. **Highlight of the day** (`HighlightOfTheDay`, Progress) needs no stored state: the day picks it.
-- **Lookups per 1,000 characters** (Statistics, all time) come from `lookup_event`, which is never pruned; a week with under 1,000 characters is a gap.
-- **Jumps are not reading** (`ReadingTracker.isJump`): a move much longer than the book's last pages counts as the one page left, however long that was on
-  screen; the time limit alone credited thousands of characters after a page with many lookups.
 - **Soft page turn** (`page-turn.js`, off by default) only animates `translate` and `opacity` after ttu has scrolled; the old page is not kept, so a turn is never late.
-- **Look of Statistics** (`StatsArt.kt`): what was read is shown as paper (`PrintedAmount`: 600 characters a page, 200 pages a paperback) and
-  read days as red seals. The faint kanji behind a number never decide a card's height and are left out on e-ink; everything that grows
-  goes through `rememberGrowth`, which stands still without motion.
-  A period shows the covers of what was read (tap opens it) and its best day under a 最高 seal; the columns of a seal run from the right.
-- **Welcome back** (`WelcomeBack`) shows once, over a book last read 3 or more days ago in which something was looked up that day; Android only
-  (the desktop's WebView2 cannot have Compose drawn over it).
-- **Milestones are stamps** (`SealStamp`, `MilestoneStamp`): each red seal is drawn from its text and a seed, a little worn, so it looks the same
-  every time and needs no picture files. 読了 marks finished books, on the end card and as a small 了 on the cover.
-- **The kanji map's card** (`KanjiSky`) draws one dot per jōyō kanji in the map's order; the sky fills as kanji are met.
-- **Manga picture on review answers** (`MangaPictures`, `MangaPictureStore`): the panel around the bubble is cut out of the page when a word is
-  looked up and kept in `noBackupDir/manga-pictures`, because chapters get deleted while their words are still learned. Words of one panel share a file;
-  over 200 MB the oldest go, never one the reader chose ("Change picture"). Without a kept one it is cut from the page as before; the sentence is
-  found in the page's recognised text, which may differ a little.
-- **Two pages sideways**: a right-to-left series becomes pairs while the window is wider than high (`shownMode`), except panel by panel; the series'
-  own mode is not changed. Panels as wide as the page come in two overlapping halves on an upright screen (`panelSteps`).
-- **An open chapter is read ahead to its end**, then the pages before, stopped when the chapter is left: it is read anyway, and "Find in this chapter" needs it.
-- **Minutes left in a chapter** come from the reader's own time per page (`noteRead`, this device), shown after five pages.
-- **The lookup panel over manga** (and on the desktop) draws words with the book panel's `LookupGroupItem`; the page slides up while the panel
-  would cover the bubble (`MangaGestureMath.shiftAbovePanel`).
-- **"You can read this now"** (`NowReadable`, Progress): a sentence in which several words were looked up long ago and all are known by now. The day picks it;
-  nothing is stored.
-- **What was learned in Anki** (`DeckProgressReader`, `KnownWords.planStudied`): no Anki interface hands out many cards' schedules quickly, but all take
-  Anki's search, so the notes are asked for in ranges (`prop:ivl`, `prop:due`). Words known by Honmani's own line become Known, those being learned
-  come with their interval, new ones stay out. A one-time copy into an undoable batch, nothing is ever written to the deck; reviews stay in Anki
-  unless the reader moves them. A batch word with `created` and status Learning is one still being learned.
-- **Shared pictures** (`PictureReader`, `PictureLookupScreen`): read with the PDF models, which know horizontal and vertical lines; dark screens are
-  inverted first. An overlay over other apps was decided against: it needs the accessibility or screen-capture permissions Play asks to justify.
-  Tall pictures (a long screenshot) are read in overlapping slices; photos are turned by their EXIF note first (`PhotoRotation`).
-- **Empty manga margins** (`PageMargins`, off by default): only the fitted rectangle changes, so taps, bubbles and zoom work with the whole page's
-  coordinates as before.
-- **Manga as PDF** (`MangaArchive.PdfChapterSource`): pages are drawn when wanted, 2000 pixels high, by the renderer the PDF books use; nothing is converted.
-  In a chosen folder PDFs count only inside a series' folder, or where there are no folders: next to folders they are more likely papers.
-- **Manga from the reader's own server** (`MangaServers`, `MangaPositions`): any OPDS catalogue with `.cbz` files; tried with Komga 1.30 and Kavita
-  0.9. Chapters are downloaded, not streamed: OCR, lookups and reading away from home need the file. Kavita's entry ids repeat between series, so a
-  chapter is known by its address; what is noted leaves out the server's own part, which holds Kavita's key. A followed series brings only what
-  was not there when it was followed, and nothing deleted comes back. The page read to goes both ways with the catalogue's own login, no
-  second account: Komga by its Readium progression (`read-progress` wants PATCH, which Java's client cannot send), Kavita by the KOReader
-  sync it serves for the key in the address (page from one, last page + 1 = finished). What only one side changed counts, else the further page.
-- **Panel by panel** (`MangaPanels`, off by default): own detection, no model. A page is cut along straight gutters (slanted too) that are at least
-  80 % paper, so a bubble may lie over them, with something drawn along both sides; rows before columns. Tuned on 39 pages of ブラックジャックによろしく:
-  looking further than a few pixels for a frame beside a gutter finds "gutters" inside drawings, unless it is a full one (`FRAME`). It takes about
-  0.1 s a page and runs after the pictures are loaded. Pictures on cards show the panel too (`MangaCut.scene`).
-- **Background sound's timer** lives in `AmbiencePlayer` only, never in the settings: tonight's timer must not silence tomorrow's book.
-- **Colours of a highlight stand under the first word** (`HighlightControls.underWord`): a tap inside one is mostly a question about the word.
-  For a new highlight they stand on top, as that is what the long press was for.
-- **Wide windows** (`LayoutMode.Expanded`): the shelf's buttons stand on top, tabs keep a normal width; on a phone everything is in thumb reach.
-- **Pictures to share** go through `SharePicture`: what is on screen is recorded as it is drawn.
-- **Keep playing:** read aloud and the audiobook go on with the screen off or the app in the background
-  (owner's call 2026-11-20: user-started playback, so the switch "Read aloud with the screen off" is on
-  by default, an exception to no background work). `PlaybackService` (mediaPlayback foreground service,
-  framework `MediaSession`, no media3) only shows and controls what the reader screen plays
-  (`PlaybackHub`); leaving the book for the library or closing the app ends it. Off = pause on ON_STOP.
-- **Widget** (`widget/`, Glance): refreshed by `HonmaniWidget.refresh` on app use (leaving a book, app to the
-  background, review session done, goal changed). Hourly refresh is a user-chosen exception to no background
-  work: asked when the widget is placed (`WidgetConfigActivity`), Settings switch off by default, in `device`
-  prefs (widgets are per phone); the periodic work exists only while the switch is on and a widget is placed.
-  `WordWidget` asks a word being learned and answers on a tap; it never counts as a review (that would answer cards without the reader's judgement).
-  Its sentence stays away when the book is hidden: the home screen is open to anybody who looks.
+- **The book page slides up** when the lookup panel would cover the word (`lookup.marked` from `tap-bridge.js`, `pageShift` in `ReaderScreen`), as over
+  manga: moved with `offset`, never laid out again, which would repaginate ttu.
+- **Search in a book** compares in half width and small letters; only when the text itself is nowhere are the dictionary's spellings of its reading tried.
+- Android WebView differs from desktop Chromium (e.g. blank vertical pages without an explicit height):
+  reproduce in Chromium by forcing the reported condition, fix, add a regression test with realistic
+  books (paragraphs longer than a screen, mobile emulation, DPR 4). `Range.getClientRects()` gives
+  inline boxes, not lines. WebView paints no `text-decoration` or `-webkit-text-stroke` in CSS
+  `::highlight()` (background, colour, `text-shadow` work); desktop Chromium does, so check marks on
+  the phone.
+- History steps go through `history.go` in the page, not `WebView.goBackOrForward` (Chromium's back
+  skips entries added without a tap).
+- ttu cancels clicks on `<ruby>`: the tap bridge listens in the capture phase.
+- ttu's Popper popovers land off screen in the WebView: `help-text.js` pins them to the bottom. ttu
+  reserves some font families (`reservedFontNames`) without their files: downloaded fonts use their own
+  family ("Honmani Klee One"), or books wait for ttu's 30 s font timeout.
+- A long press can't grow into a passage via native selection: the page clears it after 250 ms and the
+  WebView sends `touchcancel` once it selects. Honmani uses its own long press (mark while held, a drag
+  extends it, lookup on release); highlights take their extent from the lookup panel. Test selection features with more
+  than one character.
+
+## Library, imports, backup
+
+- **Library:** Honmani owns the book files (app storage, named by SHA-256); ttu's IndexedDB is a
+  rebuildable cache fed through ttu's import input (`library-bridge.js`). Watched book folder: one (manga has its own list of folders), rescanned
+  when the library opens, no background work; a book removed from it stays away (`removed_book`).
+- **Hide finished** (`library_hide_finished`, in the order menu of both shelves) is a lasting wish and so no fourth filter button: the three counters stay
+  one tap each. A search and the finished counter still show those books, and a line after the last cover says how many are left out.
+- **Library pages:** Books and Manga are a pager over one tab bar (`PageTabRow`, the same as in Words and Progress); each page has its own toolbar and tells when its search hides the tabs.
+  The bottom bar's Books/Manga follows the page being slid to (`MangaShelfSettings.named`), at once; `open` waits for the settled page, since the accent colour hangs on it.
+- ttu reads TXT as UTF-8 or Shift_JIS only and drops furigana: `TextEncoding` converts to UTF-8 and
+  Aozora texts become EPUBs (`AozoraText`, `AozoraEpub`); the hash stays the original file's.
+- Restored files get a 1970 modified date: read dates from file contents (`exportedAt`). Try backup with
+  `bmgr` (`docs/device-testing.md`).
+
+## Lookup
+
 - **Lookup:** tap-based, scan length 20, longest match first, except an entry the book's furigana
   contradicts ranks below those it agrees with; a match that ends inside the next word (もので in ものです, `cutsNextWord`; in kana also when a shorter match plus the word after it are more common in kana, by Jiten's ㋕: は + まだ in 私はまだ, not 浜 + だ) ranks below the shorter ones; text in kana ranks by how common a word is in kana (Jiten's ㋕) plus the Segmenter's inflection cost, then by dictionary order; a tap inside a ruby base scans from the base's start only
   when the best entry there covers the whole base with its furigana; a tap in the middle of a word means the word (`WholeWord`: where it begins comes from the word marks' split, loaded with
@@ -154,26 +132,58 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
 - **Spaces are word borders** (`ParticlePlace`): children's books in kana put them between the parts of a sentence. By rank alone は + な beats はな, so the splitter
   charges a one-letter particle extra after a space or where a sentence starts, and `SentenceContext` prefers the longest word there. Check changes on real
   sentences with every dictionary, not only on the unit tests: a rule for one sentence easily breaks another.
+- **Correcting a match** (the arrows of the lookup panel) replaces the saved lookup of the match before it, or parts of words land in the review.
+
+## Word marks, saved words, highlights
+
+- **What a word's mark says:** its tint fades as reading takes it from new over learning and familiar (`WordProgress.FAMILIAR`) to known,
+  so a known page is a clean page. "Met before" in the lookup shows the last *other* sentence of a word (`EarlierMeeting`).
+  `ReadSentences` adds sentences of books read before to "Examples": only parts already read (no spoilers), not for words a book uses all the time;
+  each word's first place per book stays in memory, the sentence is read from the file when the row is opened.
 - **Saved words:** recorded on every tap lookup except of a grammar word (の, です: `LookupGroups.isGrammarWord`,
   as Anki "Add all" uses; the panel still shows it) (a long press records nothing until a panel action saves
   the word), ranked by a decayed score (half-life 14 days), never
   deleted for age. Finished words are "Known" (they include words marked from lists or Anki, never looked up); the tick action is "Mark as known". Anki cards are suggested, never pushed.
   A due word tapped in a book offers Forgot / Got it in the panel (`PanelReview`): graded from the card as
   it was before the tap's lapse, outside a session (no 10-minute return).
-- **Only starred words** (`review_new_starred_only`): stops new cards from plain lookups; cards already started and Anki decks go on.
-- **The day's limit of new words** can be passed on request ("Learn 5 more now", `ReviewRepository.learnMoreToday`): for that day only, not stored.
-- **Intervals from 3 days are spread** like Anki's (`ReviewRules.spreadInterval`), the same for a card each time, as the button names the day.
-- **"Don't review"** can be undone in the open word row and in "Ignored and not reviewed".
-- **Editing a card's sentence** changes the kept lookups (`WordRepository.setSentence`); a merge tells lookups by time and written text, not by sentence,
-  or the long one would come back.
-- **First book:** 去年の木, two pages in simple words (`SampleBook.FIRST`); 手袋を買いに (about N3) was too hard for the first tap of a beginner and is offered as the longer one.
-- **Review reminder** (`ReviewReminderWorker`): off by default, silent, a device setting (not backed up). Each run plans the next, so it keeps its hour over a clock change.
-- **Meanings on the answer** (`FurtherMeanings.kt`): the next two dictionary senses follow in small text only while the card still
-  shows the unedited first sense; own wording and a deck's meaning stand alone. Looked up, not stored.
 - **Spelling variants** (`SpellingVariants`): kanji forms of 2+ characters listed together by one
   dictionary entry count as one word for marks, coverage and progress; single kanji excluded; the
   vocabulary estimate and grading keep exact forms.
-- **Bringing over an Anki deck:** without studied words nothing becomes known by default; only when Anki gives no progress at all is every word offered, and the dialog says so.
+- **Colours of a highlight stand under the first word** (`HighlightControls.underWord`): a tap inside one is mostly a question about the word.
+  For a new highlight they stand on top, as that is what the long press was for.
+
+## Review
+
+- **No decks of one's own:** the "What to review" sheet lists today's cards, starred words, all words and every book with its counts (`ReviewPool`, the same
+  rule as `ReviewSession.start`). Own named decks would be upkeep and leave due cards lying in some of them.
+- **Lookups on a review card:** once the answer shows, a tap on the sentence or the word opens the lookup panel like in a book, with origin REVIEW:
+  nothing is saved (only by "+ Learn") and no card lapses. Before that every tap reveals the answer.
+- **A forgotten card comes back after six others** (`ReviewSession.RETRY_AFTER`), not at the end: in a session of a hundred that was half an hour later. Counted
+  in cards, not minutes, so it never waits for a timer. From eight lapses the answer offers a note or "Don't review" (Anki's leeches, without acting by itself).
+- **New words asked twice** (`ReviewSession.newTwice`): the first pass writes nothing, only the second is graded. Grading both gave two reviews a minute apart, a button that promised days, and a
+  lost second question for who left in between.
+  Which words passed once today is kept in `ReviewSettings.passedOnce` (this device, this day), and Undo reaches ten minutes into the session left before
+  (`ReviewSession.follow`): two judges from Anki left a review half way and called the lost answer the one reason not to switch.
+- **The day's limit of new words** can be passed on request ("Learn 5 more now", `ReviewRepository.learnMoreToday`): for that day only, not stored.
+- **Intervals from 3 days are spread** like Anki's (`ReviewRules.spreadInterval`), the same for a card each time, as the button names the day.
+- **Editing a card's sentence** changes the kept lookups (`WordRepository.setSentence`); a merge tells lookups by time and written text, not by sentence,
+  or the long one would come back.
+- **Meanings on the answer** (`FurtherMeanings.kt`): the next two dictionary senses follow in small text only while the card still
+  shows the unedited first sense; own wording and a deck's meaning stand alone. Looked up, not stored.
+- **Wrong word saved** (`WordRepository.replace`, "Wrong word?" under Edit): the sentences move to the word that was meant, the reviews do not: they asked for another word. Furigana that
+  only voices the word's reading (太鼓 read だいこ) names no other word (`Furigana.unvoiced`); it used to put 大根 first.
+- **"The word alone"** hides the sentence on the front only; the answer shows it, its translation and its sound.
+- **One count of reviews:** the end of a review and Statistics both count the rows of the review log; a new word's first pass is in neither, and the word's history says so.
+- **Start stays in sight** on the Review page: it stands below the part that scrolls. A question added above it once pushed it off the screen, and a first-time user found no way to begin.
+- **A look into the card's book** (`ReviewViewModel.waitForBook`): back within ten minutes the same card is there; later, or if the word was answered in the book, a new session starts.
+- **Half a pair of quote marks** (`Sentences.withoutHalfQuotes`) is left out when a card is shown or exported, not when it is saved: the audiobook clip is found by the sentence as saved.
+- **A forgotten card stays in the day** (`ReviewRules.grade`): "in 10 minutes" is capped before the day's end, else a card forgotten at 23:55 left the
+  day's count and the page said "done". Weeks in Statistics run Monday to Sunday like the calendar, the current one named as unfinished.
+- **First book:** 去年の木, two pages in simple words (`SampleBook.FIRST`); 手袋を買いに (about N3) was too hard for the first tap of a beginner and is offered as the longer one.
+- **Review reminder** (`ReviewReminderWorker`): off by default, silent, a device setting (not backed up). Each run plans the next, so it keeps its hour over a clock change.
+
+## Anki
+
 - **Anki:** own client for AnkiDroid's content provider (not the LGPL library). Note types "Honmani"
   (deck "Honmani"), "Honmani Sentence" (`SentenceCard`, `anki_card_style`) and "My own" (`CardMapping.kt`:
   per-field `CardSource` mapping as JSON, presets Lapis/JPMN/generic): fills a user's note type, never
@@ -181,6 +191,62 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
   card, a well-known note type found in Anki is offered once (`rememberCardAccess`). Lapis' `Is…Card` fields stay empty by default: `TICK` ("x") is the reader's choice. `.apkg` (schema 11, fixed
   note type ids, guid from the word) or a text file (Honmani type only) for desktop Anki. The Google Cloud key is
   Keystore-encrypted and only sent in `X-Goog-Api-Key`.
+- **Bringing over an Anki deck:** without studied words nothing becomes known by default; only when Anki gives no progress at all is every word offered, and the dialog says so.
+- **What was learned in Anki** (`DeckProgressReader`, `KnownWords.planStudied`): no Anki interface hands out many cards' schedules quickly, but all take
+  Anki's search, so the notes are asked for in ranges (`prop:ivl`, `prop:due`). Words known by Honmani's own line become Known, those being learned
+  come with their interval, new ones stay out. A one-time copy into an undoable batch, nothing is ever written to the deck; reviews stay in Anki
+  unless the reader moves them. A batch word with `created` and status Learning is one still being learned.
+- **Package with progress** (`anki/AnkiPackage.kt`): reviewed words go out as review cards (`due` in days from `crt`, `ivl` reaching back to the last review, FSRS memory in `cards.data`, answers in `revlog`, `schedVer` 2: without it Anki turns first "Good" answers into "Easy"),
+  so Anki goes on where Honmani was; Anki asks before importing it ("Import any learning progress"). Words Anki reviews itself go out without. A deck's own recordings, picture and sentence come before a made voice,
+  and a saved meaning that is no dictionary's first sense was chosen and stands alone. Check against the real program: `uv pip install anki`, `Collection.import_anki_package` with `with_scheduling=True`.
+- **Added Anki decks** (`data/decks`, `ui/decks`): `AnkiPackage` reads .apkg files itself (three formats; the newest is Zstandard, hence zstd-jni).
+  A deck is files under `filesDir/decks`, no table: its words are not the reader's until a review starts them (`ReviewRepository.introduceNew`), or
+  1,500 of them would flood the word list, the book's marks, every count and the backup. `started.json` keeps a deleted word from coming back. Own
+  words and each deck take turns (`NewOrder` changes that, a file `paused` stops a deck); a deck keeps its order. Started words are ordinary ones and are backed up; the deck itself is not (add the file
+  again, it finds its words by their key). A deck's accent field (`DeckText.downstep` reads
+  the drawing) goes before the dictionaries', which have none for most kana words. Kana words keep the deck's spelling, others become the dictionary's, so a deck's word and one looked up
+  in a book are the same. Anki's collation `unicase` does not exist here: never sort or compare names in SQL.
+  Real files: `HONMANI_TEST_DECK=<file.apkg> ./gradlew :shared:jvmTest --tests '*AnkiPackageTest*' --info`.
+
+## Progress and Statistics
+
+- **Lookups per 1,000 characters** (Statistics, all time) come from `lookup_event`, which is never pruned; a week with under 1,000 characters is a gap.
+- **Jumps are not reading** (`ReadingTracker.isJump`): a move much longer than the book's last pages counts as the one page left, however long that was on
+  screen; the time limit alone credited thousands of characters after a page with many lookups.
+- **Look of Statistics** (`StatsArt.kt`): what was read is shown as paper (`PrintedAmount`: 600 characters a page, 200 pages a paperback) and
+  read days as red seals. The faint kanji behind a number never decide a card's height and are left out on e-ink; everything that grows
+  goes through `rememberGrowth`, which stands still without motion.
+  A period shows the covers of what was read (tap opens it) and its best day under a 最高 seal; the columns of a seal run from the right.
+- **Milestones are stamps** (`SealStamp`, `MilestoneStamp`): each red seal is drawn from its text and a seed, a little worn, so it looks the same
+  every time and needs no picture files. 読了 marks finished books, on the end card and as a small 了 on the cover.
+- **The road ahead** (`BookRoad`) counts only words beyond the most common ones: common words not known yet are everywhere alike and would flatten it.
+- **Welcome back** (`WelcomeBack`) shows once, over a book last read 3 or more days ago in which something was looked up that day; Android only
+  (the desktop's WebView2 cannot have Compose drawn over it).
+- **"You can read this now"** (`NowReadable`, Progress): a sentence in which several words were looked up long ago and all are known by now. The day picks it;
+  nothing is stored.
+
+## Read aloud, audiobook, word audio, widget
+
+- **Keep playing:** read aloud and the audiobook go on with the screen off or the app in the background
+  (owner's call 2026-11-20: user-started playback, so the switch "Read aloud with the screen off" is on
+  by default, an exception to no background work). `PlaybackService` (mediaPlayback foreground service,
+  framework `MediaSession`, no media3) only shows and controls what the reader screen plays
+  (`PlaybackHub`); leaving the book for the library or closing the app ends it. Off = pause on ON_STOP.
+- **Recorded words** (`WordRecordings`): deck recording, then Kanji alive's archive (kept as one zip, AAC plays everywhere), then the reader's own address, then
+  the voice. `shared/assets/word-recordings.txt` is made from `language-data/ka_data.csv` of kanjialive/kanji-data-media: the n-th example of a kanji is
+  `<kname>_06_<n-th letter>`; checked by comparing lengths of words and files (0.81 against 0.25 when shifted by one). No address is suggested:
+  JapanesePod101's terms are unclear. Yomitan's list answers (`audioSourceList`) work, so its local audio servers do too.
+- **Widget** (`widget/`, Glance): refreshed by `HonmaniWidget.refresh` on app use (leaving a book, app to the
+  background, review session done, goal changed). Hourly refresh is a user-chosen exception to no background
+  work: asked when the widget is placed (`WidgetConfigActivity`), Settings switch off by default, in `device`
+  prefs (widgets are per phone); the periodic work exists only while the switch is on and a widget is placed.
+  `WordWidget` asks a word being learned and answers on a tap; it never counts as a review (that would answer cards without the reader's judgement).
+  Its sentence stays away when the book is hidden: the home screen is open to anybody who looks.
+- Android 13+ shows no notifications without `POST_NOTIFICATIONS`, even a foreground service's; an
+  Android 12 phone proves nothing. Ask when the work starts (`rememberWithNotifications`).
+
+## Servers and sync
+
 - **Credentials and servers:** OPDS 1.x only, own parser and `HttpURLConnection` client. Passwords are
   AES-GCM with a Keystore key (not androidx security-crypto). A login goes only to the server's own
   origin; redirects are followed by hand. Plain http and user CAs are allowed for home servers, with a
@@ -190,6 +256,116 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
   positions (`EpubPositions` follows ttu's character counting). Calibre-Web Automated wants its web
   password as HTTP Basic at `<address>/kosync`. No account creation in Honmani (Play would require
   account deletion; the protocol has none).
+- **Manga from the reader's own server** (`MangaServers`, `MangaPositions`): any OPDS catalogue with `.cbz` files; tried with Komga 1.30 and Kavita
+  0.9. Chapters are downloaded, not streamed: OCR, lookups and reading away from home need the file. Kavita's entry ids repeat between series, so a
+  chapter is known by its address; what is noted leaves out the server's own part, which holds Kavita's key. A followed series brings only what
+  was not there when it was followed, and nothing deleted comes back. The page read to goes both ways with the catalogue's own login, no
+  second account: Komga by its Readium progression (`read-progress` wants PATCH, which Java's client cannot send), Kavita by the KOReader
+  sync it serves for the key in the address (page from one, last page + 1 = finished). What only one side changed counts, else the further page.
+
+## Manga: library and Mihon
+
+- **Manga:** the library is `manga-library.json`, not Room; recognised text is cached per page outside the backup. Text comes from a `.mokuro`
+  file, then the cache, then the models; one page at a time (`MangaPageOcrService`), a new chapter job replaces the running one.
+- **Manga categories** are names on the series in `manga-library.json` and the backup; null means never chosen, and only then Mihon's come in with its
+  backup (`TachibkSync.categoriesOf`; a manga names a category by its *order*). A category without manga does not exist, so there is no list to keep.
+- **What was read when** (`MangaShelf.history`) comes from the chapters' own dates (`MangaChapter.readAt`). Marking a chapter as read gives both dates the same moment,
+  which is how it is told apart from reading.
+- **Chapter bookmarks** are in `manga-library.json` and the backup; the newer change wins, unlike "read", which never goes back in a merge.
+- **Manga chapters whose numbers start again in each volume** ("Vol.2 Ch.1") count as different chapters; the same number from two translators
+  is one chapter.
+- **Search in Mihon** (while searching the shelf, only if Mihon is installed): action `eu.kanade.tachiyomi.SEARCH` with the extra `query`, sent to that
+  package only; it opens Mihon's search over all sources (checked with 0.21.3). The app itself knows no sources.
+- **What Mihon read** is only in its backups (`Mihon/autobackup/*.tachibk`), beside `downloads`; Android lets the app look into the picked folder
+  only. So the app asks for the folder "Mihon" itself; it replaces watched folders inside it, but only after a complete scan, so progress is kept.
+  Mihon's covers are in its private storage, out of reach: `cover.jpg` in the series folder, a picture the reader picks, one found online, or the first page.
+- **Scans** (`MangaScanMemory`): page count and ComicInfo of an archive are kept by size and date in a cache file, as opening
+  each one through Android's file access is slow. When what is read from an archive changes, raise the number in the file name.
+- **Online covers** (`MangaCoverFinder`, off by default): AniList allows 30 requests a minute, forbids collecting in bulk and may hold adult entries, so
+  one title at a time, only for manga on the device, `isAdult: false`, and only on an exact title. The dialog before switching on is the
+  "prominent disclosure" the Play data safety answers rest on: keep it. The file name (`.chosen-`, `.online-`) tells where a cover is from.
+- **Manga as PDF** (`MangaArchive.PdfChapterSource`): pages are drawn when wanted, 2000 pixels high, by the renderer the PDF books use; nothing is converted.
+  In a chosen folder PDFs count only inside a series' folder, or where there are no folders: next to folders they are more likely papers.
+
+## Manga: viewer
+
+- **Double tap in a manga while the pages settle:** the pager takes the first touch to stop them, so the page never sees it.
+  `onDoubleTapWhileMoving` listens on the pager itself in the initial pass and zooms the page coming to rest.
+- **A tap on a page's edge turns at once**, without waiting for a second one: double tap zooms only between the edges (and on a bubble, or to zoom
+  out). While pages still slide, the pager swallows the touch, so `onDoubleTapWhileMoving` takes edge taps itself, and `turningTo` counts on from the
+  page being turned to. Waiting cost a Mihon user three of four quick taps.
+- **Taps on a page's edge** (`MangaEdgeTaps`, asked through `MangaViewerState.edgeTurn` everywhere): sides, always on, or off. The volume buttons follow
+  the book setting until something is chosen for manga (`MangaShelfSettings.volumeKeys` is null): the book setting lives in the web view.
+- **How manga pages look** (`MangaPageLook`): one colour matrix in the page's own draw call, not a blend over it: Difference and Multiply need Android 10.
+- **Between manga chapters:** after the last page and before the first one a card says what comes next or came before, and one more turn goes there;
+  turning back opens the chapter before at its end (`backInto`), its arrow at its start. In a strip there is no card in the way: scrolling on 96 dp past
+  either end does it. A zoomed page only turns by a swipe that began at its edge (`startOffsetAxis`), or looking at the edge lost the page.
+- **Beside or below:** in a window wider than high (from 560 dp) the manga's lookup stands beside the page, on phones too; `LocalLayoutMode` is
+  overridden for the panel alone. On a phone a tap still closes it, in the wide layout it stays.
+- **The lookup panel over manga** (and on the desktop) draws words with the book panel's `LookupGroupItem`; the page slides up while the panel
+  would cover the bubble (`MangaGestureMath.shiftAbovePanel`).
+- **Zoom in continuous mode** (`MangaStripZoom`): the list is laid out shorter by the factor it is magnified, so it scrolls to both ends by itself.
+- **Reading time in a manga** is counted only while the viewer is visible (`repeatOnLifecycle(STARTED)`): a manga left open in the background read on
+  for hours. Hiding its bars hides the system bars too; leaving the viewer brings them back.
+- **Two pages sideways**: a right-to-left series becomes pairs while the window is wider than high (`shownMode`), except panel by panel; the series'
+  own mode is not changed. Panels as wide as the page come in two overlapping halves on an upright screen (`panelSteps`).
+- **Empty manga margins** (`PageMargins`, off by default): only the fitted rectangle changes, so taps, bubbles and zoom work with the whole page's
+  coordinates as before.
+- **Panel by panel** (`MangaPanels`, off by default): own detection, no model. A page is cut along straight gutters (slanted too) that are at least
+  80 % paper, so a bubble may lie over them, with something drawn along both sides; rows before columns. Tuned on 39 pages of ブラックジャックによろしく:
+  looking further than a few pixels for a frame beside a gutter finds "gutters" inside drawings, unless it is a full one (`FRAME`). It takes about
+  0.1 s a page and runs after the pictures are loaded. Pictures on cards show the panel too (`MangaCut.scene`).
+
+## Manga: words, cards
+
+- **Taps in a manga** mean a word, not a character as in a book: a finger hides several. `MangaBubble.characters` has the place of each character
+  (CharSpot's boxes, a `.mokuro` line shared evenly); `WordAtTap` goes back to the word's start. The sentence in the panel still takes single characters.
+- **Manga lookups** keep series, chapter and page (`word_lookup.manga_*`, names as in the manga library, so the same on every device) for "Open in
+  manga". Opening a page that way moves the reader's place only once a page is turned.
+- **Particles get no card** (`PARTICLES` in `ReviewDao`) unless starred: in a manga a finger often lands on の. They stay in the word list.
+- **Manga picture on review answers** (`MangaPictures`, `MangaPictureStore`): the panel around the bubble is cut out of the page when a word is
+  looked up and kept in `noBackupDir/manga-pictures`, because chapters get deleted while their words are still learned. Words of one panel share a file;
+  over 200 MB the oldest go, never one the reader chose ("Change picture"). Without a kept one it is cut from the page as before; the sentence is
+  found in the page's recognised text, which may differ a little.
+
+## Text recognition and AI
+
+- **OCR, AI, and Mihon invariants:**
+  - ONNX Runtime telemetry stays off: `OnnxRuntime` on both platforms, and strip `ai.onnxruntime.TelemetryInitializer` in `app/src/main/AndroidManifest.xml` (verified by `scripts/check-apk.sh`).
+  - OCR models download from the release `ocr-models-1` of this repository (`OcrModelCatalog.BASE_URL`, both sets); `scripts/ocr-models/build_models.py`
+    makes them. Never replace a file in a release: its hash is pinned in published apps. New models get a new release (`ocr-models-2`) and new file names.
+  - Optional Gemini API calls (`GeminiClient`) stay strictly opt-in, off by default, header-only (`x-goog-api-key`), redirects disabled, and context-capped.
+  - Mihon integration is zero-copy over watched folders (no `MANAGE_EXTERNAL_STORAGE`) with decoupled, ahead-only `.tachibk` progress sync.
+  - Keep `Backup.SETTING_TYPES` aligned with persisted/restored setting keys and types (`BackupSettingKeysTest`).
+- **An open chapter is read ahead to its end**, then the pages before, stopped when the chapter is left: it is read anyway, and "Find in this chapter" needs it.
+- **Reading ahead** (`MangaReadAhead`, off by default) runs through the same scheduler as a chapter asked for, which replaces it; a cancel keeps it
+  quiet until it is switched on or asked for again. `MangaGrader` grades from the cached text, per device, apart from the books' grades.
+- **Two bubbles in one box, small numbers, large signs** (`MangaTextColumns`, `ComicTextDetector`): the columns of one bubble begin at the same height,
+  so a box is cut where a column begins more than 1.2 characters off or stands more than 3.2 away. Numbers standing upright in a column are read once
+  more from a larger cut-out, taken only if that gives more digits. Boxes between 0.2 and 0.4 count where nothing surer is. All three measured on 39
+  pages of ブラックジャックによろしく (every number right, both joined pairs apart, no wrong cut). Pages read by an earlier version keep their text.
+- **PDF OCR:** every PDF is read by OCR; a checkpoint per page lets a retry go on; the EPUB keeps the PDF's hash, so the same PDF is recognised.
+  Ask an ONNX model for its input size: `deim-s-1024x1024` takes 800 x 800, and no PDF could be read until 2026-12-22 because tests only used fake
+  models. After a change to models or preprocessing, convert a real PDF on the phone.
+  Conversions run one at a time (each needs most of the memory and cores); the library's card shows the working one, else a waiting one,
+  else the one that ended last (`shownJob`), as WorkManager lists jobs in no useful order. Leftovers of abandoned ones are swept at the start.
+- **OCR speed (measured on a Snapdragon 855):** half the cores, split between lines or bubbles read side by side and threads for each (`OcrThreads`);
+  every core at once was slower, as the small ones hold the others up. Manga: CharSpot reads a whole bubble in one step (character errors 2.1 %
+  against 5.7 % with manga-ocr on 400 bubbles, 4 times faster). Books: most of the loading time was unrolled PARSeq graphs, so preparing models
+  in advance (ORT's optimised files) is not worth its storage. CharSpot wants Pillow's bicubic resizing with antialiasing (`resizeBicubic`) and a
+  margin around the detector's box, else a final 。 is lost. Per-pixel Kotlin loops need whole numbers and no calls, and tensors a direct buffer:
+  that alone was 3.5 of 5 seconds a page. Measure in the app, not only the models.
+- **Numbers upright in vertical text** (25 in the room of one character): PARSeq sees the column turned on its side and reads some kanji instead (4 of 10
+  right with two digits, none with three). `UprightNumbers` finds them by shape, they are read upright on their own (8 and 5 of 10; no kana or kanji
+  taken for one, one extra short reading in about 190 characters). Manga goes through CharSpot and is not covered.
+- **Shared pictures** (`PictureReader`, `PictureLookupScreen`): read with the PDF models, which know horizontal and vertical lines; dark screens are
+  inverted first. An overlay over other apps was decided against: it needs the accessibility or screen-capture permissions Play asks to justify.
+  Tall pictures (a long screenshot) are read in overlapping slices; photos are turned by their EXIF note first (`PhotoRotation`).
+- **AI answers** can be reported (a mail to CNFSD Labs, written and sent by the reader): Google Play asks for it. Google's terms allow the Gemini API
+  only from age 18 and in the EEA, Switzerland and the UK only with a paid key: the consent dialog says both.
+
+## Desktop (Windows)
+
 - **Desktop reader:** one native library (`desktop/native`, WebView2 + Windows voices + Media Foundation), built only by `windows.yml`;
   without it (Linux, tests) everything but the book page runs. All WebView2 calls run on its own thread; its global objects are never
   destroyed on purpose (Windows kills the threads first, a destructor then crashes the exit). There is no `WebViewAssetLoader`:
@@ -205,155 +381,14 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
 - **Smoke test:** `WindowsSmokeTest` drives the packaged app from outside: data folder through `LOCALAPPDATA`, the page through WebView2's
   own policy key (the environment variable is ignored for administrators), clicks and keys through `Robot`. Close with the
   window's X: `taskkill` also hits the launcher's hidden window and hangs it. Keep the shipped app free of test hooks.
-- **Manga:** the library is `manga-library.json`, not Room; recognised text is cached per page outside the backup. Text comes from a `.mokuro`
-  file, then the cache, then the models; one page at a time (`MangaPageOcrService`), a new chapter job replaces the running one.
-- **Shelf as a list** (`library_as_list`, `ShelfRow`) sits in the same menu and holds for books and manga together.
-- **Hide finished** (`library_hide_finished`, in the order menu of both shelves) is a lasting wish and so no fourth filter button: the three counters stay
-  one tap each. A search and the finished counter still show those books, and a line after the last cover says how many are left out.
-- **No decks of one's own:** the "What to review" sheet lists today's cards, starred words, all words and every book with its counts (`ReviewPool`, the same
-  rule as `ReviewSession.start`). Own named decks would be upkeep and leave due cards lying in some of them.
-- **Lookups on a review card:** once the answer shows, a tap on the sentence or the word opens the lookup panel like in a book, with origin REVIEW:
-  nothing is saved (only by "+ Learn") and no card lapses. Before that every tap reveals the answer.
-- **A forgotten card comes back after six others** (`ReviewSession.RETRY_AFTER`), not at the end: in a session of a hundred that was half an hour later. Counted
-  in cards, not minutes, so it never waits for a timer. From eight lapses the answer offers a note or "Don't review" (Anki's leeches, without acting by itself).
-- **New words asked twice** (`ReviewSession.newTwice`): the first pass writes nothing, only the second is graded. Grading both gave two reviews a minute apart, a button that promised days, and a
-  lost second question for who left in between.
-  Which words passed once today is kept in `ReviewSettings.passedOnce` (this device, this day), and Undo reaches ten minutes into the session left before
-  (`ReviewSession.follow`): two judges from Anki left a review half way and called the lost answer the one reason not to switch.
-- **Wrong word saved** (`WordRepository.replace`, "Wrong word?" under Edit): the sentences move to the word that was meant, the reviews do not: they asked for another word. Furigana that
-  only voices the word's reading (太鼓 read だいこ) names no other word (`Furigana.unvoiced`); it used to put 大根 first.
-- **"The word alone"** hides the sentence on the front only; the answer shows it, its translation and its sound.
-- **One count of reviews:** the end of a review and Statistics both count the rows of the review log; a new word's first pass is in neither, and the word's history says so.
-- **Start stays in sight** on the Review page: it stands below the part that scrolls. A question added above it once pushed it off the screen, and a first-time user found no way to begin.
-- **A look into the card's book** (`ReviewViewModel.waitForBook`): back within ten minutes the same card is there; later, or if the word was answered in the book, a new session starts.
-- **Half a pair of quote marks** (`Sentences.withoutHalfQuotes`) is left out when a card is shown or exported, not when it is saved: the audiobook clip is found by the sentence as saved.
-- **A forgotten card stays in the day** (`ReviewRules.grade`): "in 10 minutes" is capped before the day's end, else a card forgotten at 23:55 left the
-  day's count and the page said "done". Weeks in Statistics run Monday to Sunday like the calendar, the current one named as unfinished.
-- **Package with progress** (`anki/AnkiPackage.kt`): reviewed words go out as review cards (`due` in days from `crt`, `ivl` reaching back to the last review, FSRS memory in `cards.data`, answers in `revlog`, `schedVer` 2: without it Anki turns first "Good" answers into "Easy"),
-  so Anki goes on where Honmani was; Anki asks before importing it ("Import any learning progress"). Words Anki reviews itself go out without. A deck's own recordings, picture and sentence come before a made voice,
-  and a saved meaning that is no dictionary's first sense was chosen and stands alone. Check against the real program: `uv pip install anki`, `Collection.import_anki_package` with `with_scheduling=True`.
-- **Recorded words** (`WordRecordings`): deck recording, then Kanji alive's archive (kept as one zip, AAC plays everywhere), then the reader's own address, then
-  the voice. `shared/assets/word-recordings.txt` is made from `language-data/ka_data.csv` of kanjialive/kanji-data-media: the n-th example of a kanji is
-  `<kname>_06_<n-th letter>`; checked by comparing lengths of words and files (0.81 against 0.25 when shifted by one). No address is suggested:
-  JapanesePod101's terms are unclear. Yomitan's list answers (`audioSourceList`) work, so its local audio servers do too.
-- **Added Anki decks** (`data/decks`, `ui/decks`): `AnkiPackage` reads .apkg files itself (three formats; the newest is Zstandard, hence zstd-jni).
-  A deck is files under `filesDir/decks`, no table: its words are not the reader's until a review starts them (`ReviewRepository.introduceNew`), or
-  1,500 of them would flood the word list, the book's marks, every count and the backup. `started.json` keeps a deleted word from coming back. Own
-  words and each deck take turns (`NewOrder` changes that, a file `paused` stops a deck); a deck keeps its order. Started words are ordinary ones and are backed up; the deck itself is not (add the file
-  again, it finds its words by their key). A deck's accent field (`DeckText.downstep` reads
-  the drawing) goes before the dictionaries', which have none for most kana words. Kana words keep the deck's spelling, others become the dictionary's, so a deck's word and one looked up
-  in a book are the same. Anki's collation `unicase` does not exist here: never sort or compare names in SQL.
-  Real files: `HONMANI_TEST_DECK=<file.apkg> ./gradlew :shared:jvmTest --tests '*AnkiPackageTest*' --info`.
-- **Correcting a match** (the arrows of the lookup panel) replaces the saved lookup of the match before it, or parts of words land in the review.
-- **Search in Mihon** (while searching the shelf, only if Mihon is installed): action `eu.kanade.tachiyomi.SEARCH` with the extra `query`, sent to that
-  package only; it opens Mihon's search over all sources (checked with 0.21.3). The app itself knows no sources.
-- **What Mihon read** is only in its backups (`Mihon/autobackup/*.tachibk`), beside `downloads`; Android lets the app look into the picked folder
-  only. So the app asks for the folder "Mihon" itself; it replaces watched folders inside it, but only after a complete scan, so progress is kept.
-  Mihon's covers are in its private storage, out of reach: `cover.jpg` in the series folder, a picture the reader picks, one found online, or the first page.
-- **Scans** (`MangaScanMemory`): page count and ComicInfo of an archive are kept by size and date in a cache file, as opening
-  each one through Android's file access is slow. When what is read from an archive changes, raise the number in the file name.
-- **Online covers** (`MangaCoverFinder`, off by default): AniList allows 30 requests a minute, forbids collecting in bulk and may hold adult entries, so
-  one title at a time, only for manga on the device, `isAdult: false`, and only on an exact title. The dialog before switching on is the
-  "prominent disclosure" the Play data safety answers rest on: keep it. The file name (`.chosen-`, `.online-`) tells where a cover is from.
-- **Reading ahead** (`MangaReadAhead`, off by default) runs through the same scheduler as a chapter asked for, which replaces it; a cancel keeps it
-  quiet until it is switched on or asked for again. `MangaGrader` grades from the cached text, per device, apart from the books' grades.
-- **Double tap in a manga while the pages settle:** the pager takes the first touch to stop them, so the page never sees it.
-  `onDoubleTapWhileMoving` listens on the pager itself in the initial pass and zooms the page coming to rest.
-- **A tap on a page's edge turns at once**, without waiting for a second one: double tap zooms only between the edges (and on a bubble, or to zoom
-  out). While pages still slide, the pager swallows the touch, so `onDoubleTapWhileMoving` takes edge taps itself, and `turningTo` counts on from the
-  page being turned to. Waiting cost a Mihon user three of four quick taps.
-- **How manga pages look** (`MangaPageLook`): one colour matrix in the page's own draw call, not a blend over it: Difference and Multiply need Android 10.
-- **Taps on a page's edge** (`MangaEdgeTaps`, asked through `MangaViewerState.edgeTurn` everywhere): sides, always on, or off. The volume buttons follow
-  the book setting until something is chosen for manga (`MangaShelfSettings.volumeKeys` is null): the book setting lives in the web view.
-- **Chapter bookmarks** are in `manga-library.json` and the backup; the newer change wins, unlike "read", which never goes back in a merge.
-- **Between manga chapters:** after the last page and before the first one a card says what comes next or came before, and one more turn goes there;
-  turning back opens the chapter before at its end (`backInto`), its arrow at its start. In a strip there is no card in the way: scrolling on 96 dp past
-  either end does it. A zoomed page only turns by a swipe that began at its edge (`startOffsetAxis`), or looking at the edge lost the page.
-- **Beside or below:** in a window wider than high (from 560 dp) the manga's lookup stands beside the page, on phones too; `LocalLayoutMode` is
-  overridden for the panel alone. On a phone a tap still closes it, in the wide layout it stays.
-- **Manga categories** are names on the series in `manga-library.json` and the backup; null means never chosen, and only then Mihon's come in with its
-  backup (`TachibkSync.categoriesOf`; a manga names a category by its *order*). A category without manga does not exist, so there is no list to keep.
-- **What was read when** (`MangaShelf.history`) comes from the chapters' own dates (`MangaChapter.readAt`). Marking a chapter as read gives both dates the same moment,
-  which is how it is told apart from reading.
-- **Particles get no card** (`PARTICLES` in `ReviewDao`) unless starred: in a manga a finger often lands on の. They stay in the word list.
-- **Zoom in continuous mode** (`MangaStripZoom`): the list is laid out shorter by the factor it is magnified, so it scrolls to both ends by itself.
-- **Reading time in a manga** is counted only while the viewer is visible (`repeatOnLifecycle(STARTED)`): a manga left open in the background read on
-  for hours. Hiding its bars hides the system bars too; leaving the viewer brings them back.
-- **One of each for both apps:** `BookSearchScreen` (search inside a book) and `GlossLines` (definitions, also in the manga panel). Don't rebuild them.
-- **Library pages:** Books and Manga are a pager over one tab bar (`PageTabRow`, the same as in Words and Progress); each page has its own toolbar and tells when its search hides the tabs.
-  The bottom bar's Books/Manga follows the page being slid to (`MangaShelfSettings.named`), at once; `open` waits for the settled page, since the accent colour hangs on it.
-- **Two bubbles in one box, small numbers, large signs** (`MangaTextColumns`, `ComicTextDetector`): the columns of one bubble begin at the same height,
-  so a box is cut where a column begins more than 1.2 characters off or stands more than 3.2 away. Numbers standing upright in a column are read once
-  more from a larger cut-out, taken only if that gives more digits. Boxes between 0.2 and 0.4 count where nothing surer is. All three measured on 39
-  pages of ブラックジャックによろしく (every number right, both joined pairs apart, no wrong cut). Pages read by an earlier version keep their text.
-- **Taps in a manga** mean a word, not a character as in a book: a finger hides several. `MangaBubble.characters` has the place of each character
-  (CharSpot's boxes, a `.mokuro` line shared evenly); `WordAtTap` goes back to the word's start. The sentence in the panel still takes single characters.
-- **The book page slides up** when the lookup panel would cover the word (`lookup.marked` from `tap-bridge.js`, `pageShift` in `ReaderScreen`), as over
-  manga: moved with `offset`, never laid out again, which would repaginate ttu.
-- **Search in a book** compares in half width and small letters; only when the text itself is nowhere are the dictionary's spellings of its reading tried.
-- **Manga lookups** keep series, chapter and page (`word_lookup.manga_*`, names as in the manga library, so the same on every device) for "Open in
-  manga". Opening a page that way moves the reader's place only once a page is turned.
-- **AI answers** can be reported (a mail to CNFSD Labs, written and sent by the reader): Google Play asks for it. Google's terms allow the Gemini API
-  only from age 18 and in the EEA, Switzerland and the UK only with a paid key: the consent dialog says both.
-- **Windows version:** `0.1.<run number>` from CI (`HONMANI_DESKTOP_VERSION`): Windows Installer replaces an installed version only by a higher one.
-  `upgradeUuid` is permanent.
 - **One Honmani at a time on Windows** (`SingleInstance`, a file lock in the data folder): two would overwrite each other's settings and progress.
   A second start brings the open window to the front; one started while the first is closing waits for it.
 - **What the desktop's reader page reports** goes to `ReadingTracker` and `ProgressSync`, as on Android. Never write a book's characters beside
   the tracker: it measures a page by the characters saved before, and counted nothing whenever the other write came first (until 2026-12-24).
-- **Manga chapters whose numbers start again in each volume** ("Vol.2 Ch.1") count as different chapters; the same number from two translators
-  is one chapter.
-- **PDF OCR:** every PDF is read by OCR; a checkpoint per page lets a retry go on; the EPUB keeps the PDF's hash, so the same PDF is recognised.
-  Ask an ONNX model for its input size: `deim-s-1024x1024` takes 800 x 800, and no PDF could be read until 2026-12-22 because tests only used fake
-  models. After a change to models or preprocessing, convert a real PDF on the phone.
-  Conversions run one at a time (each needs most of the memory and cores); the library's card shows the working one, else a waiting one,
-  else the one that ended last (`shownJob`), as WorkManager lists jobs in no useful order. Leftovers of abandoned ones are swept at the start.
-- **Shrunk builds:** native code finds Java classes by name, which R8 can't see. Every text recognition ended the release app until 2026-12-23,
-  unnoticed because the phone checks used the debug build: check native code in `app-internal.apk`. `check-apk.sh` now looks for ONNX Runtime's
-  classes. A native crash can't be caught and WorkManager starts the job again each time, so `JobCrashGuard` gives up after three starts.
-- **OCR speed (measured on a Snapdragon 855):** half the cores, split between lines or bubbles read side by side and threads for each (`OcrThreads`);
-  every core at once was slower, as the small ones hold the others up. Manga: CharSpot reads a whole bubble in one step (character errors 2.1 %
-  against 5.7 % with manga-ocr on 400 bubbles, 4 times faster). Books: most of the loading time was unrolled PARSeq graphs, so preparing models
-  in advance (ORT's optimised files) is not worth its storage. CharSpot wants Pillow's bicubic resizing with antialiasing (`resizeBicubic`) and a
-  margin around the detector's box, else a final 。 is lost. Per-pixel Kotlin loops need whole numbers and no calls, and tensors a direct buffer:
-  that alone was 3.5 of 5 seconds a page. Measure in the app, not only the models.
-- **Numbers upright in vertical text** (25 in the room of one character): PARSeq sees the column turned on its side and reads some kanji instead (4 of 10
-  right with two digits, none with three). `UprightNumbers` finds them by shape, they are read upright on their own (8 and 5 of 10; no kana or kanji
-  taken for one, one extra short reading in about 190 characters). Manga goes through CharSpot and is not covered.
 
-## Lessons (each cost a CI or device round trip)
+## Compose and Android traps
 
 - **Compose callbacks: `{ x -> local(x) }`, not `::local`.** Two references to a local function are equal even if they captured different state, so
   `rememberUpdatedState` keeps the old one: after a second tap in a bubble the panel's sentence did nothing (2026-12-23).
-- Room in-memory test DBs need `allowMainThreadQueries()` for raw queries. `MigrationTestHelper` fails
-  on Windows; passes on Linux CI.
-- Android's ICU regex is stricter than the JVM's: escape `{` and `}`; parse bridge messages as JSON.
-- Lint fails on a literal BOM in source (write escapes). Overriding `ComponentActivity.dispatchKeyEvent`
-  is a RestrictedApi error: use `onKeyDown`/`onKeyUp`. Kotlin block comments nest: never write `/*`
-  inside KDoc.
-- Android WebView differs from desktop Chromium (e.g. blank vertical pages without an explicit height):
-  reproduce in Chromium by forcing the reported condition, fix, add a regression test with realistic
-  books (paragraphs longer than a screen, mobile emulation, DPR 4). `Range.getClientRects()` gives
-  inline boxes, not lines. WebView paints no `text-decoration` or `-webkit-text-stroke` in CSS
-  `::highlight()` (background, colour, `text-shadow` work); desktop Chromium does, so check marks on
-  the phone.
-- History steps go through `history.go` in the page, not `WebView.goBackOrForward` (Chromium's back
-  skips entries added without a tap).
-- ttu cancels clicks on `<ruby>`: the tap bridge listens in the capture phase.
-- WebView methods must run on the main thread: never call `BookAdder.add` / `TtuLibrary` inside
-  `withContext(IO)`.
-- ttu reads TXT as UTF-8 or Shift_JIS only and drops furigana: `TextEncoding` converts to UTF-8 and
-  Aozora texts become EPUBs (`AozoraText`, `AozoraEpub`); the hash stays the original file's.
-- ttu's Popper popovers land off screen in the WebView: `help-text.js` pins them to the bottom. ttu
-  reserves some font families (`reservedFontNames`) without their files: downloaded fonts use their own
-  family ("Honmani Klee One"), or books wait for ttu's 30 s font timeout.
-- A long press can't grow into a passage via native selection: the page clears it after 250 ms and the
-  WebView sends `touchcancel` once it selects. Honmani uses its own long press (mark while held, a drag
-  extends it, lookup on release); highlights take their extent from the lookup panel. Test selection features with more
-  than one character.
 - A continuation resumed from callbacks on other threads must resume at most once (`AtomicBoolean`).
   Catch exceptions from other apps' content providers.
-- Android 13+ shows no notifications without `POST_NOTIFICATIONS`, even a foreground service's; an
-  Android 12 phone proves nothing. Ask when the work starts (`rememberWithNotifications`).
-- Restored files get a 1970 modified date: read dates from file contents (`exportedAt`). Try backup with
-  `bmgr` (`docs/device-testing.md`).
