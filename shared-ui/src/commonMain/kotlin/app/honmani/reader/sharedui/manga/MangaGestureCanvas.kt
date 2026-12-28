@@ -75,6 +75,7 @@ import app.honmani.reader.data.manga.MangaBox
 import app.honmani.reader.data.manga.MangaBubble
 import app.honmani.reader.data.manga.MangaPageLook
 import app.honmani.reader.data.manga.MangaPageOcr
+import app.honmani.reader.data.manga.bubbleAt
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.manga_loading_page
 import app.honmani.reader.sharedui.resources.manga_page_unreadable
@@ -329,10 +330,11 @@ internal fun MangaGestureCanvas(
     selectedCharacters: IntRange? = null,
     onBubbleTap: (pageIndex: Int, bubble: MangaBubble, character: Int?) -> Unit = { _, _, _ -> },
     onRegionSelected: (pageIndex: Int, box: MangaBox) -> Unit = { _, _ -> },
-    onTapZone: (normalizedX: Float) -> Unit = {},
+    /** A tap beside the text: where in the window, and where on the page (null: beside the page). */
+    onTapZone: (normalizedX: Float, spot: PageSpot?) -> Unit = { _, _ -> },
     onTurnPage: (PageTurnDirection) -> Unit = {},
     /** A page held without drawing a box. */
-    onHoldPage: (pageIndex: Int) -> Unit = {},
+    onHoldPage: (spot: PageSpot) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val motionEnabled = LocalMotionEnabled.current
@@ -457,8 +459,6 @@ internal fun MangaGestureCanvas(
     fun findHitBubble(viewportPoint: Offset): BubbleHit? {
         val currentScale = controller.scale
         val currentPan = controller.panOffset
-        var bestMatch: BubbleHit? = null
-        var bestArea = Float.MAX_VALUE
         for (layout in latestLayouts) {
             val baseRect = layout.baseRect
             val bubbles = layout.page.ocr?.bubbles.orEmpty()
@@ -471,17 +471,10 @@ internal fun MangaGestureCanvas(
                 containerSize = containerSize,
             )
             if (norm.x !in 0f..1f || norm.y !in 0f..1f) continue
-            for (bubble in bubbles) {
-                if (bubble.contains(norm.x, norm.y)) {
-                    val area = bubble.box.width * bubble.box.height
-                    if (area < bestArea) {
-                        bestArea = area
-                        bestMatch = BubbleHit(layout, bubble, bubble.characterAt(norm.x, norm.y))
-                    }
-                }
-            }
+            val bubble = layout.page.ocr?.bubbleAt(norm.x, norm.y, near = NEAR_TEXT / currentScale) ?: continue
+            return BubbleHit(layout, bubble, bubble.characterAt(norm.x, norm.y))
         }
-        return bestMatch
+        return null
     }
 
     fun triggerShiftHover(point: Offset) {
@@ -508,6 +501,12 @@ internal fun MangaGestureCanvas(
             if (isOnShownPart(layout, viewportPoint)) return layout
         }
         return layouts.first()
+    }
+
+    fun spotAt(viewportPoint: Offset): PageSpot? {
+        val layout = resolveLayoutForViewportPoint(viewportPoint) ?: return null
+        val at = MangaGestureMath.viewportToImageInRect(viewportPoint, layout.baseRect, controller.scale, controller.panOffset, containerSize)
+        return PageSpot(layout.page.pageIndex, at.x, at.y).takeIf { it.isOnPage }
     }
 
     fun finishSelectionBox(start: Offset, end: Offset) {
@@ -845,7 +844,7 @@ internal fun MangaGestureCanvas(
                         val atOnce = turnsAtOnce(at)
                         turnedAt = at.takeIf { atOnce }
                         val held = { (System.nanoTime() - pressed) / 1_000_000 >= viewConfiguration.longPressTimeoutMillis }
-                        if (atOnce && tryAwaitRelease() && !held()) latestOnTapZone((at.x / containerSize.width).coerceIn(0f, 1f))
+                        if (atOnce && tryAwaitRelease() && !held()) latestOnTapZone((at.x / containerSize.width).coerceIn(0f, 1f), null)
                     },
                     onTap = onTap@{ tap ->
                         if (turnedAt != null) return@onTap
@@ -853,7 +852,7 @@ internal fun MangaGestureCanvas(
                         if (hit != null) {
                             latestOnBubbleTap(hit.layout.page.pageIndex, hit.bubble, hit.character)
                         } else if (containerSize.width > 0f) {
-                            latestOnTapZone((tap.x / containerSize.width).coerceIn(0f, 1f))
+                            latestOnTapZone((tap.x / containerSize.width).coerceIn(0f, 1f), spotAt(tap))
                         }
                     },
                     onDoubleTap = { tap -> if (turnedAt == null) zoomAt(tap) },
@@ -879,7 +878,7 @@ internal fun MangaGestureCanvas(
                         if (s != null && e != null) {
                             if ((e - s).getDistance() < viewConfiguration.touchSlop) {
                                 val left = latestLeftPage?.takeIf { s.x < containerSize.width / 2f }
-                                latestOnHoldPage((left ?: latestRightPage).pageIndex)
+                                latestOnHoldPage(spotAt(s) ?: PageSpot((left ?: latestRightPage).pageIndex, -1f, -1f))
                             } else {
                                 finishSelectionBox(s, e)
                             }

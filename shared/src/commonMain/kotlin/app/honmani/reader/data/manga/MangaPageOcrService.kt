@@ -6,6 +6,7 @@ import app.honmani.reader.data.ocr.OnnxSession
 import app.honmani.reader.data.ocr.PlatformImages
 import app.honmani.reader.data.ocr.RgbImage
 import app.honmani.reader.data.ocr.mapParallel
+import app.honmani.reader.lookup.JapaneseText
 import app.honmani.reader.platform.HonmaniLog
 import java.io.File
 import java.util.concurrent.locks.ReentrantLock
@@ -301,6 +302,38 @@ class MangaPageOcrService(
     }
 
     /**
+     * The text at the point ([x], [y]: 0 to 1) of a page where reading the whole page found none, such as a slanted sign:
+     * looked for with less certainty, first on the whole page and then closer up. Null: nothing there. Its id is empty.
+     */
+    suspend fun readSpot(page: RgbImage, x: Float, y: Float): MangaBubble? = inferenceMutex.withLock {
+        withContext(Dispatchers.Default) {
+            sessionLock.withLock {
+                val (det, rec) = ensureEnginesLocked()
+                val atX = x * page.width
+                val atY = y * page.height
+                val box = listOf(1f, CLOSER, CLOSEST).firstNotNullOfOrNull { share ->
+                    val width = if (share == 1f) page.width else (minOf(page.width, page.height) * share).toInt()
+                    val height = if (share == 1f) page.height else width
+                    val left = (atX - width / 2f).toInt().coerceIn(0, page.width - width)
+                    val top = (atY - height / 2f).toInt().coerceIn(0, page.height - height)
+                    // Made smaller smoothly: pixels left out take an unsure text's last certainty.
+                    val scale = minOf(1f, ComicTextDetector.INPUT_SIZE / maxOf(width, height).toFloat())
+                    val part = page.crop(left, top, width, height)
+                        .let { if (scale < 1f) it.resizeBicubic((width * scale).toInt().coerceAtLeast(1), (height * scale).toInt().coerceAtLeast(1)) else it }
+                    val back = width / part.width.toFloat()
+                    det.detect(part, unsureThreshold = ComicTextDetector.TAPPED_CONF_THRESHOLD)
+                        .map { it.copy(x1 = left + it.x1 * back, y1 = top + it.y1 * back, x2 = left + it.x2 * back, y2 = top + it.y2 * back) }
+                        .filter { atX in it.x1..it.x2 && atY in it.y1..it.y2 }.maxByOrNull { it.confidence }
+                } ?: return@withLock null
+                val area = page.areaAround(box.toNormalizedBox(page.width, page.height), MARGIN)
+                partsOf(rec.read(page.crop(area.x, area.y, area.width, area.height)), area, page, box, rec)
+                    .filter { bubble -> bubble.text.any { JapaneseText.isKanji(it.code) } || bubble.text.count(JapaneseText::isKana) >= 2 }
+                    .minByOrNull { it.box.distanceTo(x, y) }
+            }
+        }
+    }
+
+    /**
      * Re-recognizes a single speech bubble crop from [fullResPage] using the chosen [engine]:
      * - [MangaOcrSource.LOCAL_MANGA_OCR]: wider full-res crop through the local manga model
      * - [MangaOcrSource.LOCAL_NDL_OCR]: invokes injected [ndlOcrFallback]
@@ -501,6 +534,10 @@ class MangaPageOcrService(
 
         /** The detector's boxes are so tight that a "。" at the end was often cut off. */
         const val MARGIN = 0.1f
+
+        /** The parts of a page's width looked at around a tap, after the whole page. */
+        const val CLOSER = 0.7f
+        const val CLOSEST = 0.5f
 
         /** Another look at the same bubble must be a different picture, or it reads the same. */
         const val REREAD_MARGIN = 0.2f

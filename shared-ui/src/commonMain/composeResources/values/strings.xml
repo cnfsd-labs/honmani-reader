@@ -1868,6 +1868,8 @@
     <string name="sentence_note_name">Together with the next kanji this is probably a name.</string>
     <!-- Tapped on drawn sounds in a manga, such as プルルルル -->
     <string name="lookup_probably_sound">“%1$s” is probably a sound effect, not a word.</string>
+    <!-- Above the entry of a single kanji: 藤 of 斉藤 -->
+    <string name="lookup_maybe_name">“%1$s” is not in your dictionaries. It may be a name.</string>
     <string name="lookup_probably_name">“%1$s” is not in your dictionaries. It is probably a name.</string>
     <string name="lookup_no_dictionaries">No dictionary is installed yet. Get one in Settings → Dictionaries – it takes a minute.</string>
     <string name="lookup_dictionaries_downloading">Dictionaries are still downloading. Try again in a moment, or open Dictionaries to see how far they are.</string>
@@ -2738,6 +2740,7 @@
     <string name="manga_display_pair_wide_details">Held upright, one page at a time</string>
     <string name="manga_display_pair_shift">Pair the pages the other way round</string>
     <string name="manga_display_pair_shift_details">If the halves of a double page are not next to each other</string>
+    <string name="manga_page_read">Look up the text here</string>
     <string name="manga_page_save">Save the picture</string>
     <string name="manga_page_send">Send the picture</string>
     <string name="manga_page_as_cover">Use as the cover</string>

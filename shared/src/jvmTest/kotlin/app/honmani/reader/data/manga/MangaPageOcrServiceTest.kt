@@ -73,6 +73,34 @@ class MangaPageOcrServiceTest {
         service.close()
     }
 
+    /** The finder is as unsure of a slanted sign as of nothing: only a tap on it is enough. */
+    @Test
+    fun aSignThePageWasReadWithout_isFoundByATapOnIt() {
+        val page = RgbImage(1024, 1024, IntArray(1024 * 1024) { 0x010101 })
+        val finder = session("images", "blk") {
+            mapOf("blk" to OnnxTensorValue.FloatTensor(floatArrayOf(300f, 300f, 100f, 200f, 0.4f, 0.4f, 0.1f), longArrayOf(1L, 1L, 7L)))
+        }
+        val reader = session("img", "ids", "order", "boxes") {
+            mapOf(
+                "ids" to OnnxTensorValue.LongTensor(longArrayOf(1L), longArrayOf(1L)),
+                "order" to OnnxTensorValue.LongTensor(longArrayOf(0L), longArrayOf(1L)),
+                "boxes" to OnnxTensorValue.FloatTensor(floatArrayOf(0f, 0f, 8f, 8f), longArrayOf(1L, 4L)),
+            )
+        }
+        val service = MangaPageOcrService(
+            modelStore = MangaOcrModelStore(folder.root, specs = emptyList()),
+            cache = MangaOcrCache(folder.root),
+            sessionFactory = { file, _ -> if (file.name == MangaOcrModelCatalog.DETECTOR.fileName) finder else reader },
+            vocabProvider = { listOf("零", "一") },
+        )
+        runBlocking {
+            assertEquals(0, service.ocrPage("series", "1", 0, page).bubbles.size)
+            assertEquals("一", service.readSpot(page, 0.3f, 0.3f)?.text)
+            assertEquals(null, service.readSpot(page, 0.9f, 0.9f))
+        }
+        service.close()
+    }
+
     @Test
     fun aCropHasAMarginButStaysOnThePage() {
         val page = RgbImage(100, 200, IntArray(20_000))

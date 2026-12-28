@@ -462,7 +462,7 @@ fun MangaViewerScreen(
     var showDisplay by rememberSaveable { mutableStateOf(false) }
     var showChapters by rememberSaveable { mutableStateOf(false) }
     var showFind by rememberSaveable { mutableStateOf(false) }
-    var heldPage by remember(seriesId, chapterKey) { mutableStateOf<Int?>(null) }
+    var heldPage by remember(seriesId, chapterKey) { mutableStateOf<PageSpot?>(null) }
     var shiftHeld by remember { mutableStateOf(false) }
     var modelHintDismissed by rememberSaveable { mutableStateOf(false) }
     // The page that downloads the models, over the chapter.
@@ -471,6 +471,8 @@ fun MangaViewerScreen(
     var statusBanner by remember { mutableStateOf<StringResource?>(null) }
     var activeLookup by remember(seriesId, chapterKey) { mutableStateOf<ActiveMangaLookup?>(null) }
     // The search for the word under the last tap, before its lookup opens.
+    // Marked from the tap on; the panel opens when the word is found.
+    var tappedBubbleId by remember(seriesId, chapterKey) { mutableStateOf<String?>(null) }
     var findingWord by remember(seriesId, chapterKey) { mutableStateOf<Job?>(null) }
 
     var currentStepIndex by remember(seriesId, chapterKey, readingMode, coverSingle) {
@@ -521,8 +523,14 @@ fun MangaViewerScreen(
     var lastActivityMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val stats = remember(seriesId, chapterKey) { MangaChapterStats(ocrByPage, container.mangaShelfSettings::noteRead) }
 
+    var readingSpot by remember(seriesId, chapterKey) { mutableStateOf<Job?>(null) }
+    // Places tapped where there was no text: a tap there only shows the bars.
+    val emptySpots = remember(seriesId, chapterKey) { mutableListOf<PageSpot>() }
+
     fun markActivity() {
         lastActivityMs = System.currentTimeMillis()
+        // Whoever goes on reading no longer waits for a text at the place tapped before.
+        readingSpot?.cancel()
     }
 
     suspend fun flushReadingStats(chapterStats: MangaChapterStats) {
@@ -750,10 +758,12 @@ fun MangaViewerScreen(
     fun onBubbleTap(pageIndex: Int, bubble: MangaBubble, character: Int?) {
         markActivity()
         findingWord?.cancel()
+        tappedBubbleId = null
         if (character == null) {
             openBubbleLookup(pageIndex, bubble, wordStart = 0)
             return
         }
+        tappedBubbleId = bubble.id
         findingWord = scope.launch {
             val start = withContext(Dispatchers.IO) {
                 WordAtTap.start(bubble.text, character) { text ->
@@ -761,6 +771,56 @@ fun MangaViewerScreen(
                 }
             }
             openBubbleLookup(pageIndex, bubble, start)
+            tappedBubbleId = null
+        }
+    }
+
+    /**
+     * Looks for text at a place where reading the page found none, such as a slanted sign, and looks it up. [asked]:
+     * chosen in the menu of a held page, so it says when there is nothing.
+     */
+    fun readSpot(spot: PageSpot?, asked: Boolean = false) {
+        val opened = openedChapter ?: return
+        val page = spot?.takeIf { it.isOnPage }?.let { ocrByPage[it.pageIndex] }
+        if (!asked && (spot == null || page == null || !mangaOcrInstalled || emptySpots.any { it.isNear(spot) })) return
+        if (!mangaOcrInstalled) {
+            showModels = true
+            return
+        }
+        if (spot == null || page == null) {
+            statusBanner = Res.string.manga_region_empty
+            return
+        }
+        readingSpot?.cancel()
+        readingSpot = scope.launch {
+            if (asked) scanningRegion = true
+            try {
+                val found = withContext(Dispatchers.IO) {
+                    opened.source.decodePage(spot.pageIndex)?.let { container.mangaPageOcrService.readSpot(it, spot.x, spot.y) }
+                }
+                ensureActive()
+                if (found == null) {
+                    emptySpots += spot
+                    if (asked) statusBanner = Res.string.manga_region_empty
+                    return@launch
+                }
+                val bubble = found.copy(id = "p${spot.pageIndex}_s${page.bubbles.size}")
+                val updated = page.copy(bubbles = page.bubbles + bubble)
+                ocrByPage[spot.pageIndex] = updated
+                if (page.source != MangaOcrSource.MOKURO) {
+                    launch(Dispatchers.IO + NonCancellable) { runCatching { container.mangaOcrCache.put(seriesId, chapterKey, updated) } }
+                }
+                readingSpot = null
+                hudVisible = false
+                onBubbleTap(spot.pageIndex, bubble, bubble.characterAt(spot.x, spot.y))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                HonmaniLog.w(VIEWER_TAG, "Reading a tapped place failed", e)
+                if (asked) statusBanner = Res.string.manga_region_failed
+            } finally {
+                if (asked) scanningRegion = false
+            }
         }
     }
 
@@ -989,22 +1049,30 @@ fun MangaViewerScreen(
         onDispose { actions.setVolumePageTurn(null) }
     }
 
-    fun handleTapZone(normalizedX: Float) {
+    fun handleTapZone(normalizedX: Float, spot: PageSpot? = null) {
         markActivity()
         takeFocus()
         if (closePanel()) return
         val direction = MangaViewerState.edgeTurn(edgeTaps, readingMode, normalizedX)
-        if (direction == null) hudVisible = !hudVisible else turnPage(direction)
+        if (direction == null) {
+            hudVisible = !hudVisible
+            readSpot(spot)
+        } else {
+            turnPage(direction)
+        }
     }
 
     /** A tap beside the bubbles of a strip, at these shares of the window. Magnified, the edges are only places to look at. */
-    fun tapStrip(x: Float, y: Float) {
+    fun tapStrip(x: Float, y: Float, spot: PageSpot?) {
         val direction = if (stripZoom.isZoomed) null else MangaViewerState.stripTurn(edgeTaps, x, y)
         markActivity()
         takeFocus()
         when {
             closePanel() -> Unit
-            direction == null -> hudVisible = !hudVisible
+            direction == null -> {
+                hudVisible = !hudVisible
+                readSpot(spot)
+            }
             else -> {
                 hudVisible = false
                 turnByKey(direction, windowShare = STRIP_TAP_SHARE)
@@ -1201,7 +1269,7 @@ fun MangaViewerScreen(
                                 controller = zoomControllerOf(pageIdx),
                                 showBubbleOutlines = showBubbleOutlines,
                                 drawBoxMode = drawBoxMode,
-                                selectedBubbleId = activeLookup?.bubbleId,
+                                selectedBubbleId = tappedBubbleId ?: activeLookup?.bubbleId,
                                 selectedCharacters = activeLookup?.word,
                                 shiftHeld = shiftHeld,
                                 isVerticalPaging = false,
@@ -1209,9 +1277,9 @@ fun MangaViewerScreen(
                                 edgesTurn = edgesTurn,
                                 onBubbleTap = { page, bubble, character -> onBubbleTap(page, bubble, character) },
                                 onRegionSelected = { page, box -> scanBoxRegion(page, box) },
-                                onTapZone = { zone -> handleTapZone(zone) },
+                                onTapZone = { zone, spot -> handleTapZone(zone, spot) },
                                 onTurnPage = { step -> turnPage(step) },
-                                onHoldPage = { page -> heldPage = page },
+                                onHoldPage = { heldPage = it },
                             )
                         }
                     }
@@ -1267,7 +1335,7 @@ fun MangaViewerScreen(
                                 controller = zoomControllerOf(spreadIdx),
                                 showBubbleOutlines = showBubbleOutlines,
                                 drawBoxMode = drawBoxMode,
-                                selectedBubbleId = activeLookup?.bubbleId,
+                                selectedBubbleId = tappedBubbleId ?: activeLookup?.bubbleId,
                                 selectedCharacters = activeLookup?.word,
                                 shiftHeld = shiftHeld,
                                 isVerticalPaging = false,
@@ -1275,9 +1343,9 @@ fun MangaViewerScreen(
                                 edgesTurn = edgesTurn,
                                 onBubbleTap = { page, bubble, character -> onBubbleTap(page, bubble, character) },
                                 onRegionSelected = { page, box -> scanBoxRegion(page, box) },
-                                onTapZone = { zone -> handleTapZone(zone) },
+                                onTapZone = { zone, spot -> handleTapZone(zone, spot) },
                                 onTurnPage = { step -> turnPage(step) },
-                                onHoldPage = { page -> heldPage = page },
+                                onHoldPage = { heldPage = it },
                             )
                         }
                     }
@@ -1308,16 +1376,21 @@ fun MangaViewerScreen(
                                 controller = zoomControllerOf(pageIdx),
                                 showBubbleOutlines = showBubbleOutlines,
                                 drawBoxMode = drawBoxMode,
-                                selectedBubbleId = activeLookup?.bubbleId,
+                                selectedBubbleId = tappedBubbleId ?: activeLookup?.bubbleId,
                                 selectedCharacters = activeLookup?.word,
                                 shiftHeld = shiftHeld,
                                 isVerticalPaging = true,
                                 invertHorizontalTurn = false,
                                 onBubbleTap = { page, bubble, character -> onBubbleTap(page, bubble, character) },
                                 onRegionSelected = { page, box -> scanBoxRegion(page, box) },
-                                onTapZone = { if (!closePanel()) hudVisible = !hudVisible },
+                                onTapZone = { _, spot ->
+                                    if (!closePanel()) {
+                                        hudVisible = !hudVisible
+                                        readSpot(spot)
+                                    }
+                                },
                                 onTurnPage = { step -> turnPage(step) },
-                                onHoldPage = { page -> heldPage = page },
+                                onHoldPage = { heldPage = it },
                             )
                         }
                     }
@@ -1385,7 +1458,7 @@ fun MangaViewerScreen(
                         }
                         SideEffect { stripZoom.contentOf = pageLoader::content }
                         val swipedOn = Modifier.onSwipePastEnd(listState, Offset(0f, -1f), distance = SCROLL_ON, onBefore = ::goBack, onPast = ::goOn)
-                        ZoomableStrip(stripZoom, listState, enabled = !drawBoxMode, modifier = Modifier.fillMaxSize().then(swipedOn), edges = edgesTurn && !stripZoom.isZoomed, onEdgeTap = ::tapStrip) { stripModifier ->
+                        ZoomableStrip(stripZoom, listState, enabled = !drawBoxMode, modifier = Modifier.fillMaxSize().then(swipedOn), edges = edgesTurn && !stripZoom.isZoomed, onEdgeTap = { x, y -> tapStrip(x, y, null) }) { stripModifier ->
                         LazyColumn(
                             state = listState,
                             userScrollEnabled = !drawBoxMode,
@@ -1400,7 +1473,7 @@ fun MangaViewerScreen(
                                     ocr = ocrByPage[pageIdx],
                                     showBubbleOutlines = showBubbleOutlines,
                                     drawBoxMode = drawBoxMode,
-                                    selectedBubbleId = activeLookup?.bubbleId,
+                                    selectedBubbleId = tappedBubbleId ?: activeLookup?.bubbleId,
                                     selectedCharacters = activeLookup?.word,
                                     shiftHeld = shiftHeld,
                                     eInk = eInk,
@@ -1408,11 +1481,11 @@ fun MangaViewerScreen(
                                     onBubbleTap = { page, bubble, character -> onBubbleTap(page, bubble, character) },
                                     onRegionSelected = { page, box -> scanBoxRegion(page, box) },
                                     onDoubleTap = { at, width -> stripZoom.doubleTap(stripZoom.inWindow(pageIdx, at, width), scope, motionEnabled) },
-                                    onHoldPage = { heldPage = pageIdx },
+                                    onHoldPage = { heldPage = it },
                                     content = page.content,
-                                    onTap = { at, width ->
+                                    onTap = { at, width, onPage ->
                                         val spot = stripZoom.inWindow(pageIdx, at, width)
-                                        tapStrip(spot.x / viewSize.width.coerceAtLeast(1), spot.y / viewSize.height.coerceAtLeast(1))
+                                        tapStrip(spot.x / viewSize.width.coerceAtLeast(1), spot.y / viewSize.height.coerceAtLeast(1), onPage)
                                     },
                                     turnsAt = { at, width ->
                                         val spot = stripZoom.inWindow(pageIdx, at, width)
@@ -2009,12 +2082,14 @@ fun MangaViewerScreen(
             onDismiss = { showChapters = false },
         )
     }
-    heldPage?.let { page ->
+    heldPage?.let { spot ->
+        val page = spot.pageIndex
         MangaPageMenu(
             pageNumber = page + 1,
             seriesId = seriesId,
             name = "$seriesTitle $chapterTitle ${page + 1}",
             bytes = { pageFile(page) },
+            onRead = { readSpot(spot, asked = true) }.takeIf { spot.isOnPage },
             onDismiss = { heldPage = null },
         )
     }

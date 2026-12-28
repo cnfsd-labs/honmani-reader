@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -59,6 +61,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
@@ -86,6 +89,7 @@ import app.honmani.reader.lookup.LookupResult
 import app.honmani.reader.lookup.RubySpan
 import app.honmani.reader.lookup.SentenceContext
 import app.honmani.reader.lookup.SoundEffect
+import app.honmani.reader.lookup.UnknownName
 import app.honmani.reader.platform.HonmaniLog
 import app.honmani.reader.platform.KeyValueStore
 import app.honmani.reader.sharedui.ai.AiExplainSection
@@ -113,6 +117,7 @@ import app.honmani.reader.sharedui.resources.library_empty_dictionaries_get
 import app.honmani.reader.sharedui.resources.lookup_failed
 import app.honmani.reader.sharedui.resources.lookup_known
 import app.honmani.reader.sharedui.resources.lookup_mark_known
+import app.honmani.reader.sharedui.resources.lookup_maybe_name
 import app.honmani.reader.sharedui.resources.lookup_no_dictionaries
 import app.honmani.reader.sharedui.resources.lookup_probably_sound
 import app.honmani.reader.sharedui.resources.manga_reread
@@ -257,6 +262,9 @@ fun SharedLookupPanel(
 
     var loading by remember(currentQuery) { mutableStateOf(true) }
     var failed by remember(currentQuery) { mutableStateOf(false) }
+    // The word found for each text followed: a definition is looked up from the tap to its end.
+    val followed = remember(request) { mutableStateMapOf<LookupStackEntry, String>() }
+    var maybeName by remember(currentQuery) { mutableStateOf<String?>(null) }
     var isSound by remember(currentQuery) { mutableStateOf(false) }
     var result by remember(currentQuery) { mutableStateOf<LookupResult?>(null) }
     var groups by remember(currentQuery) { mutableStateOf<List<LookupGroup>>(emptyList()) }
@@ -320,7 +328,18 @@ fun SharedLookupPanel(
             return@LaunchedEffect
         }
         val grouped = LookupGroups.from(lookupResult)
+        // 藤 of 斉藤 is no word of this sentence.
+        maybeName = if (stack.size == 1 && !request.bySelection && (grouped.firstOrNull()?.source?.length ?: 0) <= 1) {
+            withContext(Dispatchers.IO) {
+                UnknownName.at(request.sentence, sentenceOffset) { text ->
+                    container.dictionaryLookup.lookup(text).entries.firstOrNull()?.source?.length ?: 0
+                }
+            }
+        } else {
+            null
+        }
         result = lookupResult
+        grouped.firstOrNull()?.let { followed[currentQuery] = it.expression }
         groups = grouped
         loading = false
         if (stack.size == 1) {
@@ -331,7 +350,7 @@ fun SharedLookupPanel(
         val pairs = grouped.map { it.expression to it.reading }
         if (pairs.isNotEmpty()) {
             val top = grouped.first()
-            if (stack.size == 1 && request.origin == LookupOrigin.READER && !request.bySelection) {
+            if (stack.size == 1 && request.origin == LookupOrigin.READER && !request.bySelection && maybeName == null) {
                 val firstGloss = top.sections.firstOrNull()?.senses?.firstOrNull()?.glosses?.joinToString("; ").orEmpty()
                 val recorded = withContext(Dispatchers.IO) {
                     container.lookupRecorder.record(
@@ -433,13 +452,34 @@ fun SharedLookupPanel(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.action_back))
                     }
                 }
-                Text(
-                    text = if (titleShown) currentQuery.text else "",
-                    style = MaterialTheme.typography.titleMedium.ja(),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
-                )
+                if (stack.size > 1) {
+                    // The words followed so far: any of them is one tap away, not only the last one.
+                    val scroll = rememberScrollState(Int.MAX_VALUE)
+                    LaunchedEffect(stack.size) { scroll.scrollTo(Int.MAX_VALUE) }
+                    Row(Modifier.weight(1f).horizontalScroll(scroll), verticalAlignment = Alignment.CenterVertically) {
+                        stack.forEachIndexed { i, entry ->
+                            val last = i == stack.lastIndex
+                            if (i > 0) Text("›", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                text = followed[entry] ?: entry.text,
+                                style = MaterialTheme.typography.titleMedium.ja(),
+                                color = if (last) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                modifier = Modifier
+                                    .clickable(enabled = !last, role = Role.Button) { while (stack.lastIndex > i) stack.removeAt(stack.lastIndex) }
+                                    .padding(horizontal = 8.dp, vertical = 10.dp),
+                            )
+                        }
+                    }
+                } else {
+                    Text(
+                        text = if (titleShown) currentQuery.text else "",
+                        style = MaterialTheme.typography.titleMedium.ja(),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+                    )
+                }
                 if (!embedded && request.onRereadBubble != null && aiConfigured && container.aiSettings.isConfigured) {
                     TextButton(
                         onClick = {
@@ -549,6 +589,16 @@ fun SharedLookupPanel(
                         }
                     }
                 } else {
+                    maybeName?.let { name ->
+                        item(key = "maybe_name") {
+                            Text(
+                                stringResource(Res.string.lookup_maybe_name, name),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(bottom = 8.dp),
+                            )
+                        }
+                    }
                     itemsIndexed(
                         items = groups,
                         key = { _, it -> "${it.expression}\u0000${it.reading}" },

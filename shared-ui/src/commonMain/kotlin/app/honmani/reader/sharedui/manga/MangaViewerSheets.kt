@@ -77,6 +77,7 @@ import app.honmani.reader.sharedui.resources.manga_display_taps
 import app.honmani.reader.sharedui.resources.manga_display_warm
 import app.honmani.reader.sharedui.resources.manga_page
 import app.honmani.reader.sharedui.resources.manga_page_as_cover
+import app.honmani.reader.sharedui.resources.manga_page_read
 import app.honmani.reader.sharedui.resources.manga_page_save
 import app.honmani.reader.sharedui.resources.manga_page_send
 import app.honmani.reader.sharedui.resources.manga_page_send_failed
@@ -322,6 +323,8 @@ internal fun MangaPageMenu(
     /** What a saved picture is called, without its ending. */
     name: String,
     bytes: suspend () -> ByteArray?,
+    /** Reads the text at the held place. */
+    onRead: (() -> Unit)?,
     onDismiss: () -> Unit,
 ) {
     val container = LocalHonmaniContainer.current
@@ -348,6 +351,12 @@ internal fun MangaPageMenu(
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
+            if (onRead != null) {
+                MenuRow(Res.string.manga_page_read) {
+                    onDismiss()
+                    onRead()
+                }
+            }
             MenuRow(Res.string.manga_page_save) {
                 withPage(Res.string.manga_page_send_failed) { picture ->
                     val (ending, type) = pictureType(picture)

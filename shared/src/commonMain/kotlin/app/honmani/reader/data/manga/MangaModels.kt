@@ -1,6 +1,7 @@
 package app.honmani.reader.data.manga
 
 import kotlin.math.floor
+import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlinx.serialization.Serializable
 
@@ -62,6 +63,10 @@ data class MangaBox(
             return MangaBox(x = left, y = top, width = right - left, height = bottom - top)
         }
     }
+
+    /** How far the point is from the box, in widths of the page, which is [tall] times as high as wide; 0 inside. */
+    fun distanceTo(px: Float, py: Float, tall: Float = 1f): Float =
+        hypot(maxOf(x - px, px - right, 0f), maxOf(y - py, py - bottom, 0f) * tall)
 }
 
 /** Integer pixel bounding box within a decoded manga page image. */
@@ -180,9 +185,16 @@ data class MangaBubble(
     }
 }
 
-/** The bubble at a point of the page (0 to 1): the smallest if several overlap there. */
-fun MangaPageOcr.bubbleAt(x: Float, y: Float): MangaBubble? =
-    bubbles.filter { it.contains(x, y) }.minByOrNull { it.box.width * it.box.height }
+/**
+ * The bubble at a point of the page (0 to 1): the smallest if several overlap there, else the nearest one at most [near]
+ * (a share of the page's width) away. A finger is wider than the letters.
+ */
+fun MangaPageOcr.bubbleAt(x: Float, y: Float, near: Float = 0f): MangaBubble? {
+    bubbles.filter { it.contains(x, y) }.minByOrNull { it.box.width * it.box.height }?.let { return it }
+    if (near <= 0f) return null
+    val tall = if (imageWidth > 0) imageHeight.toFloat() / imageWidth else 1f
+    return bubbles.map { it to it.box.distanceTo(x, y, tall) }.filter { it.second <= near }.minByOrNull { it.second }?.first
+}
 
 /** All OCR bubbles for a single manga page. */
 @Serializable

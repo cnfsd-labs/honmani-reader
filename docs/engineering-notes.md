@@ -329,6 +329,8 @@ area, only if the code can't show it: the reason and what breaks otherwise, not 
   manga". Opening a page that way moves the reader's place only once a page is turned.
 - **Drawn sounds are no words** (`SoundEffect`): kana alone with one of them three times in a row (プルルルル) say so in the panel and are not recorded;
   the dictionary found 縷々 in them. ドキドキ stays a word.
+- **Names in kanji** (`UnknownName`): 2 to 4 kanji of which no dictionary has two together (斉藤) are said to be a possible name, and the single
+  character's entry below is not recorded.
 - **Particles get no card** (`PARTICLES` in `ReviewDao`) unless starred: in a manga a finger often lands on の. They stay in the word list.
 - **Manga picture on review answers** (`MangaPictures`, `MangaPictureStore`): the panel around the bubble is cut out of the page when a word is
   looked up and kept in `noBackupDir/manga-pictures`, because chapters get deleted while their words are still learned. Words of one panel share a file;
@@ -351,6 +353,9 @@ area, only if the code can't show it: the reason and what breaks otherwise, not 
   so a box is cut where a column begins more than 1.2 characters off or stands more than 3.2 away. Numbers standing upright in a column are read once
   more from a larger cut-out, taken only if that gives more digits. Boxes between 0.2 and 0.4 count where nothing surer is. All three measured on 39
   pages of ブラックジャックによろしく (every number right, both joined pairs apart, no wrong cut). Pages read by an earlier version keep their text.
+- **Slanted and painted signs** (`MangaPageOcrService.readSpot`): the detector gives them 0.08 to 0.3, too little for a page read on its own. A tap
+  beside all text looks again with 0.07, on the whole page and then closer up, scaled down smoothly (without that a board fell from 0.16 to nothing), and keeps what it finds; the bars react at once, and anything done
+  meanwhile calls it off. 57 taps on drawings gave no false text. At an edge, which turns the page, holding offers "Look up the text here".
 - **PDF OCR:** every PDF is read by OCR; a checkpoint per page lets a retry go on; the EPUB keeps the PDF's hash, so the same PDF is recognised.
   Ask an ONNX model for its input size: `deim-s-1024x1024` takes 800 x 800, and no PDF could be read until 2026-12-22 because tests only used fake
   models. After a change to models or preprocessing, convert a real PDF on the phone.

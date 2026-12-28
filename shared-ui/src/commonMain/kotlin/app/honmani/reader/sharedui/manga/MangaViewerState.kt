@@ -8,7 +8,14 @@
  */
 package app.honmani.reader.sharedui.manga
 
+import app.honmani.reader.data.manga.MangaBubble
+import app.honmani.reader.data.manga.MangaChapter
 import app.honmani.reader.data.manga.MangaEdgeTaps
+import app.honmani.reader.data.manga.MangaOcrSource
+import app.honmani.reader.data.manga.MangaPageOcr
+import app.honmani.reader.data.manga.MangaReadStatus
+import app.honmani.reader.data.manga.MangaReadingMode
+import app.honmani.reader.data.manga.MangaSeriesSummary
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.manga_continue
 import app.honmani.reader.sharedui.resources.manga_mode_continuous
@@ -26,14 +33,8 @@ import app.honmani.reader.sharedui.resources.manga_source_manga_ocr
 import app.honmani.reader.sharedui.resources.manga_source_mokuro
 import app.honmani.reader.sharedui.resources.manga_source_ndlocr
 import app.honmani.reader.sharedui.resources.manga_start_reading
+import kotlin.math.abs
 import org.jetbrains.compose.resources.StringResource
-import app.honmani.reader.data.manga.MangaBubble
-import app.honmani.reader.data.manga.MangaChapter
-import app.honmani.reader.data.manga.MangaOcrSource
-import app.honmani.reader.data.manga.MangaPageOcr
-import app.honmani.reader.data.manga.MangaReadStatus
-import app.honmani.reader.data.manga.MangaReadingMode
-import app.honmani.reader.data.manga.MangaSeriesSummary
 
 /** Logical directional arrow key used for desktop manga navigation. */
 enum class MangaArrowKey {
@@ -51,6 +52,17 @@ sealed interface ChapterEndState {
     /** No further downloaded chapters remain on this device. */
     data object NoMoreDownloadedChapters : ChapterEndState
 }
+
+/** A point of a page: shares of its width and height. */
+data class PageSpot(val pageIndex: Int, val x: Float, val y: Float) {
+    val isOnPage: Boolean get() = x in 0f..1f && y in 0f..1f
+
+    /** The same place for a finger. */
+    fun isNear(other: PageSpot) = pageIndex == other.pageIndex && abs(x - other.x) < 0.04f && abs(y - other.y) < 0.03f
+}
+
+/** A tap this close to a text (in widths of the page, unmagnified: about 8 dp) means the text. */
+internal const val NEAR_TEXT = 0.02f
 
 /**
  * Pure state and navigation helpers for all 5 [MangaReadingMode]s, bubble context extraction,

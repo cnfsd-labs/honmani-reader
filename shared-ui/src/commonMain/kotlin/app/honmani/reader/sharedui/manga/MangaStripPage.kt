@@ -88,13 +88,13 @@ internal fun ContinuousVerticalPageItem(
     onBubbleTap: (pageIndex: Int, bubble: MangaBubble, character: Int?) -> Unit,
     onRegionSelected: (pageIndex: Int, box: MangaBox) -> Unit,
     /** A tap beside the bubbles; [at] is its place on the item as [onDoubleTap]'s. */
-    onTap: (at: Offset, pageWidth: Float) -> Unit,
+    onTap: (at: Offset, pageWidth: Float, spot: PageSpot) -> Unit,
     /** Whether a tap there scrolls, so that it does not wait for a second one. */
     turnsAt: (at: Offset, pageWidth: Float) -> Boolean = { _, _ -> false },
     /** The part of the page to show, without its empty margins; null: all of it. */
     content: MangaBox? = null,
     onDoubleTap: (at: Offset, pageWidth: Float) -> Unit = { _, _ -> },
-    onHoldPage: () -> Unit = {},
+    onHoldPage: (spot: PageSpot) -> Unit = {},
 ) {
     var boxSize by remember { mutableStateOf(Size.Zero) }
     // Where the whole page would lie: all places on it are shares of this, whatever part of it is shown.
@@ -219,7 +219,7 @@ internal fun ContinuousVerticalPageItem(
             }
             .pointerInput(pageIndex, ocr, boxSize) {
                 fun shareOf(at: Offset) = Offset((at.x - latestPageRect.left) / latestPageRect.width, (at.y - latestPageRect.top) / latestPageRect.height)
-                fun bubbleAt(at: Offset) = if (boxSize.width <= 0f || boxSize.height <= 0f) null else shareOf(at).let { ocr?.bubbleAt(it.x, it.y) }
+                fun bubbleAt(at: Offset) = if (boxSize.width <= 0f || boxSize.height <= 0f) null else shareOf(at).let { ocr?.bubbleAt(it.x, it.y, NEAR_TEXT) }
                 // As on single pages: an edge answers as soon as the finger is up, elsewhere a second tap may follow.
                 var turned = false
                 detectTapGestures(
@@ -227,7 +227,7 @@ internal fun ContinuousVerticalPageItem(
                         val pressed = System.nanoTime()
                         turned = latestTurnsAt(at, boxSize.width) && bubbleAt(at) == null
                         if (turned && tryAwaitRelease() && (System.nanoTime() - pressed) / 1_000_000 < viewConfiguration.longPressTimeoutMillis) {
-                            latestOnTap(at, boxSize.width)
+                            latestOnTap(at, boxSize.width, shareOf(at).let { PageSpot(pageIndex, it.x, it.y) })
                         }
                     },
                     onDoubleTap = { if (!turned) latestOnDoubleTap(it, boxSize.width) },
@@ -237,7 +237,7 @@ internal fun ContinuousVerticalPageItem(
                             val share = shareOf(tap)
                             latestOnBubbleTap(pageIndex, hit, hit.characterAt(share.x, share.y))
                         } else if (!turned) {
-                            latestOnTap(tap, boxSize.width)
+                            latestOnTap(tap, boxSize.width, shareOf(tap).let { PageSpot(pageIndex, it.x, it.y) })
                         }
                     },
                 )
@@ -259,7 +259,7 @@ internal fun ContinuousVerticalPageItem(
                         dragStart = null
                         dragEnd = null
                         if (s != null && e != null) {
-                            if ((e - s).getDistance() < viewConfiguration.touchSlop) latestOnHoldPage() else completeBox(s, e)
+                            if ((e - s).getDistance() < viewConfiguration.touchSlop) latestOnHoldPage(PageSpot(pageIndex, (s.x - latestPageRect.left) / latestPageRect.width, (s.y - latestPageRect.top) / latestPageRect.height)) else completeBox(s, e)
                         }
                     },
                     onDragCancel = {
