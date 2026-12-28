@@ -19,10 +19,10 @@ class AnkiTextFileTest {
     fun headersThenOneQuotedLinePerCard() {
         val lines = AnkiTextFile.text(listOf(card, card), deck = "Deck\tname").lines()
 
-        // Deck and tags as columns (10 and 11, counted from 1): Anki creates a missing deck from a
+        // Deck and tags as columns (12 and 13, counted from 1): Anki creates a missing deck from a
         // deck column but ignores a "#deck:" header naming one.
         assertEquals(
-            listOf("#separator:tab", "#html:true", "#notetype:Honmani", "#deck column:10", "#tags column:11"),
+            listOf("#separator:tab", "#html:true", "#notetype:Honmani", "#deck column:12", "#tags column:13"),
             lines.take(5),
         )
         assertEquals(

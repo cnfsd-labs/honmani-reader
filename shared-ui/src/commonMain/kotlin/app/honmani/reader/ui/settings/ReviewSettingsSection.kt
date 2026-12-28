@@ -84,6 +84,7 @@ fun ReviewSettingsSection(inSheet: Boolean = false) {
     val mangaPicture by settings.mangaPicture.collectAsStateWithLifecycle()
     val swipeBeforeReveal by settings.swipeBeforeReveal.collectAsStateWithLifecycle()
     val newStarredOnly by settings.newStarredOnly.collectAsStateWithLifecycle()
+    val newTwice by settings.newTwice.collectAsStateWithLifecycle()
     RowsHeading(Res.string.review_settings_heading_day)
     SettingsTextRow(SettingsEntry.NEW_PER_DAY, colors = itemColors)
     Chips {
@@ -103,6 +104,7 @@ fun ReviewSettingsSection(inSheet: Boolean = false) {
         onCheckedChange = settings::setNewStarredOnly,
         colors = itemColors,
     )
+    SettingsSwitchRow(SettingsEntry.NEW_TWICE, checked = newTwice, onCheckedChange = settings::setNewTwice, colors = itemColors)
     SettingsTextRow(SettingsEntry.REVIEWS_PER_DAY, colors = itemColors)
     Chips {
         // A value restored from a backup that isn't a preset is shown as one more chip.

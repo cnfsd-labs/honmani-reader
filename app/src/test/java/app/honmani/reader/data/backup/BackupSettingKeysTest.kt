@@ -54,6 +54,7 @@ class BackupSettingKeysTest {
                 "review_in_panel" to "boolean",
                 "review_swipe_before_reveal" to "boolean",
                 "review_new_starred_only" to "boolean",
+                "review_new_twice" to "boolean",
                 "day_start_hour" to "int",
                 "download_over_mobile_data" to "boolean",
                 "daily_goal_enabled" to "boolean",

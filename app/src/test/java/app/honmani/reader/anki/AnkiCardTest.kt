@@ -92,7 +92,7 @@ class AnkiCardTest {
 
         assertEquals(SentenceCard.FIELDS.size, fields.size)
         assertEquals(
-            listOf("Word", "Reading", "Meaning", "Sentence", "WordAudio", "SentenceAudio", "FuriganaPlain", "Picture"),
+            listOf("Word", "Reading", "Meaning", "Sentence", "WordAudio", "SentenceAudio", "FuriganaPlain", "Picture", "SentenceMeaning", "Note"),
             SentenceCard.FIELDS,
         )
         assertEquals("取り扱う", fields[0])
@@ -125,14 +125,15 @@ class AnkiCardTest {
     }
 
     @Test
-    fun bothNoteTypesEndWithThePlainFuriganaAndPicture() {
+    fun bothNoteTypesEndWithTheFieldsThatCameLater() {
         for (model in listOf(AnkiCard.MODEL, SentenceCard.MODEL)) {
-            assertEquals(listOf(AnkiCard.PLAIN_FURIGANA, AnkiCard.PICTURE), model.fields.takeLast(2))
-            assertEquals(listOf(AnkiCard.PLAIN_FURIGANA, AnkiCard.PICTURE), model.addedFields)
-            val fields = model.build(content, "", "", "<img src=\"p.png\">")
+            val later = listOf(AnkiCard.PLAIN_FURIGANA, AnkiCard.PICTURE, AnkiCard.SENTENCE_MEANING, AnkiCard.NOTE)
+            assertEquals(later, model.fields.takeLast(4))
+            assertEquals(later, model.addedFields)
+            val fields = model.build(content.copy(sentenceMeaning = "With <care>", note = "mine"), "", "", "<img src=\"p.png\">")
             assertEquals(model.fields.size, fields.size)
             assertEquals("取[と]り 扱[あつか]う", fields[model.fields.indexOf(AnkiCard.PLAIN_FURIGANA)])
-            assertEquals("<img src=\"p.png\">", fields.last())
+            assertEquals(listOf("<img src=\"p.png\">", "With &lt;care&gt;", "mine"), fields.takeLast(3))
         }
     }
 

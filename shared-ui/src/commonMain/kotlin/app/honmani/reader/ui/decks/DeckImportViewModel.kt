@@ -15,6 +15,7 @@ import app.honmani.reader.data.decks.DeckImporter
 import app.honmani.reader.data.decks.DeckRole
 import app.honmani.reader.data.decks.DeckSample
 import app.honmani.reader.data.decks.NoSpaceForDeckException
+import app.honmani.reader.data.settings.ReviewAutoPlay
 import app.honmani.reader.diagnostics.logWarning
 import app.honmani.reader.sharedui.platform.HonmaniContainer
 import app.honmani.reader.sharedui.platform.PickedPlatformFile
@@ -58,6 +59,8 @@ class DeckImportViewModel(private val container: HonmaniContainer) : ViewModel()
             val withProgress: Boolean = true,
             /** A deck of this name was added before: its words and media are replaced. */
             val again: Boolean = false,
+            /** Reviews say the word when the answer shows; offered for a deck with recordings while nothing plays by itself. */
+            val playSound: Boolean = true,
             /** The note shown as the example, among those with a word. */
             val example: Int = 0,
         ) : Step {
@@ -68,6 +71,9 @@ class DeckImportViewModel(private val container: HonmaniContainer) : ViewModel()
 
             /** The words to learn: one that is in the deck twice counts once, as [DeckImporter.import] takes it. */
             val words: Int by lazy { samples.distinctBy { it.word to it.reading }.size }
+
+            /** The notes that make no word of their own: repeated words and those without one. */
+            val left: Int get() = source.noteTypes[type].notes.size - words
 
             /** Notes that were studied in Anki; 0 for a deck shared without its reviews. */
             val studied: Int by lazy { source.noteTypes[type].notes.count { it.progress != null } }
@@ -136,6 +142,14 @@ class DeckImportViewModel(private val container: HonmaniContainer) : ViewModel()
         (step as? Step.Choose)?.let { step = it.copy(withProgress = on) }
     }
 
+    /** Whether to offer [Step.Choose.playSound]. */
+    fun offersSound(choose: Step.Choose): Boolean =
+        !choose.again && choose.samples.getOrNull(choose.example)?.wordAudio != null && container.reviewSettings.autoPlay.value == ReviewAutoPlay.OFF
+
+    fun setPlaySound(on: Boolean) {
+        (step as? Step.Choose)?.let { step = it.copy(playSound = on) }
+    }
+
     fun nextExample() {
         (step as? Step.Choose)?.let { if (it.samples.isNotEmpty()) step = it.copy(example = (it.example + 1) % it.samples.size) }
     }
@@ -188,6 +202,7 @@ class DeckImportViewModel(private val container: HonmaniContainer) : ViewModel()
                     val shown = (step as? Step.Copying)?.progress ?: return@import
                     if (progress - shown >= 0.01f || progress >= 1f) step = Step.Copying(choose.name, progress)
                 }
+                if (choose.playSound && offersSound(choose)) container.reviewSettings.setAutoPlay(ReviewAutoPlay.ON_REVEAL)
                 val new = done.added
                 val added = when (new) {
                     null -> pluralOf(Res.plurals.deck_added, done.deck.cards.size, done.deck.cards.size, choose.name)

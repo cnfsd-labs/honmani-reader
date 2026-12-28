@@ -200,7 +200,7 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
   in cards, not minutes, so it never waits for a timer. From eight lapses the answer offers a note or "Don't review" (Anki's leeches, without acting by itself).
 - **A forgotten card stays in the day** (`ReviewRules.grade`): "in 10 minutes" is capped before the day's end, else a card forgotten at 23:55 left the
   day's count and the page said "done". Weeks in Statistics run Monday to Sunday like the calendar, the current one named as unfinished.
-- **Package with progress** (`anki/AnkiPackage.kt`): reviewed words go out as review cards (`due` in days from `crt`, `ivl` reaching back to the last review, FSRS memory in `cards.data`, answers in `revlog`),
+- **Package with progress** (`anki/AnkiPackage.kt`): reviewed words go out as review cards (`due` in days from `crt`, `ivl` reaching back to the last review, FSRS memory in `cards.data`, answers in `revlog`, `schedVer` 2: without it Anki turns first "Good" answers into "Easy"),
   so Anki goes on where Honmani was; Anki asks before importing it ("Import any learning progress"). Words Anki reviews itself go out without. A deck's own recordings, picture and sentence come before a made voice,
   and a saved meaning that is no dictionary's first sense was chosen and stands alone. Check against the real program: `uv pip install anki`, `Collection.import_anki_package` with `with_scheduling=True`.
 - **Added Anki decks** (`data/decks`, `ui/decks`): `AnkiPackage` reads .apkg files itself (three formats; the newest is Zstandard, hence zstd-jni).

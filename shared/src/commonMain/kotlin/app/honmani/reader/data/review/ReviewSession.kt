@@ -18,6 +18,8 @@ class ReviewSession(
     private val knownAfterDays: Int = ReviewRules.DEFAULT_KNOWN_AFTER_DAYS,
     private val reviewsPerDay: Int = ReviewLimit.NO_LIMIT,
     private val now: () -> Long = System::currentTimeMillis,
+    /** A new word that was passed is asked once more after [RETRY_AFTER] others, if there are so many. */
+    private val newTwice: Boolean = false,
 ) {
     private inner class Action(
         val item: CardWithWord,
@@ -25,7 +27,7 @@ class ReviewSession(
         val before: ReviewCardEntity,
         /** Set for a grading, which also took a log row. */
         val review: ReviewUndo? = null,
-        /** An Again went back into the queue. */
+        /** The card went back into the queue: an Again, or a new word asked twice. */
         val requeued: Boolean = false,
         /** The word was Learning and got marked known. */
         val wasLearning: Boolean = false,
@@ -110,7 +112,7 @@ class ReviewSession(
         val item = current ?: return false
         val undo = reviews.record(item.word.id, grade) ?: return false
         queue.removeFirst()
-        val requeue = grade == Grade.AGAIN
+        val requeue = grade == Grade.AGAIN || newTwice && item.card.state == ReviewState.NEW && queue.size >= RETRY_AFTER
         val after = reviews.card(item.word.id)
         if (requeue) after?.let { queue.add(minOf(RETRY_AFTER, queue.size), item.copy(card = it)) }
         // A pass that makes the memory long enough moves the word to Known; a later lapse keeps it there.

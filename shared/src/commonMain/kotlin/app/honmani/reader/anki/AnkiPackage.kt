@@ -254,6 +254,8 @@ object AnkiPackage {
 
     private fun configuration(deckId: Long, notes: Int, model: NoteModel) = buildJsonObject {
         put("nextPos", notes + 1)
+        // Without it Anki takes the reviews for those of its old scheduler and turns every first "Good" into "Easy".
+        put("schedVer", 2)
         put("estTimes", true)
         putJsonArray("activeDecks") { add(deckId) }
         put("sortType", "noteFld")

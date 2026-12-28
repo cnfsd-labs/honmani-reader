@@ -182,7 +182,8 @@ class AnkiExporter(
     /** The card for [word] with the sentence of [lookup] (null: the latest). */
     private suspend fun content(word: WordEntity, lookup: WordLookupEntity?): CardContent {
         // A deck's word that was never met in a book has the deck's sentence.
-        val decks = if (lookup == null && word.lastSentence.isBlank()) ofDeck(word.expression, word.reading) else null
+        val deck = ofDeck(word.expression, word.reading)
+        val decks = deck?.takeIf { lookup == null && word.lastSentence.isBlank() }
         val sentence = decks?.card?.sentence ?: lookup?.sentence ?: word.lastSentence
         val start = decks?.card?.start ?: lookup?.surfaceStart ?: word.lastSurfaceStart
         val end = decks?.card?.end ?: lookup?.surfaceEnd ?: word.lastSurfaceEnd
@@ -200,7 +201,7 @@ class AnkiExporter(
         return CardContent(
             expression = word.expression,
             reading = word.reading,
-            senses = ownMeaning(word.gloss, found),
+            senses = ownMeaning(word.gloss, found, deck),
             sentence = sentence,
             surfaceStart = start,
             surfaceEnd = end,
@@ -210,6 +211,8 @@ class AnkiExporter(
             frequency = found.frequency,
             glossary = found.glossary,
             furigana = word.furigana,
+            sentenceMeaning = deck?.card?.takeIf { it.sentence == sentence }?.sentenceMeaning.orEmpty(),
+            note = word.note,
         )
     }
 
@@ -217,7 +220,8 @@ class AnkiExporter(
      * The meaning on a card. Normally all the dictionary says; a saved [gloss] that is not a dictionary's first sense was
      * chosen (another sense, the reader's own words or an Anki deck's meaning) and stands alone, as on the review card.
      */
-    private fun ownMeaning(gloss: String, found: WordDetails): List<List<String>> {
+    private fun ownMeaning(gloss: String, found: WordDetails, deck: DeckExtras?): List<List<String>> {
+        if (gloss.isNotBlank() && gloss == deck?.card?.gloss?.take(WordRepository.MAX_GLOSS_LENGTH)) return listOf(listOf(gloss))
         val firsts = (listOf(found.senses) + found.glossary.map { it.senses }).mapNotNull { senses -> senses.firstOrNull()?.joinToString("; ")?.take(WordRepository.MAX_GLOSS_LENGTH) }
         return if (found.senses.isNotEmpty() && (gloss.isBlank() || gloss in firsts)) found.senses else listOf(listOf(gloss))
     }

@@ -142,6 +142,7 @@ import app.honmani.reader.sharedui.resources.stats_review_chart
 import app.honmani.reader.sharedui.resources.stats_review_time
 import app.honmani.reader.sharedui.resources.stats_reviews
 import app.honmani.reader.sharedui.resources.stats_reviews_remembered
+import app.honmani.reader.sharedui.resources.stats_reviews_remembered_wait
 import app.honmani.reader.sharedui.resources.stats_same_speed
 import app.honmani.reader.sharedui.resources.stats_slower
 import app.honmani.reader.sharedui.resources.stats_speed
@@ -622,7 +623,9 @@ private fun ReviewTiles(reviews: ReviewTotals) {
             label = stringResource(Res.string.stats_reviews),
             value = number(reviews.count.toLong()),
             mark = "覚",
-            detail = reviews.retention?.let { stringResource(Res.string.stats_reviews_remembered, (it * 100).roundToInt()) },
+            detail = reviews.retention?.let { stringResource(Res.string.stats_reviews_remembered, (it * 100).roundToInt()) }
+                // First answers say nothing about remembering.
+                ?: stringResource(Res.string.stats_reviews_remembered_wait).takeIf { reviews.count > 0 },
             modifier = Modifier.weight(1f).fillMaxHeight(),
         )
         StatTile(

@@ -236,6 +236,31 @@ class ReviewSessionTest {
     }
 
     @Test
+    fun aNewWordIsAskedTwice_ifTheSessionIsLongEnough() = runTest {
+        val first = word("新")
+        repeat(ReviewSession.RETRY_AFTER) { dueWord("語$it") }
+        val session = ReviewSession(reviews, words, newPerDay = 10, newTwice = true).also { it.start() }
+        // The due ones come first: nothing is left behind the new word, so once is enough.
+        repeat(ReviewSession.RETRY_AFTER) { session.answer(Grade.GOOD) }
+        assertEquals(first, session.current!!.word.id)
+        session.answer(Grade.GOOD)
+        assertEquals(null, session.current)
+
+        repeat(ReviewSession.RETRY_AFTER + 1) { word("字$it") }
+        val next = ReviewSession(reviews, words, newPerDay = 20, newTwice = true).also { it.start() }
+        val asked = next.current!!.word.id
+        next.answer(Grade.GOOD)
+        assertEquals(ReviewSession.RETRY_AFTER + 1, next.remaining)
+        repeat(ReviewSession.RETRY_AFTER) { next.answer(Grade.GOOD) }
+        assertEquals(asked, next.current!!.word.id)
+        // Never a third time, and undoing it all leaves each word once.
+        while (next.current != null) next.answer(Grade.GOOD)
+        assertEquals(1, reviews.history(asked).reviews.size - 1)
+        while (next.canUndo) next.undo()
+        assertEquals(ReviewSession.RETRY_AFTER + 1, next.remaining)
+    }
+
+    @Test
     fun aCardTellsItsHistory() = runTest {
         val id = dueWord("猫")
         reviews.record(id, Grade.AGAIN)

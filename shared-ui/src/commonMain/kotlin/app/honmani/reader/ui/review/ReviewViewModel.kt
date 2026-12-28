@@ -249,7 +249,7 @@ class ReviewViewModel(
     private suspend fun startLocked(today: Boolean = false) {
         _state.value = initialState()
         val next = ReviewSession(
-            reviews, words, settings.newPerDay.value, settings.knownAfterDays.value, settings.reviewsPerDay.value,
+            reviews, words, settings.newPerDay.value, settings.knownAfterDays.value, settings.reviewsPerDay.value, newTwice = settings.newTwice.value,
         )
         val chosen = if (today) null else filter()
         next.start(chosen, today || withNew())
@@ -266,7 +266,7 @@ class ReviewViewModel(
                 if (active.current != null || _state.value.heldBack == 0) return@withLock
                 _state.value = initialState()
                 val next = ReviewSession(
-                    reviews, words, settings.newPerDay.value, settings.knownAfterDays.value, settings.reviewsPerDay.value,
+                    reviews, words, settings.newPerDay.value, settings.knownAfterDays.value, settings.reviewsPerDay.value, newTwice = settings.newTwice.value,
                 )
                 next.startMore(MORE_CARDS)
                 session = next

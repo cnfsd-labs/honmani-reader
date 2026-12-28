@@ -28,6 +28,22 @@ class ReviewSettings(private val preferences: KeyValueStore) {
     /** Only starred words become new cards, for readers who pick their words; off: every Learning word. */
     val newStarredOnly: StateFlow<Boolean> = _newStarredOnly.asStateFlow()
 
+    private val _newTwice = MutableStateFlow(preferences.getBoolean(KEY_NEW_TWICE, true))
+
+    /** A new word is asked a second time a few cards later, as one look is seldom enough. */
+    val newTwice: StateFlow<Boolean> = _newTwice.asStateFlow()
+
+    /**
+     * The limit of new words raised for one day ("Learn 5 more now"): the day's start and the limit. Of this device and
+     * this day only, so in no backup.
+     */
+    var raisedNew: Pair<Long, Int>
+        get() = preferences.getLong(KEY_RAISED_DAY, 0) to preferences.getInt(KEY_RAISED_NEW, 0)
+        set(value) = preferences.edit {
+            putLong(KEY_RAISED_DAY, value.first)
+            putInt(KEY_RAISED_NEW, value.second)
+        }
+
     private val _showSentence = MutableStateFlow(preferences.getBoolean(KEY_SENTENCE, true))
 
     /** The front shows the saved sentence with the word marked; off: the word alone. */
@@ -83,6 +99,11 @@ class ReviewSettings(private val preferences: KeyValueStore) {
         preferences.edit { putBoolean(KEY_NEW_STARRED_ONLY, value) }
     }
 
+    fun setNewTwice(value: Boolean) {
+        _newTwice.value = value
+        preferences.edit { putBoolean(KEY_NEW_TWICE, value) }
+    }
+
     fun setShowSentence(value: Boolean) {
         _showSentence.value = value
         preferences.edit { putBoolean(KEY_SENTENCE, value) }
@@ -128,6 +149,7 @@ class ReviewSettings(private val preferences: KeyValueStore) {
         _newPerDay.value = storedNewPerDay()
         _reviewsPerDay.value = storedReviewsPerDay()
         _newStarredOnly.value = preferences.getBoolean(KEY_NEW_STARRED_ONLY, false)
+        _newTwice.value = preferences.getBoolean(KEY_NEW_TWICE, true)
         _showSentence.value = preferences.getBoolean(KEY_SENTENCE, true)
         _mangaPicture.value = preferences.getBoolean(KEY_MANGA_PICTURE, true)
         _speakers.value = preferences.getBoolean(KEY_SPEAKERS, true)
@@ -156,6 +178,9 @@ class ReviewSettings(private val preferences: KeyValueStore) {
         const val KEY_NEW_PER_DAY = "review_new_per_day"
         const val KEY_REVIEWS_PER_DAY = "review_reviews_per_day"
         const val KEY_NEW_STARRED_ONLY = "review_new_starred_only"
+        const val KEY_NEW_TWICE = "review_new_twice"
+        private const val KEY_RAISED_DAY = "review_raised_day"
+        private const val KEY_RAISED_NEW = "review_raised_new"
         const val KEY_SENTENCE = "review_show_sentence"
         const val KEY_MANGA_PICTURE = "review_manga_picture"
         const val KEY_SPEAKERS = "review_speakers"

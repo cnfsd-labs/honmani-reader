@@ -337,6 +337,10 @@ fun ReviewPage(
                 OutlinedButton(onClick = decks.onAdd) { Text(stringResource(Res.string.deck_add)) }
             }
             Spacer(Modifier.weight(1f))
+            // Whoever comes from Anki looks for it here; with a deck there it is under "What to review".
+            if (state.mode != ReviewPageMode.NoWords && decks.decks.isEmpty() && decks.onAdd != null) {
+                TextButton(onClick = decks.onAdd) { Text(stringResource(Res.string.deck_add)) }
+            }
             if (state.mode != ReviewPageMode.NoWords) ScopePicker(choice, onOpen = { choosing = true })
             if (state.mode != ReviewPageMode.NoWords) Button(
                 onClick = onStart,

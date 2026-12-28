@@ -701,7 +701,7 @@ fun details(word: WordEntity, now: Long, withBook: Boolean = true, savedDate: Bo
 private const val MINUTE_MS = 60_000L
 
 /** The sentence with the looked-up text emphasised. */
-private fun sentenceText(sentence: String, start: Int, end: Int, color: Color, underline: Boolean = false): AnnotatedString {
+internal fun sentenceText(sentence: String, start: Int, end: Int, color: Color, underline: Boolean = false): AnnotatedString {
     val from = start.coerceIn(0, sentence.length)
     val to = end.coerceIn(from, sentence.length)
     return buildAnnotatedString {

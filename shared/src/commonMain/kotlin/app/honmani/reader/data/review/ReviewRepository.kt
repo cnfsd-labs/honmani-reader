@@ -47,6 +47,9 @@ data class NewWords(val available: Int, val held: Int)
 /** How far the reader is with a deck of [total] words: [known], in review ([learning]) and still [waiting]. */
 data class DeckStanding(val known: Int, val learning: Int, val waiting: Int, val total: Int)
 
+/** Keeps the raised limit of new words: the day's start and the limit. */
+class RaisedLimit(val load: () -> Pair<Long, Int> = { 0L to 0 }, val save: (Pair<Long, Int>) -> Unit = {})
+
 /** What it takes to take back a review: the card as it was and the log row written. */
 class ReviewUndo(val before: ReviewCardEntity, val logId: Long)
 
@@ -67,14 +70,16 @@ class ReviewRepository(
     private val decks: DeckStore? = null,
     /** Whether only starred words become new cards ([app.honmani.reader.data.settings.ReviewSettings.newStarredOnly]). */
     private val starredOnly: StateFlow<Boolean> = MutableStateFlow(false),
+    /** Where [learnMoreToday]'s limit is kept over a restart. */
+    private val keptRaise: RaisedLimit = RaisedLimit(),
     /** Intervals vary a little ([ReviewRules.spreadInterval]). */
     private val spread: Boolean = false,
 ) {
     private val dao = database.reviewDao()
     private val words = database.wordDao()
 
-    /** The limit of new words the reader raised for one day ([learnMoreToday]): the day's start and the limit; not kept over a restart. */
-    private val raised = MutableStateFlow(0L to 0)
+    /** The limit of new words the reader raised for one day ([learnMoreToday]): the day's start and the limit. */
+    private val raised = MutableStateFlow(keptRaise.load())
 
     private fun limitOn(dayStart: Long, newPerDay: Int, raised: Pair<Long, Int>) =
         if (raised.first == dayStart) maxOf(newPerDay, raised.second) else newPerDay
@@ -86,6 +91,7 @@ class ReviewRepository(
     /** Allows [count] new words more than today's limit still leaves; tomorrow the limit is [newPerDay] again. */
     suspend fun learnMoreToday(newPerDay: Int, count: Int) {
         raised.value = ReviewRules.startOfDay(now(), zone(), startHour = startHour()) to newWordsToday() + newLeftToday(newPerDay) + count
+        keptRaise.save(raised.value)
     }
 
     /**

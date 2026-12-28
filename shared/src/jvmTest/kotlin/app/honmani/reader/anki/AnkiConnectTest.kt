@@ -135,7 +135,7 @@ class AnkiConnectTest {
         assertEquals(setOf(noteId!!), client.existingNotes(listOf(noteId, 999_999L)))
         assertEquals(1, client.notes(modelId)?.size)
         assertEquals(1, client.deckNotes("Japanese::Honmani")?.size)
-        assertEquals(imageRef, client.notes(modelId)?.single()?.fields?.last())
+        assertEquals(imageRef, client.notes(modelId)?.single()?.fields?.get(AnkiCard.FIELDS.indexOf(AnkiCard.PICTURE)))
     }
 
     @Test

@@ -76,7 +76,10 @@ import app.honmani.reader.sharedui.resources.deck_example_sound_word
 import app.honmani.reader.sharedui.resources.deck_field_none
 import app.honmani.reader.sharedui.resources.deck_fields
 import app.honmani.reader.sharedui.resources.deck_how
+import app.honmani.reader.sharedui.resources.deck_left
 import app.honmani.reader.sharedui.resources.deck_next_example
+import app.honmani.reader.sharedui.resources.deck_play_sound
+import app.honmani.reader.sharedui.resources.deck_play_sound_note
 import app.honmani.reader.sharedui.resources.deck_progress
 import app.honmani.reader.sharedui.resources.deck_progress_none
 import app.honmani.reader.sharedui.resources.deck_progress_note
@@ -261,25 +264,13 @@ private fun ColumnScope.Choose(step: DeckImportViewModel.Step.Choose, model: Dec
         TextButton(onClick = { fields = true }) { Text(stringResource(Res.string.deck_fields)) }
     }
     if (step.studied > 0) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .toggleable(step.withProgress, role = Role.Switch, onValueChange = model::setWithProgress)
-                .heightIn(min = 56.dp),
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(Res.string.deck_progress), style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    pluralStringResource(Res.plurals.deck_progress_note, step.studied, step.studied),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Switch(checked = step.withProgress, onCheckedChange = null)
-        }
+        SwitchRow(
+            stringResource(Res.string.deck_progress), pluralStringResource(Res.plurals.deck_progress_note, step.studied, step.studied),
+            step.withProgress, model::setWithProgress,
+        )
     }
+    if (model.offersSound(step)) SwitchRow(stringResource(Res.string.deck_play_sound), stringResource(Res.string.deck_play_sound_note), step.playSound, model::setPlaySound)
+    if (step.left > 0) Text(pluralStringResource(Res.plurals.deck_left, step.left, step.left), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (step.studied == 0 && !step.again) Text(stringResource(Res.string.deck_progress_none), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (step.again) Text(stringResource(Res.string.deck_again), style = MaterialTheme.typography.bodyMedium)
     Text(stringResource(Res.string.deck_how), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -350,6 +341,24 @@ private fun Example(sample: DeckSample, model: DeckImportViewModel, small: Boole
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun SwitchRow(title: String, note: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(checked, role = Role.Switch, onValueChange = onChange)
+            .heightIn(min = 56.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(note, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked = checked, onCheckedChange = null)
     }
 }
 

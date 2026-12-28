@@ -65,6 +65,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -78,6 +80,7 @@ import app.honmani.reader.data.review.ReviewScope
 import app.honmani.reader.data.review.ReviewState
 import app.honmani.reader.data.words.WordEntity
 import app.honmani.reader.data.words.WordLookupEntity
+import app.honmani.reader.data.words.WordRepository
 import app.honmani.reader.data.words.WordStatus
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.platform.LocalPlatformActions
@@ -133,6 +136,7 @@ import app.honmani.reader.sharedui.resources.words_moved_to_learning_many
 import app.honmani.reader.sharedui.resources.words_pick_book
 import app.honmani.reader.sharedui.resources.words_reviewed_here
 import app.honmani.reader.sharedui.resources.words_search_close
+import app.honmani.reader.sharedui.resources.words_search_deck
 import app.honmani.reader.sharedui.resources.words_search_empty
 import app.honmani.reader.sharedui.resources.words_search_hint
 import app.honmani.reader.sharedui.resources.words_search_open
@@ -152,7 +156,9 @@ import app.honmani.reader.ui.anki.showAnkiResult
 import app.honmani.reader.ui.anki.showVoiceProblem
 import app.honmani.reader.ui.decks.DeckImportSheet
 import app.honmani.reader.ui.decks.DeckImportViewModel
+import app.honmani.reader.ui.decks.DeckWordRow
 import app.honmani.reader.ui.decks.ReviewDecks
+import app.honmani.reader.ui.decks.searchDeck
 import app.honmani.reader.ui.dismissOnTap
 import app.honmani.reader.ui.keepTaps
 import app.honmani.reader.ui.known.KnownWordsCard
@@ -907,11 +913,22 @@ private fun WordList(
     var showKnown by rememberSaveable { mutableStateOf(false) }
     if (showKnown) KnownWordsSheet(onDismiss = { showKnown = false }, onOpenDictionaries = onOpenDictionaries)
     ShowOpened(listState, uiState.expanded)
+    // A search finds the words of Anki decks that have not come up yet as well.
+    val container = LocalHonmaniContainer.current
+    val decks by container.deckStore.decks.collectAsStateWithLifecycle(emptyList())
+    val waiting = remember(decks, uiState.query, uiState.book, uiState.learning, uiState.known) {
+        if (uiState.query.isBlank() || uiState.book != null || decks.isEmpty()) {
+            emptyList()
+        } else {
+            val saved = (uiState.learning.orEmpty() + uiState.known.orEmpty()).mapTo(HashSet()) { WordRepository.key(it.expression, it.reading) }
+            decks.map { deck -> deck to searchDeck(deck.cards, uiState.query).filter { it.key !in saved }.take(DECK_WORDS_FOUND) }.filter { it.second.isNotEmpty() }
+        }
+    }
     when {
         words == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             MotionSpinner()
         }
-        words.isEmpty() && knownByReading.isEmpty() && uiState.query.isNotBlank() -> Text(
+        words.isEmpty() && knownByReading.isEmpty() && waiting.isEmpty() && uiState.query.isNotBlank() -> Text(
             text = stringResource(Res.string.words_search_empty, uiState.query.trim()),
             style = MaterialTheme.typography.bodyMedium.ja(),
             textAlign = TextAlign.Center,
@@ -920,7 +937,7 @@ private fun WordList(
                 .padding(32.dp),
         )
         else -> LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 8.dp), modifier = Modifier.fillMaxSize()) {
-            val isEmpty = words.isEmpty() && knownByReading.isEmpty()
+            val isEmpty = words.isEmpty() && knownByReading.isEmpty() && waiting.isEmpty()
             if (filter == WordFilter.LEARNING && uiState.query.isBlank() && uiState.book == null && offerKnown) {
                 item(key = "offerKnown") {
                     // Fades out when closed; still in E-ink mode. Settings > Anki and Words ⋮ keep the action.
@@ -1025,6 +1042,19 @@ private fun WordList(
                 )
                 HorizontalDivider()
             }
+            for ((deck, cards) in waiting) {
+                item(key = "deck:" + deck.id) {
+                    Text(
+                        stringResource(Res.string.words_search_deck, deck.name),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp).semantics { heading() },
+                    )
+                }
+                items(cards, key = { "deck:" + deck.id + ":" + it.key }) { card ->
+                    DeckWordRow(deck, card, status = null) { container.applicationScope.launch { container.reviewRepository.knowDeckWord(deck, card) } }
+                }
+            }
         }
     }
 }
@@ -1089,3 +1119,6 @@ internal fun showAwayOutcome(messages: Messages, outcome: AnkiOutcome) {
     }
 }
 
+
+/** So many words of one Anki deck a search shows; the deck's own list has them all. */
+private const val DECK_WORDS_FOUND = 30

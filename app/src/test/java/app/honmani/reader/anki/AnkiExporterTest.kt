@@ -430,12 +430,12 @@ class AnkiExporterTest {
         val text = exporter.textFile(listOf(savedWord()))
 
         val lines = text.lines()
-        assertEquals("#deck column:10", lines[3])
-        assertEquals("#columns:Word\tReading\tFurigana\tMeaning\tSentence\tBook\tPitch\tFrequency\tFuriganaPlain\tDeck\tTags", lines[5])
+        assertEquals("#deck column:12", lines[3])
+        assertEquals("#columns:Word\tReading\tFurigana\tMeaning\tSentence\tBook\tPitch\tFrequency\tFuriganaPlain\tSentenceMeaning\tNote\tDeck\tTags", lines[5])
         val fields = lines[6].split('\t')
-        assertEquals(11, fields.size)
+        assertEquals(13, fields.size)
         assertEquals("\"名前[なまえ]\"", fields[8])
-        assertEquals("\"Honmani\"", fields[9])
+        assertEquals("\"Honmani\"", fields[11])
         assertEquals("\"名前\"", fields[0])
         assertEquals("\"<b>名前</b>はまだ無い。\"", fields[4])
         assertEquals(emptyList<String>(), voice.spoken)
@@ -549,19 +549,20 @@ class AnkiExporterTest {
         val recording = folder.newFile("0.mp3").apply { writeText("spoken") }
         val said = folder.newFile("1.mp3").apply { writeText("sentence") }
         val drawing = folder.newFile("2.jpg").apply { writeText("picture") }
-        val card = DeckCard("名前", "なまえ", "a name", "名前は何ですか。", 0, 2)
+        val card = DeckCard("名前", "なまえ", "name; full name", "名前は何ですか。", 0, 2, sentenceMeaning = "What is the name?")
         val ofDeck = AnkiExporter(
             anki, settings, words, { voice }, folder.root,
             ofDeck = { _, _ -> DeckExtras("Core", card, drawing, recording, said) },
         ) { _, _ -> WordDetails(listOf(listOf("name", "full name"), listOf("reputation"))) }
-        val word = savedWord().copy(gloss = "a name", lastSentence = "")
+        val word = savedWord().copy(gloss = "name; full name", lastSentence = "", note = "a hint")
 
         ofDeck.add(word)
 
         val fields = anki.notes.single().fields
         assertTrue(voice.spoken.isEmpty())
-        assertTrue(fields.any { "a name" in it } && fields.none { "reputation" in it })
+        assertTrue("name; full name" in fields && fields.none { "reputation" in it })
         assertTrue(fields.any { "は何ですか。" in it })
+        assertTrue(fields.containsAll(listOf("What is the name?", "a hint")))
         assertEquals(2, fields.count { it.startsWith("[sound:") })
         assertTrue(fields.any { it.startsWith("<img") })
 

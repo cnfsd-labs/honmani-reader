@@ -31,6 +31,10 @@ data class CardContent(
     val pictureFile: File? = null,
     /** The sentence in Anki's furigana notation ([app.honmani.reader.lookup.SentenceFurigana]), if a field asks for it. */
     val sentenceFurigana: String = "",
+    /** The sentence in the reader's language, if an Anki deck brought one. */
+    val sentenceMeaning: String = "",
+    /** The reader's note on the word (`WordEntity.note`). */
+    val note: String = "",
 )
 
 /** What one dictionary says about a word: its title and its senses, each a list of glosses. */
@@ -114,10 +118,13 @@ object AnkiCard {
     /** Optional image field (e.g. manga panel screenshot). */
     const val PICTURE = "Picture"
 
+    const val SENTENCE_MEANING = "SentenceMeaning"
+    const val NOTE = "Note"
+
     /** Field names; the first is the sort field and duplicate key, as usual in Anki. */
     val FIELDS = listOf(
         "Word", "Reading", "Furigana", "Meaning", "Sentence", "Book", "WordAudio", "SentenceAudio", "Pitch", "Frequency",
-        PLAIN_FURIGANA, PICTURE,
+        PLAIN_FURIGANA, PICTURE, SENTENCE_MEANING, NOTE,
     )
 
     const val CARD_NAME = "Reading"
@@ -130,6 +137,8 @@ object AnkiCard {
 <div class="sentence">{{Sentence}}</div>
 <hr id="answer">
 <div class="meaning">{{Meaning}}</div>
+{{#SentenceMeaning}}<div class="translation">{{SentenceMeaning}}</div>{{/SentenceMeaning}}
+{{#Note}}<div class="note">{{Note}}</div>{{/Note}}
 {{#Picture}}<div class="picture">{{Picture}}</div>{{/Picture}}
 {{#Book}}<div class="book">{{Book}}</div>{{/Book}}
 {{#Frequency}}<div class="book">{{Frequency}}</div>{{/Frequency}}
@@ -149,6 +158,8 @@ object AnkiCard {
 .sentence b { color: #8a5cf5; }
 .meaning { text-align: left; display: inline-block; max-width: 36em; }
 .meaning ol { padding-left: 1.4em; margin: 0; }
+.translation { font-style: italic; opacity: 0.8; margin-top: 8px; }
+.note { font-size: 17px; opacity: 0.8; margin-top: 8px; }
 .picture img { max-width: 100%; max-height: 260px; border-radius: 6px; margin-top: 8px; }
 .book { font-size: 14px; opacity: 0.6; margin-top: 12px; }
 .pitch { font-size: 22px; margin: 4px 0 8px; letter-spacing: 0.05em; }
@@ -165,7 +176,7 @@ object AnkiCard {
         back = BACK,
         css = CSS,
         required = listOf(0),
-        addedFields = listOf(PLAIN_FURIGANA, PICTURE),
+        addedFields = listOf(PLAIN_FURIGANA, PICTURE, SENTENCE_MEANING, NOTE),
         buildFields = { content, wordAudio, sentenceAudio, picture -> fields(content, wordAudio, sentenceAudio, picture) },
     )
 
@@ -190,6 +201,8 @@ object AnkiCard {
             escape(content.frequency.orEmpty()),
             plainFurigana(content.expression, reading, content.furigana),
             picture,
+            escape(content.sentenceMeaning),
+            escape(content.note),
         )
     }
 
@@ -315,6 +328,7 @@ object SentenceCard {
     /** The first two fields are the word and its reading, as in [AnkiCard]: they identify the card. */
     val FIELDS = listOf(
         "Word", "Reading", "Meaning", "Sentence", "WordAudio", "SentenceAudio", AnkiCard.PLAIN_FURIGANA, AnkiCard.PICTURE,
+        AnkiCard.SENTENCE_MEANING, AnkiCard.NOTE,
     )
 
     const val FRONT = """<div class="sentence">{{Sentence}}</div>
@@ -325,6 +339,8 @@ object SentenceCard {
 <div class="word">{{Word}}</div>
 <div class="reading">{{Reading}}</div>
 <div class="meaning">{{Meaning}}</div>
+{{#SentenceMeaning}}<div class="translation">{{SentenceMeaning}}</div>{{/SentenceMeaning}}
+{{#Note}}<div class="note">{{Note}}</div>{{/Note}}
 {{#Picture}}<div class="picture">{{Picture}}</div>{{/Picture}}
 {{WordAudio}}"""
 
@@ -341,6 +357,8 @@ object SentenceCard {
 .reading { font-size: 22px; opacity: 0.7; margin-bottom: 8px; }
 .meaning { text-align: left; display: inline-block; max-width: 36em; }
 .meaning ol { padding-left: 1.4em; margin: 0; }
+.translation { font-style: italic; opacity: 0.8; margin-top: 8px; }
+.note { font-size: 17px; opacity: 0.8; margin-top: 8px; }
 .picture img { max-width: 100%; max-height: 260px; border-radius: 6px; margin-top: 8px; }"""
 
     val MODEL = NoteModel(
@@ -354,7 +372,7 @@ object SentenceCard {
         css = CSS,
         // The sentence field is never empty (see [sentence]); it is what the front shows.
         required = listOf(3),
-        addedFields = listOf(AnkiCard.PLAIN_FURIGANA, AnkiCard.PICTURE),
+        addedFields = listOf(AnkiCard.PLAIN_FURIGANA, AnkiCard.PICTURE, AnkiCard.SENTENCE_MEANING, AnkiCard.NOTE),
         buildFields = { content, wordAudio, sentenceAudio, picture -> fields(content, wordAudio, sentenceAudio, picture) },
     )
 
@@ -374,6 +392,8 @@ object SentenceCard {
             sentenceAudio,
             AnkiCard.plainFurigana(content.expression, reading, content.furigana),
             picture,
+            AnkiCard.escape(content.sentenceMeaning),
+            AnkiCard.escape(content.note),
         )
     }
 

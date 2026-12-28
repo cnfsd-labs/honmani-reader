@@ -85,6 +85,7 @@ import app.honmani.reader.data.opds.OpdsRepository
 import app.honmani.reader.data.review.BookSentences
 import app.honmani.reader.data.review.FoundSentence
 import app.honmani.reader.data.review.PanelReview
+import app.honmani.reader.data.review.RaisedLimit
 import app.honmani.reader.data.review.ReadingPasses
 import app.honmani.reader.data.review.Relevance
 import app.honmani.reader.data.review.ReviewFilter
@@ -443,7 +444,7 @@ abstract class HonmaniContainer {
 
     val wordRepository: WordRepository by lazy { WordRepository(database) }
 
-    val reviewRepository: ReviewRepository by lazy { ReviewRepository(database, startHour = { daySettings.startHour.value }, relevance = ::openBookRelevance, decks = deckStore, starredOnly = reviewSettings.newStarredOnly, spread = true) }
+    val reviewRepository: ReviewRepository by lazy { ReviewRepository(database, startHour = { daySettings.startHour.value }, relevance = ::openBookRelevance, decks = deckStore, starredOnly = reviewSettings.newStarredOnly, keptRaise = RaisedLimit({ reviewSettings.raisedNew }, { reviewSettings.raisedNew = it }), spread = true) }
 
     /** Anki decks added to the review. */
     val deckStore: DeckStore by lazy { DeckStore(File(filesDir, "decks")) }
