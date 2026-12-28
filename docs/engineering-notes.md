@@ -143,6 +143,8 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
   A due word tapped in a book offers Forgot / Got it in the panel (`PanelReview`): graded from the card as
   it was before the tap's lapse, outside a session (no 10-minute return).
 - **Only starred words** (`review_new_starred_only`): stops new cards from plain lookups; cards already started and Anki decks go on.
+- **Meanings on the answer** (`FurtherMeanings.kt`): the next two dictionary senses follow in small text only while the card still
+  shows the unedited first sense; own wording and a deck's meaning stand alone. Looked up, not stored.
 - **Spelling variants** (`SpellingVariants`): kanji forms of 2+ characters listed together by one
   dictionary entry count as one word for marks, coverage and progress; single kanji excluded; the
   vocabulary estimate and grading keep exact forms.

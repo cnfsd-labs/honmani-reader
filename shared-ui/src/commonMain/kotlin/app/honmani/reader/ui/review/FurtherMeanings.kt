@@ -1,0 +1,37 @@
+package app.honmani.reader.ui.review
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import app.honmani.reader.data.words.WordRepository
+import app.honmani.reader.lookup.LookupGroups
+import app.honmani.reader.lookup.Sense
+import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/**
+ * A word's next meanings after the one a card shows ([gloss], the first of [senses]), as short lines.
+ * Empty when [gloss] is something else: the reader's own wording or an Anki deck's stands alone.
+ */
+fun furtherMeanings(gloss: String, senses: List<Sense>): List<String> {
+    val texts = senses.map { it.glosses.joinToString("; ") }
+    if (gloss.isBlank() || texts.firstOrNull()?.take(WordRepository.MAX_GLOSS_LENGTH) != gloss) return emptyList()
+    return texts.drop(1).filter { it.isNotBlank() }.take(FURTHER_MEANINGS)
+}
+
+/** [furtherMeanings] of the word on a card, looked up here while its front is read. */
+@Composable
+internal fun rememberFurtherMeanings(expression: String, reading: String, gloss: String): List<String> {
+    val container = LocalHonmaniContainer.current
+    val found by produceState(emptyList<String>(), expression, reading, gloss) {
+        value = withContext(Dispatchers.Default) {
+            val group = LookupGroups.from(container.dictionaryLookup.lookup(expression))
+                .firstOrNull { it.expression == expression && it.reading == reading }
+            furtherMeanings(gloss, group?.sections?.firstOrNull()?.senses.orEmpty())
+        }
+    }
+    return found
+}
+
+private const val FURTHER_MEANINGS = 2

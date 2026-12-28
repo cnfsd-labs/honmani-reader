@@ -856,6 +856,7 @@ private fun CardFace(
         val roomHeight = maxHeight - CARD_PADDING * 2
         // Asked for while the front is read, so the back comes whole.
         val pitch = rememberPitch(card.expression, card.reading)
+        val further = rememberFurtherMeanings(card.expression, card.reading, card.gloss)
         val picture by produceState(pictures?.loaded(card.sentence), card.sentence, pictures) {
             value = card.sentence?.takeIf { it.manga != null }?.let { pictures?.load(it) }
         }
@@ -972,6 +973,17 @@ private fun CardFace(
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Normal).ja(),
                         textAlign = TextAlign.Center,
                     )
+                    for (meaning in further) {
+                        Text(
+                            meaning,
+                            style = MaterialTheme.typography.bodyMedium.ja(),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
                     if (sentence != null && card.sentenceMeaning.isNotEmpty()) {
                         Spacer(Modifier.height(12.dp))
                         Text(
