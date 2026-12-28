@@ -40,7 +40,7 @@ data class DeckCard(
 data class DeckContent(val name: String, val addedAt: Long, val cards: List<DeckCard>)
 
 /** A deck on this device. */
-class StudyDeck(val id: String, val dir: File, val content: DeckContent, val started: Set<String>) {
+class StudyDeck(val id: String, val dir: File, val content: DeckContent, val started: Set<String>, /** No new words are taken from it. */ val paused: Boolean = false) {
     val name: String get() = content.name
     val cards: List<DeckCard> get() = content.cards
 
@@ -54,7 +54,7 @@ class StudyDeck(val id: String, val dir: File, val content: DeckContent, val sta
 
     fun file(name: String): File? = name.takeIf { it.isNotEmpty() }?.let { File(File(dir, DeckStore.MEDIA), it) }?.takeIf { it.isFile }
 
-    fun withStarted(keys: Set<String>) = StudyDeck(id, dir, content, keys)
+    fun withStarted(keys: Set<String>) = StudyDeck(id, dir, content, keys, paused)
 }
 
 /** What the decks know about a word for its review card. */
@@ -62,7 +62,8 @@ class DeckExtras(val deck: String, val card: DeckCard, val picture: File?, val w
 
 /**
  * The Anki decks added to Honmani, as files: `<id>/deck.json` (its words), `<id>/media/` and `<id>/started.json` (the
- * words that went into the reader's own once, so that one deleted there does not come back as new). A deck's other
+ * words that went into the reader's own once, so that one deleted there does not come back as new); an empty file
+ * `<id>/paused` stops new words from it. A deck's other
  * words are no words of the reader yet and stay out of the word list, the book's marks and the backup.
  */
 class DeckStore(private val root: File, private val now: () -> Long = System::currentTimeMillis) {
@@ -115,10 +116,11 @@ class DeckStore(private val root: File, private val now: () -> Long = System::cu
                     val content = DeckContent(name, replaced?.content?.addedAt ?: now(), cards)
                     File(building, DECK).writeText(JSON.encodeToString(content))
                     if (replaced != null) File(building, STARTED).writeText(JSON.encodeToString(replaced.started.toList()))
+                    if (replaced?.paused == true) File(building, PAUSED).createNewFile()
                     val dir = File(root, id)
                     if (!building.renameTo(dir)) throw IOException("The deck's folder can't be moved")
                     replaced?.dir?.deleteRecursively()
-                    val deck = StudyDeck(id, dir, content, replaced?.started.orEmpty())
+                    val deck = StudyDeck(id, dir, content, replaced?.started.orEmpty(), replaced?.paused == true)
                     loaded.value = (before.filter { it.id != replaced?.id } + deck).sortedBy { it.content.addedAt }
                     deck
                 }
@@ -126,6 +128,14 @@ class DeckStore(private val root: File, private val now: () -> Long = System::cu
         } finally {
             building.deleteRecursively()
         }
+    }
+
+    /** Stops new words from the deck, or takes them again; those in review already go on. */
+    suspend fun setPaused(id: String, paused: Boolean) = lock.withLock {
+        val decks = loadLocked()
+        val deck = decks.firstOrNull { it.id == id } ?: return@withLock
+        withContext(Dispatchers.IO) { File(deck.dir, PAUSED).let { if (paused) it.createNewFile() else it.delete() } }
+        loaded.value = decks.map { if (it.id == id) StudyDeck(it.id, it.dir, it.content, it.started, paused) else it }
     }
 
     /** Removes the deck with its media; words taken from it stay the reader's. */
@@ -148,7 +158,7 @@ class DeckStore(private val root: File, private val now: () -> Long = System::cu
             try {
                 val content = JSON.decodeFromString<DeckContent>(File(dir, DECK).readText())
                 val started = File(dir, STARTED).takeIf { it.isFile }?.let { JSON.decodeFromString<List<String>>(it.readText()).toSet() }.orEmpty()
-                StudyDeck(dir.name, dir, content, started)
+                StudyDeck(dir.name, dir, content, started, File(dir, PAUSED).exists())
             } catch (e: Exception) {
                 logWarning(TAG, "A deck can't be read", e)
                 null
@@ -160,6 +170,7 @@ class DeckStore(private val root: File, private val now: () -> Long = System::cu
         internal const val MEDIA = "media"
         private const val DECK = "deck.json"
         private const val STARTED = "started.json"
+        private const val PAUSED = "paused"
         private const val BUILDING = "adding-"
         private const val STALE_MS = 24 * 3_600_000L
         private const val TAG = "Honmani.decks"

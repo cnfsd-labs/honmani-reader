@@ -36,6 +36,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.honmani.reader.data.review.ReviewLimit
+import app.honmani.reader.data.settings.NewOrder
 import app.honmani.reader.data.settings.ReminderSettings
 import app.honmani.reader.data.settings.ReviewAutoPlay
 import app.honmani.reader.data.settings.ReviewAutoPlayContent
@@ -61,6 +62,9 @@ import app.honmani.reader.sharedui.resources.review_settings_heading_answers
 import app.honmani.reader.sharedui.resources.review_settings_heading_card
 import app.honmani.reader.sharedui.resources.review_settings_heading_day
 import app.honmani.reader.sharedui.resources.review_settings_heading_sound
+import app.honmani.reader.sharedui.resources.review_settings_new_order_decks
+import app.honmani.reader.sharedui.resources.review_settings_new_order_own
+import app.honmani.reader.sharedui.resources.review_settings_new_order_turns
 import app.honmani.reader.sharedui.resources.review_settings_no_limit
 import app.honmani.reader.sharedui.resources.review_settings_other
 import app.honmani.reader.sharedui.resources.review_settings_other_range
@@ -84,6 +88,7 @@ fun ReviewSettingsSection(inSheet: Boolean = false) {
     val mangaPicture by settings.mangaPicture.collectAsStateWithLifecycle()
     val swipeBeforeReveal by settings.swipeBeforeReveal.collectAsStateWithLifecycle()
     val newStarredOnly by settings.newStarredOnly.collectAsStateWithLifecycle()
+    val newOrder by settings.newOrder.collectAsStateWithLifecycle()
     val newTwice by settings.newTwice.collectAsStateWithLifecycle()
     RowsHeading(Res.string.review_settings_heading_day)
     SettingsTextRow(SettingsEntry.NEW_PER_DAY, colors = itemColors)
@@ -104,6 +109,14 @@ fun ReviewSettingsSection(inSheet: Boolean = false) {
         onCheckedChange = settings::setNewStarredOnly,
         colors = itemColors,
     )
+    SettingsTextRow(SettingsEntry.NEW_ORDER, colors = itemColors)
+    Chips {
+        for ((order, label) in listOf(
+            NewOrder.TURNS to Res.string.review_settings_new_order_turns,
+            NewOrder.OWN_FIRST to Res.string.review_settings_new_order_own,
+            NewOrder.DECKS_FIRST to Res.string.review_settings_new_order_decks,
+        )) FilterChip(selected = newOrder == order, onClick = { settings.setNewOrder(order) }, label = { Text(stringResource(label)) })
+    }
     SettingsSwitchRow(SettingsEntry.NEW_TWICE, checked = newTwice, onCheckedChange = settings::setNewTwice, colors = itemColors)
     SettingsTextRow(SettingsEntry.REVIEWS_PER_DAY, colors = itemColors)
     Chips {

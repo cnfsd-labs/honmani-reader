@@ -695,6 +695,7 @@ class Backup(
             ReviewSettings.KEY_SWIPE_BEFORE_REVEAL to BackupValue.BOOLEAN,
             ReviewSettings.KEY_NEW_STARRED_ONLY to BackupValue.BOOLEAN,
             ReviewSettings.KEY_NEW_TWICE to BackupValue.BOOLEAN,
+            ReviewSettings.KEY_NEW_ORDER to BackupValue.STRING,
             DaySettings.KEY_START_HOUR to BackupValue.INT,
             DownloadSettings.KEY_OVER_MOBILE_DATA to BackupValue.BOOLEAN,
             ReadingGoalSettings.KEY_ENABLED to BackupValue.BOOLEAN,

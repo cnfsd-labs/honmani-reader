@@ -24,12 +24,10 @@ import app.honmani.reader.sharedui.platform.textOf
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.deck_added
 import app.honmani.reader.sharedui.resources.deck_added_progress
-import app.honmani.reader.sharedui.resources.deck_combined
 import app.honmani.reader.sharedui.resources.deck_failed
 import app.honmani.reader.sharedui.resources.deck_no_space
 import app.honmani.reader.sharedui.resources.deck_no_words
 import app.honmani.reader.sharedui.resources.deck_not_a_deck
-import app.honmani.reader.sharedui.resources.deck_skipped
 import app.honmani.reader.sharedui.resources.deck_too_large
 import app.honmani.reader.sharedui.resources.deck_updated
 import app.honmani.reader.sharedui.resources.deck_updated_none
@@ -209,15 +207,7 @@ class DeckImportViewModel(private val container: HonmaniContainer) : ViewModel()
                     0 -> textOf(Res.string.deck_updated_none, choose.name)
                     else -> pluralOf(Res.plurals.deck_updated, new, new, choose.name)
                 }
-                finish(
-                    listOfNotNull(
-                        added,
-                        textOf(Res.string.deck_added_progress, done.known, done.learning).takeIf { done.known + done.learning > 0 },
-                        // Why there are fewer words than the deck has cards.
-                        pluralOf(Res.plurals.deck_combined, done.combined, done.combined).takeIf { done.combined > 0 },
-                        pluralOf(Res.plurals.deck_skipped, done.skipped, done.skipped).takeIf { done.skipped > 0 },
-                    ).joinToString(" "),
-                )
+                finish(if (done.known + done.learning == 0) added else added + " " + textOf(Res.string.deck_added_progress, done.known, done.learning))
             }
         }
     }

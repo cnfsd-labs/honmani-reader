@@ -485,6 +485,7 @@ fun WordsScreen(
                         decks = decks,
                         standing = container.reviewRepository::observeDeckProgress,
                         onAdd = { scope.launch { platform.pickBookFile(listOf("apkg"))?.let(deckImport::open) } },
+                        onPause = { deck, paused -> container.applicationScope.launch { container.deckStore.setPaused(deck.id, paused) } },
                         words = container.reviewRepository::observeDeckWords,
                         onKnow = { deck, card -> container.applicationScope.launch { container.reviewRepository.knowDeckWord(deck, card) } },
                         onRemove = { deck ->

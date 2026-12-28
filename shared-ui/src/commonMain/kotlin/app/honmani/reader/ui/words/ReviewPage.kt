@@ -342,7 +342,8 @@ fun ReviewPage(
                 TextButton(onClick = decks.onAdd) { Text(stringResource(Res.string.deck_add)) }
             }
             if (state.mode != ReviewPageMode.NoWords) ScopePicker(choice, onOpen = { choosing = true })
-            if (state.mode != ReviewPageMode.NoWords) Button(
+            // Nothing to start: its place goes to what can be done.
+            if (state.mode != ReviewPageMode.NoWords && state.mode != ReviewPageMode.Nothing) Button(
                 onClick = onStart,
                 enabled = state.canStart && !(state.mode == ReviewPageMode.Ahead && ahead?.total == 0),
                 modifier = Modifier

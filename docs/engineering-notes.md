@@ -198,6 +198,8 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
   nothing is saved (only by "+ Learn") and no card lapses. Before that every tap reveals the answer.
 - **A forgotten card comes back after six others** (`ReviewSession.RETRY_AFTER`), not at the end: in a session of a hundred that was half an hour later. Counted
   in cards, not minutes, so it never waits for a timer. From eight lapses the answer offers a note or "Don't review" (Anki's leeches, without acting by itself).
+- **New words asked twice** (`ReviewSession.newTwice`): the first pass writes nothing, only the second is graded. Grading both gave two reviews a minute apart, a button that promised days, and a
+  lost second question for who left in between.
 - **A forgotten card stays in the day** (`ReviewRules.grade`): "in 10 minutes" is capped before the day's end, else a card forgotten at 23:55 left the
   day's count and the page said "done". Weeks in Statistics run Monday to Sunday like the calendar, the current one named as unfinished.
 - **Package with progress** (`anki/AnkiPackage.kt`): reviewed words go out as review cards (`due` in days from `crt`, `ivl` reaching back to the last review, FSRS memory in `cards.data`, answers in `revlog`, `schedVer` 2: without it Anki turns first "Good" answers into "Easy"),
@@ -206,7 +208,7 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
 - **Added Anki decks** (`data/decks`, `ui/decks`): `AnkiPackage` reads .apkg files itself (three formats; the newest is Zstandard, hence zstd-jni).
   A deck is files under `filesDir/decks`, no table: its words are not the reader's until a review starts them (`ReviewRepository.introduceNew`), or
   1,500 of them would flood the word list, the book's marks, every count and the backup. `started.json` keeps a deleted word from coming back. Own
-  words and each deck take turns; a deck keeps its order. Started words are ordinary ones and are backed up; the deck itself is not (add the file
+  words and each deck take turns (`NewOrder` changes that, a file `paused` stops a deck); a deck keeps its order. Started words are ordinary ones and are backed up; the deck itself is not (add the file
   again, it finds its words by their key). Kana words keep the deck's spelling, others become the dictionary's, so a deck's word and one looked up
   in a book are the same. Anki's collation `unicase` does not exist here: never sort or compare names in SQL.
   Real files: `HONMANI_TEST_DECK=<file.apkg> ./gradlew :shared:jvmTest --tests '*AnkiPackageTest*' --info`.

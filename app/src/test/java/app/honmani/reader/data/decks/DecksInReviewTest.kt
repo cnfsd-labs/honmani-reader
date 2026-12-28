@@ -12,6 +12,7 @@ import app.honmani.reader.data.review.ReviewRepository
 import app.honmani.reader.data.review.ReviewRules
 import app.honmani.reader.data.review.ReviewSession
 import app.honmani.reader.data.review.ScopeCount
+import app.honmani.reader.data.settings.NewOrder
 import app.honmani.reader.data.words.KnownBatchRepository
 import app.honmani.reader.data.words.LookupOrigin
 import app.honmani.reader.data.words.WordEntity
@@ -206,6 +207,29 @@ class DecksInReviewTest {
     }
 
     @Test
+    fun aPausedDeckGivesNoNewWords_unlessItIsChosenItself() = runTest {
+        val core = deck("Core", "一", "二")
+        store.setPaused(core.id, true)
+        assertEquals(emptyList<String>(), session(5).also { it.start() }.rest())
+        assertEquals(0, reviews.observeNewAvailable(flowOf(5)).first())
+        assertTrue("kept in the files", DeckStore(File(temp.root, "decks")).all().single().paused)
+        assertEquals(listOf("一", "二"), session(5).also { it.start(ReviewFilter(decks = true) { true }) }.rest())
+        store.setPaused(core.id, false)
+        assertEquals(false, store.all().single().paused)
+    }
+
+    @Test
+    fun ownWordsOrDecksCanComeFirst() = runTest {
+        deck("Core", "一", "二")
+        own("本", 1.0)
+        own("机", 2.0)
+        suspend fun first(order: NewOrder) =
+            ReviewRepository(database, now = { now }, zone = { zone }, decks = store, newOrder = { order }).introduceNew(3).map { it.word.expression }
+        assertEquals(listOf("机", "本", "一"), first(NewOrder.OWN_FIRST))
+        assertEquals(listOf("一", "二"), first(NewOrder.DECKS_FIRST).take(2))
+    }
+
+    @Test
     fun aFailedImportLeavesNothing() = runTest {
         val failure = runCatching { store.add("Core") { media -> File(media, "0.mp3").writeText("x"); error("cancelled") } }
         assertTrue(failure.isFailure)
@@ -255,7 +279,6 @@ class DecksInReviewTest {
         // Studied ones first, the second 猫 is the same word, the welcome holds none.
         assertEquals(listOf("犬", "鳥", "猫"), result.deck.cards.map { it.expression })
         assertEquals(1, result.skipped)
-        assertEquals(1, result.combined)
         assertEquals(1 to 1, result.known to result.learning)
         assertEquals(WordStatus.LEARNED, words.find("鳥", "とり")?.status)
         val dog = words.find("犬", "いぬ")!!

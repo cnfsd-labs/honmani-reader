@@ -444,7 +444,7 @@ abstract class HonmaniContainer {
 
     val wordRepository: WordRepository by lazy { WordRepository(database) }
 
-    val reviewRepository: ReviewRepository by lazy { ReviewRepository(database, startHour = { daySettings.startHour.value }, relevance = ::openBookRelevance, decks = deckStore, starredOnly = reviewSettings.newStarredOnly, keptRaise = RaisedLimit({ reviewSettings.raisedNew }, { reviewSettings.raisedNew = it }), spread = true) }
+    val reviewRepository: ReviewRepository by lazy { ReviewRepository(database, startHour = { daySettings.startHour.value }, relevance = ::openBookRelevance, decks = deckStore, starredOnly = reviewSettings.newStarredOnly, keptRaise = RaisedLimit({ reviewSettings.raisedNew }, { reviewSettings.raisedNew = it }), newOrder = { reviewSettings.newOrder.value }, spread = true) }
 
     /** Anki decks added to the review. */
     val deckStore: DeckStore by lazy { DeckStore(File(filesDir, "decks")) }

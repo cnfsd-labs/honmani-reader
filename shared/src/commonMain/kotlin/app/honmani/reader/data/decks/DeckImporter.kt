@@ -33,10 +33,9 @@ data class DeckSample(
 
 /**
  * What came of an import: [skipped] notes held no word; [known] and [learning] words came with the deck's reviews;
- * [added]: the words that a deck of the same name did not have before, null if there was none; [combined] notes were of
- * a word the deck had already.
+ * [added]: the words that a deck of the same name did not have before, null if there was none.
  */
-class DeckImport(val deck: StudyDeck, val skipped: Int, val known: Int, val learning: Int, val added: Int? = null, val combined: Int = 0)
+class DeckImport(val deck: StudyDeck, val skipped: Int, val known: Int, val learning: Int, val added: Int? = null)
 
 /** The phone has no room for the deck. */
 class NoSpaceForDeckException : IOException("Not enough free space")
@@ -69,7 +68,6 @@ class DeckImporter(
         val found = resolve(wanted.distinct()) { onProgress(RESOLVE_SHARE * it) }
         val cards = LinkedHashMap<String, DeckCard>()
         val progress = LinkedHashMap<String, NoteProgress>()
-        var combined = 0
         /** A media file of the deck to its name here. */
         val media = LinkedHashMap<String, String>()
         fun file(original: String?): String = original?.let { media.getOrPut(it) { "${media.size}${extension(it)}" } }.orEmpty()
@@ -82,10 +80,7 @@ class DeckImporter(
                 gloss = sample.meaning.ifEmpty { word?.gloss.orEmpty() },
             )
             // The same word twice in a deck is one word to learn: the first.
-            if (card.key in cards) {
-                combined++
-                continue
-            }
+            if (card.key in cards) continue
             cards[card.key] = card.copy(
                 sentence = sample.sentence.text, start = sample.sentence.start, end = sample.sentence.end, sentenceMeaning = sample.sentenceMeaning, note = sample.note,
                 picture = file(sample.picture), wordAudio = file(sample.wordAudio), sentenceAudio = file(sample.sentenceAudio),
@@ -109,14 +104,14 @@ class DeckImporter(
             }
         }
         val skipped = type.notes.size - usable.size
-        if (!withProgress || progress.isEmpty()) return DeckImport(deck, skipped, 0, 0, added, combined)
+        if (!withProgress || progress.isEmpty()) return DeckImport(deck, skipped, 0, 0, added)
         val (known, learning) = deck.cards.filter { it.key in progress }.partition { progress.getValue(it.key).interval >= knownAfterDays }
         val (_, change) = batches.apply(
             KnownSource.ANKI_DECK, name, known.map { it.candidate() },
             learning.map { card -> LearningCandidate(card.candidate(), note = null, text = card.note, card = progress.getValue(card.key).let { carriedOver(AnkiProgress(it.interval.toDouble(), it.dueInDays)) }) },
         )
         store.markStarted(deck.id, progress.keys)
-        return DeckImport(deck, skipped, change.changed, change.learning, added, combined)
+        return DeckImport(deck, skipped, change.changed, change.learning, added)
     }
 
     private fun DeckCard.candidate() = KnownCandidate(expression, reading, gloss)

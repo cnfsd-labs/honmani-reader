@@ -18,7 +18,10 @@ class ReviewSession(
     private val knownAfterDays: Int = ReviewRules.DEFAULT_KNOWN_AFTER_DAYS,
     private val reviewsPerDay: Int = ReviewLimit.NO_LIMIT,
     private val now: () -> Long = System::currentTimeMillis,
-    /** A new word that was passed is asked once more after [RETRY_AFTER] others, if there are so many. */
+    /**
+     * A new word that was passed is asked once more after [RETRY_AFTER] others. Only that second answer is graded: who
+     * leaves in between finds the word new again, and its first interval rests on one real recall.
+     */
     private val newTwice: Boolean = false,
 ) {
     private inner class Action(
@@ -27,8 +30,10 @@ class ReviewSession(
         val before: ReviewCardEntity,
         /** Set for a grading, which also took a log row. */
         val review: ReviewUndo? = null,
-        /** The card went back into the queue: an Again, or a new word asked twice. */
+        /** The card went back into the queue: an Again, or a new word's first pass. */
         val requeued: Boolean = false,
+        /** A new word's first pass, not graded ([newTwice]). */
+        val first: Boolean = false,
         /** The word was Learning and got marked known. */
         val wasLearning: Boolean = false,
         val grade: Grade? = null,
@@ -46,11 +51,21 @@ class ReviewSession(
     private val queue = ArrayDeque<CardWithWord>()
     private val actions = ArrayDeque<Action>()
 
+    /** New words passed once in this session. */
+    private val passedOnce = HashSet<Long>()
+
     /** The card to ask, if any is left. */
     val current: CardWithWord? get() = queue.firstOrNull()
 
     /** Cards still to ask, an Again counted again. */
     val remaining: Int get() = queue.size
+
+    /** New words among the [remaining]. */
+    val remainingNew: Int get() = queue.count { it.card.state == ReviewState.NEW }
+
+    /** A pass of the current card brings it back in this session instead of on another day. */
+    val asksAgain: Boolean
+        get() = newTwice && current.let { it != null && it.card.state == ReviewState.NEW && it.word.id !in passedOnce } && queue.size > MIN_BETWEEN
 
     val canUndo: Boolean get() = actions.isNotEmpty()
 
@@ -73,7 +88,7 @@ class ReviewSession(
     private var startedAt = now()
 
     /** The estimated time on this session's answers that stand ([ReviewStats.sessionTime]), milliseconds. */
-    val millis: Long get() = ReviewStats.sessionTime(startedAt, actions.filter { it.grade != null }.map { it.at })
+    val millis: Long get() = ReviewStats.sessionTime(startedAt, actions.filter { it.grade != null || it.first }.map { it.at })
 
     /**
      * Builds the queue: due cards (most overdue first), then new cards. With a [filter] (a
@@ -83,6 +98,7 @@ class ReviewSession(
     suspend fun start(filter: ReviewFilter? = null, withNew: Boolean = true) {
         queue.clear()
         actions.clear()
+        passedOnce.clear()
         startedAt = now()
         // A chip other than Due is a choice of words: the daily limit does not apply to it.
         val due = (if (filter == null) reviews.dueCardsToday(reviewsPerDay) else reviews.dueCards(Int.MAX_VALUE))
@@ -103,6 +119,7 @@ class ReviewSession(
     suspend fun startMore(count: Int) {
         queue.clear()
         actions.clear()
+        passedOnce.clear()
         startedAt = now()
         queue.addAll(reviews.dueCards(count))
     }
@@ -110,9 +127,16 @@ class ReviewSession(
     /** Grades the current card; an Again comes back after a few others. False if there is none or it can't be graded. */
     suspend fun answer(grade: Grade): Boolean {
         val item = current ?: return false
+        if (grade.passed && asksAgain) {
+            queue.removeFirst()
+            queue.add(minOf(RETRY_AFTER, queue.size), item)
+            passedOnce += item.word.id
+            actions.addLast(Action(item, item.card, requeued = true, first = true))
+            return true
+        }
         val undo = reviews.record(item.word.id, grade) ?: return false
         queue.removeFirst()
-        val requeue = grade == Grade.AGAIN || newTwice && item.card.state == ReviewState.NEW && queue.size >= RETRY_AFTER
+        val requeue = grade == Grade.AGAIN
         val after = reviews.card(item.word.id)
         if (requeue) after?.let { queue.add(minOf(RETRY_AFTER, queue.size), item.copy(card = it)) }
         // A pass that makes the memory long enough moves the word to Known; a later lapse keeps it there.
@@ -211,7 +235,11 @@ class ReviewSession(
         val restored = action.deleted?.let { words.restore(it) } ?: true
         if (!restored) return false
         if (action.ignored) words.setIgnored(action.item.word.id, false)
-        if (action.review != null) reviews.undo(action.review) else reviews.restore(action.before)
+        when {
+            action.first -> passedOnce -= action.item.word.id
+            action.review != null -> reviews.undo(action.review)
+            else -> reviews.restore(action.before)
+        }
         if (action.wasLearning) words.markLearning(action.item.word.id)
         queue.addFirst(action.item.copy(card = action.before))
         return true
@@ -228,6 +256,9 @@ class ReviewSession(
     companion object {
         /** So many cards later a forgotten one is asked again: no longer on the tongue, not yet gone. */
         const val RETRY_AFTER = 6
+
+        /** With fewer cards than this in between, a new word would come back at once: then once is enough. */
+        const val MIN_BETWEEN = 2
 
         private var lastId = 0L
     }

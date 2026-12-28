@@ -236,28 +236,44 @@ class ReviewSessionTest {
     }
 
     @Test
-    fun aNewWordIsAskedTwice_ifTheSessionIsLongEnough() = runTest {
-        val first = word("新")
-        repeat(ReviewSession.RETRY_AFTER) { dueWord("語$it") }
+    fun aNewWordIsAskedTwice_andOnlyTheSecondAnswerCounts() = runTest {
+        repeat(4) { word("字$it") }
         val session = ReviewSession(reviews, words, newPerDay = 10, newTwice = true).also { it.start() }
-        // The due ones come first: nothing is left behind the new word, so once is enough.
-        repeat(ReviewSession.RETRY_AFTER) { session.answer(Grade.GOOD) }
-        assertEquals(first, session.current!!.word.id)
+        val asked = session.current!!.word.id
+        assertTrue(session.asksAgain)
+        assertEquals(4 to 4, session.remaining to session.remainingNew)
         session.answer(Grade.GOOD)
-        assertEquals(null, session.current)
+        assertEquals(4, session.remaining)
+        // Whoever leaves now finds it new again.
+        assertEquals(ReviewState.NEW, reviews.card(asked)!!.state)
+        assertEquals(0, reviews.reviewsToday())
+        repeat(3) { session.answer(Grade.GOOD) }
+        assertEquals(asked, session.current!!.word.id)
+        assertFalse(session.asksAgain)
+        session.answer(Grade.GOOD)
+        assertEquals(1, reviews.card(asked)!!.reps)
+        assertEquals(3, session.remaining)
+        // Undone back to the start, each is asked twice again.
+        while (session.canUndo) session.undo()
+        assertEquals(asked, session.current!!.word.id)
+        assertTrue(session.asksAgain)
+        assertEquals(4, session.remaining)
+    }
 
-        repeat(ReviewSession.RETRY_AFTER + 1) { word("字$it") }
-        val next = ReviewSession(reviews, words, newPerDay = 20, newTwice = true).also { it.start() }
-        val asked = next.current!!.word.id
-        next.answer(Grade.GOOD)
-        assertEquals(ReviewSession.RETRY_AFTER + 1, next.remaining)
-        repeat(ReviewSession.RETRY_AFTER) { next.answer(Grade.GOOD) }
-        assertEquals(asked, next.current!!.word.id)
-        // Never a third time, and undoing it all leaves each word once.
-        while (next.current != null) next.answer(Grade.GOOD)
-        assertEquals(1, reviews.history(asked).reviews.size - 1)
-        while (next.canUndo) next.undo()
-        assertEquals(ReviewSession.RETRY_AFTER + 1, next.remaining)
+    @Test
+    fun aNewWordAloneIsAskedOnce_andAForgottenOneIsGradedAtOnce() = runTest {
+        repeat(3) { word("字$it") }
+        val session = ReviewSession(reviews, words, newPerDay = 10, newTwice = true).also { it.start() }
+        val forgotten = session.current!!.word.id
+        session.answer(Grade.AGAIN)
+        assertEquals(1, reviews.card(forgotten)!!.reps)
+        var answers = 0
+        while (session.current != null) {
+            session.answer(Grade.GOOD)
+            answers++
+        }
+        assertEquals(2, reviews.card(forgotten)!!.reps)
+        assertTrue("$answers", answers in 3..5)
     }
 
     @Test

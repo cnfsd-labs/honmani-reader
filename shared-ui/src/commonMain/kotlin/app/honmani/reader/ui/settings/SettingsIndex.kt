@@ -85,6 +85,8 @@ import app.honmani.reader.sharedui.resources.review_settings_known_after
 import app.honmani.reader.sharedui.resources.review_settings_known_after_details
 import app.honmani.reader.sharedui.resources.review_settings_manga_picture
 import app.honmani.reader.sharedui.resources.review_settings_manga_picture_details
+import app.honmani.reader.sharedui.resources.review_settings_new_order
+import app.honmani.reader.sharedui.resources.review_settings_new_order_details
 import app.honmani.reader.sharedui.resources.review_settings_new_per_day
 import app.honmani.reader.sharedui.resources.review_settings_new_per_day_details
 import app.honmani.reader.sharedui.resources.review_settings_new_starred_only
@@ -135,6 +137,7 @@ import app.honmani.reader.sharedui.resources.search_words_manga_online_covers
 import app.honmani.reader.sharedui.resources.search_words_manga_read_ahead
 import app.honmani.reader.sharedui.resources.search_words_mihon_auto_sync
 import app.honmani.reader.sharedui.resources.search_words_network
+import app.honmani.reader.sharedui.resources.search_words_new_order
 import app.honmani.reader.sharedui.resources.search_words_new_per_day
 import app.honmani.reader.sharedui.resources.search_words_new_twice
 import app.honmani.reader.sharedui.resources.search_words_ocr_models
@@ -473,6 +476,10 @@ enum class SettingsEntry(
     NEW_STARRED_ONLY(
         SettingsPage.FLASHCARDS, Res.string.review_settings_new_starred_only, Res.string.review_settings_new_starred_only_details,
         SettingsRow.REVIEW,
+    ),
+    NEW_ORDER(
+        SettingsPage.FLASHCARDS, Res.string.review_settings_new_order, Res.string.review_settings_new_order_details,
+        SettingsRow.REVIEW, Res.string.search_words_new_order,
     ),
     NEW_TWICE(
         SettingsPage.FLASHCARDS, Res.string.review_settings_new_twice, Res.string.review_settings_new_twice_details,

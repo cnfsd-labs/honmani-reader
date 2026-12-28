@@ -133,6 +133,7 @@ fun DeckImportRow() {
                 standing = container.reviewRepository::observeDeckProgress,
                 onAdd = { scope.launch { platform.pickBookFile(listOf("apkg"))?.let(model::open) } },
                 onRemove = { deck -> container.applicationScope.launch { container.deckStore.remove(deck.id) } },
+                onPause = { deck, paused -> container.applicationScope.launch { container.deckStore.setPaused(deck.id, paused) } },
                 words = container.reviewRepository::observeDeckWords,
                 onKnow = { deck, card -> container.applicationScope.launch { container.reviewRepository.knowDeckWord(deck, card) } },
             ),
@@ -227,6 +228,7 @@ fun DeckImportSheet(model: DeckImportViewModel) {
 @Composable
 private fun ColumnScope.Choose(step: DeckImportViewModel.Step.Choose, model: DeckImportViewModel) {
     val sample = step.samples.getOrNull(step.example)
+    if (step.left > 0) Text(pluralStringResource(Res.plurals.deck_left, step.left, step.left), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
             stringResource(Res.string.deck_example),
@@ -270,7 +272,6 @@ private fun ColumnScope.Choose(step: DeckImportViewModel.Step.Choose, model: Dec
         )
     }
     if (model.offersSound(step)) SwitchRow(stringResource(Res.string.deck_play_sound), stringResource(Res.string.deck_play_sound_note), step.playSound, model::setPlaySound)
-    if (step.left > 0) Text(pluralStringResource(Res.plurals.deck_left, step.left, step.left), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (step.studied == 0 && !step.again) Text(stringResource(Res.string.deck_progress_none), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (step.again) Text(stringResource(Res.string.deck_again), style = MaterialTheme.typography.bodyMedium)
     Text(stringResource(Res.string.deck_how), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

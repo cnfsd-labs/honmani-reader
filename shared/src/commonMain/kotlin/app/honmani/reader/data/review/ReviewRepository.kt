@@ -5,6 +5,7 @@ import app.honmani.reader.data.HonmaniDatabase
 import app.honmani.reader.data.decks.DeckCard
 import app.honmani.reader.data.decks.DeckStore
 import app.honmani.reader.data.decks.StudyDeck
+import app.honmani.reader.data.settings.NewOrder
 import app.honmani.reader.data.words.LookupOrigin
 import app.honmani.reader.data.words.WordEntity
 import app.honmani.reader.data.words.WordKey
@@ -72,6 +73,8 @@ class ReviewRepository(
     private val starredOnly: StateFlow<Boolean> = MutableStateFlow(false),
     /** Where [learnMoreToday]'s limit is kept over a restart. */
     private val keptRaise: RaisedLimit = RaisedLimit(),
+    /** Whether the reader's own words or those of the decks come first ([NewOrder]). */
+    private val newOrder: () -> NewOrder = { NewOrder.TURNS },
     /** Intervals vary a little ([ReviewRules.spreadInterval]). */
     private val spread: Boolean = false,
 ) {
@@ -193,9 +196,12 @@ class ReviewRepository(
     /** The cards of [deck] that wait to be started, in its order. */
     private class Waiting(val deck: StudyDeck, val cards: List<DeckCard>)
 
-    /** The words of the decks that are neither saved nor were ever started from their deck; a word of two decks waits in the first. */
-    private suspend fun waiting(): List<Waiting> {
-        val all = decks?.all().orEmpty()
+    /**
+     * The words of the decks that are neither saved nor were ever started from their deck; a word of two decks waits in
+     * the first. Those of a paused deck wait only for who chooses the deck itself ([paused]).
+     */
+    private suspend fun waiting(paused: Boolean = false): List<Waiting> {
+        val all = decks?.all().orEmpty().filter { paused || !it.paused }
         return if (all.isEmpty()) emptyList() else waiting(all, words.wordKeys())
     }
 
@@ -205,7 +211,8 @@ class ReviewRepository(
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private fun observeWaitingCount(): Flow<Int> = decks?.decks?.flatMapLatest { all ->
+    private fun observeWaitingCount(): Flow<Int> = decks?.decks?.flatMapLatest { every ->
+        val all = every.filter { !it.paused }
         if (all.isEmpty()) flowOf(0) else words.observeWordKeys().map { saved -> waiting(all, saved).sumOf { it.cards.size } }
     }?.distinctUntilChanged() ?: flowOf(0)
 
@@ -282,7 +289,7 @@ class ReviewRepository(
     suspend fun introduceNew(limit: Int, filter: ReviewFilter? = null): List<CardWithWord> {
         if (limit <= 0) return emptyList()
         val score = filter?.score ?: relevance()
-        val waiting = waiting()
+        val waiting = waiting(paused = filter != null)
         if (waiting.isNotEmpty()) return introduceWithDecks(limit, filter, score, waiting)
         return database.inWriteTransaction {
             if (score == null && filter == null) {
@@ -319,7 +326,12 @@ class ReviewRepository(
                 // A word taken from a deck and not reviewed yet is still that deck's turn.
                 val ofDeck = own.groupBy { candidate -> waiting.indexOfFirst { candidate.card?.word?.let { word -> it.deck.card(WordRepository.key(word.expression, word.reading)) } != null } }
                 val mine = ofDeck[-1].orEmpty().let { if (score == null) it else orderNew(it, score) }
-                takeTurns(listOf<List<Any>>(mine) + waiting.mapIndexed { i, group -> ofDeck[i].orEmpty() + group.cards.map { DeckWord(group.deck, it) } })
+                val theirs = waiting.mapIndexed { i, group -> ofDeck[i].orEmpty() + group.cards.map { DeckWord(group.deck, it) } }
+                when (newOrder()) {
+                    NewOrder.TURNS -> takeTurns(listOf<List<Any>>(mine) + theirs)
+                    NewOrder.OWN_FIRST -> mine + takeTurns(theirs)
+                    NewOrder.DECKS_FIRST -> takeTurns(theirs) + mine
+                }
             }
             order.take(limit).mapNotNull { next ->
                 if (next is NewCandidate) {
@@ -366,7 +378,7 @@ class ReviewRepository(
     suspend fun pool(newPerDay: Int): ReviewPool = ReviewPool(
         due = dueCards(Int.MAX_VALUE).map { it.word },
         new = newCards(Int.MAX_VALUE).map { it.word } + dao.unintroducedWords(starredOnly.value),
-        inDecks = waiting().flatMap { group -> group.cards.map { it.asWord(group.deck.name) } },
+        inDecks = waiting(paused = true).flatMap { group -> group.cards.map { it.asWord(group.deck.name) } },
         ahead = notDueLearningCards().map { it.word },
         newLeft = newLeftToday(newPerDay),
     )
@@ -423,9 +435,8 @@ class ReviewRepository(
         return ReviewHistory(dao.logsOf(wordId), card?.stability?.roundToInt()?.coerceAtLeast(1), card?.let { ReviewRules.retrievability(it, now()) })
     }
 
-    /** How far [word] is, for a package Anki imports; null if it is new or Anki asks it already. */
+    /** How far [word] is, for a package Anki imports; null if it is new. One reviewed in Anki since is as it was when it went there. */
     suspend fun progressForAnki(word: WordEntity): AnkiPackage.CardProgress? {
-        if (word.scheduler != WordScheduler.HONMANI) return null
         val card = dao.find(word.id)?.takeIf { it.state != ReviewState.NEW } ?: return null
         return AnkiPackage.CardProgress(
             due = Instant.ofEpochMilli(maxOf(card.due, card.buriedUntil ?: 0)).atZone(zone()).minusHours(startHour().toLong()).toLocalDate(),

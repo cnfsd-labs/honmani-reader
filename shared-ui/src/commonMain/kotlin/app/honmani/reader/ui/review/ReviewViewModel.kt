@@ -60,6 +60,8 @@ data class ReviewCardUi(
     val isNew: Boolean,
     /** In how many days it comes back after "Got it". */
     val nextDays: Int? = null,
+    /** A pass brings the card back in this session ([ReviewSession.asksAgain]). */
+    val asksAgain: Boolean = false,
     /** How often it was forgotten after it had been learned. */
     val forgotten: Int = 0,
     /** The picture an Anki deck has for the word, shown with the answer. */
@@ -83,6 +85,8 @@ data class ReviewUiState(
     val card: ReviewCardUi? = null,
     val revealed: Boolean = false,
     val remaining: Int = 0,
+    /** New words among them. */
+    val remainingNew: Int = 0,
     val canUndo: Boolean = false,
     /** The action Undo would take back ([ReviewSession.lastAction]). */
     val lastAction: Long? = null,
@@ -495,6 +499,7 @@ class ReviewViewModel(
                 sentenceIsOwn = own != null,
                 isNew = it.card.state == ReviewState.NEW,
                 nextDays = reviews.daysAfterPass(it.card),
+                asksAgain = active.asksAgain,
                 forgotten = it.card.lapses,
                 picture = deck?.picture,
                 sentenceMeaning = if (decksOwn) deck.card.sentenceMeaning else "",
@@ -518,6 +523,7 @@ class ReviewViewModel(
                 // The front of a card: a new one, or the same one after an undo.
                 revealed = keepRevealed && it.revealed,
                 remaining = active.remaining,
+                remainingNew = active.remainingNew,
                 canUndo = active.canUndo,
                 lastAction = active.lastAction,
                 forgotten = active.forgotten,

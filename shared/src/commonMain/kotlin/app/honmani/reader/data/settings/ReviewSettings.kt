@@ -13,6 +13,9 @@ enum class ReviewAutoPlay { OFF, ON_REVEAL, ON_SHOW }
 /** What review auto-play says. */
 enum class ReviewAutoPlayContent { WORD, SENTENCE }
 
+/** Which new words a session takes first: the reader's own (looked up) and the Anki decks' in turns, or one before the other. */
+enum class NewOrder { TURNS, OWN_FIRST, DECKS_FIRST }
+
 /** Settings → Flashcards: how many new cards and reviews a day, what the front shows, when a word counts as known. */
 class ReviewSettings(private val preferences: KeyValueStore) {
     private val _newPerDay = MutableStateFlow(storedNewPerDay())
@@ -27,6 +30,11 @@ class ReviewSettings(private val preferences: KeyValueStore) {
 
     /** Only starred words become new cards, for readers who pick their words; off: every Learning word. */
     val newStarredOnly: StateFlow<Boolean> = _newStarredOnly.asStateFlow()
+
+    private val _newOrder = MutableStateFlow(storedNewOrder())
+
+    /** Which new words come first when there are Anki decks. */
+    val newOrder: StateFlow<NewOrder> = _newOrder.asStateFlow()
 
     private val _newTwice = MutableStateFlow(preferences.getBoolean(KEY_NEW_TWICE, true))
 
@@ -99,6 +107,11 @@ class ReviewSettings(private val preferences: KeyValueStore) {
         preferences.edit { putBoolean(KEY_NEW_STARRED_ONLY, value) }
     }
 
+    fun setNewOrder(value: NewOrder) {
+        _newOrder.value = value
+        preferences.edit { putString(KEY_NEW_ORDER, value.name) }
+    }
+
     fun setNewTwice(value: Boolean) {
         _newTwice.value = value
         preferences.edit { putBoolean(KEY_NEW_TWICE, value) }
@@ -149,6 +162,7 @@ class ReviewSettings(private val preferences: KeyValueStore) {
         _newPerDay.value = storedNewPerDay()
         _reviewsPerDay.value = storedReviewsPerDay()
         _newStarredOnly.value = preferences.getBoolean(KEY_NEW_STARRED_ONLY, false)
+        _newOrder.value = storedNewOrder()
         _newTwice.value = preferences.getBoolean(KEY_NEW_TWICE, true)
         _showSentence.value = preferences.getBoolean(KEY_SENTENCE, true)
         _mangaPicture.value = preferences.getBoolean(KEY_MANGA_PICTURE, true)
@@ -159,6 +173,8 @@ class ReviewSettings(private val preferences: KeyValueStore) {
         _reviewInPanel.value = preferences.getBoolean(KEY_REVIEW_IN_PANEL, true)
         _swipeBeforeReveal.value = preferences.getBoolean(KEY_SWIPE_BEFORE_REVEAL, false)
     }
+
+    private fun storedNewOrder() = NewOrder.entries.firstOrNull { it.name == preferences.getString(KEY_NEW_ORDER, null) } ?: NewOrder.TURNS
 
     private fun storedAutoPlay() = ReviewAutoPlay.entries.firstOrNull { it.name == preferences.getString(KEY_AUTO_PLAY, null) }
         ?: ReviewAutoPlay.OFF
@@ -178,6 +194,7 @@ class ReviewSettings(private val preferences: KeyValueStore) {
         const val KEY_NEW_PER_DAY = "review_new_per_day"
         const val KEY_REVIEWS_PER_DAY = "review_reviews_per_day"
         const val KEY_NEW_STARRED_ONLY = "review_new_starred_only"
+        const val KEY_NEW_ORDER = "review_new_order"
         const val KEY_NEW_TWICE = "review_new_twice"
         private const val KEY_RAISED_DAY = "review_raised_day"
         private const val KEY_RAISED_NEW = "review_raised_new"
