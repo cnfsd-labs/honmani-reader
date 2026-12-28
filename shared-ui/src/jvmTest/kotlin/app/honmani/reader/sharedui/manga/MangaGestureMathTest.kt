@@ -325,4 +325,13 @@ class MangaGestureMathTest {
         assertEquals(bubble.characters, bubble.withNewText("大学", MangaOcrSource.LOCAL_NDL_OCR).characters)
         assertTrue(bubble.withNewText("大字の", MangaOcrSource.LOCAL_NDL_OCR).characters.isEmpty())
     }
+
+    @Test
+    fun aZoomedPageMovedToItsEdgeStopsThereAndTheNextSwipeTurns() {
+        fun turn(start: Float) = MangaGestureMath.shouldTurnPageAtEdge(
+            dragDelta = 200f, scale = 2.5f, currentOffsetAxis = 500f, maxOffsetAxis = 500f, invertDirection = true, startOffsetAxis = start,
+        )
+        assertNull(turn(start = 0f))
+        assertEquals(PageTurnDirection.NEXT, turn(start = 500f))
+    }
 }

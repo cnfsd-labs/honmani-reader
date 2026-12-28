@@ -159,6 +159,9 @@ object MangaViewerState {
         return if (readToEnd) 0 else chapter.lastPage.coerceAtLeast(0)
     }
 
+    /** The page to open the chapter before at, coming back from the one after it: its last. */
+    fun lastPage(chapter: MangaChapter): Int = if (chapter.pageCount > 0) chapter.pageCount - 1 else Int.MAX_VALUE
+
     /** Maps a step index in [mode] back to its primary zero-based page index. */
     fun pageIndexForStep(
         mode: MangaReadingMode,
@@ -187,7 +190,7 @@ object MangaViewerState {
 
     /**
      * Computes the target step index when turning in [direction] from [currentStep], or `null`
-     * if advancing past the final step (signaling end-of-chapter).
+     * past the last step or before the first one, where another chapter may lie.
      */
     fun targetStepForTurn(
         mode: MangaReadingMode,
@@ -203,7 +206,7 @@ object MangaViewerState {
                 val next = currentStep + 1
                 if (next >= total) null else next
             }
-            PageTurnDirection.PREVIOUS -> (currentStep - 1).coerceAtLeast(0)
+            PageTurnDirection.PREVIOUS -> (currentStep - 1).takeIf { it >= 0 }
         }
     }
 

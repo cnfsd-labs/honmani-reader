@@ -257,5 +257,10 @@ private const val DUE =
 /** The word of log row `l` had a review before `:from`. Looks only at words reviewed since, not at the whole log. */
 private const val REVIEWED_BEFORE = "EXISTS (SELECT 1 FROM review_log r WHERE r.word_id = l.word_id AND r.at < :from)"
 
+/** Words of grammar, tapped by mistake more often than to learn them: no card of their own, unless they are starred. */
+private const val PARTICLES =
+    "'の','は','が','を','に','へ','と','で','も','や','か','ね','よ','わ','さ','ぞ','ぜ','な','ば','て','た','だ','です','ます','から','まで','より','って','けど','ので','のに'"
+
 private const val UNINTRODUCED =
-    "w.ignored = 0 AND w.status = 'LEARNING' AND w.scheduler = 'HONMANI' AND (w.starred = 1 OR NOT :starredOnly) AND NOT EXISTS (SELECT 1 FROM review_card c WHERE c.word_id = w.id)"
+    "w.ignored = 0 AND w.status = 'LEARNING' AND w.scheduler = 'HONMANI' AND (w.starred = 1 OR NOT :starredOnly) " +
+        "AND (w.starred = 1 OR w.expression NOT IN ($PARTICLES)) AND NOT EXISTS (SELECT 1 FROM review_card c WHERE c.word_id = w.id)"

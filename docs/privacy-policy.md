@@ -116,7 +116,7 @@ not your device's model or operating system version (progress sync sends the nam
   network; on a hotspot with a login page (as in cafés and hotels) it sends none. A device
   that asks on purpose still gets it, so use `https://` or a VPN away from home. The same
   applies to reading progress sync.
-- **Reading progress sync, only if you sign in** (Settings → Books and sync) to a
+- **Reading progress sync, only if you sign in** (Settings → Books, manga and sync) to a
   KOReader sync server of your choice: for EPUB books, Honmani sends that server an identifier
   computed from the book file (not its title or text), your reading position and percentage,
   the name of your device (as "Honmani (name)", also when sync uses a book server's login: the phone's model on Android,
@@ -157,7 +157,7 @@ not your device's model or operating system version (progress sync sends the nam
   local app data on Windows), excluded from Android AutoBackup, and deletable at any time in Settings. GitHub sees
   only an ordinary download request; pages are read on your device only. Honmani switches off the usage reports (telemetry) of
   ONNX Runtime, the Microsoft library that runs the models.
-- **Manga covers from AniList, only if you switch on "Get missing covers online"** (Settings → Books and sync, or the plus menu
+- **Manga covers from AniList, only if you switch on "Get missing covers online"** (Settings → Books, manga and sync, or the plus menu
   of the manga page; off by default, and Honmani asks before it starts): Honmani sends the titles of the manga on your device that have no
   cover picture of their own, one at a time, to AniList (graphql.anilist.co) and downloads the matching covers
   (from anilist.co servers), over an encrypted connection: when you switch it on, when a new manga appears, and again after 30 days for those

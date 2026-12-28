@@ -402,7 +402,7 @@ abstract class HonmaniContainer {
     val searchHistory: SearchHistory by lazy { SearchHistory(deviceStore) }
     val libraryFolderView: LibraryFolderView by lazy { LibraryFolderView(deviceStore) }
 
-    /** Settings → Books and sync: the folder the library looks in for new books when it opens. */
+    /** Settings → Books, manga and sync: the folder the library looks in for new books when it opens. */
     val watchedFolder: WatchedFolder by lazy {
         WatchedFolder(
             preferences = deviceStore,

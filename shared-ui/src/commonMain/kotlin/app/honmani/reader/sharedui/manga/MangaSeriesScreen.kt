@@ -73,6 +73,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -101,6 +103,7 @@ import app.honmani.reader.sharedui.resources.action_sort
 import app.honmani.reader.sharedui.resources.ic_bookmark
 import app.honmani.reader.sharedui.resources.ic_bookmark_add
 import app.honmani.reader.sharedui.resources.ic_bookmark_remove
+import app.honmani.reader.sharedui.resources.ic_circle
 import app.honmani.reader.sharedui.resources.ic_select_all
 import app.honmani.reader.sharedui.resources.ic_sort
 import app.honmani.reader.sharedui.resources.manga_bookmark
@@ -742,7 +745,7 @@ private fun DownloadedChapterRow(
                 }
                 if (!choosing) IconButton(onClick = onToggleRead) {
                     Icon(
-                        imageVector = if (isCompleted) Icons.Filled.CheckCircle else Icons.Filled.Check,
+                        painter = readMark(isCompleted),
                         contentDescription = stringResource(if (isCompleted) Res.string.manga_mark_unread else Res.string.manga_mark_read),
                         tint = if (isCompleted) {
                             MaterialTheme.colorScheme.primary
@@ -788,6 +791,10 @@ private fun DownloadedChapterRow(
         }
     }
 }
+
+/** Read, or the empty circle a tap fills: a tick there said it was read already. */
+@Composable
+private fun readMark(read: Boolean): Painter = if (read) rememberVectorPainter(Icons.Filled.CheckCircle) else painterResource(Res.drawable.ic_circle)
 
 /** Which chapters are listed, and from which end. */
 @Composable
@@ -883,11 +890,7 @@ private fun RemovedChapterHistoryRow(
         }
         IconButton(onClick = onToggleRead) {
             Icon(
-                imageVector = if (chapter.status == MangaReadStatus.COMPLETED) {
-                    Icons.Filled.CheckCircle
-                } else {
-                    Icons.Filled.Check
-                },
+                painter = readMark(chapter.status == MangaReadStatus.COMPLETED),
                 contentDescription = stringResource(
                     if (chapter.status == MangaReadStatus.COMPLETED) Res.string.manga_mark_unread else Res.string.manga_mark_read,
                 ),

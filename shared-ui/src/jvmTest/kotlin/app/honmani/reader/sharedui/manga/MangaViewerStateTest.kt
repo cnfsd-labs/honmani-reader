@@ -204,4 +204,13 @@ class MangaViewerStateTest {
         assertEquals("4–5", numbers(4))
         assertEquals("3", MangaViewerState.pageNumbers(listOf(2)))
     }
+
+    @Test
+    fun beforeTheFirstPageLiesTheChapterBeforeAtItsEnd() {
+        val first = MangaViewerState.targetStepForTurn(MangaReadingMode.RTL_PAGED, currentStep = 0, direction = PageTurnDirection.PREVIOUS, pageCount = 5)
+        assertNull(first)
+        val chapter = MangaChapter("s", "ch:1", "Chapter 1", pageCount = 12)
+        assertEquals(11, MangaViewerState.lastPage(chapter))
+        assertEquals(Int.MAX_VALUE, MangaViewerState.lastPage(chapter.copy(pageCount = 0)))
+    }
 }

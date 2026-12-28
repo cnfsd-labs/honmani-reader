@@ -81,6 +81,7 @@ import app.honmani.reader.data.opds.AutoImportStatus
 import app.honmani.reader.data.stats.Milestone
 import app.honmani.reader.readaloud.AudiobookExportResult
 import app.honmani.reader.sharedui.manga.MangaShelfScreen
+import app.honmani.reader.sharedui.manga.rememberMangaFolderAdder
 import app.honmani.reader.sharedui.ocr.PdfOcrConfirmSheet
 import app.honmani.reader.sharedui.ocr.PdfOcrProgressCard
 import app.honmani.reader.sharedui.platform.FileKind
@@ -166,7 +167,7 @@ import org.jetbrains.compose.resources.stringResource
 private val BOOK_FILES = FileKind(mimeTypes = listOf("*/*"), extensions = listOf("epub", "txt", "pdf", "cbz"))
 
 /** Where the first-start screen asked for a first book: the phone's files or a book server. */
-enum class AddBookStart { FILES, SERVER, FREE_BOOKS }
+enum class AddBookStart { FILES, SERVER, FREE_BOOKS, MANGA }
 
 /** The library's two pages, to tap or swipe between as those of Words. */
 private enum class LibraryShelfMode { BOOKS, MANGA }
@@ -254,11 +255,16 @@ fun LibraryScreen(
     }
     // Books that appeared in the watched folder since the library was last open.
     LaunchedEffect(viewModel) { viewModel.scanWatchedFolder() }
+    val addManga = rememberMangaFolderAdder()
     LaunchedEffect(addBookOnStart) {
         when (addBookOnStart) {
             AddBookStart.FILES -> picker()
             AddBookStart.SERVER -> opds.startAdding()
             AddBookStart.FREE_BOOKS -> freeBooks = true
+            AddBookStart.MANGA -> {
+                shelfPager.scrollToPage(LibraryShelfMode.MANGA.ordinal)
+                addManga()
+            }
             null -> return@LaunchedEffect
         }
         onAddBookStarted()

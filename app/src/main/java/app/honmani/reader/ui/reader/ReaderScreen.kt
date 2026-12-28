@@ -996,6 +996,11 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
                         addBookOnStart = AddBookStart.SERVER
                         container.onboardingSettings.finish()
                     },
+                    onAddManga = {
+                        tab = HomeTab.LIBRARY
+                        addBookOnStart = AddBookStart.MANGA
+                        container.onboardingSettings.finish()
+                    },
                     onSkip = container.onboardingSettings::finish,
                 )
             } else {
@@ -1041,6 +1046,12 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
                     atPage = mangaViewerPage,
                     volumeKeys = appSettings.volumeKeys,
                     onBack = {
+                        mangaViewerSeriesId = null
+                        mangaViewerChapterKey = null
+                        mangaViewerPage = null
+                    },
+                    onOpenSeries = {
+                        mangaSeriesId = viewerSeries
                         mangaViewerSeriesId = null
                         mangaViewerChapterKey = null
                         mangaViewerPage = null

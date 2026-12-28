@@ -321,6 +321,7 @@ data class BackupMangaSeries(
     val readingMode: String? = null,
     val lastReadMs: Long = 0,
     val updatedMs: Long = 0,
+    val categories: List<String>? = null,
     val chapters: List<BackupMangaChapter> = emptyList(),
 )
 

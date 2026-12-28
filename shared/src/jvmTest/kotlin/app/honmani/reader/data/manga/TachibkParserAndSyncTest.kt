@@ -259,4 +259,34 @@ class TachibkParserAndSyncTest {
         val diff = sync.computeAheadOnlyDiff(TachibkBackup(listOf(manga(1, 12), manga(2, 30)), emptyList()))
         assertEquals(listOf(30), diff.updates.map { it.newLastPage })
     }
+
+    @Test
+    fun mihonsCategoriesComeAlongForTheSeriesKnownHere() {
+        val raw = ProtoWriter().apply {
+            writeMessageField(1) {
+                writeStringField(3, "Yotsuba")
+                writeVarintField(17, 2L)
+                writeVarintField(17, 7L)
+            }
+            writeMessageField(1) {
+                writeStringField(3, "Not here")
+                writeVarintField(17, 2L)
+            }
+            writeMessageField(2) {
+                writeStringField(1, "Reading now")
+                writeVarintField(2, 2L)
+            }
+            writeMessageField(2) {
+                writeStringField(1, "Funny")
+                writeVarintField(2, 7L)
+                writeVarintField(100, 64L)
+            }
+        }.toByteArray()
+        val dir = tempFolder.newFolder("mihon-categories")
+        val store = MangaLibraryStore(dir)
+        store.mergeProgress(listOf(app.honmani.reader.data.backup.BackupMangaSeries(MangaSeriesId.of("Yotsuba"), "Yotsuba")))
+        val sync = TachibkSync(store, FileKeyValueStore(File(dir, "device.json")))
+        val backup = TachibkParser.parse(gzip(raw))
+        assertEquals(mapOf(MangaSeriesId.of("Yotsuba") to listOf("Reading now", "Funny")), sync.categoriesOf(backup))
+    }
 }

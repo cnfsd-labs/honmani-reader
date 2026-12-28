@@ -42,6 +42,10 @@ data class TachibkDiff(
     val isEmpty: Boolean get() = updates.isEmpty()
     val chapterCount: Int get() = updates.size
 
+    /** Those read to their end, and those only begun. */
+    val readCount: Int get() = updates.count { it.newStatus == MangaReadStatus.COMPLETED }
+    val begunCount: Int get() = chapterCount - readCount
+
     /** What is still further than [library], which may have caught up since. */
     fun remaining(library: MangaLibrarySnapshot): TachibkDiff {
         val here = library.chapters.associateBy { it.seriesId to it.canonicalChapterKey }
@@ -251,6 +255,20 @@ class TachibkSync(
         )
     }
 
+    /** The reader's categories in [backup], for the series this device knows. */
+    internal fun categoriesOf(backup: TachibkBackup): Map<String, List<String>> {
+        val names = backup.categories.filter { it.name.isNotBlank() }.associate { it.order to it.name }
+        if (names.isEmpty()) return emptyMap()
+        val found = LinkedHashMap<String, List<String>>()
+        for (manga in backup.manga) {
+            val own = manga.categories.mapNotNull(names::get)
+            if (own.isEmpty() || manga.title.isBlank()) continue
+            val series = libraryStore.findSeriesByTitleOrAlt(manga.title, manga.altTitles) ?: continue
+            found[series.seriesId] = (found[series.seriesId].orEmpty() + own).distinct()
+        }
+        return found
+    }
+
     /** The same series from two sources in one backup: the update that is further along. */
     private fun onePerChapter(updates: List<TachibkChapterUpdate>): List<TachibkChapterUpdate> =
         updates.groupBy { it.seriesId to it.canonicalChapterKey }.values.map { same ->
@@ -278,6 +296,7 @@ class TachibkSync(
 
         val stream = openFile(latest) ?: return null
         val backup = stream.use { TachibkParser.parse(it) }
+        libraryStore.adoptCategories(categoriesOf(backup))
         val diff = computeAheadOnlyDiff(backup)
         if (diff.isEmpty) {
             markPrompted(fingerprint)

@@ -400,7 +400,8 @@ object MangaGestureMath {
      * Decides whether a drag along the primary paging axis should turn the page.
      *
      * Returns `null` if the drag distance is below [thresholdPx] or if the image is zoomed in and
-     * not firmly pinned at the relevant edge. When [invertDirection] is `true` (RTL horizontal
+     * not firmly pinned at the relevant edge, both now and where the finger came down ([startOffsetAxis]): moving a
+     * zoomed page to its edge only looks at the edge, the next swipe turns. When [invertDirection] is `true` (RTL horizontal
      * manga), dragging positive (left-to-right, pulling the next page from the left) yields
      * [PageTurnDirection.NEXT] and dragging negative yields [PageTurnDirection.PREVIOUS].
      */
@@ -412,13 +413,14 @@ object MangaGestureMath {
         thresholdPx: Float = 72f,
         edgeTolerancePx: Float = 4f,
         invertDirection: Boolean = false,
+        startOffsetAxis: Float = currentOffsetAxis,
     ): PageTurnDirection? {
         if (abs(dragDelta) < thresholdPx) return null
 
         val isUnzoomed = scale <= ZOOMED_THRESHOLD || maxOffsetAxis <= edgeTolerancePx
         if (!isUnzoomed) {
-            val atPositiveEdge = currentOffsetAxis >= maxOffsetAxis - edgeTolerancePx
-            val atNegativeEdge = currentOffsetAxis <= -maxOffsetAxis + edgeTolerancePx
+            val atPositiveEdge = minOf(currentOffsetAxis, startOffsetAxis) >= maxOffsetAxis - edgeTolerancePx
+            val atNegativeEdge = maxOf(currentOffsetAxis, startOffsetAxis) <= -maxOffsetAxis + edgeTolerancePx
             if (dragDelta > 0f && !atPositiveEdge) return null
             if (dragDelta < 0f && !atNegativeEdge) return null
         }

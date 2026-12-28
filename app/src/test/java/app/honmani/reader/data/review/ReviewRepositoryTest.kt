@@ -74,6 +74,16 @@ class ReviewRepositoryTest {
     }
 
     @Test
+    fun aParticleTappedByMistakeGetsNoCardUnlessItIsStarred() = runTest {
+        word("の")
+        word("猫")
+        val from = word("から")
+        assertEquals(1, database.reviewDao().observeUnintroducedCount(starredOnly = false).first())
+        database.wordDao().setStarred(from, true)
+        assertEquals(setOf("猫", "から"), repository.introduceNew(5).map { it.word.expression }.toSet())
+    }
+
+    @Test
     fun onlyStarredWordsBecomeNewCardsWhenTheReaderSaysSo() = runTest {
         val starredOnly = MutableStateFlow(true)
         val picky = ReviewRepository(database, now = { now }, zone = { zone }, starredOnly = starredOnly)

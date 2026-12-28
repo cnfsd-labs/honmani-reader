@@ -282,7 +282,7 @@ enum class SettingsRow(val page: SettingsPage) {
     READING_TIME(SettingsPage.GOAL),
     WIDGET(SettingsPage.GOAL),
 
-    // Books and sync
+    // Books, manga and sync
     AUTO_IMPORT(SettingsPage.BOOKS),
     MOBILE_DATA(SettingsPage.BOOKS),
     WATCHED_FOLDER(SettingsPage.BOOKS),
@@ -568,7 +568,7 @@ enum class SettingsEntry(
         SettingsRow.WIDGET, Res.string.search_words_widget, summaryInInfo = true,
     ),
 
-    // Books and sync
+    // Books, manga and sync
     AUTO_IMPORT(
         SettingsPage.BOOKS, Res.string.settings_auto_import, Res.string.catalog_auto_import_details,
         SettingsRow.AUTO_IMPORT, Res.string.search_words_auto_import,

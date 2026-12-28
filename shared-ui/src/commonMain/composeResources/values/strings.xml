@@ -377,14 +377,14 @@
     <string name="download_over_mobile_data">Download books over mobile data</string>
     <string name="download_over_mobile_data_details">Off: books from your servers download only on Wi-Fi.</string>
     <string name="catalog_sync">Sync reading progress here</string>
-    <string name="catalog_sync_details">For Calibre-Web Automated: your position in EPUBs is kept on this server with this login, as in KOReader. This is the account of Settings → Books and sync → Reading progress sync.</string>
+    <string name="catalog_sync_details">For Calibre-Web Automated: your position in EPUBs is kept on this server with this login, as in KOReader. This is the account of Settings → Books, manga and sync → Reading progress sync.</string>
     <string name="catalog_sync_replaces">For Calibre-Web Automated, with this login. Replaces the sync on %1$s.</string>
     <string name="catalog_sync_error_none">This server has no reading progress sync. In Calibre-Web Automated it can be turned on in its settings; or switch sync off here.</string>
     <string name="catalog_sync_error_unauthorized">The server did not accept this login for reading progress sync. Enter the password to turn sync on.</string>
     <string name="settings_section_reading">Reading</string>
     <string name="settings_section_appearance">Appearance</string>
     <string name="settings_section_flashcards">Flashcards</string>
-    <string name="settings_section_books">Books and sync</string>
+    <string name="settings_section_books">Books, manga and sync</string>
     <string name="settings_section_data">Backup</string>
     <string name="settings_section_help">Help and about</string>
     <string name="settings_section_goal">Goal and time</string>
@@ -401,7 +401,7 @@
     <string name="settings_watched_stop">Stop watching</string>
     <string name="settings_watched_stop_details">Books already added stay in the library</string>
     <string name="settings_watched_failed">That folder could not be kept. Try another one.</string>
-    <string name="settings_books_summary">Auto-import and reading progress sync</string>
+    <string name="settings_books_summary">Auto-import, manga folders and pages, progress sync</string>
     <string name="settings_backup_summary">Save and restore your data</string>
     <string name="settings_help_summary">How it works, network activity, version</string>
     <string name="settings_search_hint">Search settings</string>
@@ -1460,7 +1460,7 @@
     <string name="how_marks_title">Marks in the book</string>
     <string name="how_marks_body">In the reader settings, Mark words tints the words you are still learning, and optionally the ones that are new to you, right in the text. A word you know loses its mark.</string>
     <string name="how_review_title">Review and Known</string>
-    <string name="how_review_body">The Review page asks for the words in Learning like flashcards: a few new ones and the cards that are due each day. A card you get right comes back later and later; the schedule comes from FSRS, the method Anki uses today. When you can wait 21 days between reviews, the word counts as known. You can change the days and the daily limits under Review settings. Words you mark as known (the tick) are known at once. A word you have forgotten 8 times (a “leech” in Anki) says so on its card and offers ways out: another meaning, a note, or no more reviews.</string>
+    <string name="how_review_body">The Review page asks for the words in Learning like flashcards: a few new ones and the cards that are due each day. A card you get right comes back later and later; the schedule comes from FSRS, the method Anki uses today. When you can wait 21 days between reviews, the word counts as known. You can change the days and the daily limits under Review settings. Words you mark as known (the tick) are known at once. Particles such as は or から get no card unless you star them. A word you have forgotten 8 times (a “leech” in Anki) says so on its card and offers ways out: another meaning, a note, or no more reviews.</string>
     <string name="how_starred_title">Starred words</string>
     <string name="how_starred_body">A star puts a word at the top of the list and lets you review just the starred words. Use it for words you really want to remember.</string>
     <string name="how_ignored_title">Ignored words</string>
@@ -2274,7 +2274,7 @@
     </plurals>
     <!-- First-start screen -->
     <string name="onboarding_title">Welcome to Honmani</string>
-    <string name="onboarding_message">Read Japanese books and tap any word to look it up.</string>
+    <string name="onboarding_message">Read Japanese books and manga and tap any word to look it up.</string>
     <string name="onboarding_preview_prefix">子狐が</string>
     <string name="onboarding_preview_word">手袋</string>
     <string name="onboarding_preview_suffix">を買いに来た。</string>
@@ -2306,6 +2306,7 @@
     <string name="onboarding_sample_longer">A longer story: 手袋を買いに, about JLPT N3</string>
     <string name="onboarding_add_book">Add a book from this device</string>
     <string name="onboarding_free_books">Find free books, from very easy to hard</string>
+    <string name="onboarding_add_manga">Add a manga folder</string>
     <string name="onboarding_add_server">Add a book server</string>
     <string name="onboarding_skip">Skip for now</string>
     <string name="onboarding_skip_dictionaries">Skip</string>
@@ -2664,6 +2665,12 @@
     <string name="manga_display_dim">Darker</string>
     <string name="manga_display_warm">Warmer, for the evening</string>
     <string name="manga_display_invert">White on black</string>
+    <string name="manga_display_grey">Without colours</string>
+    <string name="manga_display_background">Around the page</string>
+    <string name="manga_background_dark">Dark grey</string>
+    <string name="manga_background_black">Black</string>
+    <string name="manga_background_white">White</string>
+    <string name="manga_display_elsewhere">Reading direction, two pages or one long strip for webtoons are chosen for each series, at the top of its chapter list. A double tap or two fingers zoom.</string>
     <string name="manga_display_rotation">Screen</string>
     <string name="manga_rotation_auto">Automatic</string>
     <string name="manga_rotation_portrait">Upright</string>
@@ -2683,6 +2690,10 @@
     <string name="manga_page_as_cover">Use as the cover</string>
     <string name="manga_page_send_failed">The page could not be saved.</string>
     <string name="manga_cover_done">This page is the cover now.</string>
+    <string name="manga_scroll_on">Or scroll on</string>
+    <string name="manga_chapter_begins">The chapter begins here</string>
+    <string name="manga_before_this">Before it: %1$s</string>
+    <string name="manga_turn_back">Or turn back once more</string>
     <string name="manga_turn_on">Or turn the page once more</string>
     <string name="manga_chapters_title">Chapters</string>
     <plurals name="manga_chapters_selected">
@@ -2701,8 +2712,8 @@
     <string name="manga_last_first">Last on top</string>
     <string name="manga_none_bookmarked">No bookmarked chapters. Hold a chapter to bookmark it.</string>
     <string name="manga_none_unread">Everything here is read.</string>
-    <string name="settings_manga_display_summary">Darker or warmer pages, taps, rotation, page number, two pages</string>
-    <string name="search_words_manga_display">manga tap zones edges brightness dim dark night warm blue light filter colour color invert rotation rotate orientation lock landscape portrait page number crop border margins spread double</string>
+    <string name="settings_manga_display_summary">Darker, warmer or grey pages, background, taps, rotation, page number, two pages</string>
+    <string name="search_words_manga_display">manga webtoon strip continuous reading mode direction zoom gray grey grayscale greyscale background tap zones edges brightness dim dark night warm blue light filter colour color invert rotation rotate orientation lock landscape portrait page number crop border margins spread double</string>
     <string name="manga_add">Add manga</string>
     <string name="manga_add_folder">Add manga folder</string>
     <string name="manga_add_folder_details">Mihon: choose the folder “Mihon” itself, not “downloads” inside it. Then the chapters you read there are marked as read here too.</string>
@@ -2730,13 +2741,27 @@
         <item quantity="other">%1$d manga found</item>
     </plurals>
     <string name="manga_ahead_title">Mihon is further ahead</string>
-    <plurals name="manga_ahead_message">
+    <plurals name="manga_ahead_read">
         <item quantity="one">%1$d chapter you read there is not marked here yet.</item>
         <item quantity="other">%1$d chapters you read there are not marked here yet.</item>
+    </plurals>
+    <plurals name="manga_ahead_begun">
+        <item quantity="one">%1$d chapter you began there is further on.</item>
+        <item quantity="other">%1$d chapters you began there are further on.</item>
     </plurals>
     <string name="manga_ahead_accept">Take over</string>
     <string name="manga_search_mihon">Search for “%1$s” in Mihon</string>
     <string name="manga_search_hint">Title</string>
+    <string name="manga_sort_new_chapters">Newest chapters</string>
+    <string name="manga_sort_added">Added last</string>
+    <string name="manga_history">Read lately</string>
+    <string name="manga_history_gone">No longer on this device</string>
+    <string name="manga_categories">Categories</string>
+    <string name="manga_category_new">New category</string>
+    <string name="manga_category_edit">Change category</string>
+    <string name="manga_category_name">Name</string>
+    <string name="manga_category_delete">Delete category</string>
+    <string name="manga_category_delete_details">The manga in it stay in the library.</string>
     <string name="manga_sort_unread">Most unread chapters</string>
     <string name="manga_sort_recent">Recently read</string>
     <string name="manga_read_count">%1$d of %2$d read</string>

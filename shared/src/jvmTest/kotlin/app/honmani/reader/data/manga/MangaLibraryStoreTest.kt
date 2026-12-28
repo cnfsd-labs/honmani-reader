@@ -397,4 +397,50 @@ class MangaLibraryStoreTest {
         assertEquals(store.state.value, reopened.state.value)
         assertEquals(List(4) { 40 }, reopened.chaptersOf(seriesId).map { it.lastPage })
     }
+
+    @Test
+    fun categoriesAreKeptRenamedAndTravel() {
+        var clock = 1_000L
+        val dir = tempFolder.newFolder("categories")
+        val (store, id) = storeWithChapters(dir) { clock }
+        store.adoptCategories(mapOf(id to listOf("Reading"), "unknown" to listOf("Other")))
+        assertEquals(listOf("Reading"), store.seriesById(id)?.categories)
+        clock = 2_000L
+        store.setCategories(id, listOf(" Now ", "Reading", "Now", " "))
+        // What was chosen here is not changed by Mihon any more, not even if it was nothing.
+        store.adoptCategories(mapOf(id to listOf("Old")))
+        assertEquals(listOf("Now", "Reading"), MangaLibraryStore(dir).seriesById(id)?.categories)
+
+        store.renameCategory("Now", "Reading")
+        assertEquals(listOf("Reading"), store.seriesById(id)?.categories)
+        val (other, _) = storeWithChapters(tempFolder.newFolder("categories-other")) { clock }
+        other.mergeProgress(store.exportProgress())
+        assertEquals(listOf("Reading"), other.seriesById(id)?.categories)
+
+        clock = 3_000L
+        store.renameCategory("Reading", "")
+        assertEquals(emptyList<String>(), store.seriesById(id)?.categories)
+        store.adoptCategories(mapOf(id to listOf("Reading")))
+        assertEquals(emptyList<String>(), store.seriesById(id)?.categories)
+        other.mergeProgress(store.exportProgress())
+        assertEquals(emptyList<String>(), other.seriesById(id)?.categories)
+    }
+
+    @Test
+    fun aChapterHasTheDateOfItsFileAndANewOneAfterItCameBack() {
+        var clock = 10_000L
+        val store = MangaLibraryStore(tempFolder.newFolder("dates"), now = { clock })
+        val folder = store.addWatchedFolder("/manga", "Manga")
+        val id = MangaSeriesId.of("Yotsuba")
+        fun scan(vararg chapters: ScannedMangaChapter) = store.applyScan(sampleScan(folder.id, "Yotsuba", chapters.toList()))
+        scan(chapter(1).copy(modified = 4_000L), chapter(2))
+        assertEquals(listOf(4_000L, 10_000L), store.chaptersOf(id).map { it.addedAt })
+        assertEquals(4_000L, store.seriesById(id)?.addedAt)
+        clock = 20_000L
+        scan(chapter(1).copy(modified = 5_000L))
+        clock = 30_000L
+        scan(chapter(1).copy(modified = 5_000L), chapter(2))
+        assertEquals(listOf(4_000L, 30_000L), store.chaptersOf(id).map { it.addedAt })
+        assertEquals(4_000L, store.seriesById(id)?.addedAt)
+    }
 }

@@ -120,6 +120,8 @@ data class ScannedMangaChapter(
     val mokuroHandle: String? = null,
     val pageCount: Int = 0,
     val comicInfo: ComicInfo? = null,
+    /** The date of its file or folder; 0 if the folder doesn't say. */
+    val modified: Long = 0L,
 )
 
 /** One discovered series inside a watched manga tree. */
@@ -492,6 +494,7 @@ object MihonLibraryScanner {
                         mokuroHandle = mokuro?.let { tree.handleOf(it.id) },
                         pageCount = facts?.pageCount ?: 0,
                         comicInfo = comicInfo,
+                        modified = entry.modified,
                     ),
                 )
             } else if (entry.isFolder && isLooseImageChapterFolder(tree, entry.id)) {
@@ -522,6 +525,7 @@ object MihonLibraryScanner {
                         mokuroHandle = mokuro?.let { tree.handleOf(it.id) },
                         pageCount = pageCount,
                         comicInfo = comicInfo,
+                        modified = entry.modified,
                     ),
                 )
             }

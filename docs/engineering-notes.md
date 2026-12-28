@@ -244,6 +244,16 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
 - **Taps on a page's edge** (`MangaEdgeTaps`, asked through `MangaViewerState.edgeTurn` everywhere): sides, always on, or off. The volume buttons follow
   the book setting until something is chosen for manga (`MangaShelfSettings.volumeKeys` is null): the book setting lives in the web view.
 - **Chapter bookmarks** are in `manga-library.json` and the backup; the newer change wins, unlike "read", which never goes back in a merge.
+- **Between manga chapters:** after the last page and before the first one a card says what comes next or came before, and one more turn goes there;
+  turning back opens the chapter before at its end (`backInto`), its arrow at its start. In a strip there is no card in the way: scrolling on 96 dp past
+  either end does it. A zoomed page only turns by a swipe that began at its edge (`startOffsetAxis`), or looking at the edge lost the page.
+- **Beside or below:** in a window wider than high (from 560 dp) the manga's lookup stands beside the page, on phones too; `LocalLayoutMode` is
+  overridden for the panel alone. On a phone a tap still closes it, in the wide layout it stays.
+- **Manga categories** are names on the series in `manga-library.json` and the backup; null means never chosen, and only then Mihon's come in with its
+  backup (`TachibkSync.categoriesOf`; a manga names a category by its *order*). A category without manga does not exist, so there is no list to keep.
+- **What was read when** (`MangaShelf.history`) comes from the chapters' own dates (`MangaChapter.readAt`). Marking a chapter as read gives both dates the same moment,
+  which is how it is told apart from reading.
+- **Particles get no card** (`PARTICLES` in `ReviewDao`) unless starred: in a manga a finger often lands on の. They stay in the word list.
 - **Zoom in continuous mode** (`MangaStripZoom`): the list is laid out shorter by the factor it is magnified, so it scrolls to both ends by itself.
 - **Reading time in a manga** is counted only while the viewer is visible (`repeatOnLifecycle(STARTED)`): a manga left open in the background read on
   for hours. Hiding its bars hides the system bars too; leaving the viewer brings them back.

@@ -71,6 +71,8 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun MangaSeriesSheet(
     entry: MangaShelfEntry,
+    /** All the reader's categories. */
+    categories: List<String>,
     grade: StoredDifficulty?,
     dataDir: File,
     /** Opens the chapter to go on with; null if there is none on the device. */
@@ -139,6 +141,9 @@ internal fun MangaSeriesSheet(
                 }
             }
             OutlinedButton(onClick = onChapters, modifier = Modifier.fillMaxWidth()) { Text(stringResource(Res.string.manga_chapters)) }
+            CategoryChooser(categories, series.categories.orEmpty()) { chosen ->
+                container.applicationScope.launch(Dispatchers.IO) { store.setCategories(series.seriesId, chosen) }
+            }
             val score = grade?.difficulty?.score?.takeIf { it > 0 }
             Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

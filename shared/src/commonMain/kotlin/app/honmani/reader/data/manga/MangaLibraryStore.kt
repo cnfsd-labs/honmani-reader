@@ -60,6 +60,10 @@ data class MangaSeries(
     val readingMode: MangaReadingMode = MangaReadingMode.RTL_PAGED,
     /** Two pages side by side are paired from the first page on, instead of leaving the cover alone. */
     val pairedFromCover: Boolean = false,
+    /** The reader's own shelves it is on; null as long as nothing was chosen, here or in Mihon. */
+    val categories: List<String>? = null,
+    /** When its first chapter was found on this device; 0: before this was kept. */
+    val addedAt: Long = 0L,
     val updatedAt: Long = 0L,
 )
 
@@ -88,7 +92,22 @@ data class MangaChapter(
     val bookmarked: Boolean = false,
     val lastReadAt: Long = 0L,
     val updatedAt: Long = 0L,
-)
+    /** When its file came to this device, by the file's own date if it has one; 0 if not known. */
+    val addedAt: Long = 0L,
+    /** When its pages were last open here; marking it as read does not count. 0: never, or before this was kept. */
+    val openedAt: Long = 0L,
+) {
+    /**
+     * When it was read, here or in Mihon; 0 if it was only marked as read: marking gives both dates the same moment and
+     * leaves the page alone.
+     */
+    val readAt: Long get() = when {
+        status == MangaReadStatus.UNREAD -> 0L
+        openedAt > 0L -> openedAt
+        lastPage > 0 || lastReadAt != updatedAt -> lastReadAt
+        else -> 0L
+    }
+}
 
 /** Per-series aggregate counts for shelf cards and headers. */
 data class MangaSeriesSummary(
@@ -213,6 +232,8 @@ class MangaLibraryStore(
         return true
     }
 
+    private fun foundAt(chapter: ScannedMangaChapter): Long = chapter.modified.takeIf { it > 0L }?.coerceAtMost(now()) ?: now()
+
     private fun applyScanLocked(scan: MangaLibraryScanResult, covers: List<String?>?) {
         val seenKeys = HashSet<Pair<String, String>>()
         val touchedSeriesIds = HashSet<String>()
@@ -241,6 +262,7 @@ class MangaLibraryStore(
                 coverThumbPath = thumbPath,
                 hasOwnCover = hasOwnCover,
                 watchedFolderId = scan.watchedFolderId,
+                addedAt = matchedSeries?.addedAt?.takeIf { it > 0L } ?: scannedSeries.chapters.minOfOrNull(::foundAt) ?: now(),
             )
 
             for (ch in scannedSeries.chapters) {
@@ -259,6 +281,7 @@ class MangaLibraryStore(
                         sourceFolderId = scannedSeries.folderId,
                         mokuroHandle = ch.mokuroHandle,
                         pageCount = if (ch.pageCount > 0) ch.pageCount else existing.pageCount,
+                        addedAt = if (existing.isDownloaded && existing.addedAt > 0L) existing.addedAt else foundAt(ch),
                     )
                 } else {
                     MangaChapter(
@@ -278,6 +301,7 @@ class MangaLibraryStore(
                         pageCount = ch.pageCount,
                         lastReadAt = 0L,
                         updatedAt = 0L,
+                        addedAt = foundAt(ch),
                     )
                 }
             }
@@ -325,6 +349,7 @@ class MangaLibraryStore(
                 existing = existingSeries?.altTitles.orEmpty(),
                 incoming = listOf(seriesTitle),
             ),
+            addedAt = existingSeries?.addedAt?.takeIf { it > 0L } ?: ts,
             updatedAt = maxOf(existingSeries?.updatedAt ?: 0L, ts),
         )
 
@@ -344,6 +369,7 @@ class MangaLibraryStore(
             isArchive = true,
             watchedFolderId = STANDALONE_FOLDER_ID,
             pageCount = if (pageCount > 0) pageCount else (existing?.pageCount ?: 0),
+            addedAt = ts,
             updatedAt = maxOf(existing?.updatedAt ?: 0L, ts),
         )
         chaptersMap[key] = chapter
@@ -378,6 +404,7 @@ class MangaLibraryStore(
                 pageCount = effectivePageCount,
                 lastReadAt = ts,
                 updatedAt = ts,
+                openedAt = ts,
             )
             recomputeSeriesStatsLocked(seriesId)
             _state.value = snapshotLocked()
@@ -513,6 +540,47 @@ class MangaLibraryStore(
             persistAndPublishLocked()
         }
     }
+
+    /** Puts the series on the reader's own shelves [categories], and on no others. */
+    fun setCategories(seriesId: String, categories: List<String>) {
+        synchronized(lock) {
+            val existing = seriesMap[seriesId] ?: return
+            val chosen = cleanCategories(categories)
+            if (existing.categories == chosen) return
+            seriesMap[seriesId] = existing.copy(categories = chosen, updatedAt = now())
+            persistAndPublishLocked()
+        }
+    }
+
+    /** Gives the shelf [from] another name, everywhere; an empty [to] takes the shelf away, never the manga on it. */
+    fun renameCategory(from: String, to: String) {
+        synchronized(lock) {
+            val ts = now()
+            for (series in seriesMap.values.toList()) {
+                val own = series.categories ?: continue
+                if (from in own) seriesMap[series.seriesId] = series.copy(categories = cleanCategories(own.map { if (it == from) to else it }), updatedAt = ts)
+            }
+            persistAndPublishLocked()
+        }
+    }
+
+    /** The shelves series had in Mihon, by series id, for those on which nothing was chosen here. */
+    fun adoptCategories(categories: Map<String, List<String>>) {
+        synchronized(lock) {
+            var changed = false
+            for ((seriesId, names) in categories) {
+                val series = seriesMap[seriesId] ?: continue
+                val clean = cleanCategories(names)
+                if (series.categories != null || clean.isEmpty()) continue
+                seriesMap[seriesId] = series.copy(categories = clean, updatedAt = now())
+                changed = true
+            }
+            if (changed) persistAndPublishLocked()
+        }
+    }
+
+    private fun cleanCategories(names: List<String>): List<String> =
+        names.map { it.trim().take(MAX_CATEGORY_LENGTH) }.filter { it.isNotEmpty() }.distinct()
 
     /** Applies a batch of ahead-only updates produced by [TachibkSync] in one atomic persistence write. */
     internal fun applyTachibkUpdates(updates: List<TachibkChapterUpdate>): Int = synchronized(lock) {
@@ -687,7 +755,8 @@ class MangaLibraryStore(
             val hasSeriesState = progressChapters.isNotEmpty() ||
                 series.highestChapterRead != null ||
                 series.lastReadAt > 0L ||
-                series.readingMode != MangaReadingMode.RTL_PAGED
+                series.readingMode != MangaReadingMode.RTL_PAGED ||
+                series.categories != null
             if (!hasSeriesState) return@mapNotNull null
             BackupMangaSeries(
                 seriesId = series.seriesId,
@@ -696,6 +765,7 @@ class MangaLibraryStore(
                 sourceName = series.sourceName,
                 highestChapterRead = series.highestChapterRead,
                 readingMode = series.readingMode.name,
+                categories = series.categories,
                 lastReadMs = series.lastReadAt,
                 updatedMs = series.updatedAt,
                 chapters = progressChapters,
@@ -741,6 +811,7 @@ class MangaLibraryStore(
                     highestChapterRead = incSeries.highestChapterRead?.takeIf { it.isFinite() },
                     lastReadAt = incLastRead,
                     readingMode = parsedMode ?: MangaReadingMode.RTL_PAGED,
+                    categories = incSeries.categories?.let(::cleanCategories),
                     updatedAt = incUpdated,
                 )
             } else {
@@ -750,6 +821,8 @@ class MangaLibraryStore(
                     highestChapterRead = maxFloat(existingSeries.highestChapterRead, incSeries.highestChapterRead?.takeIf { it.isFinite() }),
                     lastReadAt = maxOf(existingSeries.lastReadAt, incLastRead),
                     readingMode = if (parsedMode != null && incUpdated > existingSeries.updatedAt) parsedMode else existingSeries.readingMode,
+                    categories = incSeries.categories?.takeIf { existingSeries.categories == null || incUpdated > existingSeries.updatedAt }
+                        ?.let(::cleanCategories) ?: existingSeries.categories,
                     updatedAt = maxOf(existingSeries.updatedAt, incUpdated),
                 )
             }
@@ -916,6 +989,7 @@ class MangaLibraryStore(
 
     companion object {
         const val STORE_FILE_NAME = "manga-library.json"
+        const val MAX_CATEGORY_LENGTH = 40
         /** Part of the file name of a cover the reader picked. */
         const val CHOSEN_COVER = ".chosen-"
 

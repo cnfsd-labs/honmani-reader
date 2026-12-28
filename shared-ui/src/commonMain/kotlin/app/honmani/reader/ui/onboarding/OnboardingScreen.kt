@@ -93,11 +93,13 @@ import app.honmani.reader.sharedui.resources.download_failed_no_space
 import app.honmani.reader.sharedui.resources.download_failed_offline
 import app.honmani.reader.sharedui.resources.download_failed_other
 import app.honmani.reader.sharedui.resources.download_failed_server
+import app.honmani.reader.sharedui.resources.ic_bubble_outline
 import app.honmani.reader.sharedui.resources.ic_download
 import app.honmani.reader.sharedui.resources.ic_folder
 import app.honmani.reader.sharedui.resources.ic_launcher_art
 import app.honmani.reader.sharedui.resources.ic_open_book
 import app.honmani.reader.sharedui.resources.onboarding_add_book
+import app.honmani.reader.sharedui.resources.onboarding_add_manga
 import app.honmani.reader.sharedui.resources.onboarding_add_server
 import app.honmani.reader.sharedui.resources.onboarding_book_message
 import app.honmani.reader.sharedui.resources.onboarding_book_title
@@ -281,6 +283,7 @@ fun OnboardingScreen(
     onAddBook: () -> Unit,
     onFreeBooks: () -> Unit,
     onAddServer: () -> Unit,
+    onAddManga: () -> Unit,
     onSkip: () -> Unit,
     dictionaries: DictionariesViewModel = viewModel(factory = DictionariesViewModel.factory(LocalHonmaniContainer.current)),
 ) {
@@ -316,6 +319,7 @@ fun OnboardingScreen(
         onAddBook = onAddBook,
         onFreeBooks = onFreeBooks,
         onAddServer = onAddServer,
+        onAddManga = onAddManga,
         onSkip = onSkip,
     )
 }
@@ -335,6 +339,7 @@ private fun OnboardingContent(
     onAddBook: () -> Unit,
     onFreeBooks: () -> Unit,
     onAddServer: () -> Unit,
+    onAddManga: () -> Unit,
     onSkip: () -> Unit,
 ) {
     Surface(modifier = Modifier.fillMaxSize()) {
@@ -414,6 +419,7 @@ private fun OnboardingContent(
                                 onAddBook = onAddBook,
                                 onFreeBooks = onFreeBooks,
                                 onAddServer = onAddServer,
+                                onAddManga = onAddManga,
                                 onSkip = onSkip,
                             )
                         }
@@ -504,6 +510,7 @@ private fun BookStep(
     onAddBook: () -> Unit,
     onFreeBooks: () -> Unit,
     onAddServer: () -> Unit,
+    onAddManga: () -> Unit,
     onSkip: () -> Unit,
 ) {
     // The download comes first: it was just asked for, and it says to keep the app open. A failed one too: it is why
@@ -519,6 +526,7 @@ private fun BookStep(
             SecondaryBookOption(Res.drawable.ic_open_book, stringResource(Res.string.onboarding_sample_longer), { onTrySample(SampleBook.LONGER) })
             SecondaryBookOption(Res.drawable.ic_download, stringResource(Res.string.onboarding_free_books), onFreeBooks)
             SecondaryBookOption(Res.drawable.ic_folder, stringResource(Res.string.onboarding_add_book), onAddBook)
+            SecondaryBookOption(Res.drawable.ic_bubble_outline, stringResource(Res.string.onboarding_add_manga), onAddManga)
             SecondaryBookOption(Res.drawable.ic_download, stringResource(Res.string.onboarding_add_server), onAddServer)
         }
     }

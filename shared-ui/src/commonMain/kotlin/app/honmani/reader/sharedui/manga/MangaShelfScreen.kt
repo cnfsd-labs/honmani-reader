@@ -108,6 +108,7 @@ import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_close
 import app.honmani.reader.sharedui.resources.action_dismiss
 import app.honmani.reader.sharedui.resources.action_search
+import app.honmani.reader.sharedui.resources.ic_history
 import app.honmani.reader.sharedui.resources.library_continue_reading
 import app.honmani.reader.sharedui.resources.library_filter_finished
 import app.honmani.reader.sharedui.resources.library_selection_details
@@ -115,7 +116,8 @@ import app.honmani.reader.sharedui.resources.manga_add
 import app.honmani.reader.sharedui.resources.manga_add_folder
 import app.honmani.reader.sharedui.resources.manga_add_folder_details
 import app.honmani.reader.sharedui.resources.manga_ahead_accept
-import app.honmani.reader.sharedui.resources.manga_ahead_message
+import app.honmani.reader.sharedui.resources.manga_ahead_begun
+import app.honmani.reader.sharedui.resources.manga_ahead_read
 import app.honmani.reader.sharedui.resources.manga_ahead_title
 import app.honmani.reader.sharedui.resources.manga_backup_hint
 import app.honmani.reader.sharedui.resources.manga_empty_folders_message
@@ -124,6 +126,7 @@ import app.honmani.reader.sharedui.resources.manga_empty_no_dictionary
 import app.honmani.reader.sharedui.resources.manga_chapters
 import app.honmani.reader.sharedui.resources.manga_empty_title
 import app.honmani.reader.sharedui.resources.manga_folder_choose
+import app.honmani.reader.sharedui.resources.manga_history
 import app.honmani.reader.sharedui.resources.manga_import_failed
 import app.honmani.reader.sharedui.resources.manga_import_file
 import app.honmani.reader.sharedui.resources.manga_imported
@@ -138,6 +141,8 @@ import app.honmani.reader.sharedui.resources.manga_scanning
 import app.honmani.reader.sharedui.resources.manga_search_hint
 import app.honmani.reader.sharedui.resources.manga_search_mihon
 import app.honmani.reader.sharedui.resources.manga_show_all
+import app.honmani.reader.sharedui.resources.manga_sort_added
+import app.honmani.reader.sharedui.resources.manga_sort_new_chapters
 import app.honmani.reader.sharedui.resources.manga_sort_recent
 import app.honmani.reader.sharedui.resources.manga_sort_unread
 import app.honmani.reader.sharedui.resources.sort_easiest
@@ -180,6 +185,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -224,6 +230,8 @@ fun MangaShelfScreen(
     val showDifficulty by container.appearanceSettings.showDifficulty.collectAsStateWithLifecycle()
 
     var filter by rememberSaveable { mutableStateOf<ReadingStatus?>(null) }
+    var category by rememberSaveable { mutableStateOf<String?>(null) }
+    var history by rememberSaveable { mutableStateOf(false) }
     val asList by container.appearanceSettings.shelfAsList.collectAsStateWithLifecycle()
     val hideFinished by container.appearanceSettings.hideFinished.collectAsStateWithLifecycle()
     var gone by rememberSaveable { mutableStateOf(false) }
@@ -240,13 +248,19 @@ fun MangaShelfScreen(
     val entries = remember(library) { MangaShelf.entries(library) }
     val onDevice = remember(entries) { entries.filter { it.onDevice } }
     val goneCount = entries.size - onDevice.size
+    val categories = remember(onDevice) { MangaShelf.categories(onDevice) }
+    val hasHistory = remember(library) { MangaShelf.history(library).isNotEmpty() }
+    // Renamed or taken away, also by another device.
+    LaunchedEffect(categories) { if (category !in categories) category = null }
+    val within = category?.takeIf { !gone && query.isBlank() }
     // As on the book shelf: a search looks at every series.
     val leaveOut = hideFinished && !gone && filter == null && query.isBlank()
-    val finishedLeftOut = if (leaveOut) onDevice.count { it.status == MangaSeriesStatus.FINISHED } else 0
-    val shown = remember(entries, grades, sort, filter, gone, query, leaveOut) {
+    fun inCategory(entry: MangaShelfEntry) = within == null || within in entry.series.categories.orEmpty()
+    val finishedLeftOut = if (leaveOut) onDevice.count { it.status == MangaSeriesStatus.FINISHED && inCategory(it) } else 0
+    val shown = remember(entries, grades, sort, filter, gone, query, leaveOut, within) {
         val shelf = if (gone) entries.filter { !it.onDevice } else onDevice
         MangaShelf.sorted(shelf, sort, ::difficulty)
-            .filter { (filter == null || it.status.reading() == filter) && !(leaveOut && it.status == MangaSeriesStatus.FINISHED) && MangaShelf.matches(it.series, query) }
+            .filter { inCategory(it) && (filter == null || it.status.reading() == filter) && !(leaveOut && it.status == MangaSeriesStatus.FINISHED) && MangaShelf.matches(it.series, query) }
     }
 
     LaunchedEffect(folders) { folders.scanOnce() }
@@ -255,9 +269,9 @@ fun MangaShelfScreen(
     // The last one gone has come back: its page would be empty.
     LaunchedEffect(goneCount) { if (goneCount == 0) gone = false }
     // A new order or filter starts at the top; coming back to this page keeps the place.
-    var shownOrder by rememberSaveable { mutableStateOf(listOf(sort, filter, gone).joinToString()) }
-    LaunchedEffect(sort, filter, gone) {
-        val order = listOf(sort, filter, gone).joinToString()
+    var shownOrder by rememberSaveable { mutableStateOf(listOf(sort, filter, gone, category).joinToString()) }
+    LaunchedEffect(sort, filter, gone, category) {
+        val order = listOf(sort, filter, gone, category).joinToString()
         if (order != shownOrder) {
             gridState.scrollToItem(0)
             shownOrder = order
@@ -330,6 +344,16 @@ fun MangaShelfScreen(
         if (searching) {
             ToolbarSearchField(query, stringResource(Res.string.manga_search_hint), onSearch = { query = it }, onEndSearch = ::endSearch)
         } else if (entries.isNotEmpty()) {
+            if (categories.isNotEmpty() && !gone) {
+                CategoryRow(
+                    categories, category, onChoose = { category = it },
+                    // Writes the whole library file.
+                    onRename = { from, to ->
+                        if (category == from) category = to.ifBlank { null }
+                        container.applicationScope.launch(Dispatchers.IO) { store.renameCategory(from, to) }
+                    },
+                )
+            }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
@@ -343,7 +367,7 @@ fun MangaShelfScreen(
                             trailingIcon = { Icon(Icons.Filled.Close, contentDescription = stringResource(Res.string.action_close), modifier = Modifier.size(18.dp)) },
                         )
                     } else {
-                        val counts = remember(onDevice) { onDevice.groupingBy { it.status.reading() }.eachCount() }
+                        val counts = remember(onDevice, within) { onDevice.filter(::inCategory).groupingBy { it.status.reading() }.eachCount() }
                         StatusFilters(filter, counts) { filter = it }
                     }
                 }
@@ -358,6 +382,13 @@ fun MangaShelfScreen(
                     asList = asList,
                     onAsList = container.appearanceSettings::setShelfAsList,
                 )
+                if (hasHistory) {
+                    ActionTooltip(stringResource(Res.string.manga_history)) {
+                        FilledTonalIconButton(onClick = { history = true }) {
+                            Icon(painterResource(Res.drawable.ic_history), contentDescription = stringResource(Res.string.manga_history))
+                        }
+                    }
+                }
                 ActionTooltip(stringResource(Res.string.action_search)) {
                     FilledTonalIconButton(
                         onClick = {
@@ -424,11 +455,16 @@ fun MangaShelfScreen(
                     if (motion) MotionLinearProgress(modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
                 }
             }
-            val stillAhead = remember(ahead, library) { ahead?.diff?.remaining(library)?.chapterCount ?: 0 }
-            if (stillAhead > 0) {
+            val stillAhead = remember(ahead, library) { ahead?.diff?.remaining(library) }
+            val aheadRead = stillAhead?.readCount ?: 0
+            val aheadBegun = stillAhead?.begunCount ?: 0
+            if (aheadRead + aheadBegun > 0) {
                 Notice(
                     title = stringResource(Res.string.manga_ahead_title),
-                    message = pluralStringResource(Res.plurals.manga_ahead_message, stillAhead, stillAhead),
+                    message = listOfNotNull(
+                        aheadRead.takeIf { it > 0 }?.let { pluralStringResource(Res.plurals.manga_ahead_read, it, it) },
+                        aheadBegun.takeIf { it > 0 }?.let { pluralStringResource(Res.plurals.manga_ahead_begun, it, it) },
+                    ).joinToString(" "),
                     action = stringResource(Res.string.manga_ahead_accept),
                     onAction = folders::acceptAhead,
                     onDismiss = folders::skipAhead,
@@ -465,10 +501,11 @@ fun MangaShelfScreen(
                     ) {
                         Text(stringResource(Res.string.manga_none_here), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         inMihon?.invoke()
-                        if (filter != null || query.isNotEmpty()) {
+                        if (filter != null || query.isNotEmpty() || within != null) {
                             OutlinedButton(
                                 onClick = {
                                     filter = null
+                                    category = null
                                     endSearch()
                                 },
                             ) { Text(stringResource(Res.string.manga_show_all)) }
@@ -519,6 +556,17 @@ fun MangaShelfScreen(
         }
     }
 
+    if (history) {
+        MangaHistorySheet(
+            library, dataDir,
+            onOpen = {
+                history = false
+                onOpenChapter(it.series.seriesId, it.chapter.canonicalChapterKey)
+            },
+            onDismiss = { history = false },
+        )
+    }
+
     if (adding) {
         AddMangaSheet(
             folders = library.watchedFolders,
@@ -551,6 +599,7 @@ fun MangaShelfScreen(
     detailsFor?.let { id -> entries.firstOrNull { it.series.seriesId == id } }?.let { entry ->
         MangaSeriesSheet(
             entry = entry,
+            categories = categories,
             grade = grades[entry.series.seriesId],
             dataDir = dataDir,
             onContinue = store.nextChapterToContinue(entry.series.seriesId)?.let { chapter ->
@@ -579,6 +628,8 @@ internal fun MangaSeriesStatus.reading(): ReadingStatus = when (this) {
 private fun sortName(sort: MangaSort): String = stringResource(
     when (sort) {
         MangaSort.RECENT -> Res.string.manga_sort_recent
+        MangaSort.NEW_CHAPTERS -> Res.string.manga_sort_new_chapters
+        MangaSort.ADDED -> Res.string.manga_sort_added
         MangaSort.UNREAD -> Res.string.manga_sort_unread
         MangaSort.EASIEST -> Res.string.sort_easiest
         MangaSort.HARDEST -> Res.string.sort_hardest

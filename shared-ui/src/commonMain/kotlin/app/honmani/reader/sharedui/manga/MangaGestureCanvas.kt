@@ -635,6 +635,8 @@ internal fun MangaGestureCanvas(
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
                     var edgeAccumulated = 0f
+                    // Where the page was; two fingers move and zoom it, and then it was nowhere in particular.
+                    var startPan: Offset? = controller.panOffset
                     // A finger is never quite still: below this distance it is still a tap.
                     var unmovedPan = Offset.Zero
                     var panning = false
@@ -650,6 +652,7 @@ internal fun MangaGestureCanvas(
                         val panChange = event.calculatePan()
                         val isMultiTouch = pressedCount >= 2
 
+                        if (isMultiTouch) startPan = null
                         if (isMultiTouch || controller.isZoomed) {
                             if (!panning) {
                                 unmovedPan += panChange
@@ -685,7 +688,8 @@ internal fun MangaGestureCanvas(
                             controller.updateTransform(targetScale, clampedPan)
 
                             // Track edge overscroll on single-finger pan when firmly pinned at edge.
-                            if (!isMultiTouch && !turnedThisGesture && targetScale > MangaGestureMath.ZOOMED_THRESHOLD) {
+                            val cameFrom = startPan
+                            if (cameFrom != null && !turnedThisGesture && targetScale > MangaGestureMath.ZOOMED_THRESHOLD) {
                                 val axisDelta = if (latestIsVertical) panChange.y else panChange.x
                                 val axisCurrent = if (latestIsVertical) clampedPan.y else clampedPan.x
                                 val axisMax = if (latestIsVertical) maxPan.y else maxPan.x
@@ -699,7 +703,8 @@ internal fun MangaGestureCanvas(
                                         scale = targetScale,
                                         currentOffsetAxis = axisCurrent,
                                         maxOffsetAxis = axisMax,
-                                        thresholdPx = 96f,
+                                        thresholdPx = SWIPE_ON.toPx(),
+                                        startOffsetAxis = if (latestIsVertical) cameFrom.y else cameFrom.x,
                                         invertDirection = !latestIsVertical && latestInvertHorizontal,
                                     )
                                     if (turn != null) {

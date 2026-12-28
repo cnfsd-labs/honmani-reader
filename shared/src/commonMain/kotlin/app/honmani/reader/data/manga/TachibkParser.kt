@@ -11,7 +11,11 @@ import java.util.zip.GZIPInputStream
 data class TachibkBackup(
     val manga: List<TachibkManga>,
     val sources: List<TachibkSource>,
+    val categories: List<TachibkCategory> = emptyList(),
 )
+
+/** One of the reader's categories from `Backup.backupCategories` (field 2); a manga names it by its [order]. */
+data class TachibkCategory(val name: String, val order: Long = 0L)
 
 /** One source entry from `Backup.backupSources` (field 101). */
 data class TachibkSource(
@@ -45,6 +49,8 @@ data class TachibkManga(
     val chapters: List<TachibkChapter> = emptyList(),
     val history: List<TachibkHistory> = emptyList(),
     val altTitles: List<String> = emptyList(),
+    /** The [TachibkCategory.order] of each category it is in (field 17). */
+    val categories: List<Long> = emptyList(),
 )
 
 /**
@@ -93,6 +99,7 @@ object TachibkParser {
         val reader = ProtoReader(bytes, 0, bytes.size, depth = 0)
         val mangaList = ArrayList<TachibkManga>()
         val sourceList = ArrayList<TachibkSource>()
+        val categoryList = ArrayList<TachibkCategory>()
 
         while (!reader.isAtEnd()) {
             val tag = reader.readVarint()
@@ -103,6 +110,7 @@ object TachibkParser {
                     val sub = reader.readSubMessage()
                     mangaList.add(parseManga(sub))
                 }
+                fieldNumber == 2 && wireType == WIRE_LENGTH_DELIMITED -> categoryList.add(parseCategory(reader.readSubMessage()))
                 fieldNumber == 101 && wireType == WIRE_LENGTH_DELIMITED -> {
                     val sub = reader.readSubMessage()
                     sourceList.add(parseSource(sub))
@@ -110,7 +118,23 @@ object TachibkParser {
                 else -> reader.skipField(wireType)
             }
         }
-        return TachibkBackup(manga = mangaList, sources = sourceList)
+        return TachibkBackup(manga = mangaList, sources = sourceList, categories = categoryList)
+    }
+
+    private fun parseCategory(reader: ProtoReader): TachibkCategory {
+        var name = ""
+        var order = 0L
+        while (!reader.isAtEnd()) {
+            val tag = reader.readVarint()
+            val fieldNumber = (tag ushr 3).toInt()
+            val wireType = (tag and 0x07L).toInt()
+            when {
+                fieldNumber == 1 && wireType == WIRE_LENGTH_DELIMITED -> name = reader.readString().trim()
+                fieldNumber == 2 && wireType == WIRE_VARINT -> order = reader.readVarint()
+                else -> reader.skipField(wireType)
+            }
+        }
+        return TachibkCategory(name, order)
     }
 
     private fun parseSource(reader: ProtoReader): TachibkSource {
@@ -139,6 +163,7 @@ object TachibkParser {
         val chapters = ArrayList<TachibkChapter>()
         val history = ArrayList<TachibkHistory>()
         val altTitles = ArrayList<String>()
+        val categories = ArrayList<Long>()
 
         while (!reader.isAtEnd()) {
             val tag = reader.readVarint()
@@ -149,6 +174,12 @@ object TachibkParser {
                 fieldNumber == 2 && wireType == WIRE_LENGTH_DELIMITED -> url = reader.readString()
                 fieldNumber == 3 && wireType == WIRE_LENGTH_DELIMITED -> title = reader.readString()
                 fieldNumber == 16 && wireType == WIRE_LENGTH_DELIMITED -> chapters.add(parseChapter(reader.readSubMessage()))
+                fieldNumber == 17 && wireType == WIRE_VARINT -> categories.add(reader.readVarint())
+                // The packed form of the same list.
+                fieldNumber == 17 && wireType == WIRE_LENGTH_DELIMITED -> {
+                    val packed = reader.readSubMessage()
+                    while (!packed.isAtEnd()) categories.add(packed.readVarint())
+                }
                 fieldNumber == 104 && wireType == WIRE_LENGTH_DELIMITED -> history.add(parseHistory(reader.readSubMessage()))
                 fieldNumber == 114 && wireType == WIRE_LENGTH_DELIMITED -> {
                     val alt = reader.readString().trim()
@@ -164,6 +195,7 @@ object TachibkParser {
             chapters = chapters,
             history = history,
             altTitles = altTitles,
+            categories = categories,
         )
     }
 

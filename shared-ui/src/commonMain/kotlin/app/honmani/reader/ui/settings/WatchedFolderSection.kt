@@ -30,7 +30,7 @@ import app.honmani.reader.sharedui.resources.settings_watched_watching
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * Settings → Books and sync: the optional folder the library looks in for new books when it opens.
+ * Settings → Books, manga and sync: the optional folder the library looks in for new books when it opens.
  * It says plainly when the folder can no longer be read.
  */
 @Composable

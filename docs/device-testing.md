@@ -357,7 +357,7 @@ paged/continuous; with/without furigana:
 
 Setup: KOReader on an e-reader (or Calibre-Web Automated with its "CWA Progress Sync" plugin; in Honmani
 its plain address and Calibre-Web login suffice), same sync server, same EPUB on both. Settings ->
-Books and sync -> Reading progress sync, sign in, read a few pages, back to the library.
+Books, manga and sync -> Reading progress sync, sign in, read a few pages, back to the library.
 - KOReader offers Honmani's position (top of the shown page). Read on there, open in Honmani ->
   "Continued at ...% from ..." at KOReader's page. Aozora-converted books match only with the same EPUB.
 - Offline: read in Honmani, back to the library, reconnect (or restart on home Wi-Fi) -> without
@@ -368,7 +368,7 @@ Books and sync -> Reading progress sync, sign in, read a few pages, back to the 
   an API key as user name and any password. Komga keeps the chapter only: KOReader/Honmani open at the
   chapter start from the other device (Honmani then uses the percentage). Kavita (untested): the API key
   is part of the address, `<address>/api/koreader/<API key>`, with any user name and password.
-- Status: Settings -> Books and sync shows "Last synced ... ago" / "Not synced yet". Server off, turn a page -> "Last
+- Status: Settings -> Books, manga and sync shows "Last synced ... ago" / "Not synced yet". Server off, turn a page -> "Last
   attempt failed ...: server unreachable" (or wrong login, HTTP status); that book's reader menu starts
   with "Progress sync failed: ..." and "Sync now"; other books no hint. Server back -> "Sync now" (or the
   next sync) clears both.
@@ -418,7 +418,7 @@ adb shell bmgr enable false
 
 ## Watched folder
 
-- Settings -> Books and sync -> Watched folder (default none, no network, no background work). Push
+- Settings -> Books, manga and sync -> Watched folder (default none, no network, no background work). Push
   a few EPUBs into a new folder (`adb push x.epub /sdcard/Documents/honmani-watch/`; Android 11+
   refuses the root of Downloads), choose it, open the library: the books appear, one summary line
   ("N new books from the watched folder"); opening the library again shows nothing and does not read
@@ -624,3 +624,13 @@ and log in the artifact `windows-smoke-test`). By hand on a real PC:
 - ttu's Google Drive / OneDrive sync and backup downloads do not work.
 - Dictionary images are not shown.
 - ttu's web fonts (chosen in its settings) bring back a 10 s wait on opening books (not bundled).
+
+## Manga: between chapters, landscape, categories, history
+
+- Zoom a page, drag it to its edge: it stops; the next swipe from there turns.
+- Page 1 of a later chapter: a tap or swipe back shows the card "The chapter begins here", once more opens the last page of the chapter before.
+- Long strip: scroll on at the end card -> next chapter; scroll back at the top -> the chapter before, at its end.
+- Hold the phone sideways, tap a word: the panel stands beside the page; a tap beside it closes it. Also in the long strip: the bubble stays in view.
+- Hold a cover -> New category; the row of categories above the shelf's buttons filters, the pencil renames or deletes.
+- Clock button -> chapters by day; a tap goes on reading.
+- "Back to series" on the end card opens the chapters, also when the manga was opened from "Continue reading".

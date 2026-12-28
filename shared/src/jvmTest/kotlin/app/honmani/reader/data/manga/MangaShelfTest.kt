@@ -148,4 +148,51 @@ class MangaShelfTest {
         val (red, green, blue) = MangaPageLook(warm = 1f).apply(255f)
         assertTrue(red == 255f && green in 200f..230f && blue in 100f..130f)
     }
+
+    @Test
+    fun sortsByWhatCameLastAndKnowsTheCategories() {
+        val entries = MangaShelf.entries(
+            MangaLibrarySnapshot(
+                series = listOf(
+                    series("a").copy(addedAt = 30, categories = listOf("Later")),
+                    series("b").copy(addedAt = 10, categories = listOf("Now", "Later")),
+                    series("c").copy(addedAt = 20),
+                ),
+                chapters = listOf(
+                    chapter("a", 1).copy(addedAt = 5),
+                    chapter("b", 1).copy(addedAt = 9),
+                    // No longer here: it is not new.
+                    chapter("c", 1, here = false).copy(addedAt = 99),
+                ),
+            ),
+        )
+        assertEquals(listOf("a", "c", "b"), ids(MangaShelf.sorted(entries, MangaSort.ADDED)))
+        assertEquals(listOf("b", "a", "c"), ids(MangaShelf.sorted(entries, MangaSort.NEW_CHAPTERS)))
+        assertEquals(listOf("Later", "Now"), MangaShelf.categories(entries))
+    }
+
+    @Test
+    fun theHistoryHasWhatWasReadButNotWhatWasOnlyMarked() {
+        val library = MangaLibrarySnapshot(
+            series = listOf(series("a")),
+            chapters = listOf(
+                chapter("a", 1, MangaReadStatus.COMPLETED).copy(lastPage = 19, lastReadAt = 100, updatedAt = 100),
+                chapter("a", 2, MangaReadStatus.COMPLETED).copy(lastReadAt = 900, updatedAt = 900),
+                chapter("a", 3, MangaReadStatus.IN_PROGRESS).copy(lastPage = 4, lastReadAt = 300, updatedAt = 300),
+                // Taken over from Mihon: read there long before.
+                chapter("a", 4, MangaReadStatus.COMPLETED, here = false).copy(lastReadAt = 200, updatedAt = 950),
+                chapter("a", 5),
+                // Read to its end and looked at again from the first page.
+                chapter("a", 6, MangaReadStatus.COMPLETED).copy(lastReadAt = 400, updatedAt = 400, openedAt = 400),
+            ),
+        )
+        assertEquals(listOf("ch:6", "ch:3", "ch:4", "ch:1"), MangaShelf.history(library).map { it.chapter.canonicalChapterKey })
+    }
+
+    @Test
+    fun withoutColoursEveryChannelIsTheSameLightness() {
+        val m = MangaPageLook(grey = true).matrix()
+        for (channel in 0..2) assertEquals(listOf(0.2126f, 0.7152f, 0.0722f), (0..2).map { m[channel * 5 + it] })
+        assertFalse(MangaPageLook(grey = true).plain)
+    }
 }

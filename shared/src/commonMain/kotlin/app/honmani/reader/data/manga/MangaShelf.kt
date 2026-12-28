@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.asStateFlow
 /** How far a series on this device is read. */
 enum class MangaSeriesStatus { NOT_STARTED, READING, FINISHED }
 
-enum class MangaSort { RECENT, UNREAD, EASIEST, HARDEST, TITLE }
+enum class MangaSort { RECENT, NEW_CHAPTERS, ADDED, UNREAD, EASIEST, HARDEST, TITLE }
 
 /** A series as the shelf shows it, worked out once from the whole library. */
 data class MangaShelfEntry(
@@ -22,6 +22,8 @@ data class MangaShelfEntry(
     /** Chapters on the device, and those of them that are not read. */
     val downloaded: Int,
     val unread: Int,
+    /** When the newest of its chapters came to this device; 0 if not known. */
+    val newestChapterAt: Long = 0L,
 ) {
     val onDevice: Boolean get() = downloaded > 0
 
@@ -42,12 +44,14 @@ object MangaShelf {
                 series = series,
                 status = when {
                     read == 0 && !halfRead -> MangaSeriesStatus.NOT_STARTED
-                    unread == 0 && !halfRead -> MangaSeriesStatus.FINISHED
+                    // One begun that is no longer here holds nothing up.
+                    unread == 0 -> MangaSeriesStatus.FINISHED
                     else -> MangaSeriesStatus.READING
                 },
                 read = read,
                 downloaded = own.count { it.isDownloaded },
                 unread = unread,
+                newestChapterAt = own.maxOfOrNull { if (it.isDownloaded) it.addedAt else 0L } ?: 0L,
             )
         }
     }
@@ -59,12 +63,28 @@ object MangaShelf {
         return entries.sortedWith(
             when (sort) {
                 MangaSort.RECENT -> compareByDescending<MangaShelfEntry> { it.series.lastReadAt }
+                MangaSort.NEW_CHAPTERS -> compareByDescending { it.newestChapterAt }
+                MangaSort.ADDED -> compareByDescending { it.series.addedAt }
                 MangaSort.UNREAD -> compareByDescending { it.unread }
                 MangaSort.EASIEST -> compareBy(nullsLast()) { grade(it) }
                 MangaSort.HARDEST -> compareBy(nullsLast(reverseOrder())) { grade(it) }
                 MangaSort.TITLE -> byTitle
             }.then(byTitle),
         )
+    }
+
+    /** The reader's own shelves that have something on them. */
+    fun categories(entries: List<MangaShelfEntry>): List<String> =
+        entries.flatMap { it.series.categories.orEmpty() }.distinct().sortedWith(NaturalOrderComparator)
+
+    /** The chapters read here or in Mihon, the last read first ([MangaChapter.readAt]). */
+    fun history(library: MangaLibrarySnapshot): List<MangaRead> {
+        val series = library.series.associateBy { it.seriesId }
+        return library.chapters
+            .filter { it.readAt > 0L }
+            .sortedByDescending { it.readAt }
+            .take(HISTORY)
+            .mapNotNull { chapter -> series[chapter.seriesId]?.let { MangaRead(it, chapter) } }
     }
 
     /** By title or another title, whatever the case, the spaces and hiragana or katakana. */
@@ -135,7 +155,14 @@ object MangaShelf {
         JapaneseText.toHiragana(MangaSeriesId.normalizeTitle(text)).filterNot { it.isWhitespace() }
 
     const val AHEAD = 3
+    private const val HISTORY = 200
 }
+
+/** A chapter that was read, for the list of what was read when. */
+data class MangaRead(val series: MangaSeries, val chapter: MangaChapter)
+
+/** What is around the pages. */
+enum class MangaBackground { DARK, BLACK, WHITE }
 
 /** Which chapters of a series its list shows, and in which order. */
 enum class MangaChapterFilter { ALL, UNREAD, BOOKMARKED }
@@ -147,11 +174,11 @@ enum class MangaRotation { AUTO, PORTRAIT, LANDSCAPE }
 enum class MangaEdgeTaps { SIDES, ONWARD, OFF }
 
 /** How the pages look on screen: [dim] and [warm] from 0 (as drawn) to 1. */
-data class MangaPageLook(val dim: Float = 0f, val warm: Float = 0f, val inverted: Boolean = false) {
-    val plain: Boolean get() = dim <= 0f && warm <= 0f && !inverted
+data class MangaPageLook(val dim: Float = 0f, val warm: Float = 0f, val inverted: Boolean = false, val grey: Boolean = false) {
+    val plain: Boolean get() = dim <= 0f && warm <= 0f && !inverted && !grey
 
     /**
-     * The page's colours as a 4x5 matrix: inverted first, then less blue (and a little less green) for warmth,
+     * The page's colours as a 4x5 matrix: without colour and inverted first, then less blue (and a little less green) for warmth,
      * then darker. [MAX_DIM] keeps the darkest page readable.
      */
     fun matrix(): FloatArray {
@@ -160,7 +187,8 @@ data class MangaPageLook(val dim: Float = 0f, val warm: Float = 0f, val inverted
         val gains = floatArrayOf(light, light * (1f - 0.18f * warmth), light * (1f - 0.55f * warmth))
         return FloatArray(20).also { m ->
             for (channel in 0..2) {
-                m[channel * 5 + channel] = if (inverted) -gains[channel] else gains[channel]
+                val gain = if (inverted) -gains[channel] else gains[channel]
+                if (grey) LIGHTNESS.forEachIndexed { from, share -> m[channel * 5 + from] = gain * share } else m[channel * 5 + channel] = gain
                 m[channel * 5 + 4] = if (inverted) 255f * gains[channel] else 0f
             }
             m[18] = 1f
@@ -169,6 +197,9 @@ data class MangaPageLook(val dim: Float = 0f, val warm: Float = 0f, val inverted
 
     private companion object {
         const val MAX_DIM = 0.8f
+
+        /** How bright red, green and blue look (Rec. 709). */
+        val LIGHTNESS = floatArrayOf(0.2126f, 0.7152f, 0.0722f)
     }
 }
 
@@ -222,9 +253,14 @@ class MangaShelfSettings(private val store: KeyValueStore) {
     val backupHintDismissed: StateFlow<Boolean> = _backupHintDismissed.asStateFlow()
 
     private val _look = MutableStateFlow(
-        MangaPageLook(store.getInt(KEY_DIM, 0) / 100f, store.getInt(KEY_WARM, 0) / 100f, store.getBoolean(KEY_INVERTED, false)),
+        MangaPageLook(store.getInt(KEY_DIM, 0) / 100f, store.getInt(KEY_WARM, 0) / 100f, store.getBoolean(KEY_INVERTED, false), store.getBoolean(KEY_GREY, false)),
     )
     val look: StateFlow<MangaPageLook> = _look.asStateFlow()
+
+    private val _background = MutableStateFlow(
+        MangaBackground.entries.firstOrNull { it.name == store.getString(KEY_BACKGROUND, null) } ?: MangaBackground.DARK,
+    )
+    val background: StateFlow<MangaBackground> = _background.asStateFlow()
 
     private val _rotation = MutableStateFlow(
         MangaRotation.entries.firstOrNull { it.name == store.getString(KEY_ROTATION, null) } ?: MangaRotation.AUTO,
@@ -259,8 +295,14 @@ class MangaShelfSettings(private val store: KeyValueStore) {
             putInt(KEY_DIM, (look.dim * 100).roundToInt())
             putInt(KEY_WARM, (look.warm * 100).roundToInt())
             putBoolean(KEY_INVERTED, look.inverted)
+            putBoolean(KEY_GREY, look.grey)
         }
         _look.value = look
+    }
+
+    fun setBackground(background: MangaBackground) {
+        store.edit { putString(KEY_BACKGROUND, background.name) }
+        _background.value = background
     }
 
     fun setRotation(rotation: MangaRotation) {
@@ -343,6 +385,8 @@ class MangaShelfSettings(private val store: KeyValueStore) {
         const val KEY_DIM = "manga_dim"
         const val KEY_WARM = "manga_warm"
         const val KEY_INVERTED = "manga_inverted"
+        const val KEY_GREY = "manga_grey"
+        const val KEY_BACKGROUND = "manga_background"
         const val KEY_ROTATION = "manga_rotation"
         const val KEY_EDGE_TAPS = "manga_edge_taps"
         const val KEY_VOLUME_KEYS = "manga_volume_keys"

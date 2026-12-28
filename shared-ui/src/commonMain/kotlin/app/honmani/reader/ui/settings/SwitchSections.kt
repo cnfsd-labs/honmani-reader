@@ -98,7 +98,7 @@ fun WidgetRefreshSection() {
     }
 }
 
-/** Settings → Books and sync: whether the automatic import from book servers runs on mobile data. */
+/** Settings → Books, manga and sync: whether the automatic import from book servers runs on mobile data. */
 @Composable
 fun MobileDataSection() {
     val settings = LocalHonmaniContainer.current.downloadSettings
