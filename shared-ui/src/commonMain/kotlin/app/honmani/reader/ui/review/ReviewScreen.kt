@@ -131,6 +131,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -207,7 +208,9 @@ import app.honmani.reader.sharedui.resources.review_from_book
 import app.honmani.reader.sharedui.resources.review_go_on_today
 import app.honmani.reader.sharedui.resources.review_got_it
 import app.honmani.reader.sharedui.resources.review_left
+import app.honmani.reader.sharedui.resources.review_left_again
 import app.honmani.reader.sharedui.resources.review_left_new
+import app.honmani.reader.sharedui.resources.review_left_new_again
 import app.honmani.reader.sharedui.resources.review_mark_known
 import app.honmani.reader.sharedui.resources.review_mark_known_note
 import app.honmani.reader.sharedui.resources.review_more
@@ -482,7 +485,7 @@ fun ReviewScreen(
                         if (state.speakers && card != null) {
                             // Hearing the word gives its reading away.
                             if (state.revealed || state.card == null || state.listenFirst) Speakers(
-                                withSentence = state.showSentence && card.sentence != null,
+                                withSentence = (state.showSentence || state.revealed) && card.sentence != null,
                                 speaking = state.speaking,
                                 onWord = viewModel::speakWord,
                                 onSentence = viewModel::speakSentence,
@@ -657,7 +660,9 @@ private fun ReviewTopBar(
             Text(
                 text = when {
                     card == null -> stringResource(Res.string.review_title)
+                    state.remainingNew > 0 && state.remainingAgain > 0 -> stringResource(Res.string.review_left_new_again, state.remaining, state.remainingNew, state.remainingAgain)
                     state.remainingNew > 0 -> stringResource(Res.string.review_left_new, state.remaining, state.remainingNew)
+                    state.remainingAgain > 0 -> stringResource(Res.string.review_left_again, state.remaining, state.remainingAgain)
                     else -> stringResource(Res.string.review_left, state.remaining)
                 },
                 style = MaterialTheme.typography.titleMedium,
@@ -927,6 +932,49 @@ private fun CardFace(
                 if (motionOn) scroll.animateScrollTo(target, tween(SCROLL_MS)) else scroll.scrollTo(target)
             }
         }
+        // The sentence, its words to be tapped once the answer shows; on the front, or on the back of a card that asks for the word alone.
+        val sentenceText: @Composable (ReviewSentence, TextStyle) -> Unit = { sentence, style ->
+            var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+            var place by remember { mutableStateOf<LayoutCoordinates?>(null) }
+            if (revealed && leave == null) {
+                DisposableEffect(sentence) {
+                    onSentencePlaced { point ->
+                        val at = place?.takeIf { it.isAttached }
+                        val inside = at?.localPositionOf(at.findRootCoordinates(), point)
+                        val text = layout
+                        if (inside == null || text == null || inside.y < 0 || inside.y > text.size.height) {
+                            null
+                        } else {
+                            text.characterAt(inside)?.also { tappedNow(at.localToRoot(Offset(0f, text.getLineBottom(text.getLineForOffset(it)))).y) }
+                        }
+                    }
+                    onDispose { onSentencePlaced(null) }
+                }
+            }
+            Text(
+                marked(sentence, lookedUp),
+                style = style.ja(),
+                textAlign = if (sentence.text.length > LONG_SENTENCE_CHARS) TextAlign.Start else TextAlign.Center,
+                onTextLayout = { layout = it },
+                modifier = Modifier
+                    .onGloballyPositioned { place = it }
+                    .fillMaxWidth()
+                    .then(
+                        if (revealed) {
+                            Modifier.pointerInput(sentence) { 
+                                detectTapGestures { tap ->
+                                    val text = layout ?: return@detectTapGestures
+                                    val at = text.characterAt(tap) ?: return@detectTapGestures
+                                    place?.takeIf { it.isAttached }?.let { tappedNow(it.localToRoot(Offset(0f, text.getLineBottom(text.getLineForOffset(at)))).y) }
+                                    lookUpNow(at)
+                                }
+                            }
+                        } else {
+                            Modifier
+                        },
+                    ),
+            )
+        }
         val cardBody: @Composable () -> Unit = {
             Column(
                 modifier = Modifier
@@ -958,46 +1006,7 @@ private fun CardFace(
                     // The front reveals the answer wherever it is tapped; with the answer there, words are looked up as in a book.
                     val word = if (revealed) Modifier.pointerInput(card.wordId) { detectTapGestures { lookUpNow(null) } } else Modifier
                     if (sentence != null) {
-                        var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
-                        var place by remember { mutableStateOf<LayoutCoordinates?>(null) }
-                        if (revealed && leave == null) {
-                            DisposableEffect(sentence) {
-                                onSentencePlaced { point ->
-                                    val at = place?.takeIf { it.isAttached }
-                                    val inside = at?.localPositionOf(at.findRootCoordinates(), point)
-                                    val text = layout
-                                    if (inside == null || text == null || inside.y < 0 || inside.y > text.size.height) {
-                                        null
-                                    } else {
-                                        text.characterAt(inside)?.also { tappedNow(at.localToRoot(Offset(0f, text.getLineBottom(text.getLineForOffset(it)))).y) }
-                                    }
-                                }
-                                onDispose { onSentencePlaced(null) }
-                            }
-                        }
-                        Text(
-                            marked(sentence, lookedUp),
-                            style = MaterialTheme.typography.headlineSmall.ja(),
-                            textAlign = if (sentence.text.length > LONG_SENTENCE_CHARS) TextAlign.Start else TextAlign.Center,
-                            onTextLayout = { layout = it },
-                            modifier = Modifier
-                                .onGloballyPositioned { place = it }
-                                .fillMaxWidth()
-                                .then(
-                                    if (revealed) {
-                                        Modifier.pointerInput(sentence) { 
-                                            detectTapGestures { tap ->
-                                                val text = layout ?: return@detectTapGestures
-                                                val at = text.characterAt(tap) ?: return@detectTapGestures
-                                                place?.takeIf { it.isAttached }?.let { tappedNow(it.localToRoot(Offset(0f, text.getLineBottom(text.getLineForOffset(at)))).y) }
-                                                lookUpNow(at)
-                                            }
-                                        }
-                                    } else {
-                                        Modifier
-                                    },
-                                ),
-                        )
+                        sentenceText(sentence, MaterialTheme.typography.headlineSmall)
                     } else {
                         Text(card.expression, style = MaterialTheme.typography.displaySmall.ja(), textAlign = TextAlign.Center, modifier = word)
                     }
@@ -1050,7 +1059,11 @@ private fun CardFace(
                             modifier = Modifier.padding(top = 4.dp),
                         )
                     }
-                    if (sentence != null && card.sentenceMeaning.isNotEmpty()) {
+                    if (sentence == null) card.sentence?.let {
+                        Spacer(Modifier.height(16.dp))
+                        sentenceText(it, MaterialTheme.typography.titleLarge)
+                    }
+                    if (card.sentence != null && card.sentenceMeaning.isNotEmpty()) {
                         Spacer(Modifier.height(12.dp))
                         Text(
                             card.sentenceMeaning,

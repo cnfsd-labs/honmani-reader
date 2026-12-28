@@ -344,7 +344,7 @@ fun ReviewPage(
                 OutlinedButton(onClick = decks.onAdd) { Text(stringResource(Res.string.deck_add)) }
             }
             Spacer(Modifier.weight(1f))
-            if (askLookups && state.mode == ReviewPageMode.Due) LookupsQuestion(onLookupsAnswered)
+            if (askLookups && state.mode != ReviewPageMode.NoWords) LookupsQuestion(onLookupsAnswered)
             // Whoever comes from Anki looks for it here; with a deck there it is under "What to review".
             if (state.mode != ReviewPageMode.NoWords && decks.decks.isEmpty() && decks.onAdd != null) {
                 TextButton(onClick = decks.onAdd) { Text(stringResource(Res.string.deck_add)) }
@@ -403,7 +403,7 @@ fun ReviewPage(
 
 /** Asked once: who made each Anki card by choice wants to know that a look-up is enough here, and may not want that. */
 @Composable
-private fun LookupsQuestion(onAnswer: (onlyStarred: Boolean) -> Unit) {
+internal fun LookupsQuestion(onAnswer: (onlyStarred: Boolean) -> Unit) {
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,

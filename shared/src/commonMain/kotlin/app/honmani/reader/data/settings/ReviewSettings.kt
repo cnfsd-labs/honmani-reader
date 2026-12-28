@@ -10,8 +10,8 @@ import kotlinx.coroutines.flow.asStateFlow
 /** When a review card says its audio without a button press. */
 enum class ReviewAutoPlay { OFF, ON_REVEAL, ON_SHOW }
 
-/** What review auto-play says. */
-enum class ReviewAutoPlayContent { WORD, SENTENCE }
+/** What review auto-play says; [BOTH]: the word, then its sentence. */
+enum class ReviewAutoPlayContent { WORD, SENTENCE, BOTH }
 
 /** Which new words a session takes first: the reader's own (looked up) and the Anki decks' in turns, or one before the other. */
 enum class NewOrder { TURNS, OWN_FIRST, DECKS_FIRST }
@@ -65,7 +65,9 @@ class ReviewSettings(private val preferences: KeyValueStore) {
     /** The Review page asked once whether every word looked up becomes a card or only the starred ones; of this device only. */
     val askedLookups: StateFlow<Boolean> = _askedLookups.asStateFlow()
 
-    fun setAskedLookups() {
+    /** The answer to it. */
+    fun answerLookups(onlyStarred: Boolean) {
+        if (onlyStarred) setNewStarredOnly(true)
         _askedLookups.value = true
         preferences.edit { putBoolean(KEY_ASKED_LOOKUPS, true) }
     }

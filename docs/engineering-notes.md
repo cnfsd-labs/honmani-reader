@@ -202,6 +202,9 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
   lost second question for who left in between.
   Which words passed once today is kept in `ReviewSettings.passedOnce` (this device, this day), and Undo reaches ten minutes into the session left before
   (`ReviewSession.follow`): two judges from Anki left a review half way and called the lost answer the one reason not to switch.
+- **Wrong word saved** (`WordRepository.replace`, "Wrong word?" under Edit): the sentences move to the word that was meant, the reviews do not: they asked for another word. Furigana that
+  only voices the word's reading (太鼓 read だいこ) names no other word (`Furigana.unvoiced`); it used to put 大根 first.
+- **"The word alone"** hides the sentence on the front only; the answer shows it, its translation and its sound.
 - **A forgotten card stays in the day** (`ReviewRules.grade`): "in 10 minutes" is capped before the day's end, else a card forgotten at 23:55 left the
   day's count and the page said "done". Weeks in Statistics run Monday to Sunday like the calendar, the current one named as unfinished.
 - **Package with progress** (`anki/AnkiPackage.kt`): reviewed words go out as review cards (`due` in days from `crt`, `ivl` reaching back to the last review, FSRS memory in `cards.data`, answers in `revlog`, `schedVer` 2: without it Anki turns first "Good" answers into "Easy"),

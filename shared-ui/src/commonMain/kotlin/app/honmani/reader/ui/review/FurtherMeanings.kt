@@ -3,6 +3,7 @@ package app.honmani.reader.ui.review
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import app.honmani.reader.data.review.ReviewSentence
 import app.honmani.reader.data.words.WordRepository
 import app.honmani.reader.lookup.LookupGroups
 import app.honmani.reader.lookup.Sense
@@ -49,4 +50,23 @@ internal fun rememberSenses(expression: String, reading: String): List<String> {
     return found
 }
 
+/** Another word that can stand where one was saved; [length]: how much of the sentence it covers. */
+class OtherWord(val expression: String, val reading: String, val meaning: String, val length: Int)
+
+/** The other words the dictionaries find in [sentence] where [expression] was looked up, best first; null until looked up. */
+@Composable
+internal fun rememberOtherWords(expression: String, reading: String, sentence: ReviewSentence): List<OtherWord>? {
+    val container = LocalHonmaniContainer.current
+    val found by produceState<List<OtherWord>?>(null, expression, reading, sentence) {
+        value = withContext(Dispatchers.Default) {
+            LookupGroups.from(container.dictionaryLookup.lookup(sentence.text.substring(sentence.start)))
+                .filter { it.expression != expression || it.reading != reading }
+                .map { group -> OtherWord(group.expression, group.reading, group.sections.firstOrNull()?.senses?.firstOrNull()?.glosses.orEmpty().joinToString("; "), group.source.length) }
+                .take(OTHER_WORDS)
+        }
+    }
+    return found
+}
+
+private const val OTHER_WORDS = 20
 private const val FURTHER_MEANINGS = 2

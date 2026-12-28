@@ -1,5 +1,6 @@
 package app.honmani.reader.ui.review
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,6 +31,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import app.honmani.reader.data.review.ReviewSentence
@@ -47,6 +49,9 @@ import app.honmani.reader.sharedui.resources.review_sentence_label
 import app.honmani.reader.sharedui.resources.review_sentence_note
 import app.honmani.reader.sharedui.resources.review_sentence_title
 import app.honmani.reader.sharedui.resources.review_sentence_without
+import app.honmani.reader.sharedui.resources.word_wrong_none
+import app.honmani.reader.sharedui.resources.word_wrong_note
+import app.honmani.reader.sharedui.resources.word_wrong_title
 import app.honmani.reader.ui.theme.ja
 import org.jetbrains.compose.resources.stringResource
 
@@ -91,6 +96,33 @@ internal fun MeaningDialog(expression: String, reading: String, meaning: String,
             }
         }
     }
+}
+
+/** "Wrong word?": the words that can stand in [sentence] where [expression] was saved; a tap puts one in its place. */
+@Composable
+internal fun WordChoiceDialog(expression: String, reading: String, sentence: ReviewSentence, onPick: (OtherWord) -> Unit, onDismiss: () -> Unit) {
+    val others = rememberOtherWords(expression, reading, sentence)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.word_wrong_title, expression), style = LocalTextStyle.current.ja()) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(stringResource(if (others?.isEmpty() == true) Res.string.word_wrong_none else Res.string.word_wrong_note), style = MaterialTheme.typography.bodyMedium)
+                for (other in others.orEmpty()) {
+                    Column(Modifier.fillMaxWidth().clickable(role = Role.Button) { onPick(other) }.heightIn(min = 48.dp).padding(vertical = 8.dp)) {
+                        Text(
+                            listOf(other.expression, other.reading).filter { it.isNotEmpty() }.distinct().joinToString("  "),
+                            style = MaterialTheme.typography.titleMedium.ja(),
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Text(other.meaning, style = MaterialTheme.typography.bodyMedium.ja(), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
+    )
 }
 
 /** Writes the reader's note on a word; an empty one removes it. */

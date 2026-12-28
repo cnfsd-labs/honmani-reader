@@ -456,6 +456,34 @@ class WordRepository(
         true
     }
 
+    /**
+     * The reader meant another word where [id] was saved: [expression] read [reading] takes its place with its sentences,
+     * in which the word now covers [length] characters. It is a new word to learn: the reviews were of the wrong one.
+     */
+    suspend fun replace(id: Long, expression: String, reading: String, gloss: String, length: Int): Boolean = database.inWriteTransaction {
+        val old = delete(id) ?: return@inWriteTransaction false
+        fun end(start: Int, sentence: String) = (start + length).coerceAtMost(sentence.length)
+        val lookups = old.lookups.map { lookup ->
+            val end = end(lookup.surfaceStart, lookup.sentence)
+            if (lookup.surfaceStart in 0 until end) lookup.copy(surface = lookup.sentence.substring(lookup.surfaceStart, end), surfaceEnd = end) else lookup
+        }
+        val known = dao.find(expression, reading)
+        if (known != null) {
+            dao.insertLookups(lookups.map { it.copy(id = 0, wordId = known.id) })
+            return@inWriteTransaction true
+        }
+        val word = old.word
+        dao.insert(
+            word.copy(
+                expression = expression, reading = reading, gloss = gloss.take(MAX_GLOSS_LENGTH), furigana = "", status = WordStatus.LEARNING, learnedAt = null,
+                ankiNoteId = null, scheduler = WordScheduler.HONMANI, lastSurfaceEnd = end(word.lastSurfaceStart, word.lastSentence),
+            ),
+            byReader = true,
+        )
+        dao.insertLookups(lookups)
+        true
+    }
+
     companion object {
         /** Identifies a word by written form and reading, as in [inAnki]. */
         fun key(expression: String, reading: String) = "$expression\u0000$reading"

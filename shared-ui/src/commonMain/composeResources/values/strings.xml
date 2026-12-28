@@ -1516,7 +1516,7 @@
     <string name="settings_deck_import">Study an Anki deck</string>
     <string name="settings_deck_import_details">Adds a deck file (.apkg) to your reviews, with its sound and pictures.</string>
     <string name="deck_add">Add an Anki deck…</string>
-    <string name="deck_settings_intro">Its words join your reviews with their sound and pictures. How often a word comes is worked out here, not in Anki.</string>
+    <string name="deck_settings_intro">Its words join your reviews with their sound and pictures. Your progress comes along if the file holds it: tick “Include scheduling information” when you export from Anki. From then on you review here.</string>
     <string name="deck_add_hint">A file ending in .apkg, for example from ankiweb.net/shared/decks</string>
     <string name="deck_about">About this deck: %1$s</string>
     <string name="deck_reading_file">Reading the deck…</string>
@@ -1556,7 +1556,7 @@
         <item quantity="one">%1$d card makes no word of its own: it has none, or repeats one and only adds its meaning there.</item>
         <item quantity="other">%1$d cards make no word of their own: they have none, or repeat one and only add their meaning there.</item>
     </plurals>
-    <string name="deck_progress_none">This deck comes without review progress from Anki: its words start as new. To bring your own, export the deck from Anki with scheduling included.</string>
+    <string name="deck_progress_none">This file holds no review progress: its words start as new. To bring yours, export the deck from Anki with “Include scheduling information” ticked.</string>
     <string name="deck_again">You added this deck before. Its words, pictures and sounds are updated; your progress stays.</string>
     <string name="deck_update">Update the deck</string>
     <plurals name="deck_updated">
@@ -1627,6 +1627,8 @@
     <string name="review_lookups_note">With “Only starred”, the others stay in your word list and are not asked. You can change this in the review settings.</string>
     <string name="review_lookups_starred">Only starred</string>
     <string name="review_lookups_all">All of them</string>
+    <string name="review_left_new_again">%1$d left · %2$d new · %3$d once more</string>
+    <string name="review_left_again">%1$d left · %2$d once more</string>
     <string name="review_left_new">%1$d left · %2$d new</string>
     <string name="review_left">%1$d left</string>
     <string name="review_show_answer">Show answer</string>
@@ -1710,6 +1712,11 @@
     <string name="word_edit">Edit</string>
     <string name="word_history">History</string>
     <string name="word_history_title">History of %1$s</string>
+    <string name="word_wrong">Wrong word?</string>
+    <string name="word_wrong_title">Not %1$s?</string>
+    <string name="word_wrong_note">Tap the word that was meant. It takes this one’s place, with its sentence, as a new word.</string>
+    <string name="word_wrong_none">The dictionaries find no other word in this place.</string>
+    <string name="word_history_once">Answered once today. The second answer will be its first review.</string>
     <string name="word_history_none">Not reviewed yet.</string>
     <string name="word_history_reviews">Reviews</string>
     <string name="word_history_forgotten">Forgotten</string>
@@ -1772,13 +1779,14 @@
     <string name="review_settings_speakers">Audio buttons on cards</string>
     <string name="review_settings_speakers_details">Buttons that say the word and read the sentence aloud.</string>
     <string name="review_settings_auto_play">Play audio automatically</string>
-    <string name="review_settings_auto_play_summary">The word is said without a tap. Needs audio buttons on cards.</string>
+    <string name="review_settings_auto_play_summary">Says the word or its sentence without a tap. Needs audio buttons on cards.</string>
     <string name="review_settings_auto_play_details">Needs audio buttons on cards. The word plays from an Anki deck's recording if there is one, otherwise with the device's voice. A sentence plays from the book's paired audiobook if there is one, otherwise with the device's voice; a card without a sentence plays its word. Stays quiet when the device is on silent or vibrate. Playing when a card shows gives away the reading.</string>
     <string name="review_settings_auto_play_off">Off</string>
     <string name="review_settings_auto_play_reveal">When the answer shows (suggested)</string>
     <string name="review_settings_auto_play_show">When the card shows</string>
     <string name="review_settings_auto_play_content">What to play</string>
     <string name="review_settings_auto_play_word">Word</string>
+    <string name="review_settings_auto_play_both">Word, then sentence</string>
     <string name="review_settings_auto_play_sentence">Sentence</string>
     <string name="review_settings_manga_picture">Manga picture on the answer</string>
     <string name="review_settings_manga_picture_details">A word you looked up in a manga shows the drawing it was in, as long as the chapter is on this device.</string>

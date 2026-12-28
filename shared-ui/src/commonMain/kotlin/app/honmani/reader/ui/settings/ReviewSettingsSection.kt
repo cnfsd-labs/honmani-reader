@@ -48,6 +48,7 @@ import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_cancel
 import app.honmani.reader.sharedui.resources.action_ok
 import app.honmani.reader.sharedui.resources.review_reminder_off
+import app.honmani.reader.sharedui.resources.review_settings_auto_play_both
 import app.honmani.reader.sharedui.resources.review_settings_auto_play_content
 import app.honmani.reader.sharedui.resources.review_settings_auto_play_details
 import app.honmani.reader.sharedui.resources.review_settings_auto_play_off
@@ -181,6 +182,12 @@ fun ReviewSettingsSection(inSheet: Boolean = false) {
                 onClick = { settings.setAutoPlayContent(ReviewAutoPlayContent.SENTENCE) },
                 enabled = speakers,
                 label = { Text(stringResource(Res.string.review_settings_auto_play_sentence)) },
+            )
+            FilterChip(
+                selected = autoPlayContent == ReviewAutoPlayContent.BOTH,
+                onClick = { settings.setAutoPlayContent(ReviewAutoPlayContent.BOTH) },
+                enabled = speakers,
+                label = { Text(stringResource(Res.string.review_settings_auto_play_both)) },
             )
         }
     }

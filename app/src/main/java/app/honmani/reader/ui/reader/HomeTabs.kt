@@ -194,7 +194,7 @@ internal fun HomeTabs(
                         reviewDue = reviewDue,
                         reviewNew = reviewNew.available,
                         reviewHeld = reviewNew.held,
-                        onLearnMore = container::learnMoreToday,
+                        onLearnMore = { container.learnMoreToday { overlays.reviewShown = true } },
                         dueIds = dueToday.mapTo(HashSet()) { it.id },
                         onStartReview = { overlays.reviewShown = true },
                         readNext = libraryState.readNext(),

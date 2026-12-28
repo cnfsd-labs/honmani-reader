@@ -586,9 +586,12 @@ abstract class HonmaniContainer {
         (listOf(kana, hiragana) + words.map { it.expression }).distinct().take(MAX_WRITTEN_FORMS)
     }
 
-    /** "Learn more now": some of the new words the day's limit keeps for later. */
-    fun learnMoreToday() {
-        applicationScope.launch { reviewRepository.learnMoreToday(reviewSettings.newPerDay.value, LEARN_MORE) }
+    /** "Learn more now": some of the new words the day's limit keeps for later; [then] starts their review. */
+    fun learnMoreToday(then: () -> Unit) {
+        applicationScope.launch {
+            reviewRepository.learnMoreToday(reviewSettings.newPerDay.value, LEARN_MORE)
+            withContext(Dispatchers.Main) { then() }
+        }
     }
 
     val ankiExporter: AnkiExporter by lazy {

@@ -25,16 +25,18 @@ import app.honmani.reader.sharedui.resources.review_edit_note
 import app.honmani.reader.sharedui.resources.review_edit_sentence
 import app.honmani.reader.sharedui.resources.word_edit
 import app.honmani.reader.sharedui.resources.word_history
+import app.honmani.reader.sharedui.resources.word_wrong
 import app.honmani.reader.ui.reader.FuriganaDialog
 import app.honmani.reader.ui.review.MeaningDialog
 import app.honmani.reader.ui.review.MenuItem
 import app.honmani.reader.ui.review.NoteDialog
 import app.honmani.reader.ui.review.SentenceDialog
+import app.honmani.reader.ui.review.WordChoiceDialog
 import app.honmani.reader.ui.review.WordHistorySheet
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
-private enum class WordEdit { MEANING, SENTENCE, NOTE, FURIGANA }
+private enum class WordEdit { WORD, MEANING, SENTENCE, NOTE, FURIGANA }
 
 /** "Edit" of a word in the list: what a review card's menu can change, without waiting for its review. */
 @Composable
@@ -47,6 +49,7 @@ internal fun WordEditButton(word: WordEntity, lookups: List<WordLookupEntity>) {
         TextButton(onClick = { open = true }) { Text(stringResource(Res.string.word_edit)) }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             val close = { open = false }
+            if (sentence != null) MenuItem(Res.string.word_wrong, close) { edit = WordEdit.WORD }
             MenuItem(Res.string.review_edit_meaning, close) { edit = WordEdit.MEANING }
             if (sentence != null) MenuItem(Res.string.review_edit_sentence, close) { edit = WordEdit.SENTENCE }
             MenuItem(if (word.note.isEmpty()) Res.string.review_add_note else Res.string.review_edit_note, close) { edit = WordEdit.NOTE }
@@ -62,6 +65,9 @@ internal fun WordEditButton(word: WordEntity, lookups: List<WordLookupEntity>) {
     }
     when (edit) {
         null -> Unit
+        WordEdit.WORD -> if (sentence != null) {
+            WordChoiceDialog(word.expression, word.reading, sentence, onPick = { save { words.replace(word.id, it.expression, it.reading, it.meaning, it.length) } }, onDismiss = dismiss)
+        }
         WordEdit.MEANING -> MeaningDialog(word.expression, word.reading, word.gloss, onSave = { save { words.setGloss(word.id, it) } }, onDismiss = dismiss)
         WordEdit.SENTENCE -> if (sentence != null) {
             SentenceDialog(word.expression, sentence, onSave = { save { words.setSentence(word.id, sentence, it) } }, onDismiss = dismiss)

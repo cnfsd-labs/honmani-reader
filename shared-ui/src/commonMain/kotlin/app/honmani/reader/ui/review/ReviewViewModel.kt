@@ -32,11 +32,13 @@ import app.honmani.reader.sharedui.resources.word_ignored
 import java.io.File
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -91,6 +93,8 @@ data class ReviewUiState(
     val remaining: Int = 0,
     /** New words among them. */
     val remainingNew: Int = 0,
+    /** New words passed once that come again. */
+    val remainingAgain: Int = 0,
     val canUndo: Boolean = false,
     /** The action Undo would take back ([ReviewSession.lastAction]). */
     val lastAction: Long? = null,
@@ -363,7 +367,7 @@ class ReviewViewModel(
             return
         }
         val state = _state.value
-        val sentence = state.card?.sentence?.takeIf { state.showSentence } ?: return
+        val sentence = state.card?.sentence?.takeIf { state.showSentence || state.revealed } ?: return
         playing(ReviewSpeaking.SENTENCE) { recorded(state.card.sentenceRecording) { audio.sentence(sentence.text, sentence.bookId, sentence.bookTitle) } }
     }
 
@@ -425,17 +429,21 @@ class ReviewViewModel(
             HonmaniLog.d(AUDIO_TAG, "auto skipped ringer")
             return
         }
-        val sentence = card.sentence?.takeIf { state.showSentence }
+        val sentence = card.sentence?.takeIf { state.showSentence || trigger == AutoTrigger.REVEAL }
         val text = card.shownReading.ifBlank { card.expression }
         // A card with no sentence on show still has its word to say.
-        val sayWord = settings.autoPlayContent.value == ReviewAutoPlayContent.WORD || sentence == null
+        val content = settings.autoPlayContent.value
+        val sayWord = content != ReviewAutoPlayContent.SENTENCE || sentence == null
         beginSound(if (sayWord) ReviewSpeaking.WORD else ReviewSpeaking.SENTENCE)
         // A failed auto-play only goes to the log; the reader didn't ask for it.
         audioJob = viewModelScope.launch {
-            val problem = if (sayWord) {
-                recorded(card.wordRecording) { audio.word(text, phoneOnly = true) }
-            } else {
-                recorded(card.sentenceRecording) { audio.sentence(sentence!!.text, sentence.bookId, sentence.bookTitle) }
+            suspend fun saySentence() = recorded(card.sentenceRecording) { audio.sentence(sentence!!.text, sentence.bookId, sentence.bookTitle) }
+            var problem = if (sayWord) recorded(card.wordRecording) { audio.word(text, phoneOnly = true) } else saySentence()
+            if (problem == null && content == ReviewAutoPlayContent.BOTH && sentence != null) {
+                audio.playing.first { !it }
+                delay(BETWEEN_SOUNDS_MS)
+                _state.update { it.copy(speaking = ReviewSpeaking.SENTENCE) }
+                problem = saySentence()
             }
             if (problem != null) {
                 HonmaniLog.w(AUDIO_TAG, "auto-play failed: $problem")
@@ -526,7 +534,7 @@ class ReviewViewModel(
         val heldBack = if (card == null && limited) reviews.heldBackToday(perDay) else 0
         val dueToday = if (card == null && !limited) reviews.dueCountToday(perDay) else 0
         val tomorrow = if (card == null) reviews.dueTomorrow(perDay) else null
-        val today = if (card == null) reviews.reviewsToday() else 0
+        val today = if (card == null) reviews.reviewsToday() + reviews.passedOnce().size else 0
         if (!keepRevealed) showing++
         val shown = _state.value.let {
             it.copy(
@@ -536,6 +544,7 @@ class ReviewViewModel(
                 revealed = keepRevealed && it.revealed,
                 remaining = active.remaining,
                 remainingNew = active.remainingNew,
+                remainingAgain = active.remainingAgain,
                 canUndo = active.canUndo,
                 lastAction = active.lastAction,
                 forgotten = active.forgotten,
@@ -560,6 +569,9 @@ class ReviewViewModel(
     companion object {
         /** So long after leaving, its last answers can still be taken back in the next session. */
         private const val UNDO_AFTER_LEAVING_MS = 10 * 60_000L
+
+        /** Between the word and its sentence, played one after the other. */
+        private const val BETWEEN_SOUNDS_MS = 300L
 
         private const val AUDIO_TAG = "ReviewAudio"
 

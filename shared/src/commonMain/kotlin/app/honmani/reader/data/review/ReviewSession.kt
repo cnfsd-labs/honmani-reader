@@ -68,6 +68,9 @@ class ReviewSession(
     /** New words among the [remaining] that were not passed yet: goes down with each answer, though the word comes once more. */
     val remainingNew: Int get() = queue.count { it.card.state == ReviewState.NEW && it.word.id !in passedOnce }
 
+    /** New words passed once that wait for their second time. */
+    val remainingAgain: Int get() = queue.count { it.card.state == ReviewState.NEW && it.word.id in passedOnce }
+
     /** A pass of the current card brings it back in this session instead of on another day. */
     val asksAgain: Boolean
         get() = newTwice && current.let { it != null && it.card.state == ReviewState.NEW && it.word.id !in passedOnce } && queue.size > MIN_BETWEEN

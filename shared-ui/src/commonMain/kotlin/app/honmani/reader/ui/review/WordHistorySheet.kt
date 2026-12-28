@@ -34,6 +34,7 @@ import app.honmani.reader.sharedui.resources.word_history_forgotten
 import app.honmani.reader.sharedui.resources.word_history_lasts
 import app.honmani.reader.sharedui.resources.word_history_lasts_days
 import app.honmani.reader.sharedui.resources.word_history_none
+import app.honmani.reader.sharedui.resources.word_history_once
 import app.honmani.reader.sharedui.resources.word_history_reviews
 import app.honmani.reader.sharedui.resources.word_history_title
 import app.honmani.reader.ui.PullDownSheet
@@ -65,7 +66,7 @@ internal fun WordHistorySheet(wordId: Long, expression: String, onDismiss: () ->
             }
             val shown = history ?: return@LazyColumn
             if (shown.reviews.isEmpty()) {
-                item(key = "none") { Text(stringResource(Res.string.word_history_none), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                item(key = "none") { Text(stringResource(if (wordId in repository.passedOnce()) Res.string.word_history_once else Res.string.word_history_none), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             item(key = "figures") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -1,9 +1,13 @@
 package app.honmani.reader.ui.settings
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -23,8 +27,17 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -32,12 +45,15 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_clear
 import app.honmani.reader.sharedui.resources.settings_search_hint
 import app.honmani.reader.sharedui.resources.settings_search_none
 import app.honmani.reader.ui.InfoAction
+import app.honmani.reader.ui.theme.LocalMotionEnabled
+import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -100,7 +116,7 @@ fun SettingsSwitchRow(
             }
         },
         colors = rowColors,
-        modifier = modifier.toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange),
+        modifier = modifier.shownIfSought(title).toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange),
     )
 }
 
@@ -213,6 +229,37 @@ fun SettingsTextRow(
             null
         },
         colors = colors,
-        modifier = modifier,
+        modifier = modifier.shownIfSought(entry.title),
     )
 }
+
+/** The name of the setting a search in Settings was after: the screen opens scrolled to it. */
+internal val LocalSoughtSetting = staticCompositionLocalOf<StringResource?> { null }
+
+/** Brings the setting called [name] into sight if it is the one searched for, tinted for a moment so the eye finds it. */
+@Composable
+internal fun Modifier.shownIfSought(name: StringResource?): Modifier {
+    if (name == null || LocalSoughtSetting.current != name) return this
+    val requester = remember { BringIntoViewRequester() }
+    var size by remember { mutableStateOf(IntSize.Zero) }
+    val tint = remember { Animatable(SOUGHT_TINT) }
+    val moves = LocalMotionEnabled.current
+    LaunchedEffect(size != IntSize.Zero) {
+        if (size == IntSize.Zero) return@LaunchedEffect
+        // With room above and below, so that it stands clear of the screen's edge.
+        requester.bringIntoView(Rect(0f, -2f * size.height, size.width.toFloat(), 3f * size.height))
+        if (moves) {
+            tint.animateTo(0f, tween(durationMillis = 900, delayMillis = 900))
+        } else {
+            delay(1500)
+            tint.snapTo(0f)
+        }
+    }
+    val color = MaterialTheme.colorScheme.primary
+    return bringIntoViewRequester(requester).onSizeChanged { size = it }.drawWithContent {
+        drawContent()
+        drawRect(color, alpha = tint.value)
+    }
+}
+
+private const val SOUGHT_TINT = 0.24f

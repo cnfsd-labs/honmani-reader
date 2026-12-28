@@ -268,6 +268,7 @@ class ReviewSessionTest {
         val passed = left.current!!.word.id
         left.answer(Grade.GOOD)
         assertEquals(4 to 3, left.remaining to left.remainingNew)
+        assertEquals(1, left.remainingAgain)
         val next = session().also { it.start(); it.follow(left) }
         assertEquals(4 to 3, next.remaining to next.remainingNew)
         assertEquals(0, next.done)

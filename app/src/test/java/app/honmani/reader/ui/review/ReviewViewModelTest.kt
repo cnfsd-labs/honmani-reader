@@ -53,6 +53,7 @@ class ReviewViewModelTest {
     private lateinit var settings: ReviewSettings
     private val audio = FakeAudio()
     private var ringerNormal = true
+    private val main = UnconfinedTestDispatcher()
 
     /** Records what the speaker buttons ask for; [gate] holds a sound back like a recording still being made. */
     private class FakeAudio : ReviewAudio {
@@ -96,7 +97,7 @@ class ReviewViewModelTest {
 
     @Before
     fun setUp() {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
+        Dispatchers.setMain(main)
         val context = ApplicationProvider.getApplicationContext<Context>()
         database = Room.inMemoryDatabaseBuilder(context, HonmaniDatabase::class.java).allowMainThreadQueries().build()
         settings = ReviewSettings(AndroidKeyValueStore(context.getSharedPreferences("review-test", Context.MODE_PRIVATE)))
@@ -434,14 +435,34 @@ class ReviewViewModelTest {
     }
 
     @Test
-    fun aSentenceAutoPlayFallsBackToTheWordWhenTheFrontShowsNoSentence() {
-        autoPlay(ReviewAutoPlay.ON_REVEAL, ReviewAutoPlayContent.SENTENCE)
+    fun aCardThatAsksForTheWordAlone_saysOnlyTheWordOnItsFront_andTheSentenceWithTheAnswer() {
+        autoPlay(ReviewAutoPlay.ON_SHOW, ReviewAutoPlayContent.SENTENCE)
         settings.setShowSentence(false)
+        val model = started()
+        assertEquals(listOf("word:ねこ"), played(1))
+
+        model.reveal()
+        model.speakSentence()
+
+        assertEquals(listOf("word:ねこ", "sentence:猫が好き。:null"), played(2))
+    }
+
+    @Test
+    fun autoPlayCanSayTheWordAndThenTheSentence_andStopsForTheNextCard() {
+        autoPlay(ReviewAutoPlay.ON_REVEAL, ReviewAutoPlayContent.BOTH)
         val model = started()
 
         model.reveal()
+        played(1)
+        main.scheduler.advanceTimeBy(1_000)
+        assertEquals(listOf("word:ねこ", "sentence:猫が好き。:null"), played(2))
 
-        assertEquals(listOf("word:ねこ"), played(1))
+        nextCard(model)
+        model.reveal()
+        assertEquals("word:いぬ", played(3).last())
+        nextCard(model)
+        main.scheduler.advanceTimeBy(1_000)
+        assertEquals(3, playedAfterAWhile().size)
     }
 
     @Test

@@ -264,8 +264,6 @@ fun WordsScreen(
     val ankiEnabled = rememberAnkiEnabled()
     val exportFile = rememberSavePicker("text/plain", viewModel::exportToFile)
     val exportPackage = rememberSavePicker("application/octet-stream", viewModel::exportPackage)
-    val askedLookups by container.reviewSettings.askedLookups.collectAsStateWithLifecycle()
-    val starredOnly by container.reviewSettings.newStarredOnly.collectAsStateWithLifecycle()
     val exportOwnPackage = rememberSavePicker("application/octet-stream") { viewModel.exportPackage(it, lookedUp = true) }
     val exportCsv = rememberSavePicker("text/csv", viewModel::exportCsv)
     LaunchedEffect(viewModel) {
@@ -482,11 +480,8 @@ fun WordsScreen(
                     millisPerCard = reviewPace,
                     // Unknown until both lists are loaded: no flash of the empty page.
                     hasWords = uiState.learning?.isEmpty() != true || uiState.known?.isEmpty() != true,
-                    askLookups = !askedLookups && !starredOnly && uiState.learning.orEmpty().any { it.lookupCount > 0 && !it.starred },
-                    onLookupsAnswered = { onlyStarred ->
-                        container.reviewSettings.setAskedLookups()
-                        if (onlyStarred) container.reviewSettings.setNewStarredOnly(true)
-                    },
+                    askLookups = asksLookups(uiState.learning),
+                    onLookupsAnswered = container.reviewSettings::answerLookups,
                     readNext = readNext,
                     onReadNext = onReadNext,
                     daysToNext = container.reviewRepository::daysToNextReview,
@@ -889,6 +884,17 @@ internal fun selectedChipColors() = FilterChipDefaults.filterChipColors(
     selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
 )
 
+/** Whether to ask which of the words looked up become cards: once, when there are a few of them. */
+@Composable
+private fun asksLookups(learning: List<WordEntity>?): Boolean {
+    val settings = LocalHonmaniContainer.current.reviewSettings
+    val asked by settings.askedLookups.collectAsStateWithLifecycle()
+    val starredOnly by settings.newStarredOnly.collectAsStateWithLifecycle()
+    return !asked && !starredOnly && learning.orEmpty().count { it.lookupCount > 0 && !it.starred } >= ASK_AFTER_LOOKUPS
+}
+
+private const val ASK_AFTER_LOOKUPS = 2
+
 /** One of the two lists: [words] saved, then (known list) [knownByReading]. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -927,6 +933,7 @@ private fun WordList(
     ShowOpened(listState, uiState.expanded)
     // A search finds the words of Anki decks that have not come up yet as well.
     val container = LocalHonmaniContainer.current
+    val asksLookups = asksLookups(uiState.learning)
     val decks by container.deckStore.decks.collectAsStateWithLifecycle(emptyList())
     val waiting = remember(decks, uiState.query, uiState.book, uiState.learning, uiState.known) {
         if (uiState.query.isBlank() || uiState.book != null || decks.isEmpty()) {
@@ -950,6 +957,11 @@ private fun WordList(
         )
         else -> LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 8.dp), modifier = Modifier.fillMaxSize()) {
             val isEmpty = words.isEmpty() && knownByReading.isEmpty() && waiting.isEmpty()
+            if (filter == WordFilter.LEARNING && uiState.query.isBlank() && uiState.book == null && asksLookups) {
+                item(key = "lookups") {
+                    Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { LookupsQuestion(container.reviewSettings::answerLookups) }
+                }
+            }
             if (filter == WordFilter.LEARNING && uiState.query.isBlank() && uiState.book == null && offerKnown) {
                 item(key = "offerKnown") {
                     // Fades out when closed; still in E-ink mode. Settings > Anki and Words ⋮ keep the action.

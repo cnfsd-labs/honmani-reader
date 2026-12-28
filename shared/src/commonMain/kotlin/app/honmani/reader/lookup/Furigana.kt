@@ -1,5 +1,7 @@
 package app.honmani.reader.lookup
 
+import java.text.Normalizer
+
 /** Furigana in the looked-up text: [reading] is given for the characters [start] until [end]. */
 data class RubySpan(val start: Int, val end: Int, val reading: String)
 
@@ -48,6 +50,13 @@ object Furigana {
 
     /** Hiragana, katakana and the long vowel mark (excluding counter ヵ/ヶ), as in the kana runs of [segments]. */
     fun isKana(c: Char) = c in '\u3041'..'\u309F' || (c in '\u30A0'..'\u30FF' && c != '\u30F5' && c != '\u30F6')
+
+    /** [reading] in hiragana without voicing marks, small kana as large: what two ways to say one word have in common. */
+    fun unvoiced(reading: String): String = Normalizer.normalize(JapaneseText.toHiragana(reading), Normalizer.Form.NFD)
+        .filter { it != '\u3099' && it != '\u309A' }
+        .map { SMALL[it] ?: it }.joinToString("")
+
+    private val SMALL = "ぁぃぅぇぉっゃゅょゎ".zip("あいうえおつやゆよわ").toMap()
 
     /**
      * What to show for a word: the saved correction ([override], see [FuriganaOverride]) if it

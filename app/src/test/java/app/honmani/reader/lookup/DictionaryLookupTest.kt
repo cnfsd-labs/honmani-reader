@@ -959,6 +959,17 @@ class DictionaryLookupTest {
     }
 
     @Test
+    fun furiganaThatOnlyVoicesTheWordsReadingNamesNoOtherWord() = runTest {
+        install(
+            "JMdict",
+            listOf("太鼓", "たいこ", "", 10, "drum"),
+            listOf("大根", "だいこ", "", 10, "radish"),
+        )
+
+        assertEquals("太鼓", lookup.lookup("太鼓の音", ruby = listOf(RubySpan(0, 2, "だいこ"))).headwords().first())
+    }
+
+    @Test
     fun furiganaThatIsNoReadingOfTheWordLooksUpTheWordItNames() = runTest {
         install(
             "JMdict",

@@ -335,6 +335,31 @@ class WordRepositoryTest {
     }
 
     @Test
+    fun aWrongWordGivesItsSentencesToTheOneThatWasMeant_asANewWord() = runTest {
+        repository.record(lookup("大根", sentence = "太鼓の音がする。", surface = "太鼓"))
+        val radish = learning().single()
+        repository.setStarred(radish.id, true)
+        database.reviewDao().upsert(app.honmani.reader.data.review.ReviewCardEntity(wordId = radish.id, due = now, addedAt = now, reps = 3))
+
+        assertTrue(repository.replace(radish.id, "太鼓の音", "たいこのおと", "sound of a drum", length = 4))
+
+        val drum = learning().single()
+        assertEquals(listOf("太鼓の音", "たいこのおと", "sound of a drum"), listOf(drum.expression, drum.reading, drum.gloss))
+        assertTrue(drum.starred)
+        assertEquals("太鼓の音", drum.lastSentence.substring(drum.lastSurfaceStart, drum.lastSurfaceEnd))
+        assertEquals(listOf("太鼓の音"), repository.lookups(drum.id).first().map { it.surface })
+        // The reviews asked for another word.
+        assertEquals(null, database.reviewDao().find(drum.id))
+
+        // A word that is in the list already gets the sentence too.
+        repository.record(lookup("音", sentence = "音だ。"))
+        val sound = learning().single { it.expression == "音" }
+        assertTrue(repository.replace(drum.id, "音", "よみ", "sound", length = 1))
+        assertEquals(sound.id, learning().single().id)
+        assertEquals(setOf("音だ。", "太鼓の音がする。"), repository.lookups(sound.id).first().map { it.sentence }.toSet())
+    }
+
+    @Test
     fun undoingADeleteBringsBackTheReviewCardAndReadDays() = runTest {
         repository.record(lookup("猫"))
         val cat = learning().single()

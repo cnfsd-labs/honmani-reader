@@ -189,6 +189,8 @@ fun SettingsScreen(
     var page by rememberSaveable { mutableStateOf(SettingsPage.MAIN) }
     // The block a search result asked for: the page opens scrolled to it.
     var scrollTo by rememberSaveable { mutableStateOf<SettingsRow?>(null) }
+    // The very setting, for a block with many.
+    var sought by remember { mutableStateOf<StringResource?>(null) }
     val firstReset = remember { resetToMain }
     LaunchedEffect(resetToMain) {
         if (resetToMain != firstReset) {
@@ -198,6 +200,7 @@ fun SettingsScreen(
     }
     val back = {
         scrollTo = null
+        sought = null
         page = page.parent ?: SettingsPage.MAIN
     }
     if (showingAnkiSettings) {
@@ -246,12 +249,13 @@ fun SettingsScreen(
     }
     // Back from a group returns to the list; from the list it is the caller's.
     PlatformBackHandler(enabled = page != SettingsPage.MAIN, onBack = back)
-    SettingsContent(
+    CompositionLocalProvider(LocalSoughtSetting provides sought) { SettingsContent(
         page = page,
         scrollTo = scrollTo,
         onBack = back,
         onOpenPage = {
             scrollTo = null
+            sought = null
             page = it
         },
         onOpenEntry = { entry ->
@@ -266,6 +270,7 @@ fun SettingsScreen(
                 SettingsPage.DICTIONARIES -> onShowDictionaries(true)
                 else -> {
                     scrollTo = entry.row
+                    sought = entry.title
                     page = entry.page
                 }
             }
@@ -284,7 +289,7 @@ fun SettingsScreen(
         onOpenReaderSettings = onOpenReaderSettings,
         onShareDiagnostics = onShareDiagnostics,
         onOpenSample = onOpenSample,
-    )
+    ) }
 }
 
 @Composable

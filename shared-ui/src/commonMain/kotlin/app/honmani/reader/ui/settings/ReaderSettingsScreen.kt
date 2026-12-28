@@ -656,22 +656,5 @@ private fun <T> Choice(options: List<Pair<T, StringResource>>, selected: T?, onS
 
 @Composable
 private fun SwitchRow(title: StringResource, details: StringResource?, checked: Boolean, enabled: Boolean = true, onCheckedChange: (Boolean) -> Unit) {
-    Box(modifier = Modifier.shownIfSought(title)) {
-        SettingsSwitchRow(title, checked, onCheckedChange, summary = details, enabled = enabled)
-    }
-}
-
-/** The name of the setting a search in Settings was after: the screen opens scrolled to it. */
-private val LocalSoughtSetting = staticCompositionLocalOf<StringResource?> { null }
-
-@Composable
-private fun Modifier.shownIfSought(name: StringResource?): Modifier {
-    if (name == null || LocalSoughtSetting.current != name) return this
-    val requester = remember { BringIntoViewRequester() }
-    var size by remember { mutableStateOf(IntSize.Zero) }
-    LaunchedEffect(size != IntSize.Zero) {
-        // With room above and below, so that it stands clear of the screen's edge.
-        if (size != IntSize.Zero) requester.bringIntoView(Rect(0f, -2f * size.height, size.width.toFloat(), 3f * size.height))
-    }
-    return bringIntoViewRequester(requester).onSizeChanged { size = it }
+    SettingsSwitchRow(title, checked, onCheckedChange, summary = details, enabled = enabled)
 }

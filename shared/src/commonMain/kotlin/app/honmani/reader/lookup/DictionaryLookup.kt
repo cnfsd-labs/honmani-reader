@@ -851,6 +851,9 @@ class DictionaryLookup(
         val first = ruby.firstOrNull()?.takeIf { it.start == 0 && it.end <= text.length } ?: return emptyList()
         if (entries.any { it.source.length >= first.end && it.matchesFurigana }) return emptyList()
         if (!first.reading.all(JapaneseText::isKana)) return emptyList()
+        // An old or voiced way to say the word as it is written is no other word: 太鼓 read だいこ is たいこ, not 大根.
+        val said = Furigana.unvoiced(first.reading)
+        if (entries.any { it.matchedExpression && it.source.length >= first.end && Furigana.unvoiced(it.term.reading).startsWith(said) }) return emptyList()
         var kanaEnd = first.end
         while (kanaEnd < text.length && JapaneseText.isHiragana(text[kanaEnd]) && ruby.none { it.start == kanaEnd }) kanaEnd++
         // Katakana furigana as written too: dictionaries read ステーション in katakana.

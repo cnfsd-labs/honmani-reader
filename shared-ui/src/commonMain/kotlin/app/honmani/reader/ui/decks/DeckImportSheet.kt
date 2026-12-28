@@ -233,6 +233,8 @@ fun DeckImportSheet(model: DeckImportViewModel) {
 @Composable
 private fun ColumnScope.Choose(step: DeckImportViewModel.Step.Choose, model: DeckImportViewModel) {
     val sample = step.samples.getOrNull(step.example)
+    // Whoever has years of reviews in Anki must not think them lost.
+    if (step.studied == 0 && !step.again) Text(stringResource(Res.string.deck_progress_none), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (step.left > 0) {
         var which by rememberSaveable { mutableStateOf(false) }
         Column(Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = stringResource(Res.string.deck_left_which)) { which = !which }) {
@@ -297,7 +299,6 @@ private fun ColumnScope.Choose(step: DeckImportViewModel.Step.Choose, model: Dec
         )
     }
     if (model.offersSound(step)) SwitchRow(stringResource(Res.string.deck_play_sound), stringResource(Res.string.deck_play_sound_note), step.playSound, model::setPlaySound)
-    if (step.studied == 0 && !step.again) Text(stringResource(Res.string.deck_progress_none), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (step.again) Text(stringResource(Res.string.deck_again), style = MaterialTheme.typography.bodyMedium)
     Text(stringResource(Res.string.deck_how), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
