@@ -41,6 +41,18 @@ data class TachibkDiff(
 ) {
     val isEmpty: Boolean get() = updates.isEmpty()
     val chapterCount: Int get() = updates.size
+
+    /** What is still further than [library], which may have caught up since. */
+    fun remaining(library: MangaLibrarySnapshot): TachibkDiff {
+        val here = library.chapters.associateBy { it.seriesId to it.canonicalChapterKey }
+        return copy(
+            updates = updates.filter { update ->
+                val chapter = here[update.seriesId to update.canonicalChapterKey] ?: return@filter true
+                chapter.status != MangaReadStatus.COMPLETED &&
+                    (update.newStatus == MangaReadStatus.COMPLETED || update.newLastPage > chapter.lastPage)
+            },
+        )
+    }
 }
 
 /** Pending user confirmation prompt for a newer `.tachibk` backup with ahead progress. */

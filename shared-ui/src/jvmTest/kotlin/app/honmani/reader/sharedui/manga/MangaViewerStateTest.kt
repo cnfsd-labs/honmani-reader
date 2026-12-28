@@ -8,6 +8,7 @@
  */
 package app.honmani.reader.sharedui.manga
 
+import app.honmani.reader.data.manga.MangaEdgeTaps
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.manga_continue
 import app.honmani.reader.sharedui.resources.manga_start_reading
@@ -180,5 +181,27 @@ class MangaViewerStateTest {
         assertEquals("webp", pictureType(first(0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50)).first)
         assertEquals("jpg", pictureType(first(0xFF, 0xD8, 0xFF)).first)
         assertEquals("jpg", pictureType(ByteArray(0)).first)
+    }
+
+    @Test
+    fun edgesTurnAsChosen() {
+        fun turn(taps: MangaEdgeTaps, x: Float, mode: MangaReadingMode = MangaReadingMode.RTL_PAGED) = MangaViewerState.edgeTurn(taps, mode, x)
+        assertEquals(PageTurnDirection.NEXT, turn(MangaEdgeTaps.SIDES, 0.1f))
+        assertEquals(PageTurnDirection.PREVIOUS, turn(MangaEdgeTaps.SIDES, 0.9f))
+        assertEquals(PageTurnDirection.NEXT, turn(MangaEdgeTaps.SIDES, 0.9f, MangaReadingMode.LTR_PAGED))
+        assertEquals(PageTurnDirection.NEXT, turn(MangaEdgeTaps.ONWARD, 0.1f))
+        assertEquals(PageTurnDirection.NEXT, turn(MangaEdgeTaps.ONWARD, 0.9f))
+        assertNull(turn(MangaEdgeTaps.ONWARD, 0.5f))
+        assertNull(turn(MangaEdgeTaps.OFF, 0.1f))
+        assertNull(turn(MangaEdgeTaps.SIDES, 0.1f, MangaReadingMode.VERTICAL_SNAP))
+    }
+
+    @Test
+    fun aPairIsCountedAsBothPages() {
+        fun numbers(page: Int) = MangaViewerState.pageNumbers(MangaViewerState.pagesShownWith(MangaReadingMode.DOUBLE_SPREAD, page, 5))
+        assertEquals("1", numbers(0))
+        assertEquals("2–3", numbers(1))
+        assertEquals("4–5", numbers(4))
+        assertEquals("3", MangaViewerState.pageNumbers(listOf(2)))
     }
 }

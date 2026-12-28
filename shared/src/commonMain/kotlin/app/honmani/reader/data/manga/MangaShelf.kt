@@ -143,6 +143,9 @@ enum class MangaChapterFilter { ALL, UNREAD, BOOKMARKED }
 /** How the screen may turn while manga is read. */
 enum class MangaRotation { AUTO, PORTRAIT, LANDSCAPE }
 
+/** What a tap on the left or right edge of a page does: turns to that side, always goes on, or nothing of its own. */
+enum class MangaEdgeTaps { SIDES, ONWARD, OFF }
+
 /** How the pages look on screen: [dim] and [warm] from 0 (as drawn) to 1. */
 data class MangaPageLook(val dim: Float = 0f, val warm: Float = 0f, val inverted: Boolean = false) {
     val plain: Boolean get() = dim <= 0f && warm <= 0f && !inverted
@@ -228,6 +231,16 @@ class MangaShelfSettings(private val store: KeyValueStore) {
     )
     val rotation: StateFlow<MangaRotation> = _rotation.asStateFlow()
 
+    private val _edgeTaps = MutableStateFlow(
+        MangaEdgeTaps.entries.firstOrNull { it.name == store.getString(KEY_EDGE_TAPS, null) } ?: MangaEdgeTaps.SIDES,
+    )
+    val edgeTaps: StateFlow<MangaEdgeTaps> = _edgeTaps.asStateFlow()
+
+    private val _volumeKeys = MutableStateFlow(store.getString(KEY_VOLUME_KEYS, null)?.toBooleanStrictOrNull())
+
+    /** The volume buttons turn manga pages; null as long as nothing was chosen for manga: as in books. */
+    val volumeKeys: StateFlow<Boolean?> = _volumeKeys.asStateFlow()
+
     private val _pageNumber = MutableStateFlow(store.getBoolean(KEY_PAGE_NUMBER, true))
 
     /** The page's number stays on screen while the bars are away. */
@@ -253,6 +266,16 @@ class MangaShelfSettings(private val store: KeyValueStore) {
     fun setRotation(rotation: MangaRotation) {
         store.edit { putString(KEY_ROTATION, rotation.name) }
         _rotation.value = rotation
+    }
+
+    fun setEdgeTaps(taps: MangaEdgeTaps) {
+        store.edit { putString(KEY_EDGE_TAPS, taps.name) }
+        _edgeTaps.value = taps
+    }
+
+    fun setVolumeKeys(on: Boolean) {
+        store.edit { putString(KEY_VOLUME_KEYS, on.toString()) }
+        _volumeKeys.value = on
     }
 
     fun setPageNumber(on: Boolean) {
@@ -321,6 +344,8 @@ class MangaShelfSettings(private val store: KeyValueStore) {
         const val KEY_WARM = "manga_warm"
         const val KEY_INVERTED = "manga_inverted"
         const val KEY_ROTATION = "manga_rotation"
+        const val KEY_EDGE_TAPS = "manga_edge_taps"
+        const val KEY_VOLUME_KEYS = "manga_volume_keys"
         const val KEY_PAGE_NUMBER = "manga_page_number"
         const val KEY_PAIR_WIDE = "manga_pair_only_wide"
         const val KEY_NEWEST_FIRST = "manga_chapters_newest_first"

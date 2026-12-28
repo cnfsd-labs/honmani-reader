@@ -2578,6 +2578,10 @@
     <string name="manga_rotation_auto">Automatic</string>
     <string name="manga_rotation_portrait">Upright</string>
     <string name="manga_rotation_landscape">Sideways</string>
+    <string name="manga_display_taps">Tapping the left or right edge</string>
+    <string name="manga_taps_sides">Turns that way</string>
+    <string name="manga_taps_onward">Always goes on</string>
+    <string name="manga_taps_off">Does not turn</string>
     <string name="manga_display_page_number">Page number</string>
     <string name="manga_display_page_number_details">Small, at the bottom of the page</string>
     <string name="manga_display_pair_wide">Two pages only on a wide screen</string>
@@ -2607,8 +2611,8 @@
     <string name="manga_last_first">Last on top</string>
     <string name="manga_none_bookmarked">No bookmarked chapters. Hold a chapter to bookmark it.</string>
     <string name="manga_none_unread">Everything here is read.</string>
-    <string name="settings_manga_display_summary">Darker or warmer pages, rotation, page number, two pages</string>
-    <string name="search_words_manga_display">manga brightness dim dark night warm blue light filter colour color invert rotation rotate orientation lock landscape portrait page number crop border margins spread double</string>
+    <string name="settings_manga_display_summary">Darker or warmer pages, taps, rotation, page number, two pages</string>
+    <string name="search_words_manga_display">manga tap zones edges brightness dim dark night warm blue light filter colour color invert rotation rotate orientation lock landscape portrait page number crop border margins spread double</string>
     <string name="manga_add">Add manga</string>
     <string name="manga_add_folder">Add manga folder</string>
     <string name="manga_add_folder_details">Mihon: choose the folder “Mihon” itself, not “downloads” inside it. Then the chapters you read there are marked as read here too.</string>
@@ -2709,8 +2713,9 @@
     <string name="manga_status_read">Read</string>
     <string name="manga_status_unread">Unread</string>
     <string name="manga_page">Page %1$d</string>
+    <string name="manga_pages_of">Pages %1$s of %2$d</string>
     <string name="manga_page_of">Page %1$d of %2$d</string>
-    <string name="manga_ocr_pages">Text ready: %1$d of %2$d</string>
+    <string name="manga_ocr_pages">Text %1$d/%2$d</string>
     <string name="manga_ocr_some">Text partly ready</string>
     <string name="manga_ocr_page_progress">Recognising text: page %1$d of %2$d</string>
     <string name="manga_reading_direction">Reading direction</string>

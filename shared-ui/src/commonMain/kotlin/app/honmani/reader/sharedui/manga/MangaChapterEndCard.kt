@@ -11,6 +11,7 @@ package app.honmani.reader.sharedui.manga
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -125,6 +126,8 @@ internal fun ChapterEndCard(
             ) {
                 OutlinedButton(
                     onClick = onBackToSeries,
+                    // The usual ones break the words on a phone.
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                     modifier = Modifier.weight(1f),
                 ) {
                     Text(stringResource(Res.string.manga_back_to_series))

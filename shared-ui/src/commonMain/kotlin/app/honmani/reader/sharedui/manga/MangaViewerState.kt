@@ -8,6 +8,7 @@
  */
 package app.honmani.reader.sharedui.manga
 
+import app.honmani.reader.data.manga.MangaEdgeTaps
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.manga_continue
 import app.honmani.reader.sharedui.resources.manga_mode_continuous
@@ -97,6 +98,20 @@ object MangaViewerState {
     /** How a series is shown: two pages next to each other only on a screen wider than high, if the reader wants that. */
     fun shownMode(chosen: MangaReadingMode, pairOnlyWide: Boolean, wide: Boolean): MangaReadingMode =
         if (chosen == MangaReadingMode.DOUBLE_SPREAD && pairOnlyWide && !wide) MangaReadingMode.RTL_PAGED else chosen
+
+    /** Which way a tap at this share of the width turns the page; null: it does not. */
+    fun edgeTurn(taps: MangaEdgeTaps, mode: MangaReadingMode, normalizedX: Float): PageTurnDirection? = when {
+        isVertical(mode) || !MangaGestureMath.isEdge(normalizedX) || taps == MangaEdgeTaps.OFF -> null
+        taps == MangaEdgeTaps.ONWARD || (normalizedX < 0.5f) == isRtlHorizontal(mode) -> PageTurnDirection.NEXT
+        else -> PageTurnDirection.PREVIOUS
+    }
+
+    /** The numbers of the [pages] on screen, counted from one: "3", or "2–3" for a pair. */
+    fun pageNumbers(pages: List<Int>): String {
+        val first = (pages.minOrNull() ?: 0) + 1
+        val last = (pages.maxOrNull() ?: 0) + 1
+        return if (first == last) "$first" else "$first–$last"
+    }
 
     /** Number of discrete pager/scroll steps for [mode] and [pageCount]. */
     fun stepCount(

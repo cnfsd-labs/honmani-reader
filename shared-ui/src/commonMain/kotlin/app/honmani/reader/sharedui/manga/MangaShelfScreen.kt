@@ -424,10 +424,11 @@ fun MangaShelfScreen(
                     if (motion) MotionLinearProgress(modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
                 }
             }
-            ahead?.let { candidate ->
+            val stillAhead = remember(ahead, library) { ahead?.diff?.remaining(library)?.chapterCount ?: 0 }
+            if (stillAhead > 0) {
                 Notice(
                     title = stringResource(Res.string.manga_ahead_title),
-                    message = pluralStringResource(Res.plurals.manga_ahead_message, candidate.diff.chapterCount, candidate.diff.chapterCount),
+                    message = pluralStringResource(Res.plurals.manga_ahead_message, stillAhead, stillAhead),
                     action = stringResource(Res.string.manga_ahead_accept),
                     onAction = folders::acceptAhead,
                     onDismiss = folders::skipAhead,

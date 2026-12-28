@@ -224,6 +224,8 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
   out). While pages still slide, the pager swallows the touch, so `onDoubleTapWhileMoving` takes edge taps itself, and `turningTo` counts on from the
   page being turned to. Waiting cost a Mihon user three of four quick taps.
 - **How manga pages look** (`MangaPageLook`): one colour matrix in the page's own draw call, not a blend over it: Difference and Multiply need Android 10.
+- **Taps on a page's edge** (`MangaEdgeTaps`, asked through `MangaViewerState.edgeTurn` everywhere): sides, always on, or off. The volume buttons follow
+  the book setting until something is chosen for manga (`MangaShelfSettings.volumeKeys` is null): the book setting lives in the web view.
 - **Chapter bookmarks** are in `manga-library.json` and the backup; the newer change wins, unlike "read", which never goes back in a merge.
 - **Zoom in continuous mode** (`MangaStripZoom`): the list is laid out shorter by the factor it is magnified, so it scrolls to both ends by itself.
 - **Reading time in a manga** is counted only while the viewer is visible (`repeatOnLifecycle(STARTED)`): a manga left open in the background read on

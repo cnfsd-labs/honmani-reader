@@ -280,6 +280,8 @@ internal fun MangaGestureCanvas(
     shiftHeld: Boolean = false,
     isVerticalPaging: Boolean = false,
     invertHorizontalTurn: Boolean = true,
+    /** A tap on an edge turns the page. */
+    edgesTurn: Boolean = true,
     /** The characters of the word looked up in the selected bubble. */
     selectedCharacters: IntRange? = null,
     onBubbleTap: (pageIndex: Int, bubble: MangaBubble, character: Int?) -> Unit = { _, _, _ -> },
@@ -314,6 +316,7 @@ internal fun MangaGestureCanvas(
     val latestOnTurnPage by rememberUpdatedState(onTurnPage)
     val latestOnHoldPage by rememberUpdatedState(onHoldPage)
     val latestIsVertical by rememberUpdatedState(isVerticalPaging)
+    val latestEdgesTurn by rememberUpdatedState(edgesTurn)
     val latestInvertHorizontal by rememberUpdatedState(invertHorizontalTurn)
 
     // Compute exact unzoomed base rectangles for single page or RTL double spread.
@@ -719,7 +722,7 @@ internal fun MangaGestureCanvas(
             // Tap bubble / HUD zones & bubble-aware double-tap zoom
             .pointerInput(Unit) {
                 /** An edge turns the page as soon as the finger is up; everywhere else a second tap may follow. */
-                fun turnsAtOnce(tap: Offset) = !latestIsVertical && !controller.isZoomed && containerSize.width > 0f &&
+                fun turnsAtOnce(tap: Offset) = latestEdgesTurn && !latestIsVertical && !controller.isZoomed && containerSize.width > 0f &&
                     MangaGestureMath.isEdge(tap.x / containerSize.width) && findHitBubble(tap) == null
                 var turnedAt: Offset? = null
                 detectTapGestures(

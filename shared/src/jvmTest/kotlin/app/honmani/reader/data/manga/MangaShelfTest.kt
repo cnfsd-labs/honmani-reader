@@ -113,11 +113,16 @@ class MangaShelfTest {
             assertFalse(open.value)
             setOpen(true)
             setSort(MangaSort.UNREAD)
+            assertEquals(null, volumeKeys.value)
+            setVolumeKeys(false)
+            setEdgeTaps(MangaEdgeTaps.ONWARD)
         }
         val again = MangaShelfSettings(FileKeyValueStore(file))
         assertTrue(again.open.value)
         assertTrue(again.named.value)
         assertEquals(MangaSort.UNREAD, again.sort.value)
+        assertEquals(false, again.volumeKeys.value)
+        assertEquals(MangaEdgeTaps.ONWARD, again.edgeTaps.value)
     }
 
     @Test

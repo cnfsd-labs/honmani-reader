@@ -45,6 +45,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -61,6 +62,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -213,6 +215,8 @@ fun MangaSeriesScreen(
     var showModels by rememberSaveable { mutableStateOf(false) }
     // Outlives the models page, so the way back leads to the same chapter.
     val chapterList = rememberLazyListState()
+    // The card with its Continue button has scrolled away.
+    val continueAway by remember { derivedStateOf { chapterList.firstVisibleItemIndex > 0 } }
     // Hands over to the page that downloads the models, and back here.
     if (showModels) {
         OcrModelsSettingsScreen(onBack = { showModels = false })
@@ -245,6 +249,15 @@ fun MangaSeriesScreen(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         snackbarHost = { SnackbarHost(snackbarHostState) },
+        floatingActionButton = {
+            if (continueAway && selected.isEmpty() && continueChapter != null) {
+                ExtendedFloatingActionButton(
+                    text = { Text(stringResource(MangaViewerState.continueLabel(summary, continueChapter))) },
+                    icon = { Icon(Icons.Filled.PlayArrow, contentDescription = null) },
+                    onClick = { onOpenChapter(seriesId, continueChapter.canonicalChapterKey) },
+                )
+            }
+        },
         bottomBar = {
             if (selected.isNotEmpty()) {
                 ChapterActions(
@@ -354,7 +367,7 @@ fun MangaSeriesScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = if (continueAway) 88.dp else 16.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             item(key = "series-header") {
@@ -597,15 +610,7 @@ private fun MangaSeriesHeaderCard(
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    series.sourceName?.takeIf { it.isNotBlank() }?.let { source ->
-                        SmallBadge(text = source)
-                    }
-                    SmallBadge(text = stringResource(MangaViewerState.readingModeShortLabel(series.readingMode)))
-                }
+                series.sourceName?.takeIf { it.isNotBlank() }?.let { source -> SmallBadge(text = source) }
                 Text(
                     text = stringResource(Res.string.manga_read_and_downloaded, summary.readCount, summary.downloadedCount),
                     style = MaterialTheme.typography.bodySmall,
@@ -689,7 +694,7 @@ private fun DownloadedChapterRow(
                         style = MaterialTheme.typography.bodyLarge,
                         fontWeight = if (isCompleted) FontWeight.Normal else FontWeight.Medium,
                         color = if (isCompleted) {
-                            MaterialTheme.colorScheme.onSurfaceVariant
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (eInk) 1f else 0.65f)
                         } else {
                             MaterialTheme.colorScheme.onSurface
                         },

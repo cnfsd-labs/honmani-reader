@@ -198,9 +198,12 @@ class TachibkParserAndSyncTest {
             candidate.diff.updates.map { it.canonicalChapterKey }.toSet(),
         )
 
+        // The offer shrinks as chapters are read here, and is gone once it is taken.
+        assertEquals(2, candidate.diff.remaining(libraryStore.state.value).chapterCount)
         // Apply diff and mark prompted.
         val applied = sync.applyDiff(candidate.diff)
         assertEquals(2, applied)
+        assertTrue(candidate.diff.remaining(libraryStore.state.value).isEmpty)
         sync.markPrompted(candidate.fingerprint)
 
         // Verify library state:

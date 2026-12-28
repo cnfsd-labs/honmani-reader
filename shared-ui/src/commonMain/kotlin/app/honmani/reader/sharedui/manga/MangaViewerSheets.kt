@@ -36,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.data.manga.MangaChapter
+import app.honmani.reader.data.manga.MangaEdgeTaps
 import app.honmani.reader.data.manga.MangaPageLook
 import app.honmani.reader.data.manga.MangaReadStatus
 import app.honmani.reader.data.manga.MangaReadingMode
@@ -60,6 +61,7 @@ import app.honmani.reader.sharedui.resources.manga_display_pair_shift_details
 import app.honmani.reader.sharedui.resources.manga_display_pair_wide
 import app.honmani.reader.sharedui.resources.manga_display_pair_wide_details
 import app.honmani.reader.sharedui.resources.manga_display_rotation
+import app.honmani.reader.sharedui.resources.manga_display_taps
 import app.honmani.reader.sharedui.resources.manga_display_warm
 import app.honmani.reader.sharedui.resources.manga_page
 import app.honmani.reader.sharedui.resources.manga_page_as_cover
@@ -69,6 +71,10 @@ import app.honmani.reader.sharedui.resources.manga_page_send_failed
 import app.honmani.reader.sharedui.resources.manga_rotation_auto
 import app.honmani.reader.sharedui.resources.manga_rotation_landscape
 import app.honmani.reader.sharedui.resources.manga_rotation_portrait
+import app.honmani.reader.sharedui.resources.manga_taps_off
+import app.honmani.reader.sharedui.resources.manga_taps_onward
+import app.honmani.reader.sharedui.resources.manga_taps_sides
+import app.honmani.reader.sharedui.resources.reader_settings_volume_keys
 import app.honmani.reader.ui.PlainSlider
 import app.honmani.reader.ui.PullDownSheet
 import app.honmani.reader.ui.settings.SettingsSwitchRow
@@ -86,12 +92,18 @@ import org.jetbrains.compose.resources.stringResource
 /** How manga pages look and turn: from the viewer (then with what is kept for its [series]) or from Settings. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MangaDisplaySheet(series: MangaSeries?, onDismiss: () -> Unit) {
+fun MangaDisplaySheet(
+    series: MangaSeries?,
+    onDismiss: () -> Unit,
+    /** Whether the volume buttons turn the pages now; null: there are none, or it is not known here. */
+    volumeKeys: Boolean? = null,
+) {
     val container = LocalHonmaniContainer.current
     val actions = LocalPlatformActions.current
     val settings = container.mangaShelfSettings
     val look by settings.look.collectAsState()
     val rotation by settings.rotation.collectAsState()
+    val edgeTaps by settings.edgeTaps.collectAsState()
     val pageNumber by settings.pageNumber.collectAsState()
     val pairOnlyWide by settings.pairOnlyWide.collectAsState()
     val cropMargins by settings.cropMargins.collectAsState()
@@ -112,21 +124,12 @@ fun MangaDisplaySheet(series: MangaSeries?, onDismiss: () -> Unit) {
             LookSlider(Res.string.manga_display_dim, look.dim) { settings.setLook(look.copy(dim = it)) }
             LookSlider(Res.string.manga_display_warm, look.warm) { settings.setLook(look.copy(warm = it)) }
             SettingsSwitchRow(Res.string.manga_display_invert, look.inverted, { settings.setLook(look.copy(inverted = it)) }, colors = colors)
-            if (!actions.isDesktop) {
-                Text(
-                    stringResource(Res.string.manga_display_rotation),
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.padding(start = 16.dp, top = 8.dp),
-                )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-                ) {
-                    for (way in MangaRotation.entries) {
-                        FilterChip(selected = rotation == way, onClick = { settings.setRotation(way) }, label = { Text(stringResource(rotationName(way))) })
-                    }
-                }
+            if (!actions.isDesktop) ChoiceRow(Res.string.manga_display_rotation, MangaRotation.entries, rotation, ::rotationName, settings::setRotation)
+            // Pages below one another are swiped or scrolled, never tapped on.
+            if (series == null || !MangaViewerState.isVertical(series.readingMode)) {
+                ChoiceRow(Res.string.manga_display_taps, MangaEdgeTaps.entries, edgeTaps, ::edgeTapsName, settings::setEdgeTaps)
             }
+            if (volumeKeys != null) SettingsSwitchRow(Res.string.reader_settings_volume_keys, volumeKeys, settings::setVolumeKeys, colors = colors)
             SettingsSwitchRow(
                 Res.string.manga_display_page_number, pageNumber, settings::setPageNumber,
                 summary = Res.string.manga_display_page_number_details, colors = colors,
@@ -161,6 +164,23 @@ private fun LookSlider(label: StringResource, value: Float, onChange: (Float) ->
         }
         PlainSlider(value = value, onValueChange = onChange, valueRange = 0f..1f)
     }
+}
+
+@Composable
+private fun <T> ChoiceRow(label: StringResource, choices: List<T>, chosen: T, name: (T) -> StringResource, onChoose: (T) -> Unit) {
+    Text(stringResource(label), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+    ) {
+        for (choice in choices) FilterChip(selected = choice == chosen, onClick = { onChoose(choice) }, label = { Text(stringResource(name(choice))) })
+    }
+}
+
+private fun edgeTapsName(taps: MangaEdgeTaps): StringResource = when (taps) {
+    MangaEdgeTaps.SIDES -> Res.string.manga_taps_sides
+    MangaEdgeTaps.ONWARD -> Res.string.manga_taps_onward
+    MangaEdgeTaps.OFF -> Res.string.manga_taps_off
 }
 
 private fun rotationName(rotation: MangaRotation): StringResource = when (rotation) {
