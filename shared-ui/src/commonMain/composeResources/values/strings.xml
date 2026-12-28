@@ -280,7 +280,7 @@
     <string name="library_text_too_large">That text is too long for one book (the limit is %1$d MB).</string>
     <string name="add_book_catalog_details">Your Calibre-Web or another OPDS book server</string>
     <string name="catalog_add_title">Add a book server</string>
-    <string name="catalog_edit_title">Change book server</string>
+    <string name="catalog_edit_title">Change server</string>
     <string name="catalog_add_message">Browse and download books from an OPDS catalogue, such as Calibre-Web. User name and password are only needed if the server asks for them.</string>
     <string name="catalog_add_manga_title">Add a manga server</string>
     <string name="catalog_add_manga_message">Read the manga on your own server. Komga: its address and your login. Kavita: the OPDS link from your account settings there, without a login.</string>
@@ -296,8 +296,8 @@
     <string name="catalog_password_kept">Unchanged</string>
     <string name="catalog_insecure_warning">Not encrypted (http): anyone on the same Wi-Fi can read your password when it is sent, also when Honmani connects by itself (automatic import, progress sync). On another Wi-Fi this address can be someone else's device. Honmani sends the password only when the server asks for it, and never on a hotspot with a login page, but a device that asks on purpose gets it. Away from home, use https or a VPN.</string>
     <string name="catalog_delete">Remove this server</string>
-    <string name="catalog_delete_title">Remove this book server?</string>
-    <string name="catalog_delete_message">Books you downloaded from it stay in your library.</string>
+    <string name="catalog_delete_title">Remove this server?</string>
+    <string name="catalog_delete_message">What you downloaded from it stays on this device.</string>
     <string name="catalog_search_hint">Title, author…</string>
     <string name="catalog_loading">Loading the catalogue…</string>
     <string name="catalog_feed_empty">Nothing here yet: this list on the server is empty.</string>

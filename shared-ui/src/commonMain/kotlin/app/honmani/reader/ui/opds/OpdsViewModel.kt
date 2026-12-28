@@ -611,7 +611,7 @@ class OpdsViewModel(
         editor.value = CatalogEditor(forManga = forManga, autoImport = !forManga, otherSyncServer = catalogSync?.otherServer("", null))
     }
 
-    fun startEditing(catalog: OpdsCatalog) {
+    fun startEditing(catalog: OpdsCatalog, forManga: Boolean = false) {
         saveJob?.cancel()
         saveJob = null
         editor.value = CatalogEditor(
@@ -620,6 +620,7 @@ class OpdsViewModel(
             username = catalog.username.orEmpty(),
             hasPassword = catalog.hasPassword,
             autoImport = catalog.autoImport,
+            forManga = forManga,
             syncProgress = catalogSync?.isOn(catalog.url, catalog.username) == true,
             otherSyncServer = catalogSync?.otherServer(catalog.url, catalog.username),
         )

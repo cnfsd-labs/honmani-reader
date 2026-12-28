@@ -531,7 +531,7 @@ fun LibraryScreen(
                 onOpenModels = { ocrModels = true },
                 servers = opdsState.catalogs,
                 onOpenServer = opds::openCatalog,
-                onEditServer = opds::startEditing,
+                onEditServer = { opds.startEditing(it, forManga = true) },
                 onAddServer = { opds.startAdding(forManga = true) },
                 onSearching = { searchingPages[page] = it },
                 messages = snackbarHostState,
