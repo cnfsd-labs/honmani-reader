@@ -54,6 +54,8 @@ import app.honmani.reader.sharedui.resources.manga_chapters_title
 import app.honmani.reader.sharedui.resources.manga_cover_done
 import app.honmani.reader.sharedui.resources.manga_cover_failed
 import app.honmani.reader.sharedui.resources.manga_crop_margins
+import app.honmani.reader.sharedui.resources.manga_panels
+import app.honmani.reader.sharedui.resources.manga_panels_details
 import app.honmani.reader.sharedui.resources.manga_display
 import app.honmani.reader.sharedui.resources.manga_display_as_drawn
 import app.honmani.reader.sharedui.resources.manga_display_background
@@ -116,6 +118,7 @@ fun MangaDisplaySheet(
     val pageNumber by settings.pageNumber.collectAsState()
     val pairOnlyWide by settings.pairOnlyWide.collectAsState()
     val cropMargins by settings.cropMargins.collectAsState()
+    val panels by settings.panelByPanel.collectAsState()
     val colors = ListItemDefaults.colors(containerColor = Color.Transparent)
     // No shade over the page: how dark it gets is what is being set.
     PullDownSheet(onDismiss = onDismiss, scrimColor = Color.Transparent) {
@@ -136,6 +139,13 @@ fun MangaDisplaySheet(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+            }
+            // One page at a time: two pages side by side or a strip have no panel to stay on.
+            if (series == null || series.readingMode != MangaReadingMode.DOUBLE_SPREAD && series.readingMode != MangaReadingMode.CONTINUOUS_VERTICAL) {
+                SettingsSwitchRow(
+                    Res.string.manga_panels, panels, settings::setPanelByPanel,
+                    summary = Res.string.manga_panels_details, colors = colors,
                 )
             }
             LookSlider(Res.string.manga_display_dim, look.dim) { settings.setLook(look.copy(dim = it)) }

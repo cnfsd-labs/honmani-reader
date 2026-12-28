@@ -574,6 +574,8 @@ adb shell bmgr enable false
 - Slider: a tick for each page, the thumb stays under the finger (`logcat -s Honmani.haptic`). Speech bubble symbol -> frames on and off.
 - Double tap right after a swipe, while the page still moves -> it zooms at once; a single tap then still only stops or shows the bars.
 - Tap a word in a bubble, also in its middle -> that word, marked on the page; a tap on another word of its sentence in the panel moves both.
+- Menu or slider button -> "Panel by panel": the page opens on its first panel, the rest is dimmed; edge taps, swipes and volume buttons go panel by
+  panel and on to the next page, back comes in on the last panel. Double tap -> whole page, again -> the panel tapped. Words can be tapped, Back leaves.
 - Slider button -> "Cut empty page margins" (off by default; not in continuous mode): the drawing fills the screen, taps still hit their words,
   double tap and pinch as before; two pages side by side meet without a gap. Off -> whole pages.
 - "Read the bubble again" in the word's menu (⋮), then tap another bubble at once: the panel stays on the second.

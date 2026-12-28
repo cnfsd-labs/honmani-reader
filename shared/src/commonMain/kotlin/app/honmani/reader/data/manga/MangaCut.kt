@@ -1,8 +1,8 @@
 package app.honmani.reader.data.manga
 
 /**
- * The part of a manga page to show for a sentence read on it: the speech bubble with some of the
- * drawing around it. Everything in shares of the page (0 to 1).
+ * The part of a manga page to show for a sentence read on it: the panel its speech bubble is in, or
+ * the bubble with some of the drawing around it. Everything in shares of the page (0 to 1).
  */
 data class MangaCut(
     val part: MangaBox,
@@ -22,9 +22,9 @@ data class MangaCut(
 
         /**
          * The part of [page] around the bubble [sentence] was read in; null if no bubble says it (the
-         * page was read anew since). The word is at [start] until [end] in the sentence.
+         * page was read anew since). [panels] are the page's, if it has any. The word is at [start] until [end] in the sentence.
          */
-        fun find(page: MangaPageOcr, sentence: String, start: Int, end: Int): MangaCut? {
+        fun find(page: MangaPageOcr, sentence: String, start: Int, end: Int, panels: List<MangaBox> = emptyList()): MangaCut? {
             if (page.imageWidth <= 0 || page.imageHeight <= 0) return null
             val wanted = sentence.indices.filterNot { sentence[it].isWhitespace() }
             val text = String(CharArray(wanted.size) { sentence[wanted[it]] })
@@ -46,10 +46,22 @@ data class MangaCut(
             } ?: return null
             val letters = (wanted.indices.filter { wanted[it] in start until end }).mapNotNull { places.getOrNull(it + shift) }
             val word = if (letters.isEmpty()) emptyList() else bubble.boxesOf(letters.min()..letters.max())
-            return MangaCut(around(bubble.box, page.imageWidth.toFloat() / page.imageHeight), word)
+            return MangaCut(scene(bubble.box, panels, page.imageWidth.toFloat() / page.imageHeight), word)
         }
 
         private data class Found(val bubble: MangaBubble, val places: List<Int>, val shift: Int)
+
+        /** What to show of a page for the bubble at [box]: its panel, unless that is most of the page. */
+        fun scene(box: MangaBox, panels: List<MangaBox>, pageShape: Float): MangaBox {
+            val x = box.x + box.width / 2
+            val y = box.y + box.height / 2
+            val panel = panels.firstOrNull { x in it.x..it.right && y in it.y..it.bottom && it.width * it.height <= LARGEST_PANEL }
+                ?: return around(box, pageShape)
+            // Bubbles often reach out of their panel.
+            val left = minOf(panel.x, box.x - EDGE).coerceAtLeast(0f)
+            val top = minOf(panel.y, box.y - EDGE).coerceAtLeast(0f)
+            return MangaBox(left, top, maxOf(panel.right, box.right + EDGE).coerceAtMost(1f) - left, maxOf(panel.bottom, box.bottom + EDGE).coerceAtMost(1f) - top)
+        }
 
         /** [pageShape]: the page's width through its height. */
         private fun around(box: MangaBox, pageShape: Float): MangaBox {
@@ -60,6 +72,9 @@ data class MangaCut(
             return MangaBox(left, top, width, height)
         }
 
+        /** A larger one is too small on a card to see anything. */
+        private const val LARGEST_PANEL = 0.5f
+        private const val EDGE = 0.01f
         private const val SHORTEST_PART = 2
     }
 }

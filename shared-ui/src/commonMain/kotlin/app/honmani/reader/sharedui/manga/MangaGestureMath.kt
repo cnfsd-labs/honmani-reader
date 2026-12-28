@@ -54,6 +54,10 @@ object MangaGestureMath {
     const val DEFAULT_DOUBLE_TAP_ZOOM: Float = 2.2f
     const val MAX_BUBBLE_ZOOM: Float = 3.5f
 
+    /** A small panel is not blown up further, and one has this much of the view around it. */
+    const val MAX_PANEL_ZOOM: Float = 3f
+    private const val PANEL_ROOM = 1.04f
+
     /**
      * Computes the aspect-fit rectangle of [imageSize] centered inside [containerSize] at
      * `scale = 1f` and `panOffset = Offset.Zero`.
@@ -333,6 +337,40 @@ object MangaGestureMath {
             x = offset.x.coerceIn(-max.x, max.x),
             y = offset.y.coerceIn(-max.y, max.y),
         )
+    }
+
+    /** The panel, with the speech bubbles in it that reach out of it. */
+    fun withItsBubbles(panel: MangaBox, bubbles: List<MangaBox>): MangaBox {
+        val its = bubbles.filter { it.x + it.width / 2 in panel.x..panel.right && it.y + it.height / 2 in panel.y..panel.bottom }
+        val left = minOf(panel.x, its.minOfOrNull { it.x } ?: 1f)
+        val top = minOf(panel.y, its.minOfOrNull { it.y } ?: 1f)
+        return MangaBox(
+            left, top,
+            maxOf(panel.right, its.maxOfOrNull { it.right } ?: 0f) - left,
+            maxOf(panel.bottom, its.maxOfOrNull { it.bottom } ?: 0f) - top,
+        )
+    }
+
+    /** [panel] with a little room around it, as large as the view allows. */
+    fun panelTarget(panel: MangaBox, baseRect: Rect, contentRect: Rect, containerSize: Size): ZoomTarget {
+        val width = panel.width * baseRect.width * PANEL_ROOM
+        val height = panel.height * baseRect.height * PANEL_ROOM
+        if (width <= 0f || height <= 0f || containerSize.width <= 0f) return ZoomTarget(MIN_SCALE, Offset.Zero)
+        val scale = minOf(containerSize.width / width, containerSize.height / height).coerceIn(MIN_SCALE, MAX_PANEL_ZOOM)
+        if (scale <= ZOOMED_THRESHOLD) return ZoomTarget(MIN_SCALE, Offset.Zero)
+        val pan = Offset(
+            x = -(baseRect.left + (panel.x + panel.width / 2) * baseRect.width - containerSize.width / 2) * scale,
+            y = -(baseRect.top + (panel.y + panel.height / 2) * baseRect.height - containerSize.height / 2) * scale,
+        )
+        return ZoomTarget(scale, clampOffsetForContent(pan, scale, containerSize, contentRect.size))
+    }
+
+    /** The panel at a point of the page, or the nearest one. */
+    fun panelAt(panels: List<MangaBox>, at: Offset): Int = panels.indices.minBy { index ->
+        val box = panels[index]
+        val dx = maxOf(box.x - at.x, 0f, at.x - box.x - box.width)
+        val dy = maxOf(box.y - at.y, 0f, at.y - box.bottom)
+        dx * dx + dy * dy
     }
 
     /**

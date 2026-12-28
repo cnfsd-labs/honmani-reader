@@ -2656,6 +2656,8 @@
     <string name="about_mihon_schema">Mihon backup schema</string>
     <string name="about_mihon_schema_details">Compatible .tachibk progress reader · Apache 2.0</string>
     <string name="reader_jump_back">Back to where you were</string>
+    <string name="manga_panels">Panel by panel</string>
+    <string name="manga_panels_details">Each tap or swipe shows the next panel, as large as it fits. A double tap shows the whole page, and another one the panel you tap.</string>
     <string name="manga_crop_margins">Cut empty page margins</string>
     <string name="manga_bubble_frames">Frames around speech bubbles</string>
     <!-- The viewer's sheet for how pages look and turn -->
@@ -2713,7 +2715,7 @@
     <string name="manga_none_bookmarked">No bookmarked chapters. Hold a chapter to bookmark it.</string>
     <string name="manga_none_unread">Everything here is read.</string>
     <string name="settings_manga_display_summary">Darker, warmer or grey pages, background, taps, rotation, page number, two pages</string>
-    <string name="search_words_manga_display">manga webtoon strip continuous reading mode direction zoom gray grey grayscale greyscale background tap zones edges brightness dim dark night warm blue light filter colour color invert rotation rotate orientation lock landscape portrait page number crop border margins spread double</string>
+    <string name="search_words_manga_display">manga webtoon strip continuous reading mode direction zoom gray grey grayscale greyscale background tap zones edges brightness dim dark night warm blue light filter colour color invert rotation rotate orientation lock landscape portrait page number crop border margins spread double panel panels guided view frame</string>
     <string name="manga_add">Add manga</string>
     <string name="manga_add_folder">Add manga folder</string>
     <string name="manga_add_folder_details">Mihon: choose the folder “Mihon” itself, not “downloads” inside it. Then the chapters you read there are marked as read here too.</string>

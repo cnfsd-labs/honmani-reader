@@ -89,11 +89,15 @@ internal class MangaPageLoader(
     private val cache: MangaBitmapCache<Int>,
     /** Finds the drawing within a page's empty edges; null to show whole pages. */
     private val contentOf: ((ImageBitmap) -> MangaBox?)? = null,
+    /** Finds a page's panels; null unless they are read one by one. */
+    private val panelsOf: ((ImageBitmap) -> List<MangaBox>)? = null,
     private val decode: (pageIndex: Int) -> ImageBitmap?,
 ) {
     /** The drawing's part of each loaded page, [WHOLE] where there is no edge to cut. */
     private val contents = ConcurrentHashMap<Int, MangaBox>()
     private val loading = ConcurrentHashMap<Int, Mutex>()
+    private val panels = ConcurrentHashMap<Int, List<MangaBox>>()
+    private val looking = Mutex()
 
     /** The page if it is ready to be shown: with its edges found, if they are cut. */
     fun loaded(pageIndex: Int): ImageBitmap? = cache[pageIndex]?.takeIf { contentOf == null || contents.containsKey(pageIndex) }
@@ -118,6 +122,18 @@ internal class MangaPageLoader(
         for (page in shown + ahead) {
             currentCoroutineContext().ensureActive()
             if (page in 0 until pageCount) load(page)
+        }
+        // Their panels after them: a page is there to be seen before anything is looked for in it.
+        if (panelsOf != null) for (page in shown + ahead) if (page in 0 until pageCount) panels(page)
+    }
+
+    fun foundPanels(pageIndex: Int): List<MangaBox>? = panels[pageIndex]
+
+    /** The panels of [pageIndex] in reading order; empty if they aren't asked for or the page can't be read. */
+    suspend fun panels(pageIndex: Int): List<MangaBox> {
+        val find = panelsOf ?: return emptyList()
+        return panels[pageIndex] ?: looking.withLock {
+            panels[pageIndex] ?: load(pageIndex)?.let { page -> find(page).also { panels[pageIndex] = it } }.orEmpty()
         }
     }
 

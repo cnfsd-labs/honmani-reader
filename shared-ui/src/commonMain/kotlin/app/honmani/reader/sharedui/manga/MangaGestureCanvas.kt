@@ -9,6 +9,9 @@
 package app.honmani.reader.sharedui.manga
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateRectAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -180,6 +183,12 @@ internal data class MangaRenderedPage(
  * Shared zoom/pan state controller exposed to [MangaViewerScreen] so keyboard shortcuts (`+`/`-`/`0`)
  * and the floating "Scan visible area" action stay in sync with the active page canvas.
  */
+/** How long the page takes to a double tap's zoom or to the next panel. */
+private const val PANEL_MS = 160
+
+/** The last panel, however many there are. */
+internal const val LAST_PANEL = Int.MAX_VALUE
+
 internal class MangaZoomController {
     var scale by mutableFloatStateOf(MangaGestureMath.MIN_SCALE)
         private set
@@ -232,6 +241,40 @@ internal class MangaZoomController {
     fun reset() {
         scale = MangaGestureMath.MIN_SCALE
         panOffset = Offset.Zero
+        showsPanel = false
+    }
+
+    /** The page's panels while it is read panel by panel; empty otherwise. */
+    var panels by mutableStateOf<List<MangaBox>>(emptyList())
+
+    /** The panel to show; [LAST_PANEL] for a page come back to. */
+    var panel by mutableIntStateOf(0)
+        private set
+
+    /** Not after a double tap or a pinch: then the page is moved freely until the next one. */
+    private var showsPanel by mutableStateOf(true)
+
+    /** On one of several panels: a swipe or a tap goes to the next one. */
+    val onPanel: Boolean by derivedStateOf { showsPanel && panels.size > 1 }
+
+    val shownPanel: MangaBox? by derivedStateOf { if (onPanel) panels[panel.coerceIn(panels.indices)] else null }
+
+    fun showPanel(index: Int) {
+        panel = index
+        showsPanel = true
+    }
+
+    fun leavePanel() {
+        showsPanel = false
+    }
+
+    /** The next panel, or the one before; false when the page has no more of them. */
+    fun stepPanel(forward: Boolean): Boolean {
+        if (!onPanel) return false
+        val next = panel.coerceIn(panels.indices) + if (forward) 1 else -1
+        if (next !in panels.indices) return false
+        panel = next
+        return true
     }
 
     /** From where to where [box] of the page reaches in the view, top to bottom; null before the page is there. */
@@ -493,7 +536,7 @@ internal fun MangaGestureCanvas(
         val startPan = controller.panOffset
         zoomAnimJob = scope.launch {
             val progress = Animatable(0f)
-            progress.animateTo(1f, animationSpec = tween(durationMillis = 160)) {
+            progress.animateTo(1f, animationSpec = tween(durationMillis = PANEL_MS)) {
                 val t = value
                 val s = startScale + (target.scale - startScale) * t
                 val p = Offset(
@@ -506,8 +549,56 @@ internal fun MangaGestureCanvas(
         }
     }
 
+    // The panel being read, with the bubbles that reach out of it. The rest of the page steps back behind it.
+    val focus = remember(controller.shownPanel, rightPage.ocr) {
+        controller.shownPanel?.let { panel -> MangaGestureMath.withItsBubbles(panel, rightPage.ocr?.bubbles.orEmpty().map { it.box }) }
+    }
+    var lastFocus by remember { mutableStateOf(Rect(0f, 0f, 1f, 1f)) }
+    if (focus != null) lastFocus = Rect(focus.x, focus.y, focus.right, focus.bottom)
+    val lit = animateRectAsState(lastFocus, if (motionEnabled) tween(PANEL_MS) else snap(), label = "panel")
+    val shade = animateFloatAsState(if (focus != null) 1f else 0f, if (motionEnabled) tween(PANEL_MS) else snap(), label = "shade")
+    val shadeColor = if (eInk) Color.White.copy(alpha = 0.8f) else Color.Black.copy(alpha = 0.6f)
+
+    // A page read panel by panel comes in on its first panel, and moves from one to the next.
+    var panelShown by remember(controller) { mutableStateOf(false) }
+    LaunchedEffect(controller, controller.shownPanel, containerSize, pageLayouts, rightPage.ocr) {
+        val panel = controller.shownPanel
+        val layout = pageLayouts.singleOrNull()?.takeIf { !it.baseRect.isEmpty }
+        if (layout == null || (panel == null && !panelShown)) return@LaunchedEffect
+        if (panel == null) {
+            // Switched off, or not found in another reading of the page.
+            if (controller.panels.isEmpty()) controller.updateTransform(MangaGestureMath.MIN_SCALE, Offset.Zero)
+            panelShown = false
+            return@LaunchedEffect
+        }
+        val target = MangaGestureMath.panelTarget(focus ?: panel, layout.baseRect, layout.contentRect, containerSize)
+        if (panelShown) {
+            animateOrSnapZoom(target)
+        } else {
+            controller.containerSize = containerSize
+            controller.contentBaseSize = contentBaseSize
+            controller.updateTransform(target.scale, target.panOffset)
+        }
+        panelShown = true
+    }
+
     val haptics = rememberHaptics()
     fun zoomAt(tap: Offset) {
+        if (controller.panels.size > 1) {
+            if (controller.onPanel) {
+                controller.leavePanel()
+                animateOrSnapZoom(ZoomTarget(MangaGestureMath.MIN_SCALE, Offset.Zero))
+                return
+            }
+            val layout = latestLayouts.singleOrNull()?.takeIf { !controller.isZoomed && !it.baseRect.isEmpty }
+            if (layout != null) {
+                val at = MangaGestureMath.viewportToImageInRect(tap, layout.baseRect, controller.scale, controller.panOffset, containerSize)
+                val index = MangaGestureMath.panelAt(controller.panels, at)
+                panelShown = true
+                controller.showPanel(index)
+                return
+            }
+        }
         val hit = findHitBubble(tap)
         val primaryBmp = latestRightPage.bitmap
         val target = if (controller.isZoomed) {
@@ -641,6 +732,7 @@ internal fun MangaGestureCanvas(
                     var unmovedPan = Offset.Zero
                     var panning = false
                     var turnedThisGesture = false
+                    var swiped = Offset.Zero
 
                     do {
                         val event = awaitPointerEvent()
@@ -652,7 +744,24 @@ internal fun MangaGestureCanvas(
                         val panChange = event.calculatePan()
                         val isMultiTouch = pressedCount >= 2
 
-                        if (isMultiTouch) startPan = null
+                        if (isMultiTouch) {
+                            startPan = null
+                            controller.leavePanel()
+                            zoomAnimJob?.cancel()
+                        }
+                        // A panel is seen whole: a swipe goes on to the next one.
+                        if (controller.onPanel || turnedThisGesture) {
+                            swiped += panChange
+                            val along = if (latestIsVertical) swiped.y else swiped.x
+                            val aside = if (latestIsVertical) swiped.x else swiped.y
+                            if (!turnedThisGesture && abs(along) > SWIPE_ON.toPx() && abs(along) > abs(aside)) {
+                                turnedThisGesture = true
+                                val forward = if (!latestIsVertical && latestInvertHorizontal) along > 0f else along < 0f
+                                latestOnTurnPage(if (forward) PageTurnDirection.NEXT else PageTurnDirection.PREVIOUS)
+                            }
+                            if (swiped.getDistance() >= viewConfiguration.touchSlop) event.changes.forEach { if (it.positionChanged()) it.consume() }
+                            continue
+                        }
                         if (isMultiTouch || controller.isZoomed) {
                             if (!panning) {
                                 unmovedPan += panChange
@@ -727,7 +836,7 @@ internal fun MangaGestureCanvas(
             // Tap bubble / HUD zones & bubble-aware double-tap zoom
             .pointerInput(Unit) {
                 /** An edge turns the page as soon as the finger is up; everywhere else a second tap may follow. */
-                fun turnsAtOnce(tap: Offset) = latestEdgesTurn && !latestIsVertical && !controller.isZoomed && containerSize.width > 0f &&
+                fun turnsAtOnce(tap: Offset) = latestEdgesTurn && !latestIsVertical && (!controller.isZoomed || controller.onPanel) && containerSize.width > 0f &&
                     MangaGestureMath.isEdge(tap.x / containerSize.width) && findHitBubble(tap) == null
                 var turnedAt: Offset? = null
                 detectTapGestures(
@@ -861,6 +970,23 @@ internal fun MangaGestureCanvas(
                 val strokePx = 1.5.dp.toPx()
                 val selectedStrokePx = 2.5.dp.toPx()
                 val corner = CornerRadius(6.dp.toPx(), 6.dp.toPx())
+
+                val page = pageLayouts.singleOrNull()
+                if (page != null && shade.value > 0f && !page.baseRect.isEmpty) {
+                    fun inView(box: Rect) = MangaGestureMath.boxToViewportRectInRect(
+                        MangaBox(box.left, box.top, box.width, box.height), page.baseRect, controller.scale, controller.panOffset, containerSize,
+                    )
+                    val part = page.page.content
+                    val whole = inView(if (part == null) Rect(0f, 0f, 1f, 1f) else Rect(part.x, part.y, part.right, part.bottom))
+                    val clear = inView(lit.value).inflate(4.dp.toPx()).intersect(whole)
+                    fun dim(left: Float, top: Float, right: Float, bottom: Float) {
+                        if (right > left && bottom > top) drawRect(shadeColor, Offset(left, top), Size(right - left, bottom - top), alpha = shade.value)
+                    }
+                    dim(whole.left, whole.top, whole.right, clear.top)
+                    dim(whole.left, clear.bottom, whole.right, whole.bottom)
+                    dim(whole.left, clear.top, clear.left, clear.bottom)
+                    dim(clear.right, clear.top, whole.right, clear.bottom)
+                }
 
                 for (layout in pageLayouts) {
                     val baseRect = layout.baseRect

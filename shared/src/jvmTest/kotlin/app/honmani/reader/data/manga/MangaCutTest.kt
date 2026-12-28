@@ -36,6 +36,18 @@ class MangaCutTest {
     }
 
     @Test
+    fun thePanelIsShown_withABubbleThatReachesOutOfIt() {
+        val shape = 1_000f / 1_500
+        val panels = listOf(MangaBox(0.1f, 0.05f, 0.4f, 0.3f), MangaBox(0.55f, 0.15f, 0.4f, 0.2f))
+        val part = MangaCut.scene(box, panels, shape)
+        assertEquals(0.55f, part.x, 0.001f)
+        assertEquals("up to the bubble's top", 0.09f, part.y, 0.001f)
+        assertEquals(0.35f, part.bottom, 0.001f)
+        val whole = MangaCut.scene(box, listOf(MangaBox(0f, 0f, 1f, 1f)), shape)
+        assertEquals("a panel as large as the page is no scene", MangaCut.scene(box, emptyList(), shape), whole)
+    }
+
+    @Test
     fun lineBreaksDoNotMatter() {
         val cut = MangaCut.find(page(bubble("患者は\n胸を", box)), "患者は胸を", 3, 4)!!
         assertEquals(box.y + box.height * 4 / 6, cut.word.single().y, 0.001f)

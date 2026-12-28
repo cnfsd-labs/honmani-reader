@@ -239,6 +239,11 @@ class MangaShelfSettings(private val store: KeyValueStore) {
     /** Pages are shown without their empty edges. */
     val cropMargins: StateFlow<Boolean> = _cropMargins.asStateFlow()
 
+    private val _panels = MutableStateFlow(store.getBoolean(KEY_PANELS, false))
+
+    /** A page is read one panel after the other, each as large as the screen allows. */
+    val panelByPanel: StateFlow<Boolean> = _panels.asStateFlow()
+
     private val _onlineCovers = MutableStateFlow(store.getBoolean(KEY_ONLINE_COVERS, false))
 
     /** Looks for missing covers on AniList, which is told the titles; the reader agrees to that on each device. */
@@ -360,6 +365,11 @@ class MangaShelfSettings(private val store: KeyValueStore) {
         _cropMargins.value = on
     }
 
+    fun setPanelByPanel(on: Boolean) {
+        store.edit { putBoolean(KEY_PANELS, on) }
+        _panels.value = on
+    }
+
     fun setOnlineCovers(on: Boolean) {
         store.edit { putBoolean(KEY_ONLINE_COVERS, on) }
         _onlineCovers.value = on
@@ -380,6 +390,7 @@ class MangaShelfSettings(private val store: KeyValueStore) {
         const val KEY_SORT = "manga_shelf_sort"
         const val KEY_READ_AHEAD = "manga_read_ahead"
         const val KEY_CROP = "manga_crop_margins"
+        const val KEY_PANELS = "manga_panel_by_panel"
         const val KEY_ONLINE_COVERS = "manga_online_covers"
         const val KEY_DISMISSED = "manga_dismissed_continue"
         const val KEY_DIM = "manga_dim"

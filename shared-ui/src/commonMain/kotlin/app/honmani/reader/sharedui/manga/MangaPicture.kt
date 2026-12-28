@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.data.manga.MangaCut
+import app.honmani.reader.data.manga.MangaReadingMode
 import app.honmani.reader.data.review.ReviewSentence
 import app.honmani.reader.platform.HonmaniLog
 import app.honmani.reader.sharedui.platform.HonmaniContainer
@@ -72,8 +73,11 @@ class MangaPictures(private val container: HonmaniContainer) {
         val chapter = store.chaptersOf(place.series).firstOrNull { it.canonicalChapterKey == place.chapter } ?: return null
         return openChapterInPlace(chapter, store.watchedFolders(), container::openDocumentTree)?.use { opened ->
             val page = opened.mokuroPages[place.page] ?: container.mangaOcrCache.get(place.series, place.chapter, place.page) ?: return@use null
-            val cut = MangaCut.find(page, sentence.text, sentence.start, sentence.end) ?: return@use null
+            // Without a bubble that says it there is no picture, and nothing to decode.
+            MangaCut.find(page, sentence.text, sentence.start, sentence.end) ?: return@use null
             val whole = opened.source.readPageBytes(place.page)?.let(::decodeImageBitmap) ?: return@use null
+            val fromRight = store.seriesById(place.series)?.readingMode != MangaReadingMode.LTR_PAGED
+            val cut = MangaCut.find(page, sentence.text, sentence.start, sentence.end, MangaPanels.find(whole, fromRight)) ?: return@use null
             with(cut.part) {
                 val from = IntOffset((x * whole.width).toInt(), (y * whole.height).toInt())
                 val size = IntSize(
