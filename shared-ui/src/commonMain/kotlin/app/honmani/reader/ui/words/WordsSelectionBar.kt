@@ -86,9 +86,6 @@ internal fun WordsSelectionBar(
                     liveRegion = LiveRegionMode.Polite
                 },
         )
-        IconButton(onClick = onSelectAll) {
-            Icon(painterResource(Res.drawable.ic_select_all), contentDescription = stringResource(Res.string.words_select_all))
-        }
         if (filter == WordFilter.LEARNING) {
             IconButton(onClick = onMarkLearned) {
                 Icon(Icons.Filled.Check, contentDescription = stringResource(Res.string.action_mark_learned))
@@ -107,6 +104,10 @@ internal fun WordsSelectionBar(
                 contentDescription = stringResource(Res.string.action_delete),
                 tint = MaterialTheme.colorScheme.error,
             )
+        }
+        // Last, where the menu stands until words are picked: a tap meant for that does no harm.
+        IconButton(onClick = onSelectAll) {
+            Icon(painterResource(Res.drawable.ic_select_all), contentDescription = stringResource(Res.string.words_select_all))
         }
     }
 }

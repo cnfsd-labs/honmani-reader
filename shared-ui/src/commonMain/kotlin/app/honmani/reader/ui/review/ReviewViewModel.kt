@@ -68,6 +68,10 @@ data class ReviewCardUi(
     val picture: File? = null,
     /** What the sentence means, if it is a deck's that says so; with the answer. */
     val sentenceMeaning: String = "",
+    /** The accent an Anki deck gives, as its downstep. */
+    val deckPitch: Int? = null,
+    /** [gloss] is an Anki deck's: it stands alone, as the deck teaches it. */
+    val deckMeaning: Boolean = false,
     /** The deck's recordings of the word and of the sentence shown. */
     val wordRecording: File? = null,
     val sentenceRecording: File? = null,
@@ -188,6 +192,9 @@ class ReviewViewModel(
     private val lock = Mutex()
     private var session: ReviewSession? = null
 
+    /** The session that was left last and when, for Undo in the next one. */
+    private var left: Pair<ReviewSession, Long>? = null
+
     /** The session follows the daily limit (no chip): its end can tell what the limit kept back. */
     private var limited = false
 
@@ -242,6 +249,7 @@ class ReviewViewModel(
         stopAudio("closed")
         viewModelScope.launch {
             lock.withLock {
+                session?.let { left = it to System.currentTimeMillis() }
                 session = null
                 shownWordId = null
                 autoPlayed.clear()
@@ -257,6 +265,8 @@ class ReviewViewModel(
         )
         val chosen = if (today) null else filter()
         next.start(chosen, today || withNew())
+        left?.let { (before, at) -> if (System.currentTimeMillis() - at < UNDO_AFTER_LEAVING_MS) next.follow(before) }
+        left = null
         limited = chosen == null
         session = next
         publish(next, restart = true)
@@ -503,6 +513,8 @@ class ReviewViewModel(
                 forgotten = it.card.lapses,
                 picture = deck?.picture,
                 sentenceMeaning = if (decksOwn) deck.card.sentenceMeaning else "",
+                deckPitch = deck?.card?.pitch,
+                deckMeaning = deck != null && it.word.gloss == deck.card.gloss.take(WordRepository.MAX_GLOSS_LENGTH),
                 wordRecording = deck?.wordAudio,
                 sentenceRecording = if (decksOwn) deck.sentenceAudio else null,
             )
@@ -546,6 +558,9 @@ class ReviewViewModel(
     }
 
     companion object {
+        /** So long after leaving, its last answers can still be taken back in the next session. */
+        private const val UNDO_AFTER_LEAVING_MS = 10 * 60_000L
+
         private const val AUDIO_TAG = "ReviewAudio"
 
         /** How many held-back cards "Review more" takes at a time: a short extra session, not the whole backlog. */

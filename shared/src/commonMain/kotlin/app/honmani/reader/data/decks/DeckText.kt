@@ -1,6 +1,7 @@
 package app.honmani.reader.data.decks
 
 import app.honmani.reader.anki.AnkiWords
+import app.honmani.reader.lookup.PitchAccent
 import java.net.URLDecoder
 
 /** Japanese text of a deck, and where its word stands in it (0 to 0: not found). */
@@ -93,6 +94,39 @@ object DeckText {
         val kana = line.replace(KANJI_READING, "$1").filterNot { it == ' ' || it == '　' }
         return kana.takeIf { text -> text.isNotEmpty() && text.all { it in 'ぁ'..'ゖ' || it in 'ァ'..'ヶ' || it == 'ー' } }
     }
+
+    /**
+     * The downstep ([PitchAccent]) an accent field gives: a number (`[2]`), or kana drawn with a line over the high part
+     * that steps down (`border-right`) or marked ꜜ or ＼. Null if it gives none, or none that fits [reading].
+     */
+    fun downstep(html: String, reading: String?): Int? {
+        val expected = reading?.let { PitchAccent.morae(it).size }
+        // Several accents in one field: the first.
+        return (listOf(html) + html.split(SEVERAL)).firstNotNullOfOrNull { part ->
+            val count = morae(part)
+            if (count == 0) {
+                NUMBER.find(plain(part))?.value?.toInt()?.takeIf { it <= (expected ?: MAX_MORAE) }
+            } else if (expected != null && count != expected) {
+                null
+            } else {
+                val drop = DROPS.mapNotNull { mark -> part.indexOf(mark).takeIf { it >= 0 } }.minOrNull()
+                when {
+                    // The step stands in the tag after the kana it follows.
+                    drop != null -> morae(part.substring(0, drop).let { if (part.startsWith("border", drop)) it.substringBeforeLast('<') else it }).takeIf { it > 0 }
+                    FLAT.any(part::contains) -> 0
+                    else -> null
+                }
+            }
+        }
+    }
+
+    private fun morae(html: String): Int = PitchAccent.morae(plain(html).filter { it in 'ぁ'..'ゖ' || it in 'ァ'..'ヺ' || it == 'ー' }).size
+
+    private val SEVERAL = Regex("・|、|<br\\s*/?>")
+    private val NUMBER = Regex("\\d{1,2}")
+    private val DROPS = listOf("border-right", "ꜜ", "＼", "↓")
+    private val FLAT = listOf("border-top", "overline", "￣", "‾")
+    private const val MAX_MORAE = 12
 
     fun hasJapanese(text: String) = text.any(::isJapanese)
 

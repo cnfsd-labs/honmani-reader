@@ -32,6 +32,8 @@ data class DeckCard(
     val sentenceAudio: String = "",
     /** What the deck adds about the word; it becomes the word's note. */
     val note: String = "",
+    /** The word's accent as its downstep. */
+    val pitch: Int? = null,
 ) {
     val key: String get() = WordRepository.key(expression, reading)
 }

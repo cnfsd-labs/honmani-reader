@@ -51,6 +51,9 @@ data class DeckStanding(val known: Int, val learning: Int, val waiting: Int, val
 /** Keeps the raised limit of new words: the day's start and the limit. */
 class RaisedLimit(val load: () -> Pair<Long, Int> = { 0L to 0 }, val save: (Pair<Long, Int>) -> Unit = {})
 
+/** Keeps which new words were passed once ([ReviewSession.newTwice]): the day's start and the words' ids. */
+class KeptPasses(val load: () -> Pair<Long, Set<Long>> = { 0L to emptySet() }, val save: (Pair<Long, Set<Long>>) -> Unit = {})
+
 /** What it takes to take back a review: the card as it was and the log row written. */
 class ReviewUndo(val before: ReviewCardEntity, val logId: Long)
 
@@ -73,6 +76,8 @@ class ReviewRepository(
     private val starredOnly: StateFlow<Boolean> = MutableStateFlow(false),
     /** Where [learnMoreToday]'s limit is kept over a restart. */
     private val keptRaise: RaisedLimit = RaisedLimit(),
+    /** Where [passedOnce] is kept over a restart. */
+    private val keptPasses: KeptPasses = KeptPasses(),
     /** Whether the reader's own words or those of the decks come first ([NewOrder]). */
     private val newOrder: () -> NewOrder = { NewOrder.TURNS },
     /** Intervals vary a little ([ReviewRules.spreadInterval]). */
@@ -83,6 +88,16 @@ class ReviewRepository(
 
     /** The limit of new words the reader raised for one day ([learnMoreToday]): the day's start and the limit. */
     private val raised = MutableStateFlow(keptRaise.load())
+
+    private var passes: Pair<Long, Set<Long>> = keptPasses.load()
+
+    /** New words passed once today and still to be asked a second time, or asked since. */
+    fun passedOnce(): Set<Long> = passes.takeIf { it.first == ReviewRules.startOfDay(now(), zone(), startHour = startHour()) }?.second.orEmpty()
+
+    fun keepPassedOnce(wordIds: Set<Long>) {
+        passes = ReviewRules.startOfDay(now(), zone(), startHour = startHour()) to wordIds.toSet()
+        keptPasses.save(passes)
+    }
 
     private fun limitOn(dayStart: Long, newPerDay: Int, raised: Pair<Long, Int>) =
         if (raised.first == dayStart) maxOf(newPerDay, raised.second) else newPerDay

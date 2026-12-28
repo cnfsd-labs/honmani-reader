@@ -662,8 +662,8 @@ class WordsViewModel(
         }
     }
 
-    /** Writes the words of the current list to [uri] as an Anki package with audio. */
-    fun exportPackage(uri: String) {
+    /** Writes the words of the current list to [uri] as an Anki package with audio; [lookedUp]: only those looked up, not a deck's. */
+    fun exportPackage(uri: String, lookedUp: Boolean = false) {
         if (ankiProgress.value != null) return
         savingPackage.value = true
         ankiProgress.value = 0 to 1
@@ -671,7 +671,7 @@ class WordsViewModel(
         (longRunning ?: viewModelScope).launch {
             var written = false
             val outcome = try {
-                val list = words.first()
+                val list = words.first().filter { !lookedUp || it.lookupCount > 0 }
                 ankiProgress.value = 0 to list.size
                 val problem = writePackage(uri, list) { done ->
                     ankiProgress.value = done.coerceAtMost(list.size - 1) to list.size

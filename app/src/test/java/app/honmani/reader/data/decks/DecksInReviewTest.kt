@@ -281,6 +281,8 @@ class DecksInReviewTest {
         assertEquals(1, result.skipped)
         assertEquals(1 to 1, result.known to result.learning)
         assertEquals(WordStatus.LEARNED, words.find("鳥", "とり")?.status)
+        // What the second one says is not lost.
+        assertEquals("cat; cat again", result.deck.cards.last().gloss)
         val dog = words.find("犬", "いぬ")!!
         assertEquals(5, reviews.daysUntil(reviews.card(dog.id)!!.due))
         assertEquals("barks", dog.note)

@@ -46,11 +46,35 @@ object TextReading {
     fun readingOf(source: String, expression: String, reading: String, matchedExpression: Boolean): String {
         if (!matchedExpression) return source
         if (source == expression) return reading
+        changingReading(source, expression, reading)?.let { return it }
         val common = source.commonPrefixWith(expression)
         val ending = expression.substring(common.length)
         val stem = if (reading.endsWith(ending)) reading.dropLast(ending.length) else reading
         return stem + source.substring(common.length)
     }
+
+    /** 来る and 良い (いい) read their kanji differently by what follows: くる, きます, こない; いい, よかった. Null for any other word. */
+    private fun changingReading(source: String, expression: String, reading: String): String? {
+        val (kanji, kana) = when {
+            expression.endsWith("来る") && reading.endsWith("くる") -> "来" to "くる"
+            expression.endsWith("良い") && reading.endsWith("いい") -> "良" to "いい"
+            else -> return null
+        }
+        val before = expression.dropLast(2)
+        if (!source.startsWith(before + kanji)) return null
+        val ending = source.substring(before.length + 1)
+        val stem = when {
+            kanji == "良" -> "よ"
+            ending.startsWith("る") || ending.startsWith("れば") -> "く"
+            KO_ENDINGS.any(ending::startsWith) && KI_ENDINGS.none(ending::startsWith) -> "こ"
+            else -> "き"
+        }
+        return reading.dropLast(kana.length) + stem + ending
+    }
+
+    /** After these 来 reads こ (来ない, 来られる, 来よう, 来い), unless one of [KI_ENDINGS] stands there (来なさい, 来ながら). */
+    private val KO_ENDINGS = listOf("な", "よ", "い", "ら", "れ", "さ", "ず", "ぬ", "ざ", "ん")
+    private val KI_ENDINGS = listOf("なさい", "ながら")
 
     private fun isKanji(c: Int) =
         c in 0x3400..0x9FFF || c in 0xF900..0xFAFF || c in 0x20000..0x323AF ||

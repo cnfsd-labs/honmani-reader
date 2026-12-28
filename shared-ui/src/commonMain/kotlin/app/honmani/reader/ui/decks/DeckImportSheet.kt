@@ -77,6 +77,9 @@ import app.honmani.reader.sharedui.resources.deck_field_none
 import app.honmani.reader.sharedui.resources.deck_fields
 import app.honmani.reader.sharedui.resources.deck_how
 import app.honmani.reader.sharedui.resources.deck_left
+import app.honmani.reader.sharedui.resources.deck_left_none
+import app.honmani.reader.sharedui.resources.deck_left_repeated
+import app.honmani.reader.sharedui.resources.deck_left_which
 import app.honmani.reader.sharedui.resources.deck_next_example
 import app.honmani.reader.sharedui.resources.deck_play_sound
 import app.honmani.reader.sharedui.resources.deck_play_sound_note
@@ -85,8 +88,10 @@ import app.honmani.reader.sharedui.resources.deck_progress_none
 import app.honmani.reader.sharedui.resources.deck_progress_note
 import app.honmani.reader.sharedui.resources.deck_reading_file
 import app.honmani.reader.sharedui.resources.deck_role_meaning
+import app.honmani.reader.sharedui.resources.deck_role_more_notes
 import app.honmani.reader.sharedui.resources.deck_role_note
 import app.honmani.reader.sharedui.resources.deck_role_picture
+import app.honmani.reader.sharedui.resources.deck_role_pitch
 import app.honmani.reader.sharedui.resources.deck_role_reading
 import app.honmani.reader.sharedui.resources.deck_role_sentence
 import app.honmani.reader.sharedui.resources.deck_role_sentence_audio
@@ -228,7 +233,27 @@ fun DeckImportSheet(model: DeckImportViewModel) {
 @Composable
 private fun ColumnScope.Choose(step: DeckImportViewModel.Step.Choose, model: DeckImportViewModel) {
     val sample = step.samples.getOrNull(step.example)
-    if (step.left > 0) Text(pluralStringResource(Res.plurals.deck_left, step.left, step.left), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (step.left > 0) {
+        var which by rememberSaveable { mutableStateOf(false) }
+        Column(Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = stringResource(Res.string.deck_left_which)) { which = !which }) {
+            Text(
+                pluralStringResource(Res.plurals.deck_left, step.left, step.left) + if (which) "" else " " + stringResource(Res.string.deck_left_which),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (which) {
+                val (repeated, none) = step.leftOut
+                @Composable
+                fun Words(label: StringResource, words: List<String>) {
+                    if (words.isEmpty()) return
+                    val more = if (words.size > LEFT_SHOWN) " …" else ""
+                    Text(stringResource(label, words.take(LEFT_SHOWN).joinToString("、") + more), style = MaterialTheme.typography.bodyMedium.ja(), maxLines = 4, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+                }
+                Words(Res.string.deck_left_repeated, repeated)
+                Words(Res.string.deck_left_none, none)
+            }
+        }
+    }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
             stringResource(Res.string.deck_example),
@@ -403,5 +428,10 @@ private val DeckRole.label: StringResource
         DeckRole.WORD_AUDIO -> Res.string.deck_role_word_audio
         DeckRole.SENTENCE_AUDIO -> Res.string.deck_role_sentence_audio
         DeckRole.PICTURE -> Res.string.deck_role_picture
+        DeckRole.PITCH -> Res.string.deck_role_pitch
         DeckRole.NOTE -> Res.string.deck_role_note
+        DeckRole.MORE_NOTES -> Res.string.deck_role_more_notes
     }
+
+/** Left-out words named at most. */
+private const val LEFT_SHOWN = 60

@@ -85,6 +85,10 @@ import app.honmani.reader.sharedui.resources.review_chip_starred
 import app.honmani.reader.sharedui.resources.review_chip_this_book
 import app.honmani.reader.sharedui.resources.review_continue_reading
 import app.honmani.reader.sharedui.resources.review_go_to_library
+import app.honmani.reader.sharedui.resources.review_lookups_all
+import app.honmani.reader.sharedui.resources.review_lookups_note
+import app.honmani.reader.sharedui.resources.review_lookups_question
+import app.honmani.reader.sharedui.resources.review_lookups_starred
 import app.honmani.reader.sharedui.resources.review_page_ahead_body
 import app.honmani.reader.sharedui.resources.review_page_ahead_cards
 import app.honmani.reader.sharedui.resources.review_page_cards
@@ -207,6 +211,9 @@ fun ReviewPage(
     /** New words the day's limit keeps for the next days; [onLearnMore] allows some of them today. */
     heldWords: Int = 0,
     onLearnMore: () -> Unit = {},
+    /** Asks once which of the words looked up become cards; [onLookupsAnswered] gets true for only the starred ones. */
+    askLookups: Boolean = false,
+    onLookupsAnswered: (onlyStarred: Boolean) -> Unit = {},
 ) {
     val state = reviewPageState(choice.scope, due, newWords, starredLearning, hasWords || decks.decks.isNotEmpty())
     // Reviews only starts no new word.
@@ -337,6 +344,7 @@ fun ReviewPage(
                 OutlinedButton(onClick = decks.onAdd) { Text(stringResource(Res.string.deck_add)) }
             }
             Spacer(Modifier.weight(1f))
+            if (askLookups && state.mode == ReviewPageMode.Due) LookupsQuestion(onLookupsAnswered)
             // Whoever comes from Anki looks for it here; with a deck there it is under "What to review".
             if (state.mode != ReviewPageMode.NoWords && decks.decks.isEmpty() && decks.onAdd != null) {
                 TextButton(onClick = decks.onAdd) { Text(stringResource(Res.string.deck_add)) }
@@ -390,6 +398,26 @@ fun ReviewPage(
             },
             onDismiss = { choosing = false },
         )
+    }
+}
+
+/** Asked once: who made each Anki card by choice wants to know that a look-up is enough here, and may not want that. */
+@Composable
+private fun LookupsQuestion(onAnswer: (onlyStarred: Boolean) -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        border = if (LocalEInk.current) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)) {
+            Text(stringResource(Res.string.review_lookups_question), style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(Res.string.review_lookups_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+                TextButton(onClick = { onAnswer(true) }) { Text(stringResource(Res.string.review_lookups_starred)) }
+                TextButton(onClick = { onAnswer(false) }) { Text(stringResource(Res.string.review_lookups_all)) }
+            }
+        }
     }
 }
 

@@ -207,7 +207,7 @@ class AnkiExporter(
             surfaceEnd = end,
             bookTitle = book,
             bookId = bookId,
-            pitches = found.pitches,
+            pitches = (listOfNotNull(deck?.card?.pitch) + found.pitches).distinct(),
             frequency = found.frequency,
             glossary = found.glossary,
             furigana = word.furigana,

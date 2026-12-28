@@ -798,7 +798,9 @@ class DictionaryLookup(
         val byExpression = rows.groupBy { it.expression }
         return words.associate { (expression, reading) ->
             val matching = byExpression[expression].orEmpty().filter { it.reading == null || it.reading == reading }
-            metaKey(expression, reading) to wordMeta(matching, dictionaries)
+            val meta = wordMeta(matching, dictionaries)
+            // Kanjium knows これ and それ in kana only as the call ("hey!").
+            metaKey(expression, reading) to if (expression in FLAT_IN_KANA && meta.pitches == listOf(1)) meta.copy(pitches = listOf(0)) else meta
         }.filterValues { it != WordMeta.NONE }
     }
 
@@ -1088,6 +1090,7 @@ class DictionaryLookup(
 
         /** Recent tap lookups kept in memory so re-tapping common words returns instantly. */
         private const val LOOKUP_CACHE_SIZE = 64
+        private val FLAT_IN_KANA = setOf("これ", "それ")
 
         /** Kana that never start a word, nor stretch the one before (先生ー, だめぇ). */
         const val SMALL_KANA = "ゃゅょャュョ"

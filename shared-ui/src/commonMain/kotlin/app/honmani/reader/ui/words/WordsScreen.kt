@@ -264,6 +264,9 @@ fun WordsScreen(
     val ankiEnabled = rememberAnkiEnabled()
     val exportFile = rememberSavePicker("text/plain", viewModel::exportToFile)
     val exportPackage = rememberSavePicker("application/octet-stream", viewModel::exportPackage)
+    val askedLookups by container.reviewSettings.askedLookups.collectAsStateWithLifecycle()
+    val starredOnly by container.reviewSettings.newStarredOnly.collectAsStateWithLifecycle()
+    val exportOwnPackage = rememberSavePicker("application/octet-stream") { viewModel.exportPackage(it, lookedUp = true) }
     val exportCsv = rememberSavePicker("text/csv", viewModel::exportCsv)
     LaunchedEffect(viewModel) {
         viewModel.ankiOutcomes.collect { outcome ->
@@ -452,6 +455,7 @@ fun WordsScreen(
                     },
                     onExport = { exportFile(textOf(Res.string.anki_export_file_name)) },
                     onExportPackage = { exportPackage(textOf(Res.string.anki_package_file_name)) },
+                    onExportOwnPackage = { exportOwnPackage(textOf(Res.string.anki_package_file_name)) },
                     onExportCsv = { exportCsv(textOf(Res.string.csv_words_file_name)) },
                     onShowSession = { showSession = true },
                     onShowHelp = { showHelp = true },
@@ -478,6 +482,11 @@ fun WordsScreen(
                     millisPerCard = reviewPace,
                     // Unknown until both lists are loaded: no flash of the empty page.
                     hasWords = uiState.learning?.isEmpty() != true || uiState.known?.isEmpty() != true,
+                    askLookups = !askedLookups && !starredOnly && uiState.learning.orEmpty().any { it.lookupCount > 0 && !it.starred },
+                    onLookupsAnswered = { onlyStarred ->
+                        container.reviewSettings.setAskedLookups()
+                        if (onlyStarred) container.reviewSettings.setNewStarredOnly(true)
+                    },
                     readNext = readNext,
                     onReadNext = onReadNext,
                     daysToNext = container.reviewRepository::daysToNextReview,
@@ -607,6 +616,7 @@ private fun WordsContent(
     onAddAllToAnki: () -> Unit,
     onExport: () -> Unit,
     onExportPackage: () -> Unit,
+    onExportOwnPackage: () -> Unit = {},
     onShowIgnored: () -> Unit = {},
     onQuery: (String) -> Unit = {},
     /** The library books with a lookup, offered by the book filter. */
@@ -769,6 +779,7 @@ private fun WordsContent(
                 onPickBook = if (books.isNotEmpty()) ({ pickBook = true }) else null,
                 onExport = onExport,
                 onExportPackage = onExportPackage,
+                onExportOwnPackage = onExportOwnPackage.takeIf { shown.orEmpty().let { list -> list.any { it.lookupCount == 0 } && list.any { it.lookupCount > 0 } } },
                 onExportCsv = onExportCsv,
                 ankiEnabled = ankiEnabled,
                 // Null while there is nothing to add or Anki is at work.

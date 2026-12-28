@@ -22,10 +22,10 @@ fun furtherMeanings(gloss: String, senses: List<Sense>): List<String> {
 
 /** [furtherMeanings] of the word on a card, looked up here while its front is read. */
 @Composable
-internal fun rememberFurtherMeanings(expression: String, reading: String, gloss: String): List<String> {
+internal fun rememberFurtherMeanings(expression: String, reading: String, gloss: String, wanted: Boolean = true): List<String> {
     val container = LocalHonmaniContainer.current
-    val found by produceState(emptyList<String>(), expression, reading, gloss) {
-        value = withContext(Dispatchers.Default) {
+    val found by produceState(emptyList<String>(), expression, reading, gloss, wanted) {
+        value = if (!wanted) emptyList() else withContext(Dispatchers.Default) {
             val group = LookupGroups.from(container.dictionaryLookup.lookup(expression))
                 .firstOrNull { it.expression == expression && it.reading == reading }
             furtherMeanings(gloss, group?.sections?.firstOrNull()?.senses.orEmpty())

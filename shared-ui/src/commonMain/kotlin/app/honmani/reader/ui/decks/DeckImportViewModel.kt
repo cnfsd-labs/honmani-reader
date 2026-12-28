@@ -14,6 +14,7 @@ import app.honmani.reader.data.decks.DeckFields
 import app.honmani.reader.data.decks.DeckImporter
 import app.honmani.reader.data.decks.DeckRole
 import app.honmani.reader.data.decks.DeckSample
+import app.honmani.reader.data.decks.DeckText
 import app.honmani.reader.data.decks.NoSpaceForDeckException
 import app.honmani.reader.data.settings.ReviewAutoPlay
 import app.honmani.reader.diagnostics.logWarning
@@ -72,6 +73,19 @@ class DeckImportViewModel(private val container: HonmaniContainer) : ViewModel()
 
             /** The notes that make no word of their own: repeated words and those without one. */
             val left: Int get() = source.noteTypes[type].notes.size - words
+
+            /** The words of the [left] notes that repeat one, and what stands in those without a word. */
+            val leftOut: Pair<List<String>, List<String>> by lazy {
+                val repeated = ArrayList<String>()
+                val none = ArrayList<String>()
+                val seen = HashSet<Pair<String, String?>>()
+                for (note in source.noteTypes[type].notes) {
+                    val card = DeckImporter.sample(source, note, roles)
+                    if (card == null) none += note.fields.firstNotNullOfOrNull { field -> DeckText.plain(field).ifEmpty { null } }.orEmpty().replace("\n", " ").take(LEFT_TEXT)
+                    else if (!seen.add(card.word to card.reading)) repeated += card.word
+                }
+                repeated to none.filter { it.isNotEmpty() }
+            }
 
             /** Notes that were studied in Anki; 0 for a deck shared without its reviews. */
             val studied: Int by lazy { source.noteTypes[type].notes.count { it.progress != null } }
@@ -259,6 +273,7 @@ class DeckImportViewModel(private val container: HonmaniContainer) : ViewModel()
     companion object {
         private const val TAG = "Honmani.decks"
         private const val EXAMPLES = 40
+        private const val LEFT_TEXT = 24
         private const val MAX_FILE_BYTES = 4L * 1024 * 1024 * 1024
         private const val SPARE_BYTES = 200L * 1024 * 1024
 

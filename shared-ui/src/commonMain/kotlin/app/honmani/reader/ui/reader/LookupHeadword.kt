@@ -415,15 +415,15 @@ private fun PitchHeadword(word: String, pattern: List<PitchMora>) {
 
 /** A word's reading with its accent, looked up here; empty while there is none (no pitch dictionary, the setting off, an unknown word). */
 @Composable
-internal fun rememberPitch(expression: String, reading: String): List<PitchMora> {
+internal fun rememberPitch(expression: String, reading: String, /** The downstep an Anki deck gives, which goes before the dictionaries': it is of the very word it teaches. */ ofDeck: Int? = null): List<PitchMora> {
     val container = LocalHonmaniContainer.current
     val wanted by container.appearanceSettings.showPitch.collectAsStateWithLifecycle()
     val kana = reading.ifEmpty { expression }
-    val pattern by produceState(emptyList<PitchMora>(), expression, kana, wanted) {
+    val pattern by produceState(emptyList<PitchMora>(), expression, kana, wanted, ofDeck) {
         value = if (!wanted) {
             emptyList()
         } else {
-            container.dictionaryLookup.pitches(expression, kana).firstNotNullOfOrNull { step ->
+            (listOfNotNull(ofDeck) + container.dictionaryLookup.pitches(expression, kana)).firstNotNullOfOrNull { step ->
                 PitchAccent.pattern(kana, step).takeIf { it.isNotEmpty() }
             }.orEmpty()
         }

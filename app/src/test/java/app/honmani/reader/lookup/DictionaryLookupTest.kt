@@ -98,7 +98,7 @@ class DictionaryLookupTest {
             ]""",
         )
         DictionaryImporter(database).import(writeZip(temp.root, files, "jiten.zip"))
-        val pitch = temp.newFile("accents.txt").apply { writeText("帰る\tかえる\t1\n変える\tかえる\t0\n") }
+        val pitch = temp.newFile("accents.txt").apply { writeText("帰る\tかえる\t1\n変える\tかえる\t0\nそれ\t\t1\n") }
         DictionaryImporter(database).import(pitch, DictionaryFileFormat.KANJIUM_ACCENTS)
 
         val result = lookup.lookup("かえる")
@@ -108,6 +108,8 @@ class DictionaryLookupTest {
         assertEquals(listOf(Frequency("Jiten", "200", 200.0)), groups[0].frequencies)
         assertEquals(listOf(0), groups[0].pitches)
         assertEquals(listOf(1), groups[1].pitches)
+        // The word, not the call the list means.
+        assertEquals(listOf(0), lookup.pitches("それ", "それ"))
     }
 
     @Test

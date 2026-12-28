@@ -890,6 +890,8 @@
     <string name="refold_nothing">No new reading to export.</string>
     <string name="export_package">Anki package</string>
     <string name="export_package_detail">Cards with sound, pictures and your review progress, for Anki on a computer (.apkg)</string>
+    <string name="export_own">Only words you looked up</string>
+    <string name="export_own_detail">The same package without the words of the Anki decks you added</string>
     <string name="export_text">Text file</string>
     <string name="export_text_detail">Words, readings and meanings for Anki. Import the Anki package once first so Anki knows the Honmani note type, or match the columns in Anki's import screen</string>
     <string name="anki_deck">Deck</string>
@@ -1537,7 +1539,9 @@
     <string name="deck_role_word_audio">Sound of the word</string>
     <string name="deck_role_sentence_audio">Sound of the sentence</string>
     <string name="deck_role_picture">Picture</string>
+    <string name="deck_role_pitch">Pitch accent</string>
     <string name="deck_role_note">Note</string>
+    <string name="deck_role_more_notes">More notes</string>
     <string name="deck_progress">Bring my progress</string>
     <plurals name="deck_progress_note">
         <item quantity="one">%1$d card was already studied in Anki and goes on from there.</item>
@@ -1545,9 +1549,12 @@
     </plurals>
     <string name="deck_play_sound">Play the word with the answer</string>
     <string name="deck_play_sound_note">Quiet while the phone is on silent. Can be changed in Settings → Flashcards.</string>
+    <string name="deck_left_which">Which?</string>
+    <string name="deck_left_repeated">Repeated: %1$s</string>
+    <string name="deck_left_none">Without a word: %1$s</string>
     <plurals name="deck_left">
-        <item quantity="one">%1$d card is left out: it repeats a word or has none.</item>
-        <item quantity="other">%1$d cards are left out: they repeat a word or have none.</item>
+        <item quantity="one">%1$d card makes no word of its own: it has none, or repeats one and only adds its meaning there.</item>
+        <item quantity="other">%1$d cards make no word of their own: they have none, or repeat one and only add their meaning there.</item>
     </plurals>
     <string name="deck_progress_none">This deck comes without review progress from Anki: its words start as new. To bring your own, export the deck from Anki with scheduling included.</string>
     <string name="deck_again">You added this deck before. Its words, pictures and sounds are updated; your progress stays.</string>
@@ -1593,6 +1600,7 @@
     <string name="deck_remove_title">Remove %1$s?</string>
     <string name="deck_remove_text">Its sound, pictures and the words you have not started go. Words you already review stay with their progress.</string>
     <!-- Under the answer buttons: when the card comes back -->
+    <string name="review_next_at_once">again now</string>
     <string name="review_next_forgot">in a few cards</string>
     <plurals name="review_next_got_it">
         <item quantity="one">tomorrow</item>
@@ -1615,6 +1623,10 @@
         <item quantity="other">%1$d words due for review</item>
     </plurals>
     <string name="review_close">Leave the review</string>
+    <string name="review_lookups_question">Which of the words you look up become flashcards?</string>
+    <string name="review_lookups_note">With “Only starred”, the others stay in your word list and are not asked. You can change this in the review settings.</string>
+    <string name="review_lookups_starred">Only starred</string>
+    <string name="review_lookups_all">All of them</string>
     <string name="review_left_new">%1$d left · %2$d new</string>
     <string name="review_left">%1$d left</string>
     <string name="review_show_answer">Show answer</string>
@@ -2722,7 +2734,7 @@
     <string name="manga_empty_title">No manga yet</string>
     <string name="manga_empty_no_dictionary">Add the folder your manga is in; nothing is copied.</string>
     <string name="manga_empty_message">Add the folder your manga is in; nothing is copied. While reading, tap a word in a speech bubble to look it up.</string>
-    <string name="manga_empty_folders_message">There are no chapters in your folders yet. Download some in Mihon, or put .cbz files into a folder, then refresh.</string>
+    <string name="manga_empty_folders_message">There are no chapters in your folders yet. Put .cbz files into one of your folders, then refresh.</string>
     <plurals name="manga_not_on_device">
         <item quantity="one">%1$d manga no longer on this device</item>
         <item quantity="other">%1$d manga no longer on this device</item>

@@ -68,6 +68,12 @@ class RomajiTest {
     fun readingOfAnInflectedSource() {
         assertEquals("たべた", TextReading.readingOf("食べた", "食べる", "たべる", matchedExpression = true))
         assertEquals("ねこ", TextReading.readingOf("猫", "猫", "ねこ", matchedExpression = true))
+        for ((written, read) in listOf("来る" to "くる", "来ました" to "きました", "来た" to "きた", "来て" to "きて", "来ない" to "こない", "来なさい" to "きなさい", "来られる" to "こられる", "来れば" to "くれば", "来よう" to "こよう", "来い" to "こい", "来そう" to "きそう")) {
+            assertEquals(read, TextReading.readingOf(written, "来る", "くる", matchedExpression = true))
+        }
+        assertEquals("もってきました", TextReading.readingOf("持って来ました", "持って来る", "もってくる", matchedExpression = true))
+        assertEquals("できました", TextReading.readingOf("出来ました", "出来る", "できる", matchedExpression = true))
+        assertEquals("よかった", TextReading.readingOf("良かった", "良い", "いい", matchedExpression = true))
         assertEquals("ねこ", TextReading.readingOf("ねこ", "猫", "ねこ", matchedExpression = false))
     }
 

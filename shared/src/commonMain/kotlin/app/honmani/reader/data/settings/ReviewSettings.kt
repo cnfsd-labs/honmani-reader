@@ -52,6 +52,24 @@ class ReviewSettings(private val preferences: KeyValueStore) {
             putInt(KEY_RAISED_NEW, value.second)
         }
 
+    /** The new words passed once on a day, asked once more even if the review was left in between; in no backup, like [raisedNew]. */
+    var passedOnce: Pair<Long, Set<Long>>
+        get() = preferences.getLong(KEY_PASSED_DAY, 0) to preferences.getStringSet(KEY_PASSED, null).orEmpty().mapNotNullTo(HashSet()) { it.toLongOrNull() }
+        set(value) = preferences.edit {
+            putLong(KEY_PASSED_DAY, value.first)
+            putStringSet(KEY_PASSED, value.second.mapTo(HashSet()) { it.toString() })
+        }
+
+    private val _askedLookups = MutableStateFlow(preferences.getBoolean(KEY_ASKED_LOOKUPS, false))
+
+    /** The Review page asked once whether every word looked up becomes a card or only the starred ones; of this device only. */
+    val askedLookups: StateFlow<Boolean> = _askedLookups.asStateFlow()
+
+    fun setAskedLookups() {
+        _askedLookups.value = true
+        preferences.edit { putBoolean(KEY_ASKED_LOOKUPS, true) }
+    }
+
     private val _showSentence = MutableStateFlow(preferences.getBoolean(KEY_SENTENCE, true))
 
     /** The front shows the saved sentence with the word marked; off: the word alone. */
@@ -196,6 +214,9 @@ class ReviewSettings(private val preferences: KeyValueStore) {
         const val KEY_NEW_STARRED_ONLY = "review_new_starred_only"
         const val KEY_NEW_ORDER = "review_new_order"
         const val KEY_NEW_TWICE = "review_new_twice"
+        private const val KEY_PASSED_DAY = "review_passed_day"
+        private const val KEY_PASSED = "review_passed_once"
+        private const val KEY_ASKED_LOOKUPS = "review_asked_lookups"
         private const val KEY_RAISED_DAY = "review_raised_day"
         private const val KEY_RAISED_NEW = "review_raised_new"
         const val KEY_SENTENCE = "review_show_sentence"

@@ -33,6 +33,8 @@ import app.honmani.reader.sharedui.resources.action_check_against_anki
 import app.honmani.reader.sharedui.resources.action_more_options
 import app.honmani.reader.sharedui.resources.export_csv
 import app.honmani.reader.sharedui.resources.export_csv_detail
+import app.honmani.reader.sharedui.resources.export_own
+import app.honmani.reader.sharedui.resources.export_own_detail
 import app.honmani.reader.sharedui.resources.export_package
 import app.honmani.reader.sharedui.resources.export_package_detail
 import app.honmani.reader.sharedui.resources.export_text
@@ -72,6 +74,8 @@ internal fun WordsMenu(
     onPickBook: (() -> Unit)?,
     onExport: () -> Unit,
     onExportPackage: () -> Unit,
+    /** The package without the words that came from an Anki deck and were never looked up; null while there are none. */
+    onExportOwnPackage: (() -> Unit)? = null,
     onExportCsv: () -> Unit,
     exportEnabled: Boolean,
     ankiEnabled: Boolean = true,
@@ -120,6 +124,16 @@ internal fun WordsMenu(
                     onClick = {
                         open = false
                         onExportPackage()
+                    },
+                )
+                if (ankiEnabled && onExportOwnPackage != null) ExportItem(
+                    title = Res.string.export_own,
+                    detail = Res.string.export_own_detail,
+                    icon = Res.drawable.ic_add_card,
+                    enabled = exportEnabled,
+                    onClick = {
+                        open = false
+                        onExportOwnPackage()
                     },
                 )
                 if (ankiEnabled) ExportItem(
@@ -281,7 +295,7 @@ private fun ExportItem(title: StringResource, detail: StringResource, icon: Draw
     DropdownMenuItem(
         enabled = enabled,
         text = {
-            Column {
+            Column(Modifier.padding(vertical = 6.dp)) {
                 Text(stringResource(title), style = MaterialTheme.typography.bodyLarge)
                 Text(
                     text = stringResource(detail),

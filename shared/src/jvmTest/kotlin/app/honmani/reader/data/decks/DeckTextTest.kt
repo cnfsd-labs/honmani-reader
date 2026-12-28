@@ -56,8 +56,35 @@ class DeckTextTest {
         // A few cards say more: the field is offered as the note. A "note id" is none.
         val told = note.toMutableList().also { it[9] = "Only of people." }
         assertEquals(9, DeckFields.guess(names, listOf(note, told))[DeckRole.NOTE])
+        assertEquals(9, DeckFields.guess(names, List(1500) { if (it == 7) told else note })[DeckRole.NOTE])
         val numbered = names.map { if (it == "Notes") "Note ID" else it }
         assertEquals(null, DeckFields.guess(numbered, listOf(note, note.toMutableList().also { it[9] = "4711" }))[DeckRole.NOTE])
+    }
+
+    @Test
+    fun theNoteOnTheWordComesBeforeTheOneOnItsAccent() {
+        val names = listOf("Word", "Word Meaning", "Pitch Accent Notes", "Pitch Accent", "Notes")
+        val roles = DeckFields.guess(names, listOf(listOf("猫", "cat", "As a counter it differs.", "＼ネコ", "Only of animals."), listOf("犬", "dog", "", "イヌ＼", "")))
+        assertEquals(listOf(3, 4, 2), listOf(DeckRole.PITCH, DeckRole.NOTE, DeckRole.MORE_NOTES).map { roles[it] })
+    }
+
+    @Test
+    fun anAccentIsReadFromItsDrawing() {
+        val line = "border-color:currentColor;display:block;position:absolute;top:0.1em;border-top-width:0.1em;border-top-style:solid;"
+        fun fall(kana: String) = "<span style=\"display:inline-block;padding-right:0.1em;margin-right:0.1em;\"><span style=\"display:inline;\">$kana</span><span style=\"${line}right:-0.1em;border-right-width:0.1em;border-right-style:solid;\"></span></span>"
+        assertEquals(2, DeckText.downstep("ア" + fall("ナ") + "タ", "あなた"))
+        assertEquals(1, DeckText.downstep(fall("キョ") + "ー", "きょう"))
+        assertEquals(1, DeckText.downstep(fall("サ") + "ン*", "さん"))
+        assertEquals(0, DeckText.downstep("ベ<span style=\"text-decoration:overline;\">ンキョー</span>", "べんきょう"))
+        assertEquals(0, DeckText.downstep("ガ<span><span><span style=\"color: royalblue;\">ク</span>セー</span><span style=\"$line\"></span></span>", "がくせい"))
+        assertEquals(3, DeckText.downstep("アタマꜜ", "あたま"))
+        assertEquals(2, DeckText.downstep("[2]", "たべる"))
+        assertEquals(1, DeckText.downstep("1・0", "ねこ"))
+        // For another word, or without any mark.
+        assertNull(DeckText.downstep("ア" + fall("ナ") + "タ", "ねこ"))
+        assertNull(DeckText.downstep("5", "ねこ"))
+        assertNull(DeckText.downstep("ネコ", "ねこ"))
+        assertNull(DeckText.downstep("", "ねこ"))
     }
 
     @Test

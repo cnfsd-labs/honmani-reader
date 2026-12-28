@@ -29,6 +29,7 @@ data class DeckSample(
     val sentenceAudio: String?,
     val picture: String?,
     val note: String = "",
+    val pitch: Int? = null,
 )
 
 /**
@@ -79,10 +80,16 @@ class DeckImporter(
                 reading = word?.reading ?: sample.reading ?: sample.word.takeIf { it.all(JapaneseText::isKana) }.orEmpty(),
                 gloss = sample.meaning.ifEmpty { word?.gloss.orEmpty() },
             )
-            // The same word twice in a deck is one word to learn: the first.
-            if (card.key in cards) continue
+            // The same word twice in a deck is one word to learn: the first, with what the second adds (高い "tall" and "expensive").
+            val first = cards[card.key]
+            if (first != null) {
+                if (sample.meaning.isNotEmpty() && !first.gloss.contains(sample.meaning, ignoreCase = true)) {
+                    cards[card.key] = first.copy(gloss = (first.gloss + "; " + sample.meaning).take(MAX_MEANING))
+                }
+                continue
+            }
             cards[card.key] = card.copy(
-                sentence = sample.sentence.text, start = sample.sentence.start, end = sample.sentence.end, sentenceMeaning = sample.sentenceMeaning, note = sample.note,
+                sentence = sample.sentence.text, start = sample.sentence.start, end = sample.sentence.end, sentenceMeaning = sample.sentenceMeaning, note = sample.note, pitch = sample.pitch,
                 picture = file(sample.picture), wordAudio = file(sample.wordAudio), sentenceAudio = file(sample.sentenceAudio),
             )
             note.progress?.let { progress[card.key] = it }
@@ -148,7 +155,8 @@ class DeckImporter(
                 wordAudio = DeckText.sound(field(DeckRole.WORD_AUDIO))?.takeIf(source::hasMedia),
                 sentenceAudio = DeckText.sound(field(DeckRole.SENTENCE_AUDIO))?.takeIf(source::hasMedia),
                 picture = DeckText.image(field(DeckRole.PICTURE)).firstOrNull(source::hasMedia),
-                note = DeckText.plain(field(DeckRole.NOTE)).take(WordRepository.MAX_NOTE_LENGTH),
+                note = listOf(DeckRole.NOTE, DeckRole.MORE_NOTES).map { DeckText.plain(field(it)) }.filter { it.isNotEmpty() }.joinToString("\n").take(WordRepository.MAX_NOTE_LENGTH),
+                pitch = DeckText.downstep(field(DeckRole.PITCH), reading ?: word),
             )
         }
 

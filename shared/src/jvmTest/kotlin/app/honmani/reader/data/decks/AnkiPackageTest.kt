@@ -115,6 +115,7 @@ class AnkiPackageTest {
             println("${deck.name}: ${type.notes.size} notes, ${roles.map { (role, field) -> "$role=${type.fieldNames[field]}" }}")
             val samples = type.notes.mapNotNull { DeckImporter.sample(deck, it, roles) }
             println("${samples.size} words, unmarked ${samples.count { it.sentence.end == 0 }}, no reading ${samples.count { it.reading == null }}, no picture ${samples.count { it.picture == null }}, no sound ${samples.count { it.wordAudio == null }}/${samples.count { it.sentenceAudio == null }}")
+            println("no accent ${samples.count { it.pitch == null }}, by downstep ${samples.groupingBy { it.pitch }.eachCount()}, ${samples.filter { it.pitch == null }.take(8).map { it.word }}")
             samples.filter { it.sentence.end == 0 }.take(8).forEach { println(it) }
             samples.drop(200).take(3).forEach { println(it) }
         }

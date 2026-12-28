@@ -261,6 +261,47 @@ class ReviewSessionTest {
     }
 
     @Test
+    fun aNewWordsFirstPassAndUndoOutliveLeavingTheSession() = runTest {
+        repeat(4) { word("字$it") }
+        fun session() = ReviewSession(reviews, words, newPerDay = 10, newTwice = true)
+        val left = session().also { it.start() }
+        val passed = left.current!!.word.id
+        left.answer(Grade.GOOD)
+        assertEquals(4 to 3, left.remaining to left.remainingNew)
+        val next = session().also { it.start(); it.follow(left) }
+        assertEquals(4 to 3, next.remaining to next.remainingNew)
+        assertEquals(0, next.done)
+        while (next.current!!.word.id != passed) next.answer(Grade.AGAIN)
+        assertFalse(next.asksAgain)
+        next.answer(Grade.GOOD)
+        assertEquals(1, reviews.card(passed)!!.reps)
+        // Back through this session and into the one before.
+        while (next.canUndo) assertTrue(next.undo())
+        assertEquals(passed, next.current!!.word.id)
+        assertTrue(next.asksAgain)
+        assertEquals(4 to 4, next.remaining to next.remainingNew)
+        assertEquals(0, reviews.reviewsToday())
+        // The next day it is a new word like any other.
+        next.answer(Grade.GOOD)
+        now += day
+        assertTrue(session().also { it.start() }.asksAgain)
+    }
+
+    @Test
+    fun undoStopsAtACardThatWasChangedSince() = runTest {
+        val id = dueWord("猫")
+        dueWord("犬")
+        val left = ReviewSession(reviews, words, newPerDay = 0).also { it.start() }
+        while (left.current != null) left.answer(Grade.GOOD)
+        val other = ReviewSession(reviews, words, newPerDay = 0).also { it.start(); it.follow(left) }
+        assertTrue(other.canUndo)
+        reviews.reviewNow(id)
+        val changed = ReviewSession(reviews, words, newPerDay = 0).also { it.start(); it.follow(left) }
+        while (changed.canUndo) changed.undo()
+        assertTrue(reviews.card(id)!!.reps > 1)
+    }
+
+    @Test
     fun aNewWordAloneIsAskedOnce_andAForgottenOneIsGradedAtOnce() = runTest {
         repeat(3) { word("字$it") }
         val session = ReviewSession(reviews, words, newPerDay = 10, newTwice = true).also { it.start() }
