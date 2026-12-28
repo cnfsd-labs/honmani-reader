@@ -139,7 +139,7 @@ fun SettingsActionRow(entry: SettingsEntry, onClick: () -> Unit, modifier: Modif
     )
 }
 
-/** The search field at the top of the main Settings list. */
+/** The search field below the main Settings list, or above it in a wide window. */
 @Composable
 fun SettingsSearchField(query: String, onQueryChange: (String) -> Unit, modifier: Modifier = Modifier) {
     val keyboard = LocalSoftwareKeyboardController.current

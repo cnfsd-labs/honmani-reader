@@ -11,10 +11,12 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -58,9 +60,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -80,6 +85,8 @@ import app.honmani.reader.sharedui.manga.MangaOnlineCoversSwitch
 import app.honmani.reader.sharedui.manga.rememberMangaFolderAdder
 import app.honmani.reader.sharedui.ocr.OcrModelsCard
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
+import app.honmani.reader.sharedui.platform.LayoutMode
+import app.honmani.reader.sharedui.platform.LocalLayoutMode
 import app.honmani.reader.sharedui.platform.LocalPlatformActions
 import app.honmani.reader.sharedui.platform.PlatformBackHandler
 import app.honmani.reader.sharedui.platform.platformDynamicColorScheme
@@ -171,7 +178,7 @@ fun SettingsScreen(
     onOpenReaderSettings: () -> Unit,
     /** Shares what the reader page logged; only where [SettingsRow.DIAGNOSTICS] is shown. */
     onShareDiagnostics: () -> Unit = {},
-    /** Counts taps on the Settings tab while it is open: each one returns to the main list. */
+    /** Counts taps on the Settings tab while it is open: each one returns to the main list, and there starts the search. */
     resetToMain: Int = 0,
     /** The Dictionaries screen, kept by the caller so a lookup without dictionaries can open it. */
     showingDictionaries: Boolean = false,
@@ -197,12 +204,18 @@ fun SettingsScreen(
     // Back from a screen a page opened, the page stands where it was left.
     val places = rememberSaveableStateHolder()
     val firstReset = remember { resetToMain }
+    var searchTaps by remember { mutableStateOf(0) }
+    // The tap has closed these already when the effect below runs.
+    val covered = showingDictionaries || showingAnkiSettings
+    val wasCovered = remember { booleanArrayOf(covered) }
     LaunchedEffect(resetToMain) {
         if (resetToMain != firstReset) {
+            if (page == SettingsPage.MAIN && !wasCovered[0]) searchTaps++
             scrollTo = null
             page = SettingsPage.MAIN
         }
     }
+    LaunchedEffect(covered) { wasCovered[0] = covered }
     val back = {
         scrollTo = null
         sought = null
@@ -256,6 +269,7 @@ fun SettingsScreen(
     PlatformBackHandler(enabled = page != SettingsPage.MAIN, onBack = back)
     CompositionLocalProvider(LocalSoughtSetting provides sought) { places.SaveableStateProvider(page) { SettingsContent(
         page = page,
+        searchTaps = searchTaps,
         scrollTo = scrollTo,
         onBack = back,
         onOpenPage = {
@@ -302,6 +316,7 @@ fun SettingsScreen(
 @Composable
 private fun SettingsContent(
     page: SettingsPage,
+    searchTaps: Int,
     scrollTo: SettingsRow?,
     onBack: () -> Unit,
     onOpenPage: (SettingsPage) -> Unit,
@@ -337,6 +352,22 @@ private fun SettingsContent(
         SettingsSearch.search(query, text = { textOf(it) }).filter { it.isShown(hasCatalogs, isDesktop) }
     }
     val keyboard = LocalSoftwareKeyboardController.current
+    // Below the list, for the thumb; in a wide window on top, where a mouse looks for it.
+    val searchBelow = !isDesktop && LocalLayoutMode.current != LayoutMode.Expanded
+    val searchFocus = remember { FocusRequester() }
+    val firstTaps = remember { searchTaps }
+    LaunchedEffect(searchTaps) {
+        if (searchTaps != firstTaps && page == SettingsPage.MAIN) {
+            searchFocus.requestFocus()
+            keyboard?.show()
+        }
+    }
+    val focusManager = LocalFocusManager.current
+    PlatformBackHandler(enabled = page == SettingsPage.MAIN && query.isNotEmpty()) {
+        query = ""
+        focusManager.clearFocus()
+    }
+    val searchField = @Composable { SettingsSearchField(query, onQueryChange = { query = it }, modifier = Modifier.focusRequester(searchFocus)) }
     // The list has no title (the bottom bar names the tab); a group has a title and Back.
     Scaffold(
         topBar = {
@@ -347,131 +378,137 @@ private fun SettingsContent(
         // A new state for every page: a page opens at its top, or at the block a search result asked for.
         key(page) {
             val first = scrollTo?.takeIf { it.page == page }?.let(rows::indexOf)?.coerceAtLeast(0) ?: 0
-            BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(padding)) {
-                // The tallest seen, so that the keyboard of the search does not squeeze the rows.
-                var tallest by remember(maxWidth) { mutableStateOf(maxHeight) }
-                if (maxHeight > tallest) tallest = maxHeight
-                val rowHeight = groupRowHeight(tallest)
-                LazyColumn(
-                    state = rememberLazyListState(initialFirstVisibleItemIndex = first),
-                    contentPadding = PaddingValues(top = 8.dp),
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    if (page != SettingsPage.MAIN) {
-                        items(rows, key = { it.name }) { row ->
-                            // Part of its first row, so a search result still scrolls to the right one.
-                            headingOver(row)?.let { RowsHeading(it) }
-                            SettingsRowContent(
-                                row = row,
-                                version = version,
-                                catalogs = catalogs,
-                                onAutoImportChange = onAutoImportChange,
-                                onOpenPage = onOpenPage,
-                                onOpenDictionaries = onOpenDictionaries,
-                                onOpenReaderSettings = onOpenReaderSettings,
-                                onShareDiagnostics = onShareDiagnostics,
-                                onShowSamples = { showingSamples = true },
+            Column(modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
+                if (page == SettingsPage.MAIN && !searchBelow) searchField()
+                BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    // The tallest seen, so that the keyboard of the search does not squeeze the rows.
+                    var tallest by remember(maxWidth) { mutableStateOf(maxHeight) }
+                    if (maxHeight > tallest) tallest = maxHeight
+                    val rowHeight = groupRowHeight(tallest + FIELD_HEIGHT)
+                    val list = rememberLazyListState(initialFirstVisibleItemIndex = first)
+                    // The best results first, wherever the list stood.
+                    LaunchedEffect(query) { if (query.isNotBlank()) list.scrollToItem(0) }
+                    LazyColumn(
+                        state = list,
+                        contentPadding = PaddingValues(top = 8.dp),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        if (page != SettingsPage.MAIN) {
+                            items(rows, key = { it.name }) { row ->
+                                // Part of its first row, so a search result still scrolls to the right one.
+                                headingOver(row)?.let { RowsHeading(it) }
+                                SettingsRowContent(
+                                    row = row,
+                                    version = version,
+                                    catalogs = catalogs,
+                                    onAutoImportChange = onAutoImportChange,
+                                    onOpenPage = onOpenPage,
+                                    onOpenDictionaries = onOpenDictionaries,
+                                    onOpenReaderSettings = onOpenReaderSettings,
+                                    onShareDiagnostics = onShareDiagnostics,
+                                    onShowSamples = { showingSamples = true },
+                                )
+                            }
+                            return@LazyColumn
+                        }
+                        if (query.isNotBlank()) {
+                            if (results.isEmpty()) {
+                                item { SettingsSearchNone(query) }
+                            }
+                            items(results, key = { it.name }) { entry ->
+                                SettingsSearchResult(
+                                    entry,
+                                    onClick = {
+                                        keyboard?.hide()
+                                        query = ""
+                                        onOpenEntry(entry)
+                                    },
+                                )
+                            }
+                            return@LazyColumn
+                        }
+                        item {
+                            GroupRow(
+                                height = rowHeight,
+                                icon = { Icon(painterResource(Res.drawable.ic_open_book), contentDescription = null) },
+                                title = Res.string.settings_section_reading,
+                                summary = { Text(stringResource(Res.string.settings_reading_summary)) },
+                                onClick = { onOpenPage(SettingsPage.READING) },
                             )
                         }
-                        return@LazyColumn
-                    }
-                    item { SettingsSearchField(query, onQueryChange = { query = it }) }
-                    if (query.isNotBlank()) {
-                        if (results.isEmpty()) {
-                            item { SettingsSearchNone(query) }
+                        item {
+                            GroupRow(
+                                height = rowHeight,
+                                icon = { Icon(painterResource(Res.drawable.ic_palette), contentDescription = null) },
+                                title = Res.string.settings_section_appearance,
+                                summary = { Text(stringResource(Res.string.settings_appearance_summary)) },
+                                onClick = { onOpenPage(SettingsPage.APPEARANCE) },
+                            )
                         }
-                        items(results, key = { it.name }) { entry ->
-                            SettingsSearchResult(
-                                entry,
-                                onClick = {
-                                    keyboard?.hide()
-                                    query = ""
-                                    onOpenEntry(entry)
+                        item {
+                            GroupRow(
+                                height = rowHeight,
+                                icon = { Icon(painterResource(Res.drawable.ic_translate), contentDescription = null) },
+                                title = Res.string.dictionaries_title,
+                                summary = {
+                                    // Updates show only on the Dictionaries page: no dot or nudge here.
+                                    if (dictionaries == 0) {
+                                        Text(stringResource(Res.string.settings_dictionaries_none))
+                                    } else {
+                                        Text(pluralStringResource(Res.plurals.settings_dictionaries_installed, dictionaries, dictionaries))
+                                    }
                                 },
+                                onClick = onOpenDictionaries,
                             )
                         }
-                        return@LazyColumn
-                    }
-                    item {
-                        GroupRow(
-                            height = rowHeight,
-                            icon = { Icon(painterResource(Res.drawable.ic_open_book), contentDescription = null) },
-                            title = Res.string.settings_section_reading,
-                            summary = { Text(stringResource(Res.string.settings_reading_summary)) },
-                            onClick = { onOpenPage(SettingsPage.READING) },
-                        )
-                    }
-                    item {
-                        GroupRow(
-                            height = rowHeight,
-                            icon = { Icon(painterResource(Res.drawable.ic_palette), contentDescription = null) },
-                            title = Res.string.settings_section_appearance,
-                            summary = { Text(stringResource(Res.string.settings_appearance_summary)) },
-                            onClick = { onOpenPage(SettingsPage.APPEARANCE) },
-                        )
-                    }
-                    item {
-                        GroupRow(
-                            height = rowHeight,
-                            icon = { Icon(painterResource(Res.drawable.ic_translate), contentDescription = null) },
-                            title = Res.string.dictionaries_title,
-                            summary = {
-                                // Updates show only on the Dictionaries page: no dot or nudge here.
-                                if (dictionaries == 0) {
-                                    Text(stringResource(Res.string.settings_dictionaries_none))
-                                } else {
-                                    Text(pluralStringResource(Res.plurals.settings_dictionaries_installed, dictionaries, dictionaries))
-                                }
-                            },
-                            onClick = onOpenDictionaries,
-                        )
-                    }
-                    item {
-                        GroupRow(
-                            height = rowHeight,
-                            icon = { Icon(painterResource(Res.drawable.ic_add_card), contentDescription = null) },
-                            title = Res.string.settings_section_flashcards,
-                            summary = { Text(stringResource(Res.string.settings_flashcards_summary)) },
-                            onClick = { onOpenPage(SettingsPage.FLASHCARDS) },
-                        )
-                    }
-                    item {
-                        GroupRow(
-                            height = rowHeight,
-                            icon = { Icon(Icons.Filled.DateRange, contentDescription = null) },
-                            title = Res.string.settings_section_goal,
-                            summary = { Text(stringResource(Res.string.settings_goal_summary)) },
-                            onClick = { onOpenPage(SettingsPage.GOAL) },
-                        )
-                    }
-                    item {
-                        GroupRow(
-                            height = rowHeight,
-                            icon = { Icon(painterResource(Res.drawable.ic_cloud), contentDescription = null) },
-                            title = Res.string.settings_section_books,
-                            summary = { Text(stringResource(Res.string.settings_books_summary)) },
-                            onClick = { onOpenPage(SettingsPage.BOOKS) },
-                        )
-                    }
-                    item {
-                        GroupRow(
-                            height = rowHeight,
-                            icon = { Icon(painterResource(Res.drawable.ic_export), contentDescription = null) },
-                            title = Res.string.settings_section_data,
-                            summary = { Text(stringResource(Res.string.settings_backup_summary)) },
-                            onClick = { onOpenPage(SettingsPage.BACKUP) },
-                        )
-                    }
-                    item {
-                        GroupRow(
-                            height = rowHeight,
-                            icon = { Icon(Icons.Filled.Info, contentDescription = null) },
-                            title = Res.string.settings_section_help,
-                            summary = { Text(stringResource(Res.string.settings_help_summary)) },
-                            onClick = { onOpenPage(SettingsPage.HELP) },
-                        )
+                        item {
+                            GroupRow(
+                                height = rowHeight,
+                                icon = { Icon(painterResource(Res.drawable.ic_add_card), contentDescription = null) },
+                                title = Res.string.settings_section_flashcards,
+                                summary = { Text(stringResource(Res.string.settings_flashcards_summary)) },
+                                onClick = { onOpenPage(SettingsPage.FLASHCARDS) },
+                            )
+                        }
+                        item {
+                            GroupRow(
+                                height = rowHeight,
+                                icon = { Icon(Icons.Filled.DateRange, contentDescription = null) },
+                                title = Res.string.settings_section_goal,
+                                summary = { Text(stringResource(Res.string.settings_goal_summary)) },
+                                onClick = { onOpenPage(SettingsPage.GOAL) },
+                            )
+                        }
+                        item {
+                            GroupRow(
+                                height = rowHeight,
+                                icon = { Icon(painterResource(Res.drawable.ic_cloud), contentDescription = null) },
+                                title = Res.string.settings_section_books,
+                                summary = { Text(stringResource(Res.string.settings_books_summary)) },
+                                onClick = { onOpenPage(SettingsPage.BOOKS) },
+                            )
+                        }
+                        item {
+                            GroupRow(
+                                height = rowHeight,
+                                icon = { Icon(painterResource(Res.drawable.ic_export), contentDescription = null) },
+                                title = Res.string.settings_section_data,
+                                summary = { Text(stringResource(Res.string.settings_backup_summary)) },
+                                onClick = { onOpenPage(SettingsPage.BACKUP) },
+                            )
+                        }
+                        item {
+                            GroupRow(
+                                height = rowHeight,
+                                icon = { Icon(Icons.Filled.Info, contentDescription = null) },
+                                title = Res.string.settings_section_help,
+                                summary = { Text(stringResource(Res.string.settings_help_summary)) },
+                                onClick = { onOpenPage(SettingsPage.HELP) },
+                            )
+                        }
                     }
                 }
+                if (page == SettingsPage.MAIN && searchBelow) searchField()
             }
         }
     }
@@ -778,7 +815,8 @@ private fun AiSettingsSubScreen(onBack: () -> Unit) {
 private const val GROUP_ROWS = 8
 
 /** The search field with its padding, and the space above it. */
-private val SEARCH_HEIGHT = 76.dp
+private val FIELD_HEIGHT = 68.dp
+private val SEARCH_HEIGHT = FIELD_HEIGHT + 8.dp
 
 /** The height of a row of the main list: all rows fit into [available] without scrolling, unless they would get too tight. */
 fun groupRowHeight(available: Dp): Dp = ((available - SEARCH_HEIGHT - 1.dp) / GROUP_ROWS).coerceIn(56.dp, 72.dp)

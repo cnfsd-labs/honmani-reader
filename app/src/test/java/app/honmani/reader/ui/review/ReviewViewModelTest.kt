@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewModelScope
 import androidx.room.Room
+import androidx.room.useWriterConnection
 import androidx.test.core.app.ApplicationProvider
 import app.honmani.reader.anki.VoiceProblem
 import app.honmani.reader.data.HonmaniDatabase
@@ -488,9 +489,14 @@ class ReviewViewModelTest {
         val model = started()
         val first = model.state.value.card!!.wordId
 
-        model.gotIt()
-        model.gotIt()
-        model.undo()
+        // The database is held meanwhile: were the first answer saved already, the second tap would be a new one.
+        runBlocking {
+            database.useWriterConnection {
+                model.gotIt()
+                model.gotIt()
+                model.undo()
+            }
+        }
 
         // Had the second tap graded the next card, the undo would bring that one back.
         waitFor(model) { it.card?.wordId == first && it.remembered == 0 && it.remaining == 2 }
