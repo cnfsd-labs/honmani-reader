@@ -112,6 +112,16 @@ object MangaViewerState {
         else -> PageTurnDirection.PREVIOUS
     }
 
+    /**
+     * Which way a tap at this place of the window (shares of its width and height) scrolls a strip: on, or back in the
+     * upper third, as either thumb rests lower. Null: it does not.
+     */
+    fun stripTurn(taps: MangaEdgeTaps, x: Float, y: Float): PageTurnDirection? = when {
+        taps == MangaEdgeTaps.OFF || !MangaGestureMath.isEdge(x) -> null
+        taps == MangaEdgeTaps.SIDES && y < 1f / 3 -> PageTurnDirection.PREVIOUS
+        else -> PageTurnDirection.NEXT
+    }
+
     /** How many minutes the pages after [lastShown] take; null without a pace, or with none left. */
     fun minutesLeft(millisPerPage: Long?, lastShown: Int, pageCount: Int): Int? {
         val left = pageCount - 1 - lastShown

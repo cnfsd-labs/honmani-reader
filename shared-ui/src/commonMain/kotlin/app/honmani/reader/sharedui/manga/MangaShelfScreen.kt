@@ -8,9 +8,6 @@
  */
 package app.honmani.reader.sharedui.manga
 
-import app.honmani.reader.sharedui.resources.manga_own_server
-import app.honmani.reader.sharedui.resources.manga_fetching
-import app.honmani.reader.data.opds.OpdsCatalog
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -29,6 +26,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -98,6 +96,7 @@ import app.honmani.reader.data.manga.MangaSeriesStatus
 import app.honmani.reader.data.manga.MangaShelf
 import app.honmani.reader.data.manga.MangaShelfEntry
 import app.honmani.reader.data.manga.MangaSort
+import app.honmani.reader.data.opds.OpdsCatalog
 import app.honmani.reader.platform.HonmaniLog
 import app.honmani.reader.sharedui.platform.LayoutMode
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
@@ -117,15 +116,17 @@ import app.honmani.reader.sharedui.resources.manga_add
 import app.honmani.reader.sharedui.resources.manga_add_folder
 import app.honmani.reader.sharedui.resources.manga_add_folder_details
 import app.honmani.reader.sharedui.resources.manga_ahead_accept
+import app.honmani.reader.sharedui.resources.manga_ahead_always
 import app.honmani.reader.sharedui.resources.manga_ahead_begun
 import app.honmani.reader.sharedui.resources.manga_ahead_read
 import app.honmani.reader.sharedui.resources.manga_ahead_title
 import app.honmani.reader.sharedui.resources.manga_backup_hint
+import app.honmani.reader.sharedui.resources.manga_chapters
 import app.honmani.reader.sharedui.resources.manga_empty_folders_message
 import app.honmani.reader.sharedui.resources.manga_empty_message
 import app.honmani.reader.sharedui.resources.manga_empty_no_dictionary
-import app.honmani.reader.sharedui.resources.manga_chapters
 import app.honmani.reader.sharedui.resources.manga_empty_title
+import app.honmani.reader.sharedui.resources.manga_fetching
 import app.honmani.reader.sharedui.resources.manga_folder_choose
 import app.honmani.reader.sharedui.resources.manga_history
 import app.honmani.reader.sharedui.resources.manga_import_failed
@@ -137,6 +138,7 @@ import app.honmani.reader.sharedui.resources.manga_none_here
 import app.honmani.reader.sharedui.resources.manga_not_on_device
 import app.honmani.reader.sharedui.resources.manga_not_on_device_title
 import app.honmani.reader.sharedui.resources.manga_open_mihon_failed
+import app.honmani.reader.sharedui.resources.manga_own_server
 import app.honmani.reader.sharedui.resources.manga_read_count
 import app.honmani.reader.sharedui.resources.manga_refresh
 import app.honmani.reader.sharedui.resources.manga_scanning
@@ -159,11 +161,11 @@ import app.honmani.reader.ui.library.BookTitle
 import app.honmani.reader.ui.library.ContinueBubble
 import app.honmani.reader.ui.library.CoverColumns
 import app.honmani.reader.ui.library.CoverProgress
-import app.honmani.reader.ui.library.ListColumns
-import app.honmani.reader.ui.library.ShelfRow
 import app.honmani.reader.ui.library.FinishedLink
+import app.honmani.reader.ui.library.ListColumns
 import app.honmani.reader.ui.library.PlaceholderCover
 import app.honmani.reader.ui.library.ReadingStatus
+import app.honmani.reader.ui.library.ShelfRow
 import app.honmani.reader.ui.library.SortMenuButton
 import app.honmani.reader.ui.library.StatusFilters
 import app.honmani.reader.ui.library.ToolbarSearchField
@@ -487,6 +489,11 @@ fun MangaShelfScreen(
                     action = stringResource(Res.string.manga_ahead_accept),
                     onAction = folders::acceptAhead,
                     onDismiss = folders::skipAhead,
+                    second = stringResource(Res.string.manga_ahead_always),
+                    onSecond = {
+                        container.tachibkSync.setAutoApply(true)
+                        folders.acceptAhead()
+                    },
                 )
             }
             if (!hintDismissed && actions.isMihonInstalled() && library.watchedFolders.isNotEmpty() && library.watchedFolders.all(MangaShelf::hidesMihonBackups)) {
@@ -679,7 +686,7 @@ private fun importStandalone(store: MangaLibraryStore, dataDir: File, picked: Pi
 }
 
 @Composable
-private fun Notice(title: String?, message: String, action: String, onAction: () -> Unit, onDismiss: () -> Unit) {
+private fun Notice(title: String?, message: String, action: String, onAction: () -> Unit, onDismiss: () -> Unit, second: String? = null, onSecond: () -> Unit = {}) {
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.secondaryContainer,
@@ -694,7 +701,10 @@ private fun Notice(title: String?, message: String, action: String, onAction: ()
                 }
                 IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, contentDescription = stringResource(Res.string.action_dismiss)) }
             }
-            TextButton(onClick = onAction, contentPadding = PaddingValues(0.dp)) { Text(action) }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                TextButton(onClick = onAction, contentPadding = PaddingValues(0.dp)) { Text(action) }
+                if (second != null) TextButton(onClick = onSecond, contentPadding = PaddingValues(0.dp)) { Text(second) }
+            }
         }
     }
 }
@@ -785,21 +795,30 @@ private fun MangaCard(
                 )
             }
         }
-        Row {
-            BookTitle(
-                entry.series.title,
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 2,
-                modifier = Modifier.weight(1f).padding(top = 6.dp),
+        BookTitle(
+            entry.series.title,
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = 2,
+            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+        )
+        // The button beside the count: beside the title it took a quarter of its room.
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(Res.string.manga_read_count, entry.read, entry.known),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
             )
             // With a mouse nobody thinks of a long press.
             if (LocalPlatformActions.current.isDesktop) {
-                IconButton(onClick = onDetails, modifier = Modifier.padding(top = 2.dp).size(28.dp).shownWhilePointed(interactions)) {
+                IconButton(onClick = onDetails, modifier = Modifier.size(28.dp).shownWhilePointed(interactions)) {
                     Icon(Icons.Filled.MoreVert, contentDescription = stringResource(Res.string.library_selection_details))
                 }
             } else {
                 // A tap on the cover reads on; the way to the chapters must be seen, too.
-                IconButton(onClick = onChapters, modifier = Modifier.padding(top = 2.dp).size(32.dp)) {
+                IconButton(onClick = onChapters, modifier = Modifier.size(32.dp)) {
                     Icon(
                         Icons.AutoMirrored.Filled.List,
                         contentDescription = stringResource(Res.string.manga_chapters),
@@ -809,13 +828,6 @@ private fun MangaCard(
                 }
             }
         }
-        Text(
-            text = stringResource(Res.string.manga_read_count, entry.read, entry.known),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }
 

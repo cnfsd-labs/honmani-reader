@@ -85,6 +85,7 @@ import app.honmani.reader.lookup.LookupGroups
 import app.honmani.reader.lookup.LookupResult
 import app.honmani.reader.lookup.RubySpan
 import app.honmani.reader.lookup.SentenceContext
+import app.honmani.reader.lookup.SoundEffect
 import app.honmani.reader.platform.HonmaniLog
 import app.honmani.reader.platform.KeyValueStore
 import app.honmani.reader.sharedui.ai.AiExplainSection
@@ -113,6 +114,7 @@ import app.honmani.reader.sharedui.resources.lookup_failed
 import app.honmani.reader.sharedui.resources.lookup_known
 import app.honmani.reader.sharedui.resources.lookup_mark_known
 import app.honmani.reader.sharedui.resources.lookup_no_dictionaries
+import app.honmani.reader.sharedui.resources.lookup_probably_sound
 import app.honmani.reader.sharedui.resources.manga_reread
 import app.honmani.reader.sharedui.resources.manga_reread_failed
 import app.honmani.reader.sharedui.resources.manga_reread_running
@@ -255,6 +257,7 @@ fun SharedLookupPanel(
 
     var loading by remember(currentQuery) { mutableStateOf(true) }
     var failed by remember(currentQuery) { mutableStateOf(false) }
+    var isSound by remember(currentQuery) { mutableStateOf(false) }
     var result by remember(currentQuery) { mutableStateOf<LookupResult?>(null) }
     var groups by remember(currentQuery) { mutableStateOf<List<LookupGroup>>(emptyList()) }
     var starredKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -295,6 +298,13 @@ fun SharedLookupPanel(
     LaunchedEffect(currentQuery) {
         loading = true
         statusMessage = null
+        isSound = stack.size == 1 && request.manga != null && SoundEffect.isSound(request.sentence)
+        if (isSound) {
+            result = null
+            groups = emptyList()
+            loading = false
+            return@LaunchedEffect
+        }
         val lookupResult = try {
             withContext(Dispatchers.IO) {
                 val found = container.dictionaryLookup.lookup(currentQuery.text, currentQuery.ruby)
@@ -530,7 +540,7 @@ fun SharedLookupPanel(
                     item(key = "no_results") {
                         Column {
                             Text(
-                                text = nothingFoundMessage(currentQuery.text, currentQuery.text),
+                                text = if (isSound) stringResource(Res.string.lookup_probably_sound, currentQuery.text) else nothingFoundMessage(currentQuery.text, currentQuery.text),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

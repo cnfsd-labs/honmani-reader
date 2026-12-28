@@ -1,0 +1,22 @@
+package app.honmani.reader.lookup
+
+/**
+ * Drawn sounds of a manga (プルルルル, あああ): kana alone with one of them three times in a row. A dictionary
+ * still finds a word in them (縷々 in るるる), which only misleads. ドキドキ is a word and stays one.
+ */
+object SoundEffect {
+    fun isSound(text: String): Boolean {
+        val letters = text.filter { it.isLetter() || it == 'ー' }
+        if (letters.length < 3 || !letters.all(JapaneseText::isKana)) return false
+        val kana = letters.map(::plain)
+        return (2 until kana.size).any { kana[it] != 'ー' && kana[it] == kana[it - 1] && kana[it] == kana[it - 2] }
+    }
+
+    /** Katakana as hiragana, small kana as large ones: recognition mixes them up in drawn letters. */
+    private fun plain(c: Char): Char {
+        val hiragana = if (c in 'ァ'..'ヶ') c - ('ァ' - 'ぁ') else c
+        return SMALL[hiragana] ?: hiragana
+    }
+
+    private val SMALL = "ぁあぃいぅうぇえぉおゃやゅゆょよっつゎわ".chunked(2).associate { it[0] to it[1] }
+}

@@ -295,7 +295,8 @@ area, only if the code can't show it: the reason and what breaks otherwise, not 
 - **A tap on a page's edge turns at once**, without waiting for a second one: double tap zooms only between the edges (and on a bubble, or to zoom
   out). While pages still slide, the pager swallows the touch, so `onDoubleTapWhileMoving` takes edge taps itself, and `turningTo` counts on from the
   page being turned to. Waiting cost a Mihon user three of four quick taps.
-- **Taps on a page's edge** (`MangaEdgeTaps`, asked through `MangaViewerState.edgeTurn` everywhere): sides, always on, or off. The volume buttons follow
+- **Taps on a page's edge** (`MangaEdgeTaps`, asked through `MangaViewerState.edgeTurn` everywhere): sides, always on, or off. In a strip
+  (`stripTurn`) an edge scrolls 80 % of the window on, its top third back; a magnified strip only shows and hides the bars. The volume buttons follow
   the book setting until something is chosen for manga (`MangaShelfSettings.volumeKeys` is null): the book setting lives in the web view.
 - **How manga pages look** (`MangaPageLook`): one colour matrix in the page's own draw call, not a blend over it: Difference and Multiply need Android 10.
 - **Between manga chapters:** after the last page and before the first one a card says what comes next or came before, and one more turn goes there;
@@ -311,7 +312,10 @@ area, only if the code can't show it: the reason and what breaks otherwise, not 
 - **Two pages sideways**: a right-to-left series becomes pairs while the window is wider than high (`shownMode`), except panel by panel; the series'
   own mode is not changed. Panels as wide as the page come in two overlapping halves on an upright screen (`panelSteps`).
 - **Empty manga margins** (`PageMargins`, off by default): only the fitted rectangle changes, so taps, bubbles and zoom work with the whole page's
-  coordinates as before.
+  coordinates as before. In a strip the page is laid out without its margins; `pageRect` is where the whole page would lie, and
+  `MangaStripZoom.contentOf` tells the panel's shift the same.
+- **Screen and margins per series** (`MangaSeries.rotation`, `cropMargins`; null: as for all): chosen in the viewer they belong to the manga, in the
+  settings to all; back at the value for all they are null again.
 - **Panel by panel** (`MangaPanels`, off by default): own detection, no model. A page is cut along straight gutters (slanted too) that are at least
   80 % paper, so a bubble may lie over them, with something drawn along both sides; rows before columns. Tuned on 39 pages of ブラックジャックによろしく:
   looking further than a few pixels for a frame beside a gutter finds "gutters" inside drawings, unless it is a full one (`FRAME`). It takes about
@@ -323,6 +327,8 @@ area, only if the code can't show it: the reason and what breaks otherwise, not 
   (CharSpot's boxes, a `.mokuro` line shared evenly); `WordAtTap` goes back to the word's start. The sentence in the panel still takes single characters.
 - **Manga lookups** keep series, chapter and page (`word_lookup.manga_*`, names as in the manga library, so the same on every device) for "Open in
   manga". Opening a page that way moves the reader's place only once a page is turned.
+- **Drawn sounds are no words** (`SoundEffect`): kana alone with one of them three times in a row (プルルルル) say so in the panel and are not recorded;
+  the dictionary found 縷々 in them. ドキドキ stays a word.
 - **Particles get no card** (`PARTICLES` in `ReviewDao`) unless starred: in a manga a finger often lands on の. They stay in the word list.
 - **Manga picture on review answers** (`MangaPictures`, `MangaPictureStore`): the panel around the bubble is cut out of the page when a word is
   looked up and kept in `noBackupDir/manga-pictures`, because chapters get deleted while their words are still learned. Words of one panel share a file;

@@ -1866,6 +1866,8 @@
     <string name="sentence_note_noni_for">のに with a purpose here: “for doing …”, “in order to …”.</string>
     <string name="sentence_note_counter">After a number: counts things of this kind.</string>
     <string name="sentence_note_name">Together with the next kanji this is probably a name.</string>
+    <!-- Tapped on drawn sounds in a manga, such as プルルルル -->
+    <string name="lookup_probably_sound">“%1$s” is probably a sound effect, not a word.</string>
     <string name="lookup_probably_name">“%1$s” is not in your dictionaries. It is probably a name.</string>
     <string name="lookup_no_dictionaries">No dictionary is installed yet. Get one in Settings → Dictionaries – it takes a minute.</string>
     <string name="lookup_dictionaries_downloading">Dictionaries are still downloading. Try again in a moment, or open Dictionaries to see how far they are.</string>
@@ -2720,6 +2722,12 @@
     <string name="manga_rotation_landscape">Sideways</string>
     <string name="manga_display_taps">Tapping the left or right edge</string>
     <string name="manga_taps_sides">Turns that way</string>
+    <!-- In a strip of pages, instead of "Turns that way" -->
+    <string name="manga_taps_strip">Scrolls on, back at the top</string>
+    <!-- Below "Screen" and "Cut empty page margins" once they differ from the choice for all manga -->
+    <string name="manga_display_own">Screen and margins are kept for this manga.</string>
+    <string name="manga_display_own_margins">The margins are kept for this manga.</string>
+    <string name="manga_display_for_all">Use for all</string>
     <string name="manga_taps_onward">Always goes on</string>
     <string name="manga_taps_off">Does not turn</string>
     <string name="manga_display_page_number">Page number</string>
@@ -2808,6 +2816,7 @@
         <item quantity="other">%1$d chapters you began there are further on.</item>
     </plurals>
     <string name="manga_ahead_accept">Take over</string>
+    <string name="manga_ahead_always">Always do this</string>
     <string name="manga_search_mihon">Search for “%1$s” in Mihon</string>
     <string name="manga_search_hint">Title</string>
     <string name="manga_sort_new_chapters">Newest chapters</string>

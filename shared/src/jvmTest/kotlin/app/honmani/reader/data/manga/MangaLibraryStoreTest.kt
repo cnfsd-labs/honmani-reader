@@ -55,6 +55,19 @@ class MangaLibraryStoreTest {
     }
 
     @Test
+    fun aSeriesKeepsItsOwnScreenAndMargins_untilItFollowsAllAgain() {
+        val dir = tempFolder.newFolder("look")
+        val (store, id) = storeWithChapters(dir) { 1_000L }
+        store.setOwnLook(id, MangaRotation.LANDSCAPE, cropMargins = false)
+        val reopened = MangaLibraryStore(dir).seriesById(id)!!
+        assertEquals(MangaRotation.LANDSCAPE, reopened.rotation)
+        assertEquals(false, reopened.cropMargins)
+
+        store.setOwnLook(id, null, null)
+        assertNull(MangaLibraryStore(dir).seriesById(id)!!.rotation)
+    }
+
+    @Test
     fun aChapterTheAppHoldsItself_staysThroughAScan_untilItIsDeleted() {
         val dir = tempFolder.newFolder("own")
         val (store, id) = storeWithChapters(dir) { 1_000L }

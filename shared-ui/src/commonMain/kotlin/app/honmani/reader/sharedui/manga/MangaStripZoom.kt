@@ -1,8 +1,5 @@
 package app.honmani.reader.sharedui.manga
 
-import androidx.compose.ui.input.pointer.util.addPointerInputChange
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.FlingBehavior
@@ -15,11 +12,13 @@ import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
@@ -30,9 +29,11 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isCtrlPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.toSize
+import app.honmani.reader.data.manga.MangaBox
 import app.honmani.reader.ui.theme.LocalMotionEnabled
 import kotlin.math.ceil
 import kotlinx.coroutines.CoroutineScope
@@ -60,6 +61,9 @@ internal class MangaStripZoom {
         private set
     internal var list: LazyListState? = null
     internal var fling: FlingBehavior? = null
+
+    /** The part of a page that is shown when its empty margins are cut; null: all of it. */
+    internal var contentOf: (page: Int) -> MangaBox? = { null }
     internal var size = Size.Zero
         set(value) {
             field = value
@@ -128,7 +132,9 @@ internal class MangaStripZoom {
     /** From where to where the part [top] to [bottom] (0 to 1) of the page [index] reaches in the window; null if it is not on screen. */
     fun bandInWindow(index: Int, top: Float, bottom: Float): Pair<Float, Float>? {
         val page = list?.layoutInfo?.visibleItemsInfo?.firstOrNull { it.index == index } ?: return null
-        return (page.offset + top * page.size) * view.scale to (page.offset + bottom * page.size) * view.scale
+        val content = contentOf(index)
+        fun place(share: Float) = (page.offset + (if (content == null) share else (share - content.y) / content.height) * page.size) * view.scale
+        return place(top) to place(bottom)
     }
 
     /** The point of the window where [at] of the page [index] is; narrower pages are in the middle. */
@@ -145,6 +151,9 @@ internal fun ZoomableStrip(
     list: LazyListState,
     enabled: Boolean,
     modifier: Modifier = Modifier,
+    /** A tap on an edge while the strip still moves; see [onDoubleTapWhileMoving]. */
+    edges: Boolean = false,
+    onEdgeTap: (x: Float, y: Float) -> Unit = { _, _ -> },
     content: @Composable (Modifier) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -156,7 +165,7 @@ internal fun ZoomableStrip(
         Modifier
     } else {
         Modifier
-            .onDoubleTapWhileMoving(list, moving = { list.isScrollInProgress }) { at -> zoom.doubleTap(at, scope, motion) }
+            .onDoubleTapWhileMoving(list, moving = { list.isScrollInProgress }, onEdgeTap = onEdgeTap, edges = edges) { at -> zoom.doubleTap(at, scope, motion) }
             .pointerInput(zoom) {
                 awaitPointerEventScope {
                     while (true) {

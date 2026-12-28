@@ -1084,7 +1084,7 @@ class DictionaryLookup(
         val RASHII = listOf("しい", "しく", "しか", "しき", "しさ")
 
         /** Listed as words of their own (こんにちは, かの) but in a text nearly always a word and its particle. */
-        val WITH_PARTICLE = setOf("今日は", "彼の", "それを", "ところを", "は行")
+        val WITH_PARTICLE = setOf("今日は", "彼の", "ここの", "それを", "ところを", "は行")
 
         const val NUMBERS = "0123456789０１２３４５６７８９〇一二三四五六七八九十百千万何数"
 

@@ -312,6 +312,12 @@ class DictionaryLookupTest {
     }
 
     @Test
+    fun aPlaceAndItsParticle_areNotTheOldWordForNine() = runTest {
+        install("JMdict", listOf("九", "ここの", "n", 10, "nine"), listOf("ここの", "ここの", "n", 10, "nine"), listOf("ここ", "ここ", "n", 10, "here"))
+        assertEquals("ここ" to "ここ", splitLookup("ここ|の|やり方").first())
+    }
+
+    @Test
     fun aNamesakeInKanaStandsBehindTheEverydayWord() = runTest {
         install("JMdict", listOf("こと", "こと", "", -100, "particle of a command"), listOf("事", "こと", "n", 100, "thing"))
         jiten(Triple("こと", "こと", "12㋕"), Triple("事", "こと", "12㋕"))

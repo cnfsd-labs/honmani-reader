@@ -126,7 +126,7 @@ internal fun Modifier.onDoubleTapWhileMoving(
     key: Any,
     moving: () -> Boolean,
     /** Takes the first tap at once, if it is on an edge that turns the page: turning on must not wait for the pages. */
-    onEdgeTap: (normalizedX: Float) -> Unit = {},
+    onEdgeTap: (normalizedX: Float, normalizedY: Float) -> Unit = { _, _ -> },
     edges: Boolean = false,
     onDoubleTap: (at: Offset) -> Unit,
 ): Modifier = composed {
@@ -152,7 +152,7 @@ internal fun Modifier.onDoubleTapWhileMoving(
             withTimeoutOrNull(timing.longPressTimeoutMillis) { tapEnds(first) } ?: return@awaitEachGesture
             val x = first.position.x / size.width.coerceAtLeast(1)
             if (latestEdges && MangaGestureMath.isEdge(x)) {
-                latestEdgeTap(x)
+                latestEdgeTap(x, first.position.y / size.height.coerceAtLeast(1))
                 return@awaitEachGesture
             }
             val second = withTimeoutOrNull(timing.doubleTapTimeoutMillis) { awaitFirstDown(requireUnconsumed = false, pass = pass) }

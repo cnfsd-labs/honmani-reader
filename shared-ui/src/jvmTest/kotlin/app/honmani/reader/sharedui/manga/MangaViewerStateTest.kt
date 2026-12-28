@@ -209,6 +209,16 @@ class MangaViewerStateTest {
     }
 
     @Test
+    fun aStripScrollsOnFromEitherEdge_andBackFromTheTop() {
+        assertEquals(PageTurnDirection.NEXT, MangaViewerState.stripTurn(MangaEdgeTaps.SIDES, 0.1f, 0.7f))
+        assertEquals(PageTurnDirection.NEXT, MangaViewerState.stripTurn(MangaEdgeTaps.SIDES, 0.9f, 0.7f))
+        assertEquals(PageTurnDirection.PREVIOUS, MangaViewerState.stripTurn(MangaEdgeTaps.SIDES, 0.9f, 0.1f))
+        assertEquals(PageTurnDirection.NEXT, MangaViewerState.stripTurn(MangaEdgeTaps.ONWARD, 0.9f, 0.1f))
+        assertNull(MangaViewerState.stripTurn(MangaEdgeTaps.SIDES, 0.5f, 0.7f))
+        assertNull(MangaViewerState.stripTurn(MangaEdgeTaps.OFF, 0.1f, 0.7f))
+    }
+
+    @Test
     fun aPairIsCountedAsBothPages() {
         fun numbers(page: Int) = MangaViewerState.pageNumbers(MangaViewerState.pagesShownWith(MangaReadingMode.DOUBLE_SPREAD, page, 5))
         assertEquals("1", numbers(0))

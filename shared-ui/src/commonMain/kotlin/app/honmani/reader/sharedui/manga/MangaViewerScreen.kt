@@ -49,8 +49,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -74,6 +72,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -170,6 +169,8 @@ import app.honmani.reader.sharedui.resources.ic_bookmark
 import app.honmani.reader.sharedui.resources.ic_bookmark_add
 import app.honmani.reader.sharedui.resources.ic_bubble
 import app.honmani.reader.sharedui.resources.ic_bubble_outline
+import app.honmani.reader.sharedui.resources.ic_skip_next
+import app.honmani.reader.sharedui.resources.ic_skip_previous
 import app.honmani.reader.sharedui.resources.ic_tune
 import app.honmani.reader.sharedui.resources.manga_bookmark
 import app.honmani.reader.sharedui.resources.manga_bookmark_remove
@@ -183,6 +184,8 @@ import app.honmani.reader.sharedui.resources.manga_display
 import app.honmani.reader.sharedui.resources.manga_draw_box
 import app.honmani.reader.sharedui.resources.manga_draw_box_exit
 import app.honmani.reader.sharedui.resources.manga_draw_box_hint
+import app.honmani.reader.sharedui.resources.manga_find
+import app.honmani.reader.sharedui.resources.manga_minutes_left
 import app.honmani.reader.sharedui.resources.manga_models_downloading
 import app.honmani.reader.sharedui.resources.manga_models_get
 import app.honmani.reader.sharedui.resources.manga_models_hint
@@ -192,10 +195,8 @@ import app.honmani.reader.sharedui.resources.manga_opening_chapter
 import app.honmani.reader.sharedui.resources.manga_page_ocr_failed
 import app.honmani.reader.sharedui.resources.manga_page_of
 import app.honmani.reader.sharedui.resources.manga_pages_of
-import app.honmani.reader.sharedui.resources.manga_previous_chapter
-import app.honmani.reader.sharedui.resources.manga_find
-import app.honmani.reader.sharedui.resources.manga_minutes_left
 import app.honmani.reader.sharedui.resources.manga_panels
+import app.honmani.reader.sharedui.resources.manga_previous_chapter
 import app.honmani.reader.sharedui.resources.manga_reading_direction
 import app.honmani.reader.sharedui.resources.manga_region_empty
 import app.honmani.reader.sharedui.resources.manga_region_failed
@@ -342,7 +343,8 @@ fun MangaViewerScreen(
         onDispose { actions.keepScreenOn(false) }
     }
 
-    val rotation by container.mangaShelfSettings.rotation.collectAsState()
+    val rotationOfAll by container.mangaShelfSettings.rotation.collectAsState()
+    val rotation = series?.rotation ?: rotationOfAll
     DisposableEffect(actions, rotation) {
         actions.setRotation(rotation)
         onDispose { actions.setRotation(MangaRotation.AUTO) }
@@ -438,7 +440,8 @@ fun MangaViewerScreen(
     }
 
     var showBubbleOutlines by rememberSaveable { mutableStateOf(false) }
-    val cropMargins by container.mangaShelfSettings.cropMargins.collectAsState()
+    val cropAll by container.mangaShelfSettings.cropMargins.collectAsState()
+    val cropMargins = series?.cropMargins ?: cropAll
     val byPanel = panelByPanel && (readingMode == MangaReadingMode.RTL_PAGED || readingMode == MangaReadingMode.LTR_PAGED || readingMode == MangaReadingMode.VERTICAL_SNAP)
     var drawBoxMode by remember { mutableStateOf(false) }
     var showModeMenu by remember { mutableStateOf(false) }
@@ -939,7 +942,11 @@ fun MangaViewerScreen(
         }
         val now = System.currentTimeMillis()
         val from = if (turningTo[0] >= 0 && now - turningTo[1] < TURN_MS * 2) turningTo[0].toInt() else currentStepIndex
-        if (byPanel && zoomControllerOf(from).stepPanel(forward = direction == PageTurnDirection.NEXT)) return
+        if (byPanel && zoomControllerOf(from).stepPanel(forward = direction == PageTurnDirection.NEXT)) {
+            // The next panel is what counts now, as after a page turned by hand.
+            hudVisible = false
+            return
+        }
         val target = MangaViewerState.targetStepForTurn(
             mode = readingMode,
             currentStep = from,
@@ -988,6 +995,21 @@ fun MangaViewerScreen(
         if (closePanel()) return
         val direction = MangaViewerState.edgeTurn(edgeTaps, readingMode, normalizedX)
         if (direction == null) hudVisible = !hudVisible else turnPage(direction)
+    }
+
+    /** A tap beside the bubbles of a strip, at these shares of the window. Magnified, the edges are only places to look at. */
+    fun tapStrip(x: Float, y: Float) {
+        val direction = if (stripZoom.isZoomed) null else MangaViewerState.stripTurn(edgeTaps, x, y)
+        markActivity()
+        takeFocus()
+        when {
+            closePanel() -> Unit
+            direction == null -> hudVisible = !hudVisible
+            else -> {
+                hudVisible = false
+                turnByKey(direction, windowShare = STRIP_TAP_SHARE)
+            }
+        }
     }
 
     /** The bytes of a page as they are in the chapter's file, to save, send or keep as the cover. */
@@ -1170,7 +1192,7 @@ fun MangaViewerScreen(
                             state = pagerState,
                             reverseLayout = isRtl,
                             userScrollEnabled = !activeZoomController.isZoomed && !activeZoomController.onPanel && !drawBoxMode,
-                            modifier = Modifier.fillMaxSize().onDoubleTapWhileMoving(pagerState, moving = { pagerState.isScrollInProgress && !drawBoxMode }, onEdgeTap = { handleTapZone(it) }, edges = edgesTurn) { at -> zoomMovingPage(pagerState, at) }.onSwipePastEnd(pagerState, Offset(if (isRtl) 1f else -1f, 0f), onBefore = ::showStart, onPast = ::showEnd),
+                            modifier = Modifier.fillMaxSize().onDoubleTapWhileMoving(pagerState, moving = { pagerState.isScrollInProgress && !drawBoxMode }, onEdgeTap = { x, _ -> handleTapZone(x) }, edges = edgesTurn) { at -> zoomMovingPage(pagerState, at) }.onSwipePastEnd(pagerState, Offset(if (isRtl) 1f else -1f, 0f), onBefore = ::showStart, onPast = ::showEnd),
                         ) { pageIdx ->
                             val page = rememberPageBitmap(pageLoader, pageIdx)
                             ShowPanels(pageLoader, pageIdx, zoomControllerOf(pageIdx), fromRight)
@@ -1218,7 +1240,7 @@ fun MangaViewerScreen(
                             state = pagerState,
                             reverseLayout = true,
                             userScrollEnabled = !activeZoomController.isZoomed && !activeZoomController.onPanel && !drawBoxMode,
-                            modifier = Modifier.fillMaxSize().onDoubleTapWhileMoving(pagerState, moving = { pagerState.isScrollInProgress && !drawBoxMode }, onEdgeTap = { handleTapZone(it) }, edges = edgesTurn) { at -> zoomMovingPage(pagerState, at) }.onSwipePastEnd(pagerState, Offset(1f, 0f), onBefore = ::showStart, onPast = ::showEnd),
+                            modifier = Modifier.fillMaxSize().onDoubleTapWhileMoving(pagerState, moving = { pagerState.isScrollInProgress && !drawBoxMode }, onEdgeTap = { x, _ -> handleTapZone(x) }, edges = edgesTurn) { at -> zoomMovingPage(pagerState, at) }.onSwipePastEnd(pagerState, Offset(1f, 0f), onBefore = ::showStart, onPast = ::showEnd),
                         ) { spreadIdx ->
                             val spread = spreads[spreadIdx]
                             val rightImage = rememberPageBitmap(pageLoader, spread.rightPageIndex)
@@ -1361,8 +1383,9 @@ fun MangaViewerScreen(
                             val (top, bottom) = band ?: stripZoom.bandInWindow(request.pageIndex, request.bubbleBox.y, request.bubbleBox.bottom) ?: return@LaunchedEffect
                             if (top < 0f || bottom > height) listState.scrollBy((top + bottom - height) / 2 / stripZoom.view.scale)
                         }
+                        SideEffect { stripZoom.contentOf = pageLoader::content }
                         val swipedOn = Modifier.onSwipePastEnd(listState, Offset(0f, -1f), distance = SCROLL_ON, onBefore = ::goBack, onPast = ::goOn)
-                        ZoomableStrip(stripZoom, listState, enabled = !drawBoxMode, modifier = Modifier.fillMaxSize().then(swipedOn)) { stripModifier ->
+                        ZoomableStrip(stripZoom, listState, enabled = !drawBoxMode, modifier = Modifier.fillMaxSize().then(swipedOn), edges = edgesTurn && !stripZoom.isZoomed, onEdgeTap = ::tapStrip) { stripModifier ->
                         LazyColumn(
                             state = listState,
                             userScrollEnabled = !drawBoxMode,
@@ -1386,9 +1409,15 @@ fun MangaViewerScreen(
                                     onRegionSelected = { page, box -> scanBoxRegion(page, box) },
                                     onDoubleTap = { at, width -> stripZoom.doubleTap(stripZoom.inWindow(pageIdx, at, width), scope, motionEnabled) },
                                     onHoldPage = { heldPage = pageIdx },
-                                    onToggleHud = {
-                                        markActivity()
-                                        if (!closePanel()) hudVisible = !hudVisible
+                                    content = page.content,
+                                    onTap = { at, width ->
+                                        val spot = stripZoom.inWindow(pageIdx, at, width)
+                                        tapStrip(spot.x / viewSize.width.coerceAtLeast(1), spot.y / viewSize.height.coerceAtLeast(1))
+                                    },
+                                    turnsAt = { at, width ->
+                                        val spot = stripZoom.inWindow(pageIdx, at, width)
+                                        !stripZoom.isZoomed && activeLookup == null &&
+                                            MangaViewerState.stripTurn(edgeTaps, spot.x / viewSize.width.coerceAtLeast(1), spot.y / viewSize.height.coerceAtLeast(1)) != null
                                     },
                                 )
                             }
@@ -1761,7 +1790,7 @@ fun MangaViewerScreen(
                             enabled = if (isRtlSlider) true else previousChapter != null,
                         ) {
                             Icon(
-                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                                painter = painterResource(Res.drawable.ic_skip_previous),
                                 contentDescription = stringResource(if (isRtlSlider) Res.string.manga_next_chapter else Res.string.manga_previous_chapter),
                             )
                         }
@@ -1824,7 +1853,7 @@ fun MangaViewerScreen(
                             enabled = if (isRtlSlider) previousChapter != null else true,
                         ) {
                             Icon(
-                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                painter = painterResource(Res.drawable.ic_skip_next),
                                 contentDescription = stringResource(if (isRtlSlider) Res.string.manga_previous_chapter else Res.string.manga_next_chapter),
                             )
                         }
@@ -2052,6 +2081,9 @@ private fun Modifier.onPageTurnGesture(mode: MangaReadingMode, edgeTaps: MangaEd
         }
     }
 }
+
+/** How much of the window a tap on a strip's edge scrolls: the last lines stay in sight. */
+private const val STRIP_TAP_SHARE = 0.8f
 
 /** The picture of a page: not there while it loads, and never when the file is damaged or gone ([failed]). */
 private class PageBitmap(val bitmap: ImageBitmap?, val failed: Boolean = false, val content: MangaBox? = null)

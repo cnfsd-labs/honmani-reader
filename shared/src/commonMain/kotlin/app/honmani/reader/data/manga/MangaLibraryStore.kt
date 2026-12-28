@@ -60,6 +60,9 @@ data class MangaSeries(
     val readingMode: MangaReadingMode = MangaReadingMode.RTL_PAGED,
     /** Two pages side by side are paired from the first page on, instead of leaving the cover alone. */
     val pairedFromCover: Boolean = false,
+    /** How the screen turns and whether empty margins are cut in this series; null: as for all manga. */
+    val rotation: MangaRotation? = null,
+    val cropMargins: Boolean? = null,
     /** The reader's own shelves it is on; null as long as nothing was chosen, here or in Mihon. */
     val categories: List<String>? = null,
     /** When its first chapter was found on this device; 0: before this was kept. */
@@ -557,6 +560,16 @@ class MangaLibraryStore(
             val series = seriesMap[seriesId] ?: return
             if (series.pairedFromCover == paired) return
             seriesMap[seriesId] = series.copy(pairedFromCover = paired)
+            persistAndPublishLocked()
+        }
+    }
+
+    /** What this series has of its own instead of the settings for all manga; null: nothing. */
+    fun setOwnLook(seriesId: String, rotation: MangaRotation?, cropMargins: Boolean?) {
+        synchronized(lock) {
+            val series = seriesMap[seriesId] ?: return
+            if (series.rotation == rotation && series.cropMargins == cropMargins) return
+            seriesMap[seriesId] = series.copy(rotation = rotation, cropMargins = cropMargins)
             persistAndPublishLocked()
         }
     }

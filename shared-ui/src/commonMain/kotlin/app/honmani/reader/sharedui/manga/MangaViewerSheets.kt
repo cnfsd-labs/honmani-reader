@@ -54,15 +54,16 @@ import app.honmani.reader.sharedui.resources.manga_chapters_title
 import app.honmani.reader.sharedui.resources.manga_cover_done
 import app.honmani.reader.sharedui.resources.manga_cover_failed
 import app.honmani.reader.sharedui.resources.manga_crop_margins
-import app.honmani.reader.sharedui.resources.manga_panels
-import app.honmani.reader.sharedui.resources.manga_panels_details
 import app.honmani.reader.sharedui.resources.manga_display
 import app.honmani.reader.sharedui.resources.manga_display_as_drawn
 import app.honmani.reader.sharedui.resources.manga_display_background
 import app.honmani.reader.sharedui.resources.manga_display_dim
 import app.honmani.reader.sharedui.resources.manga_display_elsewhere
+import app.honmani.reader.sharedui.resources.manga_display_for_all
 import app.honmani.reader.sharedui.resources.manga_display_grey
 import app.honmani.reader.sharedui.resources.manga_display_invert
+import app.honmani.reader.sharedui.resources.manga_display_own
+import app.honmani.reader.sharedui.resources.manga_display_own_margins
 import app.honmani.reader.sharedui.resources.manga_display_page_number
 import app.honmani.reader.sharedui.resources.manga_display_page_number_details
 import app.honmani.reader.sharedui.resources.manga_display_pair_shift
@@ -79,12 +80,15 @@ import app.honmani.reader.sharedui.resources.manga_page_as_cover
 import app.honmani.reader.sharedui.resources.manga_page_save
 import app.honmani.reader.sharedui.resources.manga_page_send
 import app.honmani.reader.sharedui.resources.manga_page_send_failed
+import app.honmani.reader.sharedui.resources.manga_panels
+import app.honmani.reader.sharedui.resources.manga_panels_details
 import app.honmani.reader.sharedui.resources.manga_rotation_auto
 import app.honmani.reader.sharedui.resources.manga_rotation_landscape
 import app.honmani.reader.sharedui.resources.manga_rotation_portrait
 import app.honmani.reader.sharedui.resources.manga_taps_off
 import app.honmani.reader.sharedui.resources.manga_taps_onward
 import app.honmani.reader.sharedui.resources.manga_taps_sides
+import app.honmani.reader.sharedui.resources.manga_taps_strip
 import app.honmani.reader.sharedui.resources.reader_settings_volume_keys
 import app.honmani.reader.ui.PlainSlider
 import app.honmani.reader.ui.PullDownSheet
@@ -114,15 +118,28 @@ fun MangaDisplaySheet(
     val actions = LocalPlatformActions.current
     val settings = container.mangaShelfSettings
     val look by settings.look.collectAsState()
-    val rotation by settings.rotation.collectAsState()
+    val rotationOfAll by settings.rotation.collectAsState()
+    val rotation = series?.rotation ?: rotationOfAll
     val background by settings.background.collectAsState()
     val edgeTaps by settings.edgeTaps.collectAsState()
     val pageNumber by settings.pageNumber.collectAsState()
     val pairOnlyWide by settings.pairOnlyWide.collectAsState()
-    val cropMargins by settings.cropMargins.collectAsState()
+    val cropAll by settings.cropMargins.collectAsState()
+    val cropMargins = series?.cropMargins ?: cropAll
     val panels by settings.panelByPanel.collectAsState()
     val pairSideways by settings.pairSideways.collectAsState()
     val colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+    // In a manga these two are chosen for it alone; back at what holds for all, it follows that again.
+    fun setLook(rotation: MangaRotation = series?.rotation ?: rotationOfAll, crop: Boolean = series?.cropMargins ?: cropAll) {
+        if (series == null) {
+            settings.setRotation(rotation)
+            settings.setCropMargins(crop)
+        } else {
+            container.applicationScope.launch(Dispatchers.IO) {
+                container.mangaLibraryStore.setOwnLook(series.seriesId, rotation.takeIf { it != rotationOfAll }, crop.takeIf { it != cropAll })
+            }
+        }
+    }
     // No shade over the page: how dark it gets is what is being set.
     PullDownSheet(onDismiss = onDismiss, scrimColor = Color.Transparent) {
         Column(
@@ -157,19 +174,37 @@ fun MangaDisplaySheet(
             SettingsSwitchRow(Res.string.manga_display_grey, look.grey, { settings.setLook(look.copy(grey = it)) }, colors = colors)
             // On paper-like screens the background is always the page's.
             if (!LocalEInk.current) ChoiceRow(Res.string.manga_display_background, MangaBackground.entries, background, ::backgroundName, settings::setBackground)
-            if (!actions.isDesktop) ChoiceRow(Res.string.manga_display_rotation, MangaRotation.entries, rotation, ::rotationName, settings::setRotation)
-            // Pages below one another are swiped or scrolled, never tapped on.
-            if (series == null || !MangaViewerState.isVertical(series.readingMode)) {
-                ChoiceRow(Res.string.manga_display_taps, MangaEdgeTaps.entries, edgeTaps, ::edgeTapsName, settings::setEdgeTaps)
+            if (!actions.isDesktop) ChoiceRow(Res.string.manga_display_rotation, MangaRotation.entries, rotation, ::rotationName, { setLook(rotation = it) })
+            // Single pages below one another are swiped, never tapped on.
+            if (series == null || series.readingMode != MangaReadingMode.VERTICAL_SNAP) {
+                ChoiceRow(
+                    Res.string.manga_display_taps, MangaEdgeTaps.entries, edgeTaps,
+                    { if (it == MangaEdgeTaps.SIDES && series?.readingMode == MangaReadingMode.CONTINUOUS_VERTICAL) Res.string.manga_taps_strip else edgeTapsName(it) },
+                    settings::setEdgeTaps,
+                )
             }
             if (volumeKeys != null) SettingsSwitchRow(Res.string.reader_settings_volume_keys, volumeKeys, settings::setVolumeKeys, colors = colors)
             SettingsSwitchRow(
                 Res.string.manga_display_page_number, pageNumber, settings::setPageNumber,
                 summary = Res.string.manga_display_page_number_details, colors = colors,
             )
-            // Strips of pages are as wide as the screen anyway.
-            if (series?.readingMode != MangaReadingMode.CONTINUOUS_VERTICAL) {
-                SettingsSwitchRow(Res.string.manga_crop_margins, cropMargins, settings::setCropMargins, colors = colors)
+            SettingsSwitchRow(Res.string.manga_crop_margins, cropMargins, { setLook(crop = it) }, colors = colors)
+            if (series != null && (series.rotation != null || series.cropMargins != null)) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 16.dp, end = 8.dp)) {
+                    Text(
+                        stringResource(if (actions.isDesktop) Res.string.manga_display_own_margins else Res.string.manga_display_own),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(
+                        onClick = {
+                            settings.setRotation(rotation)
+                            settings.setCropMargins(cropMargins)
+                            container.applicationScope.launch(Dispatchers.IO) { container.mangaLibraryStore.setOwnLook(series.seriesId, null, null) }
+                        },
+                    ) { Text(stringResource(Res.string.manga_display_for_all)) }
+                }
             }
             if (series == null || series.readingMode == MangaReadingMode.DOUBLE_SPREAD) {
                 SettingsSwitchRow(
