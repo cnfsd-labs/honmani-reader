@@ -37,6 +37,7 @@ import app.honmani.reader.sharedui.resources.word_history_none
 import app.honmani.reader.sharedui.resources.word_history_once
 import app.honmani.reader.sharedui.resources.word_history_reviews
 import app.honmani.reader.sharedui.resources.word_history_title
+import app.honmani.reader.sharedui.resources.word_history_twice
 import app.honmani.reader.ui.PullDownSheet
 import app.honmani.reader.ui.theme.ja
 import java.time.Instant
@@ -77,6 +78,10 @@ internal fun WordHistorySheet(wordId: Long, expression: String, onDismiss: () ->
                     shown.days?.let { Figure(stringResource(Res.string.word_history_lasts), pluralStringResource(Res.plurals.word_history_lasts_days, it, it)) }
                     shown.chance?.let { Figure(stringResource(Res.string.word_history_chance), "${(it * 100).roundToInt()}%") }
                 }
+            }
+            // The day a new word was asked twice: only the second answer is in the list.
+            if (shown.reviews.isNotEmpty() && wordId in repository.passedOnce()) {
+                item(key = "twice") { Text(stringResource(Res.string.word_history_twice), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             items(shown.reviews, key = { it.id }) { review ->
                 val forgot = review.grade == Grade.AGAIN.value

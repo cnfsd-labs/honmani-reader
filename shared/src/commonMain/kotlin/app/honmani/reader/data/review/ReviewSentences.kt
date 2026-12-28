@@ -1,6 +1,7 @@
 package app.honmani.reader.data.review
 
 import app.honmani.reader.data.words.MangaPlace
+import app.honmani.reader.data.words.Sentences
 import app.honmani.reader.data.words.WordEntity
 import app.honmani.reader.data.words.WordLookupEntity
 
@@ -53,10 +54,13 @@ object ReviewSentences {
         return old.copy(text = text, start = start, end = start + written.length)
     }
 
-    /** Without the closing brackets and marks a sentence cut out of a longer one can start with: "）ジョバンニは…". */
+    /** Without the brackets and marks a sentence cut out of a longer one can start or end with: "）ジョバンニは…", "待ってて。」". */
     private fun tidied(sentence: ReviewSentence): ReviewSentence {
         val from = sentence.text.indexOfFirst { it !in STRAY_START && !it.isWhitespace() }.coerceIn(0, sentence.start)
-        return if (from == 0) sentence else sentence.copy(text = sentence.text.substring(from), start = sentence.start - from, end = sentence.end - from)
+        val text = sentence.text.substring(from)
+        val whole = Sentences.withoutHalfQuotes(text, sentence.start - from, sentence.end - from)
+        val cut = from + whole.first
+        return sentence.copy(text = text.substring(whole), start = sentence.start - cut, end = sentence.end - cut)
     }
 
     private const val STRAY_START = "）)」』】〉》〕］。、，．！？!?"

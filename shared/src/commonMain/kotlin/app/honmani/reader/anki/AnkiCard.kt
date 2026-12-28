@@ -1,5 +1,6 @@
 package app.honmani.reader.anki
 
+import app.honmani.reader.data.words.Sentences
 import app.honmani.reader.lookup.Furigana
 import app.honmani.reader.lookup.LookupGroup
 import app.honmani.reader.lookup.PitchAccent
@@ -35,7 +36,14 @@ data class CardContent(
     val sentenceMeaning: String = "",
     /** The reader's note on the word (`WordEntity.note`). */
     val note: String = "",
-)
+) {
+    /** As a card shows it: without the half of a pair of quote marks the sentence was cut from. */
+    fun withoutHalfQuotes(): CardContent {
+        if (surfaceStart !in 0..surfaceEnd || surfaceEnd > sentence.length) return this
+        val whole = Sentences.withoutHalfQuotes(sentence, surfaceStart, surfaceEnd)
+        return copy(sentence = sentence.substring(whole), surfaceStart = surfaceStart - whole.first, surfaceEnd = surfaceEnd - whole.first)
+    }
+}
 
 /** What one dictionary says about a word: its title and its senses, each a list of glosses. */
 data class DictionaryMeaning(val dictionary: String, val senses: List<List<String>>)

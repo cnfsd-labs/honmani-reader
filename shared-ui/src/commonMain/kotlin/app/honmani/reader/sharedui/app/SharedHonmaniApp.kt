@@ -111,6 +111,7 @@ import app.honmani.reader.ui.reader.parseAiSentenceContext
 import app.honmani.reader.ui.review.ReadNext
 import app.honmani.reader.ui.review.ReviewScopeChoice
 import app.honmani.reader.ui.review.ReviewScreen
+import app.honmani.reader.ui.review.ReviewViewModel
 import app.honmani.reader.ui.settings.ReaderSettingsScreen
 import app.honmani.reader.ui.settings.SettingsScreen
 import app.honmani.reader.ui.theme.HonmaniAppTheme
@@ -256,6 +257,16 @@ private fun SharedHonmaniShell(
         OpenablePlaces(books.orEmpty().mapTo(HashSet()) { it.id }, OpenablePlaces.mangaChapters(mangaLibrary))
     }
     var mangaRoute by remember { mutableStateOf<MangaRoute?>(null) }
+    // Back from the book or manga of a review card: the review goes on where it was, unless the look became reading.
+    var reviewWaitsSince by remember { mutableStateOf<Long?>(null) }
+    val atHome = openEpub == null && mangaRoute == null
+    LaunchedEffect(atHome) {
+        val since = reviewWaitsSince
+        if (atHome && since != null) {
+            reviewWaitsSince = null
+            if (System.currentTimeMillis() - since < ReviewViewModel.WAIT_FOR_BOOK_MS) reviewOpen = true
+        }
+    }
     // The tap [activeLookup] came from, for marking the word on the page.
     var lookupTap by remember { mutableStateOf<TapLookup?>(null) }
     val wholeWord = remember { WholeWord({ sentence, index -> container.wordMarker.wordStart(sentence, index) }, { text, ruby -> container.dictionaryLookup.lookup(text, ruby) }) }
@@ -360,7 +371,7 @@ private fun SharedHonmaniShell(
     fun showLibrary() {
         closeBook()
         mangaRoute = null
-        reviewOpen = false
+        reviewOpen = false; reviewWaitsSince = null
         readerSettingsOpen = false
         selectedTab = HomeTab.LIBRARY
     }
@@ -436,7 +447,7 @@ private fun SharedHonmaniShell(
                 inBookSearchOpen = false
                 placesOpen = false
                 readerSettingsOpen = false
-                reviewOpen = false
+                reviewOpen = false; reviewWaitsSince = null
             }
 
             override suspend fun open(ttuId: Long) {
@@ -777,6 +788,7 @@ private fun SharedHonmaniShell(
                                 reviewOpen = false
                                 openMangaAt(place)
                             },
+                            onWait = { reviewWaitsSince = System.currentTimeMillis() },
                             continueBook = readNext as? ReadNext.Continue,
                         )
                     }
@@ -880,6 +892,7 @@ private fun SharedHonmaniShell(
                                         showingAnkiSettings = ankiSettingsShown,
                                         onShowAnkiSettings = { ankiSettingsShown = it },
                                         onOpenReaderSettings = { readerSettingsOpen = true },
+                                        onOpenProgress = { selectedTab = HomeTab.PROGRESS },
                                         onOpenSample = {
                                             selectedTab = HomeTab.LIBRARY
                                             library.addSample(it)
@@ -922,7 +935,7 @@ private fun SharedHonmaniShell(
                         onDone = { dictionaryRequest.value = null },
                         onOpenDictionaries = {
                             dictionaryRequest.value = null
-                            reviewOpen = false
+                            reviewOpen = false; reviewWaitsSince = null
                             showDictionaries()
                         },
                         preview = request.preview,
@@ -935,7 +948,7 @@ private fun SharedHonmaniShell(
 
         AnkiProblemDialog(onOpenCardSettings = {
             dictionaryRequest.value = null
-            reviewOpen = false
+            reviewOpen = false; reviewWaitsSince = null
             selectedTab = HomeTab.SETTINGS
             ankiSettingsShown = true
         })

@@ -233,29 +233,34 @@ fun DeckImportSheet(model: DeckImportViewModel) {
 @Composable
 private fun ColumnScope.Choose(step: DeckImportViewModel.Step.Choose, model: DeckImportViewModel) {
     val sample = step.samples.getOrNull(step.example)
-    // Whoever has years of reviews in Anki must not think them lost.
-    if (step.studied == 0 && !step.again) Text(stringResource(Res.string.deck_progress_none), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    if (step.left > 0) {
-        var which by rememberSaveable { mutableStateOf(false) }
-        Column(Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = stringResource(Res.string.deck_left_which)) { which = !which }) {
-            Text(
-                pluralStringResource(Res.plurals.deck_left, step.left, step.left) + if (which) "" else " " + stringResource(Res.string.deck_left_which),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (which) {
-                val (repeated, none) = step.leftOut
-                @Composable
-                fun Words(label: StringResource, words: List<String>) {
-                    if (words.isEmpty()) return
-                    val more = if (words.size > LEFT_SHOWN) " …" else ""
-                    Text(stringResource(label, words.take(LEFT_SHOWN).joinToString("、") + more), style = MaterialTheme.typography.bodyMedium.ja(), maxLines = 4, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+    var fields by rememberSaveable { mutableStateOf(false) }
+    // Below the fields while those are being put right: they need the room.
+    val notes: @Composable () -> Unit = {
+        // Whoever has years of reviews in Anki must not think them lost.
+        if (step.studied == 0 && !step.again) Text(stringResource(Res.string.deck_progress_none), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (step.left > 0) {
+            var which by rememberSaveable { mutableStateOf(false) }
+            Column(Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = stringResource(Res.string.deck_left_which)) { which = !which }) {
+                Text(
+                    pluralStringResource(Res.plurals.deck_left, step.left, step.left) + if (which) "" else " " + stringResource(Res.string.deck_left_which),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (which) {
+                    val (repeated, none) = step.leftOut
+                    @Composable
+                    fun Words(label: StringResource, words: List<String>) {
+                        if (words.isEmpty()) return
+                        val more = if (words.size > LEFT_SHOWN) " …" else ""
+                        Text(stringResource(label, words.take(LEFT_SHOWN).joinToString("、") + more), style = MaterialTheme.typography.bodyMedium.ja(), maxLines = 4, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+                    }
+                    Words(Res.string.deck_left_repeated, repeated)
+                    Words(Res.string.deck_left_none, none)
                 }
-                Words(Res.string.deck_left_repeated, repeated)
-                Words(Res.string.deck_left_none, none)
             }
         }
     }
+    if (!fields) notes()
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
             stringResource(Res.string.deck_example),
@@ -265,7 +270,6 @@ private fun ColumnScope.Choose(step: DeckImportViewModel.Step.Choose, model: Dec
         )
         if (step.samples.size > 1) TextButton(onClick = model::nextExample) { Text(stringResource(Res.string.deck_next_example)) }
     }
-    var fields by rememberSaveable { mutableStateOf(false) }
     val example: @Composable () -> Unit = {
         if (sample != null) Example(sample, model, small = fields) else Text(stringResource(Res.string.deck_example_none))
     }
@@ -292,6 +296,7 @@ private fun ColumnScope.Choose(step: DeckImportViewModel.Step.Choose, model: Dec
     } else {
         TextButton(onClick = { fields = true }) { Text(stringResource(Res.string.deck_fields)) }
     }
+    if (fields) notes()
     if (step.studied > 0) {
         SwitchRow(
             stringResource(Res.string.deck_progress), pluralStringResource(Res.plurals.deck_progress_note, step.studied, step.studied),

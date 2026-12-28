@@ -226,6 +226,10 @@ interface ReviewDao : TombstoneWriter {
     @Query("SELECT COUNT(*) FROM review_log WHERE at >= :from")
     suspend fun reviewsSince(from: Long): Int
 
+    /** Words forgotten at least once since [from], in order. */
+    @Query("SELECT w.* FROM word w JOIN (SELECT word_id, MIN(id) AS first_id FROM review_log WHERE at >= :from AND grade = 1 GROUP BY word_id) l ON l.word_id = w.id WHERE w.ignored = 0 ORDER BY l.first_id")
+    suspend fun forgottenSince(from: Long): List<WordEntity>
+
     /** Words whose first review was at [from] or later (new cards done today). */
     @Query("SELECT COUNT(DISTINCT l.word_id) FROM review_log l WHERE l.at >= :from AND NOT $REVIEWED_BEFORE")
     suspend fun firstReviewsSince(from: Long): Int

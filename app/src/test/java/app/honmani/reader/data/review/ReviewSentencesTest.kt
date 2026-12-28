@@ -47,6 +47,20 @@ class ReviewSentencesTest {
     }
 
     @Test
+    fun halfAPairOfQuoteMarksIsLeftOut() {
+        fun shown(text: String, word: String): String {
+            val at = text.indexOf(word)
+            val shown = ReviewSentences.pick(word(), listOf(lookup(text, at, at + word.length)), 0)!!
+            assertEquals(word, shown.text.substring(shown.start, shown.end))
+            return shown.text
+        }
+        assertEquals("それまで待っててね。", shown("それまで待っててね。」", "待って"))
+        assertEquals("え、待って。", shown("「え、待って。", "待って"))
+        assertEquals("「待って。」", shown("「待って。」", "待って"))
+        assertEquals("（笑）待って（笑）", shown("（笑）待って（笑）", "待って"))
+    }
+
+    @Test
     fun aShortenedSentenceKeepsItsWordMarked() {
         val old = ReviewSentence("猫が来て、庭で黒い猫が寝ていた。", 9, 10, 3, "本")
         val cut = ReviewSentences.edited(old, "黒い猫が寝ていた。")!!

@@ -455,7 +455,11 @@
     <string name="search_words_known_after">learned mature interval</string>
     <string name="search_words_dictionaries">yomitan yomichan jmdict import download</string>
     <string name="search_words_about">version licence license credits source</string>
-    <string name="search_words_how_it_works">help explained learning steps marks fsrs srs algorithm schedule suspend bury leech pause retention ease interval statistics</string>
+    <string name="search_words_leave_out">suspend bury skip card exclude pause remove</string>
+    <string name="settings_leave_out_details">In a review, ⋮ has “Don’t review” (Anki’s suspend) and “Skip until tomorrow” (bury)</string>
+    <string name="search_words_statistics">stats graph retention heatmap reviews history</string>
+    <string name="settings_statistics_details">On the Progress tab</string>
+    <string name="search_words_how_it_works">help explained learning steps marks fsrs srs algorithm schedule leech retention ease interval</string>
     <string name="action_mark_finished">Mark as finished</string>
     <string name="library_search_hint">Title or author</string>
     <string name="library_search_empty">No books match.</string>
@@ -1627,8 +1631,8 @@
     <string name="review_lookups_note">With “Only starred”, the others stay in your word list and are not asked. You can change this in the review settings.</string>
     <string name="review_lookups_starred">Only starred</string>
     <string name="review_lookups_all">All of them</string>
-    <string name="review_left_new_again">%1$d left · %2$d new · %3$d once more</string>
-    <string name="review_left_again">%1$d left · %2$d once more</string>
+    <string name="review_left_new_again">%1$d left · %2$d new · %3$d again</string>
+    <string name="review_left_again">%1$d left · %2$d again</string>
     <string name="review_left_new">%1$d left · %2$d new</string>
     <string name="review_left">%1$d left</string>
     <string name="review_show_answer">Show answer</string>
@@ -1666,7 +1670,7 @@
         <item quantity="one">word now Known</item>
         <item quantity="other">words now Known</item>
     </plurals>
-    <string name="review_done_today">answers today</string>
+    <string name="review_done_today">reviews today</string>
     <string name="review_done_tomorrow">due tomorrow</string>
     <string name="review_done_known_words">Now Known: %1$s</string>
     <string name="review_done_known_words_more">Now Known: %1$s and %2$d more</string>
@@ -1726,6 +1730,7 @@
         <item quantity="other">%1$d days</item>
     </plurals>
     <string name="word_history_chance">Chance that you know it now</string>
+    <string name="word_history_twice">This word was new today and asked twice. Only the second answer counts as a review.</string>
     <string name="word_history_first">First time</string>
     <plurals name="word_history_after">
         <item quantity="one">after %1$d day</item>

@@ -53,6 +53,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -180,6 +181,8 @@ fun SettingsScreen(
     onShowAnkiSettings: (Boolean) -> Unit = {},
     /** Adds a sample book to the library (if it isn't there) and opens it. */
     onOpenSample: (SampleBook) -> Unit = {},
+    /** The Progress tab, where the statistics are: people search for them here. */
+    onOpenProgress: () -> Unit = {},
 ) {
     val container = LocalHonmaniContainer.current
     val catalogs by container.opdsRepository.catalogs.collectAsStateWithLifecycle(emptyList())
@@ -191,6 +194,8 @@ fun SettingsScreen(
     var scrollTo by rememberSaveable { mutableStateOf<SettingsRow?>(null) }
     // The very setting, for a block with many.
     var sought by remember { mutableStateOf<StringResource?>(null) }
+    // Back from a screen a page opened, the page stands where it was left.
+    val places = rememberSaveableStateHolder()
     val firstReset = remember { resetToMain }
     LaunchedEffect(resetToMain) {
         if (resetToMain != firstReset) {
@@ -249,17 +254,19 @@ fun SettingsScreen(
     }
     // Back from a group returns to the list; from the list it is the caller's.
     PlatformBackHandler(enabled = page != SettingsPage.MAIN, onBack = back)
-    CompositionLocalProvider(LocalSoughtSetting provides sought) { SettingsContent(
+    CompositionLocalProvider(LocalSoughtSetting provides sought) { places.SaveableStateProvider(page) { SettingsContent(
         page = page,
         scrollTo = scrollTo,
         onBack = back,
         onOpenPage = {
             scrollTo = null
             sought = null
+            places.removeState(it)
             page = it
         },
         onOpenEntry = { entry ->
-            when (entry.page) {
+            places.removeState(entry.page)
+            if (entry == SettingsEntry.STATISTICS) onOpenProgress() else when (entry.page) {
                 // Screens the caller shows over Settings; Back from them lands on the group they belong to.
                 SettingsPage.READER_SETTINGS -> {
                     scrollTo = SettingsRow.READER
@@ -289,7 +296,7 @@ fun SettingsScreen(
         onOpenReaderSettings = onOpenReaderSettings,
         onShareDiagnostics = onShareDiagnostics,
         onOpenSample = onOpenSample,
-    ) }
+    ) } }
 }
 
 @Composable

@@ -410,6 +410,9 @@ class ReviewRepository(
     /** Reviews done since the start of today, and new words among them. */
     suspend fun reviewsToday(): Int = dao.reviewsSince(ReviewRules.startOfDay(now(), zone(), startHour = startHour()))
 
+    /** Words forgotten at least once today, in this session or an earlier one, in order. */
+    suspend fun forgottenToday(): List<WordEntity> = dao.forgottenSince(ReviewRules.startOfDay(now(), zone(), startHour = startHour()))
+
     suspend fun newWordsToday(): Int = dao.firstReviewsSince(ReviewRules.startOfDay(now(), zone(), startHour = startHour()))
 
     suspend fun card(wordId: Long): ReviewCardEntity? = dao.find(wordId)

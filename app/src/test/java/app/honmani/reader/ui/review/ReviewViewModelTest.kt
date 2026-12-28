@@ -606,6 +606,41 @@ class ReviewViewModelTest {
     }
 
     @Test
+    fun aLookIntoTheCardsBookComesBackToTheRevealedCard_unlessTheWordWasAnsweredThere() {
+        val model = started()
+        val asked = model.state.value.card!!.wordId
+        model.reveal()
+
+        model.waitForBook()
+        model.endSession()
+        model.startIfNeeded()
+        assertEquals(asked, model.state.value.card!!.wordId)
+        assertTrue(model.state.value.revealed)
+
+        model.waitForBook()
+        model.endSession()
+        runBlocking { ReviewRepository(database).record(asked, app.honmani.reader.data.review.Grade.GOOD) }
+        model.startIfNeeded()
+        waitFor(model) { it.card != null && it.card!!.wordId != asked }
+    }
+
+    @Test
+    fun theEndNamesTheWordsForgottenBeforeABreakToo() {
+        val model = started()
+        val forgotten = model.state.value.card!!.expression
+        model.reveal()
+        model.forgot()
+        waitFor(model) { it.done == 1 }
+        model.endSession()
+        model.start()
+        waitFor(model) { it.card != null && it.done == 0 }
+        while (model.state.value.card != null) nextCard(model)
+
+        assertEquals(listOf(forgotten), model.state.value.missed.map { it.expression })
+        assertEquals(0, model.state.value.wordsForgotten)
+    }
+
+    @Test
     fun swipeBeforeRevealDefaultsOffAndFollowsSettings() {
         val model = started()
         assertFalse(model.state.value.swipeBeforeReveal)

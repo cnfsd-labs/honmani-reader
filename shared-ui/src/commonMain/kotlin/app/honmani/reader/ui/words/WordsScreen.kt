@@ -962,7 +962,7 @@ private fun WordList(
                     Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { LookupsQuestion(container.reviewSettings::answerLookups) }
                 }
             }
-            if (filter == WordFilter.LEARNING && uiState.query.isBlank() && uiState.book == null && offerKnown) {
+            if (filter == WordFilter.LEARNING && uiState.query.isBlank() && uiState.book == null && offerKnown && !asksLookups) {
                 item(key = "offerKnown") {
                     // Fades out when closed; still in E-ink mode. Settings > Anki and Words ⋮ keep the action.
                     Column(
@@ -986,7 +986,8 @@ private fun WordList(
                     }
                 }
             }
-            if (filter == WordFilter.LEARNING && uiState.query.isBlank() && uiState.book == null) {
+            // One request at a time.
+            if (filter == WordFilter.LEARNING && uiState.query.isBlank() && uiState.book == null && !asksLookups) {
                 item(key = "knownCard") { KnownWordsCard(onOpenDictionaries) }
             }
             if (isEmpty) {

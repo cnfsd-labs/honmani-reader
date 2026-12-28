@@ -350,7 +350,7 @@ class WordRepository(
                 if (shown.text == old.text && shown.start == old.start) dao.setLookupSentence(lookup.id, new.text, new.start, new.end)
             }
             // As it is stored, it can still have the stray marks the card leaves out.
-            if (word.lastSentence.endsWith(old.text)) dao.setLastSentence(id, new.text, new.start, new.end)
+            if (old.text in word.lastSentence) dao.setLastSentence(id, new.text, new.start, new.end)
         }
         return true
     }

@@ -229,6 +229,7 @@ internal fun HomeTabs(
                     HomeTab.SETTINGS -> SettingsScreen(
                         bottomBar = tabBar,
                         resetToMain = settingsTaps,
+                        onOpenProgress = { tab = HomeTab.PROGRESS },
                         showingDictionaries = overlays.dictionariesShown,
                         onShowDictionaries = { show ->
                             overlays.dictionariesShown = show

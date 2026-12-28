@@ -93,7 +93,7 @@ data class ReviewUiState(
     val remaining: Int = 0,
     /** New words among them. */
     val remainingNew: Int = 0,
-    /** New words passed once that come again. */
+    /** Cards that were asked already and come again. */
     val remainingAgain: Int = 0,
     val canUndo: Boolean = false,
     /** The action Undo would take back ([ReviewSession.lastAction]). */
@@ -114,7 +114,9 @@ data class ReviewUiState(
     val done: Int = 0,
     /** Words this session moved to Known, in order. */
     val newlyKnown: List<String> = emptyList(),
-    /** Words forgotten at least once in this session, in order. */
+    /** How many words were forgotten at least once in this session. */
+    val wordsForgotten: Int = 0,
+    /** Words forgotten at least once today, in order; known at the end of the session. */
     val missed: List<MissedWord> = emptyList(),
     /** Estimated time on this session's answers, milliseconds. */
     val millis: Long = 0,
@@ -134,7 +136,7 @@ data class ReviewUiState(
         get() = sessionProgress(done, remaining)
 }
 
-/** A word forgotten in the session, for its end ("Worth another look"). */
+/** A word forgotten today, for its end ("Worth another look"). */
 data class MissedWord(val expression: String, val reading: String, val gloss: String)
 
 /** [done] steps over [done] plus [remaining] cards; 0 for an empty session. Only grows as cards are answered. */
@@ -199,6 +201,9 @@ class ReviewViewModel(
     /** The session that was left last and when, for Undo in the next one. */
     private var left: Pair<ReviewSession, Long>? = null
 
+    /** When the review was left for the book or manga of its card: it goes on there after a short look ([waitForBook]). */
+    private var waitsSince: Long? = null
+
     /** The session follows the daily limit (no chip): its end can tell what the limit kept back. */
     private var limited = false
 
@@ -242,15 +247,27 @@ class ReviewViewModel(
     fun startIfNeeded() {
         viewModelScope.launch {
             lock.withLock {
-                if (session != null) return@withLock
+                val waited = waitsSince?.let { System.currentTimeMillis() - it }
+                waitsSince = null
+                val active = session
+                // The word may have been answered in the book meanwhile.
+                val stands = waited == null || waited < WAIT_FOR_BOOK_MS && active?.current?.let { reviews.card(it.word.id) == it.card } == true
+                if (active != null && stands) return@withLock
+                if (active != null) left = active to System.currentTimeMillis() - (waited ?: 0)
                 startLocked()
             }
         }
     }
 
+    /** The place of the current card is opened: the card stays as it is until the reader is back. */
+    fun waitForBook() {
+        waitsSince = System.currentTimeMillis()
+    }
+
     /** Ends the current session when the review screen actually closes (not on a config change). */
     fun endSession() {
         stopAudio("closed")
+        if (waitsSince != null) return
         viewModelScope.launch {
             lock.withLock {
                 session?.let { left = it to System.currentTimeMillis() }
@@ -534,7 +551,9 @@ class ReviewViewModel(
         val heldBack = if (card == null && limited) reviews.heldBackToday(perDay) else 0
         val dueToday = if (card == null && !limited) reviews.dueCountToday(perDay) else 0
         val tomorrow = if (card == null) reviews.dueTomorrow(perDay) else null
-        val today = if (card == null) reviews.reviewsToday() + reviews.passedOnce().size else 0
+        val today = if (card == null) reviews.reviewsToday() else 0
+        // A review done in two goes ends with the words of both.
+        val missed = if (card == null) reviews.forgottenToday() else emptyList()
         if (!keepRevealed) showing++
         val shown = _state.value.let {
             it.copy(
@@ -548,10 +567,11 @@ class ReviewViewModel(
                 canUndo = active.canUndo,
                 lastAction = active.lastAction,
                 forgotten = active.forgotten,
+                wordsForgotten = active.missed.size,
                 remembered = active.remembered,
                 done = active.done,
                 newlyKnown = active.newlyKnown,
-                missed = active.missed.map { word ->
+                missed = missed.map { word ->
                     MissedWord(word.expression, FuriganaOverride.reading(word.expression, word.reading, word.furigana), word.gloss)
                 },
                 millis = active.millis,
@@ -567,6 +587,9 @@ class ReviewViewModel(
     }
 
     companion object {
+        /** So long a look into the book may take for the review to come back by itself. */
+        const val WAIT_FOR_BOOK_MS = 10 * 60_000L
+
         /** So long after leaving, its last answers can still be taken back in the next session. */
         private const val UNDO_AFTER_LEAVING_MS = 10 * 60_000L
 

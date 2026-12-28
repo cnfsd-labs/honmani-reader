@@ -157,7 +157,7 @@ class AnkiExporter(
                             }
                         }
                         onProgress(i + 1)
-                        AnkiPackage.Note(model.build(content, wordAudio, sentenceAudio, picture), media, tags = settings.tagsFor(content.bookTitle), progress = progressOf(word))
+                        AnkiPackage.Note(model.build(content.withoutHalfQuotes(), wordAudio, sentenceAudio, picture), media, tags = settings.tagsFor(content.bookTitle), progress = progressOf(word))
                     }
                     AnkiPackage.write(notes, settings.deck.value, dir, out, model = model)
                     problem
@@ -310,9 +310,10 @@ class AnkiExporter(
                     audioProblem = e.problem
                 }
             }
-            val written = if (custom?.usesSentenceFurigana == true) content.copy(sentenceFurigana = sentenceFurigana(content)) else content
+            val shown = content.withoutHalfQuotes()
+            val written = if (custom?.usesSentenceFurigana == true) shown.copy(sentenceFurigana = sentenceFurigana(shown)) else shown
             val fields = custom?.fields(written, wordAudio, sentenceAudio, picture)
-                ?: model.build(content, wordAudio, sentenceAudio, picture).take(fieldCount)
+                ?: model.build(shown, wordAudio, sentenceAudio, picture).take(fieldCount)
             val noteId = anki.addNote(noteType, deck, fields, settings.tagsFor(content.bookTitle)) ?: return AnkiResult.Refused
             markInAnki(content, noteId, deferred)
             return AnkiResult.Added(noteId, audioProblem)

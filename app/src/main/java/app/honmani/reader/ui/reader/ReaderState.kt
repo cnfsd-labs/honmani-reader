@@ -74,6 +74,14 @@ internal class ReaderOverlays(bookmarkDraft: MutableState<BookmarkDraft?>) {
     /** The review screen, from Words or the launcher's "Review" shortcut. */
     var reviewShown by mutableStateOf(false)
 
+    /** Since when a review waits for the reader to come back from its card's book or manga. */
+    var reviewWaitsSince: Long? = null
+
+    fun closeReview() {
+        reviewShown = false
+        reviewWaitsSince = null
+    }
+
     /** Closes every sheet, dialog, or sub-screen that belongs to an open book. */
     fun closeBookOverlays() {
         openedFromMenu = false

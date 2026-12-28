@@ -139,6 +139,7 @@ import app.honmani.reader.ui.library.readNext
 import app.honmani.reader.ui.onboarding.OnboardingScreen
 import app.honmani.reader.ui.review.ReadNext
 import app.honmani.reader.ui.review.ReviewScreen
+import app.honmani.reader.ui.review.ReviewViewModel
 import app.honmani.reader.ui.settings.AmbienceWhileReading
 import app.honmani.reader.ui.settings.AutoBackupOffer
 import app.honmani.reader.ui.settings.ReaderSettingsScreen
@@ -500,7 +501,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
             mangaViewerSeriesId = null
             mangaViewerChapterKey = null
             overlays.readerSettings = false
-            overlays.reviewShown = false
+            overlays.closeReview()
             tab = HomeTab.WORDS
             focusSearch = true
         }
@@ -516,7 +517,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
             mangaViewerSeriesId = null
             mangaViewerChapterKey = null
             overlays.readerSettings = false
-            overlays.reviewShown = false
+            overlays.closeReview()
             tab = HomeTab.LIBRARY
             library.open(id)
         }
@@ -541,7 +542,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
             mangaViewerSeriesId = null
             mangaViewerChapterKey = null
             overlays.readerSettings = false
-            overlays.reviewShown = false
+            overlays.closeReview()
             tab = HomeTab.PROGRESS
         }
     }
@@ -553,7 +554,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
             mangaViewerSeriesId = null
             mangaViewerChapterKey = null
             overlays.readerSettings = false
-            overlays.reviewShown = false
+            overlays.closeReview()
             overlays.dictionariesShown = false
             tab = HomeTab.SETTINGS
             overlays.ankiSettingsShown = true
@@ -567,7 +568,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
             mangaViewerSeriesId = null
             mangaViewerChapterKey = null
             overlays.readerSettings = false
-            overlays.reviewShown = false
+            overlays.closeReview()
             overlays.ankiSettingsShown = false
             tab = HomeTab.SETTINGS
             overlays.dictionariesShown = true
@@ -657,6 +658,15 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
     // The book's background, also behind the status and navigation bars while a book is shown.
     var bookBackground by remember { mutableStateOf<Color?>(null) }
     val mangaOpen = mangaSeriesId != null || (mangaViewerSeriesId != null && mangaViewerChapterKey != null)
+    // Back from the book or manga of a card: the review goes on where it was, unless the look became reading.
+    val atHome = atLibrary && !mangaOpen
+    LaunchedEffect(atHome) {
+        val since = overlays.reviewWaitsSince
+        if (atHome && since != null) {
+            overlays.reviewWaitsSince = null
+            if (System.currentTimeMillis() - since < ReviewViewModel.WAIT_FOR_BOOK_MS) overlays.reviewShown = true
+        }
+    }
     val appOverlay = overlays.readerSettings || overlays.searchShown || overlays.reviewShown || mangaOpen
     val frame = when {
         atLibrary || appOverlay -> null
@@ -1289,7 +1299,6 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
                     overlays.dictionariesShown = true
                 },
                 onOpenBook = { id, position ->
-                    // Back from the book returns to Words and its review card.
                     overlays.reviewShown = false
                     overlays.openAt = position?.let { id to it }
                     library.open(id)
@@ -1299,6 +1308,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
                     overlays.reviewShown = false
                     openMangaAt(place)
                 },
+                onWait = { overlays.reviewWaitsSince = System.currentTimeMillis() },
             )
         }
         if (overlays.readerSettings) {

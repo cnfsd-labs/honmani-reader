@@ -99,6 +99,7 @@ import app.honmani.reader.sharedui.resources.review_settings_speakers
 import app.honmani.reader.sharedui.resources.review_settings_speakers_details
 import app.honmani.reader.sharedui.resources.review_settings_swipe_before_reveal
 import app.honmani.reader.sharedui.resources.review_settings_swipe_before_reveal_details
+import app.honmani.reader.sharedui.resources.review_suspend
 import app.honmani.reader.sharedui.resources.search_words_about
 import app.honmani.reader.sharedui.resources.search_words_accent
 import app.honmani.reader.sharedui.resources.search_words_ai_explain
@@ -128,6 +129,7 @@ import app.honmani.reader.sharedui.resources.search_words_keep_playing
 import app.honmani.reader.sharedui.resources.search_words_keep_screen_on
 import app.honmani.reader.sharedui.resources.search_words_known_after
 import app.honmani.reader.sharedui.resources.search_words_known_words
+import app.honmani.reader.sharedui.resources.search_words_leave_out
 import app.honmani.reader.sharedui.resources.search_words_line_spacing
 import app.honmani.reader.sharedui.resources.search_words_manga_accent
 import app.honmani.reader.sharedui.resources.search_words_manga_display
@@ -150,6 +152,7 @@ import app.honmani.reader.sharedui.resources.search_words_reading_time
 import app.honmani.reader.sharedui.resources.search_words_review_reminder
 import app.honmani.reader.sharedui.resources.search_words_reviews_per_day
 import app.honmani.reader.sharedui.resources.search_words_sounds
+import app.honmani.reader.sharedui.resources.search_words_statistics
 import app.honmani.reader.sharedui.resources.search_words_sync_folder
 import app.honmani.reader.sharedui.resources.search_words_text_size
 import app.honmani.reader.sharedui.resources.search_words_volume_keys
@@ -190,6 +193,7 @@ import app.honmani.reader.sharedui.resources.settings_index_line_spacing
 import app.honmani.reader.sharedui.resources.settings_index_text_size
 import app.honmani.reader.sharedui.resources.settings_keep_playing
 import app.honmani.reader.sharedui.resources.settings_keep_playing_details
+import app.honmani.reader.sharedui.resources.settings_leave_out_details
 import app.honmani.reader.sharedui.resources.settings_lookup_animation
 import app.honmani.reader.sharedui.resources.settings_lookup_animation_details
 import app.honmani.reader.sharedui.resources.settings_lookup_text_size_details
@@ -221,6 +225,7 @@ import app.honmani.reader.sharedui.resources.settings_show_pitch
 import app.honmani.reader.sharedui.resources.settings_show_pitch_details
 import app.honmani.reader.sharedui.resources.settings_sounds
 import app.honmani.reader.sharedui.resources.settings_sounds_details
+import app.honmani.reader.sharedui.resources.settings_statistics_details
 import app.honmani.reader.sharedui.resources.settings_voice
 import app.honmani.reader.sharedui.resources.settings_voice_details
 import app.honmani.reader.sharedui.resources.settings_watched_none
@@ -229,6 +234,7 @@ import app.honmani.reader.sharedui.resources.settings_widget_hourly
 import app.honmani.reader.sharedui.resources.settings_widget_hourly_details
 import app.honmani.reader.sharedui.resources.settings_word_frequency
 import app.honmani.reader.sharedui.resources.settings_word_frequency_details
+import app.honmani.reader.sharedui.resources.stats_title
 import app.honmani.reader.sharedui.resources.sync_folder_summary
 import app.honmani.reader.sharedui.resources.sync_folder_title
 import app.honmani.reader.sharedui.resources.sync_summary
@@ -629,6 +635,12 @@ enum class SettingsEntry(
         SettingsPage.HOW_IT_WORKS, Res.string.how_title, Res.string.settings_how_details,
         SettingsRow.HOW_IT_WORKS, keywords = Res.string.search_words_how_it_works,
     ),
+    /** Not settings, but what people from Anki search for: where to leave out a card, and the statistics. */
+    LEAVE_OUT_CARD(
+        SettingsPage.HOW_IT_WORKS, Res.string.review_suspend, Res.string.settings_leave_out_details,
+        SettingsRow.HOW_IT_WORKS, keywords = Res.string.search_words_leave_out,
+    ),
+    STATISTICS(SettingsPage.MAIN, Res.string.stats_title, Res.string.settings_statistics_details, keywords = Res.string.search_words_statistics),
     DIAGNOSTICS(
         SettingsPage.HELP, Res.string.action_share_diagnostics, Res.string.settings_diagnostics_details,
         SettingsRow.DIAGNOSTICS, Res.string.search_words_diagnostics,

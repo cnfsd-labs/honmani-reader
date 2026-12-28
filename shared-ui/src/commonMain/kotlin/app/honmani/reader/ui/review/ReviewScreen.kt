@@ -302,6 +302,8 @@ fun ReviewScreen(
     /** The manga there are to open a card's sentence in, and how. */
     openable: OpenablePlaces = OpenablePlaces(),
     onOpenManga: (MangaPlace) -> Unit = {},
+    /** The place of a card is about to be opened: whoever comes back within [ReviewViewModel.WAIT_FOR_BOOK_MS] finds the card again. */
+    onWait: () -> Unit = {},
     /** Opens Settings → Dictionaries from the lookup panel when no dictionaries are installed. */
     onOpenDictionaries: () -> Unit = {},
     /** The book read last, offered when the session is done; null: only Close. */
@@ -456,9 +458,17 @@ fun ReviewScreen(
                     onUndo = { undo(null) },
                     onClose = onClose,
                     onLookUp = lookUpWord,
-                    onOpenBook = onOpenBook,
+                    onOpenBook = { id, position ->
+                        viewModel.waitForBook()
+                        onWait()
+                        onOpenBook(id, position)
+                    },
                     openable = openable,
-                    onOpenManga = onOpenManga,
+                    onOpenManga = { place ->
+                        viewModel.waitForBook()
+                        onWait()
+                        onOpenManga(place)
+                    },
                     editingNote = editingNote,
                     onEditNote = { editingNote = it },
                 )
@@ -1497,7 +1507,7 @@ private fun Finished(
             if (answered > 0) {
                 // The positive first; a part that is zero is left out.
                 val remembered = pluralStringResource(Res.plurals.review_done_remembered, state.remembered, state.remembered)
-                val again = pluralStringResource(Res.plurals.review_done_again, state.missed.size, state.missed.size)
+                val again = pluralStringResource(Res.plurals.review_done_again, state.wordsForgotten, state.wordsForgotten)
                 when {
                     state.forgotten == 0 -> remembered
                     state.remembered == 0 -> again
@@ -1581,7 +1591,7 @@ private fun SessionFigures(state: ReviewUiState) {
         Figure(statsDuration(state.millis / 1000), stringResource(Res.string.review_done_time))
         val known = state.newlyKnown.size
         if (known > 0) Figure(known.toString(), pluralStringResource(Res.plurals.review_done_now_known, known))
-        if (state.today > state.done) Figure(state.today.toString(), stringResource(Res.string.review_done_today))
+        if (state.today > state.remembered + state.forgotten) Figure(state.today.toString(), stringResource(Res.string.review_done_today))
         state.tomorrow?.let { Figure(it.toString(), stringResource(Res.string.review_done_tomorrow)) }
     }
 }

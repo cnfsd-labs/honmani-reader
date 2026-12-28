@@ -205,6 +205,9 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
 - **Wrong word saved** (`WordRepository.replace`, "Wrong word?" under Edit): the sentences move to the word that was meant, the reviews do not: they asked for another word. Furigana that
   only voices the word's reading (太鼓 read だいこ) names no other word (`Furigana.unvoiced`); it used to put 大根 first.
 - **"The word alone"** hides the sentence on the front only; the answer shows it, its translation and its sound.
+- **One count of reviews:** the end of a review and Statistics both count the rows of the review log; a new word's first pass is in neither, and the word's history says so.
+- **A look into the card's book** (`ReviewViewModel.waitForBook`): back within ten minutes the same card is there; later, or if the word was answered in the book, a new session starts.
+- **Half a pair of quote marks** (`Sentences.withoutHalfQuotes`) is left out when a card is shown or exported, not when it is saved: the audiobook clip is found by the sentence as saved.
 - **A forgotten card stays in the day** (`ReviewRules.grade`): "in 10 minutes" is capped before the day's end, else a card forgotten at 23:55 left the
   day's count and the page said "done". Weeks in Statistics run Monday to Sunday like the calendar, the current one named as unfinished.
 - **Package with progress** (`anki/AnkiPackage.kt`): reviewed words go out as review cards (`due` in days from `crt`, `ivl` reaching back to the last review, FSRS memory in `cards.data`, answers in `revlog`, `schedVer` 2: without it Anki turns first "Good" answers into "Easy"),

@@ -115,7 +115,7 @@ interface WordDao : TombstoneWriter {
     fun observeLookupTimes(limit: Int): Flow<List<Long>>
 
     /** Words looked up at [from] or later, the latest first. */
-    @Query("SELECT * FROM word WHERE last_looked_up_at >= :from AND ignored = 0 ORDER BY last_looked_up_at DESC, id DESC")
+    @Query("SELECT * FROM word WHERE last_looked_up_at >= :from AND lookup_count > 0 AND ignored = 0 ORDER BY last_looked_up_at DESC, id DESC")
     fun observeLookedUpSince(from: Long): Flow<List<WordEntity>>
 
     /** Lookups since [from] (epoch milliseconds). */

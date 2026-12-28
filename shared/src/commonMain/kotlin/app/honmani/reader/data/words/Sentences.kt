@@ -19,6 +19,31 @@ object Sentences {
         ends.orEmpty().filterNot { it.isWhitespace() || it.isSurrogate() || it.isISOControl() }
             .toList().distinct().take(MAX_ENDS).joinToString("").ifEmpty { DEFAULT_ENDS }
 
+    /**
+     * The part of [text] without a quote mark at either edge whose other half was cut off: それまで待っててね。」 out of
+     * 「え。それまで待っててね。」. The characters [start] until [end] always stay.
+     */
+    fun withoutHalfQuotes(text: String, start: Int, end: Int): IntRange {
+        var from = 0
+        var to = text.length
+        while (to > end && to > 0) {
+            val opening = PAIRS[text[to - 1]] ?: break
+            val part = text.substring(from, to)
+            if (part.count { it == opening } >= part.count { it == text[to - 1] }) break
+            to--
+        }
+        while (from < start) {
+            val closing = CLOSINGS[text[from]] ?: break
+            val part = text.substring(from, to)
+            if (part.count { it == closing } >= part.count { it == text[from] }) break
+            from++
+        }
+        return from until to
+    }
+
+    private val PAIRS = mapOf('」' to '「', '』' to '『', '）' to '（', ')' to '(', '】' to '【', '〉' to '〈', '》' to '《')
+    private val CLOSINGS = PAIRS.entries.associate { (closing, opening) -> opening to closing }
+
     /** The sentences of [text] without the white space around them, as ranges of its indexes. */
     fun of(text: String, ends: String = DEFAULT_ENDS): List<IntRange> {
         fun isEnd(c: Char) = c == '\n' || c in ends

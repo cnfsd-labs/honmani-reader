@@ -39,6 +39,8 @@ class SettingsIndexTest {
     fun whatAnkiUsersLookForIsFound() {
         assertTrue(SettingsEntry.REVIEW_REMINDER in find("notification"))
         assertTrue(SettingsEntry.HOW_IT_WORKS in find("fsrs"))
+        for (word in listOf("suspend", "bury")) assertEquals(SettingsEntry.LEAVE_OUT_CARD, find(word).first())
+        assertEquals(SettingsEntry.STATISTICS, find("statistics").first())
     }
 
     @Test
