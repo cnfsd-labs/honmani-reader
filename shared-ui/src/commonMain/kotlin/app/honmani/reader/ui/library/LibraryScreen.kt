@@ -515,6 +515,7 @@ fun LibraryScreen(
                 showMessages = page == shelfPager.currentPage,
             )
         } else {
+        val shelfAsList by container.appearanceSettings.shelfAsList.collectAsStateWithLifecycle()
         LibraryContent(
             difficulty = { book ->
                 if (showDifficulty) grades[book.contentHash]?.difficulty?.score?.takeIf { it > 0 } else null
@@ -562,6 +563,8 @@ fun LibraryScreen(
             onSearch = viewModel::search,
             onSort = viewModel::setSort,
             onHideFinished = viewModel::setHideFinished,
+            asList = shelfAsList,
+            onAsList = container.appearanceSettings::setShelfAsList,
             onDismissContinue = viewModel::dismissContinue,
             highlightedBook = highlightedBook,
             onHighlightDone = { highlightedBook = null },
@@ -734,6 +737,9 @@ private fun LibraryContent(
     difficulty: (LibraryBook) -> Int? = { null },
     onSort: (LibrarySort) -> Unit = {},
     onHideFinished: (Boolean) -> Unit = {},
+    /** The shelf is a list instead of covers. */
+    asList: Boolean = false,
+    onAsList: (Boolean) -> Unit = {},
     onDismissContinue: () -> Unit = {},
     /** A book to scroll to and mark for a moment (after "Show" on an added book); null: none. */
     highlightedBook: Long? = null,
@@ -895,6 +901,8 @@ private fun LibraryContent(
                 onAdd = onAdd,
                 onSort = onSort,
                 onHideFinished = onHideFinished,
+                asList = asList,
+                onAsList = onAsList,
                 onToggleFolders = { onSetFoldersOpen(!uiState.foldersOpen) },
             )
         }
@@ -1047,12 +1055,12 @@ private fun LibraryContent(
                     enabled = onRefresh != null && !selecting,
                 ) {
                     LazyVerticalGrid(
-                        columns = CoverColumns,
+                        columns = if (asList) ListColumns else CoverColumns,
                         state = gridState,
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = bottomInset + 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(if (asList) 4.dp else 16.dp),
                     ) {
                         uiState.filter?.let { status ->
                             // The chosen counter hides the other books: said in words, with the way back.
@@ -1064,8 +1072,25 @@ private fun LibraryContent(
                             }
                         }
                         items(books, key = { it.id }) { book ->
-                            BookCard(
-                                modifier = if (LocalMotionEnabled.current) Modifier.animateItem() else Modifier,
+                            val placed = if (LocalMotionEnabled.current) Modifier.animateItem() else Modifier
+                            if (asList) {
+                                ShelfRow(
+                                    title = book.title,
+                                    detail = book.author,
+                                    progress = book.progress.takeIf { it > 0f && book.status != ReadingStatus.FINISHED },
+                                    finished = book.status == ReadingStatus.FINISHED,
+                                    difficulty = difficulty(book),
+                                    skill = uiState.skill,
+                                    onOpen = { if (selecting) toggle(book.id) else onOpen(book.id) },
+                                    onLongPress = { if (selecting) toggle(book.id) else detailsFor = book.id },
+                                    modifier = placed,
+                                    opening = book.id == uiState.opening,
+                                    selecting = selecting,
+                                    selected = book.id in selected,
+                                    highlighted = book.id == highlightedBook,
+                                ) { Cover(book, corner = 5.dp) }
+                            } else BookCard(
+                                modifier = placed,
                                 book = book,
                                 opening = book.id == uiState.opening,
                                 selecting = selecting,

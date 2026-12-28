@@ -7,6 +7,7 @@ import app.honmani.reader.anki.AnkiSync
 import app.honmani.reader.anki.CardVoice
 import app.honmani.reader.anki.WordAudioPlayer
 import app.honmani.reader.anki.WordDetails
+import app.honmani.reader.anki.cardGlossary
 import app.honmani.reader.audio.AmbienceOutput
 import app.honmani.reader.audio.AmbiencePlayer
 import app.honmani.reader.audio.UiSoundPlayer
@@ -434,7 +435,7 @@ abstract class HonmaniContainer {
 
     val wordRepository: WordRepository by lazy { WordRepository(database) }
 
-    val reviewRepository: ReviewRepository by lazy { ReviewRepository(database, startHour = { daySettings.startHour.value }, relevance = ::openBookRelevance, decks = deckStore) }
+    val reviewRepository: ReviewRepository by lazy { ReviewRepository(database, startHour = { daySettings.startHour.value }, relevance = ::openBookRelevance, decks = deckStore, starredOnly = reviewSettings.newStarredOnly) }
 
     /** Anki decks added to the review. */
     val deckStore: DeckStore by lazy { DeckStore(File(filesDir, "decks")) }
@@ -575,6 +576,7 @@ abstract class HonmaniContainer {
                         senses = group?.sections?.firstOrNull()?.senses?.map { it.glosses }.orEmpty(),
                         pitches = group?.pitches.orEmpty(),
                         frequency = group?.frequencies?.firstOrNull()?.label,
+                        glossary = group?.cardGlossary().orEmpty(),
                     )
                 }
             },

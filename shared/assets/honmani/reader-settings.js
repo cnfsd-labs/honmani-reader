@@ -49,6 +49,7 @@
     'honmaniEdgeTaps',
     'honmaniEdgeZone',
     'honmaniEdgeForward',
+    'honmaniPageTurn',
     'honmaniSelectionLookup',
     'honmaniHideKnownFurigana',
     'honmaniTintOneUnknown',

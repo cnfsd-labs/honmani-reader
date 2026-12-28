@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -70,6 +71,20 @@ class ReviewRepositoryTest {
         assertEquals(listOf("五", "犬", "猫"), ordered.introduceNew(3).map { it.word.expression })
         // Without a book: introduced first, then the best ranked.
         assertEquals("猫", repository.introduceNew(1).single().word.expression)
+    }
+
+    @Test
+    fun onlyStarredWordsBecomeNewCardsWhenTheReaderSaysSo() = runTest {
+        val starredOnly = MutableStateFlow(true)
+        val picky = ReviewRepository(database, now = { now }, zone = { zone }, starredOnly = starredOnly)
+        word("猫")
+        val chosen = word("犬")
+        database.wordDao().setStarred(chosen, true)
+
+        assertEquals(1, picky.observeNewAvailable(flowOf(10)).first())
+        assertEquals(listOf("犬"), picky.introduceNew(10).map { it.word.expression })
+        starredOnly.value = false
+        assertEquals(setOf("犬", "猫"), picky.introduceNew(10).map { it.word.expression }.toSet())
     }
 
     @Test

@@ -1,12 +1,22 @@
 package app.honmani.reader.ui.anki
 
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.honmani.reader.anki.AnkiCheck
+import app.honmani.reader.anki.AnkiNoteTypeInfo
 import app.honmani.reader.anki.AnkiResult
 import app.honmani.reader.anki.AnkiSettings
+import app.honmani.reader.anki.CardStyle
+import app.honmani.reader.anki.FieldMapping
+import app.honmani.reader.anki.MappingPresets
 import app.honmani.reader.anki.VoiceProblem
 import app.honmani.reader.data.dictionary.FailureReason
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
@@ -25,6 +35,10 @@ import app.honmani.reader.sharedui.resources.anki_failed
 import app.honmani.reader.sharedui.resources.anki_failed_no_space
 import app.honmani.reader.sharedui.resources.anki_no_permission
 import app.honmani.reader.sharedui.resources.anki_refused
+import app.honmani.reader.sharedui.resources.anki_style_ask_honmani
+import app.honmani.reader.sharedui.resources.anki_style_ask_mine
+import app.honmani.reader.sharedui.resources.anki_style_ask_text
+import app.honmani.reader.sharedui.resources.anki_style_ask_title
 import app.honmani.reader.sharedui.resources.listen_failed
 import app.honmani.reader.sharedui.resources.voice_problem_billing_disabled
 import app.honmani.reader.sharedui.resources.voice_problem_failed
@@ -35,7 +49,11 @@ import app.honmani.reader.sharedui.resources.voice_problem_no_japanese
 import app.honmani.reader.sharedui.resources.voice_problem_no_key
 import app.honmani.reader.sharedui.resources.voice_problem_quota
 import app.honmani.reader.sharedui.resources.voice_problem_service_disabled
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Runs an action that needs Anki once it is ready: at once if it is; else it asks for the permission
@@ -47,6 +65,61 @@ fun interface AnkiAccess {
 
 @Composable
 expect fun rememberAnkiAccess(): AnkiAccess
+
+/**
+ * [rememberAnkiAccess] for actions that make a card. Before the very first card, a reader who already
+ * mines with a well-known note type (Lapis, say) is asked once whether to use it.
+ */
+@Composable
+fun rememberCardAccess(): AnkiAccess {
+    val container = LocalHonmaniContainer.current
+    val access = rememberAnkiAccess()
+    val scope = rememberCoroutineScope()
+    var question by remember { mutableStateOf<CardStyleQuestion?>(null) }
+    question?.let { asked ->
+        fun answered(choose: () -> Unit) {
+            question = null
+            choose()
+            asked.action()
+        }
+        AlertDialog(
+            onDismissRequest = { question = null },
+            title = { Text(stringResource(Res.string.anki_style_ask_title)) },
+            text = { Text(stringResource(Res.string.anki_style_ask_text, asked.noteType.name)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        answered { container.ankiSettings.setCustomNoteType(asked.noteType.name, asked.noteType.id, asked.mapping) }
+                    },
+                ) { Text(stringResource(Res.string.anki_style_ask_mine, asked.noteType.name)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { answered { container.ankiSettings.setCardStyle(CardStyle.HONMANI) } }) {
+                    Text(stringResource(Res.string.anki_style_ask_honmani))
+                }
+            },
+        )
+    }
+    return remember(access) {
+        AnkiAccess { action ->
+            access.whenReady {
+                if (!container.ankiSettings.cardStyleOpen) {
+                    action()
+                } else {
+                    scope.launch {
+                        val known = withContext(Dispatchers.IO) {
+                            // Another app's provider: without its answer the card is simply Honmani's own.
+                            runCatching { MappingPresets.wellKnown(container.ankiApi.noteTypes()) }.getOrNull()
+                        }
+                        if (known == null) action() else question = CardStyleQuestion(known.first, known.second, action)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private class CardStyleQuestion(val noteType: AnkiNoteTypeInfo, val mapping: FieldMapping, val action: () -> Unit)
 
 /** Whether this device has Anki, for a reader who hasn't chosen; without asking Anki on the desktop. */
 @Composable

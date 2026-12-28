@@ -1,6 +1,7 @@
 package app.honmani.reader.anki
 
 import app.honmani.reader.lookup.Furigana
+import app.honmani.reader.lookup.LookupGroup
 import app.honmani.reader.lookup.PitchAccent
 import java.io.File
 import java.security.MessageDigest
@@ -24,15 +25,26 @@ data class CardContent(
     val frequency: String? = null,
     /** The reader's correction of the furigana (`WordEntity.furigana`); empty if none. */
     val furigana: String = "",
+    /** Every dictionary's meanings, for a full glossary field; empty: only [senses] are known. */
+    val glossary: List<DictionaryMeaning> = emptyList(),
     /** Optional screenshot/panel image file (e.g. a manga panel) to embed on the card. */
     val pictureFile: File? = null,
 )
+
+/** What one dictionary says about a word: its title and its senses, each a list of glosses. */
+data class DictionaryMeaning(val dictionary: String, val senses: List<List<String>>)
+
+/** The word's meanings in every dictionary that has it, as [CardContent.glossary]. */
+fun LookupGroup.cardGlossary(): List<DictionaryMeaning> =
+    sections.map { section -> DictionaryMeaning(section.dictionaryTitle, section.senses.map { it.glosses }.filter { it.isNotEmpty() }) }
+        .filter { it.senses.isNotEmpty() }
 
 /** What the dictionaries say about a word, for a card made from a saved word. */
 data class WordDetails(
     val senses: List<List<String>> = emptyList(),
     val pitches: List<Int> = emptyList(),
     val frequency: String? = null,
+    val glossary: List<DictionaryMeaning> = emptyList(),
 )
 
 /**
@@ -216,6 +228,14 @@ object AnkiCard {
             else -> texts.joinToString("", "<ol>", "</ol>") { "<li>$it</li>" }
         }
     }
+
+    /** The [glossary] of every dictionary under its title, or [senses] alone if that is all there is. */
+    fun glossary(glossary: List<DictionaryMeaning>, senses: List<List<String>>): String =
+        if (glossary.isEmpty()) {
+            meaning(senses)
+        } else {
+            glossary.joinToString("") { "<div><i>(${escape(it.dictionary)})</i> ${meaning(it.senses)}</div>" }
+        }
 
     /** The sentence with the looked-up text in bold. */
     fun sentence(sentence: String, start: Int, end: Int): String {

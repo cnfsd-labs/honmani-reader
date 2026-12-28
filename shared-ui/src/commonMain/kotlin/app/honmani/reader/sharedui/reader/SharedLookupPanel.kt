@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.anki.AnkiResult
 import app.honmani.reader.anki.CardContent
+import app.honmani.reader.anki.cardGlossary
 import app.honmani.reader.audio.UiSound
 import app.honmani.reader.data.ai.AiSentenceContext
 import app.honmani.reader.data.manga.MangaOcrSource
@@ -629,6 +630,7 @@ fun SharedLookupPanel(
                                                 bookId = request.bookId,
                                                 pitches = group.pitches,
                                                 frequency = group.frequencies.firstOrNull()?.label,
+                                                glossary = group.cardGlossary(),
                                                 pictureFile = tempPicture,
                                             )
                                             val outcome = container.ankiExporter.add(content)

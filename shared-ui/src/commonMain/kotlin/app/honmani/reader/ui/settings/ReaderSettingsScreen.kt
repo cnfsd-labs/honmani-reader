@@ -88,6 +88,8 @@ import app.honmani.reader.sharedui.resources.reader_settings_book_gothic_details
 import app.honmani.reader.sharedui.resources.reader_settings_direction
 import app.honmani.reader.sharedui.resources.reader_settings_edge_forward
 import app.honmani.reader.sharedui.resources.reader_settings_edge_forward_details
+import app.honmani.reader.sharedui.resources.reader_settings_page_turn
+import app.honmani.reader.sharedui.resources.reader_settings_page_turn_details
 import app.honmani.reader.sharedui.resources.reader_settings_edge_taps
 import app.honmani.reader.sharedui.resources.reader_settings_edge_taps_details
 import app.honmani.reader.sharedui.resources.reader_settings_edge_taps_hint
@@ -176,6 +178,8 @@ private const val TTU_SETTINGS_PATH = "/settings"
 @Composable
 fun ReaderSettingsScreen(
     onClose: () -> Unit,
+    /** Closes this screen for ttu's own settings page, which must not stay under anything. */
+    onOpenedAll: () -> Unit = onClose,
     viewModel: ReaderSettingsViewModel = viewModel(factory = ReaderSettingsViewModel.factory(LocalHonmaniContainer.current)),
 ) {
     LaunchedEffect(viewModel) { viewModel.load() }
@@ -223,7 +227,7 @@ fun ReaderSettingsScreen(
                     onChange = viewModel::update,
                     onOpenAll = {
                         viewModel.openAll(TTU_SETTINGS_PATH)
-                        onClose()
+                        onOpenedAll()
                     },
                 ) }
             }
@@ -392,6 +396,11 @@ private fun ReaderSettingsContent(
             }
             SwitchRow(Res.string.reader_settings_edge_forward, Res.string.reader_settings_edge_forward_details, settings.edgeForward) {
                 onChange(settings.copy(edgeForward = it))
+            }
+        }
+        if (settings.paginated && !settings.eInk) {
+            SwitchRow(Res.string.reader_settings_page_turn, Res.string.reader_settings_page_turn_details, settings.pageTurn) {
+                onChange(settings.copy(pageTurn = it))
             }
         }
         SwitchRow(Res.string.reader_settings_selection_lookup, Res.string.reader_settings_selection_lookup_details, settings.selectionLookup) {

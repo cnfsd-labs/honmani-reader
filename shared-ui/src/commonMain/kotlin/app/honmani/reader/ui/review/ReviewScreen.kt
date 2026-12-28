@@ -227,7 +227,7 @@ import app.honmani.reader.sharedui.resources.review_swipe_hint
 import app.honmani.reader.sharedui.resources.review_title
 import app.honmani.reader.ui.ProgressBar
 import app.honmani.reader.ui.SwipeableSnackbarHost
-import app.honmani.reader.ui.anki.rememberAnkiAccess
+import app.honmani.reader.ui.anki.rememberCardAccess
 import app.honmani.reader.ui.anki.rememberAnkiEnabled
 import app.honmani.reader.ui.anki.showAnkiResult
 import app.honmani.reader.ui.anki.showVoiceProblem
@@ -293,7 +293,7 @@ fun ReviewScreen(
     val actions = LocalPlatformActions.current
     val messages = rememberMessages()
     val snackbar = remember { SnackbarHostState() }
-    val anki = rememberAnkiAccess()
+    val anki = rememberCardAccess()
     val ankiEnabled = rememberAnkiEnabled()
     LaunchedEffect(viewModel) { viewModel.startIfNeeded() }
     // A card answered with motion on leaves as a ghost while the next one is already shown; the answer

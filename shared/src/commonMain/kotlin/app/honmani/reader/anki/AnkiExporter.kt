@@ -198,6 +198,7 @@ class AnkiExporter(
             bookId = bookId,
             pitches = found.pitches,
             frequency = found.frequency,
+            glossary = found.glossary,
             furigana = word.furigana,
         )
     }

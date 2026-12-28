@@ -96,7 +96,8 @@ fun MangaDisplaySheet(series: MangaSeries?, onDismiss: () -> Unit) {
     val pairOnlyWide by settings.pairOnlyWide.collectAsState()
     val cropMargins by settings.cropMargins.collectAsState()
     val colors = ListItemDefaults.colors(containerColor = Color.Transparent)
-    PullDownSheet(onDismiss = onDismiss) {
+    // No shade over the page: how dark it gets is what is being set.
+    PullDownSheet(onDismiss = onDismiss, scrimColor = Color.Transparent) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

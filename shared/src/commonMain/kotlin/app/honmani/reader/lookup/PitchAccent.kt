@@ -54,6 +54,18 @@ object PitchAccent {
         }
     }
 
+    /** The pattern's usual name in romaji, as Anki note types colour by it; null if [downstep] doesn't fit [reading]. */
+    fun category(reading: String, downstep: Int): String? {
+        val count = morae(reading).size
+        return when {
+            count == 0 || downstep !in 0..count -> null
+            downstep == 0 -> "heiban"
+            downstep == 1 -> "atamadaka"
+            downstep == count -> "odaka"
+            else -> "nakadaka"
+        }
+    }
+
     /**
      * [reading] as HTML for Anki, one pattern per downstep: high morae in `<span class="h">`
      * (drawn with a line above), the mora before a fall also with class `d` (a line at its end).

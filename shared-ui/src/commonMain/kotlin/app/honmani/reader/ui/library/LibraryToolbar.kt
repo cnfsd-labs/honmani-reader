@@ -100,6 +100,7 @@ import app.honmani.reader.sharedui.resources.library_finished_left_out
 import app.honmani.reader.sharedui.resources.library_folders
 import app.honmani.reader.sharedui.resources.library_hidden_books
 import app.honmani.reader.sharedui.resources.library_hidden_shelf
+import app.honmani.reader.sharedui.resources.library_as_list
 import app.honmani.reader.sharedui.resources.library_hide_finished
 import app.honmani.reader.sharedui.resources.library_search_hint
 import app.honmani.reader.sharedui.resources.library_select_all
@@ -232,6 +233,8 @@ internal fun LibraryToolbar(
     onAdd: () -> Unit,
     onSort: (LibrarySort) -> Unit = {},
     onHideFinished: (Boolean) -> Unit = {},
+    asList: Boolean = false,
+    onAsList: (Boolean) -> Unit = {},
     onToggleFolders: () -> Unit = {},
 ) {
     Box {
@@ -298,7 +301,7 @@ internal fun LibraryToolbar(
                             }
                         }
                     }
-                    SortButton(uiState.sort, uiState.skill, onSort, uiState.hideFinished, onHideFinished)
+                    SortButton(uiState.sort, uiState.skill, onSort, uiState.hideFinished, onHideFinished, asList, onAsList)
                     ActionTooltip(stringResource(Res.string.action_search)) {
                         FilledTonalIconButton(onClick = onStartSearch) {
                             Icon(Icons.Filled.Search, contentDescription = stringResource(Res.string.action_search))
@@ -354,7 +357,15 @@ internal fun ToolbarSearchField(query: String, hint: String, onSearch: (String) 
 
 /** The library's order, from a small rounded menu; the chosen order is marked and tinted. */
 @Composable
-private fun SortButton(sort: LibrarySort, skill: Int?, onSort: (LibrarySort) -> Unit, hideFinished: Boolean, onHideFinished: (Boolean) -> Unit) {
+private fun SortButton(
+    sort: LibrarySort,
+    skill: Int?,
+    onSort: (LibrarySort) -> Unit,
+    hideFinished: Boolean,
+    onHideFinished: (Boolean) -> Unit,
+    asList: Boolean,
+    onAsList: (Boolean) -> Unit,
+) {
     SortMenuButton(
         // Best fit needs a skill; until there is one it is left out.
         entries = LibrarySort.entries.filter { it != LibrarySort.BEST_FIT || skill != null },
@@ -366,6 +377,8 @@ private fun SortButton(sort: LibrarySort, skill: Int?, onSort: (LibrarySort) -> 
         onSort = onSort,
         hideFinished = hideFinished,
         onHideFinished = onHideFinished,
+        asList = asList,
+        onAsList = onAsList,
     )
 }
 
@@ -379,6 +392,9 @@ internal fun <T> SortMenuButton(
     /** Whether finished ones stay off the shelf: a switch below the orders. */
     hideFinished: Boolean,
     onHideFinished: (Boolean) -> Unit,
+    /** Whether the shelf is a list instead of covers: another switch. */
+    asList: Boolean,
+    onAsList: (Boolean) -> Unit,
     detail: @Composable (T) -> String? = { null },
 ) {
     var open by remember { mutableStateOf(false) }
@@ -450,21 +466,28 @@ internal fun <T> SortMenuButton(
                 )
             }
             HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
-            DropdownMenuItem(
-                text = { Text(stringResource(Res.string.library_hide_finished), style = MaterialTheme.typography.bodyLarge) },
-                leadingIcon = { Checkbox(checked = hideFinished, onCheckedChange = null, modifier = Modifier.size(24.dp)) },
-                onClick = {
-                    open = false
-                    onHideFinished(!hideFinished)
-                },
-                modifier = Modifier
-                    .padding(horizontal = 8.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .semantics { toggleableState = ToggleableState(hideFinished) },
-            )
+            MenuSwitch(Res.string.library_hide_finished, hideFinished) {
+                open = false
+                onHideFinished(it)
+            }
+            MenuSwitch(Res.string.library_as_list, asList) {
+                open = false
+                onAsList(it)
+            }
         }
     }
 }
+
+@Composable
+private fun MenuSwitch(label: StringResource, checked: Boolean, onChange: (Boolean) -> Unit) = DropdownMenuItem(
+    text = { Text(stringResource(label), style = MaterialTheme.typography.bodyLarge) },
+    leadingIcon = { Checkbox(checked = checked, onCheckedChange = null, modifier = Modifier.size(24.dp)) },
+    onClick = { onChange(!checked) },
+    modifier = Modifier
+        .padding(horizontal = 8.dp)
+        .clip(RoundedCornerShape(16.dp))
+        .semantics { toggleableState = ToggleableState(checked) },
+)
 
 /** The name of an order, in the sort menu and as the sort button's state. */
 internal fun sortLabel(sort: LibrarySort): StringResource = when (sort) {

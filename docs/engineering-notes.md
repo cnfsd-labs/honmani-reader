@@ -81,6 +81,9 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
 - **Chapters in the reader menu** are the book's documents (`BookText.chapters`), as ttu's table of contents often has no usable places; tiny ones
   (cover, title page) count to the next. **Highlight of the day** (`HighlightOfTheDay`, Progress) needs no stored state: the day picks it.
 - **Lookups per 1,000 characters** (Statistics, all time) come from `lookup_event`, which is never pruned; a week with under 1,000 characters is a gap.
+- **Jumps are not reading** (`ReadingTracker.isJump`): a move much longer than the book's last pages counts as the one page left, however long that was on
+  screen; the time limit alone credited thousands of characters after a page with many lookups.
+- **Soft page turn** (`page-turn.js`, off by default) only animates `translate` and `opacity` after ttu has scrolled; the old page is not kept, so a turn is never late.
 - **Look of Statistics** (`StatsArt.kt`): what was read is shown as paper (`PrintedAmount`: 600 characters a page, 200 pages a paperback) and
   read days as red seals. The faint kanji behind a number never decide a card's height and are left out on e-ink; everything that grows
   goes through `rememberGrowth`, which stands still without motion.
@@ -139,13 +142,15 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
   deleted for age. Finished words are "Known" (they include words marked from lists or Anki, never looked up); the tick action is "Mark as known". Anki cards are suggested, never pushed.
   A due word tapped in a book offers Forgot / Got it in the panel (`PanelReview`): graded from the card as
   it was before the tap's lapse, outside a session (no 10-minute return).
+- **Only starred words** (`review_new_starred_only`): stops new cards from plain lookups; cards already started and Anki decks go on.
 - **Spelling variants** (`SpellingVariants`): kanji forms of 2+ characters listed together by one
   dictionary entry count as one word for marks, coverage and progress; single kanji excluded; the
   vocabulary estimate and grading keep exact forms.
 - **Anki:** own client for AnkiDroid's content provider (not the LGPL library). Note types "Honmani"
   (deck "Honmani"), "Honmani Sentence" (`SentenceCard`, `anki_card_style`) and "My own" (`CardMapping.kt`:
   per-field `CardSource` mapping as JSON, presets Lapis/JPMN/generic): fills a user's note type, never
-  adds a field or changes its template (that forces a one-way AnkiWeb sync). `.apkg` (schema 11, fixed
+  adds a field or changes its template (that forces a one-way AnkiWeb sync). Before the very first
+  card, a well-known note type found in Anki is offered once (`rememberCardAccess`). Lapis' `Is…Card` fields stay empty by default: `TICK` ("x") is the reader's choice. `.apkg` (schema 11, fixed
   note type ids, guid from the word) or a text file (Honmani type only) for desktop Anki. The Google Cloud key is
   Keystore-encrypted and only sent in `X-Goog-Api-Key`.
 - **Credentials and servers:** OPDS 1.x only, own parser and `HttpURLConnection` client. Passwords are
@@ -174,6 +179,7 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
   window's X: `taskkill` also hits the launcher's hidden window and hangs it. Keep the shipped app free of test hooks.
 - **Manga:** the library is `manga-library.json`, not Room; recognised text is cached per page outside the backup. Text comes from a `.mokuro`
   file, then the cache, then the models; one page at a time (`MangaPageOcrService`), a new chapter job replaces the running one.
+- **Shelf as a list** (`library_as_list`, `ShelfRow`) sits in the same menu and holds for books and manga together.
 - **Hide finished** (`library_hide_finished`, in the order menu of both shelves) is a lasting wish and so no fourth filter button: the three counters stay
   one tap each. A search and the finished counter still show those books, and a line after the last cover says how many are left out.
 - **No decks of one's own:** the "What to review" sheet lists today's cards, starred words, all words and every book with its counts (`ReviewPool`, the same

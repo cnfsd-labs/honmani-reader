@@ -1,5 +1,6 @@
 package app.honmani.reader.anki
 
+import app.honmani.reader.lookup.PitchAccent
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -9,9 +10,11 @@ import kotlinx.serialization.json.contentOrNull
 data class AnkiNoteTypeInfo(val id: Long, val name: String, val fields: List<String>)
 
 /**
- * What Honmani can put into a field of the reader's own note type ([CardStyle.CUSTOM]). Each
- * source is the text of one of Honmani's own fields ([AnkiCard], [SentenceCard]), so a card
- * reads the same whichever note type it lands in.
+ * What Honmani can put into a field of the reader's own note type ([CardStyle.CUSTOM]). Most
+ * are the text of one of Honmani's own fields ([AnkiCard], [SentenceCard]), so a card reads the
+ * same whichever note type it lands in; the rest is what other mining note types ask for (Lapis:
+ * every dictionary, pitch as number and name, a number to sort by, an "x" that turns a card on).
+ * The names are stored: add, never rename.
  */
 enum class CardSource {
     /** The word as written. */
@@ -29,6 +32,9 @@ enum class CardSource {
     /** The meanings, a numbered list if there are several. */
     MEANING,
 
+    /** The meanings of every dictionary, each under its title. */
+    GLOSSARY,
+
     /** The sentence with the looked-up text in `<b>`. */
     SENTENCE_MARKED,
 
@@ -41,10 +47,22 @@ enum class CardSource {
 
     /** Pitch accent as HTML. */
     PITCH,
+
+    /** The downsteps as numbers: `[0], [2]`. */
+    PITCH_POSITION,
+
+    /** The patterns by name: `heiban`, `atamadaka`, `nakadaka`, `odaka`. */
+    PITCH_CATEGORY,
     FREQUENCY,
+
+    /** The rank alone, for sorting cards by how common the word is. */
+    FREQUENCY_RANK,
 
     /** Optional image HTML (`<img src="…">`), such as a manga panel screenshot. */
     PICTURE,
+
+    /** Always `x`: note types such as Lapis switch a kind of card on with any text in a field. */
+    TICK,
     ;
 
     /** This source's text for [content]; the media sources are the strings given. */
@@ -64,21 +82,35 @@ enum class CardSource {
             picture: String = "",
         ): Map<CardSource, String> {
             val honmani = AnkiCard.FIELDS.zip(AnkiCard.fields(content, wordAudio, sentenceAudio, picture)).toMap()
+            val reading = content.reading.ifEmpty { content.expression }
             return mapOf(
                 WORD to honmani.getValue("Word"),
                 READING to honmani.getValue("Reading"),
                 FURIGANA to honmani.getValue("Furigana"),
                 FURIGANA_PLAIN to honmani.getValue(AnkiCard.PLAIN_FURIGANA),
                 MEANING to honmani.getValue("Meaning"),
+                GLOSSARY to AnkiCard.glossary(content.glossary, content.senses),
                 SENTENCE_MARKED to honmani.getValue("Sentence"),
                 SENTENCE_PLAIN to SentenceCard.sentence(content),
                 BOOK to honmani.getValue("Book"),
                 WORD_AUDIO to wordAudio,
                 SENTENCE_AUDIO to sentenceAudio,
                 PITCH to honmani.getValue("Pitch"),
+                PITCH_POSITION to content.pitches.filter { PitchAccent.category(reading, it) != null }.joinToString(", ") { "[$it]" },
+                PITCH_CATEGORY to content.pitches.mapNotNull { PitchAccent.category(reading, it) }.distinct().joinToString(","),
                 FREQUENCY to honmani.getValue("Frequency"),
+                FREQUENCY_RANK to rank(content.frequency),
                 PICTURE to picture,
+                TICK to "x",
             )
+        }
+
+        /** The rank in a label such as "Jiten #1,234㋕": the number after its last `#`, else its last number. */
+        private fun rank(label: String?): String {
+            if (label == null) return ""
+            val tail = if ('#' in label) label.substringAfterLast('#') else label
+            val numbers = Regex("[0-9][0-9,.]*").findAll(tail).map { it.value.filter(Char::isDigit) }.toList()
+            return (if ('#' in label) numbers.firstOrNull() else numbers.lastOrNull()).orEmpty()
         }
 
         fun fromName(name: String?): CardSource? = entries.firstOrNull { it.name == name }
@@ -161,10 +193,14 @@ object MappingPresets {
         "sentence" to CardSource.SENTENCE_MARKED,
         "sentencefurigana" to CardSource.SENTENCE_PLAIN,
         "maindefinition" to CardSource.MEANING,
+        "glossary" to CardSource.GLOSSARY,
         "expressionaudio" to CardSource.WORD_AUDIO,
         "sentenceaudio" to CardSource.SENTENCE_AUDIO,
         "miscinfo" to CardSource.BOOK,
+        "pitchposition" to CardSource.PITCH_POSITION,
+        "pitchcategories" to CardSource.PITCH_CATEGORY,
         "frequency" to CardSource.FREQUENCY,
+        "freqsort" to CardSource.FREQUENCY_RANK,
         "picture" to CardSource.PICTURE,
     )
 
@@ -177,6 +213,8 @@ object MappingPresets {
         "sentencereading" to CardSource.SENTENCE_PLAIN,
         "sentenceaudio" to CardSource.SENTENCE_AUDIO,
         "primarydefinition" to CardSource.MEANING,
+        "extradefinitions" to CardSource.GLOSSARY,
+        "frequencysort" to CardSource.FREQUENCY_RANK,
         "frequency" to CardSource.FREQUENCY,
         "picture" to CardSource.PICTURE,
     )
@@ -212,9 +250,20 @@ object MappingPresets {
         "sentenceaudio" to CardSource.SENTENCE_AUDIO,
         "pitch" to CardSource.PITCH,
         "pitchaccent" to CardSource.PITCH,
+        "pitchposition" to CardSource.PITCH_POSITION,
+        "pitchcategory" to CardSource.PITCH_CATEGORY,
+        "pitchcategories" to CardSource.PITCH_CATEGORY,
+        "glossary" to CardSource.GLOSSARY,
         "frequency" to CardSource.FREQUENCY,
+        "freqsort" to CardSource.FREQUENCY_RANK,
+        "frequencysort" to CardSource.FREQUENCY_RANK,
         "picture" to CardSource.PICTURE,
     )
+
+    /** The first of [noteTypes] that is a well-known one for Japanese words, with its mapping. */
+    fun wellKnown(noteTypes: List<AnkiNoteTypeInfo>): Pair<AnkiNoteTypeInfo, FieldMapping>? = noteTypes.firstNotNullOfOrNull { type ->
+        detect(type.fields).takeIf { it.preset != null && it.mapping.uses(CardSource.WORD, type.fields) }?.let { type to it.mapping }
+    }
 
     fun guess(fieldNames: List<String>): FieldMapping = detect(fieldNames).mapping
 
@@ -230,7 +279,7 @@ object MappingPresets {
         for (name in fieldNames) {
             val k = key(name)
             val source = when (preset) {
-                PresetName.LAPIS -> LAPIS[k] ?: if (k == "glossary" && "maindefinition" !in keys) CardSource.MEANING else null
+                PresetName.LAPIS -> if (k == "glossary" && "maindefinition" !in keys) CardSource.MEANING else LAPIS[k]
                 PresetName.JPMN -> JPMN[k]
                 null -> GENERIC[k]
             }

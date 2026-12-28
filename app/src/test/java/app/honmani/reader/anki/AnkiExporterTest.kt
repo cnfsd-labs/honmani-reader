@@ -128,8 +128,10 @@ class AnkiExporterTest {
         assertTrue(byName.getValue("SentenceAudio").startsWith("[sound:honmani_"))
         assertEquals("Jiten #600", byName["Frequency"])
         assertEquals("吾輩は猫である", byName["MiscInfo"])
-        // Not mapped: empty.
-        for (empty in listOf("Picture", "Glossary", "PitchPosition", "Hint")) assertEquals(empty, "", byName[empty])
+        assertEquals("[0]", byName["PitchPosition"])
+        assertEquals(byName["MainDefinition"], byName["Glossary"])
+        // Not mapped, or nothing to put there: empty.
+        for (empty in listOf("Picture", "Hint")) assertEquals(empty, "", byName[empty])
         // The reader's note type is only read: no field, no card template, no second note type.
         assertEquals(0, anki.addFieldCalls)
         assertEquals(0, anki.setCardCalls)

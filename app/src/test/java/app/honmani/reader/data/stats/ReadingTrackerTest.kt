@@ -304,6 +304,49 @@ class ReadingTrackerTest {
     }
 
     @Test
+    fun aJumpThroughTheContentsCountsAtMostThePageLeft_howeverLongItWasOnScreen() = runTest {
+        val tracker = tracker()
+        store.positions[7] = 0
+        tracker.setBook(7)
+        tracker.setVisible(true)
+        tracker.setForeground(true)
+        // Four pages of about 300 characters.
+        for (page in 1L..4) {
+            seconds(60)
+            tracker.onPage(7, page * 300)
+            advanceUntilIdle()
+        }
+        assertEquals(1_200L, store.characters[7L to DAY] ?: 0L)
+
+        // Two minutes with a few lookups, then a chapter further on.
+        seconds(120)
+        tracker.onPage(7, 4_800)
+        advanceUntilIdle()
+
+        assertEquals(1_500L, store.characters[7L to DAY] ?: 0L)
+        assertEquals(4_800L, store.positions[7])
+        // Reading goes on from there.
+        seconds(60)
+        tracker.onPage(7, 5_100)
+        advanceUntilIdle()
+        assertEquals(1_800L, store.characters[7L to DAY] ?: 0L)
+    }
+
+    @Test
+    fun aJumpRightAfterOpeningCountsNothing() = runTest {
+        val tracker = tracker()
+        store.positions[7] = 0
+        tracker.setBook(7)
+        tracker.setVisible(true)
+        tracker.setForeground(true)
+        seconds(200)
+        tracker.onPage(7, 5_000)
+        advanceUntilIdle()
+
+        assertEquals(0L, store.characters[7L to DAY] ?: 0L)
+    }
+
+    @Test
     fun timeGoesToThePageItWasSpentOnWhenTurnsCome_beforeTheWritesRun() = runTest {
         val tracker = tracker()
         store.positions[7] = 1_000

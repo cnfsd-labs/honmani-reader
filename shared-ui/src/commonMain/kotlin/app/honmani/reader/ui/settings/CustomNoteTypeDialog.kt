@@ -46,11 +46,16 @@ import app.honmani.reader.sharedui.resources.custom_note_type_pick
 import app.honmani.reader.sharedui.resources.custom_source_book
 import app.honmani.reader.sharedui.resources.custom_source_empty
 import app.honmani.reader.sharedui.resources.custom_source_frequency
+import app.honmani.reader.sharedui.resources.custom_source_frequency_rank
 import app.honmani.reader.sharedui.resources.custom_source_furigana
 import app.honmani.reader.sharedui.resources.custom_source_furigana_plain
 import app.honmani.reader.sharedui.resources.custom_source_meaning
+import app.honmani.reader.sharedui.resources.custom_source_glossary
 import app.honmani.reader.sharedui.resources.custom_source_picture
+import app.honmani.reader.sharedui.resources.custom_source_tick
 import app.honmani.reader.sharedui.resources.custom_source_pitch
+import app.honmani.reader.sharedui.resources.custom_source_pitch_position
+import app.honmani.reader.sharedui.resources.custom_source_pitch_category
 import app.honmani.reader.sharedui.resources.custom_source_reading
 import app.honmani.reader.sharedui.resources.custom_source_sentence_audio
 import app.honmani.reader.sharedui.resources.custom_source_sentence_marked
@@ -72,7 +77,9 @@ fun CustomNoteTypeDialog(noteTypes: List<AnkiNoteTypeInfo>, settings: AnkiSettin
     val savedName = remember { settings.customNoteTypeName.value }
     var selectedId by rememberSaveable {
         mutableStateOf(
-            (noteTypes.firstOrNull { it.id == savedId } ?: noteTypes.firstOrNull { it.name == savedName })?.id,
+            // Never chosen: one that is known for mining is likely the one.
+            (noteTypes.firstOrNull { it.id == savedId } ?: noteTypes.firstOrNull { it.name == savedName }
+                ?: MappingPresets.wellKnown(noteTypes)?.first)?.id,
         )
     }
     val selected = noteTypes.firstOrNull { it.id == selectedId }
@@ -204,12 +211,17 @@ private fun CardSource.label(): StringResource = when (this) {
     CardSource.FURIGANA -> Res.string.custom_source_furigana
     CardSource.FURIGANA_PLAIN -> Res.string.custom_source_furigana_plain
     CardSource.MEANING -> Res.string.custom_source_meaning
+    CardSource.GLOSSARY -> Res.string.custom_source_glossary
     CardSource.SENTENCE_MARKED -> Res.string.custom_source_sentence_marked
     CardSource.SENTENCE_PLAIN -> Res.string.custom_source_sentence_plain
     CardSource.BOOK -> Res.string.custom_source_book
     CardSource.WORD_AUDIO -> Res.string.custom_source_word_audio
     CardSource.SENTENCE_AUDIO -> Res.string.custom_source_sentence_audio
     CardSource.PITCH -> Res.string.custom_source_pitch
+    CardSource.PITCH_POSITION -> Res.string.custom_source_pitch_position
+    CardSource.PITCH_CATEGORY -> Res.string.custom_source_pitch_category
     CardSource.FREQUENCY -> Res.string.custom_source_frequency
+    CardSource.FREQUENCY_RANK -> Res.string.custom_source_frequency_rank
     CardSource.PICTURE -> Res.string.custom_source_picture
+    CardSource.TICK -> Res.string.custom_source_tick
 }

@@ -149,6 +149,10 @@ class AnkiSettings(
         preferences.edit { putString(KEY_CARD_STYLE, style.name) }
     }
 
+    /** No card type was ever chosen and no Honmani card made: the first card may ask which one. */
+    val cardStyleOpen: Boolean
+        get() = !preferences.contains(KEY_CARD_STYLE) && noteTypeId(CardStyle.HONMANI) == null
+
     /** The saved [FieldMapping] of the note type called [noteType]; empty if there is none. */
     fun fieldMapping(noteType: String): FieldMapping =
         FieldMapping.fromJson(preferences.getString(KEY_FIELD_MAPPINGS, null))[noteType] ?: FieldMapping.EMPTY

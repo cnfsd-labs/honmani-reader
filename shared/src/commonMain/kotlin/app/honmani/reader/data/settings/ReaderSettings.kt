@@ -67,6 +67,8 @@ data class ReaderSettings(
     val edgeZone: EdgeZone = EdgeZone.DEFAULT,
     /** One-handed reading: both edges turn to the next page, not only the one in reading direction. */
     val edgeForward: Boolean = false,
+    /** The next page glides in (`page-turn.js`) instead of just standing there; off by default, never in [eInk]. */
+    val pageTurn: Boolean = false,
     /** Selected book text (a long press and its handles) is looked up as a tap is (`tap-bridge.js`). */
     val selectionLookup: Boolean = true,
     /** Furigana is hidden over words the reader knows (`word-marks.js`); off by default. */
@@ -107,6 +109,7 @@ data class ReaderSettings(
         put(EDGE_TAPS, flag(edgeTaps))
         put(EDGE_ZONE, edgeZone.storage)
         put(EDGE_FORWARD, flag(edgeForward))
+        put(PAGE_TURN, flag(pageTurn))
         put(SELECTION_LOOKUP, flag(selectionLookup))
         put(HIDE_KNOWN_FURIGANA, flag(hideKnownFurigana))
         put(TINT_ONE_UNKNOWN, flag(tintOneUnknown))
@@ -141,6 +144,7 @@ data class ReaderSettings(
         private const val EDGE_TAPS = "honmaniEdgeTaps"
         private const val EDGE_ZONE = "honmaniEdgeZone"
         private const val EDGE_FORWARD = "honmaniEdgeForward"
+        private const val PAGE_TURN = "honmaniPageTurn"
         private const val SELECTION_LOOKUP = "honmaniSelectionLookup"
         private const val HIDE_KNOWN_FURIGANA = "honmaniHideKnownFurigana"
         private const val TINT_ONE_UNKNOWN = "honmaniTintOneUnknown"
@@ -182,6 +186,7 @@ data class ReaderSettings(
                 edgeTaps = flag(EDGE_TAPS, defaults.edgeTaps),
                 edgeZone = EdgeZone.fromStorage(values[EDGE_ZONE]),
                 edgeForward = flag(EDGE_FORWARD, defaults.edgeForward),
+                pageTurn = flag(PAGE_TURN, defaults.pageTurn),
                 selectionLookup = flag(SELECTION_LOOKUP, defaults.selectionLookup),
                 hideKnownFurigana = flag(HIDE_KNOWN_FURIGANA, defaults.hideKnownFurigana),
                 tintOneUnknown = flag(TINT_ONE_UNKNOWN, defaults.tintOneUnknown),

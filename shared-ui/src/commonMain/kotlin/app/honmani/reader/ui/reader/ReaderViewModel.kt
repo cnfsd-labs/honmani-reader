@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import app.honmani.reader.anki.AnkiResult
 import app.honmani.reader.anki.CardContent
 import app.honmani.reader.anki.VoiceProblem
+import app.honmani.reader.anki.cardGlossary
 import app.honmani.reader.audio.UiSound
 import app.honmani.reader.data.dictionary.FailureReason
 import app.honmani.reader.data.review.PanelReviewUndo
@@ -1182,6 +1183,7 @@ class ReaderViewModel(
                 bookId = cardBook?.id,
                 pitches = group.pitches,
                 frequency = group.frequencies.firstOrNull()?.label,
+                glossary = group.cardGlossary(),
                 furigana = state.furigana[key].orEmpty(),
             )
             val result = try {

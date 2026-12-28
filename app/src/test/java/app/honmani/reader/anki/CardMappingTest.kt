@@ -45,6 +45,10 @@ class CardMappingTest {
                 "ExpressionReading" to CardSource.READING,
                 "ExpressionAudio" to CardSource.WORD_AUDIO,
                 "MainDefinition" to CardSource.MEANING,
+                "Glossary" to CardSource.GLOSSARY,
+                "PitchPosition" to CardSource.PITCH_POSITION,
+                "PitchCategories" to CardSource.PITCH_CATEGORY,
+                "FreqSort" to CardSource.FREQUENCY_RANK,
                 "Sentence" to CardSource.SENTENCE_MARKED,
                 "SentenceFurigana" to CardSource.SENTENCE_PLAIN,
                 "SentenceAudio" to CardSource.SENTENCE_AUDIO,
@@ -54,9 +58,9 @@ class CardMappingTest {
             ),
             guess.mapping.sources,
         )
-        // The pitch position and the hint fields stay empty.
-        assertNull(guess.mapping.sources["PitchPosition"])
-        assertNull(guess.mapping.sources["Glossary"])
+        // What only the reader can say stays empty: a hint, and which kind of card it is.
+        assertNull(guess.mapping.sources["Hint"])
+        assertNull(guess.mapping.sources["IsClickCard"])
     }
 
     @Test
@@ -128,6 +132,42 @@ class CardMappingTest {
         assertEquals(honmani["Pitch"], rendered[CardSource.PITCH])
         assertEquals("Jiten #5000", rendered[CardSource.FREQUENCY])
         assertEquals("<img src=\"p.png\">", rendered[CardSource.PICTURE])
+    }
+
+    @Test
+    fun otherMiningNoteTypesGetTheirFieldsFilled() {
+        val rich = content.copy(
+            pitches = listOf(0, 5, 99),
+            frequency = "Jiten #1,234㋕",
+            glossary = listOf(
+                DictionaryMeaning("JMdict <en>", listOf(listOf("to handle"), listOf("to treat"))),
+                DictionaryMeaning("大辞林", listOf(listOf("物事を処理する。"))),
+            ),
+        )
+
+        assertEquals("[0], [5]", CardSource.PITCH_POSITION.render(rich))
+        assertEquals("heiban,nakadaka", CardSource.PITCH_CATEGORY.render(rich))
+        assertEquals("1234", CardSource.FREQUENCY_RANK.render(rich))
+        assertEquals("395", CardSource.FREQUENCY_RANK.render(content.copy(frequency = "BCCWJ 2 395")))
+        assertEquals("", CardSource.FREQUENCY_RANK.render(content.copy(frequency = null)))
+        assertEquals("x", CardSource.TICK.render(rich))
+        assertEquals(
+            "<div><i>(JMdict &lt;en&gt;)</i> <ol><li>to handle</li><li>to treat</li></ol></div>" +
+                "<div><i>(大辞林)</i> 物事を処理する。</div>",
+            CardSource.GLOSSARY.render(rich),
+        )
+        // Without the other dictionaries' meanings the one that is known stands there.
+        assertEquals(CardSource.MEANING.render(content), CardSource.GLOSSARY.render(content))
+    }
+
+    @Test
+    fun theFirstCardAsksOnlyAboutAWellKnownNoteType() {
+        val basic = AnkiNoteTypeInfo(1, "Basic", listOf("Front", "Back"))
+        val found = MappingPresets.wellKnown(listOf(basic, AnkiNoteTypeInfo(2, "Lapis", lapis)))
+
+        assertEquals(2L, found?.first?.id)
+        assertEquals(CardSource.WORD, found?.second?.sources?.get("Expression"))
+        assertNull(MappingPresets.wellKnown(listOf(basic, AnkiNoteTypeInfo(3, "Honmani", AnkiCard.FIELDS))))
     }
 
     @Test

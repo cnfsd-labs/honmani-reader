@@ -159,13 +159,13 @@ interface ReviewDao : TombstoneWriter {
     @Query("SELECT * FROM review_card WHERE word_id = :wordId")
     suspend fun cardWithWord(wordId: Long): CardWithWord?
 
-    /** Learning words of Honmani's scheduler that have no card yet, best ranked first. */
+    /** Learning words of Honmani's scheduler that have no card yet (or of those the starred ones), best ranked first. */
     @Query("SELECT w.id FROM word w WHERE $UNINTRODUCED ORDER BY w.rank_key DESC, w.id DESC LIMIT :limit")
-    suspend fun unintroducedIds(limit: Int): List<Long>
+    suspend fun unintroducedIds(limit: Int, starredOnly: Boolean): List<Long>
 
     /** The words of [unintroducedIds], all of them. */
     @Query("SELECT w.* FROM word w WHERE $UNINTRODUCED ORDER BY w.rank_key DESC, w.id DESC")
-    suspend fun unintroducedWords(): List<WordEntity>
+    suspend fun unintroducedWords(starredOnly: Boolean): List<WordEntity>
 
     /** Cards of Learning words in review that are not due yet, soonest due first (to review early). */
     @Transaction
@@ -177,7 +177,7 @@ interface ReviewDao : TombstoneWriter {
     suspend fun notDueLearningCards(cutoff: Long, now: Long): List<CardWithWord>
 
     @Query("SELECT COUNT(*) FROM word w WHERE $UNINTRODUCED")
-    fun observeUnintroducedCount(): Flow<Int>
+    fun observeUnintroducedCount(starredOnly: Boolean): Flow<Int>
 
     /** Introduced, not yet reviewed and not buried at [now]. */
     @Query(
@@ -250,4 +250,4 @@ private const val DUE =
 private const val REVIEWED_BEFORE = "EXISTS (SELECT 1 FROM review_log r WHERE r.word_id = l.word_id AND r.at < :from)"
 
 private const val UNINTRODUCED =
-    "w.ignored = 0 AND w.status = 'LEARNING' AND w.scheduler = 'HONMANI' AND NOT EXISTS (SELECT 1 FROM review_card c WHERE c.word_id = w.id)"
+    "w.ignored = 0 AND w.status = 'LEARNING' AND w.scheduler = 'HONMANI' AND (w.starred = 1 OR NOT :starredOnly) AND NOT EXISTS (SELECT 1 FROM review_card c WHERE c.word_id = w.id)"

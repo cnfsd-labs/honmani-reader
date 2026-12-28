@@ -36,6 +36,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -113,6 +114,7 @@ import app.honmani.reader.sharedui.resources.ic_audiobook
 import app.honmani.reader.sharedui.resources.ic_download
 import app.honmani.reader.sharedui.resources.ic_folder
 import app.honmani.reader.sharedui.resources.ic_hidden
+import app.honmani.reader.sharedui.resources.ic_select_all
 import app.honmani.reader.sharedui.resources.ic_visible
 import app.honmani.reader.sharedui.resources.library_continue_reading
 import app.honmani.reader.sharedui.resources.library_progress
@@ -195,7 +197,7 @@ fun BookSheet(
                     .padding(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Header(book, stats?.let { timeToRead(it, book) })
+                Header(book, stats?.let { timeToRead(it, book) }, onSelect)
                 Button(
                     onClick = onOpen,
                     modifier = Modifier
@@ -242,18 +244,6 @@ fun BookSheet(
                     onSetHidden = onSetHidden,
                     onRemove = onRemove,
                 )
-                if (onSelect != null) {
-                    TextButton(
-                        onClick = onSelect,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 24.dp),
-                    ) {
-                        Icon(Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(Res.string.book_select_multiple))
-                    }
-                }
             }
         }
     }
@@ -309,7 +299,7 @@ private fun timeToRead(stats: BookStatistics, book: LibraryBook): String? {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Header(book: LibraryBook, timeToRead: String?) {
+private fun Header(book: LibraryBook, timeToRead: String?, onSelect: (() -> Unit)?) {
     val eInk = LocalEInk.current
     val tint by produceState<Color?>(null, book.cover, eInk) {
         value = if (eInk) null else CoverCache.averageColor(book.cover)
@@ -325,7 +315,18 @@ private fun Header(book: LibraryBook, timeToRead: String?) {
                 else Modifier.background(Brush.verticalGradient(listOf(wash.copy(alpha = 0.32f), Color.Transparent))),
             ),
     ) {
-        BottomSheetDefaults.DragHandle()
+        Box(Modifier.fillMaxWidth()) {
+            BottomSheetDefaults.DragHandle(Modifier.align(Alignment.Center))
+            if (onSelect != null) {
+                Box(Modifier.align(Alignment.CenterEnd).padding(end = 12.dp)) {
+                    ActionTooltip(stringResource(Res.string.book_select_multiple)) {
+                        IconButton(onClick = onSelect) {
+                            Icon(painterResource(Res.drawable.ic_select_all), contentDescription = stringResource(Res.string.book_select_multiple))
+                        }
+                    }
+                }
+            }
+        }
         HeaderRow(book, timeToRead)
     }
 }

@@ -152,6 +152,8 @@ import app.honmani.reader.ui.library.BookTitle
 import app.honmani.reader.ui.library.ContinueBubble
 import app.honmani.reader.ui.library.CoverColumns
 import app.honmani.reader.ui.library.CoverProgress
+import app.honmani.reader.ui.library.ListColumns
+import app.honmani.reader.ui.library.ShelfRow
 import app.honmani.reader.ui.library.FinishedLink
 import app.honmani.reader.ui.library.PlaceholderCover
 import app.honmani.reader.ui.library.ReadingStatus
@@ -222,6 +224,7 @@ fun MangaShelfScreen(
     val showDifficulty by container.appearanceSettings.showDifficulty.collectAsStateWithLifecycle()
 
     var filter by rememberSaveable { mutableStateOf<ReadingStatus?>(null) }
+    val asList by container.appearanceSettings.shelfAsList.collectAsStateWithLifecycle()
     val hideFinished by container.appearanceSettings.hideFinished.collectAsStateWithLifecycle()
     var gone by rememberSaveable { mutableStateOf(false) }
     var searching by rememberSaveable { mutableStateOf(false) }
@@ -352,6 +355,8 @@ fun MangaShelfScreen(
                     onSort = settings::setSort,
                     hideFinished = hideFinished,
                     onHideFinished = container.appearanceSettings::setHideFinished,
+                    asList = asList,
+                    onAsList = container.appearanceSettings::setShelfAsList,
                 )
                 ActionTooltip(stringResource(Res.string.action_search)) {
                     FilledTonalIconButton(
@@ -471,12 +476,12 @@ fun MangaShelfScreen(
                         if (goneCount > 0 && !gone) GoneLink(goneCount) { openGone() }
                     }
                     else -> LazyVerticalGrid(
-                        columns = CoverColumns,
+                        columns = if (asList) ListColumns else CoverColumns,
                         state = gridState,
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = bottomInset + 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(if (asList) 4.dp else 16.dp),
                     ) {
                         items(shown, key = { it.series.seriesId }) { entry ->
                             MangaCard(
@@ -493,6 +498,7 @@ fun MangaShelfScreen(
                                 onDetails = { detailsFor = entry.series.seriesId },
                                 onChapters = { onOpenSeries(entry.series.seriesId) },
                                 modifier = if (motion) Modifier.animateItem() else Modifier,
+                                asList = asList,
                             )
                         }
                         if (finishedLeftOut > 0) {
@@ -642,7 +648,31 @@ private fun MangaCard(
     onDetails: () -> Unit,
     onChapters: () -> Unit,
     modifier: Modifier = Modifier,
+    asList: Boolean = false,
 ) {
+    if (asList) {
+        ShelfRow(
+            title = entry.series.title,
+            detail = stringResource(Res.string.manga_read_count, entry.read, entry.known),
+            progress = if (entry.read in 1..<entry.known) entry.read.toFloat() / entry.known else null,
+            finished = entry.status == MangaSeriesStatus.FINISHED,
+            difficulty = difficulty,
+            skill = skill,
+            onOpen = onOpen,
+            onLongPress = onDetails,
+            modifier = modifier,
+            trailing = {
+                IconButton(onClick = onChapters) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.List,
+                        contentDescription = stringResource(Res.string.manga_chapters),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
+        ) { MangaCover(entry.series, dataDir, corner = 5) }
+        return
+    }
     val interactions = remember { MutableInteractionSource() }
     Column(
         modifier = modifier

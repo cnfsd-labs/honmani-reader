@@ -271,6 +271,11 @@ class AppearanceSettings(
     /** Finished books and manga stay off their shelves until asked for (the finished filter, a search). */
     val hideFinished: StateFlow<Boolean> = _hideFinished.asStateFlow()
 
+    private val _shelfAsList = MutableStateFlow(preferences.getBoolean(KEY_SHELF_AS_LIST, false))
+
+    /** Books and manga stand in a list with their whole titles instead of as covers. */
+    val shelfAsList: StateFlow<Boolean> = _shelfAsList.asStateFlow()
+
     private val _sounds = MutableStateFlow(preferences.getBoolean(KEY_SOUNDS, false))
 
     /** Whether short interface sounds play (reviews, milestones); off until switched on. */
@@ -313,6 +318,11 @@ class AppearanceSettings(
     fun setSounds(on: Boolean) {
         _sounds.value = on
         preferences.edit { putBoolean(KEY_SOUNDS, on) }
+    }
+
+    fun setShelfAsList(list: Boolean) {
+        _shelfAsList.value = list
+        preferences.edit { putBoolean(KEY_SHELF_AS_LIST, list) }
     }
 
     fun setHideFinished(hide: Boolean) {
@@ -397,6 +407,7 @@ class AppearanceSettings(
         _mangaCustomHue.value = storedHue(KEY_MANGA_CUSTOM_HUE)
         _showDifficulty.value = preferences.getBoolean(KEY_SHOW_DIFFICULTY, true)
         _librarySort.value = preferences.getString(KEY_LIBRARY_SORT, null)
+        _shelfAsList.value = preferences.getBoolean(KEY_SHELF_AS_LIST, false)
         _hideFinished.value = preferences.getBoolean(KEY_HIDE_FINISHED, false)
         _showPreviousSentence.value = preferences.getBoolean(KEY_SHOW_PREVIOUS_SENTENCE, false)
         _showWordFrequency.value = preferences.getBoolean(KEY_SHOW_WORD_FREQUENCY, true)
@@ -424,6 +435,7 @@ class AppearanceSettings(
         const val KEY_LOOKUP_ANIMATION = "lookup_panel_animation"
         const val KEY_EINK = "eink_mirror"
         const val KEY_LIBRARY_SORT = "library_sort"
+        const val KEY_SHELF_AS_LIST = "library_as_list"
         const val KEY_HIDE_FINISHED = "library_hide_finished"
         const val KEY_WORDS_SORT_LEARNING = "words_sort_learning"
         const val KEY_WORDS_SORT_KNOWN = "words_sort_known"

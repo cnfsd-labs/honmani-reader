@@ -66,7 +66,7 @@ import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_clear
 import app.honmani.reader.sharedui.resources.lookup_from_here
 import app.honmani.reader.sharedui.resources.lookup_search_hint
-import app.honmani.reader.ui.anki.rememberAnkiAccess
+import app.honmani.reader.ui.anki.rememberCardAccess
 import app.honmani.reader.ui.anki.rememberAnkiEnabled
 import app.honmani.reader.ui.anki.showAnkiResult
 import app.honmani.reader.ui.anki.showVoiceProblem
@@ -191,7 +191,7 @@ internal fun LookupPanelArea(
 ) {
     val messages = rememberMessages()
     val panel by viewModel.panel.collectAsStateWithLifecycle()
-    val anki = rememberAnkiAccess()
+    val anki = rememberCardAccess()
     val ankiEnabled = rememberAnkiEnabled()
     LaunchedEffect(viewModel) {
         viewModel.ankiResults.collect { (expression, result) -> showAnkiResult(messages, expression, result) }

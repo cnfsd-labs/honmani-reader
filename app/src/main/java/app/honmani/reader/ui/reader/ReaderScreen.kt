@@ -115,7 +115,7 @@ import app.honmani.reader.sharedui.resources.sync_done
 import app.honmani.reader.sharedui.resources.sync_still_failed
 import app.honmani.reader.ui.HomeTab
 import app.honmani.reader.ui.SwipeableSnackbarHost
-import app.honmani.reader.ui.anki.rememberAnkiAccess
+import app.honmani.reader.ui.anki.rememberCardAccess
 import app.honmani.reader.ui.anki.rememberAnkiEnabled
 import app.honmani.reader.ui.anki.showAnkiResult
 import app.honmani.reader.ui.anki.showVoiceProblem
@@ -214,7 +214,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
     val context = LocalContext.current
     val actions = LocalPlatformActions.current
     val messages = rememberMessages()
-    val anki = rememberAnkiAccess()
+    val anki = rememberCardAccess()
     val ankiEnabled = rememberAnkiEnabled()
     val container = remember { (context.applicationContext as HonmaniApplication).container }
     ReadingEffect(
@@ -1262,7 +1262,10 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
         }
         if (overlays.readerSettings) {
             // On top of everything; closing it reloads the reader if anything changed.
-            ReaderSettingsScreen(onClose = { overlays.readerSettings = false; if (overlays.openedFromMenu) viewModel.openMenu() })
+            ReaderSettingsScreen(
+                onClose = { overlays.readerSettings = false; if (overlays.openedFromMenu) viewModel.openMenu() },
+                onOpenedAll = { overlays.readerSettings = false },
+            )
         }
         SwipeableSnackbarHost(
             jumpSnackbar,

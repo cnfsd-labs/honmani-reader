@@ -17,6 +17,8 @@ import java.time.ZoneId
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -57,6 +59,8 @@ class ReviewRepository(
     private val relevance: suspend () -> ((String) -> Double)? = { null },
     /** The Anki decks added to Honmani, whose words wait to be started here; null: none. */
     private val decks: DeckStore? = null,
+    /** Whether only starred words become new cards ([app.honmani.reader.data.settings.ReviewSettings.newStarredOnly]). */
+    private val starredOnly: StateFlow<Boolean> = MutableStateFlow(false),
 ) {
     private val dao = database.reviewDao()
     private val words = database.wordDao()
@@ -154,7 +158,7 @@ class ReviewRepository(
         if (!withNew) return due
         val time = now()
         val left = maxOf(newPerDay - newWordsToday(), 0)
-        return due + minOf(left, dao.observeNewCardCount(time).first() + dao.observeUnintroducedCount().first() + waiting().sumOf { it.cards.size })
+        return due + minOf(left, dao.observeNewCardCount(time).first() + dao.observeUnintroducedCount(starredOnly.value).first() + waiting().sumOf { it.cards.size })
     }
 
     /** The cards of [deck] that wait to be started, in its order. */
@@ -200,7 +204,7 @@ class ReviewRepository(
     fun observeNewAvailable(newPerDay: Flow<Int>): Flow<Int> = combine(newPerDay, dayStarts(), ::Pair).flatMapLatest { (limit, dayStart) ->
         combine(
             dao.observeNewCardCount(now()),
-            dao.observeUnintroducedCount(),
+            starredOnly.flatMapLatest { dao.observeUnintroducedCount(it) },
             observeWaitingCount(),
             dao.observeFirstReviewsSince(dayStart),
         ) { existing, fresh, waiting, done -> minOf(maxOf(limit - done, 0), existing + fresh + waiting) }
@@ -221,14 +225,14 @@ class ReviewRepository(
         return database.inWriteTransaction {
             if (score == null && filter == null) {
                 val existing = dao.newCards(now(), limit)
-                val fresh = dao.unintroducedIds(limit - existing.size).mapNotNull { id ->
+                val fresh = dao.unintroducedIds(limit - existing.size, starredOnly.value).mapNotNull { id ->
                     if (introduce(id)) dao.cardWithWord(id) else null
                 }
                 return@inWriteTransaction existing + fresh
             }
             val candidates = (
                 dao.newCards(now(), Int.MAX_VALUE).map { NewCandidate(it.word.id, it.word.expression, it) } +
-                    dao.unintroducedWords().filter { filter == null || filter.accepts(it) }.map { NewCandidate(it.id, it.expression, null) }
+                    dao.unintroducedWords(starredOnly.value).filter { filter == null || filter.accepts(it) }.map { NewCandidate(it.id, it.expression, null) }
                 ).filter { filter == null || it.card == null || filter.accepts(it.card.word) }
             orderNew(candidates, score ?: { 0.0 }).take(limit).mapNotNull { candidate ->
                 candidate.card ?: if (introduce(candidate.wordId)) dao.cardWithWord(candidate.wordId) else null
@@ -242,7 +246,7 @@ class ReviewRepository(
         val started = ArrayList<DeckWord>()
         val cards = database.inWriteTransaction {
             val own = (dao.newCards(now(), Int.MAX_VALUE).map { NewCandidate(it.word.id, it.word.expression, it) } +
-                dao.unintroducedWords().filter { filter == null || filter.accepts(it) }.map { NewCandidate(it.id, it.expression, null) })
+                dao.unintroducedWords(starredOnly.value).filter { filter == null || filter.accepts(it) }.map { NewCandidate(it.id, it.expression, null) })
                 .filter { filter == null || it.card == null || filter.accepts(it.card.word) }
             val order: List<Any> = if (filter != null) {
                 // A scope's words together: a deck's by its order, a book's by when they come up.
@@ -299,7 +303,7 @@ class ReviewRepository(
     /** What a session of any scope could take now, for [ReviewPool.count]. */
     suspend fun pool(newPerDay: Int): ReviewPool = ReviewPool(
         due = dueCards(Int.MAX_VALUE).map { it.word },
-        new = newCards(Int.MAX_VALUE).map { it.word } + dao.unintroducedWords(),
+        new = newCards(Int.MAX_VALUE).map { it.word } + dao.unintroducedWords(starredOnly.value),
         inDecks = waiting().flatMap { group -> group.cards.map { it.asWord(group.deck.name) } },
         ahead = notDueLearningCards().map { it.word },
         newLeft = maxOf(newPerDay - newWordsToday(), 0),

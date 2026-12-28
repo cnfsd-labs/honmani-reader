@@ -66,6 +66,7 @@ object ReaderPolicy {
         "honmani/read-aloud.js",
         "honmani/audiobook.js",
         "honmani/vertical-snap.js",
+        "honmani/page-turn.js",
         "honmani/desktop-input.js",
     )
 

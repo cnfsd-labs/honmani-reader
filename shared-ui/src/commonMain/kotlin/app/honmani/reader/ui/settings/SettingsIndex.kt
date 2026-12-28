@@ -40,6 +40,8 @@ import app.honmani.reader.sharedui.resources.reader_settings_custom_css
 import app.honmani.reader.sharedui.resources.reader_settings_direction
 import app.honmani.reader.sharedui.resources.reader_settings_edge_forward
 import app.honmani.reader.sharedui.resources.reader_settings_edge_forward_details
+import app.honmani.reader.sharedui.resources.reader_settings_page_turn
+import app.honmani.reader.sharedui.resources.reader_settings_page_turn_details
 import app.honmani.reader.sharedui.resources.reader_settings_edge_taps
 import app.honmani.reader.sharedui.resources.reader_settings_edge_taps_details
 import app.honmani.reader.sharedui.resources.reader_settings_eink
@@ -79,6 +81,8 @@ import app.honmani.reader.sharedui.resources.review_settings_manga_picture
 import app.honmani.reader.sharedui.resources.review_settings_manga_picture_details
 import app.honmani.reader.sharedui.resources.review_settings_new_per_day
 import app.honmani.reader.sharedui.resources.review_settings_new_per_day_details
+import app.honmani.reader.sharedui.resources.review_settings_new_starred_only
+import app.honmani.reader.sharedui.resources.review_settings_new_starred_only_details
 import app.honmani.reader.sharedui.resources.review_settings_reviews_per_day
 import app.honmani.reader.sharedui.resources.review_settings_reviews_per_day_details
 import app.honmani.reader.sharedui.resources.review_settings_speakers
@@ -410,6 +414,7 @@ enum class SettingsEntry(
     READER_EDGE_FORWARD(
         SettingsPage.READER_SETTINGS, Res.string.reader_settings_edge_forward, Res.string.reader_settings_edge_forward_details,
     ),
+    READER_PAGE_TURN(SettingsPage.READER_SETTINGS, Res.string.reader_settings_page_turn, Res.string.reader_settings_page_turn_details),
     READER_SELECTION_LOOKUP(
         SettingsPage.READER_SETTINGS, Res.string.reader_settings_selection_lookup,
         Res.string.reader_settings_selection_lookup_details,
@@ -452,6 +457,10 @@ enum class SettingsEntry(
     REVIEWS_PER_DAY(
         SettingsPage.FLASHCARDS, Res.string.review_settings_reviews_per_day, Res.string.review_settings_reviews_per_day_details,
         SettingsRow.REVIEW, Res.string.search_words_reviews_per_day,
+    ),
+    NEW_STARRED_ONLY(
+        SettingsPage.FLASHCARDS, Res.string.review_settings_new_starred_only, Res.string.review_settings_new_starred_only_details,
+        SettingsRow.REVIEW,
     ),
     CARD_FRONT(SettingsPage.FLASHCARDS, Res.string.review_settings_front, row = SettingsRow.REVIEW),
     MANGA_PICTURE(

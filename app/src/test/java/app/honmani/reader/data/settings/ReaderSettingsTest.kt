@@ -34,6 +34,7 @@ class ReaderSettingsTest {
                 "honmaniEdgeTaps" to "1",
                 "honmaniEdgeZone" to "wide",
                 "honmaniEdgeForward" to "1",
+                "honmaniPageTurn" to "1",
                 "honmaniSelectionLookup" to "0",
                 "honmaniHideKnownFurigana" to "1",
                 "honmaniTintOneUnknown" to "1",
@@ -43,7 +44,7 @@ class ReaderSettingsTest {
         )
 
         assertEquals(
-            ReaderSettings(ReaderTheme.SEPIA, ReaderFont.SANS.storage, 32, 1.8f, vertical = false, paginated = false, furigana = false, showProgress = false, progressBar = false, wordMarks = WordMarksMode.NEW, keepScreenOn = true, volumeKeys = false, edgeTaps = true, edgeZone = EdgeZone.WIDE, edgeForward = true, selectionLookup = false, hideKnownFurigana = true, tintOneUnknown = true, immersive = true, eInk = true),
+            ReaderSettings(ReaderTheme.SEPIA, ReaderFont.SANS.storage, 32, 1.8f, vertical = false, paginated = false, furigana = false, showProgress = false, progressBar = false, wordMarks = WordMarksMode.NEW, keepScreenOn = true, volumeKeys = false, edgeTaps = true, edgeZone = EdgeZone.WIDE, edgeForward = true, pageTurn = true, selectionLookup = false, hideKnownFurigana = true, tintOneUnknown = true, immersive = true, eInk = true),
             settings,
         )
     }
@@ -78,6 +79,7 @@ class ReaderSettingsTest {
         assertEquals("0", stored["honmaniEdgeForward"])
         assertEquals(EdgeZone.MEDIUM, ReaderSettings.fromStorage(mapOf("honmaniEdgeZone" to "huge")).edgeZone)
         assertFalse(ReaderSettings.fromStorage(emptyMap()).edgeForward)
+        assertEquals("0", stored["honmaniPageTurn"])
         assertEquals("1", stored["honmaniSelectionLookup"])
         assertEquals("0", stored["honmaniHideKnownFurigana"])
         assertEquals("0", stored["honmaniTintOneUnknown"])

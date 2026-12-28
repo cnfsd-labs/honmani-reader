@@ -27,6 +27,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -55,6 +56,8 @@ import kotlinx.coroutines.launch
 fun PullDownSheet(
     onDismiss: () -> Unit,
     properties: ModalBottomSheetProperties = ModalBottomSheetDefaults.properties,
+    /** The shade over what is behind; transparent when the sheet changes how that looks. */
+    scrimColor: Color = BottomSheetDefaults.ScrimColor,
     /** Null when the content draws its own handle. */
     dragHandle: @Composable (() -> Unit)? = { BottomSheetDefaults.DragHandle() },
     content: @Composable () -> Unit,
@@ -86,6 +89,7 @@ fun PullDownSheet(
         sheetState = sheetState,
         sheetGesturesEnabled = false,
         properties = properties,
+        scrimColor = scrimColor,
         dragHandle = dragHandle?.let { handle ->
             {
                 // The handle is outside the scrolling content: dragging it pulls the sheet too.

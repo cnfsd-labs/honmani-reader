@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -94,7 +95,10 @@ import app.honmani.reader.sharedui.resources.action_close_hidden
 import app.honmani.reader.sharedui.resources.action_collapse
 import app.honmani.reader.sharedui.resources.action_dismiss
 import app.honmani.reader.sharedui.resources.action_expand
+import app.honmani.reader.sharedui.resources.action_sort
 import app.honmani.reader.sharedui.resources.ic_bookmark
+import app.honmani.reader.sharedui.resources.ic_bookmark_add
+import app.honmani.reader.sharedui.resources.ic_bookmark_remove
 import app.honmani.reader.sharedui.resources.ic_select_all
 import app.honmani.reader.sharedui.resources.ic_sort
 import app.honmani.reader.sharedui.resources.manga_bookmark
@@ -105,6 +109,7 @@ import app.honmani.reader.sharedui.resources.manga_filter_all
 import app.honmani.reader.sharedui.resources.manga_filter_bookmarked
 import app.honmani.reader.sharedui.resources.manga_first_first
 import app.honmani.reader.sharedui.resources.manga_last_first
+import app.honmani.reader.sharedui.resources.manga_mark_as
 import app.honmani.reader.sharedui.resources.manga_mark_read
 import app.honmani.reader.sharedui.resources.manga_mark_unread
 import app.honmani.reader.sharedui.resources.manga_no_chapters_here
@@ -129,10 +134,11 @@ import app.honmani.reader.sharedui.resources.manga_series_missing
 import app.honmani.reader.sharedui.resources.manga_source_mokuro
 import app.honmani.reader.sharedui.resources.manga_status_read
 import app.honmani.reader.sharedui.resources.manga_status_unread
+import app.honmani.reader.ui.library.ActionTooltip
+import app.honmani.reader.ui.onSecondaryClick
 import app.honmani.reader.ui.settings.OcrModelsSettingsScreen
 import app.honmani.reader.ui.theme.Haptic
 import app.honmani.reader.ui.theme.LocalEInk
-import app.honmani.reader.ui.onSecondaryClick
 import app.honmani.reader.ui.theme.rememberHaptics
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -241,13 +247,10 @@ fun MangaSeriesScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
             if (selected.isNotEmpty()) {
-                val allBookmarked = downloadedChapters.filter { it.canonicalChapterKey in selected }.all { it.bookmarked }
                 ChapterActions(
-                    bookmarked = allBookmarked,
                     onRead = { withSelected { store.markChapters(seriesId, it, MangaReadStatus.COMPLETED) } },
                     onReadUpTo = { withSelected(MangaShelf.upTo(downloadedChapters, selected)) { store.markChapters(seriesId, it, MangaReadStatus.COMPLETED) } },
                     onUnread = { withSelected { store.markChapters(seriesId, it, MangaReadStatus.UNREAD) } },
-                    onBookmark = { withSelected { store.setBookmarked(seriesId, it, !allBookmarked) } },
                 )
             }
         },
@@ -261,6 +264,13 @@ fun MangaSeriesScreen(
                     },
                     title = { Text(pluralStringResource(Res.plurals.manga_chapters_selected, selected.size, selected.size)) },
                     actions = {
+                        val allBookmarked = downloadedChapters.filter { it.canonicalChapterKey in selected }.all { it.bookmarked }
+                        IconButton(onClick = { withSelected { store.setBookmarked(seriesId, it, !allBookmarked) } }) {
+                            Icon(
+                                painterResource(if (allBookmarked) Res.drawable.ic_bookmark_remove else Res.drawable.ic_bookmark_add),
+                                contentDescription = stringResource(if (allBookmarked) Res.string.manga_bookmark_remove else Res.string.manga_bookmark),
+                            )
+                        }
                         IconButton(onClick = { selected = listed.mapTo(HashSet()) { it.canonicalChapterKey } }) {
                             Icon(painterResource(Res.drawable.ic_select_all), contentDescription = stringResource(Res.string.manga_select_all))
                         }
@@ -670,7 +680,8 @@ private fun DownloadedChapterRow(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth(),
+                // The buttons' height, so the list stays put when they go away for choosing.
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
@@ -799,26 +810,43 @@ private fun ChapterListOptions(filter: MangaChapterFilter, onFilter: (MangaChapt
                 )
             }
         }
-        TextButton(onClick = { onNewestFirst(!newestFirst) }) {
-            Icon(painterResource(Res.drawable.ic_sort), contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(stringResource(if (newestFirst) Res.string.manga_last_first else Res.string.manga_first_first))
+        var ordering by remember { mutableStateOf(false) }
+        Box {
+            ActionTooltip(stringResource(Res.string.action_sort)) {
+                IconButton(onClick = { ordering = true }) {
+                    Icon(painterResource(Res.drawable.ic_sort), contentDescription = stringResource(Res.string.action_sort))
+                }
+            }
+            DropdownMenu(expanded = ordering, onDismissRequest = { ordering = false }) {
+                for (newest in listOf(false, true)) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(if (newest) Res.string.manga_last_first else Res.string.manga_first_first)) },
+                        leadingIcon = { if (newest == newestFirst) Icon(Icons.Filled.Check, contentDescription = null) else Spacer(Modifier.size(24.dp)) },
+                        onClick = {
+                            ordering = false
+                            onNewestFirst(newest)
+                        },
+                        modifier = Modifier.semantics { this.selected = newest == newestFirst },
+                    )
+                }
+            }
         }
     }
 }
 
 /** What can be done with the chosen chapters, by name. */
 @Composable
-private fun ChapterActions(bookmarked: Boolean, onRead: () -> Unit, onReadUpTo: () -> Unit, onUnread: () -> Unit, onBookmark: () -> Unit) {
+private fun ChapterActions(onRead: () -> Unit, onReadUpTo: () -> Unit, onUnread: () -> Unit) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
         FlowRow(
             horizontalArrangement = Arrangement.SpaceEvenly,
+            itemVerticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp, vertical = 4.dp),
         ) {
+            Text(stringResource(Res.string.manga_mark_as), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             TextButton(onClick = onRead) { Text(stringResource(Res.string.manga_status_read)) }
             TextButton(onClick = onReadUpTo) { Text(stringResource(Res.string.manga_read_up_to)) }
             TextButton(onClick = onUnread) { Text(stringResource(Res.string.manga_status_unread)) }
-            TextButton(onClick = onBookmark) { Text(stringResource(if (bookmarked) Res.string.manga_bookmark_remove else Res.string.manga_bookmark)) }
         }
     }
 }

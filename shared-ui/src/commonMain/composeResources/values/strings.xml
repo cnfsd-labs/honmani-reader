@@ -483,6 +483,7 @@
     <string name="library_hidden_shelf">Hidden · %1$d</string>
     <string name="action_close_hidden">Back to the library</string>
     <string name="library_all_finished">You have finished every book here.</string>
+    <string name="library_as_list">Show as a list</string>
     <string name="library_hide_finished">Hide finished</string>
     <plurals name="library_finished_left_out">
         <item quantity="one">%1$d finished · Show</item>
@@ -864,6 +865,10 @@
     <string name="card_style_honmani">Honmani</string>
     <string name="card_style_sentence">Sentence</string>
     <string name="card_style_custom">My own</string>
+    <string name="anki_style_ask_title">Which card?</string>
+    <string name="anki_style_ask_text">Anki already has your note type %1$s. Honmani can fill its fields, or make its own cards. You can change this and the deck in Settings → Flashcards.</string>
+    <string name="anki_style_ask_mine">Use %1$s</string>
+    <string name="anki_style_ask_honmani">Honmani’s card</string>
     <string name="custom_note_type">My own note type</string>
     <string name="custom_note_type_current">Note type: %1$s. Tap to change which field gets what.</string>
     <string name="custom_note_type_intro">Choose your note type, then say what goes into each of its fields. Honmani never adds fields to it or changes its cards: fields you leave empty stay empty.</string>
@@ -880,14 +885,19 @@
     <string name="custom_source_furigana">Word with furigana (ruby)</string>
     <string name="custom_source_furigana_plain">Word with furigana (Anki brackets)</string>
     <string name="custom_source_meaning">Meanings</string>
+    <string name="custom_source_glossary">Meanings of every dictionary</string>
     <string name="custom_source_sentence_marked">Sentence, word in bold</string>
     <string name="custom_source_sentence_plain">Sentence, no mark</string>
     <string name="custom_source_book">Book title</string>
     <string name="custom_source_word_audio">Word audio</string>
     <string name="custom_source_sentence_audio">Sentence audio</string>
     <string name="custom_source_pitch">Pitch accent</string>
+    <string name="custom_source_pitch_position">Pitch accent as a number</string>
+    <string name="custom_source_pitch_category">Pitch accent by name (heiban…)</string>
     <string name="custom_source_frequency">Frequency</string>
+    <string name="custom_source_frequency_rank">Frequency rank, for sorting</string>
     <string name="custom_source_picture">Picture</string>
+    <string name="custom_source_tick">x (turns a kind of card on)</string>
     <string name="anki_custom_not_chosen">No note type of your own is chosen. Pick one in Settings → Flashcards → Anki → Card type → My own.</string>
     <string name="anki_custom_missing">The note type "%1$s" is not in Anki any more. Pick it again in Settings → Flashcards → Anki → Card type → My own.</string>
     <string name="anki_custom_no_word">No field of "%1$s" is set to take the word. Check it in Settings → Flashcards → Anki → Card type → My own.</string>
@@ -1618,6 +1628,8 @@
     <string name="review_asked_again">%1$s comes back at the end</string>
     <string name="review_settings_new_per_day">New words per day</string>
     <string name="review_settings_new_per_day_details">New words each day, from your Learning list and your Anki decks together.</string>
+    <string name="review_settings_new_starred_only">New words: only starred</string>
+    <string name="review_settings_new_starred_only_details">Words you only looked up stay in your list and are not asked. Anki decks are not affected.</string>
     <string name="review_settings_reviews_per_day">Reviews per day</string>
     <string name="review_settings_reviews_per_day_details">At most this many a day, the longest overdue first.</string>
     <string name="review_settings_no_limit">No limit</string>
@@ -2202,6 +2214,8 @@
     <string name="reader_settings_edge_zone_narrow">Narrow</string>
     <string name="reader_settings_edge_zone_medium">Medium</string>
     <string name="reader_settings_edge_zone_wide">Wide</string>
+    <string name="reader_settings_page_turn">Soft page turn</string>
+    <string name="reader_settings_page_turn_details">The next page glides in. For books shown in pages.</string>
     <string name="reader_settings_edge_forward">Both edges turn forward</string>
     <string name="reader_settings_edge_forward_details">For one hand: both edges go to the next page.</string>
     <string name="reader_settings_book_gothic">Keep the book's gothic text</string>
@@ -2495,7 +2509,7 @@
     <string name="manga_display_warm">Warmer, for the evening</string>
     <string name="manga_display_invert">White on black</string>
     <string name="manga_display_rotation">Screen</string>
-    <string name="manga_rotation_auto">Turns with the phone</string>
+    <string name="manga_rotation_auto">Automatic</string>
     <string name="manga_rotation_portrait">Upright</string>
     <string name="manga_rotation_landscape">Sideways</string>
     <string name="manga_display_page_number">Page number</string>
@@ -2517,6 +2531,7 @@
     </plurals>
     <string name="manga_select">Select</string>
     <string name="manga_select_all">Select all</string>
+    <string name="manga_mark_as">Mark as</string>
     <string name="manga_read_up_to">Read up to here</string>
     <string name="manga_bookmark">Bookmark</string>
     <string name="manga_bookmark_remove">Remove bookmark</string>

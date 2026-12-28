@@ -23,6 +23,11 @@ class ReviewSettings(private val preferences: KeyValueStore) {
     /** Most reviews a day ([ReviewLimit.CHOICES]); [ReviewLimit.NO_LIMIT]: all that are due. */
     val reviewsPerDay: StateFlow<Int> = _reviewsPerDay.asStateFlow()
 
+    private val _newStarredOnly = MutableStateFlow(preferences.getBoolean(KEY_NEW_STARRED_ONLY, false))
+
+    /** Only starred words become new cards, for readers who pick their words; off: every Learning word. */
+    val newStarredOnly: StateFlow<Boolean> = _newStarredOnly.asStateFlow()
+
     private val _showSentence = MutableStateFlow(preferences.getBoolean(KEY_SENTENCE, true))
 
     /** The front shows the saved sentence with the word marked; off: the word alone. */
@@ -73,6 +78,11 @@ class ReviewSettings(private val preferences: KeyValueStore) {
         preferences.edit { putInt(KEY_REVIEWS_PER_DAY, _reviewsPerDay.value) }
     }
 
+    fun setNewStarredOnly(value: Boolean) {
+        _newStarredOnly.value = value
+        preferences.edit { putBoolean(KEY_NEW_STARRED_ONLY, value) }
+    }
+
     fun setShowSentence(value: Boolean) {
         _showSentence.value = value
         preferences.edit { putBoolean(KEY_SENTENCE, value) }
@@ -117,6 +127,7 @@ class ReviewSettings(private val preferences: KeyValueStore) {
     fun reload() {
         _newPerDay.value = storedNewPerDay()
         _reviewsPerDay.value = storedReviewsPerDay()
+        _newStarredOnly.value = preferences.getBoolean(KEY_NEW_STARRED_ONLY, false)
         _showSentence.value = preferences.getBoolean(KEY_SENTENCE, true)
         _mangaPicture.value = preferences.getBoolean(KEY_MANGA_PICTURE, true)
         _speakers.value = preferences.getBoolean(KEY_SPEAKERS, true)
@@ -144,6 +155,7 @@ class ReviewSettings(private val preferences: KeyValueStore) {
     companion object {
         const val KEY_NEW_PER_DAY = "review_new_per_day"
         const val KEY_REVIEWS_PER_DAY = "review_reviews_per_day"
+        const val KEY_NEW_STARRED_ONLY = "review_new_starred_only"
         const val KEY_SENTENCE = "review_show_sentence"
         const val KEY_MANGA_PICTURE = "review_manga_picture"
         const val KEY_SPEAKERS = "review_speakers"

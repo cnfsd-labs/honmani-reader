@@ -54,8 +54,8 @@ interface ReadingStore {
  * position and is saved on every page turn (`reading-activity.js` reports each one). Turning
  * the page forward counts the characters of the page left, if it was on screen for at least
  * [MIN_PAGE_SECONDS] (pages flicked through are not read), and up to what fits the time it was
- * on screen ([MAX_CHARACTERS_PER_SECOND]): a jump forward through the table of contents is not
- * reading. Going back counts nothing. ttu's reports of all positions (from the library) count
+ * on screen ([MAX_CHARACTERS_PER_SECOND]). A jump forward (contents, slider, search) is longer than
+ * this book's pages ([isJump]) and counts as one page: the one left. Going back counts nothing. ttu's reports of all positions (from the library) count
  * what page turns missed, with a little allowance for reading before the app last stopped.
  * A page turn in a book without a stored position only stores it.
  *
@@ -106,6 +106,9 @@ class ReadingTracker(
 
     /** Time of page turns that kept the position, waiting for the turn that moves it. */
     private val carried = HashMap<Long, Map<String, Long>>()
+
+    /** The lengths in characters of the last pages turned, by book: what tells a jump from a page. */
+    private val pages = HashMap<Long, List<Long>>()
 
     /** Milliseconds counted but not written yet, by book and day. */
     private val pending = HashMap<Pair<Long, String>, Long>()
@@ -183,7 +186,7 @@ class ReadingTracker(
                 val byDay = onThisPage.sumWith(synchronized(lock) { carried.remove(ttuId).orEmpty() })
                 val seconds = byDay.values.sum() / 1_000
                 val read = if (seconds >= MIN_PAGE_SECONDS) {
-                    (characters - before).coerceIn(0L, seconds * MAX_CHARACTERS_PER_SECOND)
+                    onePage(ttuId, characters - before).coerceIn(0L, seconds * MAX_CHARACTERS_PER_SECOND)
                 } else {
                     0L
                 }
@@ -202,6 +205,15 @@ class ReadingTracker(
                 safely { store.setPosition(ttuId, characters) }
             }
         })
+    }
+
+    /** The part of a move forward by [moved] that was a page: all of it, or after a jump about the page left. */
+    private fun onePage(ttuId: Long, moved: Long): Long = synchronized(lock) {
+        if (moved <= 0) return 0L
+        val last = pages[ttuId].orEmpty()
+        if (isJump(moved, last)) return if (last.isEmpty()) 0L else last.sorted()[last.size / 2]
+        pages[ttuId] = (last + moved).takeLast(PAGES_KEPT)
+        moved
     }
 
     /** ttu reported reading positions: characters read up to each book's position. */
@@ -398,6 +410,21 @@ class ReadingTracker(
 
         /** Faster than anyone reads Japanese (about 1,800 characters a minute). */
         const val MAX_CHARACTERS_PER_SECOND = 30L
+
+        /** So many pages are remembered to know how long a page of the book is. */
+        private const val PAGES_KEPT = 9
+
+        /** No page of a phone or tablet holds more, whatever its font. */
+        const val MAX_PAGE_CHARACTERS = 2_000L
+
+        /** A move shorter than this is never a jump: pages differ, with their pictures and headings. */
+        private const val MIN_JUMP_CHARACTERS = 600L
+
+        /** Whether moving [moved] characters forward is a jump, given the lengths of the [last] pages. */
+        fun isJump(moved: Long, last: List<Long>): Boolean {
+            if (last.size < 3) return moved > MAX_PAGE_CHARACTERS
+            return moved > (last.sorted()[last.size / 2] * 3).coerceIn(MIN_JUMP_CHARACTERS, MAX_PAGE_CHARACTERS)
+        }
 
         /** Allowance for characters read before the app last stopped (time not counted then). */
         const val SLACK_CHARACTERS = 500L

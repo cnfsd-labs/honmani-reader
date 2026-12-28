@@ -140,7 +140,7 @@ import app.honmani.reader.ui.ProgressBar
 import app.honmani.reader.ui.ShowOpened
 import app.honmani.reader.ui.anki.KnownFromAnkiDialogs
 import app.honmani.reader.ui.anki.label
-import app.honmani.reader.ui.anki.rememberAnkiAccess
+import app.honmani.reader.ui.anki.rememberCardAccess
 import app.honmani.reader.ui.anki.rememberAnkiEnabled
 import app.honmani.reader.ui.anki.rememberAnkiInstalled
 import app.honmani.reader.ui.anki.rememberKnownFromAnki
@@ -248,7 +248,7 @@ fun WordsScreen(
     }
     val undoLabel = stringResource(Res.string.action_undo)
     val messages = rememberMessages()
-    val anki = rememberAnkiAccess()
+    val anki = rememberCardAccess()
     val ankiEnabled = rememberAnkiEnabled()
     val exportFile = rememberSavePicker("text/plain", viewModel::exportToFile)
     val exportPackage = rememberSavePicker("application/octet-stream", viewModel::exportPackage)
