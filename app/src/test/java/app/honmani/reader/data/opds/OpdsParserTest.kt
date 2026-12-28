@@ -155,4 +155,34 @@ class OpdsParserTest {
         // Without a language, kana in the title decide: kanji alone could be Chinese.
         assertEquals(listOf(false, true), feed.entries.drop(2).map { it.isJapanese })
     }
+
+    @Test
+    fun chaptersOfAManga_asKomgaAndKavitaListThem() {
+        val komga = OpdsParser.parseFeed(
+            """
+            <feed xmlns="http://www.w3.org/2005/Atom"><title>よつば</title>
+              <entry><title>第1話</title><id>0S1</id>
+                <link type="application/zip" rel="http://opds-spec.org/acquisition" href="/opds/v1.2/books/0S1/file/%E7%AC%AC1.cbz"/></entry>
+              <entry><title>資料</title><id>0S2</id>
+                <link type="application/zip" rel="http://opds-spec.org/acquisition" href="/opds/v1.2/books/0S2/file/data.zip"/></entry>
+            </feed>
+            """.trimIndent().toByteArray(),
+            "https://nas/opds/v1.2/series/A",
+        )
+        assertEquals("https://nas/opds/v1.2/books/0S1/file/%E7%AC%AC1.cbz", komga.entries[0].comic?.url)
+        assertFalse(komga.entries[0].hasOnlyOtherFormats)
+        assertNull(komga.entries[1].comic)
+
+        // The chapter to go on with comes twice, and every volume's chapters are numbered from one again.
+        fun entry(title: String, id: Int, file: String) =
+            """<entry><title>$title</title><id>$id</id><link rel="http://opds-spec.org/acquisition/open-access" type="application/x-cbz" href="$file"/></entry>"""
+        val kavita = OpdsParser.parseFeed(
+            """<feed xmlns="http://www.w3.org/2005/Atom"><title>よつば - Storyline</title>${
+                entry("Continue Reading from: 2", 2, "/api/opds/K/2.cbz") + entry("1", 1, "/api/opds/K/1.cbz") +
+                    entry("2", 2, "/api/opds/K/2.cbz") + entry("3", 1, "/api/opds/K/3.cbz")
+            }</feed>""".toByteArray(),
+            "https://nas/api/opds/K/series/1",
+        )
+        assertEquals(listOf("1", "2", "3"), kavita.entries.map { it.title })
+    }
 }

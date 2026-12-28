@@ -7,19 +7,27 @@ import app.honmani.reader.data.library.BookEntity
 import app.honmani.reader.data.library.BookFormat
 import app.honmani.reader.data.library.BookImporter
 import app.honmani.reader.data.library.BookSource
+import app.honmani.reader.data.manga.MangaLibraryStore
+import app.honmani.reader.data.manga.MangaPositions
+import app.honmani.reader.data.manga.MangaServerNotes
 import app.honmani.reader.data.opds.CredentialCipher
 import app.honmani.reader.data.opds.EPUB_TYPE
 import app.honmani.reader.data.opds.OpdsClient
 import app.honmani.reader.data.opds.OpdsRepository
 import app.honmani.reader.data.opds.TEXT_TYPE
+import app.honmani.reader.sharedui.manga.MangaServers
 import app.honmani.reader.ui.library.BookAdder
 import app.honmani.reader.ui.reader.TtuLibrary
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -50,6 +58,7 @@ class OpdsViewModelTest {
     private lateinit var repository: OpdsRepository
     private lateinit var viewModel: OpdsViewModel
     private val server = FeedServer()
+    private val store by lazy { MangaLibraryStore(File(folder.root, "manga")) }
     private val stopped = Collections.synchronizedList(mutableListOf<Long>())
 
     @Before
@@ -71,6 +80,16 @@ class OpdsViewModelTest {
             bookDao = database.bookDao(),
             downloadsDir = File(folder.root, "downloads"),
             stopAutoImport = { stopped += it },
+            manga = MangaServers(
+                notes = MangaServerNotes(File(folder.root, "manga-servers.json")),
+                repository = repository,
+                client = client,
+                positions = MangaPositions(client, "Test") { "test" },
+                store = store,
+                dataDir = File(folder.root, "manga"),
+                downloadsDir = File(folder.root, "downloads"),
+                scope = CoroutineScope(Dispatchers.IO),
+            ),
         )
     }
 
@@ -166,6 +185,32 @@ class OpdsViewModelTest {
     }
 
     @Test
+    fun aWholeSeries_isDownloaded_followed_andOpenedFromItsList() = runBlocking {
+        val id = repository.save(null, "Komga", address, null, null, autoImport = false)
+        val collecting = launch(Dispatchers.Unconfined) { viewModel.uiState.collect {} }
+        val state = { viewModel.uiState.value }
+        viewModel.openCatalog(repository.catalogs.first().single { it.id == id })
+        eventually { state().browsing?.page != null }
+        assertNull("books are no series", state().series)
+
+        viewModel.openFeed("$address/series/A", "よつば")
+        eventually { state().series != null }
+        assertEquals(SeriesState(), state().series)
+
+        viewModel.followSeries(true)
+        eventually { state().series?.followed == true }
+        assertEquals("only what is new comes by itself", 0, store.state.value.chapters.size)
+
+        viewModel.downloadSeries()
+        eventually { state().series == SeriesState(followed = true, complete = true) }
+        assertEquals(listOf("第1話", "第2話"), store.state.value.chapters.map { it.title }.sorted())
+        val entry = state().browsing!!.page!!.entries.first()
+        assertEquals(store.state.value.chapters.single { it.title == "第1話" }.canonicalChapterKey, viewModel.chapter(entry)!!.chapter)
+        eventually { state().downloads.isEmpty() }
+        collecting.cancel()
+    }
+
+    @Test
     fun dismissingEditorCancelsInFlightSave() = runBlocking {
         val gate = CountDownLatch(1)
         server.holdConnect = gate
@@ -231,11 +276,13 @@ private class FeedServer {
                 }
                 feed(book("c", "eng") + book("d", "jpn"), "")
             }
+            "/opds/series/A" -> feed(chapter(1) + chapter(2), "").replace("Calibre", "よつば")
             else -> null
         }
         val out = client.getOutputStream()
-        val bytes = body?.toByteArray() ?: ByteArray(0)
-        val status = if (body == null) "404 Not Found" else "200 OK"
+        val archive = if (path.endsWith(".cbz")) cbz() else null
+        val bytes = archive ?: body?.toByteArray() ?: ByteArray(0)
+        val status = if (body == null && archive == null) "404 Not Found" else "200 OK"
         out.write(
             "HTTP/1.1 $status\r\nContent-Type: application/atom+xml\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n"
                 .toByteArray(),
@@ -253,6 +300,17 @@ private class FeedServer {
         """<entry><title>本$name</title><id>urn:$name</id>""" +
             """<dcterms:language xmlns:dcterms="http://purl.org/dc/terms/">$language</dcterms:language>""" +
             """<link rel="http://opds-spec.org/acquisition" href="/download/$name.epub" type="$EPUB_TYPE"/></entry>"""
+
+    private fun chapter(number: Int) =
+        """<entry><title>第${number}話</title><id>$number</id>""" +
+            """<link rel="http://opds-spec.org/acquisition" href="/opds/%E7%AC%AC$number%E8%A9%B1.cbz" type="application/zip"/></entry>"""
+
+    private fun cbz(): ByteArray = ByteArrayOutputStream().also { out ->
+        ZipOutputStream(out).use {
+            it.putNextEntry(ZipEntry("1.jpg"))
+            it.write(byteArrayOf(1, 2, 3))
+        }
+    }.toByteArray()
 
     private companion object {
         const val NAV = "application/atom+xml;profile=opds-catalog"

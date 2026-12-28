@@ -103,9 +103,14 @@ class OpdsClient(
 
     suspend fun bytes(server: OpdsServer, url: String, limit: Int): ByteArray = bytesAt(server, url, limit).first
 
+    /** Sends [json] to [url]; a server that knows better (409: something newer) is left with what it has. */
+    suspend fun put(server: OpdsServer, url: String, json: String) = request(server, url, json, "PUT") { _, _ -> }
+
+    suspend fun delete(server: OpdsServer, url: String) = request(server, url, null, "DELETE") { _, _ -> }
+
     /** The bytes of [url] and the address they came from after redirects. */
     private suspend fun bytesAt(server: OpdsServer, url: String, limit: Int): Pair<ByteArray, String> =
-        request(server, url) { connection, finalUrl ->
+        request(server, url, null) { connection, finalUrl ->
             if (connection.contentLengthLong > limit) tooLarge(url)
             (connection.inputStream.use { it.readUpTo(limit) ?: tooLarge(url) }) to finalUrl
         }
@@ -118,11 +123,12 @@ class OpdsClient(
         server: OpdsServer,
         url: String,
         destination: File,
+        maxBytes: Long = MAX_BOOK_BYTES,
         onProgress: (bytesDone: Long, bytesTotal: Long) -> Unit,
-    ): String? = request(server, url) { connection, _ ->
+    ): String? = request(server, url, null) { connection, _ ->
         val total = connection.contentLengthLong
         // The import refuses a larger book: don't download it first.
-        if (total > MAX_BOOK_BYTES) tooLarge(url)
+        if (total > maxBytes) tooLarge(url)
         var done = 0L
         connection.inputStream.use { input ->
             destination.outputStream().use { output ->
@@ -133,7 +139,7 @@ class OpdsClient(
                     if (read < 0) break
                     output.write(buffer, 0, read)
                     done += read
-                    if (done > MAX_BOOK_BYTES) tooLarge(url)
+                    if (done > maxBytes) tooLarge(url)
                     onProgress(done, total)
                 }
             }
@@ -151,6 +157,8 @@ class OpdsClient(
     private suspend fun <T> request(
         server: OpdsServer,
         url: String,
+        body: String?,
+        method: String = "GET",
         read: suspend (HttpURLConnection, String) -> T,
     ): T = withContext(Dispatchers.IO) {
         var current = url
@@ -162,7 +170,7 @@ class OpdsClient(
             if (!isWeb(current)) {
                 throw OpdsException(OpdsException.Reason.NOT_A_CATALOGUE, "Not a web address")
             }
-            val login = login(server, current)
+            val login = login(server, current, method)
             val connection = try {
                 (URL(current).openConnection() as HttpURLConnection).apply {
                     connectTimeout = connectTimeoutMs
@@ -171,6 +179,11 @@ class OpdsClient(
                     setRequestProperty("User-Agent", USER_AGENT)
                     setRequestProperty("Accept", ACCEPT)
                     login?.let { setRequestProperty("Authorization", it) }
+                    requestMethod = method
+                    if (body != null) {
+                        doOutput = true
+                        setRequestProperty("Content-Type", "application/json")
+                    }
                 }
             } catch (e: IOException) {
                 throw networkError(e)
@@ -180,6 +193,7 @@ class OpdsClient(
             }
             try {
                 val status = try {
+                    if (body != null) connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
                     connection.responseCode
                 } catch (e: IOException) {
                     NetworkLog.shared.failed(NetworkPurpose.BOOK_SERVER, current, e)
@@ -187,7 +201,8 @@ class OpdsClient(
                 }
                 NetworkLog.shared.answered(NetworkPurpose.BOOK_SERVER, current, status, connection.contentLengthLong)
                 when (status) {
-                    in 200..299 -> return@withContext try {
+                    in 200..299, 409 -> return@withContext try {
+                        if (status == 409 && method != "PUT") throw OpdsException(OpdsException.Reason.SERVER, "The server answered $status")
                         read(connection, current)
                     } catch (e: OpdsException) {
                         throw e
@@ -238,13 +253,13 @@ class OpdsClient(
      * The Authorization header for [url]: Digest once the origin asked for it, else Basic; none
      * over http until the server has asked.
      */
-    private fun login(server: OpdsServer, url: String): String? {
+    private fun login(server: OpdsServer, url: String, method: String): String? {
         val basic = authorization(server, url) ?: return null
         if (!logins.maySend(url)) return null
         val digest = digests[originOf(url)] ?: return basic
         val uri = URI(url)
         val target = (uri.rawPath?.ifEmpty { null } ?: "/") + (uri.rawQuery?.let { "?$it" } ?: "")
-        return digest.authorization(server.username!!, server.password.orEmpty(), "GET", target)
+        return digest.authorization(server.username!!, server.password.orEmpty(), method, target)
     }
 
     private fun tooLarge(url: String): Nothing =

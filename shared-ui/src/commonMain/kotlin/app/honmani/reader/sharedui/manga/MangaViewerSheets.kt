@@ -67,6 +67,8 @@ import app.honmani.reader.sharedui.resources.manga_display_page_number
 import app.honmani.reader.sharedui.resources.manga_display_page_number_details
 import app.honmani.reader.sharedui.resources.manga_display_pair_shift
 import app.honmani.reader.sharedui.resources.manga_display_pair_shift_details
+import app.honmani.reader.sharedui.resources.manga_display_pair_sideways
+import app.honmani.reader.sharedui.resources.manga_display_pair_sideways_details
 import app.honmani.reader.sharedui.resources.manga_display_pair_wide
 import app.honmani.reader.sharedui.resources.manga_display_pair_wide_details
 import app.honmani.reader.sharedui.resources.manga_display_rotation
@@ -119,6 +121,7 @@ fun MangaDisplaySheet(
     val pairOnlyWide by settings.pairOnlyWide.collectAsState()
     val cropMargins by settings.cropMargins.collectAsState()
     val panels by settings.panelByPanel.collectAsState()
+    val pairSideways by settings.pairSideways.collectAsState()
     val colors = ListItemDefaults.colors(containerColor = Color.Transparent)
     // No shade over the page: how dark it gets is what is being set.
     PullDownSheet(onDismiss = onDismiss, scrimColor = Color.Transparent) {
@@ -174,7 +177,13 @@ fun MangaDisplaySheet(
                     summary = Res.string.manga_display_pair_wide_details, colors = colors,
                 )
             }
-            if (series?.readingMode == MangaReadingMode.DOUBLE_SPREAD) {
+            if (series == null || series.readingMode == MangaReadingMode.RTL_PAGED) {
+                SettingsSwitchRow(
+                    Res.string.manga_display_pair_sideways, pairSideways, settings::setPairSideways,
+                    summary = Res.string.manga_display_pair_sideways_details, colors = colors,
+                )
+            }
+            if (series?.readingMode == MangaReadingMode.DOUBLE_SPREAD || pairSideways && series?.readingMode == MangaReadingMode.RTL_PAGED) {
                 SettingsSwitchRow(
                     Res.string.manga_display_pair_shift, series.pairedFromCover,
                     { on -> container.applicationScope.launch(Dispatchers.IO) { container.mangaLibraryStore.setPairedFromCover(series.seriesId, on) } },

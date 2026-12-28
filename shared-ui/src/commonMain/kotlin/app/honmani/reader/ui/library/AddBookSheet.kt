@@ -17,6 +17,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -103,32 +104,7 @@ fun AddBookSheet(
                 colors = colors,
                 modifier = Modifier.clickable(role = Role.Button, onClick = onFreeBooks),
             )
-            for (catalog in catalogs) {
-                ListItem(
-                    leadingContent = { Icon(painterResource(Res.drawable.ic_cloud), contentDescription = null) },
-                    headlineContent = { Text(catalog.title) },
-                    supportingContent = {
-                        if (catalog.needsPassword) {
-                            Text(stringResource(Res.string.catalog_password_needed), color = MaterialTheme.colorScheme.error)
-                        } else {
-                            Text(catalog.url.substringAfter("://"))
-                        }
-                    },
-                    trailingContent = {
-                        IconButton(onClick = { onEditCatalog(catalog) }) {
-                            Icon(
-                                Icons.Filled.Edit,
-                                contentDescription = stringResource(Res.string.catalog_edit_title),
-                            )
-                        }
-                    },
-                    colors = colors,
-                    // Opening it would only fail for the missing password: ask for it instead.
-                    modifier = Modifier.clickable(role = Role.Button) {
-                        if (catalog.needsPassword) onEditCatalog(catalog) else onOpenCatalog(catalog)
-                    },
-                )
-            }
+            CatalogRows(catalogs, onOpenCatalog, onEditCatalog, colors)
             ListItem(
                 leadingContent = { Icon(Icons.Filled.Add, contentDescription = null) },
                 headlineContent = { Text(stringResource(Res.string.catalog_add_title)) },
@@ -155,5 +131,36 @@ fun AddBookSheet(
                 modifier = Modifier.clickable(role = Role.Button, onClick = onExport),
             )
         }
+    }
+}
+
+/** The reader's own servers, to browse or change. */
+@Composable
+internal fun CatalogRows(catalogs: List<OpdsCatalog>, onOpenCatalog: (OpdsCatalog) -> Unit, onEditCatalog: (OpdsCatalog) -> Unit, colors: ListItemColors) {
+    for (catalog in catalogs) {
+        ListItem(
+            leadingContent = { Icon(painterResource(Res.drawable.ic_cloud), contentDescription = null) },
+            headlineContent = { Text(catalog.title) },
+            supportingContent = {
+                if (catalog.needsPassword) {
+                    Text(stringResource(Res.string.catalog_password_needed), color = MaterialTheme.colorScheme.error)
+                } else {
+                    Text(catalog.url.substringAfter("://"))
+                }
+            },
+            trailingContent = {
+                IconButton(onClick = { onEditCatalog(catalog) }) {
+                    Icon(
+                        Icons.Filled.Edit,
+                        contentDescription = stringResource(Res.string.catalog_edit_title),
+                    )
+                }
+            },
+            colors = colors,
+            // Opening it would only fail for the missing password: ask for it instead.
+            modifier = Modifier.clickable(role = Role.Button) {
+                if (catalog.needsPassword) onEditCatalog(catalog) else onOpenCatalog(catalog)
+            },
+        )
     }
 }

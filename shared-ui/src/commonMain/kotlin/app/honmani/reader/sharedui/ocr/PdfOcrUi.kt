@@ -396,8 +396,9 @@ fun OcrModelsCard(
     }
 }
 
+/** Something to download once: what it is, its size, and Download or Delete. */
 @Composable
-private fun OcrBundleRow(
+internal fun OcrBundleRow(
     title: String,
     description: String,
     installed: Boolean,

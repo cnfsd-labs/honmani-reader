@@ -560,6 +560,11 @@ private fun SettingsRowContent(
         SettingsRow.MANGA_FOLDERS -> MangaFoldersSettingsSection()
         SettingsRow.MIHON_AUTO_SYNC -> MihonAutoSyncSection()
         SettingsRow.MANGA_ONLINE_COVERS -> MangaOnlineCoversSwitch()
+        SettingsRow.MANGA_SERVER_PLACES -> {
+            val settings = LocalHonmaniContainer.current.mangaShelfSettings
+            val on by settings.serverPlaces.collectAsStateWithLifecycle()
+            SettingsSwitchRow(entry = SettingsEntry.MANGA_SERVER_PLACES, checked = on, onCheckedChange = settings::setServerPlaces)
+        }
         SettingsRow.MANGA_DISPLAY -> MangaDisplayRow()
         SettingsRow.MANGA_READ_AHEAD -> MangaReadAheadSection(onNeedModels = { onOpenPage(SettingsPage.OCR_MODELS) })
         SettingsRow.PROGRESS_SYNC -> ProgressSyncSection()

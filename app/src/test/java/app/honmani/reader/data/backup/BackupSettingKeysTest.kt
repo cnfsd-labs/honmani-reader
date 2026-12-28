@@ -64,6 +64,7 @@ class BackupSettingKeysTest {
                 "anki_enabled" to "boolean",
                 "anki_audio" to "string",
                 "anki_sentence_speed" to "string",
+                "word_recordings_address" to "string",
                 "anki_audiobook_sentences" to "boolean",
                 "anki_google_voice" to "string",
                 "anki_deck" to "string",

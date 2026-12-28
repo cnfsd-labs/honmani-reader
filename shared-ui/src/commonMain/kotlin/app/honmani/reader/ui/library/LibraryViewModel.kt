@@ -34,11 +34,7 @@ import app.honmani.reader.data.library.TreeWalker
 import app.honmani.reader.data.library.WatchedFolder
 import app.honmani.reader.data.library.WatchedFolderScan
 import app.honmani.reader.data.library.bookFileName
-import app.honmani.reader.data.manga.ComicInfo
-import app.honmani.reader.data.manga.MangaArchive
 import app.honmani.reader.data.manga.MangaLibraryStore
-import app.honmani.reader.data.manga.MangaSeriesId
-import app.honmani.reader.data.ocr.PlatformImages
 import app.honmani.reader.data.ocr.computeSha256
 import app.honmani.reader.data.ocr.openPdfPageSource
 import app.honmani.reader.data.opds.AutoImportStatus
@@ -52,6 +48,7 @@ import app.honmani.reader.lookup.Romaji
 import app.honmani.reader.lookup.TextReading
 import app.honmani.reader.readaloud.AudiobookExportResult
 import app.honmani.reader.readaloud.LibraryAudiobooks
+import app.honmani.reader.sharedui.manga.importMangaFile
 import app.honmani.reader.sharedui.platform.HonmaniContainer
 import app.honmani.reader.sharedui.platform.textOf
 import app.honmani.reader.sharedui.resources.Res
@@ -844,28 +841,8 @@ class LibraryViewModel(
     ) {
         try {
             val importedTitle = withContext(Dispatchers.IO) {
-                val cbzFile = picked.input.use { stream ->
-                    MangaArchive.importStandaloneCbz(stream, picked.name, dataDir)
-                }
-                val stem = titleStem(picked.name)
-                var comicInfo: ComicInfo? = null
-                var pageCount = 0
-                MangaArchive.openArchive(cbzFile).use { src ->
-                    comicInfo = src.readComicInfo()
-                    pageCount = src.pageCount
-                    val effectiveTitle = comicInfo?.series?.takeIf { it.isNotBlank() } ?: stem
-                    val matched = store.findSeriesByTitleOrAlt(effectiveTitle, listOf(stem))
-                    val seriesIdHint = matched?.seriesId ?: MangaSeriesId.of(effectiveTitle)
-                    writeCoverThumbnail(dataDir, seriesIdHint, src)
-                }
-                val chapter = store.registerStandaloneImport(
-                    seriesTitle = stem,
-                    chapterTitle = stem,
-                    cbzFile = cbzFile,
-                    comicInfo = comicInfo,
-                    pageCount = pageCount,
-                )
-                store.seriesById(chapter.seriesId)?.title ?: stem
+                val chapter = picked.input.use { importMangaFile(store, dataDir, it, picked.name) }
+                store.seriesById(chapter.seriesId)?.title ?: chapter.title
             }
             _mangaImported.trySend(Unit)
             _notices.send(LibraryNotice.MangaImported(importedTitle))
@@ -876,28 +853,6 @@ class LibraryViewModel(
         } catch (e: Exception) {
             logWarning("Honmani.manga", "Standalone CBZ import failed", e)
             _notices.send(LibraryNotice.Unreadable(picked.name))
-        }
-    }
-
-    private fun writeCoverThumbnail(
-        dataDir: File,
-        seriesId: String,
-        source: app.honmani.reader.data.manga.MangaChapterSource,
-    ) {
-        val coversDir = File(dataDir, "manga-covers")
-        val dest = File(coversDir, "$seriesId.jpg")
-        if (dest.isFile) return
-        val bytes = runCatching { source.readPageBytes(0) }.getOrNull() ?: return
-        runCatching {
-            val decoded = PlatformImages.decode(bytes, maxDimension = 360) ?: return
-            val encoded = PlatformImages.encodeJpeg(decoded, quality = 82)
-            coversDir.mkdirs()
-            val tmp = File(coversDir, "${dest.name}.tmp")
-            tmp.writeBytes(encoded)
-            if (!tmp.renameTo(dest)) {
-                tmp.copyTo(dest, overwrite = true)
-                tmp.delete()
-            }
         }
     }
 

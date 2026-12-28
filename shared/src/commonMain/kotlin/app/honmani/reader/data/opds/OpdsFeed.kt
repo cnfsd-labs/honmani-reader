@@ -10,6 +10,13 @@ import org.xml.sax.SAXException
 const val EPUB_TYPE = "application/epub+zip"
 const val TEXT_TYPE = "text/plain"
 
+private val COMIC_TYPES = setOf("application/vnd.comicbook+zip", "application/x-cbz")
+
+/** Komga calls a `.cbz` what it is inside. */
+private val ZIP_TYPES = setOf("application/zip", "application/x-zip-compressed", "application/octet-stream")
+
+private fun String.isCbz() = substringBefore('?').endsWith(".cbz", ignoreCase = true)
+
 /** One page of an OPDS 1.x catalogue (an Atom feed). URLs are absolute. */
 data class OpdsFeed(
     val title: String,
@@ -39,8 +46,12 @@ data class OpdsEntry(
         get() = acquisitions.firstOrNull { it.type == EPUB_TYPE }
             ?: acquisitions.firstOrNull { it.type == TEXT_TYPE }
 
+    /** A chapter or volume of a manga as an archive of pictures, where there is no [book]. */
+    val comic: OpdsAcquisition?
+        get() = if (book != null) null else acquisitions.firstOrNull { it.type in COMIC_TYPES || it.type in ZIP_TYPES && it.url.isCbz() }
+
     /** A book in formats Honmani can't open (PDF, MOBI, …). */
-    val hasOnlyOtherFormats: Boolean get() = book == null && acquisitions.isNotEmpty()
+    val hasOnlyOtherFormats: Boolean get() = book == null && comic == null && acquisitions.isNotEmpty()
 
     /**
      * Whether this is a Japanese book: by its language code, or, if the catalogue gives none,
@@ -101,7 +112,10 @@ object OpdsParser {
         return OpdsFeed(
             title = root.childText("title").orEmpty(),
             // Ids key the list, so a feed that repeats one shows it once.
-            entries = root.childElements("entry").mapNotNull { parseEntry(it, baseUrl) }.distinctBy { it.id },
+            entries = root.childElements("entry").mapNotNull { parseEntry(it, baseUrl) }
+                // Kavita puts "Continue reading from: …" before the chapters: the same file, again in its place.
+                .let { all -> all.filterIndexed { i, entry -> entry.comic == null || all.subList(i + 1, all.size).none { it.id == entry.id } } }
+                .distinctBy { it.id },
             nextUrl = links.firstOrNull { it.getAttribute("rel") == "next" }
                 ?.let { resolve(baseUrl, it.getAttribute("href")) },
             search = template?.let { OpdsSearch.Template(it) }
@@ -138,8 +152,10 @@ object OpdsParser {
         val thumbnail = THUMBNAIL_RELS.firstNotNullOfOrNull { rel ->
             links.firstOrNull { it.getAttribute("rel") == rel }
         }
+        val comic = OpdsEntry(id = "", title = "", acquisitions = acquisitions).comic
         return OpdsEntry(
-            id = entry.childText("id") ?: feedUrl ?: acquisitions.firstOrNull()?.url ?: title,
+            // Kavita numbers the chapters of each series from one, so theirs is the file's address.
+            id = comic?.url ?: entry.childText("id") ?: feedUrl ?: acquisitions.firstOrNull()?.url ?: title,
             title = title,
             authors = entry.childElements("author").mapNotNull { it.childText("name") },
             summary = summary(entry),

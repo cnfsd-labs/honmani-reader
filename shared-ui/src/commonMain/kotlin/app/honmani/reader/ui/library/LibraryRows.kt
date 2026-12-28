@@ -173,13 +173,16 @@ internal fun EmptyLibrary(
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 8.dp, bottom = 24.dp),
         )
-        // The way in that always works comes first: not everybody has a Japanese book at hand.
-        Button(onClick = { if (dictionaries == DictionaryNeed.MISSING) asking = true else onSample() }) {
-            Text(stringResource(Res.string.library_empty_sample))
-        }
-        OutlinedButton(onClick = onAdd, modifier = Modifier.padding(top = 8.dp)) {
+        // The introduction offered the sample book first: whoever comes here without it has books to bring.
+        Button(onClick = onAdd) {
             Icon(Icons.Filled.Add, contentDescription = null)
             Text(stringResource(Res.string.action_add_book), modifier = Modifier.padding(start = 8.dp))
+        }
+        OutlinedButton(
+            onClick = { if (dictionaries == DictionaryNeed.MISSING) asking = true else onSample() },
+            modifier = Modifier.padding(top = 8.dp),
+        ) {
+            Text(stringResource(Res.string.library_empty_sample))
         }
         TextButton(onClick = onFreeBooks) {
             Text(stringResource(Res.string.library_empty_aozora))

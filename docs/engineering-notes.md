@@ -93,8 +93,14 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
 - **Milestones are stamps** (`SealStamp`, `MilestoneStamp`): each red seal is drawn from its text and a seed, a little worn, so it looks the same
   every time and needs no picture files. 読了 marks finished books, on the end card and as a small 了 on the cover.
 - **The kanji map's card** (`KanjiSky`) draws one dot per jōyō kanji in the map's order; the sky fills as kanji are met.
-- **Manga picture on review answers** (`MangaCut`): the panel around the bubble is cut out of the page when the card is shown; nothing is stored,
-  so a deleted chapter only means no picture. The sentence is found in the page's recognised text, which may differ a little.
+- **Manga picture on review answers** (`MangaPictures`, `MangaPictureStore`): the panel around the bubble is cut out of the page when a word is
+  looked up and kept in `noBackupDir/manga-pictures`, because chapters get deleted while their words are still learned. Words of one panel share a file;
+  over 200 MB the oldest go, never one the reader chose ("Change picture"). Without a kept one it is cut from the page as before; the sentence is
+  found in the page's recognised text, which may differ a little.
+- **Two pages sideways**: a right-to-left series becomes pairs while the window is wider than high (`shownMode`), except panel by panel; the series'
+  own mode is not changed. Panels as wide as the page come in two overlapping halves on an upright screen (`panelSteps`).
+- **An open chapter is read ahead to its end**, then the pages before, stopped when the chapter is left: it is read anyway, and "Find in this chapter" needs it.
+- **Minutes left in a chapter** come from the reader's own time per page (`noteRead`, this device), shown after five pages.
 - **The lookup panel over manga** (and on the desktop) draws words with the book panel's `LookupGroupItem`; the page slides up while the panel
   would cover the bubble (`MangaGestureMath.shiftAbovePanel`).
 - **"You can read this now"** (`NowReadable`, Progress): a sentence in which several words were looked up long ago and all are known by now. The day picks it;
@@ -110,6 +116,12 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
   coordinates as before.
 - **Manga as PDF** (`MangaArchive.PdfChapterSource`): pages are drawn when wanted, 2000 pixels high, by the renderer the PDF books use; nothing is converted.
   In a chosen folder PDFs count only inside a series' folder, or where there are no folders: next to folders they are more likely papers.
+- **Manga from the reader's own server** (`MangaServers`, `MangaPositions`): any OPDS catalogue with `.cbz` files; tried with Komga 1.30 and Kavita
+  0.9. Chapters are downloaded, not streamed: OCR, lookups and reading away from home need the file. Kavita's entry ids repeat between series, so a
+  chapter is known by its address; what is noted leaves out the server's own part, which holds Kavita's key. A followed series brings only what
+  was not there when it was followed, and nothing deleted comes back. The page read to goes both ways with the catalogue's own login, no
+  second account: Komga by its Readium progression (`read-progress` wants PATCH, which Java's client cannot send), Kavita by the KOReader
+  sync it serves for the key in the address (page from one, last page + 1 = finished). What only one side changed counts, else the further page.
 - **Panel by panel** (`MangaPanels`, off by default): own detection, no model. A page is cut along straight gutters (slanted too) that are at least
   80 % paper, so a bubble may lie over them, with something drawn along both sides; rows before columns. Tuned on 39 pages of ブラックジャックによろしく:
   looking further than a few pixels for a frame beside a gutter finds "gutters" inside drawings, unless it is a full one (`FRAME`). It takes about
@@ -220,6 +232,10 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
 - **Package with progress** (`anki/AnkiPackage.kt`): reviewed words go out as review cards (`due` in days from `crt`, `ivl` reaching back to the last review, FSRS memory in `cards.data`, answers in `revlog`, `schedVer` 2: without it Anki turns first "Good" answers into "Easy"),
   so Anki goes on where Honmani was; Anki asks before importing it ("Import any learning progress"). Words Anki reviews itself go out without. A deck's own recordings, picture and sentence come before a made voice,
   and a saved meaning that is no dictionary's first sense was chosen and stands alone. Check against the real program: `uv pip install anki`, `Collection.import_anki_package` with `with_scheduling=True`.
+- **Recorded words** (`WordRecordings`): deck recording, then Kanji alive's archive (kept as one zip, AAC plays everywhere), then the reader's own address, then
+  the voice. `shared/assets/word-recordings.txt` is made from `language-data/ka_data.csv` of kanjialive/kanji-data-media: the n-th example of a kanji is
+  `<kname>_06_<n-th letter>`; checked by comparing lengths of words and files (0.81 against 0.25 when shifted by one). No address is suggested:
+  JapanesePod101's terms are unclear. Yomitan's list answers (`audioSourceList`) work, so its local audio servers do too.
 - **Added Anki decks** (`data/decks`, `ui/decks`): `AnkiPackage` reads .apkg files itself (three formats; the newest is Zstandard, hence zstd-jni).
   A deck is files under `filesDir/decks`, no table: its words are not the reader's until a review starts them (`ReviewRepository.introduceNew`), or
   1,500 of them would flood the word list, the book's marks, every count and the backup. `started.json` keeps a deleted word from coming back. Own
@@ -266,6 +282,10 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
 - **One of each for both apps:** `BookSearchScreen` (search inside a book) and `GlossLines` (definitions, also in the manga panel). Don't rebuild them.
 - **Library pages:** Books and Manga are a pager over one tab bar (`PageTabRow`, the same as in Words and Progress); each page has its own toolbar and tells when its search hides the tabs.
   The bottom bar's Books/Manga follows the page being slid to (`MangaShelfSettings.named`), at once; `open` waits for the settled page, since the accent colour hangs on it.
+- **Two bubbles in one box, small numbers, large signs** (`MangaTextColumns`, `ComicTextDetector`): the columns of one bubble begin at the same height,
+  so a box is cut where a column begins more than 1.2 characters off or stands more than 3.2 away. Numbers standing upright in a column are read once
+  more from a larger cut-out, taken only if that gives more digits. Boxes between 0.2 and 0.4 count where nothing surer is. All three measured on 39
+  pages of ブラックジャックによろしく (every number right, both joined pairs apart, no wrong cut). Pages read by an earlier version keep their text.
 - **Taps in a manga** mean a word, not a character as in a book: a finger hides several. `MangaBubble.characters` has the place of each character
   (CharSpot's boxes, a `.mokuro` line shared evenly); `WordAtTap` goes back to the word's start. The sentence in the panel still takes single characters.
 - **The book page slides up** when the lookup panel would cover the word (`lookup.marked` from `tap-bridge.js`, `pageShift` in `ReaderScreen`), as over

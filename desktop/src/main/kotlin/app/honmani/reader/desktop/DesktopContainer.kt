@@ -185,6 +185,7 @@ class DesktopContainer(
         startGlossIndex()
         startGrading()
         opdsAutoImport.start()
+        applicationScope.launch { mangaServers.check() }
         dictionaryUpdateChecker.start()
         checkAutoBackupOffer()
         syncWithFolder()

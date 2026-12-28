@@ -236,8 +236,8 @@ class MangaPageOcrService(
     }
 
     /**
-     * Non-blocking, cancellable background prefetch of the next [lookahead] (default 2) pages
-     * after [currentPage]. Cancels any previous prefetch job automatically.
+     * Non-blocking, cancellable background prefetch of the pages after [currentPage], then of
+     * those before it. Cancels any previous prefetch job automatically.
      */
     fun prefetchAround(
         scope: CoroutineScope,
@@ -248,12 +248,10 @@ class MangaPageOcrService(
         loader: suspend (Int) -> RgbImage?,
         mokuroPages: Map<Int, MangaPageOcr> = emptyMap(),
         rightToLeft: Boolean = true,
-        lookahead: Int = 2,
     ): Job {
-        val clampedLookahead = lookahead.coerceIn(1, 3)
         val job = scope.launch(Dispatchers.Default) {
-            val end = minOf(pageCount - 1, currentPage + clampedLookahead)
-            for (nextPage in (currentPage + 1)..end) {
+            val pages = (currentPage + 1 until pageCount) + (currentPage - 1 downTo 0)
+            for (nextPage in pages) {
                 ensureActive()
                 if (nextPage in mokuroPages) continue
                 if (cache.get(seriesId, chapterKey, nextPage) != null) continue
@@ -421,26 +419,10 @@ class MangaPageOcrService(
             boxes.mapParallel(threads.bubblesAtOnce) { box ->
                 val area = image.areaAround(box.toNormalizedBox(image.width, image.height), MARGIN)
                 val reading = rec.read(image.crop(area.x, area.y, area.width, area.height))
-                reading.text to reading.characters.map { it.within(area.toNormalized(image.width, image.height)) }
+                partsOf(reading, area, image, box, rec)
             }
         }
-        val bubbles = ArrayList<MangaBubble>(boxes.size)
-        for ((idx, box) in boxes.withIndex()) {
-            val (text, characters) = readings[idx]
-            if (text.isBlank()) continue
-            bubbles.add(
-                MangaBubble(
-                    id = "p${pageIndex}_b$idx",
-                    box = box.toNormalizedBox(image.width, image.height),
-                    text = text,
-                    lines = listOf(text),
-                    vertical = box.height >= box.width,
-                    confidence = box.confidence,
-                    engine = MangaOcrSource.LOCAL_MANGA_OCR,
-                    characters = MangaBubble.packCharacters(characters),
-                ),
-            )
-        }
+        val bubbles = readings.flatten().filter { it.text.isNotBlank() }.mapIndexed { i, bubble -> bubble.copy(id = "p${pageIndex}_b$i") }
         MangaPageOcr(
             pageIndex = pageIndex,
             imageWidth = image.width,
@@ -448,6 +430,45 @@ class MangaPageOcrService(
             bubbles = bubbles,
             source = MangaOcrSource.LOCAL_MANGA_OCR,
         )
+    }
+
+    /** The bubbles in one found [box], read as [reading] in [area]: usually one ([MangaTextColumns]). */
+    private fun partsOf(
+        reading: MangaOcrRecognizer.Reading,
+        area: MangaPixelBox,
+        image: RgbImage,
+        box: ComicTextDetector.DetectedBox,
+        rec: MangaOcrRecognizer,
+    ): List<MangaBubble> {
+        val columns = MangaTextColumns(
+            reading.text,
+            reading.characters.map {
+                MangaTextColumns.Place(
+                    area.x + it.x * area.width, area.y + it.y * area.height, area.x + it.right * area.width, area.y + it.bottom * area.height,
+                )
+            },
+        ).withNumbers { place -> rec.recognize(image.cut(place)) }
+        val parts = columns.bubbles()
+        return parts.map { part ->
+            val text = columns.text.substring(part)
+            MangaBubble(
+                id = "",
+                box = if (parts.size == 1) {
+                    box.toNormalizedBox(image.width, image.height)
+                } else {
+                    columns.around(part).let { MangaBox.fromPixelRect(it.left, it.top, it.right, it.bottom, image.width, image.height) }
+                },
+                text = text,
+                lines = listOf(text),
+                vertical = columns.vertical ?: (box.height >= box.width),
+                confidence = box.confidence,
+                engine = MangaOcrSource.LOCAL_MANGA_OCR,
+                characters = MangaBubble.packCharacters(
+                    columns.places.drop(part.first).take(text.length)
+                        .map { MangaBox.fromPixelRect(it.left, it.top, it.right, it.bottom, image.width, image.height) },
+                ),
+            )
+        }
     }
 
     private fun ensureEnginesLocked(): Pair<ComicTextDetector, MangaOcrRecognizer> {
@@ -500,6 +521,8 @@ private fun RgbImage.areaAround(box: MangaBox, margin: Float): MangaPixelBox {
     return MangaPixelBox(left, top, right - left, bottom - top)
 }
 
-/** This box, given in shares of [area], in shares of what [area] is given in. */
-private fun MangaBox.within(area: MangaBox): MangaBox =
-    MangaBox(area.x + x * area.width, area.y + y * area.height, width * area.width, height * area.height)
+private fun RgbImage.cut(place: MangaTextColumns.Place): RgbImage {
+    val left = place.left.toInt().coerceIn(0, width - 1)
+    val top = place.top.toInt().coerceIn(0, height - 1)
+    return crop(left, top, (ceil(place.right).toInt() - left).coerceIn(1, width - left), (ceil(place.bottom).toInt() - top).coerceIn(1, height - top))
+}

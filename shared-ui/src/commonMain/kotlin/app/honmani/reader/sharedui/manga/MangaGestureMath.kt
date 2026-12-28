@@ -56,6 +56,14 @@ object MangaGestureMath {
 
     /** A small panel is not blown up further, and one has this much of the view around it. */
     const val MAX_PANEL_ZOOM: Float = 3f
+
+    /** A panel this wide (of the page) and this much wider than high is shown in halves, each a little over half of it. */
+    private const val WIDE_PANEL = 0.75f
+    private const val WIDE_PANEL_ASPECT = 1.4f
+    private const val HALF_PANEL = 0.56f
+
+    /** Up to this width by height the screen is held upright. */
+    private const val UPRIGHT = 0.8f
     private const val PANEL_ROOM = 1.04f
 
     /**
@@ -337,6 +345,21 @@ object MangaGestureMath {
             x = offset.x.coerceIn(-max.x, max.x),
             y = offset.y.coerceIn(-max.y, max.y),
         )
+    }
+
+    /**
+     * What is shown one after the other: the [panels], those as wide as the page in two overlapping halves on an upright
+     * screen, where they would be no larger than on the whole page. [pageAspect] and [viewAspect] are width by height.
+     */
+    fun panelSteps(panels: List<MangaBox>, pageAspect: Float, viewAspect: Float, rightToLeft: Boolean): List<MangaBox> {
+        if (panels.size < 2 || viewAspect > UPRIGHT) return panels
+        return panels.flatMap { panel ->
+            if (panel.width < WIDE_PANEL || panel.width * pageAspect / panel.height < WIDE_PANEL_ASPECT) return@flatMap listOf(panel)
+            val half = panel.width * HALF_PANEL
+            val left = MangaBox(panel.x, panel.y, half, panel.height)
+            val right = MangaBox(panel.right - half, panel.y, half, panel.height)
+            if (rightToLeft) listOf(right, left) else listOf(left, right)
+        }
     }
 
     /** The panel, with the speech bubbles in it that reach out of it. */

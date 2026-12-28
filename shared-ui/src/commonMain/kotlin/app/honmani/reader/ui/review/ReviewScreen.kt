@@ -117,6 +117,7 @@ import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -157,6 +158,7 @@ import app.honmani.reader.data.words.WordRepository
 import app.honmani.reader.lookup.Furigana
 import app.honmani.reader.lookup.FuriganaOverride
 import app.honmani.reader.platform.HonmaniLog
+import app.honmani.reader.sharedui.manga.MangaPictureEditor
 import app.honmani.reader.sharedui.manga.MangaPictureView
 import app.honmani.reader.sharedui.manga.MangaPictures
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
@@ -201,6 +203,7 @@ import app.honmani.reader.sharedui.resources.review_done_tomorrow
 import app.honmani.reader.sharedui.resources.review_edit_label
 import app.honmani.reader.sharedui.resources.review_edit_meaning
 import app.honmani.reader.sharedui.resources.review_edit_note
+import app.honmani.reader.sharedui.resources.picture_change
 import app.honmani.reader.sharedui.resources.review_edit_sentence
 import app.honmani.reader.sharedui.resources.review_edit_title
 import app.honmani.reader.sharedui.resources.review_forgot
@@ -655,6 +658,8 @@ private fun ReviewTopBar(
     var editing by rememberSaveable { mutableStateOf(false) }
     var showingHistory by rememberSaveable { mutableStateOf(false) }
     var editingSentence by rememberSaveable { mutableStateOf(false) }
+    var editingPicture by rememberSaveable { mutableStateOf(false) }
+    val showsPictures by LocalHonmaniContainer.current.reviewSettings.mangaPicture.collectAsStateWithLifecycle()
     var editingFurigana by rememberSaveable { mutableStateOf(false) }
     val card = state.card
     Surface(color = MaterialTheme.colorScheme.surface) {
@@ -700,6 +705,7 @@ private fun ReviewTopBar(
                         HorizontalDivider()
                         MenuItem(Res.string.review_edit_meaning, close) { editing = true }
                         if (card.sentenceIsOwn) MenuItem(Res.string.review_edit_sentence, close) { editingSentence = true }
+                        if (card.sentence?.manga != null && showsPictures) MenuItem(Res.string.picture_change, close) { editingPicture = true }
                         MenuItem(if (card.note.isEmpty()) Res.string.review_add_note else Res.string.review_edit_note, close) { onEditNote(true) }
                         if (FuriganaOverride.canCorrect(card.expression)) {
                             MenuItem(Res.string.furigana_correct, close) { editingFurigana = true }
@@ -731,6 +737,7 @@ private fun ReviewTopBar(
         }
       }
     }
+    if (editingPicture) card?.sentence?.let { MangaPictureEditor(it) { editingPicture = false } }
     if (editing && card != null) {
         MeaningDialog(
             expression = card.expression,
@@ -924,7 +931,8 @@ private fun CardFace(
         // Asked for while the front is read, so the back comes whole.
         val pitch = rememberPitch(card.expression, card.reading, card.deckPitch)
         val further = rememberFurtherMeanings(card.expression, card.reading, card.gloss, wanted = !card.deckMeaning)
-        val picture by produceState(pictures?.loaded(card.sentence), card.sentence, pictures) {
+        val changes = pictures?.changes?.collectAsStateWithLifecycle()?.value
+        val picture by produceState(pictures?.loaded(card.sentence), card.sentence, pictures, changes) {
             value = card.sentence?.takeIf { it.manga != null }?.let { pictures?.load(it) }
         }
         val deckPicture by produceState<ImageBitmap?>(null, card.picture) { value = card.picture?.let { loadPicture(it) } }
@@ -1114,7 +1122,9 @@ private fun CardFace(
                     }
                     picture?.let {
                         Spacer(Modifier.height(16.dp))
-                        MangaPictureView(it, Modifier.widthIn(max = 420.dp).heightIn(max = 280.dp))
+                        // All of it in sight below a sentence of three lines; a tap makes it large.
+                        val high = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } * 0.24f
+                        MangaPictureView(it, Modifier.widthIn(max = 420.dp).heightIn(max = high.coerceIn(160.dp, 280.dp)))
                     }
                     deckPicture?.let {
                         Spacer(Modifier.height(16.dp))

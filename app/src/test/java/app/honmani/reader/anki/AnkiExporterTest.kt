@@ -576,6 +576,33 @@ class AnkiExporterTest {
     }
 
     @Test
+    fun aPersonsRecordingGoesBeforeTheVoice_butNotOnCardsWithoutAudio() = runBlocking {
+        val recording = folder.newFile("nen.aac").apply { writeText("person") }
+        val asked = mutableListOf<Pair<String, String>>()
+        val recorded = AnkiExporter(
+            anki, settings, words, { voice }, folder.root,
+            recordingOf = { expression, reading -> recording.also { asked += expression to reading } },
+        ) { _, _ -> WordDetails() }
+        settings.setAudio(CardAudio.PHONE)
+        val word = savedWord()
+        recorded.add(word)
+        assertEquals(listOf(word.expression to word.reading), asked.toList())
+        assertTrue("only the sentence is left to the voice", voice.spoken.none { it == word.reading })
+
+        val out = java.io.ByteArrayOutputStream()
+        recorded.ankiPackage(listOf(word), out)
+        val contents = java.util.zip.ZipInputStream(out.toByteArray().inputStream()).use { zip ->
+            buildList { while (zip.nextEntry != null) add(zip.readBytes().decodeToString()) }
+        }
+        assertTrue("person" in contents)
+
+        asked.clear()
+        settings.setAudio(CardAudio.OFF)
+        recorded.ankiPackage(listOf(word), java.io.ByteArrayOutputStream())
+        assertTrue(asked.isEmpty())
+    }
+
+    @Test
     fun anotherSenseChosenForAWordIsTheOneOnItsCard() = runBlocking {
         exporter.add(savedWord().copy(gloss = "reputation"))
 

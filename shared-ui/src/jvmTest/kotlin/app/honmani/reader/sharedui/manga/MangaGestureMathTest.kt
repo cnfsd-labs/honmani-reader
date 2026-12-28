@@ -334,4 +334,21 @@ class MangaGestureMathTest {
         assertNull(turn(start = 0f))
         assertEquals(PageTurnDirection.NEXT, turn(start = 500f))
     }
+
+    @Test
+    fun aPanelAsWideAsThePageComesInTwoHalves_onAnUprightScreen() {
+        val wide = MangaBox(0.05f, 0.05f, 0.9f, 0.3f)
+        val small = MangaBox(0.05f, 0.4f, 0.4f, 0.3f)
+        val steps = MangaGestureMath.panelSteps(listOf(wide, small), pageAspect = 0.7f, viewAspect = 0.46f, rightToLeft = true)
+        assertEquals(3, steps.size)
+        assertEquals("the right half first", 0.95f, steps[0].right, 0.001f)
+        assertEquals(0.05f, steps[1].x, 0.001f)
+        assertTrue("they overlap", steps[1].right > steps[0].x)
+        assertEquals(small, steps[2])
+        assertEquals(0.05f, MangaGestureMath.panelSteps(listOf(wide, small), 0.7f, 0.46f, rightToLeft = false)[0].x, 0.001f)
+        assertEquals("sideways it is large anyway", listOf(wide, small), MangaGestureMath.panelSteps(listOf(wide, small), 0.7f, 2.1f, rightToLeft = true))
+        val high = MangaBox(0.05f, 0.05f, 0.9f, 0.6f)
+        assertEquals("too high to be small", listOf(high, small), MangaGestureMath.panelSteps(listOf(high, small), 0.7f, 0.46f, rightToLeft = true))
+        assertEquals("the page is one picture", listOf(wide), MangaGestureMath.panelSteps(listOf(wide), 0.7f, 0.46f, rightToLeft = true))
+    }
 }

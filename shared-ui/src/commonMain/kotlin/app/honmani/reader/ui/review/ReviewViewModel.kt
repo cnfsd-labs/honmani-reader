@@ -181,6 +181,8 @@ class ReviewViewModel(
     private val swipeHint: ReviewSwipeHint? = null,
     /** What the Anki decks have for a word (its expression and reading). */
     private val extras: suspend (String, String) -> DeckExtras? = { _, _ -> null },
+    /** A person's recording of a word (as written, and its reading), when no deck has one; the last: whether the network may be asked. */
+    private val recordingOf: suspend (String, String, Boolean) -> File? = { _, _, _ -> null },
 ) : ViewModel() {
     private val _state = MutableStateFlow(initialState())
     val state: StateFlow<ReviewUiState> = _state.asStateFlow()
@@ -376,7 +378,7 @@ class ReviewViewModel(
         }
         val card = _state.value.card ?: return
         val text = card.shownReading.ifBlank { card.expression }
-        playing(ReviewSpeaking.WORD) { recorded(card.wordRecording) { audio.word(text) } }
+        playing(ReviewSpeaking.WORD) { recorded(card.wordRecording ?: recordingOf(card.expression, text, true)) { audio.word(text) } }
     }
 
     /** The sentence's speaker button (only shown when the card shows a sentence; stops if already speaking it). */
@@ -457,7 +459,9 @@ class ReviewViewModel(
         // A failed auto-play only goes to the log; the reader didn't ask for it.
         audioJob = viewModelScope.launch {
             suspend fun saySentence() = recorded(card.sentenceRecording) { audio.sentence(sentence!!.text, sentence.bookId, sentence.bookTitle) }
-            var problem = if (sayWord) recorded(card.wordRecording) { audio.word(text, phoneOnly = true) } else saySentence()
+            // What plays by itself asks nobody.
+            suspend fun sayWord() = recorded(card.wordRecording ?: recordingOf(card.expression, text, false)) { audio.word(text, phoneOnly = true) }
+            var problem = if (sayWord) sayWord() else saySentence()
             if (problem == null && content == ReviewAutoPlayContent.BOTH && sentence != null) {
                 audio.playing.first { !it }
                 delay(BETWEEN_SOUNDS_MS)
@@ -616,6 +620,7 @@ class ReviewViewModel(
                     ringerNormal = container::mayPlayByItself,
                     swipeHint = container.reviewSwipeHint,
                     extras = container.deckStore::extras,
+                    recordingOf = container.wordRecordings::find,
                 )
             }
         }

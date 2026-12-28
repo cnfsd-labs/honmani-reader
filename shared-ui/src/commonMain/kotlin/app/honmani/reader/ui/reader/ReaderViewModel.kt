@@ -165,8 +165,8 @@ class ReaderViewModel(
     private val saveFurigana: suspend (expression: String, reading: String, furigana: String) -> Unit = { _, _, _ -> },
     /** The kanji dictionaries' entries for the kanji in a text; see [app.honmani.reader.lookup.DictionaryLookup.kanji]. */
     private val lookupKanji: suspend (String) -> Map<String, KanjiInfo> = { emptyMap() },
-    /** Says a word (its reading); returns why it couldn't. See [app.honmani.reader.anki.WordAudio]. */
-    private val say: suspend (String) -> VoiceProblem? = { null },
+    /** Says a word (as written, and its reading); returns why it couldn't. See [app.honmani.reader.anki.WordAudio]. */
+    private val say: suspend (String, String) -> VoiceProblem? = { _, _ -> null },
     /** Reads a sentence aloud with the phone's voice; returns why it couldn't. See [app.honmani.reader.anki.WordAudio.playSentence]. */
     private val readAloud: suspend (String) -> VoiceProblem? = { null },
     /** Stops what [readAloud] or [say] is playing. */
@@ -316,7 +316,7 @@ class ReaderViewModel(
         val override = state?.furigana?.get(WordRepository.key(group.expression, group.reading)).orEmpty()
         val spoken = FuriganaOverride.reading(group.expression, group.reading, override).ifEmpty { group.expression }
         viewModelScope.launch {
-            say(spoken)?.let { _voiceProblems.send(it) }
+            say(group.expression, spoken)?.let { _voiceProblems.send(it) }
         }
     }
 
@@ -1424,7 +1424,7 @@ class ReaderViewModel(
                         container.wordRepository.setFurigana(expression, reading, furigana)
                     },
                     lookupKanji = { lookup.kanji(it) },
-                    say = { container.wordAudio.play(it) },
+                    say = container::sayWord,
                     readAloud = { container.wordAudio.playSentence(it) },
                     stopSpeaking = { container.wordAudio.stop() },
                     origin = origin,

@@ -74,6 +74,7 @@ import app.honmani.reader.audio.UiSound
 import app.honmani.reader.data.ai.AiSentenceContext
 import app.honmani.reader.data.manga.MangaOcrSource
 import app.honmani.reader.data.review.PanelReviewUndo
+import app.honmani.reader.data.review.ReviewSentence
 import app.honmani.reader.data.words.LookedUpWord
 import app.honmani.reader.data.words.LookupOrigin
 import app.honmani.reader.data.words.LookupUndo
@@ -340,6 +341,7 @@ fun SharedLookupPanel(
                     )
                 }
                 primaryUndo = recorded
+                container.keepPicture(request, sentenceOffset, top.source)
             }
             val (starred, learned, ignored, inAnki, due) = withContext(Dispatchers.IO) {
                 val s = container.wordRepository.starredAmong(pairs)
@@ -1046,8 +1048,15 @@ private suspend fun ensureWordSaved(
                     manga = request.manga,
                 ),
             )
+            container.keepPicture(request, sentenceOffset, group.source)
         }
     }
+}
+
+/** The panel of a word from a manga, for its card. */
+private fun app.honmani.reader.sharedui.platform.HonmaniContainer.keepPicture(request: LookupRequest, start: Int, surface: String) {
+    val place = request.manga ?: return
+    mangaPictures.keep(ReviewSentence(request.sentence, start, start + surface.length, request.bookId, request.bookTitle, manga = place))
 }
 
 private data class LookupBadges(

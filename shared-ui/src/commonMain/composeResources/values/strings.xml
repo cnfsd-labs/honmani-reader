@@ -160,6 +160,8 @@
     <string name="about_fsrs_details">Formulas and default parameters from Open Spaced Repetition · MIT licence</string>
     <string name="about_downloads">Downloaded content</string>
     <string name="about_downloads_details">Dictionaries and fonts come from their publishers when you download them, under their own licences.</string>
+    <string name="about_recordings">Recorded words (optional download)</string>
+    <string name="about_recordings_details">Spoken by native speakers for Kanji alive (kanjialive.com) · CC BY 4.0</string>
     <string name="about_examples">Example sentences (optional download)</string>
     <string name="about_examples_details">Japanese sentences with English translations from Tatoeba (tatoeba.org) · CC BY 2.0 FR</string>
     <string name="about_radicals">Radical search data</string>
@@ -181,7 +183,7 @@
     <string name="sample_books_hint">Easiest first. A tap adds the book to your library and opens it.</string>
 
     <string name="library_empty_title">No books yet</string>
-    <string name="library_empty_message">Start with the sample book, or add your own.</string>
+    <string name="library_empty_message">Add your own, or start with the sample book.</string>
     <string name="action_add_book">Add book</string>
     <string name="library_opening">Opening…</string>
     <string name="library_adding">Adding %1$s…</string>
@@ -280,6 +282,12 @@
     <string name="catalog_add_title">Add a book server</string>
     <string name="catalog_edit_title">Change book server</string>
     <string name="catalog_add_message">Browse and download books from an OPDS catalogue, such as Calibre-Web. User name and password are only needed if the server asks for them.</string>
+    <string name="catalog_add_manga_title">Add a manga server</string>
+    <string name="catalog_add_manga_message">Read the manga on your own server. Komga: its address and your login. Kavita: the OPDS link from your account settings there, without a login.</string>
+    <string name="catalog_series_download">Download all chapters</string>
+    <string name="catalog_series_downloading">Downloading the chapters…</string>
+    <string name="catalog_series_follow">Download new chapters automatically</string>
+    <string name="catalog_series_follow_details">Looks when the app starts and when you refresh the manga page.</string>
     <string name="catalog_address">Address</string>
     <string name="catalog_address_hint">books.example.com</string>
     <string name="catalog_username">User name (optional)</string>
@@ -302,7 +310,7 @@
     <string name="catalog_edit_server">Edit server</string>
     <string name="catalog_in_library">In your library</string>
     <string name="catalog_open_book">Open in reader</string>
-    <string name="catalog_no_epub">No EPUB or text file on the server</string>
+    <string name="catalog_no_epub">No file Honmani can open on the server</string>
     <string name="catalog_error_unauthorized">The server did not accept the user name or password.</string>
     <string name="catalog_error_not_a_catalogue">No book catalogue at this address. For Calibre-Web, enter the address you open in the browser.</string>
     <string name="catalog_error_server">The server had a problem. Try again in a moment.</string>
@@ -315,6 +323,7 @@
     <string name="catalog_download_failed_network">Download failed. Tap to try again.</string>
     <string name="catalog_download_failed_server">The server could not send the book. Tap to try again.</string>
     <string name="catalog_download_failed_unreadable">The file could not be read as a book.</string>
+    <string name="catalog_download_failed_unreadable_manga">The file could not be read as a manga.</string>
     <string name="catalog_download_failed_no_space">There is not enough free space on this device. Free some space and tap to try again.</string>
     <string name="catalog_download_failed_copy_protected">The book is copy protected (DRM).</string>
     <string name="catalog_download_failed_too_large">The file is too large for a book.</string>
@@ -435,6 +444,16 @@
     <string name="search_words_deck">ankidroid</string>
     <string name="search_words_google_key">cloud tts text to speech api voice</string>
     <string name="search_words_card_audio">tts speech voice google cloud</string>
+    <string name="search_words_recordings">audio native speaker pronunciation recorded word sound yomitan forvo kanji alive</string>
+    <string name="recordings_title">Words spoken by people</string>
+    <string name="recordings_pack_title">8,500 common words</string>
+    <string name="recordings_pack_details">Recorded by native speakers for Kanji alive. Wherever a word is spoken, and on your cards, they go before the voice above.</string>
+    <string name="recordings_address">Your own address (optional)</string>
+    <string name="recordings_address_details">Asked for every other word, with {term} and {reading} in it, as in Yomitan.</string>
+    <string name="recordings_address_wrong">It needs {term} or {reading} in it, and begins with http:// or https://.</string>
+    <string name="recordings_address_trying">Asking it for 食べる…</string>
+    <string name="recordings_address_works">It works: 食べる was sent.</string>
+    <string name="recordings_address_silent">Saved, but no recording of 食べる came back.</string>
     <string name="search_words_auto_import">opds calibre server download catalog library</string>
     <string name="search_words_watched_folder">directory epub import library</string>
     <string name="search_words_progress_sync">koreader kosync calibre web cwa server account</string>
@@ -703,6 +722,7 @@
     <string name="network_purpose_free_books_book">Free book download</string>
     <string name="network_purpose_font">Reader font download</string>
     <string name="network_purpose_examples">Example sentences download</string>
+    <string name="network_purpose_word_recordings">Recordings of words</string>
     <string name="network_purpose_ocr_models">OCR model download</string>
     <string name="network_purpose_manga_ocr_models">Manga OCR model download</string>
     <string name="network_purpose_manga_covers">Manga covers</string>
@@ -1605,7 +1625,7 @@
     <string name="deck_remove_text">Its sound, pictures and the words you have not started go. Words you already review stay with their progress.</string>
     <!-- Under the answer buttons: when the card comes back -->
     <string name="review_next_at_once">again now</string>
-    <string name="review_next_once_more">once more to be sure</string>
+    <string name="review_next_once_more">once more</string>
     <string name="review_second_label">New · second time</string>
     <string name="review_next_forgot">in a few cards</string>
     <plurals name="review_next_got_it">
@@ -1796,7 +1816,15 @@
     <string name="review_settings_auto_play_both">Word, then sentence</string>
     <string name="review_settings_auto_play_sentence">Sentence</string>
     <string name="review_settings_manga_picture">Manga picture on the answer</string>
-    <string name="review_settings_manga_picture_details">A word you looked up in a manga shows the drawing it was in, as long as the chapter is on this device.</string>
+    <string name="review_settings_manga_picture_details">A word you looked up in a manga shows the drawing it was in. It is kept when the chapter is deleted.</string>
+    <string name="picture_change">Change picture</string>
+    <string name="picture_title">Picture on the card</string>
+    <string name="picture_drag">Drag the frame or its edges, or draw a new one beside it.</string>
+    <string name="picture_only_kept">The chapter is no longer on this device: only the picture kept from it can be cut.</string>
+    <string name="picture_unavailable">The chapter is no longer on this device, and no picture of it was kept.</string>
+    <string name="picture_panel">Panel</string>
+    <string name="picture_page">Whole page</string>
+    <string name="picture_remove">No picture</string>
     <string name="review_settings_known_after">Known after</string>
     <string name="review_settings_known_after_details">A word is Known once its reviews are this far apart.</string>
     <string name="review_settings_in_panel">Review due words while reading</string>
@@ -2656,6 +2684,11 @@
     <string name="about_mihon_schema">Mihon backup schema</string>
     <string name="about_mihon_schema_details">Compatible .tachibk progress reader · Apache 2.0</string>
     <string name="reader_jump_back">Back to where you were</string>
+    <string name="manga_find">Find in this chapter</string>
+    <string name="manga_find_hint">What is said on its pages, in Japanese.</string>
+    <string name="manga_find_none">Not found.</string>
+    <string name="manga_find_ready">Text is ready on %1$d of %2$d pages; the rest is still being read.</string>
+    <string name="manga_minutes_left">about %1$d min left</string>
     <string name="manga_panels">Panel by panel</string>
     <string name="manga_panels_details">Each tap or swipe shows the next panel, as large as it fits. A double tap shows the whole page, and another one the panel you tap.</string>
     <string name="manga_crop_margins">Cut empty page margins</string>
@@ -2683,6 +2716,8 @@
     <string name="manga_taps_off">Does not turn</string>
     <string name="manga_display_page_number">Page number</string>
     <string name="manga_display_page_number_details">Small, at the bottom of the page</string>
+    <string name="manga_display_pair_sideways">Two pages when held sideways</string>
+    <string name="manga_display_pair_sideways_details">Side by side while the screen is wider than high, except panel by panel</string>
     <string name="manga_display_pair_wide">Two pages only on a wide screen</string>
     <string name="manga_display_pair_wide_details">Held upright, one page at a time</string>
     <string name="manga_display_pair_shift">Pair the pages the other way round</string>
@@ -2698,6 +2733,12 @@
     <string name="manga_turn_back">Or turn back once more</string>
     <string name="manga_turn_on">Or turn the page once more</string>
     <string name="manga_chapters_title">Chapters</string>
+    <plurals name="manga_delete_title">
+        <item quantity="one">Delete %1$d chapter from this device?</item>
+        <item quantity="other">Delete %1$d chapters from this device?</item>
+    </plurals>
+    <string name="manga_delete_message">What you read stays in your history.</string>
+    <string name="manga_delete_message_some">Only the chapters you imported or downloaded in Honmani; those in your folders stay. What you read stays in your history.</string>
     <plurals name="manga_chapters_selected">
         <item quantity="one">%1$d chapter</item>
         <item quantity="other">%1$d chapters</item>
@@ -2721,6 +2762,9 @@
     <string name="manga_add_folder_details">Mihon: choose the folder “Mihon” itself, not “downloads” inside it. Then the chapters you read there are marked as read here too.</string>
     <string name="manga_import_file">Import a .cbz or PDF file</string>
     <string name="manga_import_file_details">One chapter or volume, copied into Honmani</string>
+    <string name="manga_own_server">From your own server</string>
+    <string name="manga_add_server_details">Komga, Kavita or another with an OPDS catalogue: chapters are downloaded to this device.</string>
+    <string name="manga_fetching">New chapters of %1$s…</string>
     <string name="manga_refresh">Refresh</string>
     <string name="manga_refresh_details">Looks for new chapters and for what you read in Mihon</string>
     <string name="manga_folders_heading">Folders</string>
@@ -2729,7 +2773,7 @@
     <string name="manga_folder_remove_title">Remove “%1$s”?</string>
     <string name="manga_folder_remove_message">Its manga leave the library, and the text recognised in them is deleted. Your reading progress and the files themselves stay.</string>
     <string name="manga_folder_choose_title">Which folder?</string>
-    <string name="manga_folder_choose_message">Choose the folder “Mihon” itself, the one that contains “downloads” and “autobackup”.\n\nThe chapters are in downloads. What you read is only in Mihon’s backups (autobackup), so with downloads alone every chapter stays unread here.</string>
+    <string name="manga_folder_choose_message">Choose the folder “Mihon” itself, the one that contains “downloads” and “autobackup”.\n\nThe chapters are in downloads. What you read is only in Mihon’s backups (autobackup), so with downloads alone every chapter stays unread here.\n\nNot from Mihon? Any other folder with manga works as well.</string>
     <string name="manga_folder_choose">Choose folder</string>
     <string name="manga_backup_hint">Chapters read in Mihon can’t be marked here: Honmani only sees “downloads”. Choose the folder “Mihon” that contains it.</string>
     <string name="manga_scanning">Looking through the folders…</string>
@@ -2738,6 +2782,10 @@
     <string name="manga_import_failed">This file could not be opened as manga.</string>
     <string name="manga_scan_failed">The folders could not be read. Please try again.</string>
     <string name="manga_scan_unreadable">Some folders could not be read. If one was moved, remove it and add it again.</string>
+    <plurals name="manga_new_chapters">
+        <item quantity="one">%1$d new chapter from your server</item>
+        <item quantity="other">%1$d new chapters from your server</item>
+    </plurals>
     <plurals name="manga_scan_done">
         <item quantity="one">%1$d manga found</item>
         <item quantity="other">%1$d manga found</item>
@@ -2801,6 +2849,9 @@
     <string name="settings_manga_online_covers_title">Get missing covers online</string>
     <string name="settings_manga_online_covers_summary">Finds covers on AniList for manga that would show their first page. Sends their titles to AniList.</string>
     <string name="search_words_manga_online_covers">manga cover picture image anilist online internet download</string>
+    <string name="settings_manga_server_places_title">Keep your page on your manga server</string>
+    <string name="settings_manga_server_places_summary">Chapters from your own Komga or Kavita open where you left them on another device, and the server learns what you read here.</string>
+    <string name="search_words_manga_server_places">manga komga kavita opds server sync progress page position other device tablet</string>
     <string name="manga_online_covers_ask_title">Get covers from AniList?</string>
     <string name="manga_online_covers_ask">Honmani sends the titles of your manga that have no cover of their own to AniList (anilist.co), now and when you add new ones, and downloads the matching covers. AniList also sees your IP address, as any website does. Nothing else about you or your reading is sent.\n\nSwitching this off removes the covers again.</string>
     <string name="manga_online_covers_agree">Get covers</string>

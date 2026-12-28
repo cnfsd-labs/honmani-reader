@@ -38,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,7 +55,10 @@ import app.honmani.reader.anki.CardAudio
 import app.honmani.reader.anki.CloudVoiceInfo
 import app.honmani.reader.anki.GoogleCloudVoice
 import app.honmani.reader.anki.SentenceSpeed
+import app.honmani.reader.anki.WordRecordings
 import app.honmani.reader.readaloud.generate.GeneratedAudiobook
+import app.honmani.reader.sharedui.ocr.OcrBundleRow
+import app.honmani.reader.sharedui.ocr.bytesToMbInt
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.platform.PlatformBackHandler
 import app.honmani.reader.sharedui.resources.Res
@@ -82,6 +86,15 @@ import app.honmani.reader.sharedui.resources.google_key_saved
 import app.honmani.reader.sharedui.resources.google_key_summary
 import app.honmani.reader.sharedui.resources.google_voice
 import app.honmani.reader.sharedui.resources.google_voice_price_note
+import app.honmani.reader.sharedui.resources.recordings_address
+import app.honmani.reader.sharedui.resources.recordings_address_details
+import app.honmani.reader.sharedui.resources.recordings_address_silent
+import app.honmani.reader.sharedui.resources.recordings_address_trying
+import app.honmani.reader.sharedui.resources.recordings_address_works
+import app.honmani.reader.sharedui.resources.recordings_address_wrong
+import app.honmani.reader.sharedui.resources.recordings_pack_details
+import app.honmani.reader.sharedui.resources.recordings_pack_title
+import app.honmani.reader.sharedui.resources.recordings_title
 import app.honmani.reader.sharedui.resources.sentence_speed
 import app.honmani.reader.sharedui.resources.sentence_speed_details
 import app.honmani.reader.sharedui.resources.sentence_speed_normal
@@ -94,7 +107,9 @@ import app.honmani.reader.sharedui.resources.voice_sample_text
 import app.honmani.reader.ui.HonmaniTopAppBar
 import app.honmani.reader.ui.InfoAction
 import app.honmani.reader.ui.VoiceSampleButton
+import app.honmani.reader.ui.onboarding.messageRes
 import app.honmani.reader.ui.rememberVoiceSamplePlayer
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -296,9 +311,86 @@ private fun VoiceSettingsContent() {
                 }
             }
         }
+        RecordingsSection()
         if (audio != CardAudio.OFF) {
             SentenceSpeedPicker(sentenceSpeed, onSelect = settings::setSentenceSpeed)
         }
+    }
+}
+
+/** Recordings of words by people, which go before the voice: a download, and an address of the reader's own. */
+@Composable
+private fun RecordingsSection() {
+    val container = LocalHonmaniContainer.current
+    val recordings = container.wordRecordings
+    val installed by recordings.isInstalled.collectAsStateWithLifecycle()
+    val download by container.wordRecordingsDownload.state.collectAsStateWithLifecycle()
+    val address by container.ankiSettings.recordingsAddress.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    var input by rememberSaveable(address) { mutableStateOf(address.orEmpty()) }
+    // null: not tried; else whether a recording came.
+    var tried by remember { mutableStateOf<Boolean?>(null) }
+    var trying by remember { mutableStateOf(false) }
+    val changed = input.trim() != address.orEmpty()
+    val fits = input.isBlank() || WordRecordings.isAddress(input)
+    fun save() {
+        if (!fits || trying) return
+        val wanted = input.trim()
+        container.ankiSettings.setRecordingsAddress(wanted)
+        tried = null
+        if (wanted.isNotEmpty()) {
+            trying = true
+            scope.launch {
+                try {
+                    tried = recordings.tryAddress(wanted)
+                } finally {
+                    trying = false
+                }
+            }
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
+        Text(stringResource(Res.string.recordings_title), style = MaterialTheme.typography.bodyLarge)
+        OcrBundleRow(
+            title = stringResource(Res.string.recordings_pack_title),
+            description = stringResource(Res.string.recordings_pack_details),
+            installed = installed,
+            installedBytes = recordings.sizeBytes,
+            catalogSizeMb = bytesToMbInt(recordings.sizeBytes),
+            downloading = download.running,
+            fraction = download.fraction,
+            error = download.error?.let { stringResource(it.messageRes()) },
+            onDownload = container.wordRecordingsDownload::start,
+            onDelete = { scope.launch { recordings.delete() } },
+        )
+        OutlinedTextField(
+            value = input,
+            onValueChange = {
+                input = it
+                tried = null
+            },
+            singleLine = true,
+            label = { Text(stringResource(Res.string.recordings_address)) },
+            placeholder = { Text("https://…?term={term}&reading={reading}") },
+            isError = !fits || tried == false,
+            supportingText = {
+                Text(
+                    stringResource(
+                        when {
+                            !fits -> Res.string.recordings_address_wrong
+                            trying -> Res.string.recordings_address_trying
+                            tried == true -> Res.string.recordings_address_works
+                            tried == false -> Res.string.recordings_address_silent
+                            else -> Res.string.recordings_address_details
+                        },
+                    ),
+                )
+            },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { save() }),
+            trailingIcon = { TextButton(enabled = changed && fits, onClick = ::save) { Text(stringResource(Res.string.action_save)) } },
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 

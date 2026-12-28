@@ -62,6 +62,7 @@ class MainActivity : ComponentActivity() {
             if (container.claimStartWork()) {
                 container.applicationScope.launch {
                     container.opdsAutoImport.start()
+                    container.mangaServers.check()
                     container.dictionaryUpdateChecker.start()
                     container.startGrading()
                     container.startGlossIndex()

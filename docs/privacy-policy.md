@@ -109,7 +109,10 @@ not your device's model or operating system version (progress sync sends the nam
   to the addresses you enter, and to the addresses those servers' catalogues link to for covers, pages, search
   and book files (without your login), when the app starts if automatic import is on (it is by default for a new server; on a phone not over mobile data unless you allow it), when you refresh the library and when you open
   the catalogue; a search you type in a server's catalogue is sent to that server. If you give a user name and password, the password is stored
-  encrypted on your device and sent only to that server.
+  encrypted on your device and sent only to that server. With manga from such a server, "Download new chapters automatically" for a series
+  (off by default) asks it for new chapters at the same moments. For chapters from Komga or Kavita, Honmani also asks your server which page you
+  are at there and tells it the page you have read to, with the name of your device; "Keep your page on your manga server" (Settings → Books, manga
+  and sync) turns that off.
   At an unencrypted address (`http://`) anyone on the same network can read a password that
   is sent, and on another Wi-Fi the address can belong to someone else's device. There Honmani
   sends the login only after the server has asked for one, and asks again on every new
@@ -157,6 +160,14 @@ not your device's model or operating system version (progress sync sends the nam
   local app data on Windows), excluded from Android AutoBackup, and deletable at any time in Settings. GitHub sees
   only an ordinary download request; pages are read on your device only. Honmani switches off the usage reports (telemetry) of
   ONNX Runtime, the Microsoft library that runs the models.
+- **Recorded words, only if you download them** (Settings → Flashcards → Voice): one archive of about 74 MB with words spoken
+  by native speakers, from Kanji alive's server (media.kanjialive.com, CC BY 4.0) over an encrypted connection. Kanji alive sees an
+  ordinary download with your IP address and the app's name, not which words you look up: they are played from your device. You can
+  delete it there at any time.
+- **Your own address for recorded words, only if you enter one** (the same page; none is set): for a word without a recording on your
+  device that you have spoken aloud or put on a card, Honmani asks that address for the word and its reading, and keeps the answer. Who
+  runs that server sees the word, its reading, your IP address and the app's name. Sound that plays by itself never asks it. Such an
+  address can begin with http://; then the request is not encrypted. The address is part of your backups.
 - **Manga covers from AniList, only if you switch on "Get missing covers online"** (Settings → Books, manga and sync, or the plus menu
   of the manga page; off by default, and Honmani asks before it starts): Honmani sends the titles of the manga on your device that have no
   cover picture of their own, one at a time, to AniList (graphql.anilist.co) and downloads the matching covers

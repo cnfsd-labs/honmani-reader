@@ -81,6 +81,15 @@ class ComicTextDetector(
         const val DEFAULT_CONF_THRESHOLD = 0.4f
         const val DEFAULT_NMS_THRESHOLD = 0.35f
 
+        /**
+         * Where nothing surer is, this is enough: the model is unsure of large signs and lone lines. Below it, on 39
+         * pages, came noises and drawings.
+         */
+        const val UNSURE_CONF_THRESHOLD = 0.2f
+
+        /** An unsure box sharing this much with a sure one, of the smaller of the two, is the same text. */
+        private const val SAME_SHARE = 0.3f
+
         /** This much of a box inside another makes it nested; this much of the outer one's sides must be covered to replace it. */
         private const val NESTED_SHARE = 0.8f
         private const val NESTED_SPAN = 0.9f
@@ -145,6 +154,7 @@ class ComicTextDetector(
             confThreshold: Float = DEFAULT_CONF_THRESHOLD,
             nmsThreshold: Float = DEFAULT_NMS_THRESHOLD,
             rightToLeft: Boolean = true,
+            unsureThreshold: Float = minOf(UNSURE_CONF_THRESHOLD, confThreshold),
         ): List<DetectedBox> {
             if (data.isEmpty() || origWidth <= 0 || origHeight <= 0 || resizedWidth <= 0 || resizedHeight <= 0) {
                 return emptyList()
@@ -162,7 +172,7 @@ class ComicTextDetector(
             for (i in 0 until count) {
                 val base = i * stride
                 val objConf = data[base + 4]
-                if (!objConf.isFinite() || objConf < confThreshold) continue
+                if (!objConf.isFinite() || objConf < unsureThreshold) continue
 
                 var bestClass = 0
                 var bestScore = objConf
@@ -177,7 +187,7 @@ class ComicTextDetector(
                     }
                     if (!maxCls.isFinite()) continue
                     bestScore = objConf * maxCls
-                    if (!bestScore.isFinite() || bestScore < confThreshold) continue
+                    if (!bestScore.isFinite() || bestScore < unsureThreshold) continue
                 }
 
                 val cx = data[base]
@@ -203,8 +213,17 @@ class ComicTextDetector(
             }
 
             if (candidates.isEmpty()) return emptyList()
-            val kept = dropNested(classAgnosticNms(candidates, nmsThreshold))
-            return sortReadingOrder(kept, rightToLeft = rightToLeft)
+            val (sure, unsure) = candidates.partition { it.confidence >= confThreshold }
+            val kept = dropNested(classAgnosticNms(sure, nmsThreshold))
+            val more = dropNested(classAgnosticNms(unsure, nmsThreshold)).filter { box -> kept.none { share(box, it) > SAME_SHARE } }
+            return sortReadingOrder(kept + more, rightToLeft = rightToLeft)
+        }
+
+        /** How much of the smaller box the two have in common. */
+        private fun share(a: DetectedBox, b: DetectedBox): Float {
+            val w = (minOf(a.x2, b.x2) - maxOf(a.x1, b.x1)).coerceAtLeast(0f)
+            val h = (minOf(a.y2, b.y2) - maxOf(a.y1, b.y1)).coerceAtLeast(0f)
+            return w * h / minOf(a.width * a.height, b.width * b.height)
         }
 
         /** Class-agnostic greedy Non-Maximum Suppression. */

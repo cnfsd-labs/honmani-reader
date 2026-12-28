@@ -55,6 +55,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.honmani.reader.data.review.ReviewCardEntity
 import app.honmani.reader.data.review.ReviewRules
 import app.honmani.reader.data.review.ReviewSentences
@@ -67,9 +68,11 @@ import app.honmani.reader.data.words.WordStatus
 import app.honmani.reader.lookup.Frequency
 import app.honmani.reader.lookup.FuriganaOverride
 import app.honmani.reader.lookup.LookupGroups
+import app.honmani.reader.sharedui.manga.MangaPictureEditor
 import app.honmani.reader.sharedui.manga.MangaPictureView
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.platform.relativeTimeText
+import app.honmani.reader.sharedui.resources.picture_change
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_add_to_anki
 import app.honmani.reader.sharedui.resources.action_add_to_anki_with_sentence
@@ -566,13 +569,19 @@ private fun AnkiButton(inAnki: Boolean, adding: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** The drawing a word was read in, while the manga is on this device. */
+/** The drawing a word was read in; a tap chooses another part of the page. */
 @Composable
 private fun LookupPicture(lookup: WordLookupEntity) {
     val pictures = LocalHonmaniContainer.current.mangaPictures
     val sentence = remember(lookup) { ReviewSentences.of(lookup) }
-    val picture by produceState(pictures.loaded(sentence), sentence) { value = pictures.load(sentence) }
-    picture?.let { MangaPictureView(it, Modifier.padding(vertical = 8.dp).widthIn(max = 420.dp).heightIn(max = 260.dp)) }
+    val changes by pictures.changes.collectAsStateWithLifecycle()
+    val picture by produceState(pictures.loaded(sentence), sentence, changes) { value = pictures.load(sentence) }
+    var changing by remember { mutableStateOf(false) }
+    val change = stringResource(Res.string.picture_change)
+    picture?.let {
+        MangaPictureView(it, Modifier.padding(vertical = 8.dp).widthIn(max = 420.dp).heightIn(max = 260.dp).clickable(onClickLabel = change) { changing = true })
+    }
+    if (changing) MangaPictureEditor(sentence) { changing = false }
 }
 
 /** "asked in 3 days", for a list ordered by it; null for a word that has no day. */

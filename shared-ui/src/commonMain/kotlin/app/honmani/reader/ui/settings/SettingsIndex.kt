@@ -37,6 +37,9 @@ import app.honmani.reader.sharedui.resources.manga_display_title
 import app.honmani.reader.sharedui.resources.network_activity_summary
 import app.honmani.reader.sharedui.resources.network_activity_title
 import app.honmani.reader.sharedui.resources.reader_settings_all
+import app.honmani.reader.sharedui.resources.recordings_pack_details
+import app.honmani.reader.sharedui.resources.recordings_title
+import app.honmani.reader.sharedui.resources.search_words_recordings
 import app.honmani.reader.sharedui.resources.reader_settings_all_details
 import app.honmani.reader.sharedui.resources.reader_settings_book_gothic
 import app.honmani.reader.sharedui.resources.reader_settings_book_gothic_details
@@ -207,6 +210,9 @@ import app.honmani.reader.sharedui.resources.settings_manga_ocr_models_summary
 import app.honmani.reader.sharedui.resources.settings_manga_ocr_models_title
 import app.honmani.reader.sharedui.resources.settings_manga_online_covers_summary
 import app.honmani.reader.sharedui.resources.settings_manga_online_covers_title
+import app.honmani.reader.sharedui.resources.search_words_manga_server_places
+import app.honmani.reader.sharedui.resources.settings_manga_server_places_summary
+import app.honmani.reader.sharedui.resources.settings_manga_server_places_title
 import app.honmani.reader.sharedui.resources.settings_manga_read_ahead_summary
 import app.honmani.reader.sharedui.resources.settings_manga_read_ahead_title
 import app.honmani.reader.sharedui.resources.settings_mihon_auto_sync_summary
@@ -293,6 +299,7 @@ enum class SettingsRow(val page: SettingsPage) {
     MANGA_DISPLAY(SettingsPage.BOOKS),
     MANGA_READ_AHEAD(SettingsPage.BOOKS),
     MANGA_ONLINE_COVERS(SettingsPage.BOOKS),
+    MANGA_SERVER_PLACES(SettingsPage.BOOKS),
     PROGRESS_SYNC(SettingsPage.BOOKS),
 
     // Backup
@@ -543,6 +550,7 @@ enum class SettingsEntry(
     ),
     VOICE(SettingsPage.VOICE, Res.string.settings_voice, Res.string.settings_voice_details, SettingsRow.VOICE, Res.string.search_words_card_audio),
     VOICE_CARD_AUDIO(SettingsPage.VOICE, Res.string.settings_card_audio, keywords = Res.string.search_words_card_audio),
+    VOICE_RECORDINGS(SettingsPage.VOICE, Res.string.recordings_title, Res.string.recordings_pack_details, keywords = Res.string.search_words_recordings),
     VOICE_SENTENCE_SPEED(SettingsPage.VOICE, Res.string.sentence_speed, Res.string.sentence_speed_details),
     VOICE_GOOGLE_KEY(
         SettingsPage.VOICE, Res.string.google_key, Res.string.google_key_summary, keywords = Res.string.search_words_google_key,
@@ -608,6 +616,10 @@ enum class SettingsEntry(
     MANGA_ONLINE_COVERS(
         SettingsPage.BOOKS, Res.string.settings_manga_online_covers_title, Res.string.settings_manga_online_covers_summary,
         SettingsRow.MANGA_ONLINE_COVERS, Res.string.search_words_manga_online_covers,
+    ),
+    MANGA_SERVER_PLACES(
+        SettingsPage.BOOKS, Res.string.settings_manga_server_places_title, Res.string.settings_manga_server_places_summary,
+        SettingsRow.MANGA_SERVER_PLACES, Res.string.search_words_manga_server_places,
     ),
     PROGRESS_SYNC(
         SettingsPage.BOOKS, Res.string.sync_title, Res.string.sync_summary,

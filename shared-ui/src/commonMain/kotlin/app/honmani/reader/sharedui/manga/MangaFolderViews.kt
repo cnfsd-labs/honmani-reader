@@ -1,5 +1,12 @@
 package app.honmani.reader.sharedui.manga
 
+import app.honmani.reader.sharedui.resources.manga_add_server_details
+import app.honmani.reader.sharedui.resources.catalog_add_manga_title
+import app.honmani.reader.sharedui.resources.ic_cloud
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import app.honmani.reader.ui.library.CatalogRows
+import app.honmani.reader.data.opds.OpdsCatalog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -163,7 +170,12 @@ internal fun AddMangaSheet(
     onReadAhead: (Boolean) -> Unit,
     onAddFolder: () -> Unit,
     onImportFile: () -> Unit,
-    onRefresh: () -> Unit,
+    servers: List<OpdsCatalog>,
+    onOpenServer: (OpdsCatalog) -> Unit,
+    onEditServer: (OpdsCatalog) -> Unit,
+    onAddServer: () -> Unit,
+    /** Null: no folder and no followed series could have something new. */
+    onRefresh: (() -> Unit)?,
     onRemoveFolder: (MangaWatchedFolder) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -189,7 +201,15 @@ internal fun AddMangaSheet(
                 colors = colors,
                 modifier = Modifier.clickable(role = Role.Button, onClick = onImportFile),
             )
-            if (folders.isNotEmpty()) {
+            CatalogRows(servers, onOpenServer, onEditServer, colors)
+            ListItem(
+                leadingContent = { Icon(if (servers.isEmpty()) painterResource(Res.drawable.ic_cloud) else rememberVectorPainter(Icons.Filled.Add), contentDescription = null) },
+                headlineContent = { Text(stringResource(Res.string.catalog_add_manga_title)) },
+                supportingContent = { Text(stringResource(Res.string.manga_add_server_details)) },
+                colors = colors,
+                modifier = Modifier.clickable(role = Role.Button, onClick = onAddServer),
+            )
+            if (onRefresh != null) {
                 ListItem(
                     leadingContent = { Icon(Icons.Filled.Refresh, contentDescription = null) },
                     headlineContent = { Text(stringResource(Res.string.manga_refresh)) },
@@ -197,6 +217,8 @@ internal fun AddMangaSheet(
                     colors = colors,
                     modifier = Modifier.clickable(role = Role.Button, onClick = onRefresh),
                 )
+            }
+            if (folders.isNotEmpty()) {
                 HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                 Text(
                     text = stringResource(Res.string.manga_folders_heading),

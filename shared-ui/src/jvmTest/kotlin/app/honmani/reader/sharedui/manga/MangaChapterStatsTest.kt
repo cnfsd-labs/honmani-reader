@@ -85,4 +85,15 @@ class MangaChapterStatsTest {
         assertEquals(listOf(2), MangaViewerState.pagesShownWith(MangaReadingMode.RTL_PAGED, 2, 6))
         assertEquals(emptyList<Int>(), MangaViewerState.pagesShownWith(MangaReadingMode.RTL_PAGED, 0, 0))
     }
+
+    @Test
+    fun theReadersPaceComesFromPagesReallyRead() {
+        val read = mutableListOf<Pair<Int, Long>>()
+        val timed = MangaChapterStats(ocr) { pages, millis -> read += pages to millis }
+        timed.show(listOf(0), 1_000)
+        timed.show(listOf(1, 2), 2_000)
+        timed.show(listOf(3), 22_000)
+        timed.show(listOf(4), 3_000_000)
+        assertEquals("not one flicked past, nor one left open for an hour", listOf(2 to 20_000L), read)
+    }
 }

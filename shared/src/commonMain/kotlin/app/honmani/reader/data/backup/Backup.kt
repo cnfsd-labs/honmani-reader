@@ -704,6 +704,7 @@ class Backup(
             AnkiSettings.KEY_ENABLED to BackupValue.BOOLEAN,
             AnkiSettings.KEY_AUDIO to BackupValue.STRING,
             AnkiSettings.KEY_SENTENCE_SPEED to BackupValue.STRING,
+            AnkiSettings.KEY_RECORDINGS_ADDRESS to BackupValue.STRING,
             AnkiSettings.KEY_AUDIOBOOK_SENTENCES to BackupValue.BOOLEAN,
             AnkiSettings.KEY_GOOGLE_VOICE to BackupValue.STRING,
             AnkiSettings.KEY_DECK to BackupValue.STRING,

@@ -18,10 +18,10 @@ class OpdsRepositoryTest {
     @Test
     fun candidateUrls() {
         assertEquals(
-            listOf("https://books.example.com", "https://books.example.com/opds"),
+            listOf("https://books.example.com", "https://books.example.com/opds", "https://books.example.com/opds/v1.2/catalog"),
             OpdsRepository.candidateUrls(" books.example.com/ "),
         )
-        assertEquals(listOf("http://192.168.1.5:8083/opds"), OpdsRepository.candidateUrls("http://192.168.1.5:8083/opds/"))
+        assertEquals(listOf("http://192.168.1.5:8083/opds", "http://192.168.1.5:8083/opds/v1.2/catalog"), OpdsRepository.candidateUrls("http://192.168.1.5:8083/opds/"))
         assertEquals(emptyList<String>(), OpdsRepository.candidateUrls("  "))
     }
 
@@ -138,7 +138,7 @@ class OpdsRepositoryTest {
         val id = repository.save(null, "Home", "https://user:p@ss@nas.local:8080/opds?x=1", "user", "pw")
         assertEquals("https://nas.local:8080/opds?x=1", dao.find(id)!!.url)
         assertEquals(id, repository.listedId("http://other:secret@nas.local:8080/opds?x=1", "user"))
-        assertEquals(listOf("https://nas.local/opds"), OpdsRepository.candidateUrls("https://u:p@nas.local/opds"))
+        assertEquals("https://nas.local/opds", OpdsRepository.candidateUrls("https://u:p@nas.local/opds").first())
     }
 }
 

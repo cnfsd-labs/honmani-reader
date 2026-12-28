@@ -3,6 +3,8 @@ package app.honmani.reader.anki
 import app.honmani.reader.data.decks.DeckExtras
 import app.honmani.reader.data.dictionary.FailureReason
 import app.honmani.reader.diagnostics.logWarning
+import app.honmani.reader.data.review.ReviewSentence
+import app.honmani.reader.data.review.ReviewSentences
 import app.honmani.reader.data.words.WordEntity
 import app.honmani.reader.data.words.WordLookupEntity
 import app.honmani.reader.data.words.WordRepository
@@ -65,6 +67,10 @@ class AnkiExporter(
     private val readingAt: suspend (String) -> Pair<Int, String>? = { null },
     /** What the reader's Anki decks have for a word: recordings by people and pictures, which go before a made voice. */
     private val ofDeck: suspend (expression: String, reading: String) -> DeckExtras? = { _, _ -> null },
+    /** The panel a sentence from a manga was read in; null for a book or if it can't be had. */
+    private val pictureOf: suspend (ReviewSentence) -> File? = { null },
+    /** A person's recording of a word ([WordRecordings]), for cards with audio. */
+    private val recordingOf: suspend (expression: String, reading: String) -> File? = { _, _ -> null },
     /** How far a word is in Honmani's reviews, which goes into a package with it. */
     private val progressOf: suspend (WordEntity) -> AnkiPackage.CardProgress? = { null },
     /** What the installed dictionaries say about a word (senses from the best dictionary). */
@@ -130,7 +136,7 @@ class AnkiExporter(
                         (content.pictureFile ?: deck?.picture)?.takeIf { it.isFile }?.let { file ->
                             pack(file, pictureName(file))?.let { picture = "<img src=\"$it\">" }
                         }
-                        deck?.wordAudio?.takeIf { it.isFile }?.let { file -> pack(file, recordingName(file))?.let { wordAudio = "[sound:$it]" } }
+                        (deck?.wordAudio?.takeIf { it.isFile } ?: recordingFor(content))?.let { file -> pack(file, recordingName(file))?.let { wordAudio = "[sound:$it]" } }
                         val clip = findClip(content)
                         val sentence = clip ?: deck?.sentenceOf(content)
                         if (sentence != null) {
@@ -170,6 +176,9 @@ class AnkiExporter(
     /** What the voice says for the word: its reading (or corrected furigana), as a voice can misread kanji, never kana. */
     private fun spokenWord(content: CardContent): String =
         FuriganaOverride.reading(content.expression, content.reading, content.furigana).ifEmpty { content.expression }
+
+    private suspend fun recordingFor(content: CardContent): File? =
+        if (settings.audio.value == CardAudio.OFF) null else recordingOf(content.expression, spokenWord(content))
 
     /** Speaks [text] into [dir] for a package and returns the field's `[sound:…]`. */
     private suspend fun packageSound(voice: CardVoice, text: String, dir: File, media: MutableList<File>, rate: Double = 1.0): String {
@@ -213,6 +222,8 @@ class AnkiExporter(
             furigana = word.furigana,
             sentenceMeaning = deck?.card?.takeIf { it.sentence == sentence }?.sentenceMeaning.orEmpty(),
             note = word.note,
+            pictureFile = if (decks != null) null else (lookup ?: words.latestLookups(word.id).firstOrNull { it.sentence == sentence })
+                ?.takeIf { it.manga != null }?.let { pictureOf(ReviewSentences.of(it)) },
         )
     }
 
@@ -288,7 +299,7 @@ class AnkiExporter(
                 if (sentence != null) sentenceAudio = recordingSound(sentence, if (clip != null) clipName(sentence) else recordingName(sentence), made)
             }
             if (custom == null || custom.usesWordAudio) {
-                recorded?.wordAudio?.takeIf { it.isFile }?.let { wordAudio = recordingSound(it, recordingName(it), made) }
+                (recorded?.wordAudio?.takeIf { it.isFile } ?: recordingFor(content))?.let { wordAudio = recordingSound(it, recordingName(it), made) }
             }
             if (custom == null || custom.usesPicture) {
                 (content.pictureFile ?: recorded?.picture)?.let { picture = pictureHtml(it, made) }

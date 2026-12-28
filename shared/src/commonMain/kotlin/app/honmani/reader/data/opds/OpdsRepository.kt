@@ -198,7 +198,8 @@ class OpdsRepository(
             val trimmed = address.trim().trimEnd('/')
             if (trimmed.isEmpty()) return emptyList()
             val url = stripUserInfo(if (hasScheme(trimmed)) trimmed else "https://$trimmed")
-            return if (url.endsWith("/opds")) listOf(url) else listOf(url, "$url/opds")
+            // Komga's is a level deeper than Calibre-Web's.
+            return if (url.endsWith("/opds")) listOf(url, "$url/v1.2/catalog") else listOf(url, "$url/opds", "$url/opds/v1.2/catalog")
         }
     }
 }

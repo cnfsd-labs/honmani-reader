@@ -60,8 +60,8 @@ class ComicTextDetectorTest {
             400f, 200f, 100f, 100f, 0.9f, 0.9f, 0.1f,
             // Overlapping lower-conf box A_dup (class 1): should be suppressed by class-agnostic NMS
             405f, 205f, 100f, 100f, 0.7f, 0.1f, 0.9f,
-            // Low-conf box B: obj=0.5, cls0=0.5 -> score 0.25 < 0.4 -> filtered
-            100f, 200f, 80f, 80f, 0.5f, 0.5f, 0.2f,
+            // Low-conf box B: obj=0.4, cls0=0.4 -> score 0.16 -> filtered
+            100f, 200f, 80f, 80f, 0.4f, 0.4f, 0.2f,
             // Box C extending past image edge -> clamped cleanly
             500f, 1010f, 100f, 100f, 0.85f, 0.95f, 0.05f,
         )
@@ -92,6 +92,19 @@ class ComicTextDetectorTest {
         assertTrue(c.y2 <= 1600f)
         assertEquals(800f, c.x2, 0.01f)
         assertEquals(1600f, c.y2, 0.01f)
+    }
+
+    @Test
+    fun anUnsureBox_countsOnlyWhereNothingSurerIs() {
+        fun row(x1: Float, y1: Float, x2: Float, y2: Float, sure: Float) =
+            floatArrayOf((x1 + x2) / 2, (y1 + y2) / 2, x2 - x1, y2 - y1, sure, 1f, 0f)
+        val blks = row(100f, 100f, 200f, 300f, 0.9f) + // a bubble
+            row(90f, 90f, 500f, 320f, 0.3f) + // unsure and around it: the bubble stays
+            row(110f, 120f, 150f, 200f, 0.3f) + // unsure and within it
+            row(600f, 100f, 900f, 180f, 0.25f) + // a sign by itself
+            row(600f, 500f, 900f, 580f, 0.1f) // a drawing
+        val boxes = ComicTextDetector.decodeBlks(blks, longArrayOf(1L, 5L, 7L), 1000, 1000, 1000, 1000)
+        assertEquals(listOf(600f to 0.25f, 100f to 0.9f), boxes.map { it.x1 to it.confidence })
     }
 
     @Test

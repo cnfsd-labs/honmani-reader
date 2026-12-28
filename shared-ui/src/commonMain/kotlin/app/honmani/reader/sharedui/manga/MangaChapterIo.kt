@@ -8,6 +8,8 @@
  */
 package app.honmani.reader.sharedui.manga
 
+import app.honmani.reader.data.manga.MangaSeriesId
+import java.io.InputStream
 import androidx.compose.ui.graphics.ImageBitmap
 import app.honmani.reader.data.library.DocumentTree
 import app.honmani.reader.data.manga.MangaArchive
@@ -320,6 +322,29 @@ internal fun writeSeriesCoverThumbnail(
 }
 
 /** Writes a downscaled JPEG cover thumbnail from page 0 of an imported standalone CBZ. */
+/**
+ * Copies the archive or PDF [fileName] from [input] into the app and puts it on the shelf: as a chapter of [series] if
+ * that is known, else of the series its ComicInfo names, else as one of its own.
+ */
+internal fun importMangaFile(store: MangaLibraryStore, dataDir: File, input: InputStream, fileName: String, series: String? = null): MangaChapter {
+    val file = MangaArchive.importStandaloneCbz(input, fileName, dataDir)
+    val stem = fileName.substringAfterLast('/').substringAfterLast('\\').substringBeforeLast('.').trim().ifEmpty { "Manga" }
+    try {
+        return MangaArchive.openArchive(file).use { archive ->
+            require(archive.pageCount > 0) { "No pages" }
+            val info = archive.readComicInfo()?.let { if (series != null) it.copy(series = series) else it }
+            val own = series ?: stem
+            val title = info?.series?.takeIf { it.isNotBlank() } ?: own
+            val seriesId = store.findSeriesByTitleOrAlt(title, listOf(own))?.seriesId ?: MangaSeriesId.of(title)
+            writeStandaloneCoverThumbnail(dataDir, seriesId, archive)
+            store.registerStandaloneImport(seriesTitle = own, chapterTitle = stem, cbzFile = file, comicInfo = info, pageCount = archive.pageCount)
+        }
+    } catch (e: Exception) {
+        file.delete()
+        throw e
+    }
+}
+
 internal fun writeStandaloneCoverThumbnail(
     dataDir: File,
     seriesId: String,

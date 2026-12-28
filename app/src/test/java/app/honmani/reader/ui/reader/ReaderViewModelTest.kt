@@ -1239,7 +1239,7 @@ class ReaderViewModelTest {
             },
             compute = Dispatchers.Unconfined,
             furiganaAmong = { mapOf(WordRepository.key("雨宮", "あめみや") to "雨宮[あまみや]") },
-            say = { spoken += it; null },
+            say = { _, reading -> spoken += reading; null },
         )
         model.onTap(tap("雨宮"))
         val group = (model.panel.value as LookupPanelState.Results).groups.single()

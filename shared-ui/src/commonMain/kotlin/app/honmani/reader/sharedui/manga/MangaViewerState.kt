@@ -95,15 +95,28 @@ object MangaViewerState {
         MangaOcrSource.AI_VISION -> Res.string.manga_source_ai
     }
 
-    /** How a series is shown: two pages next to each other only on a screen wider than high, if the reader wants that. */
-    fun shownMode(chosen: MangaReadingMode, pairOnlyWide: Boolean, wide: Boolean): MangaReadingMode =
-        if (chosen == MangaReadingMode.DOUBLE_SPREAD && pairOnlyWide && !wide) MangaReadingMode.RTL_PAGED else chosen
+    /**
+     * How a series is shown: two pages next to each other only on a screen wider than high, if the reader wants that;
+     * single pages become pairs there with [pairSideways].
+     */
+    fun shownMode(chosen: MangaReadingMode, pairOnlyWide: Boolean, pairSideways: Boolean, wide: Boolean): MangaReadingMode = when {
+        chosen == MangaReadingMode.DOUBLE_SPREAD && pairOnlyWide && !wide -> MangaReadingMode.RTL_PAGED
+        chosen == MangaReadingMode.RTL_PAGED && pairSideways && wide -> MangaReadingMode.DOUBLE_SPREAD
+        else -> chosen
+    }
 
     /** Which way a tap at this share of the width turns the page; null: it does not. */
     fun edgeTurn(taps: MangaEdgeTaps, mode: MangaReadingMode, normalizedX: Float): PageTurnDirection? = when {
         isVertical(mode) || !MangaGestureMath.isEdge(normalizedX) || taps == MangaEdgeTaps.OFF -> null
         taps == MangaEdgeTaps.ONWARD || (normalizedX < 0.5f) == isRtlHorizontal(mode) -> PageTurnDirection.NEXT
         else -> PageTurnDirection.PREVIOUS
+    }
+
+    /** How many minutes the pages after [lastShown] take; null without a pace, or with none left. */
+    fun minutesLeft(millisPerPage: Long?, lastShown: Int, pageCount: Int): Int? {
+        val left = pageCount - 1 - lastShown
+        if (millisPerPage == null || left <= 0) return null
+        return ((left * millisPerPage + 59_999) / 60_000).toInt().coerceAtLeast(1)
     }
 
     /** The numbers of the [pages] on screen, counted from one: "3", or "2–3" for a pair. */
@@ -274,7 +287,11 @@ object MangaViewerState {
  * than the screen, so what is left when switching chapters is saved instead of dropped. Leaving a
  * chapter takes them from two threads.
  */
-internal class MangaChapterStats(private val ocr: Map<Int, MangaPageOcr>) {
+internal class MangaChapterStats(
+    private val ocr: Map<Int, MangaPageOcr>,
+    /** Called with how many pages were on screen, and for how long. */
+    private val onRead: (pages: Int, millis: Long) -> Unit = { _, _ -> },
+) {
     var seconds = 0L
         private set
     var characters = 0L
@@ -299,6 +316,7 @@ internal class MangaChapterStats(private val ocr: Map<Int, MangaPageOcr>) {
             val read = shown.filter { it in ocr && it !in credited }
             val letters = read.sumOf { page -> ocr[page]?.bubbles.orEmpty().sumOf { b -> b.text.count { !it.isWhitespace() } } }
             credited += read
+            if (dwellMs <= MAX_PAGE_READ_MS) onRead(shown.size, dwellMs)
             characters += letters.toLong().coerceAtMost(dwellMs / 1_000L * MAX_CHARS_PER_SECOND)
         }
         shown = pages
@@ -314,6 +332,9 @@ internal class MangaChapterStats(private val ocr: Map<Int, MangaPageOcr>) {
 
     private companion object {
         const val MIN_PAGE_READ_MS = 3_000L
+
+        /** Longer than this, the reader was elsewhere. */
+        const val MAX_PAGE_READ_MS = 300_000L
         const val MAX_CHARS_PER_SECOND = 30L
     }
 }

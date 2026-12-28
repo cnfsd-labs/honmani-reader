@@ -8,6 +8,9 @@
  */
 package app.honmani.reader.sharedui.manga
 
+import app.honmani.reader.sharedui.resources.manga_own_server
+import app.honmani.reader.sharedui.resources.manga_fetching
+import app.honmani.reader.data.opds.OpdsCatalog
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -89,10 +92,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.honmani.reader.data.manga.MangaArchive
 import app.honmani.reader.data.manga.MangaLibraryStore
 import app.honmani.reader.data.manga.MangaSeries
-import app.honmani.reader.data.manga.MangaSeriesId
 import app.honmani.reader.data.manga.MangaSeriesStatus
 import app.honmani.reader.data.manga.MangaShelf
 import app.honmani.reader.data.manga.MangaShelfEntry
@@ -131,6 +132,7 @@ import app.honmani.reader.sharedui.resources.manga_import_failed
 import app.honmani.reader.sharedui.resources.manga_import_file
 import app.honmani.reader.sharedui.resources.manga_imported
 import app.honmani.reader.sharedui.resources.manga_importing
+import app.honmani.reader.sharedui.resources.manga_new_chapters
 import app.honmani.reader.sharedui.resources.manga_none_here
 import app.honmani.reader.sharedui.resources.manga_not_on_device
 import app.honmani.reader.sharedui.resources.manga_not_on_device_title
@@ -184,6 +186,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
@@ -199,6 +202,11 @@ fun MangaShelfScreen(
     onOpenChapter: (seriesId: String, chapterKey: String) -> Unit,
     /** Opens the page the recognition models are downloaded on. */
     onOpenModels: () -> Unit,
+    /** The reader's own servers. */
+    servers: List<OpdsCatalog>,
+    onOpenServer: (OpdsCatalog) -> Unit,
+    onEditServer: (OpdsCatalog) -> Unit,
+    onAddServer: () -> Unit,
     /** Whether the search is open: the tabs below make room for the keyboard. */
     onSearching: (Boolean) -> Unit,
     /** Of both pages of the library; [showMessages]: this one is in view. */
@@ -222,6 +230,8 @@ fun MangaShelfScreen(
     val readAhead by settings.readAhead.collectAsStateWithLifecycle()
     val dismissedContinue by settings.dismissedContinue.collectAsStateWithLifecycle()
     val hintDismissed by settings.backupHintDismissed.collectAsStateWithLifecycle()
+    val following by remember { container.mangaServers.followed.map { it.isNotEmpty() } }.collectAsStateWithLifecycle(false)
+    val fetching by container.mangaServers.fetching.collectAsStateWithLifecycle()
     val scanning by folders.scanning.collectAsStateWithLifecycle()
     val backups by folders.backups.collectAsStateWithLifecycle()
     val ahead by folders.ahead.collectAsStateWithLifecycle()
@@ -264,6 +274,9 @@ fun MangaShelfScreen(
     }
 
     LaunchedEffect(folders) { folders.scanOnce() }
+    LaunchedEffect(container) {
+        container.mangaServers.arrived.collect { messages.showSnackbar(getPluralString(Res.plurals.manga_new_chapters, it, it)) }
+    }
     // Also after the models were downloaded, and to grade what was read meanwhile.
     LaunchedEffect(modelsInstalled) { container.mangaReadAhead.wake() }
     // The last one gone has come back: its page would be empty.
@@ -276,6 +289,11 @@ fun MangaShelfScreen(
             gridState.scrollToItem(0)
             shownOrder = order
         }
+    }
+
+    fun refresh() {
+        folders.scan()
+        container.mangaServers.check(asked = true)
     }
 
     fun openGone() {
@@ -448,6 +466,7 @@ fun MangaShelfScreen(
         val bottomInset = padding.calculateBottomPadding()
         Column(modifier = Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
             val busy = importing?.let { stringResource(Res.string.manga_importing, it) }
+                ?: fetching?.let { stringResource(Res.string.manga_fetching, it) }
                 ?: if (scanning) stringResource(Res.string.manga_scanning) else null
             if (busy != null) {
                 Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
@@ -482,7 +501,7 @@ fun MangaShelfScreen(
             PullToRefreshBox(
                 // The line above says so already, and for longer than a pull should stay open.
                 isRefreshing = false,
-                onRefresh = { folders.scan() },
+                onRefresh = ::refresh,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             ) {
                 when {
@@ -490,7 +509,9 @@ fun MangaShelfScreen(
                         hasFolders = library.watchedFolders.isNotEmpty(),
                         onAddFolder = addFolder,
                         onImport = ::importFile,
-                        onRefresh = { folders.scan() },
+                        // One there already is opened from the plus, like everything else.
+                        onServer = { if (servers.isEmpty()) onAddServer() else adding = true },
+                        onRefresh = ::refresh,
                         onMore = { adding = true },
                         modifier = Modifier.padding(bottom = bottomInset),
                     )
@@ -587,10 +608,23 @@ fun MangaShelfScreen(
                 adding = false
                 importFile()
             },
+            servers = servers,
+            onOpenServer = {
+                adding = false
+                onOpenServer(it)
+            },
+            onEditServer = {
+                adding = false
+                onEditServer(it)
+            },
+            onAddServer = {
+                adding = false
+                onAddServer()
+            },
             onRefresh = {
                 adding = false
-                folders.scan()
-            },
+                refresh()
+            }.takeIf { library.watchedFolders.isNotEmpty() || following },
             onRemoveFolder = folders::remove,
             onDismiss = { adding = false },
         )
@@ -637,19 +671,11 @@ private fun sortName(sort: MangaSort): String = stringResource(
     },
 )
 
-/** Copies a picked archive into the app and returns its series' title. */
+/** Copies a picked file into the app and returns its series' title. */
 private fun importStandalone(store: MangaLibraryStore, dataDir: File, picked: PickedPlatformFile): String {
-    val file = (picked.openStream() ?: picked.localFile?.inputStream())?.use {
-        MangaArchive.importStandaloneCbz(it, picked.name, dataDir)
-    } ?: error("Could not read the picked file")
-    val stem = picked.name.substringAfterLast('/').substringAfterLast('\\').substringBeforeLast('.').ifBlank { "Manga" }
-    return MangaArchive.openArchive(file).use { archive ->
-        val info = archive.readComicInfo()
-        val title = info?.series?.takeIf { it.isNotBlank() } ?: stem
-        val seriesId = store.findSeriesByTitleOrAlt(title, listOf(stem))?.seriesId ?: MangaSeriesId.of(title)
-        writeStandaloneCoverThumbnail(dataDir, seriesId, archive)
-        store.registerStandaloneImport(seriesTitle = stem, chapterTitle = stem, cbzFile = file, comicInfo = info, pageCount = archive.pageCount).title
-    }
+    val chapter = (picked.openStream() ?: picked.localFile?.inputStream())?.use { importMangaFile(store, dataDir, it, picked.name) }
+        ?: error("Could not read the picked file")
+    return store.seriesById(chapter.seriesId)?.title ?: chapter.title
 }
 
 @Composable
@@ -841,6 +867,7 @@ private fun EmptyShelf(
     hasFolders: Boolean,
     onAddFolder: () -> Unit,
     onImport: () -> Unit,
+    onServer: () -> Unit,
     onRefresh: () -> Unit,
     onMore: () -> Unit,
     modifier: Modifier = Modifier,
@@ -873,6 +900,7 @@ private fun EmptyShelf(
         } else {
             Button(onClick = onAddFolder) { Text(stringResource(Res.string.manga_add_folder)) }
             TextButton(onClick = onImport) { Text(stringResource(Res.string.manga_import_file)) }
+            TextButton(onClick = onServer) { Text(stringResource(Res.string.manga_own_server)) }
             if (LocalPlatformActions.current.isMihonInstalled()) {
                 Text(
                     text = stringResource(Res.string.manga_add_folder_details),

@@ -93,6 +93,8 @@ import app.honmani.reader.sharedui.resources.about_unihan_details
 import app.honmani.reader.sharedui.resources.about_webview2
 import app.honmani.reader.sharedui.resources.about_webview2_lib
 import app.honmani.reader.sharedui.resources.about_webview2_lib_details
+import app.honmani.reader.sharedui.resources.about_recordings
+import app.honmani.reader.sharedui.resources.about_recordings_details
 import app.honmani.reader.sharedui.resources.about_zstd
 import app.honmani.reader.sharedui.resources.about_zstd_details
 import app.honmani.reader.sharedui.resources.settings_version
@@ -211,6 +213,11 @@ fun AboutScreen(version: String, onBack: () -> Unit) {
                 }
             }
             item {
+                Entry(Res.string.about_recordings, stringResource(Res.string.about_recordings_details)) {
+                    actions.openExternalUrl(CC_BY_LICENCE_URL)
+                }
+            }
+            item {
                 Entry(Res.string.about_zstd, stringResource(Res.string.about_zstd_details), Res.string.about_read_licence) {
                     open = LicenceText.ZSTD
                 }
@@ -299,7 +306,7 @@ fun AboutScreen(version: String, onBack: () -> Unit) {
             }
             item {
                 Entry(Res.string.about_aozora, stringResource(Res.string.about_aozora_details)) {
-                    actions.openExternalUrl(AOZORA_LICENCE_URL)
+                    actions.openExternalUrl(CC_BY_LICENCE_URL)
                 }
             }
             item {
@@ -385,7 +392,7 @@ const val PRIVACY_POLICY_URL = "https://cnfsd-labs.github.io/honmani-reader/priv
 
 private const val TATOEBA_LICENCE_URL = "https://creativecommons.org/licenses/by/2.0/fr/"
 private const val CC_BY_SA_LICENCE_URL = "https://creativecommons.org/licenses/by-sa/4.0/"
-private const val AOZORA_LICENCE_URL = "https://creativecommons.org/licenses/by/4.0/"
+private const val CC_BY_LICENCE_URL = "https://creativecommons.org/licenses/by/4.0/"
 private const val EDRDG_LICENCE_URL = "https://www.edrdg.org/edrdg/licence.html"
 /** The notices of what only the Windows app brings along. */
 private const val NOTICES_URL = "https://github.com/cnfsd-labs/honmani-reader/blob/main/THIRD_PARTY_NOTICES.md"

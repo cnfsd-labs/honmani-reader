@@ -484,7 +484,15 @@ fun LibraryScreen(
             onOpenJapanese = opds::openJapanese,
             onDownload = opds::download,
             onCancelDownload = { opds.cancelDownload(it.id) },
-            onOpenBook = { entry -> pasteScope.launch { opds.libraryBookId(entry.id)?.let { viewModel.open(it) } } },
+            onOpenBook = { entry ->
+                pasteScope.launch {
+                    if (entry.comic != null) {
+                        opds.chapter(entry)?.let { onOpenMangaChapter(it.series, it.chapter) }
+                    } else {
+                        opds.libraryBookId(entry.id)?.let { viewModel.open(it) }
+                    }
+                }
+            },
             onSearch = opds::search,
             onLoadMore = opds::loadMore,
             onRetry = opds::retry,
@@ -492,6 +500,10 @@ fun LibraryScreen(
             thumbnail = opds::thumbnail,
             offerOlderBooks = opdsState.catalogs.any { it.id == browsing.catalog.id && it.offerOlderBooks },
             onImportOlder = opds::importOlder,
+            series = opdsState.series,
+            onDownloadSeries = opds::downloadSeries,
+            onCancelSeries = opds::cancelSeries,
+            onFollowSeries = opds::followSeries,
         )
     } else {
         val container = LocalHonmaniContainer.current
@@ -517,6 +529,10 @@ fun LibraryScreen(
                 onOpenSeries = onOpenMangaSeries,
                 onOpenChapter = onOpenMangaChapter,
                 onOpenModels = { ocrModels = true },
+                servers = opdsState.catalogs,
+                onOpenServer = opds::openCatalog,
+                onEditServer = opds::startEditing,
+                onAddServer = { opds.startAdding(forManga = true) },
                 onSearching = { searchingPages[page] = it },
                 messages = snackbarHostState,
                 libraryScope = pasteScope,

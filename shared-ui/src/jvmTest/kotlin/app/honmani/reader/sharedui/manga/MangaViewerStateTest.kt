@@ -164,12 +164,24 @@ class MangaViewerStateTest {
     )
 
     @Test
+    fun theTimeLeftIsOfThePagesAfterTheOnesShown() {
+        assertEquals(null, MangaViewerState.minutesLeft(null, 2, 20))
+        assertEquals(null, MangaViewerState.minutesLeft(30_000, 19, 20))
+        assertEquals(1, MangaViewerState.minutesLeft(30_000, 18, 20))
+        assertEquals(5, MangaViewerState.minutesLeft(30_000, 9, 20))
+    }
+
+    @Test
     fun twoPagesShareTheScreenOnlyWhereItIsWide() {
         val two = MangaReadingMode.DOUBLE_SPREAD
-        assertEquals(MangaReadingMode.RTL_PAGED, MangaViewerState.shownMode(two, pairOnlyWide = true, wide = false))
-        assertEquals(two, MangaViewerState.shownMode(two, pairOnlyWide = true, wide = true))
-        assertEquals(two, MangaViewerState.shownMode(two, pairOnlyWide = false, wide = false))
-        assertEquals(MangaReadingMode.LTR_PAGED, MangaViewerState.shownMode(MangaReadingMode.LTR_PAGED, pairOnlyWide = true, wide = true))
+        assertEquals(MangaReadingMode.RTL_PAGED, MangaViewerState.shownMode(two, pairOnlyWide = true, pairSideways = false, wide = false))
+        assertEquals(two, MangaViewerState.shownMode(two, pairOnlyWide = true, pairSideways = false, wide = true))
+        assertEquals(two, MangaViewerState.shownMode(two, pairOnlyWide = false, pairSideways = false, wide = false))
+        assertEquals(MangaReadingMode.LTR_PAGED, MangaViewerState.shownMode(MangaReadingMode.LTR_PAGED, pairOnlyWide = true, pairSideways = false, wide = true))
+        val one = MangaReadingMode.RTL_PAGED
+        assertEquals("sideways a single page becomes a pair", two, MangaViewerState.shownMode(one, pairOnlyWide = true, pairSideways = true, wide = true))
+        assertEquals(one, MangaViewerState.shownMode(one, pairOnlyWide = true, pairSideways = true, wide = false))
+        assertEquals(one, MangaViewerState.shownMode(one, pairOnlyWide = true, pairSideways = false, wide = true))
         // Paired from the cover on: pages 1 and 2 together.
         assertEquals(listOf(0, 1), MangaViewerState.pagesShownWith(two, 1, 6, coverSingle = false))
     }

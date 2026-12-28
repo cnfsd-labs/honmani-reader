@@ -63,6 +63,17 @@ class AnkiSettings(
         MutableStateFlow(SentenceSpeed.fromName(preferences.getString(KEY_SENTENCE_SPEED, null)))
     val sentenceSpeed: StateFlow<SentenceSpeed> = _sentenceSpeed.asStateFlow()
 
+    private val _recordingsAddress = MutableStateFlow(preferences.getString(KEY_RECORDINGS_ADDRESS, null)?.takeIf { it.isNotBlank() })
+
+    /** The reader's own address for recordings of words, with {term} and {reading} ([WordRecordings]); null for none. */
+    val recordingsAddress: StateFlow<String?> = _recordingsAddress.asStateFlow()
+
+    fun setRecordingsAddress(address: String?) {
+        val clean = address?.trim().orEmpty()
+        _recordingsAddress.value = clean.ifEmpty { null }
+        preferences.edit { putString(KEY_RECORDINGS_ADDRESS, clean) }
+    }
+
     private val _enabledChoice = MutableStateFlow(readEnabledChoice())
 
     /**
@@ -270,6 +281,7 @@ class AnkiSettings(
         _enabledChoice.value = readEnabledChoice()
         _audio.value = CardAudio.fromName(preferences.getString(KEY_AUDIO, null))
         _sentenceSpeed.value = SentenceSpeed.fromName(preferences.getString(KEY_SENTENCE_SPEED, null))
+        _recordingsAddress.value = preferences.getString(KEY_RECORDINGS_ADDRESS, null)?.takeIf { it.isNotBlank() }
         _audiobookSentences.value = preferences.getBoolean(KEY_AUDIOBOOK_SENTENCES, true)
         _googleVoice.value = preferences.getString(KEY_GOOGLE_VOICE, null)
         _deck.value = preferences.getString(KEY_DECK, null) ?: AnkiCard.DECK
@@ -321,6 +333,7 @@ class AnkiSettings(
         const val KEY_GOOGLE_KEY = "anki_google_key"
         const val KEY_GOOGLE_VOICE = "anki_google_voice"
         const val KEY_SENTENCE_SPEED = "anki_sentence_speed"
+        const val KEY_RECORDINGS_ADDRESS = "word_recordings_address"
         // On this phone only: it is about this phone's AnkiDroid.
         const val KEY_KNOWN_OFFERED = "anki_known_offered"
         const val KEY_DECK = "anki_deck"

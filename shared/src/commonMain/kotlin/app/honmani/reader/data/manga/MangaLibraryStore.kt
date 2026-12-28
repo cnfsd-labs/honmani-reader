@@ -97,6 +97,9 @@ data class MangaChapter(
     /** When its pages were last open here; marking it as read does not count. 0: never, or before this was kept. */
     val openedAt: Long = 0L,
 ) {
+    /** The app's own copy, imported or from a server; the files in a folder of the reader's are not the app's to delete. */
+    val isOwnFile: Boolean get() = isDownloaded && watchedFolderId == MangaLibraryStore.STANDALONE_FOLDER_ID
+
     /**
      * When it was read, here or in Mihon; 0 if it was only marked as read: marking gives both dates the same moment and
      * leaves the page alone.
@@ -269,6 +272,12 @@ class MangaLibraryStore(
                 val key = targetSeriesId to ch.canonicalChapterKey
                 seenKeys.add(key)
                 val existing = chaptersMap[key]
+                // Downloaded or imported as well: that file stays the chapter's until the reader deletes it, or nothing would know of it any more.
+                if (existing?.isOwnFile == true && existing.fileHandle?.let { File(it).isFile } == true) continue
+                // Another edition under the same name: the text kept belongs to other pages.
+                if (existing != null && existing.isDownloaded && ch.pageCount > 0 && existing.pageCount > 0 && ch.pageCount != existing.pageCount) {
+                    ocrCache?.purgeChapter(targetSeriesId, ch.canonicalChapterKey)
+                }
                 chaptersMap[key] = if (existing != null) {
                     existing.copy(
                         title = ch.title,
@@ -357,6 +366,9 @@ class MangaLibraryStore(
         val canonicalKey = MangaChapterKeys.canonicalKey(chapterTitle, chapterNum)
         val key = seriesId to canonicalKey
         val existing = chaptersMap[key]
+        val otherFile = existing?.fileHandle != cbzFile.absolutePath
+        // The text read from the file before belongs to other pages.
+        if (existing != null && (otherFile || existing.pageCount != pageCount)) ocrCache?.purgeChapter(seriesId, canonicalKey)
         val chapter = (existing ?: MangaChapter(
             seriesId = seriesId,
             canonicalChapterKey = canonicalKey,
@@ -366,6 +378,7 @@ class MangaLibraryStore(
         )).copy(
             isDownloaded = true,
             fileHandle = cbzFile.absolutePath,
+            mokuroHandle = existing?.mokuroHandle?.takeUnless { otherFile },
             isArchive = true,
             watchedFolderId = STANDALONE_FOLDER_ID,
             pageCount = if (pageCount > 0) pageCount else (existing?.pageCount ?: 0),
@@ -436,6 +449,23 @@ class MangaLibraryStore(
             }
             persistAndPublishLocked()
         }
+    }
+
+    /** Deletes the files of those chapters the app holds itself ([isOwnFile]); what was read is kept. */
+    fun deleteFiles(seriesId: String, canonicalChapterKeys: Collection<String>) {
+        val files = synchronized(lock) {
+            canonicalChapterKeys.mapNotNull { chapterKey ->
+                val key = seriesId to chapterKey
+                val chapter = chaptersMap[key]?.takeIf { it.isOwnFile } ?: return@mapNotNull null
+                chaptersMap[key] = chapter.copy(isDownloaded = false, fileHandle = null, mokuroHandle = null)
+                ocrCache?.purgeChapter(seriesId, chapterKey)
+                chapter.fileHandle
+            }.also {
+                recomputeSeriesStatsLocked(seriesId)
+                persistAndPublishLocked()
+            }
+        }
+        files.forEach { File(it).delete() }
     }
 
     /** Puts a bookmark on chapters, or takes it off. */
@@ -680,6 +710,8 @@ class MangaLibraryStore(
             .filter { it.seriesId == seriesId }
             .sortedWith(CHAPTER_COMPARATOR)
     }
+
+    fun chapterOf(seriesId: String, chapterKey: String): MangaChapter? = synchronized(lock) { chaptersMap[seriesId to chapterKey] }
 
     fun seriesById(seriesId: String): MangaSeries? = synchronized(lock) { seriesMap[seriesId] }
 

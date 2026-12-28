@@ -55,6 +55,53 @@ class MangaLibraryStoreTest {
     }
 
     @Test
+    fun aChapterTheAppHoldsItself_staysThroughAScan_untilItIsDeleted() {
+        val dir = tempFolder.newFolder("own")
+        val (store, id) = storeWithChapters(dir) { 1_000L }
+        val own = java.io.File(dir, "own.cbz").apply { writeText("x") }
+        store.registerStandaloneImport("Yotsuba", "Chapter 1", own, pageCount = 9)
+        assertTrue(store.chapterOf(id, "ch:1")!!.isOwnFile)
+
+        val folder = store.watchedFolders().single()
+        val again = ScannedMangaChapter(
+            canonicalChapterKey = "ch:1", title = "Chapter 1", chapterNumber = 1f, volume = null,
+            entryId = "ch1.cbz", fileHandle = "/mihon/downloads/ch1.cbz", isArchive = true, pageCount = 20,
+        )
+        store.applyScan(sampleScan(folder.id, "Yotsuba", listOf(again)))
+        assertEquals(own.absolutePath, store.chapterOf(id, "ch:1")!!.fileHandle)
+
+        store.deleteFiles(id, listOf("ch:1", "ch:2"))
+        assertFalse(own.exists())
+        assertFalse(store.chapterOf(id, "ch:1")!!.isDownloaded)
+
+        store.applyScan(sampleScan(folder.id, "Yotsuba", listOf(again)))
+        assertEquals("/mihon/downloads/ch1.cbz", store.chapterOf(id, "ch:1")!!.fileHandle)
+        store.deleteFiles(id, listOf("ch:1"))
+        assertTrue("a file in the reader's folder is not the app's to delete", store.chapterOf(id, "ch:1")!!.isDownloaded)
+    }
+
+    @Test
+    fun theTextOfAnotherFile_isNotKeptForAChapterOfTheSameName() {
+        val dir = tempFolder.newFolder("text")
+        val cache = MangaOcrCache(dir)
+        val store = MangaLibraryStore(dir, ocrCache = cache)
+        val folder = store.addWatchedFolder("/manga", "Manga")
+        val id = MangaSeriesId.of("Yotsuba")
+        fun read() = cache.put(id, "ch:1", MangaPageOcr(0, 10, 10, emptyList(), MangaOcrSource.LOCAL_MANGA_OCR))
+        store.applyScan(sampleScan(folder.id, "Yotsuba", listOf(chapter(1))))
+        read()
+        store.applyScan(sampleScan(folder.id, "Yotsuba", listOf(chapter(1))))
+        assertTrue("the same file", cache.hasChapterCache(id, "ch:1"))
+
+        store.applyScan(sampleScan(folder.id, "Yotsuba", listOf(chapter(1).copy(pageCount = 99))))
+        assertFalse("another edition", cache.hasChapterCache(id, "ch:1"))
+
+        read()
+        store.registerStandaloneImport("Yotsuba", "Chapter 1", java.io.File(dir, "own.cbz"), pageCount = 99)
+        assertFalse("another file", cache.hasChapterCache(id, "ch:1"))
+    }
+
+    @Test
     fun severalChaptersAreMarkedAtOnceAndThoseReadBeforeKeepTheirTime() {
         var clock = 1_000L
         val (store, id) = storeWithChapters(tempFolder.newFolder("many")) { clock }

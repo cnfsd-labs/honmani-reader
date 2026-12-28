@@ -24,6 +24,8 @@ import app.honmani.reader.data.words.WordRepository
 import app.honmani.reader.platform.AndroidKeyValueStore
 import java.io.File
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
@@ -66,6 +68,8 @@ class ReviewViewModelTest {
 
         override suspend fun word(text: String, phoneOnly: Boolean): VoiceProblem? {
             gate?.await()
+            // An open gate lets even a cancelled sound through; the app itself does all this on one thread.
+            currentCoroutineContext().ensureActive()
             played += "word:$text"
             this.phoneOnly += phoneOnly
             return problem
@@ -73,6 +77,7 @@ class ReviewViewModelTest {
 
         override suspend fun sentence(text: String, bookId: Long?, bookTitle: String?): VoiceProblem? {
             gate?.await()
+            currentCoroutineContext().ensureActive()
             played += "sentence:$text:$bookId"
             return problem
         }
@@ -753,6 +758,26 @@ class ReviewViewModelTest {
         waitFor(model) { it.card != null }
         assertEquals(2, model.state.value.remaining)
         assertEquals(0, model.state.value.dueToday)
+    }
+
+    @Test
+    fun aPersonsRecordingIsPlayedWhereThereIsOne_elseTheVoice() {
+        runBlocking { word("猫", "ねこ", 1.0) }
+        var found: File? = File("neko.aac")
+        val asked = mutableListOf<Triple<String, String, Boolean>>()
+        val model = ReviewViewModel(
+            ReviewRepository(database), WordRepository(database), settings, audio = audio,
+            recordingOf = { expression, reading, online -> found.also { asked += Triple(expression, reading, online) } },
+        ).also { owned += it }
+        model.start()
+        waitFor(model) { it.card != null }
+        model.speakWord()
+        waitFor(model) { it.speaking == ReviewSpeaking.NONE }
+        found = null
+        model.speakWord()
+        waitFor(model) { it.speaking == ReviewSpeaking.NONE }
+        assertEquals(listOf("recording:neko.aac", "word:ねこ"), audio.played.toList().map { it.substringBefore(":null") })
+        assertEquals(Triple("猫", "ねこ", true), asked.first())
     }
 
     @Test

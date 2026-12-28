@@ -244,6 +244,34 @@ class MangaShelfSettings(private val store: KeyValueStore) {
     /** A page is read one panel after the other, each as large as the screen allows. */
     val panelByPanel: StateFlow<Boolean> = _panels.asStateFlow()
 
+    // "milliseconds per page/pages counted"
+    private val _pace = MutableStateFlow(
+        store.getString(KEY_PACE, null)?.split('/')?.mapNotNull { it.toLongOrNull() }?.takeIf { it.size == 2 }?.let { it[0] to it[1] } ?: (0L to 0L),
+    )
+
+    /** How long a page takes the reader, lookups included, in milliseconds; null until a few have been read. */
+    val millisPerPage: Long? get() = _pace.value.let { (millis, pages) -> millis.takeIf { pages >= PACE_PAGES } }
+
+    /** [pages] were read in [millis]; the last ones count the most. */
+    fun noteRead(pages: Int, millis: Long) {
+        if (pages <= 0) return
+        val (before, count) = _pace.value
+        val weight = 1.0 / (count + 1).coerceAtMost(PACE_MEMORY)
+        val next = (before + (millis / pages - before) * weight).toLong() to count + 1
+        store.edit { putString(KEY_PACE, "${next.first}/${next.second}") }
+        _pace.value = next
+    }
+
+    private val _pairSideways = MutableStateFlow(store.getBoolean(KEY_PAIR_SIDEWAYS, true))
+
+    /** A series read page by page from right to left shows two pages next to each other while the screen is wider than high. */
+    val pairSideways: StateFlow<Boolean> = _pairSideways.asStateFlow()
+
+    private val _serverPlaces = MutableStateFlow(store.getBoolean(KEY_SERVER_PLACES, true))
+
+    /** The page read to is exchanged with the reader's own server the chapter came from. */
+    val serverPlaces: StateFlow<Boolean> = _serverPlaces.asStateFlow()
+
     private val _onlineCovers = MutableStateFlow(store.getBoolean(KEY_ONLINE_COVERS, false))
 
     /** Looks for missing covers on AniList, which is told the titles; the reader agrees to that on each device. */
@@ -370,6 +398,16 @@ class MangaShelfSettings(private val store: KeyValueStore) {
         _panels.value = on
     }
 
+    fun setPairSideways(on: Boolean) {
+        store.edit { putBoolean(KEY_PAIR_SIDEWAYS, on) }
+        _pairSideways.value = on
+    }
+
+    fun setServerPlaces(on: Boolean) {
+        store.edit { putBoolean(KEY_SERVER_PLACES, on) }
+        _serverPlaces.value = on
+    }
+
     fun setOnlineCovers(on: Boolean) {
         store.edit { putBoolean(KEY_ONLINE_COVERS, on) }
         _onlineCovers.value = on
@@ -391,6 +429,11 @@ class MangaShelfSettings(private val store: KeyValueStore) {
         const val KEY_READ_AHEAD = "manga_read_ahead"
         const val KEY_CROP = "manga_crop_margins"
         const val KEY_PANELS = "manga_panel_by_panel"
+        const val KEY_PACE = "manga_page_pace"
+        const val PACE_PAGES = 5L
+        const val PACE_MEMORY = 30L
+        const val KEY_PAIR_SIDEWAYS = "manga_pair_sideways"
+        const val KEY_SERVER_PLACES = "manga_server_places"
         const val KEY_ONLINE_COVERS = "manga_online_covers"
         const val KEY_DISMISSED = "manga_dismissed_continue"
         const val KEY_DIM = "manga_dim"

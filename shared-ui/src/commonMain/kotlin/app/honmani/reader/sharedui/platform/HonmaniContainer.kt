@@ -5,8 +5,10 @@ import app.honmani.reader.anki.AnkiExporter
 import app.honmani.reader.anki.AnkiSettings
 import app.honmani.reader.anki.AnkiSync
 import app.honmani.reader.anki.CardVoice
+import app.honmani.reader.anki.VoiceProblem
 import app.honmani.reader.anki.WordAudioPlayer
 import app.honmani.reader.anki.WordDetails
+import app.honmani.reader.anki.WordRecordings
 import app.honmani.reader.anki.cardGlossary
 import app.honmani.reader.audio.AmbienceOutput
 import app.honmani.reader.audio.AmbiencePlayer
@@ -62,10 +64,13 @@ import app.honmani.reader.data.manga.AniListCovers
 import app.honmani.reader.data.manga.MangaCoverFinder
 import app.honmani.reader.data.manga.MangaGrader
 import app.honmani.reader.data.manga.MangaLibraryStore
+import app.honmani.reader.data.manga.MangaPositions
+import app.honmani.reader.data.manga.MangaServerNotes
 import app.honmani.reader.data.manga.MangaOcrCache
 import app.honmani.reader.data.manga.MangaOcrModelStore
 import app.honmani.reader.data.manga.MangaOcrScheduler
 import app.honmani.reader.data.manga.MangaPageOcrService
+import app.honmani.reader.data.manga.MangaPictureStore
 import app.honmani.reader.data.manga.MangaReadAhead
 import app.honmani.reader.data.manga.MangaShelf
 import app.honmani.reader.data.manga.MangaShelfSettings
@@ -168,6 +173,7 @@ import app.honmani.reader.platform.KeyValueStore
 import app.honmani.reader.platform.inWriteTransaction
 import app.honmani.reader.readaloud.LibraryAudiobooks
 import app.honmani.reader.sharedui.manga.MangaFolders
+import app.honmani.reader.sharedui.manga.MangaServers
 import app.honmani.reader.sharedui.manga.MangaPictures
 import app.honmani.reader.sharedui.manga.deleteOnlineCovers
 import app.honmani.reader.sharedui.manga.startChapterOcr
@@ -604,6 +610,8 @@ abstract class HonmaniContainer {
             clip = { content -> sentenceClip(content.bookId, content.bookTitle, content.sentence) },
             readingAt = ::readingAt,
             ofDeck = deckStore::extras,
+            pictureOf = { sentence -> if (reviewSettings.mangaPicture.value) mangaPictures.file(sentence) else null },
+            recordingOf = { expression, reading -> wordRecordings.find(expression, reading, online = true) },
             progressOf = reviewRepository::progressForAnki,
             // Off the main thread: "Add all" and the text file look up every word.
             details = { expression, reading ->
@@ -1262,7 +1270,7 @@ abstract class HonmaniContainer {
     val mangaOcrCache: MangaOcrCache by lazy { MangaOcrCache(noBackupDir) }
 
     /** The drawings words were read in, cut out of the manga when wanted. */
-    val mangaPictures: MangaPictures by lazy { MangaPictures(this) }
+    val mangaPictures: MangaPictures by lazy { MangaPictures(this, MangaPictureStore(File(noBackupDir, "manga-pictures"))) }
 
     val mangaLibraryStore: MangaLibraryStore by lazy {
         MangaLibraryStore(filesDir, mangaOcrCache)
@@ -1288,6 +1296,26 @@ abstract class HonmaniContainer {
             mangaReadAhead.wake()
             mangaCoverFinder.wake()
         })
+    }
+
+    /** Chapters from the reader's own servers. */
+    val mangaServers: MangaServers by lazy {
+        MangaServers(
+            notes = MangaServerNotes(File(filesDir, "manga-servers.json")),
+            repository = opdsRepository,
+            client = opdsClient,
+            positions = MangaPositions(opdsClient, device = "Honmani ($deviceName)", deviceId = { koSyncSettings.deviceId }),
+            keepsPlaces = { mangaShelfSettings.serverPlaces.value },
+            store = mangaLibraryStore,
+            dataDir = filesDir,
+            downloadsDir = downloadsDir,
+            scope = applicationScope,
+            networkAllowed = { downloadSettings.overMobileData.value || !isMetered() },
+            onAdded = {
+                mangaReadAhead.wake()
+                mangaCoverFinder.wake()
+            },
+        )
     }
 
     private val mangaCoverFinder: MangaCoverFinder by lazy {
@@ -1400,9 +1428,26 @@ abstract class HonmaniContainer {
 
     /** Says a word with the voice chosen for cards. */
     fun speakWord(expression: String, reading: String) {
-        val text = reading.ifBlank { expression }.trim()
-        if (text.isNotEmpty()) applicationScope.launch { wordAudio.play(text) }
+        if (expression.isNotBlank() || reading.isNotBlank()) applicationScope.launch { sayWord(expression, reading) }
     }
+
+    /** Says a word: a person's recording if there is one, else the voice; why it couldn't, or null once it plays. */
+    suspend fun sayWord(expression: String, reading: String): VoiceProblem? {
+        val recording = wordRecordings.find(expression, reading, online = true)
+        if (recording != null && wordAudio.playFile(recording, "recording") == null) return null
+        return wordAudio.play(reading.ifBlank { expression }.trim())
+    }
+
+    val wordRecordings: WordRecordings by lazy {
+        WordRecordings(
+            dir = File(noBackupDir, "word-recordings"),
+            cacheDir = File(cacheDir, "word-recordings"),
+            downloader = dictionaryDownloader,
+            list = { openAsset(WordRecordings.LIST)?.bufferedReader()?.use { it.readText() } },
+            address = { ankiSettings.recordingsAddress.value },
+        )
+    }
+    val wordRecordingsDownload: ModelDownload by lazy { ModelDownload(applicationScope) { onFraction -> wordRecordings.download(onFraction) } }
 
     /** Reads a sentence with the device's own voice. */
     fun speakSentence(sentence: String) {

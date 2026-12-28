@@ -9,6 +9,8 @@ import app.honmani.reader.data.dictionary.FailureReason
 import app.honmani.reader.data.library.BookDao
 import app.honmani.reader.data.library.BookEntity
 import app.honmani.reader.data.library.BookSource
+import app.honmani.reader.data.manga.FollowedSeries
+import app.honmani.reader.data.manga.ServerChapter
 import app.honmani.reader.data.opds.JapaneseBooks
 import app.honmani.reader.data.opds.OpdsCatalog
 import app.honmani.reader.data.opds.OpdsClient
@@ -21,6 +23,7 @@ import app.honmani.reader.data.opds.OpdsServer
 import app.honmani.reader.data.opds.bookFileName
 import app.honmani.reader.data.sync.CatalogSync
 import app.honmani.reader.data.sync.KoSyncException
+import app.honmani.reader.sharedui.manga.MangaServers
 import app.honmani.reader.sharedui.platform.HonmaniContainer
 import app.honmani.reader.sharedui.platform.decodeThumbnail
 import app.honmani.reader.ui.library.BookAdder
@@ -28,14 +31,17 @@ import app.honmani.reader.ui.reader.TtuLibraryException
 import java.io.File
 import java.util.UUID
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -84,7 +90,7 @@ sealed interface DownloadState {
     data class Failed(val reason: DownloadFailure) : DownloadState
 }
 
-enum class DownloadFailure { NETWORK, UNAUTHORIZED, SERVER, UNREADABLE, COPY_PROTECTED, TOO_LARGE, READER, HOTSPOT, NO_SPACE }
+enum class DownloadFailure { NETWORK, UNAUTHORIZED, SERVER, UNREADABLE, UNREADABLE_MANGA, COPY_PROTECTED, TOO_LARGE, READER, HOTSPOT, NO_SPACE }
 
 /** The catalogue dialog: adding a catalogue ([id] null) or changing one. */
 data class CatalogEditor(
@@ -95,6 +101,8 @@ data class CatalogEditor(
     val hasPassword: Boolean = false,
     /** Download new Japanese books automatically; on for new catalogues. */
     val autoImport: Boolean = true,
+    /** Asked for on the manga shelf. */
+    val forManga: Boolean = false,
     /** Reading progress sync runs on this server with this login (Calibre-Web Automated). */
     val syncProgress: Boolean = false,
     /** The server sync runs on now, if another one: turning it on here replaces it. */
@@ -113,6 +121,20 @@ data class OpdsUiState(
     val downloads: Map<String, DownloadState> = emptyMap(),
     /** Entry ids of the books already in the library. */
     val inLibrary: Set<String> = emptySet(),
+    /** The page shown is a manga series. */
+    val series: SeriesState? = null,
+)
+
+/** What can be done with a whole manga series on a server. */
+data class SeriesState(
+    /** Its new chapters are downloaded by themselves. */
+    val followed: Boolean = false,
+    /** All its chapters are being downloaded. */
+    val downloading: Boolean = false,
+    /** Every chapter seen so far is on the shelf. */
+    val complete: Boolean = false,
+    /** The server did not answer when the reader wanted to follow it or have it all. */
+    val failed: Boolean = false,
 )
 
 /** Book catalogues (OPDS): the list, browsing one, and downloading books into the library. */
@@ -132,6 +154,8 @@ class OpdsViewModel(
     private val catalogSync: CatalogSync? = null,
     /** Takes a book's reading position from progress sync once, after it was downloaded (book, ttu id). */
     private val pullPosition: suspend (BookEntity, Long) -> Unit = { _, _ -> },
+    /** Chapters of manga, onto the manga shelf; null: only books. */
+    private val manga: MangaServers? = null,
 ) : ViewModel() {
     private val browsing = MutableStateFlow<BrowseState?>(null)
     private val editor = MutableStateFlow<CatalogEditor?>(null)
@@ -140,6 +164,21 @@ class OpdsViewModel(
     /** Entries added in this session that matched a book already in the library. */
     private val matched = MutableStateFlow<Map<String, Long>>(emptyMap())
     private var server: OpdsServer? = null
+
+    /** The manga series being downloaded whole, by address, and those that could not be asked for. */
+    private val wholeSeries = MutableStateFlow<Map<String, Job>>(emptyMap())
+    private val seriesFailed = MutableStateFlow<Set<String>>(emptySet())
+
+    private data class MangaState(
+        val onShelf: Set<String> = emptySet(),
+        val followed: Set<String> = emptySet(),
+        val downloading: Set<String> = emptySet(),
+        val failed: Set<String> = emptySet(),
+    )
+
+    private val mangaState: Flow<MangaState> = if (manga == null) flowOf(MangaState()) else combine(
+        manga.onShelf, manga.followed, wholeSeries, seriesFailed,
+    ) { onShelf, followed, whole, failed -> MangaState(onShelf.keys, followed.mapTo(HashSet()) { it.url }, whole.keys, failed) }
 
     /** The open catalogue's start feed, for finding its Japanese books. */
     private var rootFeed: OpdsFeed? = null
@@ -160,14 +199,129 @@ class OpdsViewModel(
         combine(browsing, editor) { browsing, editor -> browsing to editor },
         downloads,
         bookDao.observeSourceIds(BookSource.OPDS),
-        matched,
-    ) { catalogs, (browsing, editor), downloads, sourceIds, matched ->
-        OpdsUiState(catalogs, browsing, editor, downloads, sourceIds.toSet() + matched.keys)
+        combine(matched, mangaState) { matched, manga -> matched to manga },
+    ) { catalogs, (browsing, editor), downloads, sourceIds, (matched, manga) ->
+        val onShelf = browsing?.pages.orEmpty().flatMap { it.entries }
+            .filter { entry -> entry.comic?.let { MangaServers.keyOf(browsing!!.catalog.url, it.url) in manga.onShelf } == true }
+            .mapTo(HashSet()) { it.id }
+        val page = browsing?.page?.takeIf { this.manga != null && seriesOf(it) != null }
+        val series = page?.let {
+            SeriesState(
+                followed = it.url in manga.followed,
+                downloading = it.url in manga.downloading,
+                complete = it.nextUrl == null && it.entries.all { entry -> entry.comic == null || entry.id in onShelf },
+                failed = it.url in manga.failed,
+            )
+        }
+        OpdsUiState(catalogs, browsing, editor, downloads, sourceIds.toSet() + matched.keys + onShelf, series)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), OpdsUiState())
 
     /** The library book a catalogue entry shown as in the library stands for (as [OpdsUiState.inLibrary] finds it). */
     suspend fun libraryBookId(entryId: String): Long? =
         matched.value[entryId] ?: bookDao.findBySource(BookSource.OPDS, entryId)?.id
+
+    /** The chapter on the manga shelf an entry shown as in the library stands for. */
+    suspend fun chapter(entry: OpdsEntry): ServerChapter? = browsing.value?.catalog?.url?.let { manga?.find(it, entry) }
+
+    /** The series whose chapters [page] lists. */
+    private fun seriesOf(page: CatalogPage): String? =
+        if (page.entries.any { it.comic != null }) MangaServers.seriesOfFeed(page.url, page.title) else null
+
+    /** Downloads every chapter of the series shown that is not on the shelf, one after the other. */
+    fun downloadSeries() {
+        val manga = manga ?: return
+        val server = server ?: return
+        val catalog = browsing.value?.catalog?.id ?: return
+        val page = browsing.value?.page ?: return
+        val series = seriesOf(page) ?: return
+        if (page.url in wholeSeries.value) return
+        val job = viewModelScope.launch(start = CoroutineStart.LAZY) {
+            seriesFailed.update { it - page.url }
+            try {
+                val missing = manga.chaptersAt(server, page.url).filter { manga.find(server.url, it) == null }
+                missing.forEach { if (it.id !in downloadJobs) setDownload(it.id, DownloadState.Running(null)) }
+                try {
+                    for (entry in missing) {
+                        if (entry.id in downloadJobs) continue
+                        // One bad file is no reason to leave the others out; no connection is.
+                        val failure = downloadChapter(manga, catalog, server, entry, series)
+                        if (failure in STOPS_SERIES) break
+                    }
+                } finally {
+                    missing.forEach { if (it.id !in downloadJobs && downloads.value[it.id] is DownloadState.Running) setDownload(it.id, null) }
+                }
+            } catch (_: OpdsException) {
+                seriesFailed.update { it + page.url }
+            } finally {
+                wholeSeries.update { it - page.url }
+            }
+        }
+        wholeSeries.update { it + (page.url to job) }
+        job.start()
+    }
+
+    fun cancelSeries() {
+        browsing.value?.page?.url?.let { wholeSeries.value[it] }?.cancel()
+    }
+
+    /** Whether new chapters of the series shown are to come by themselves. */
+    fun followSeries(on: Boolean) {
+        val manga = manga ?: return
+        val server = server ?: return
+        val state = browsing.value ?: return
+        val page = state.page ?: return
+        val series = seriesOf(page) ?: return
+        seriesFailed.update { it - page.url }
+        if (!on) {
+            manga.unfollow(page.url)
+            return
+        }
+        viewModelScope.launch {
+            try {
+                manga.follow(FollowedSeries(state.catalog.id, page.url, series), server, manga.chaptersAt(server, page.url))
+            } catch (_: OpdsException) {
+                seriesFailed.update { it + page.url }
+            }
+        }
+    }
+
+    /** Null if [entry]'s chapter is on the shelf now. */
+    private suspend fun downloadChapter(manga: MangaServers, catalog: Long, server: OpdsServer, entry: OpdsEntry, series: String?): DownloadFailure? {
+        setDownload(entry.id, DownloadState.Running(null))
+        val failure = try {
+            manga.download(catalog, server, entry, series, reportTo(entry.id))
+            null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: OpdsException) {
+            failureOf(e)
+        } catch (e: Exception) {
+            if (FailureReason.ofStorage(e) == FailureReason.NO_SPACE) DownloadFailure.NO_SPACE else DownloadFailure.UNREADABLE_MANGA
+        }
+        setDownload(entry.id, failure?.let { DownloadState.Failed(it) })
+        return failure
+    }
+
+    /** Whole percents only: the list redraws for each change. */
+    private fun reportTo(entryId: String): (Long, Long) -> Unit {
+        var reported = -1
+        return { done, total ->
+            val percent = if (total > 0) (done * 100 / total).toInt() else -1
+            if (percent != reported) {
+                reported = percent
+                setDownload(entryId, DownloadState.Running(if (percent >= 0) percent / 100f else null))
+            }
+        }
+    }
+
+    private fun failureOf(e: OpdsException): DownloadFailure =
+        if (FailureReason.ofStorage(e) == FailureReason.NO_SPACE) DownloadFailure.NO_SPACE else when (e.reason) {
+            OpdsException.Reason.UNAUTHORIZED -> DownloadFailure.UNAUTHORIZED
+            OpdsException.Reason.NETWORK, OpdsException.Reason.CERTIFICATE -> DownloadFailure.NETWORK
+            OpdsException.Reason.HOTSPOT -> DownloadFailure.HOTSPOT
+            OpdsException.Reason.TOO_LARGE -> DownloadFailure.TOO_LARGE
+            else -> DownloadFailure.SERVER
+        }
 
     /** The reader tapped "Import older books" in the catalogue being browsed. */
     fun importOlder() {
@@ -379,25 +533,34 @@ class OpdsViewModel(
         setDownload(entryId, null)
     }
 
-    /** Downloads the entry's book and adds it to the library. */
+    /** Downloads the entry's book and adds it to the library, or its chapter to the manga shelf. */
     fun download(entry: OpdsEntry) {
-        val acquisition = entry.book ?: return
         val server = server ?: return
         if (downloads.value[entry.id] is DownloadState.Running) return
+        if (entry.comic != null) {
+            val manga = manga ?: return
+            val catalog = browsing.value?.catalog?.id ?: return
+            val series = browsing.value?.page?.let(::seriesOf)
+            lateinit var job: Job
+            job = viewModelScope.launch(start = CoroutineStart.LAZY) {
+                try {
+                    downloadChapter(manga, catalog, server, entry, series)
+                } finally {
+                    if (downloadJobs[entry.id] === job) downloadJobs.remove(entry.id)
+                }
+            }
+            downloadJobs[entry.id] = job
+            job.start()
+            return
+        }
+        val acquisition = entry.book ?: return
         setDownload(entry.id, DownloadState.Running(null))
         lateinit var job: Job
         job = viewModelScope.launch {
             downloadsDir.mkdirs()
             val temp = File(downloadsDir, "${UUID.randomUUID()}.part")
             try {
-                var reported = -1
-                client.download(server, acquisition.url, temp) { done, total ->
-                    val percent = if (total > 0) (done * 100 / total).toInt() else -1
-                    if (percent != reported) {
-                        reported = percent
-                        setDownload(entry.id, DownloadState.Running(if (percent >= 0) percent / 100f else null))
-                    }
-                }
+                client.download(server, acquisition.url, temp, onProgress = reportTo(entry.id))
                 val name = fileName(entry.title, acquisition.type)
                 // On the main thread: handing the book to the reader drives the WebView. The import
                 // itself moves to a background thread.
@@ -426,14 +589,7 @@ class OpdsViewModel(
                 if (downloadJobs[entry.id] === job) setDownload(entry.id, null)
                 throw e
             } catch (e: OpdsException) {
-                val failure = if (FailureReason.ofStorage(e) == FailureReason.NO_SPACE) DownloadFailure.NO_SPACE else when (e.reason) {
-                    OpdsException.Reason.UNAUTHORIZED -> DownloadFailure.UNAUTHORIZED
-                    OpdsException.Reason.NETWORK, OpdsException.Reason.CERTIFICATE -> DownloadFailure.NETWORK
-                    OpdsException.Reason.HOTSPOT -> DownloadFailure.HOTSPOT
-                    OpdsException.Reason.TOO_LARGE -> DownloadFailure.TOO_LARGE
-                    else -> DownloadFailure.SERVER
-                }
-                setDownload(entry.id, DownloadState.Failed(failure))
+                setDownload(entry.id, DownloadState.Failed(failureOf(e)))
             } finally {
                 if (downloadJobs[entry.id] === job) downloadJobs.remove(entry.id)
                 withContext(NonCancellable + Dispatchers.IO) { temp.delete() }
@@ -448,10 +604,11 @@ class OpdsViewModel(
 
     private var saveJob: Job? = null
 
-    fun startAdding() {
+    /** [forManga]: it opens at once to choose a series, as only books come by themselves. */
+    fun startAdding(forManga: Boolean = false) {
         saveJob?.cancel()
         saveJob = null
-        editor.value = CatalogEditor(otherSyncServer = catalogSync?.otherServer("", null))
+        editor.value = CatalogEditor(forManga = forManga, autoImport = !forManga, otherSyncServer = catalogSync?.otherServer("", null))
     }
 
     fun startEditing(catalog: OpdsCatalog) {
@@ -560,6 +717,7 @@ class OpdsViewModel(
     }
 
     companion object {
+        private val STOPS_SERIES = setOf(DownloadFailure.NETWORK, DownloadFailure.UNAUTHORIZED, DownloadFailure.HOTSPOT, DownloadFailure.NO_SPACE)
         private const val THUMBNAIL_CACHE_SIZE = 120
         private const val THUMBNAIL_MAX_SIDE = 320
 
@@ -577,6 +735,7 @@ class OpdsViewModel(
                     startAutoImport = { container.opdsAutoImport.start(force = true) },
                     stopAutoImport = container.opdsAutoImport::stop,
                     importOlderBooks = container.opdsAutoImport::importOlder,
+                    manga = container.mangaServers,
                     catalogSync = CatalogSync(container.koSyncSettings, container.koSyncClient),
                     // On the main thread (the bridge drives the WebView); sync is a bonus, so a
                     // reader page that can't answer leaves the book at its start.

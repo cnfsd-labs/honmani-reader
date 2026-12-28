@@ -19,6 +19,7 @@ enum class NetworkPurpose {
     FREE_BOOKS_BOOK,
     FONT,
     EXAMPLES,
+    WORD_RECORDINGS,
     OCR_MODELS,
     MANGA_OCR_MODELS,
     MANGA_COVERS,

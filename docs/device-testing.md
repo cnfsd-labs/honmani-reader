@@ -537,6 +537,15 @@ adb shell bmgr enable false
 - With a book server (automatic import on), a watched folder or progress sync: pull the books down, or plus -> "Refresh" -> "Looking for new
   books", then one message with what came of it; server off, mobile data and a missing folder are named. Nothing set up -> no pull, no entry.
 
+## Manga: own server
+
+- Komga or Kavita on this PC, on 127.0.0.1 only, reached from the phone with `adb reverse tcp:25600 tcp:25600`. Manga page: plus -> "Add a manga
+  server": Komga with its bare address and login, Kavita with the OPDS link of the account settings. It opens at once.
+- A series: "Download all chapters" (cancel in between, too), one alone, then a tap on one that is there opens it. The switch for new chapters: add a
+  file on the server, scan there, pull the manga page down -> only that one comes. Delete it (hold the chapter -> bin) and refresh -> it stays away.
+- Turn some pages, leave, and look at the page on the server; set another page there and open the chapter -> it opens there. Same without a
+  connection: told after the next start.
+
 ## Manga: shelf and folders
 
 - Tap the Library tab again, swipe, or the switch at the top -> Books and Manga in turn, the tab bar stays put; leave the tab or the app and
@@ -564,6 +573,10 @@ adb shell bmgr enable false
 - Tap the page's middle -> the bars and Android's status bar go, the page doesn't move; leave the viewer -> the status bar is back.
 - Tap a bubble low on the page: the page slides up until the bubble is over the panel, and back when it closes. A word learned there:
   its review answer shows the panel (Settings -> Flashcards -> manga picture), a tap makes it large.
+- The picture stays after the chapter's file is deleted. Review menu -> "Change picture" (or tap the picture in Words): Panel, Whole page, a part
+  moved and pinched, No picture; the card shows it at once.
+- Turn the phone while reading right to left -> two pages, back -> one, on the same page. Menu -> "Find in this chapter" -> a word -> its page.
+  Panel by panel upright: a panel as wide as the page comes in two halves, right one first. After five pages the bar says "about N min left".
 - Tap one edge quickly, about three times a second -> every tap turns a page, none is lost; the bars go away with the first turn.
 - Volume buttons turn pages (Settings -> Reading page -> volume buttons); outside the manga they change the volume again.
 - Past the last page the next chapter is announced; one more swipe or edge tap opens it, a swipe back stays.

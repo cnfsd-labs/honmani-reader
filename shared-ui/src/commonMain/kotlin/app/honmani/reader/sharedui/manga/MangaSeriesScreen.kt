@@ -38,11 +38,13 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -109,6 +111,10 @@ import app.honmani.reader.sharedui.resources.ic_sort
 import app.honmani.reader.sharedui.resources.manga_bookmark
 import app.honmani.reader.sharedui.resources.manga_bookmark_remove
 import app.honmani.reader.sharedui.resources.manga_chapters_selected
+import app.honmani.reader.sharedui.resources.action_delete
+import app.honmani.reader.sharedui.resources.manga_delete_message
+import app.honmani.reader.sharedui.resources.manga_delete_message_some
+import app.honmani.reader.sharedui.resources.manga_delete_title
 import app.honmani.reader.sharedui.resources.manga_downloaded_chapters
 import app.honmani.reader.sharedui.resources.manga_filter_all
 import app.honmani.reader.sharedui.resources.manga_filter_bookmarked
@@ -187,6 +193,7 @@ fun MangaSeriesScreen(
     val listed = remember(downloadedChapters, filter, newestFirst) { MangaShelf.listed(downloadedChapters, filter, newestFirst) }
     // The chapters chosen to mark together, by their keys; from a long press on one.
     var selected by remember(seriesId) { mutableStateOf(emptySet<String>()) }
+    var deleting by remember(seriesId) { mutableStateOf(false) }
     PlatformBackHandler(onBack = { if (selected.isNotEmpty()) selected = emptySet() else onBack() })
     val removedChapters = remember(allChapters) { allChapters.filter { !it.isDownloaded } }
     val mihonInstalled = remember(actions) { actions.isMihonInstalled() }
@@ -239,6 +246,26 @@ fun MangaSeriesScreen(
         container.applicationScope.launch(Dispatchers.IO) { action(chosen) }
     }
 
+    if (deleting) {
+        val own = downloadedChapters.filter { it.canonicalChapterKey in selected && it.isOwnFile }.map { it.canonicalChapterKey }
+        AlertDialog(
+            onDismissRequest = { deleting = false },
+            title = { Text(pluralStringResource(Res.plurals.manga_delete_title, own.size, own.size)) },
+            text = {
+                Text(stringResource(if (own.size < selected.size) Res.string.manga_delete_message_some else Res.string.manga_delete_message))
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        deleting = false
+                        withSelected(own) { store.deleteFiles(seriesId, it) }
+                    },
+                ) { Text(stringResource(Res.string.action_delete)) }
+            },
+            dismissButton = { TextButton(onClick = { deleting = false }) { Text(stringResource(Res.string.action_cancel)) } },
+        )
+    }
+
     fun startOcr(chapter: MangaChapter) {
         if (!mangaOcrInstalled) {
             showModels = true
@@ -280,6 +307,11 @@ fun MangaSeriesScreen(
                     },
                     title = { Text(pluralStringResource(Res.plurals.manga_chapters_selected, selected.size, selected.size)) },
                     actions = {
+                        if (downloadedChapters.any { it.canonicalChapterKey in selected && it.isOwnFile }) {
+                            IconButton(onClick = { deleting = true }) {
+                                Icon(Icons.Filled.Delete, contentDescription = stringResource(Res.string.action_delete))
+                            }
+                        }
                         val allBookmarked = downloadedChapters.filter { it.canonicalChapterKey in selected }.all { it.bookmarked }
                         IconButton(onClick = { withSelected { store.setBookmarked(seriesId, it, !allBookmarked) } }) {
                             Icon(

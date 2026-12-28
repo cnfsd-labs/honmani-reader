@@ -84,6 +84,13 @@ import app.honmani.reader.sharedui.resources.action_retry
 import app.honmani.reader.sharedui.resources.action_save
 import app.honmani.reader.sharedui.resources.action_search
 import app.honmani.reader.sharedui.resources.catalog_add_message
+import app.honmani.reader.sharedui.resources.catalog_add_manga_message
+import app.honmani.reader.sharedui.resources.catalog_add_manga_title
+import app.honmani.reader.sharedui.resources.catalog_download_failed_unreadable_manga
+import app.honmani.reader.sharedui.resources.catalog_series_download
+import app.honmani.reader.sharedui.resources.catalog_series_downloading
+import app.honmani.reader.sharedui.resources.catalog_series_follow
+import app.honmani.reader.sharedui.resources.catalog_series_follow_details
 import app.honmani.reader.sharedui.resources.catalog_add_title
 import app.honmani.reader.sharedui.resources.catalog_address
 import app.honmani.reader.sharedui.resources.catalog_address_hint
@@ -167,6 +174,11 @@ fun CatalogBrowser(
     /** The first automatic import took only the newest books: offer the older ones. */
     offerOlderBooks: Boolean = false,
     onImportOlder: () -> Unit = {},
+    /** The page is a manga series. */
+    series: SeriesState? = null,
+    onDownloadSeries: () -> Unit = {},
+    onCancelSeries: () -> Unit = {},
+    onFollowSeries: (Boolean) -> Unit = {},
 ) {
     var searching by rememberSaveable { mutableStateOf(false) }
     var olderRequested by rememberSaveable { mutableStateOf(false) }
@@ -283,6 +295,12 @@ fun CatalogBrowser(
                                     onImportOlder()
                                 },
                             )
+                            HorizontalDivider()
+                        }
+                    }
+                    if (series != null) {
+                        item(key = "series") {
+                            SeriesActions(series, onDownloadSeries, onCancelSeries, onFollowSeries)
                             HorizontalDivider()
                         }
                     }
@@ -454,7 +472,8 @@ private fun BookRow(
     onOpen: () -> Unit,
     thumbnail: suspend (String) -> ImageBitmap?,
 ) {
-    val canDownload = entry.book != null && !inLibrary && download !is DownloadState.Running
+    val offered = entry.book != null || entry.comic != null
+    val canDownload = offered && !inLibrary && download !is DownloadState.Running
     ListItem(
         leadingContent = { Thumbnail(entry.thumbnailUrl, thumbnail) },
         headlineContent = { Text(entry.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
@@ -506,7 +525,7 @@ private fun BookRow(
                     }
                 }
                 // The row already offers the download to TalkBack: one focus stop, not two.
-                entry.book != null -> IconButton(onClick = onDownload, modifier = Modifier.clearAndSetSemantics {}) {
+                offered -> IconButton(onClick = onDownload, modifier = Modifier.clearAndSetSemantics {}) {
                     Icon(
                         painterResource(Res.drawable.ic_download),
                         contentDescription = stringResource(Res.string.action_download_book, entry.title),
@@ -531,11 +550,40 @@ fun downloadFailureText(reason: DownloadFailure): StringResource = when (reason)
     DownloadFailure.UNAUTHORIZED -> Res.string.catalog_error_unauthorized
     DownloadFailure.SERVER -> Res.string.catalog_download_failed_server
     DownloadFailure.UNREADABLE -> Res.string.catalog_download_failed_unreadable
+    DownloadFailure.UNREADABLE_MANGA -> Res.string.catalog_download_failed_unreadable_manga
     DownloadFailure.COPY_PROTECTED -> Res.string.catalog_download_failed_copy_protected
     DownloadFailure.TOO_LARGE -> Res.string.catalog_download_failed_too_large
     DownloadFailure.READER -> Res.string.catalog_download_failed_reader
     DownloadFailure.HOTSPOT -> Res.string.catalog_error_hotspot
     DownloadFailure.NO_SPACE -> Res.string.catalog_download_failed_no_space
+}
+
+@Composable
+private fun SeriesActions(series: SeriesState, onDownload: () -> Unit, onCancel: () -> Unit, onFollow: (Boolean) -> Unit) {
+    if (series.downloading) {
+        ListItem(
+            leadingContent = { MotionSpinner(modifier = Modifier.size(24.dp), strokeWidth = 2.dp) },
+            headlineContent = { Text(stringResource(Res.string.catalog_series_downloading)) },
+            trailingContent = { TextButton(onClick = onCancel) { Text(stringResource(Res.string.action_cancel)) } },
+        )
+    } else if (!series.complete) {
+        ListItem(
+            leadingContent = { Icon(painterResource(Res.drawable.ic_download), contentDescription = null) },
+            headlineContent = { Text(stringResource(Res.string.catalog_series_download)) },
+            modifier = Modifier.clickable(role = Role.Button, onClick = onDownload),
+        )
+    }
+    ListItem(
+        headlineContent = { Text(stringResource(Res.string.catalog_series_follow)) },
+        supportingContent = {
+            Text(
+                stringResource(if (series.failed) Res.string.catalog_error_network else Res.string.catalog_series_follow_details),
+                color = if (series.failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        },
+        trailingContent = { Switch(checked = series.followed, onCheckedChange = null) },
+        modifier = Modifier.toggleable(series.followed, role = Role.Switch, onValueChange = onFollow),
+    )
 }
 
 @Composable
@@ -586,7 +634,15 @@ fun CatalogDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text(stringResource(if (editor.id == null) Res.string.catalog_add_title else Res.string.catalog_edit_title))
+            Text(
+                stringResource(
+                    when {
+                        editor.id != null -> Res.string.catalog_edit_title
+                        editor.forManga -> Res.string.catalog_add_manga_title
+                        else -> Res.string.catalog_add_title
+                    },
+                ),
+            )
         },
         text = {
             Column(
@@ -594,7 +650,7 @@ fun CatalogDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
             ) {
                 if (editor.id == null) {
-                    Text(stringResource(Res.string.catalog_add_message), style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(if (editor.forManga) Res.string.catalog_add_manga_message else Res.string.catalog_add_message), style = MaterialTheme.typography.bodyMedium)
                 }
                 OutlinedTextField(
                     value = address,
@@ -637,23 +693,26 @@ fun CatalogDialog(
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .toggleable(autoImport, enabled = !editor.checking, role = Role.Switch) { autoImport = it },
-                ) {
-                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                        Text(stringResource(Res.string.catalog_auto_import), style = MaterialTheme.typography.bodyMedium)
-                        Text(
-                            stringResource(Res.string.catalog_auto_import_details),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                // Only books come by themselves this way; a manga is followed series by series.
+                if (!editor.forManga) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .toggleable(autoImport, enabled = !editor.checking, role = Role.Switch) { autoImport = it },
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text(stringResource(Res.string.catalog_auto_import), style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                stringResource(Res.string.catalog_auto_import_details),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(checked = autoImport, onCheckedChange = null, enabled = !editor.checking)
                     }
-                    Switch(checked = autoImport, onCheckedChange = null, enabled = !editor.checking)
                 }
-                if (username.isNotBlank()) {
+                if (username.isNotBlank() && !editor.forManga) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
