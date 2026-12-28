@@ -1921,7 +1921,12 @@
         <item quantity="other">%1$d days</item>
     </plurals>
     <string name="stats_days_read">Days read</string>
-    <string name="stats_days_of_week">%1$d of 7</string>
+    <string name="stats_stamp_card">Read on %1$d of the last 7 days</string>
+    <plurals name="stats_in_print_pages">
+        <item quantity="one">about %1$d page of a paperback</item>
+        <item quantity="other">about %1$d pages of a paperback</item>
+    </plurals>
+    <string name="stats_in_print_books">about %1$s paperbacks</string>
     <string name="stats_speed_recent">Speed, last 2 weeks</string>
     <string name="stats_faster">▲ %1$d% vs. %2$s</string>
     <string name="stats_slower">▼ %1$d% vs. %2$s</string>

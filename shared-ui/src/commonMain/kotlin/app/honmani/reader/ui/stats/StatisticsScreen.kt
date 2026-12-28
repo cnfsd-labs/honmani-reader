@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -39,11 +40,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -107,7 +112,6 @@ import app.honmani.reader.sharedui.resources.stats_chart_previous
 import app.honmani.reader.sharedui.resources.stats_chart_total
 import app.honmani.reader.sharedui.resources.stats_day_chart
 import app.honmani.reader.sharedui.resources.stats_days
-import app.honmani.reader.sharedui.resources.stats_days_of_week
 import app.honmani.reader.sharedui.resources.stats_days_read
 import app.honmani.reader.sharedui.resources.stats_empty
 import app.honmani.reader.sharedui.resources.stats_export
@@ -246,6 +250,10 @@ fun StatisticsContent(
                 readNext?.let { ReadNextButton(it, onReadNext, Modifier.fillMaxWidth().heightIn(min = 56.dp)) }
             } else {
                 Tiles(current)
+            }
+            if (summary.anyReading && (summary.period == StatsPeriod.TODAY || summary.period == StatsPeriod.WEEK)) {
+                val locale = LocalLocale.current.platformLocale
+                WeekStamps(summary.chart, remember(locale) { DateTimeFormatter.ofPattern("EEE", locale) })
             }
             // Also on a day with reviews and no reading.
             if (current.reviews.count > 0) ReviewTiles(current.reviews)
@@ -398,10 +406,18 @@ private fun periodName(period: StatsPeriod, short: Boolean = false) = stringReso
     },
 )
 
+private fun PeriodSummary.nothingToday() = period == StatsPeriod.TODAY && seconds == 0L && characters == 0L
+
 /** The period's reading time, large (the info icon explains how time and characters are counted), with the characters read. */
 @Composable
 private fun Headline(summary: PeriodSummary, onInfo: () -> Unit) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+    val onHero = MaterialTheme.colorScheme.onPrimaryContainer
+    // Counts up when it comes on screen.
+    val growth = rememberGrowth(summary.period)
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = onHero)) {
+      Box {
+        // Smaller on the low card of a day without reading, where a large one would be cut off.
+        KanjiMark("読", onHero, size = if (summary.nothingToday()) 72.sp else 150.sp, alpha = 0.08f)
         // One stop for the period, its time and characters; the info icon stays a stop of its own.
         Column(
             modifier = Modifier
@@ -414,15 +430,23 @@ private fun Headline(summary: PeriodSummary, onInfo: () -> Unit) {
                 Text(
                     periodName(summary.period),
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
                 )
                 InfoButton(stringResource(Res.string.stats_title), onClick = onInfo)
             }
-            if (summary.period == StatsPeriod.TODAY && summary.seconds == 0L && summary.characters == 0L) {
+            if (summary.nothingToday()) {
                 Text(stringResource(Res.string.stats_today_none), style = MaterialTheme.typography.headlineSmall)
             } else {
-                Text(duration(summary.seconds), style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.primary)
+                val full = duration(summary.seconds)
+                Text(
+                    // In whole minutes, so the words don't jump.
+                    duration(if (summary.seconds < 60) summary.seconds else (summary.seconds * growth()).toLong().coerceAtLeast(60)),
+                    style = MaterialTheme.typography.displayMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    autoSize = TextAutoSize.StepBased(minFontSize = 24.sp, maxFontSize = MaterialTheme.typography.displayMedium.fontSize),
+                    modifier = Modifier.clearAndSetSemantics { contentDescription = full },
+                )
                 Text(characters(summary.characters), style = MaterialTheme.typography.titleMedium)
             }
             when (val hint = TodayHint.of(summary)) {
@@ -430,16 +454,17 @@ private fun Headline(summary: PeriodSummary, onInfo: () -> Unit) {
                 is TodayHint.Yesterday -> stringResource(Res.string.stats_yesterday, duration(hint.seconds))
                 null -> null
             }?.let {
-                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(it, style = MaterialTheme.typography.bodyMedium)
             }
             if (summary.listenSeconds > 0) {
                 Text(
                     stringResource(Res.string.stats_with_audio, duration(summary.listenSeconds)),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            Box(Modifier.padding(end = 16.dp)) { InPrint(summary.characters, onHero, summary.period) }
         }
+      }
     }
 }
 
@@ -504,11 +529,13 @@ private fun Tiles(state: StatisticsUiState) {
             label = speedLabel,
             value = speedValue?.let { number(it) } ?: NO_VALUE,
             detail = speedDetail,
+            mark = "速",
             modifier = modifier,
         )
     }
     val second: @Composable (Modifier) -> Unit = { modifier ->
-        if (summary.period == StatsPeriod.TODAY) {
+        // The stamp card counts the days of the week.
+        if (summary.period == StatsPeriod.TODAY || summary.period == StatsPeriod.WEEK) {
             val note = when (val streakNote = StreakNote.of(summary.streak, summary.bestStreak)) {
                 is StreakNote.Longest -> pluralStringResource(Res.plurals.stats_best_streak, streakNote.days, streakNote.days)
                 StreakNote.OnRecord -> stringResource(Res.string.stats_best_streak_now)
@@ -518,16 +545,14 @@ private fun Tiles(state: StatisticsUiState) {
                 label = stringResource(Res.string.stats_streak),
                 value = pluralStringResource(Res.plurals.stats_days, summary.streak, summary.streak),
                 detail = note,
+                mark = "連",
                 modifier = modifier,
             )
         } else {
             StatTile(
                 label = stringResource(Res.string.stats_days_read),
-                value = if (summary.period == StatsPeriod.WEEK) {
-                    stringResource(Res.string.stats_days_of_week, summary.daysRead)
-                } else {
-                    number(summary.daysRead.toLong())
-                },
+                value = number(summary.daysRead.toLong()),
+                mark = "日",
                 modifier = modifier,
             )
         }
@@ -540,11 +565,13 @@ private fun Tiles(state: StatisticsUiState) {
         StatTile(
             label = stringResource(Res.string.stats_lookups),
             value = number(state.lookups.toLong()),
+            mark = "調",
             modifier = Modifier.weight(1f).fillMaxHeight(),
         )
         StatTile(
             label = stringResource(Res.string.stats_books_finished),
             value = number(state.booksFinished.toLong()),
+            mark = "了",
             modifier = Modifier.weight(1f).fillMaxHeight(),
         )
     }
@@ -557,12 +584,14 @@ private fun ReviewTiles(reviews: ReviewTotals) {
         StatTile(
             label = stringResource(Res.string.stats_reviews),
             value = number(reviews.count.toLong()),
+            mark = "覚",
             detail = reviews.retention?.let { stringResource(Res.string.stats_reviews_remembered, (it * 100).roundToInt()) },
             modifier = Modifier.weight(1f).fillMaxHeight(),
         )
         StatTile(
             label = stringResource(Res.string.stats_review_time),
             value = duration(reviews.millis / 1000),
+            mark = "時",
             modifier = Modifier.weight(1f).fillMaxHeight(),
         )
     }
@@ -591,14 +620,16 @@ private fun comparison(summary: PeriodSummary): String? {
     }
 }
 
-/** A headline number with its label and an optional second line; [compact] is smaller and drops the second line. */
+/** A headline number with its label and an optional second line; [compact] is smaller and drops the second line. [mark]: a kanji faint behind it. */
 @Composable
-fun StatTile(label: String, value: String, modifier: Modifier = Modifier, detail: String? = null, compact: Boolean = false) {
+fun StatTile(label: String, value: String, modifier: Modifier = Modifier, detail: String? = null, compact: Boolean = false, mark: String? = null) {
     val description = tileDescription(label, value, detail.takeIf { !compact }, stringResource(Res.string.no_value_description))
     Card(
         modifier = modifier.clearAndSetSemantics { contentDescription = description },
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
+      Box(Modifier.fillMaxSize()) {
+        if (mark != null) KanjiMark(mark, MaterialTheme.colorScheme.primary, alpha = 0.16f)
         Column(
             modifier = Modifier.padding(horizontal = if (compact) 12.dp else 16.dp, vertical = if (compact) 8.dp else 16.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -620,6 +651,7 @@ fun StatTile(label: String, value: String, modifier: Modifier = Modifier, detail
                 Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+      }
     }
 }
 
@@ -673,6 +705,7 @@ private fun BarChart(title: String, bars: List<DayTotal>, label: @Composable (Da
     if (bars.isEmpty()) return
     var selected by rememberSaveable(bars.size, latest) { mutableStateOf(bars.indexOfLast { it.seconds > 0 }.takeIf { it >= 0 && !latest } ?: bars.lastIndex) }
     val bar = bars[selected.coerceIn(bars.indices)]
+    val growth = rememberGrowth(bars)
     val color = MaterialTheme.colorScheme.primary
     val baseline = MaterialTheme.colorScheme.outlineVariant
     val readout = "${label(bar)} · ${amount(bar.seconds)}" + if (bar.characters > 0) " · ${characters(bar.characters)}" else ""
@@ -751,7 +784,7 @@ private fun BarChart(title: String, bars: List<DayTotal>, label: @Composable (Da
                 // Thin bars, at least 2 dp apart.
                 val width = minOf(slot * 0.6f, slot - gap, 24.dp.toPx())
                 bars.forEachIndexed { i, total ->
-                    val height = size.height * total.seconds / full
+                    val height = size.height * total.seconds / full * growth()
                     if (height <= 0f) return@forEachIndexed
                     val left = i * slot + (slot - width) / 2
                     val barHeight = height.coerceAtLeast(2.dp.toPx())
@@ -771,8 +804,7 @@ private fun BarChart(title: String, bars: List<DayTotal>, label: @Composable (Da
                         }
                         drawPath(path, color, style = Stroke(1.5.dp.toPx()))
                     } else {
-                        val barColor = if (i == selected) color else color.copy(alpha = 0.55f)
-                        roundedTopBar(left, width, barHeight, barColor)
+                        roundedTopBar(left, width, barHeight, if (eInk) SolidColor(color) else fading(color.copy(alpha = if (i == selected) 1f else 0.6f), size.height - barHeight, size.height, foot = 0.35f))
                     }
                 }
                 drawLine(baseline, Offset(0f, size.height), Offset(size.width, size.height), strokeWidth = 1.dp.toPx())
@@ -848,6 +880,8 @@ private fun WeekTrend(
     var selected by rememberSaveable(weeks.size) { mutableStateOf(measured.lastOrNull()?.index ?: -1) }
     // A saved choice that has no speed (none measured when it was saved) falls back to the latest.
     val shown = speedSelection(weeks, selected)
+    val growth = rememberGrowth(weeks, durationMs = 900)
+    val eInk = LocalEInk.current
     val color = MaterialTheme.colorScheme.primary
     val grid = MaterialTheme.colorScheme.outlineVariant
     val dateFormat = remember { mediumDateFormat() }
@@ -957,11 +991,28 @@ private fun WeekTrend(
                 drawLine(grid, Offset(0f, size.height), Offset(size.width, size.height), strokeWidth = 1.dp.toPx())
                 var previous: Offset? = null
                 var previousIndex = -2
+                // Drawn from the left as it comes on screen.
+                clipRect(right = size.width * growth()) {
                 for ((index, value) in measured) {
                     val here = point(index, value.value!!.toFloat())
                     // Consecutive weeks are joined; over weeks without reading the line is only hinted at.
                     if (previous != null && index == previousIndex + 1) {
-                        drawLine(color, previous, here, strokeWidth = 2.dp.toPx())
+                        val from = previous
+                        val middle = (from.x + here.x) / 2
+                        val curve = Path().apply {
+                            moveTo(from.x, from.y)
+                            cubicTo(middle, from.y, middle, here.y, here.x, here.y)
+                        }
+                        if (!eInk) {
+                            val under = Path().apply {
+                                addPath(curve)
+                                lineTo(here.x, size.height)
+                                lineTo(from.x, size.height)
+                                close()
+                            }
+                            drawPath(under, fading(color.copy(alpha = 0.35f), 0f, size.height, foot = 0f))
+                        }
+                        drawPath(curve, color, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round))
                     } else if (previous != null) {
                         val dashes = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 5.dp.toPx()))
                         drawLine(color.copy(alpha = 0.5f), previous, here, strokeWidth = 1.5.dp.toPx(), pathEffect = dashes)
@@ -971,7 +1022,9 @@ private fun WeekTrend(
                 }
                 for ((index, value) in measured) {
                     val here = point(index, value.value!!.toFloat())
-                    drawCircle(color, radius = if (index == shown) 5.dp.toPx() else 3.dp.toPx(), center = here)
+                    if (index == shown && !eInk) drawCircle(color.copy(alpha = 0.25f), radius = 9.dp.toPx(), center = here)
+                    drawCircle(color, radius = if (index == shown) 5.dp.toPx() else 2.5.dp.toPx(), center = here)
+                }
                 }
               }
               // The scale: the line starts at its lowest week, not at zero.
@@ -1045,14 +1098,14 @@ private fun LookupTrend(weeks: List<WeekValue>, shortDate: DateTimeFormatter, to
 }
 
 /** Tenths as a number with one decimal place: 22 is "2.2". */
-private fun tenths(value: Long): String = NumberFormat.getNumberInstance().apply { minimumFractionDigits = 1; maximumFractionDigits = 1 }.format(value / 10.0)
+internal fun tenths(value: Long): String = NumberFormat.getNumberInstance().apply { minimumFractionDigits = 1; maximumFractionDigits = 1 }.format(value / 10.0)
 
 /** The week [WeekTrend] shows: [selected] if it has a value, else the latest week with one; -1 if none has. */
 fun speedSelection(weeks: List<WeekValue>, selected: Int): Int =
     if (weeks.getOrNull(selected)?.value != null) selected else weeks.indexOfLast { it.value != null }
 
 /** A bar standing on the baseline, its top corners rounded by 4 dp. */
-private fun DrawScope.roundedTopBar(left: Float, width: Float, height: Float, color: Color) {
+private fun DrawScope.roundedTopBar(left: Float, width: Float, height: Float, color: Brush) {
     val radius = minOf(4.dp.toPx(), width / 2, height)
     val top = size.height - height
     val path = Path().apply {

@@ -144,6 +144,7 @@ import app.honmani.reader.sharedui.resources.sort_title
 import app.honmani.reader.ui.DifficultyBadge
 import app.honmani.reader.ui.MangaArt
 import app.honmani.reader.ui.SwipeableSnackbarHost
+import app.honmani.reader.ui.library.ABOVE_TOOLBAR
 import app.honmani.reader.ui.library.ActionTooltip
 import app.honmani.reader.ui.library.BookTitle
 import app.honmani.reader.ui.library.ContinueBubble
@@ -404,7 +405,7 @@ fun MangaShelfScreen(
                 }
             }
         },
-        snackbarHost = { if (showMessages) SwipeableSnackbarHost(messages) },
+        snackbarHost = { if (showMessages) SwipeableSnackbarHost(messages, Modifier.padding(bottom = ABOVE_TOOLBAR)) },
     ) { padding ->
         val bottomInset = padding.calculateBottomPadding()
         Column(modifier = Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {

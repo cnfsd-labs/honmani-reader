@@ -952,7 +952,7 @@ private fun LibraryContent(
                 }
             }
         },
-        snackbarHost = { if (showMessages) SwipeableSnackbarHost(snackbarHostState) },
+        snackbarHost = { if (showMessages) SwipeableSnackbarHost(snackbarHostState, Modifier.padding(bottom = ABOVE_TOOLBAR)) },
     ) { padding ->
         // Only the top inset: the covers scroll on under the floating toolbar, and the grid's
         // bottom padding lets the last row come up above it.

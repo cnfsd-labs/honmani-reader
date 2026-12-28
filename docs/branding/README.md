@@ -4,9 +4,10 @@ The name is 本まに, a pun on the Kansai ほんまに ("really?!") with 本 ("
 License 1.1, © The Shippori Mincho Project Authors) on a deep purple gradient.
 
 - `app-icon-artwork.png` (1024×1024) and `play-icon-512.png` (Google Play's 512×512 icon): full
-  bleed, the character about 56% of the width.
+  bleed, the character 64% of the width, centred by its outline.
 - The launcher icon (`app/src/main/res/drawable-nodpi/ic_launcher_art.png`, the adaptive icon's
-  background layer) has the character at 39% of the layer, inside Android's 66dp safe zone.
+  background layer) has the character at 42% of the layer, which is
+  64% of the part a launcher shows and still inside Android's 66dp safe zone.
 - The monochrome launcher icon and the notification icon are vectors of the same character's
   outline (`ic_launcher_monochrome.xml`, `ic_notification.xml`).
 

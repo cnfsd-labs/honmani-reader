@@ -81,6 +81,9 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
 - **Chapters in the reader menu** are the book's documents (`BookText.chapters`), as ttu's table of contents often has no usable places; tiny ones
   (cover, title page) count to the next. **Highlight of the day** (`HighlightOfTheDay`, Progress) needs no stored state: the day picks it.
 - **Lookups per 1,000 characters** (Statistics, all time) come from `lookup_event`, which is never pruned; a week with under 1,000 characters is a gap.
+- **Look of Statistics** (`StatsArt.kt`): what was read is shown as paper (`PrintedAmount`: 600 characters a page, 200 pages a paperback) and
+  read days as red seals. The faint kanji behind a number never decide a card's height and are left out on e-ink; everything that grows
+  goes through `rememberGrowth`, which stands still without motion.
 - **Welcome back** (`WelcomeBack`) shows once, over a book last read 3 or more days ago in which something was looked up that day; Android only
   (the desktop's WebView2 cannot have Compose drawn over it).
 - **Milestones are stamps** (`SealStamp`, `MilestoneStamp`): each red seal is drawn from its text and a seed, a little worn, so it looks the same
