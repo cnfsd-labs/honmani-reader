@@ -456,11 +456,12 @@ internal fun WordRow(
                 }
             }
             ReviewSchedule(word, card, due, onReviewAgain)
-            if (onOpenPlace != null) {
-                TextButton(
-                    onClick = onOpenPlace,
-                    modifier = Modifier.padding(horizontal = 8.dp),
-                ) { Text(stringResource(if (placeIsManga) Res.string.review_open_in_manga else Res.string.review_open_in_book)) }
+            FlowRow(modifier = Modifier.padding(horizontal = 8.dp)) {
+                if (onOpenPlace != null) {
+                    TextButton(onClick = onOpenPlace) { Text(stringResource(if (placeIsManga) Res.string.review_open_in_manga else Res.string.review_open_in_book)) }
+                }
+                WordEditButton(word, lookups)
+                if (card != null) WordHistoryButton(word)
             }
             Row(
                 horizontalArrangement = Arrangement.SpaceEvenly,

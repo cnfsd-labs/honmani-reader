@@ -3,7 +3,7 @@ package app.honmani.reader.data.decks
 import app.honmani.reader.anki.AnkiWords
 
 /** What a field of a deck's notes is to a Honmani card. */
-enum class DeckRole { WORD, READING, MEANING, SENTENCE, SENTENCE_MEANING, WORD_AUDIO, SENTENCE_AUDIO, PICTURE }
+enum class DeckRole { WORD, READING, MEANING, SENTENCE, SENTENCE_MEANING, WORD_AUDIO, SENTENCE_AUDIO, PICTURE, NOTE }
 
 /** Which field of a note type holds what: a proposal by the fields' names and what they hold, which the reader can change. */
 object DeckFields {
@@ -13,6 +13,7 @@ object DeckFields {
     private val SENTENCE_NAMES = listOf("sentence", "example", "context", "phrase", "例文", "文")
     private val MEANING_NAMES = listOf("meaning", "english", "translation", "definition", "gloss", "back", "意味", "英語", "訳")
     private val READING_NAMES = listOf("reading", "kana", "furigana", "hiragana", "romaji", "読み", "よみ", "かな")
+    private val NOTE_NAMES = listOf("note", "hint", "mnemonic", "remark", "comment", "備考", "メモ")
     private val AUDIO_NAMES = listOf("audio", "sound", "音声")
 
     fun guess(names: List<String>, notes: List<List<String>>): Map<DeckRole, Int> {
@@ -62,6 +63,8 @@ object DeckFields {
         }
         sounds.firstOrNull { it != found[DeckRole.SENTENCE_AUDIO] && !named(it, SENTENCE_NAMES) }?.let { found[DeckRole.WORD_AUDIO] = it }
         pictures.firstOrNull()?.let { found[DeckRole.PICTURE] = it }
+        // Words, not the number of a "note id".
+        first(DeckRole.NOTE, { it in text && it !in sounds && named(it, NOTE_NAMES) && share(it) { html -> DeckText.plain(html).any { c -> c.isLetter() } } >= HALF })
         return found
     }
 }

@@ -116,6 +116,7 @@ import app.honmani.reader.sharedui.resources.review_scope_deck_count
 import app.honmani.reader.sharedui.resources.review_scope_deck_done
 import app.honmani.reader.sharedui.resources.review_scope_decks
 import app.honmani.reader.sharedui.resources.review_scope_group
+import app.honmani.reader.sharedui.resources.review_scope_later
 import app.honmani.reader.sharedui.resources.review_scope_none
 import app.honmani.reader.sharedui.resources.review_scope_title
 import app.honmani.reader.sharedui.resources.review_scope_today
@@ -445,7 +446,8 @@ private fun scopeName(scope: ReviewScope): String = when (scope) {
 
 @Composable
 private fun scopeCountText(count: ScopeCount): String =
-    if (count.total == 0) stringResource(Res.string.review_scope_none) else stringResource(Res.string.review_scope_count, count.due, count.more)
+    if (count.total == 0 && count.later > 0) pluralStringResource(Res.plurals.review_scope_later, count.later, count.later)
+    else if (count.total == 0) stringResource(Res.string.review_scope_none) else stringResource(Res.string.review_scope_count, count.due, count.more)
 
 @Composable
 private fun deckCountText(count: ScopeCount): String =

@@ -121,4 +121,17 @@ class ReviewStatsTest {
         val due = listOf(now - 9 * day, now, now + day, now + day, now + 6 * day, now + 7 * day)
         assertEquals(listOf(2, 2, 0, 0, 0, 0, 1), ReviewStats.forecast(due, now, zone))
     }
+
+    @Test
+    fun theOutlookSortsWordsByHowLongTheyLast() {
+        fun card(id: Long, days: Double, state: ReviewState = ReviewState.REVIEW) = ReviewCardEntity(wordId = id, state = state, due = 0, stability = days, addedAt = 0)
+        val now = 1_700_000_000_000
+        val outlook = ReviewStats.outlook(
+            listOf(card(1, 1.0), card(2, 6.9), card(3, 7.0), card(4, 21.0), card(5, 90.0), card(6, 50.0, ReviewState.SUSPENDED), card(7, 0.0, ReviewState.NEW)),
+            due = listOf(now, now + 13 * ReviewRules.DAY_MS, now + 20 * ReviewRules.DAY_MS), now = now, zone = ZoneId.of("UTC"),
+        )
+        assertEquals(listOf(2, 1, 2, 5), listOf(outlook.fresh, outlook.settling, outlook.firm, outlook.words))
+        assertEquals(ReviewStats.OUTLOOK_DAYS, outlook.perDay.size)
+        assertEquals(listOf(1, 1), listOf(outlook.perDay.first(), outlook.perDay.last()))
+    }
 }

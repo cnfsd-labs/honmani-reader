@@ -14,6 +14,7 @@ import app.honmani.reader.data.export.CsvExports
 import app.honmani.reader.data.export.RefoldExport
 import app.honmani.reader.data.library.BookEntity
 import app.honmani.reader.data.manga.mangaStatsBookId
+import app.honmani.reader.data.review.ReviewOutlook
 import app.honmani.reader.data.review.ReviewTotals
 import app.honmani.reader.data.stats.BookReading
 import app.honmani.reader.data.stats.DayTotal
@@ -69,6 +70,8 @@ data class StatisticsUiState(
     val lookupTrend: List<WeekValue> = emptyList(),
     /** Reviews in the period and the time on them. */
     val reviews: ReviewTotals = ReviewTotals(),
+    /** What the coming days' reviews hold, whatever the period. */
+    val outlook: ReviewOutlook = ReviewOutlook(),
     val words: WordCounts = WordCounts(),
     /** Titles of the books in [PeriodSummary.books], by book id. */
     val titles: Map<Long, String> = emptyMap(),
@@ -109,6 +112,7 @@ class StatisticsViewModel(
     private val lookupTimes: (from: Long) -> Flow<List<Long>> = { flowOf(emptyList()) },
     /** Reviews since a time (epoch milliseconds; null: ever). */
     private val reviews: (from: Long?) -> Flow<ReviewTotals> = { flowOf(ReviewTotals()) },
+    private val outlook: Flow<ReviewOutlook> = flowOf(ReviewOutlook()),
     private val words: Flow<WordCounts>,
     /** Book grades by content hash. */
     private val grades: Flow<Map<String, StoredDifficulty>> = flowOf(emptyMap()),
@@ -204,7 +208,7 @@ class StatisticsViewModel(
                 covers = mangaCovers + books.mapNotNull { book -> bookCover(book)?.let { book.id to it } },
                 openable = books.mapTo(HashSet()) { it.id },
             )
-        }.flowOn(work).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+        }.combine(outlook) { state, outlook -> state.copy(outlook = outlook) }.flowOn(work).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private fun firstDay(period: StatsPeriod, today: LocalDate): LocalDate? = when (period) {
         StatsPeriod.TODAY -> today
@@ -333,6 +337,7 @@ class StatisticsViewModel(
                     bookLookups = container.wordRepository::bookLookupCount,
                     lookupTimes = container.wordRepository::lookupTimes,
                     reviews = container.reviewRepository::observeTotals,
+                    outlook = container.reviewRepository.observeOutlook(),
                     words = container.wordRepository.counts,
                     grades = container.difficultyStore.grades,
                     grading = container.bookGrader.state,

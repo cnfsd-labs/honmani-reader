@@ -82,6 +82,7 @@ import app.honmani.reader.sharedui.resources.deck_progress_none
 import app.honmani.reader.sharedui.resources.deck_progress_note
 import app.honmani.reader.sharedui.resources.deck_reading_file
 import app.honmani.reader.sharedui.resources.deck_role_meaning
+import app.honmani.reader.sharedui.resources.deck_role_note
 import app.honmani.reader.sharedui.resources.deck_role_picture
 import app.honmani.reader.sharedui.resources.deck_role_reading
 import app.honmani.reader.sharedui.resources.deck_role_sentence
@@ -392,4 +393,5 @@ private val DeckRole.label: StringResource
         DeckRole.WORD_AUDIO -> Res.string.deck_role_word_audio
         DeckRole.SENTENCE_AUDIO -> Res.string.deck_role_sentence_audio
         DeckRole.PICTURE -> Res.string.deck_role_picture
+        DeckRole.NOTE -> Res.string.deck_role_note
     }

@@ -8,7 +8,7 @@ import app.honmani.reader.data.words.WordStatus
 /**
  * One go at the review queue: the cards due today (as many as [reviewsPerDay] still allows), then up to [newPerDay] minus today's first
  * reviews new ones. Every answer is saved at once, so leaving the session keeps what was done.
- * A card graded Again goes to the end of the queue; every action can be taken back, last first.
+ * A card graded Again comes back after [RETRY_AFTER] others, while it is still fresh; every action can be taken back, last first.
  * Not thread safe: call it from one coroutine at a time.
  */
 class ReviewSession(
@@ -25,7 +25,7 @@ class ReviewSession(
         val before: ReviewCardEntity,
         /** Set for a grading, which also took a log row. */
         val review: ReviewUndo? = null,
-        /** An Again went to the end of the queue. */
+        /** An Again went back into the queue. */
         val requeued: Boolean = false,
         /** The word was Learning and got marked known. */
         val wasLearning: Boolean = false,
@@ -105,14 +105,14 @@ class ReviewSession(
         queue.addAll(reviews.dueCards(count))
     }
 
-    /** Grades the current card; an Again comes back at the end. False if there is none or it can't be graded. */
+    /** Grades the current card; an Again comes back after a few others. False if there is none or it can't be graded. */
     suspend fun answer(grade: Grade): Boolean {
         val item = current ?: return false
         val undo = reviews.record(item.word.id, grade) ?: return false
         queue.removeFirst()
         val requeue = grade == Grade.AGAIN
         val after = reviews.card(item.word.id)
-        if (requeue) after?.let { queue.addLast(item.copy(card = it)) }
+        if (requeue) after?.let { queue.add(minOf(RETRY_AFTER, queue.size), item.copy(card = it)) }
         // A pass that makes the memory long enough moves the word to Known; a later lapse keeps it there.
         val becameKnown = item.word.status == WordStatus.LEARNING && after != null &&
             ReviewRules.becameKnown(undo.before, after, knownAfterDays)
@@ -205,7 +205,7 @@ class ReviewSession(
     suspend fun undo(only: Long? = null): Boolean {
         if (only != null && lastAction != only) return false
         val action = actions.removeLastOrNull() ?: return false
-        if (action.requeued && queue.isNotEmpty() && queue.last().word.id == action.item.word.id) queue.removeLast()
+        if (action.requeued) queue.indexOfLast { it.word.id == action.item.word.id }.takeIf { it >= 0 }?.let(queue::removeAt)
         val restored = action.deleted?.let { words.restore(it) } ?: true
         if (!restored) return false
         if (action.ignored) words.setIgnored(action.item.word.id, false)
@@ -223,7 +223,10 @@ class ReviewSession(
         actions.addLast(Action(item, before, wasLearning = wasLearning))
     }
 
-    private companion object {
-        var lastId = 0L
+    companion object {
+        /** So many cards later a forgotten one is asked again: no longer on the tongue, not yet gone. */
+        const val RETRY_AFTER = 6
+
+        private var lastId = 0L
     }
 }

@@ -196,6 +196,8 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
   rule as `ReviewSession.start`). Own named decks would be upkeep and leave due cards lying in some of them.
 - **Lookups on a review card:** once the answer shows, a tap on the sentence or the word opens the lookup panel like in a book, with origin REVIEW:
   nothing is saved (only by "+ Learn") and no card lapses. Before that every tap reveals the answer.
+- **A forgotten card comes back after six others** (`ReviewSession.RETRY_AFTER`), not at the end: in a session of a hundred that was half an hour later. Counted
+  in cards, not minutes, so it never waits for a timer. From eight lapses the answer offers a note or "Don't review" (Anki's leeches, without acting by itself).
 - **A forgotten card stays in the day** (`ReviewRules.grade`): "in 10 minutes" is capped before the day's end, else a card forgotten at 23:55 left the
   day's count and the page said "done". Weeks in Statistics run Monday to Sunday like the calendar, the current one named as unfinished.
 - **Added Anki decks** (`data/decks`, `ui/decks`): `AnkiPackage` reads .apkg files itself (three formats; the newest is Zstandard, hence zstd-jni).

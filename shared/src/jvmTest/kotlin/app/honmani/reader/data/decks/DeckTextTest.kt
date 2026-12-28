@@ -53,6 +53,11 @@ class DeckTextTest {
             ),
             roles,
         )
+        // A few cards say more: the field is offered as the note. A "note id" is none.
+        val told = note.toMutableList().also { it[9] = "Only of people." }
+        assertEquals(9, DeckFields.guess(names, listOf(note, told))[DeckRole.NOTE])
+        val numbered = names.map { if (it == "Notes") "Note ID" else it }
+        assertEquals(null, DeckFields.guess(numbered, listOf(note, note.toMutableList().also { it[9] = "4711" }))[DeckRole.NOTE])
     }
 
     @Test

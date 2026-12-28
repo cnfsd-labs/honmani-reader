@@ -276,6 +276,7 @@ fun StatisticsContent(
             )
             // Also on a day with reviews and no reading.
             if (current.reviews.count > 0) ReviewTiles(current.reviews)
+            if (current.outlook.words > 0) OutlookCard(current.outlook)
             when (summary.period) {
                 // The stamps say how the week goes; its chart is under "7 days".
                 StatsPeriod.TODAY -> Unit

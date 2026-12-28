@@ -76,27 +76,29 @@ internal fun ReviewDetails(reviews: ReviewSummary, onReview: () -> Unit, onDismi
 @Composable
 private fun Note(text: String) = Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-/** One bar per day with its number of cards above and its weekday below. */
+/** One bar per day with its number of cards above and its weekday below, today first. */
 @Composable
-private fun Forecast(days: List<Int>) {
+internal fun Forecast(days: List<Int>) {
     val locale = LocalLocale.current.platformLocale
-    val weekday = remember(locale) { DateTimeFormatter.ofPattern("EEE", locale) }
+    // Two weeks: one letter a day.
+    val narrow = days.size > 7
+    val weekday = remember(locale, narrow) { DateTimeFormatter.ofPattern(if (narrow) "EEEEE" else "EEE", locale) }
     val today = remember { LocalDate.now() }
     val most = days.max().coerceAtLeast(1)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom, modifier = Modifier.fillMaxWidth()) {
+    Row(horizontalArrangement = Arrangement.spacedBy(if (narrow) 4.dp else 8.dp), verticalAlignment = Alignment.Bottom, modifier = Modifier.fillMaxWidth()) {
         days.forEachIndexed { index, cards ->
-            val name = if (index == 0) stringResource(Res.string.stats_today) else today.plusDays(index.toLong()).format(weekday)
+            val name = if (index == 0 && !narrow) stringResource(Res.string.stats_today) else today.plusDays(index.toLong()).format(weekday)
             val spoken = pluralStringResource(Res.plurals.progress_review_day, cards, name, cards)
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp),
                 modifier = Modifier.weight(1f).clearAndSetSemantics { contentDescription = spoken },
             ) {
-                Text(cards.toString(), style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                Text(cards.toString(), style = if (narrow) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelLarge, maxLines = 1)
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .height((BARS_HEIGHT * (cards.toFloat() / most)).coerceAtLeast(2.dp))
+                        .height(((if (narrow) BARS_HEIGHT * 0.7f else BARS_HEIGHT) * (cards.toFloat() / most)).coerceAtLeast(2.dp))
                         .background(if (cards > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(4.dp)),
                 )
                 Text(name, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, textAlign = TextAlign.Center)

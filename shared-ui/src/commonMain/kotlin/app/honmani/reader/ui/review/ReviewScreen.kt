@@ -218,6 +218,8 @@ import app.honmani.reader.sharedui.resources.review_not_a_word_note
 import app.honmani.reader.sharedui.resources.review_note_label
 import app.honmani.reader.sharedui.resources.review_note_title
 import app.honmani.reader.sharedui.resources.review_now
+import app.honmani.reader.sharedui.resources.review_often_forgotten
+import app.honmani.reader.sharedui.resources.review_often_forgotten_noted
 import app.honmani.reader.sharedui.resources.review_open_in_book
 import app.honmani.reader.sharedui.resources.review_open_in_manga
 import app.honmani.reader.sharedui.resources.review_remove
@@ -238,6 +240,7 @@ import app.honmani.reader.sharedui.resources.review_suspend
 import app.honmani.reader.sharedui.resources.review_suspend_note
 import app.honmani.reader.sharedui.resources.review_swipe_hint
 import app.honmani.reader.sharedui.resources.review_title
+import app.honmani.reader.sharedui.resources.word_history
 import app.honmani.reader.ui.ProgressBar
 import app.honmani.reader.ui.SwipeableSnackbarHost
 import app.honmani.reader.ui.anki.rememberCardAccess
@@ -438,6 +441,7 @@ fun ReviewScreen(
     }
 
     Surface(modifier = Modifier.fillMaxSize().focusRequester(keyFocus).focusable(enabled = actions.isDesktop).onPreviewKeyEvent(onKey)) {
+        var editingNote by rememberSaveable { mutableStateOf(false) }
         Scaffold(
             topBar = {
                 ReviewTopBar(
@@ -449,6 +453,8 @@ fun ReviewScreen(
                     onOpenBook = onOpenBook,
                     openable = openable,
                     onOpenManga = onOpenManga,
+                    editingNote = editingNote,
+                    onEditNote = { editingNote = it },
                 )
             },
             // The answer buttons sit in the bottom bar so a snackbar shows above them, never over them.
@@ -531,6 +537,8 @@ fun ReviewScreen(
                                     onTapped = { tappedBottom = it + lift },
                                     onLookUp = { at -> if (at == null || card.sentence == null) lookUpWord(card) else lookUpAt(at) },
                                     onSentencePlaced = { sentenceAt = it },
+                                    onAddNote = { editingNote = true },
+                                    onSuspend = viewModel::suspend,
                                     modifier = Modifier.fillMaxSize().graphicsLayer { translationY = -lift },
                                 )
                             }
@@ -607,6 +615,9 @@ fun ReviewScreen(
     }
 }
 
+/** Forgotten so many times, a word is only ground down by more reviews: the card offers other ways. */
+private const val OFTEN_FORGOTTEN = 8
+
 @Composable
 private fun ReviewTopBar(
     state: ReviewUiState,
@@ -617,10 +628,12 @@ private fun ReviewTopBar(
     onOpenBook: (Long, Long?) -> Unit,
     openable: OpenablePlaces,
     onOpenManga: (MangaPlace) -> Unit,
+    editingNote: Boolean,
+    onEditNote: (Boolean) -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf(false) }
-    var editingNote by rememberSaveable { mutableStateOf(false) }
+    var showingHistory by rememberSaveable { mutableStateOf(false) }
     var editingSentence by rememberSaveable { mutableStateOf(false) }
     var editingFurigana by rememberSaveable { mutableStateOf(false) }
     val card = state.card
@@ -661,13 +674,12 @@ private fun ReviewTopBar(
                         HorizontalDivider()
                         MenuItem(Res.string.review_edit_meaning, close) { editing = true }
                         if (card.sentenceIsOwn) MenuItem(Res.string.review_edit_sentence, close) { editingSentence = true }
-                        MenuItem(if (card.note.isEmpty()) Res.string.review_add_note else Res.string.review_edit_note, close) {
-                            editingNote = true
-                        }
+                        MenuItem(if (card.note.isEmpty()) Res.string.review_add_note else Res.string.review_edit_note, close) { onEditNote(true) }
                         if (FuriganaOverride.canCorrect(card.expression)) {
                             MenuItem(Res.string.furigana_correct, close) { editingFurigana = true }
                         }
                         HorizontalDivider()
+                        MenuItem(Res.string.word_history, close) { showingHistory = true }
                         MenuItem(Res.string.action_lookup_word, close) { onLookUp(card) }
                         val sentence = card.sentence
                         val bookId = sentence?.bookId
@@ -681,7 +693,7 @@ private fun ReviewTopBar(
                 }
             }
         }
-        // How far the session is: it fills as cards are answered (a Forgot adds its card again at the end),
+        // How far the session is: it fills as cards are answered (a Forgot adds its card again),
         // and stays full on the finished screen so the bar doesn't jump away.
         if (card != null || state.done > 0) {
             ProgressBar(
@@ -694,33 +706,14 @@ private fun ReviewTopBar(
       }
     }
     if (editing && card != null) {
-        var text by rememberSaveable(card.wordId) { mutableStateOf(card.gloss) }
-        val save = {
-            editing = false
-            viewModel.editMeaning(text.trim())
-        }
-        AlertDialog(
-            onDismissRequest = { editing = false },
-            properties = DialogProperties(dismissOnClickOutside = text == card.gloss),
-            title = { Text(stringResource(Res.string.review_edit_title, card.expression), style = LocalTextStyle.current.ja()) },
-            text = {
-                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                    OutlinedTextField(
-                        value = text,
-                        onValueChange = { text = it },
-                        textStyle = LocalTextStyle.current.ja(),
-                        label = { Text(stringResource(Res.string.review_edit_label)) },
-                        maxLines = 6,
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { save() }),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
+        MeaningDialog(
+            expression = card.expression,
+            meaning = card.gloss,
+            onSave = {
+                editing = false
+                viewModel.editMeaning(it)
             },
-            confirmButton = {
-                TextButton(onClick = save) { Text(stringResource(Res.string.action_save)) }
-            },
-            dismissButton = { TextButton(onClick = { editing = false }) { Text(stringResource(Res.string.action_cancel)) } },
+            onDismiss = { editing = false },
         )
     }
     if (editingFurigana && card != null) {
@@ -748,69 +741,21 @@ private fun ReviewTopBar(
         )
     }
     if (editingNote && card != null) {
-        var text by rememberSaveable(card.wordId) { mutableStateOf(card.note) }
-        AlertDialog(
-            onDismissRequest = { editingNote = false },
-            properties = DialogProperties(dismissOnClickOutside = text == card.note),
-            title = { Text(stringResource(Res.string.review_note_title, card.expression), style = LocalTextStyle.current.ja()) },
-            text = {
-                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                    OutlinedTextField(
-                        value = text,
-                        onValueChange = { text = it.take(WordRepository.MAX_NOTE_LENGTH) },
-                        textStyle = LocalTextStyle.current.ja(),
-                        label = { Text(stringResource(Res.string.review_note_label)) },
-                        supportingText = { Text("${text.length}/${WordRepository.MAX_NOTE_LENGTH}") },
-                        minLines = 3,
-                        maxLines = 8,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
+        NoteDialog(
+            expression = card.expression,
+            note = card.note,
+            onSave = {
+                onEditNote(false)
+                viewModel.editNote(it)
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    editingNote = false
-                    viewModel.editNote(text)
-                }) { Text(stringResource(Res.string.action_save)) }
-            },
-            dismissButton = { TextButton(onClick = { editingNote = false }) { Text(stringResource(Res.string.action_cancel)) } },
+            onDismiss = { onEditNote(false) },
         )
     }
-}
-
-/** Shortens or corrects the card's sentence; it can only be saved with the word still in it. */
-@Composable
-private fun SentenceDialog(expression: String, sentence: ReviewSentence, onSave: (String) -> Unit, onDismiss: () -> Unit) {
-    var text by rememberSaveable(sentence.text) { mutableStateOf(sentence.text) }
-    val fits = ReviewSentences.edited(sentence, text) != null
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(dismissOnClickOutside = text == sentence.text),
-        title = { Text(stringResource(Res.string.review_sentence_title, expression), style = LocalTextStyle.current.ja()) },
-        text = {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it.replace("\n", "").take(WordRepository.MAX_SENTENCE_LENGTH) },
-                    textStyle = LocalTextStyle.current.ja(),
-                    label = { Text(stringResource(Res.string.review_sentence_label)) },
-                    isError = !fits,
-                    supportingText = {
-                        val written = sentence.text.substring(sentence.start, sentence.end)
-                        Text(if (fits) stringResource(Res.string.review_sentence_note) else stringResource(Res.string.review_sentence_without, written))
-                    },
-                    maxLines = 8,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        },
-        confirmButton = { TextButton(enabled = fits, onClick = { onSave(text) }) { Text(stringResource(Res.string.action_save)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
-    )
+    if (showingHistory && card != null) WordHistorySheet(card.wordId, card.expression, onDismiss = { showingHistory = false })
 }
 
 @Composable
-private fun MenuItem(label: StringResource, close: () -> Unit, note: StringResource? = null, danger: Boolean = false, action: () -> Unit) {
+internal fun MenuItem(label: StringResource, close: () -> Unit, note: StringResource? = null, danger: Boolean = false, action: () -> Unit) {
     DropdownMenuItem(
         text = {
             Column {
@@ -875,6 +820,9 @@ private fun CardFace(
     onTapped: (Float) -> Unit = {},
     /** Told how to find the character of the shown sentence under a point of the screen. */
     onSentencePlaced: (((Offset) -> Int?)?) -> Unit = {},
+    /** The ways out offered for a word forgotten again and again. */
+    onAddNote: () -> Unit = {},
+    onSuspend: () -> Unit = {},
 ) {
     val tappedNow by rememberUpdatedState(onTapped)
     val lookUpNow by rememberUpdatedState(onLookUp)
@@ -1115,6 +1063,19 @@ private fun CardFace(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
                         )
+                    }
+                    if (card.forgotten >= OFTEN_FORGOTTEN) {
+                        Spacer(Modifier.height(16.dp))
+                        Text(
+                            stringResource(if (card.note.isEmpty()) Res.string.review_often_forgotten else Res.string.review_often_forgotten_noted, card.forgotten),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                        FlowRow(horizontalArrangement = Arrangement.Center) {
+                            TextButton(onClick = onAddNote) { Text(stringResource(if (card.note.isEmpty()) Res.string.review_add_note else Res.string.review_edit_note)) }
+                            TextButton(onClick = onSuspend) { Text(stringResource(Res.string.review_suspend)) }
+                        }
                     }
                     picture?.let {
                         Spacer(Modifier.height(16.dp))

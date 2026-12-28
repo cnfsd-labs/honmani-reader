@@ -198,6 +198,10 @@ interface ReviewDao : TombstoneWriter {
         return insertLogRow(log)
     }
 
+    /** The word's reviews, latest first. */
+    @Query("SELECT * FROM review_log WHERE word_id = :wordId ORDER BY at DESC, id DESC")
+    suspend fun logsOf(wordId: Long): List<ReviewLogEntity>
+
     /** How often the word was really reviewed. */
     @Query("SELECT COUNT(*) FROM review_log WHERE word_id = :wordId")
     suspend fun logCount(wordId: Long): Int

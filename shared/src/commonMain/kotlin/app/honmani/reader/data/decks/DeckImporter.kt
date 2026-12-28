@@ -7,6 +7,7 @@ import app.honmani.reader.data.words.KnownBatchRepository
 import app.honmani.reader.data.words.KnownCandidate
 import app.honmani.reader.data.words.KnownSource
 import app.honmani.reader.data.words.LearningCandidate
+import app.honmani.reader.data.words.WordRepository
 import app.honmani.reader.known.KnownWordResolver
 import app.honmani.reader.known.WantedWord
 import app.honmani.reader.lookup.JapaneseText
@@ -27,6 +28,7 @@ data class DeckSample(
     val wordAudio: String?,
     val sentenceAudio: String?,
     val picture: String?,
+    val note: String = "",
 )
 
 /**
@@ -146,6 +148,7 @@ class DeckImporter(
                 wordAudio = DeckText.sound(field(DeckRole.WORD_AUDIO))?.takeIf(source::hasMedia),
                 sentenceAudio = DeckText.sound(field(DeckRole.SENTENCE_AUDIO))?.takeIf(source::hasMedia),
                 picture = DeckText.image(field(DeckRole.PICTURE)).firstOrNull(source::hasMedia),
+                note = DeckText.plain(field(DeckRole.NOTE)).take(WordRepository.MAX_NOTE_LENGTH),
             )
         }
 

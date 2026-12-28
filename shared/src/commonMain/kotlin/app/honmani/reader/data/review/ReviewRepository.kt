@@ -14,6 +14,7 @@ import app.honmani.reader.data.words.WordScore
 import app.honmani.reader.data.words.WordStatus
 import app.honmani.reader.platform.inWriteTransaction
 import java.time.ZoneId
+import kotlin.math.roundToInt
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -346,7 +347,7 @@ class ReviewRepository(
     private fun DeckCard.asWord(deck: String) = WordEntity(
         expression = expression, reading = reading, gloss = gloss.take(WordRepository.MAX_GLOSS_LENGTH), lookupCount = 0,
         firstLookedUpAt = 0, lastLookedUpAt = 0, rankKey = 0.0,
-        lastSentence = sentence, lastSurfaceStart = start, lastSurfaceEnd = end, lastBookTitle = deck,
+        lastSentence = sentence, lastSurfaceStart = start, lastSurfaceEnd = end, lastBookTitle = deck, note = note,
     )
 
     /** Cards of Learning words that are not due today, soonest due first: a scope's early reviews. */
@@ -399,6 +400,20 @@ class ReviewRepository(
     /** The reviews since [from] (epoch milliseconds; null: ever), again after each one. */
     fun observeTotals(from: Long?): Flow<ReviewTotals> =
         dao.observeLogsSince(from ?: 0).map { logs -> ReviewStats.totals(logs, from ?: 0, zone(), startHour()) }
+
+    /** What the reviews hold in store, again after each change and on a new day. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun observeOutlook(): Flow<ReviewOutlook> = dayStarts().flatMapLatest { dayStart ->
+        combine(dao.observeAll(), dao.observeDueTimes(ReviewRules.startOfDay(dayStart, zone(), ReviewStats.OUTLOOK_DAYS, startHour()))) { cards, due ->
+            ReviewStats.outlook(cards, due, now(), zone(), startHour())
+        }
+    }
+
+    /** How the reviews of a word went so far. */
+    suspend fun history(wordId: Long): ReviewHistory {
+        val card = dao.find(wordId)?.takeIf { it.state != ReviewState.NEW && it.stability > 0 }
+        return ReviewHistory(dao.logsOf(wordId), card?.stability?.roundToInt()?.coerceAtLeast(1), card?.let { ReviewRules.retrievability(it, now()) })
+    }
 
     /** Every card, again after each change. */
     fun observeCards(): Flow<List<ReviewCardEntity>> = dao.observeAll()

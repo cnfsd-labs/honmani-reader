@@ -1495,6 +1495,10 @@
     <!-- Cards due today, and those that are new or would be reviewed early -->
     <string name="review_scope_count">%1$d due today · %2$d not yet</string>
     <string name="review_scope_none">No cards</string>
+    <plurals name="review_scope_later">
+        <item quantity="one">%1$d new word, after today’s limit</item>
+        <item quantity="other">%1$d new words, after today’s limit</item>
+    </plurals>
     <string name="review_scope_decks">Anki decks</string>
     <!-- Of an Anki deck: cards due, new words today, words for later days -->
     <string name="review_scope_deck_count">%1$s due · %2$s new · %3$s for later</string>
@@ -1528,6 +1532,7 @@
     <string name="deck_role_word_audio">Sound of the word</string>
     <string name="deck_role_sentence_audio">Sound of the sentence</string>
     <string name="deck_role_picture">Picture</string>
+    <string name="deck_role_note">Note</string>
     <string name="deck_progress">Bring my progress</string>
     <plurals name="deck_progress_note">
         <item quantity="one">%1$d card was already studied in Anki and goes on from there.</item>
@@ -1575,7 +1580,7 @@
     <string name="deck_remove_title">Remove %1$s?</string>
     <string name="deck_remove_text">Its sound, pictures and the words you have not started go. Words you already review stay with their progress.</string>
     <!-- Under the answer buttons: when the card comes back -->
-    <string name="review_next_forgot">again today</string>
+    <string name="review_next_forgot">in a few cards</string>
     <plurals name="review_next_got_it">
         <item quantity="one">tomorrow</item>
         <item quantity="other">in %1$d days</item>
@@ -1673,6 +1678,25 @@
     <string name="review_edit_note">Edit note</string>
     <string name="review_note_title">Note on %1$s</string>
     <string name="review_note_label">Note</string>
+    <string name="review_often_forgotten">Forgotten %1$d times by now. A note can help: a little story, a picture in your mind, the word it gets mixed up with.</string>
+    <string name="review_often_forgotten_noted">Forgotten %1$d times by now. Try another note, or leave the word out until you meet it again.</string>
+    <string name="word_edit">Edit</string>
+    <string name="word_history">History</string>
+    <string name="word_history_title">History of %1$s</string>
+    <string name="word_history_none">Not reviewed yet.</string>
+    <string name="word_history_reviews">Reviews</string>
+    <string name="word_history_forgotten">Forgotten</string>
+    <string name="word_history_lasts">You will likely remember it for</string>
+    <plurals name="word_history_lasts_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <string name="word_history_chance">Chance that you know it now</string>
+    <string name="word_history_first">First time</string>
+    <plurals name="word_history_after">
+        <item quantity="one">after %1$d day</item>
+        <item quantity="other">after %1$d days</item>
+    </plurals>
     <string name="word_note_line">Note: %1$s</string>
     <string name="furigana_correct">Correct furigana</string>
     <string name="furigana_title">Furigana of %1$s</string>
@@ -2083,6 +2107,12 @@
     </plurals>
     <string name="stats_this_week">This week so far</string>
     <string name="stats_review_time">Review time</string>
+    <string name="stats_outlook">Reviews of the next two weeks</string>
+    <string name="stats_outlook_firm">How firmly your words sit</string>
+    <string name="stats_outlook_week">under a week</string>
+    <string name="stats_outlook_weeks">1 to 3 weeks</string>
+    <string name="stats_outlook_longer">longer</string>
+    <string name="stats_outlook_note">How long you will likely remember each word you review.</string>
     <string name="stats_books_finished">Books finished</string>
     <string name="stats_lookups">Lookups</string>
     <string name="stats_lookups_reading">Lookups while reading</string>

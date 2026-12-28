@@ -60,6 +60,8 @@ data class ReviewCardUi(
     val isNew: Boolean,
     /** In how many days it comes back after "Got it". */
     val nextDays: Int? = null,
+    /** How often it was forgotten after it had been learned. */
+    val forgotten: Int = 0,
     /** The picture an Anki deck has for the word, shown with the answer. */
     val picture: File? = null,
     /** What the sentence means, if it is a deck's that says so; with the answer. */
@@ -491,6 +493,7 @@ class ReviewViewModel(
                 sentenceIsOwn = own != null,
                 isNew = it.card.state == ReviewState.NEW,
                 nextDays = reviews.daysAfterPass(it.card),
+                forgotten = it.card.lapses,
                 picture = deck?.picture,
                 sentenceMeaning = if (decksOwn) deck.card.sentenceMeaning else "",
                 wordRecording = deck?.wordAudio,

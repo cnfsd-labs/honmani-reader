@@ -217,6 +217,41 @@ class ReviewSessionTest {
     }
 
     @Test
+    fun aForgottenCardComesBackAFewCardsLater() = runTest {
+        repeat(ReviewSession.RETRY_AFTER + 4) { dueWord("語$it") }
+        val session = session()
+        val forgotten = session.current!!.word.id
+        val size = session.remaining
+        session.answer(Grade.AGAIN)
+        assertEquals(size, session.remaining)
+        repeat(ReviewSession.RETRY_AFTER) {
+            assertFalse(session.current!!.word.id == forgotten)
+            session.answer(Grade.GOOD)
+        }
+        assertEquals(forgotten, session.current!!.word.id)
+        // Undone back to the start, it is asked once, not twice.
+        while (session.canUndo) session.undo()
+        assertEquals(forgotten, session.current!!.word.id)
+        assertEquals(size, session.remaining)
+    }
+
+    @Test
+    fun aCardTellsItsHistory() = runTest {
+        val id = dueWord("猫")
+        reviews.record(id, Grade.AGAIN)
+        now += 2 * day
+        val history = reviews.history(id)
+        assertEquals(listOf(Grade.AGAIN.value, Grade.GOOD.value), history.reviews.map { it.grade })
+        assertEquals(1, history.forgotten)
+        assertTrue(history.days!! >= 1)
+        assertTrue(history.chance!! in 0.0..1.0)
+        // Never reviewed: nothing to tell yet.
+        val fresh = word("犬").also { reviews.introduce(it) }
+        assertEquals(null, reviews.history(fresh).days)
+        assertTrue(reviews.history(fresh).reviews.isEmpty())
+    }
+
+    @Test
     fun undoTakesBackAnAnswerAndTheLogRow() = runTest {
         val id = dueWord("猫")
         val before = reviews.card(id)!!

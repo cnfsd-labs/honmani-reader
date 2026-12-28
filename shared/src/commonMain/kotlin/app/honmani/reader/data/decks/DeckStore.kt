@@ -30,6 +30,8 @@ data class DeckCard(
     val picture: String = "",
     val wordAudio: String = "",
     val sentenceAudio: String = "",
+    /** What the deck adds about the word; it becomes the word's note. */
+    val note: String = "",
 ) {
     val key: String get() = WordRepository.key(expression, reading)
 }

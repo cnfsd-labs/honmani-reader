@@ -33,10 +33,28 @@ data class ReviewSummary(
  */
 data class ReviewTotals(val count: Int = 0, val millis: Long = 0, val retention: Double? = null, val perDay: Map<LocalDate, Int> = emptyMap())
 
+/**
+ * What the reviews hold in store: the cards due on each of the next days ([ReviewSummary.forecast]) and how firmly
+ * the words in review sit, by how long each is likely to be remembered: under a week, up to three, and longer.
+ */
+data class ReviewOutlook(val perDay: List<Int> = emptyList(), val fresh: Int = 0, val settling: Int = 0, val firm: Int = 0) {
+    val words: Int get() = fresh + settling + firm
+}
+
+/** The story of one card: its [reviews], latest first, how many [days] it is likely to be remembered and the [chance] that it is now. */
+class ReviewHistory(val reviews: List<ReviewLogEntity>, val days: Int?, val chance: Double?) {
+    val forgotten: Int get() = reviews.count { it.grade == Grade.AGAIN.value }
+}
+
 /** Review statistics from the log. Pure, so the numbers can be tested without a database. */
 object ReviewStats {
     const val RETENTION_DAYS = 30
     const val FORECAST_DAYS = 7
+
+    /** The longer look ahead of the statistics. */
+    const val OUTLOOK_DAYS = 14
+    private const val FRESH_DAYS = 7.0
+    private const val FIRM_DAYS = 21.0
 
     /** So many reviews make a pace. */
     const val PACE_MIN_REVIEWS = 20
@@ -101,10 +119,21 @@ object ReviewStats {
     )
 
     /** [ReviewSummary.forecast] of cards due at [due]. */
-    fun forecast(due: List<Long>, now: Long, zone: ZoneId, startHour: Int = 0): List<Int> {
-        val ends = (1..FORECAST_DAYS).map { ReviewRules.startOfDay(now, zone, it, startHour) }
+    fun forecast(due: List<Long>, now: Long, zone: ZoneId, startHour: Int = 0, days: Int = FORECAST_DAYS): List<Int> {
+        val ends = (1..days).map { ReviewRules.startOfDay(now, zone, it, startHour) }
         val perDay = due.groupingBy { time -> ends.indexOfFirst { time < it } }.eachCount()
         return ends.indices.map { perDay[it] ?: 0 }
+    }
+
+    /** [ReviewOutlook] of [cards] and the times others [due] come up. */
+    fun outlook(cards: List<ReviewCardEntity>, due: List<Long>, now: Long, zone: ZoneId, startHour: Int = 0): ReviewOutlook {
+        val inReview = cards.filter { it.state == ReviewState.REVIEW }
+        return ReviewOutlook(
+            perDay = forecast(due, now, zone, startHour, OUTLOOK_DAYS),
+            fresh = inReview.count { it.stability < FRESH_DAYS },
+            settling = inReview.count { it.stability >= FRESH_DAYS && it.stability < FIRM_DAYS },
+            firm = inReview.count { it.stability >= FIRM_DAYS },
+        )
     }
 
     fun summary(logs: List<ReviewLogEntity>, cardsInReview: Int, anyCard: Boolean, newToday: Int, now: Long, zone: ZoneId, startHour: Int = 0): ReviewSummary {
