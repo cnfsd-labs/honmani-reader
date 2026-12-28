@@ -4,13 +4,14 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
 import androidx.work.CoroutineWorker
+import androidx.work.ListenableWorker
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
 import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.WorkManagerTestInitHelper
-import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -27,7 +28,12 @@ class WorkManagerDictionaryImportSchedulerTest {
 
     /** Runs until stopped, like a long download. */
     private class Endless(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
-        override suspend fun doWork(): Result = awaitCancellation()
+        override suspend fun doWork(): Result = never.await()
+    }
+
+    private companion object {
+        /** Holds the waiting workers: with `awaitCancellation` nothing does, and a garbage collection in mid-test fails them. */
+        val never = CompletableDeferred<ListenableWorker.Result>()
     }
 
     @Before

@@ -548,6 +548,7 @@ abstract class HonmaniContainer {
             device = "Honmani ($deviceName)",
             unsent = UnsentPositions(File(filesDir, "sync-unsent.json")),
             status = koSyncStatus,
+            jumped = { ttuId, characters -> readingTracker.onJump(ttuId, characters) },
         ).also(::resendWhenOnline)
     }
 

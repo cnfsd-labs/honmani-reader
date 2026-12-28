@@ -483,7 +483,7 @@ class DictionaryLookup(
             Ranked(
                 entry = entry,
                 contradicted = contradicted(entry),
-                demoted = cutsNextWord(entry.source, text) || entry.term.id in altered && entry.source.length in asWritten ||
+                demoted = cutsNextWord(entry.source, text) || isNumberName(entry) || entry.term.id in altered && entry.source.length in asWritten ||
                     entry.term.expression in OWN_VERB_FIRST && entry.source.length in verbForms || entry.term.id in notDerived || entry.source.length in splitInside && !isWholeWord(entry) ||
                     entry.term.id !in notDerived && !entry.matchesFurigana && isGlued(entry, text, split, entry.term.id in altered, commonInKana(entry)),
                 pointer = entry.term.id in pointers,
@@ -1148,6 +1148,11 @@ class DictionaryLookup(
             if (order == 0) order = entryOrder.compare(a.entry, b.entry)
             order
         }
+
+        /** 四五人 in a book counts people, though it is somebody's name, too. */
+        private val COUNTED = Regex("[一二三四五六七八九十百千万]{2,}[人年月日時分秒円本冊枚個回度歳才匹頭羽階番]?")
+
+        private fun isNumberName(entry: LookupEntry) = DictionaryCatalog.isNames(entry.dictionary.title) && COUNTED.matches(entry.source)
 
         val entryOrder: Comparator<LookupEntry> =
             compareByDescending<LookupEntry> { it.source.length }

@@ -98,7 +98,8 @@ area, only if the code can't show it: the reason and what breaks otherwise, not 
 - ttu cancels clicks on `<ruby>`: the tap bridge listens in the capture phase.
 - ttu's Popper popovers land off screen in the WebView: `help-text.js` pins them to the bottom. ttu
   reserves some font families (`reservedFontNames`) without their files: downloaded fonts use their own
-  family ("Honmani Klee One"), or books wait for ttu's 30 s font timeout.
+  family ("Honmani Klee One"), or books wait for ttu's 30 s font timeout. Fonts the reader adds (`OwnFont`) are named by
+  their content, so a restored setting fits again once the same file is added; a file Compose can't draw would crash the list, so it is asked first.
 - A long press can't grow into a passage via native selection: the page clears it after 250 ms and the
   WebView sends `touchcancel` once it selects. Honmani uses its own long press (mark while held, a drag
   extends it, lookup on release); highlights take their extent from the lookup panel. Test selection features with more
@@ -142,7 +143,7 @@ area, only if the code can't show it: the reason and what breaks otherwise, not 
   each word's first place per book stays in memory, the sentence is read from the file when the row is opened.
 - **Saved words:** recorded on every tap lookup except of a grammar word (の, です: `LookupGroups.isGrammarWord`,
   as Anki "Add all" uses; the panel still shows it) (a long press records nothing until a panel action saves
-  the word), ranked by a decayed score (half-life 14 days), never
+  the word), and of a word only the names dictionary has as an ignored one (`LookupGroup.isName`: no review card, no mark; a star takes it back), ranked by a decayed score (half-life 14 days), never
   deleted for age. Finished words are "Known" (they include words marked from lists or Anki, never looked up); the tick action is "Mark as known". Anki cards are suggested, never pushed.
   A due word tapped in a book offers Forgot / Got it in the panel (`PanelReview`): graded from the card as
   it was before the tap's lapse, outside a session (no 10-minute return).
@@ -211,7 +212,7 @@ area, only if the code can't show it: the reason and what breaks otherwise, not 
 ## Progress and Statistics
 
 - **Lookups per 1,000 characters** (Statistics, all time) come from `lookup_event`, which is never pruned; a week with under 1,000 characters is a gap.
-- **Jumps are not reading** (`ReadingTracker.isJump`): a move much longer than the book's last pages counts as the one page left, however long that was on
+- **Jumps are not reading** (`ReadingTracker.isJump`): the app's own jumps announce themselves (`onJump`), and any move much longer than the book's last pages (ttu's contents) counts as the one page left, however long that was on
   screen; the time limit alone credited thousands of characters after a page with many lookups.
 - **Look of Statistics** (`StatsArt.kt`): what was read is shown as paper (`PrintedAmount`: 600 characters a page, 200 pages a paperback) and
   read days as red seals. The faint kanji behind a number never decide a card's height and are left out on e-ink; everything that grows

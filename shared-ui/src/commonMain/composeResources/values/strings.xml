@@ -419,9 +419,10 @@
     <!-- Extra words that find a setting in Settings search, besides its title and details (not shown). -->
     <string name="search_words_reader">reading page book display look appearance behaviour</string>
     <string name="search_words_colours">theme dark light night mode sepia gray grey black white color background</string>
-    <string name="search_words_font">typeface mincho gothic serif sans</string>
+    <string name="search_words_font">typeface mincho gothic serif sans own custom ttf otf file</string>
     <string name="search_words_text_size">font bigger larger smaller</string>
     <string name="search_words_line_spacing">leading height</string>
+    <string name="search_words_margins">border padding edge space page</string>
     <string name="search_words_direction">vertical horizontal tategaki yokogaki writing mode</string>
     <string name="search_words_page_turns">paginated pages scrolling scroll swipe continuous</string>
     <string name="search_words_word_marks">highlight colour color new learning known unknown underline</string>
@@ -733,7 +734,7 @@
     <string name="reader_turn_hint_horizontal">Swipe left for the next page. Tap a word to look it up.</string>
     <string name="reader_turn_hint_scroll">Swipe to read on. Tap a word to look it up.</string>
     <!-- Once, after the first lookup in a book -->
-    <string name="reader_saved_hint">Words you look up are saved in Words, for review, and stay marked in the book while you learn them. Particles are left out.</string>
+    <string name="reader_saved_hint">Words you look up are saved in Words, for review, and stay marked in the book while you learn them. Particles and names are left out.</string>
     <string name="reader_menu_hint">Swipe up or tap the bottom edge for the reader menu</string>
     <string name="reader_menu_hint_open">Open it</string>
     <string name="reader_menu_settings">Reader settings</string>
@@ -929,6 +930,7 @@
     <string name="card_style_custom">My own</string>
     <string name="anki_style_ask_title">Which card?</string>
     <string name="anki_style_ask_text">Anki already has your note type %1$s. Honmani can fill its fields, or make its own cards. You can change this and the deck in Settings → Flashcards.</string>
+    <string name="anki_style_ask_recordings">Download 8,500 words spoken by people for the audio (%1$d MB)</string>
     <string name="anki_style_ask_mine">Use %1$s</string>
     <string name="anki_style_ask_honmani">Honmani’s card</string>
     <string name="custom_note_type">My own note type</string>
@@ -1200,6 +1202,9 @@
     <string name="reader_settings_font_rounded">Rounded</string>
     <string name="reader_settings_font_handwritten">Handwritten, kanji as written by hand</string>
     <string name="reader_settings_font_size">%1$s MB</string>
+    <string name="reader_settings_font_own">Added by you</string>
+    <string name="reader_settings_font_add">Add a font file…</string>
+    <string name="reader_settings_font_refused">“%1$s” can’t be used. Choose a .ttf or .otf font file.</string>
     <string name="reader_settings_font_licence">The downloadable fonts cover kana, kanji and Latin letters. Free fonts under the SIL Open Font License, from Google Fonts.</string>
     <string name="sentence_speed">Sentence speed</string>
     <string name="sentence_speed_details">How fast sentences on new cards are spoken; words stay normal.</string>
@@ -2358,6 +2363,9 @@
     <string name="reader_settings_line_spacing">Line spacing: %1$s</string>
     <string name="settings_index_text_size">Text size</string>
     <string name="settings_index_line_spacing">Line spacing</string>
+    <!-- %1$d: free space at both edges of the page; left and right of vertical text, above and below horizontal text -->
+    <string name="reader_settings_margins">Page margins: %1$d</string>
+    <string name="settings_index_margins">Page margins</string>
     <string name="reader_settings_direction">Direction</string>
     <string name="reader_settings_vertical">Vertical</string>
     <string name="reader_settings_horizontal">Horizontal</string>
@@ -2414,7 +2422,7 @@
     <string name="reader_settings_selection_lookup">Look up selected text</string>
     <string name="reader_settings_selection_lookup_details">Long press to select text to look up or highlight.</string>
     <string name="reader_settings_all">All ッツ reader settings</string>
-    <string name="reader_settings_all_details">Margins, more themes and fonts, page layout, everything else</string>
+    <string name="reader_settings_all_details">More themes, page layout, everything else</string>
     <string name="reader_settings_applied">Changes apply when you go back.</string>
     <string name="sync_title">Reading progress sync</string>
     <string name="sync_off">Off</string>

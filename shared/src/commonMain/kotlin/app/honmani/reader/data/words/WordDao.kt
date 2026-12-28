@@ -231,7 +231,8 @@ interface WordDao : TombstoneWriter {
     @Query("UPDATE word SET furigana = :furigana, updated_at = :now WHERE id = :id")
     suspend fun setFurigana(id: Long, furigana: String, now: Long = UpdateClock.now())
 
-    @Query("UPDATE word SET starred = :starred, updated_at = :now WHERE id = :id")
+    /** A starred word is wanted, so it is ignored no longer (a name, say). */
+    @Query("UPDATE word SET starred = :starred, ignored = CASE WHEN :starred THEN 0 ELSE ignored END, updated_at = :now WHERE id = :id")
     suspend fun setStarred(id: Long, starred: Boolean, now: Long = UpdateClock.now())
 
     @Query("UPDATE word SET anki_note_id = :noteId, scheduler = CASE WHEN :noteId IS NULL THEN 'HONMANI' ELSE 'ANKI' END WHERE id = :id")

@@ -7,17 +7,20 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import app.honmani.reader.data.fonts.CatalogFont
 import app.honmani.reader.data.fonts.FontState
 import app.honmani.reader.data.fonts.FontStore
+import app.honmani.reader.data.fonts.OwnFont
 import app.honmani.reader.data.settings.ReaderFont
 import app.honmani.reader.data.settings.ReaderSettings
 import app.honmani.reader.sharedui.platform.HonmaniContainer
+import app.honmani.reader.sharedui.platform.PickedPlatformFile
 import app.honmani.reader.ui.reader.TtuLibrary
 import app.honmani.reader.ui.reader.TtuLibraryException
+import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 sealed interface ReaderSettingsState {
@@ -66,8 +69,7 @@ class ReaderSettingsViewModel(
         // A font finished downloading or was deleted: ttu's list changes, and the page reloads
         // when the screen closes.
         viewModelScope.launch {
-            fonts.states
-                .map { states -> states.filterValues { it == FontState.Installed }.keys }
+            combine(fonts.states, fonts.own) { states, own -> states.filterValues { it == FontState.Installed }.keys to own.map { it.id } }
                 .distinctUntilChanged()
                 .drop(1)
                 .collect {
@@ -77,18 +79,55 @@ class ReaderSettingsViewModel(
         }
     }
 
+    /** The fonts the reader added from files. */
+    val ownFonts: StateFlow<List<OwnFont>> = fonts.own
+
+    private val _fontRefused = MutableStateFlow<String?>(null)
+
+    /** The name of a picked file that is no font this device can draw, until [fontRefusalShown]. */
+    val fontRefused: StateFlow<String?> = _fontRefused.asStateFlow()
+
+    fun fontRefusalShown() {
+        _fontRefused.value = null
+    }
+
+    /** Adds the picked font file and reads with it from now on. */
+    fun addFont(picked: PickedPlatformFile, draws: suspend (File) -> Boolean) {
+        viewModelScope.launch {
+            val font = fonts.add(picked.name, picked.openStream, draws)
+            if (font == null) {
+                _fontRefused.value = picked.name
+                return@launch
+            }
+            (_state.value as? ReaderSettingsState.Loaded)?.let { update(it.settings.copy(font = font.family)) }
+        }
+    }
+
+    fun deleteFont(font: OwnFont) {
+        leaveFont(font.family)
+        viewModelScope.launch { fonts.delete(font) }
+    }
+
+    fun fontFile(font: OwnFont) = fonts.file(font)
+
     fun fontFile(font: CatalogFont) = fonts.file(font)
 
     fun downloadFont(font: CatalogFont) = fonts.download(font)
 
     /** Deletes [font]; if the reader uses it, the reader goes back to the serif font. */
     fun deleteFont(font: CatalogFont) {
-        val current = (_state.value as? ReaderSettingsState.Loaded)?.settings
-        if (current?.font == font.family) update(current.copy(font = ReaderFont.SERIF.storage))
+        leaveFont(font.family)
         fonts.delete(font)
     }
 
-    private fun writeFonts() = ttu.writeFonts(fonts.installed().associate { it.family to it.fileName })
+    private fun leaveFont(family: String) {
+        val current = (_state.value as? ReaderSettingsState.Loaded)?.settings
+        if (current?.font == family) update(current.copy(font = ReaderFont.SERIF.storage))
+    }
+
+    private fun writeFonts() = ttu.writeFonts(
+        fonts.installed().associate { it.family to it.fileName } + fonts.own.value.associate { it.family to it.fileName },
+    )
 
     /** Reads ttu's settings; called whenever the screen opens. */
     fun load() {

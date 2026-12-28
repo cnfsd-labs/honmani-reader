@@ -2,10 +2,14 @@ package app.honmani.reader.ui.anki
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -19,7 +23,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -32,6 +38,7 @@ import app.honmani.reader.anki.FieldMapping
 import app.honmani.reader.anki.MappingPresets
 import app.honmani.reader.anki.VoiceProblem
 import app.honmani.reader.data.dictionary.FailureReason
+import app.honmani.reader.sharedui.ocr.bytesToMbInt
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.platform.Messages
 import app.honmani.reader.sharedui.platform.pluralOf
@@ -51,6 +58,7 @@ import app.honmani.reader.sharedui.resources.anki_no_permission
 import app.honmani.reader.sharedui.resources.anki_refused
 import app.honmani.reader.sharedui.resources.anki_style_ask_honmani
 import app.honmani.reader.sharedui.resources.anki_style_ask_mine
+import app.honmani.reader.sharedui.resources.anki_style_ask_recordings
 import app.honmani.reader.sharedui.resources.anki_style_ask_text
 import app.honmani.reader.sharedui.resources.anki_style_ask_title
 import app.honmani.reader.sharedui.resources.listen_failed
@@ -93,8 +101,11 @@ fun rememberCardAccess(): AnkiAccess {
     question?.let { asked ->
         var deck by remember(asked) { mutableStateOf(container.ankiSettings.deck.value) }
         var picking by remember(asked) { mutableStateOf(false) }
+        val spoken by container.wordRecordings.isInstalled.collectAsStateWithLifecycle()
+        var withRecordings by remember(asked) { mutableStateOf(false) }
         fun answered(choose: () -> Unit) {
             question = null
+            if (withRecordings && !spoken) container.wordRecordingsDownload.start()
             container.ankiSettings.setDeck(deck)
             choose()
             asked.action()
@@ -125,6 +136,21 @@ fun rememberCardAccess(): AnkiAccess {
                                     })
                                 }
                             }
+                        }
+                    }
+                    if (!spoken) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 12.dp)
+                                .toggleable(withRecordings, role = Role.Checkbox) { withRecordings = it },
+                        ) {
+                            Checkbox(withRecordings, onCheckedChange = null)
+                            Text(
+                                stringResource(Res.string.anki_style_ask_recordings, bytesToMbInt(container.wordRecordings.sizeBytes)),
+                                modifier = Modifier.padding(start = 12.dp).padding(vertical = 8.dp),
+                            )
                         }
                     }
                 }

@@ -221,19 +221,19 @@ class ReadingTrackerTest {
         assertEquals(800L, store.characters[7L to DAY])
         assertEquals(1_800L, store.positions[7])
 
-        // A jump far ahead after a minute: only what a minute of reading allows (plus a little).
+        // A jump far ahead after a minute: only the page left.
         tracker.setVisible(true)
         minutes(1)
         tracker.setVisible(false)
         tracker.onPositions(mapOf(7L to 50_000L))
         advanceUntilIdle()
-        assertEquals(800L + 60 * ReadingTracker.MAX_CHARACTERS_PER_SECOND + ReadingTracker.SLACK_CHARACTERS, store.characters[7L to DAY])
+        assertEquals(800L + 800L, store.characters[7L to DAY])
 
         // Going back counts nothing, and the position follows.
         tracker.onPositions(mapOf(7L to 10_000L))
         advanceUntilIdle()
         assertEquals(10_000L, store.positions[7])
-        assertEquals(800L + 60 * ReadingTracker.MAX_CHARACTERS_PER_SECOND + ReadingTracker.SLACK_CHARACTERS, store.characters[7L to DAY])
+        assertEquals(800L + 800L, store.characters[7L to DAY])
     }
 
     @Test
@@ -330,6 +330,26 @@ class ReadingTrackerTest {
         tracker.onPage(7, 5_100)
         advanceUntilIdle()
         assertEquals(1_800L, store.characters[7L to DAY] ?: 0L)
+    }
+
+    @Test
+    fun aShortJumpWithTheSliderCountsNothing_andReadingGoesOnFromThere() = runTest {
+        val tracker = tracker()
+        store.positions[7] = 3_200
+        tracker.setBook(7)
+        tracker.setVisible(true)
+        tracker.setForeground(true)
+        seconds(120)
+        tracker.onJump(7, 4_300)
+        tracker.onPage(7, 4_192)
+        advanceUntilIdle()
+        assertEquals(0L, store.characters[7L to DAY] ?: 0L)
+        assertEquals(4_192L, store.positions[7])
+
+        seconds(60)
+        tracker.onPage(7, 4_392)
+        advanceUntilIdle()
+        assertEquals(200L, store.characters[7L to DAY] ?: 0L)
     }
 
     @Test
@@ -458,6 +478,21 @@ class ReadingTrackerTest {
         advanceUntilIdle()
 
         assertEquals(2_000L, store.characters[9L to DAY])
+    }
+
+    @Test
+    fun aJumpInANewBook_isNotReading() = runTest {
+        val tracker = tracker()
+        tracker.setForeground(true)
+        tracker.setVisible(true)
+        tracker.setBook(9)
+        minutes(1)
+        tracker.setVisible(false)
+        tracker.onPositions(mapOf(9L to 40_000L))
+        advanceUntilIdle()
+
+        assertEquals(0L, store.characters[9L to DAY] ?: 0L)
+        assertEquals(40_000L, store.positions[9])
     }
 
     @Test

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -457,7 +458,8 @@ private fun PlaceSlider(place: MenuPlace?, textAt: ((Long) -> String?)?, onJump:
                 )
             },
             // TalkBack says where the slider is and the text there, as the lines above show it.
-            modifier = Modifier.semantics {
+            // Its thumb starts at the edge of the screen in a new book, where a swipe means "back".
+            modifier = Modifier.systemGestureExclusion().semantics {
                 contentDescription = label
                 if (place != null) stateDescription = listOfNotNull(percent, count, inChapter, inBook, preview).joinToString("\n")
             },

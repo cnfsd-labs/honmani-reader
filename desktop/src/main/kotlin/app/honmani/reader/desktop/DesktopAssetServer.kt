@@ -1,6 +1,7 @@
 package app.honmani.reader.desktop
 
 import app.honmani.reader.data.fonts.FontCatalog
+import app.honmani.reader.data.fonts.OwnFont
 import app.honmani.reader.ui.reader.Navigation
 import app.honmani.reader.ui.reader.READER_ORIGIN
 import app.honmani.reader.ui.reader.ReaderPolicy
@@ -20,7 +21,7 @@ import java.util.Locale
  * - Serves bundled `assets/ttu/...` files from the classpath (`:shared:jvmProcessResources`)
  *   attaching [ReaderPolicy.contentSecurityPolicy] to every HTML document.
  * - Serves hashed library book files at `/honmani-books/<sha256>.(epub|txt)` from [booksDir].
- * - Serves catalog reader fonts at `/honmani-fonts/<fileName>` from [fontsDir].
+ * - Serves catalog and own reader fonts at `/honmani-fonts/<fileName>` from [fontsDir].
  * - Rejects external origins with 403 and path traversal / null bytes / unknown paths with 404.
  */
 class DesktopAssetServer(
@@ -109,8 +110,8 @@ class DesktopAssetServer(
     }
 
     private fun serveFont(relativeName: String): AssetResponse {
-        val catalogFont = FontCatalog.byFileName(relativeName) ?: return notFoundResponse()
-        val file = resolveStrictlyInside(fontsDir, catalogFont.fileName) ?: return notFoundResponse()
+        if (FontCatalog.byFileName(relativeName) == null && !OwnFont.isFileName(relativeName)) return notFoundResponse()
+        val file = resolveStrictlyInside(fontsDir, relativeName) ?: return notFoundResponse()
         val bytes = readFileSafely(file) ?: return notFoundResponse()
         return AssetResponse(
             status = 200,

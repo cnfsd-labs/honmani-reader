@@ -47,6 +47,8 @@ data class ReaderSettings(
     val font: String = ReaderFont.SERIF.storage,
     val fontSize: Int = DEFAULT_FONT_SIZE,
     val lineHeight: Float = DEFAULT_LINE_HEIGHT,
+    /** Free space where the lines begin and end the page, in CSS px: left and right of vertical text, above and below horizontal text. */
+    val margin: Int = 0,
     val vertical: Boolean = true,
     val paginated: Boolean = true,
     /** Horizontal continuous scroll snaps cleanly by viewport step (`vertical-snap.js`); off by default. */
@@ -95,6 +97,7 @@ data class ReaderSettings(
         put(FONT, font)
         put(FONT_SIZE, fontSize.toString())
         put(LINE_HEIGHT, String.format(Locale.ROOT, "%.2f", lineHeight).trimEnd('0').trimEnd('.'))
+        put(MARGIN, margin.toString())
         put(WRITING_MODE, if (vertical) VERTICAL else HORIZONTAL)
         put(VIEW_MODE, if (paginated) PAGINATED else CONTINUOUS)
         put(VERTICAL_SNAP, flag(verticalPageSnap))
@@ -126,11 +129,14 @@ data class ReaderSettings(
         val FONT_SIZES = 16..48
         const val MIN_LINE_HEIGHT = 1.2f
         const val MAX_LINE_HEIGHT = 2.4f
+        const val MAX_MARGIN = 64
+        const val MARGIN_STEP = 4
 
         private const val THEME = "theme"
         private const val FONT = "fontFamilyGroupOne"
         private const val FONT_SIZE = "fontSize"
         private const val LINE_HEIGHT = "lineHeight"
+        private const val MARGIN = "firstDimensionMargin"
         private const val WRITING_MODE = "writingMode"
         private const val VIEW_MODE = "viewMode"
         private const val VERTICAL_SNAP = "honmaniVerticalSnap"
@@ -174,6 +180,7 @@ data class ReaderSettings(
                 font = values[FONT]?.takeIf { it.isNotBlank() } ?: defaults.font,
                 fontSize = values[FONT_SIZE]?.toDoubleOrNull()?.toInt() ?: defaults.fontSize,
                 lineHeight = values[LINE_HEIGHT]?.toFloatOrNull() ?: defaults.lineHeight,
+                margin = values[MARGIN]?.toDoubleOrNull()?.takeIf { it.isFinite() }?.toInt()?.coerceAtLeast(0) ?: defaults.margin,
                 vertical = values[WRITING_MODE]?.let { it != HORIZONTAL } ?: defaults.vertical,
                 paginated = values[VIEW_MODE]?.let { it != CONTINUOUS } ?: defaults.paginated,
                 verticalPageSnap = flag(VERTICAL_SNAP, defaults.verticalPageSnap),

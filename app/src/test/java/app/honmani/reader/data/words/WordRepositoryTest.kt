@@ -472,6 +472,26 @@ class WordRepositoryTest {
     }
 
     @Test
+    fun aNameIsKeptButNotLearned_untilItIsStarred() = runTest {
+        repository.record(lookup("猫田").copy(isName = true))
+        assertEquals(emptyList<String>(), learning().map { it.expression })
+
+        // Looked up again: still a name.
+        repository.record(lookup("猫田", sentence = "また猫田だ。").copy(isName = true))
+        val name = repository.find("猫田", "よみ")!!
+        assertEquals(true, name.ignored)
+        assertEquals(2, name.lookupCount)
+
+        repository.setStarred(name.id, true)
+        assertEquals(listOf("猫田"), learning().map { it.expression })
+
+        // A word that is being learned stays so, whatever dictionary answered this time.
+        repository.record(lookup("犬"))
+        repository.record(lookup("犬", sentence = "犬さん。").copy(isName = true))
+        assertEquals(false, repository.find("犬", "よみ")!!.ignored)
+    }
+
+    @Test
     fun aWordMarkedLearnedByItsText_isKnownUntilItIsLookedUpAgain() = runTest {
         repository.record(lookup("猫"))
         repository.record(lookup("犬"))

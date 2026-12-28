@@ -436,7 +436,7 @@ class ReaderViewModel(
             val saved = savedDeferred.await()
 
             val bestKey = WordRepository.key(groups.first().expression, groups.first().reading)
-            val learningHighlight = if (records && bestKey !in ignored && bestKey !in learned) {
+            val learningHighlight = if (records && !groups.first().isName && bestKey !in ignored && bestKey !in learned) {
                 _highlight.value?.takeIf { it.lookupId == lookupId }?.copy(learning = true)
             } else {
                 null
@@ -834,7 +834,7 @@ class ReaderViewModel(
         val tap = state.tap
         val key = WordRepository.key(group.expression, group.reading)
         val saved = beginToggle(starPending, key, key in state.starred)
-        updateResults(tap) { it.copy(starred = if (starred) it.starred + key else it.starred - key) }
+        updateResults(tap) { it.copy(starred = if (starred) it.starred + key else it.starred - key, ignored = if (starred) it.ignored - key else it.ignored) }
         keep(key)
         viewModelScope.launch {
             try {
@@ -1289,6 +1289,7 @@ class ReaderViewModel(
             surfaceStart = tap.sentenceOffset,
             origin = origin,
             position = tap.position,
+            isName = best.isName,
         )
         val openBook = book
         return (recordScope ?: viewModelScope).async(Dispatchers.Main.immediate) {

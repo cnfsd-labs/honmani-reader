@@ -22,6 +22,7 @@ class ReaderSettingsTest {
                 "fontFamilyGroupOne" to "sans-serif",
                 "fontSize" to "32",
                 "lineHeight" to "1.8",
+                "firstDimensionMargin" to "24",
                 "writingMode" to "horizontal-tb",
                 "viewMode" to "continuous",
                 "hideFurigana" to "1",
@@ -44,7 +45,7 @@ class ReaderSettingsTest {
         )
 
         assertEquals(
-            ReaderSettings(ReaderTheme.SEPIA, ReaderFont.SANS.storage, 32, 1.8f, vertical = false, paginated = false, furigana = false, showProgress = false, progressBar = false, wordMarks = WordMarksMode.NEW, keepScreenOn = true, volumeKeys = false, edgeTaps = true, edgeZone = EdgeZone.WIDE, edgeForward = true, pageTurn = true, selectionLookup = false, hideKnownFurigana = true, tintOneUnknown = true, immersive = true, eInk = true),
+            ReaderSettings(ReaderTheme.SEPIA, ReaderFont.SANS.storage, 32, 1.8f, 24, vertical = false, paginated = false, furigana = false, showProgress = false, progressBar = false, wordMarks = WordMarksMode.NEW, keepScreenOn = true, volumeKeys = false, edgeTaps = true, edgeZone = EdgeZone.WIDE, edgeForward = true, pageTurn = true, selectionLookup = false, hideKnownFurigana = true, tintOneUnknown = true, immersive = true, eInk = true),
             settings,
         )
     }
@@ -68,6 +69,7 @@ class ReaderSettingsTest {
 
         assertEquals("auto", stored["theme"])
         assertEquals("2", stored["lineHeight"])
+        assertEquals("0", stored["firstDimensionMargin"])
         assertEquals("vertical-rl", stored["writingMode"])
         assertEquals("0", stored["hideFurigana"])
         assertEquals("1", stored["honmaniProgressBar"])

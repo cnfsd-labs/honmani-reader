@@ -34,6 +34,8 @@ data class LookedUpWord(
     val position: Long? = null,
     /** The page, for a word in a speech bubble. */
     val manga: MangaPlace? = null,
+    /** Found in a dictionary of names only: kept, but left out of review, marks and lists, as an ignored word is. */
+    val isName: Boolean = false,
 )
 
 data class WordCounts(val learning: Int = 0, val starred: Int = 0, val learned: Int = 0, val forAnki: Int = 0)
@@ -206,6 +208,7 @@ class WordRepository(
                         lastSurfaceStart = start,
                         lastSurfaceEnd = end,
                         lastBookTitle = word.bookTitle,
+                        ignored = word.isName,
                     ),
                 )
             } else {

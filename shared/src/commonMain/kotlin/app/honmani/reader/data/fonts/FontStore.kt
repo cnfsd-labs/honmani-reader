@@ -5,6 +5,7 @@ import app.honmani.reader.data.dictionary.FailureReason
 import app.honmani.reader.data.replaceFileAtomically
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.cancellation.CancellationException
@@ -54,7 +55,70 @@ class FontStore(
 
     private val jobs = ConcurrentHashMap<String, Job>()
 
+    private val _own = MutableStateFlow(ownOnDisk())
+
+    /** The fonts the reader added from files, by name. */
+    val own: StateFlow<List<OwnFont>> = _own.asStateFlow()
+
     fun file(font: CatalogFont): File = File(dir, font.fileName)
+
+    fun file(font: OwnFont): File = File(dir, font.fileName)
+
+    /** Keeps a copy of the font file [open] gives, called [pickedName]; null if it is none this device can draw ([draws]). */
+    suspend fun add(pickedName: String, open: () -> InputStream?, draws: suspend (File) -> Boolean = { true }): OwnFont? {
+        val part = File(dir, "own-${System.nanoTime()}.part")
+        try {
+            val added = withContext(io) {
+                dir.mkdirs()
+                if (!copyFont(open, part)) return@withContext null
+                val extension = OwnFont.extensionOf(part) ?: return@withContext null
+                val file = File(dir, "own-${sha256(part).take(OWN_ID_LENGTH)}.$extension")
+                // Added before: the same file, already known to work.
+                if (!file.isFile) {
+                    if (!draws(part) || !replaceFileAtomically(part, file)) return@withContext null
+                }
+                OwnFont.displayName(pickedName).takeIf { it.isNotEmpty() }?.let { OwnFont.nameFile(file).writeText(it) }
+                OwnFont.of(file)
+            }
+            if (added != null) _own.value = withContext(io) { ownOnDisk() }
+            return added
+        } catch (e: IOException) {
+            return null
+        } catch (e: SecurityException) {
+            return null
+        } finally {
+            withContext(NonCancellable + io) { part.delete() }
+        }
+    }
+
+    suspend fun delete(font: OwnFont) {
+        withContext(io) {
+            file(font).delete()
+            OwnFont.nameFile(file(font)).delete()
+        }
+        _own.update { list -> list.filter { it.id != font.id } }
+    }
+
+    private fun ownOnDisk(): List<OwnFont> = dir.listFiles().orEmpty().mapNotNull(OwnFont::of).sortedBy { it.name.lowercase() }
+
+    /** False if there is nothing to read or it is far too big for a font. */
+    private fun copyFont(open: () -> InputStream?, to: File): Boolean {
+        val input = open() ?: return false
+        input.use {
+            to.outputStream().use { output ->
+                val buffer = ByteArray(64 * 1024)
+                var total = 0L
+                while (true) {
+                    val read = it.read(buffer)
+                    if (read < 0) return true
+                    total += read
+                    if (total > MAX_OWN_BYTES) return false
+                    output.write(buffer, 0, read)
+                }
+            }
+        }
+        return true
+    }
 
     /** The catalog fonts that are on this phone. */
     fun installed(): List<CatalogFont> = catalog.filter { _states.value[it.id] == FontState.Installed }
@@ -129,5 +193,9 @@ class FontStore(
     private companion object {
         /** How much bigger than the catalog's size a download may grow before it is stopped. */
         const val SIZE_MARGIN_BYTES = 1L shl 20
+
+        /** The biggest Japanese fonts with every weight in one file are about 30 MB. */
+        const val MAX_OWN_BYTES = 64L shl 20
+        const val OWN_ID_LENGTH = 12
     }
 }

@@ -73,6 +73,8 @@ class ProgressSync(
      * must not block the caller (the main thread, when a book opens) or [pull]'s timeout.
      */
     private val parsing: CoroutineContext = Dispatchers.Default,
+    /** Every jump of the reader's passes here, with or without a server: the reading statistics want to know, too. */
+    private val jumped: (ttuId: Long, characters: Long) -> Unit = { _, _ -> },
 ) {
     private class Document(val id: String, val positions: EpubPositions, private val parsing: CoroutineContext) {
         val total get() = positions.total.coerceAtLeast(1)
@@ -314,6 +316,7 @@ class ProgressSync(
      */
     fun onJump(ttuId: Long, characters: Long) {
         synchronized(synced) { pulledTo[ttuId] = characters }
+        jumped(ttuId, characters)
     }
 
     /** ttu saved a reading position (a page turn); sent after [pushDelayMs], with later ones. */

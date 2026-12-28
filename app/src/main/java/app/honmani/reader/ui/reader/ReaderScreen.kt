@@ -156,6 +156,7 @@ import app.honmani.reader.widget.HonmaniWidget
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
@@ -681,7 +682,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
         wordSaved = looksUp != null,
         turnHint = turnHint,
         onTurnHintDone = { turnHint = false },
-        pageTurned = (savedPosition?.takeIf { it.first == current.ttuId }?.second ?: 0) > 0,
+        position = savedPosition?.takeIf { it.first == current.ttuId }?.second ?: 0,
         settings = appSettings,
         snackbar = jumpSnackbar,
         onOpenMenu = viewModel::openMenu,
@@ -1430,6 +1431,9 @@ private val HINT_ABOVE_EDGE = 48.dp
 
 /** The panel leaves most of the page visible. */
 
+/** How long a tip stays at least, however fast the pages turn. */
+private const val TIP_READ_MS = 2_500L
+
 /** What a reader new to the app has to know in a book, one at a time and out of the way of the lookup panel. */
 @Composable
 private fun FirstBookHints(
@@ -1438,12 +1442,25 @@ private fun FirstBookHints(
     wordSaved: Boolean,
     turnHint: Boolean,
     onTurnHintDone: () -> Unit,
-    pageTurned: Boolean,
+    /** The characters before the page on screen. */
+    position: Long,
     settings: ReaderSettings,
     snackbar: SnackbarHostState,
     onOpenMenu: () -> Unit,
 ) {
     val container = LocalHonmaniContainer.current
+    val pageTurned = position > 0
+    val here by rememberUpdatedState(position)
+    // Reading on is an answer, too: a tip must not cover the next page as well.
+    suspend fun untilNextPage(message: String, actionLabel: String? = null): SnackbarResult = coroutineScope {
+        val reading = launch {
+            delay(TIP_READ_MS)
+            val shownAt = here
+            snapshotFlow { here }.first { it != shownAt }
+            snackbar.currentSnackbarData?.takeIf { it.visuals.message == message }?.dismiss()
+        }
+        snackbar.showSnackbar(message, actionLabel, withDismissAction = true, duration = SnackbarDuration.Long).also { reading.cancel() }
+    }
     val turn = stringResource(
         when {
             !settings.paginated -> Res.string.reader_turn_hint_scroll
@@ -1459,7 +1476,7 @@ private fun FirstBookHints(
     LaunchedEffect(wordSaved) { if (wordSaved) lookedUp = true }
     LaunchedEffect(inBook, turnHint, pageTurned) {
         if (!inBook) return@LaunchedEffect
-        if (lookedUp && container.savedWordsHint.take()) snackbar.showSnackbar(saved, withDismissAction = true, duration = SnackbarDuration.Long)
+        if (lookedUp && container.savedWordsHint.take()) untilNextPage(saved)
         if (!turnHint) return@LaunchedEffect
         if (!pageTurned) {
             // Whoever closed it, or looked up a word with it on screen, has read it.
@@ -1469,7 +1486,7 @@ private fun FirstBookHints(
             return@LaunchedEffect
         }
         // The banner lies over the edge it speaks of.
-        val shown = snackbar.showSnackbar(menu, actionLabel = openMenu, withDismissAction = true, duration = SnackbarDuration.Long)
+        val shown = untilNextPage(menu, openMenu)
         onTurnHintDone()
         if (shown == SnackbarResult.ActionPerformed) onOpenMenu()
     }

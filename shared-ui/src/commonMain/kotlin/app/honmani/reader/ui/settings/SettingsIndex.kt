@@ -134,6 +134,7 @@ import app.honmani.reader.sharedui.resources.search_words_known_after
 import app.honmani.reader.sharedui.resources.search_words_known_words
 import app.honmani.reader.sharedui.resources.search_words_leave_out
 import app.honmani.reader.sharedui.resources.search_words_line_spacing
+import app.honmani.reader.sharedui.resources.search_words_margins
 import app.honmani.reader.sharedui.resources.search_words_manga_accent
 import app.honmani.reader.sharedui.resources.search_words_manga_display
 import app.honmani.reader.sharedui.resources.search_words_manga_folders
@@ -193,6 +194,7 @@ import app.honmani.reader.sharedui.resources.settings_examples
 import app.honmani.reader.sharedui.resources.settings_examples_details
 import app.honmani.reader.sharedui.resources.settings_how_details
 import app.honmani.reader.sharedui.resources.settings_index_line_spacing
+import app.honmani.reader.sharedui.resources.settings_index_margins
 import app.honmani.reader.sharedui.resources.settings_index_text_size
 import app.honmani.reader.sharedui.resources.settings_keep_playing
 import app.honmani.reader.sharedui.resources.settings_keep_playing_details
@@ -395,6 +397,7 @@ enum class SettingsEntry(
     READER_LINE_SPACING(
         SettingsPage.READER_SETTINGS, Res.string.settings_index_line_spacing, keywords = Res.string.search_words_line_spacing,
     ),
+    READER_MARGINS(SettingsPage.READER_SETTINGS, Res.string.settings_index_margins, keywords = Res.string.search_words_margins),
     READER_DIRECTION(SettingsPage.READER_SETTINGS, Res.string.reader_settings_direction, keywords = Res.string.search_words_direction),
     READER_PAGE_TURNS(SettingsPage.READER_SETTINGS, Res.string.reader_settings_page_turns, keywords = Res.string.search_words_page_turns),
     READER_VERTICAL_PAGE_SNAP(

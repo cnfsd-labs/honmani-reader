@@ -337,6 +337,7 @@ fun SharedLookupPanel(
                             origin = request.origin,
                             position = request.position,
                             manga = request.manga,
+                            isName = top.isName,
                         ),
                     )
                 }
@@ -578,6 +579,7 @@ fun SharedLookupPanel(
                                         container.wordRepository.setStarred(group.expression, group.reading, next)
                                     }
                                     starredKeys = if (next) starredKeys + wordKey else starredKeys - wordKey
+                                    if (next) ignoredKeys = ignoredKeys - wordKey
                                 }
                             },
                             onToggleLearned = {

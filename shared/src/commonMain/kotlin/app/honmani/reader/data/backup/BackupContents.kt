@@ -57,6 +57,7 @@ object ReaderSettingsCheck {
         "fontFamilyGroupOne" -> value.isNotBlank() && value.length <= 100 && !badFontChars.containsMatchIn(value)
         "fontSize" -> value.toFiniteDouble()?.let { it in 8.0..120.0 } == true
         "lineHeight" -> value.toFiniteDouble()?.let { it in 1.0..4.0 } == true
+        "firstDimensionMargin" -> value.toFiniteDouble()?.let { it in 0.0..400.0 } == true
         "writingMode" -> value == "vertical-rl" || value == "horizontal-tb"
         "viewMode" -> value == "paginated" || value == "continuous"
         in flags -> value == "0" || value == "1"

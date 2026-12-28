@@ -53,6 +53,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -69,14 +70,17 @@ import app.honmani.reader.data.fonts.CatalogFont
 import app.honmani.reader.data.fonts.FontCatalog
 import app.honmani.reader.data.fonts.FontState
 import app.honmani.reader.data.fonts.FontStyle
+import app.honmani.reader.data.fonts.OwnFont
 import app.honmani.reader.data.settings.EdgeZone
 import app.honmani.reader.data.settings.ReaderFont
 import app.honmani.reader.data.settings.ReaderSettings
 import app.honmani.reader.data.settings.ReaderTheme
 import app.honmani.reader.data.words.WordMarksMode
+import app.honmani.reader.sharedui.platform.FileKind
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.platform.LocalPlatformActions
 import app.honmani.reader.sharedui.platform.PlatformBackHandler
+import app.honmani.reader.sharedui.platform.rememberFilePicker
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_delete
 import app.honmani.reader.sharedui.resources.action_download
@@ -88,8 +92,6 @@ import app.honmani.reader.sharedui.resources.reader_settings_book_gothic_details
 import app.honmani.reader.sharedui.resources.reader_settings_direction
 import app.honmani.reader.sharedui.resources.reader_settings_edge_forward
 import app.honmani.reader.sharedui.resources.reader_settings_edge_forward_details
-import app.honmani.reader.sharedui.resources.reader_settings_page_turn
-import app.honmani.reader.sharedui.resources.reader_settings_page_turn_details
 import app.honmani.reader.sharedui.resources.reader_settings_edge_taps
 import app.honmani.reader.sharedui.resources.reader_settings_edge_taps_details
 import app.honmani.reader.sharedui.resources.reader_settings_edge_taps_hint
@@ -100,11 +102,14 @@ import app.honmani.reader.sharedui.resources.reader_settings_edge_zone_wide
 import app.honmani.reader.sharedui.resources.reader_settings_eink
 import app.honmani.reader.sharedui.resources.reader_settings_eink_details
 import app.honmani.reader.sharedui.resources.reader_settings_font
+import app.honmani.reader.sharedui.resources.reader_settings_font_add
 import app.honmani.reader.sharedui.resources.reader_settings_font_gothic
 import app.honmani.reader.sharedui.resources.reader_settings_font_handwritten
 import app.honmani.reader.sharedui.resources.reader_settings_font_licence
 import app.honmani.reader.sharedui.resources.reader_settings_font_mincho
+import app.honmani.reader.sharedui.resources.reader_settings_font_own
 import app.honmani.reader.sharedui.resources.reader_settings_font_phone
+import app.honmani.reader.sharedui.resources.reader_settings_font_refused
 import app.honmani.reader.sharedui.resources.reader_settings_font_rounded
 import app.honmani.reader.sharedui.resources.reader_settings_font_sans
 import app.honmani.reader.sharedui.resources.reader_settings_font_serif
@@ -117,8 +122,11 @@ import app.honmani.reader.sharedui.resources.reader_settings_immersive
 import app.honmani.reader.sharedui.resources.reader_settings_immersive_details
 import app.honmani.reader.sharedui.resources.reader_settings_keep_screen_on
 import app.honmani.reader.sharedui.resources.reader_settings_line_spacing
+import app.honmani.reader.sharedui.resources.reader_settings_margins
 import app.honmani.reader.sharedui.resources.reader_settings_mark_due
 import app.honmani.reader.sharedui.resources.reader_settings_mark_due_details
+import app.honmani.reader.sharedui.resources.reader_settings_page_turn
+import app.honmani.reader.sharedui.resources.reader_settings_page_turn_details
 import app.honmani.reader.sharedui.resources.reader_settings_page_turns
 import app.honmani.reader.sharedui.resources.reader_settings_pages
 import app.honmani.reader.sharedui.resources.reader_settings_preview
@@ -153,6 +161,7 @@ import app.honmani.reader.sharedui.resources.reader_settings_word_marks_new_deta
 import app.honmani.reader.sharedui.resources.reader_settings_word_marks_off
 import app.honmani.reader.sharedui.resources.reader_settings_word_marks_off_details
 import app.honmani.reader.sharedui.resources.settings_index_line_spacing
+import app.honmani.reader.sharedui.resources.settings_index_margins
 import app.honmani.reader.sharedui.resources.settings_index_text_size
 import app.honmani.reader.ui.HonmaniTopAppBar
 import app.honmani.reader.ui.onboarding.messageRes
@@ -163,9 +172,14 @@ import app.honmani.reader.ui.theme.ja
 import app.honmani.reader.ui.theme.rememberHaptics
 import java.io.File
 import java.util.Locale
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToInt
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
+
+/** Many file managers know no type for fonts. */
+private val FONT_FILES =
+    FileKind(listOf("font/*", "application/x-font-ttf", "application/x-font-otf", "application/vnd.ms-opentype", "application/octet-stream"), listOf("ttf", "otf"))
 
 /** ttu's settings page, for everything this screen leaves out. */
 private const val TTU_SETTINGS_PATH = "/settings"
@@ -186,6 +200,22 @@ fun ReaderSettingsScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val fontStates by viewModel.fontStates.collectAsStateWithLifecycle()
     val edgeTapsHint by viewModel.edgeTapsHint.collectAsStateWithLifecycle()
+    val ownFonts by viewModel.ownFonts.collectAsStateWithLifecycle()
+    val fontRefused by viewModel.fontRefused.collectAsStateWithLifecycle()
+    // Compose stops the app at a font it can't draw: asked before the font is in the list.
+    val fontResolver = LocalFontFamilyResolver.current
+    val pickFont = rememberFilePicker(FONT_FILES) { picked ->
+        viewModel.addFont(picked) { file ->
+            try {
+                fontResolver.preload(FontFamily(fontOfFile(file)))
+                true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                false
+            }
+        }
+    }
     val container = LocalHonmaniContainer.current
     val sought = remember { container.soughtReaderSetting.also { container.soughtReaderSetting = null } }
     val snackbar = remember { SnackbarHostState() }
@@ -197,6 +227,15 @@ fun ReaderSettingsScreen(
             snackbar.showSnackbar(edgeTapsHintText, withDismissAction = true, duration = SnackbarDuration.Long)
         } finally {
             viewModel.edgeTapsHintShown()
+        }
+    }
+    val refusedText = fontRefused?.let { stringResource(Res.string.reader_settings_font_refused, it) }
+    LaunchedEffect(refusedText) {
+        if (refusedText == null) return@LaunchedEffect
+        try {
+            snackbar.showSnackbar(refusedText, withDismissAction = true, duration = SnackbarDuration.Long)
+        } finally {
+            viewModel.fontRefusalShown()
         }
     }
     val close = {
@@ -223,6 +262,10 @@ fun ReaderSettingsScreen(
                         file = viewModel::fontFile,
                         onDownload = viewModel::downloadFont,
                         onDelete = viewModel::deleteFont,
+                        own = ownFonts,
+                        ownFile = viewModel::fontFile,
+                        onAdd = pickFont,
+                        onDeleteOwn = viewModel::deleteFont,
                     ),
                     onChange = viewModel::update,
                     onOpenAll = {
@@ -295,6 +338,20 @@ private fun ReaderSettingsContent(
                 },
                 valueRange = ReaderSettings.MIN_LINE_HEIGHT..ReaderSettings.MAX_LINE_HEIGHT,
                 steps = ((ReaderSettings.MAX_LINE_HEIGHT - ReaderSettings.MIN_LINE_HEIGHT) * 10).roundToInt() - 1,
+            )
+        }
+        val marginTitle = stringResource(Res.string.reader_settings_margins, settings.margin)
+        Section(marginTitle, Res.string.settings_index_margins) {
+            Slider(
+                modifier = Modifier.semantics { contentDescription = marginTitle },
+                value = settings.margin.toFloat(),
+                onValueChange = {
+                    val next = (it / ReaderSettings.MARGIN_STEP).roundToInt() * ReaderSettings.MARGIN_STEP
+                    if (next != settings.margin) haptics.perform(Haptic.Tick)
+                    onChange(settings.copy(margin = next))
+                },
+                valueRange = 0f..ReaderSettings.MAX_MARGIN.toFloat(),
+                steps = ReaderSettings.MAX_MARGIN / ReaderSettings.MARGIN_STEP - 1,
             )
         }
         Section(stringResource(Res.string.reader_settings_direction), Res.string.reader_settings_direction) {
@@ -459,10 +516,16 @@ class ReaderFonts(
     val file: (CatalogFont) -> File,
     val onDownload: (CatalogFont) -> Unit,
     val onDelete: (CatalogFont) -> Unit,
+    /** The fonts the reader added from files. */
+    val own: List<OwnFont>,
+    val ownFile: (OwnFont) -> File,
+    val onAdd: () -> Unit,
+    val onDeleteOwn: (OwnFont) -> Unit,
 ) {
     /** How text in [font] (ttu's stored family) looks here; the phone's serif for unknown ones. */
     fun familyOf(font: String): FontFamily {
         if (font == ReaderFont.SANS.storage) return FontFamily.SansSerif
+        own.firstOrNull { it.family == font }?.let { return fileFamily(ownFile(it)) }
         val downloaded = FontCatalog.byFamily(font)?.takeIf { states[it.id] == FontState.Installed }
         return downloaded?.let { fileFamily(file(it)) } ?: FontFamily.Serif
     }
@@ -499,6 +562,21 @@ private fun FontList(selected: String, fonts: ReaderFonts, onSelect: (String) ->
             selected = selected == ReaderFont.SANS.storage,
             onSelect = { onSelect(ReaderFont.SANS.storage) },
         )
+        for (font in fonts.own) {
+            FontRow(
+                name = font.name,
+                details = stringResource(Res.string.reader_settings_font_own),
+                family = fileFamily(fonts.ownFile(font)),
+                selected = selected == font.family,
+                onSelect = { onSelect(font.family) },
+                trailing = {
+                    TextButton(onClick = {
+                        fileFamilies.remove(fonts.ownFile(font).path)
+                        fonts.onDeleteOwn(font)
+                    }) { Text(stringResource(Res.string.action_delete)) }
+                },
+            )
+        }
         for (font in FontCatalog.fonts) {
             val state = fonts.states[font.id] ?: FontState.Available
             val installed = state == FontState.Installed
@@ -538,6 +616,7 @@ private fun FontList(selected: String, fonts: ReaderFonts, onSelect: (String) ->
                 },
             )
         }
+        TextButton(onClick = fonts.onAdd) { Text(stringResource(Res.string.reader_settings_font_add)) }
         Text(
             stringResource(Res.string.reader_settings_font_licence),
             style = MaterialTheme.typography.bodySmall,

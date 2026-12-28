@@ -59,6 +59,56 @@ class FontStoreTest {
         io = StandardTestDispatcher(testScheduler),
     )
 
+    /** A font file as far as its table directory goes. */
+    private fun fontFile(magic: Int = 0x00010000, tables: List<String> = listOf("cmap", "head", "hhea", "hmtx", "maxp", "glyf"), length: Int = 4): ByteArray {
+        val bytes = java.io.ByteArrayOutputStream()
+        val out = java.io.DataOutputStream(bytes)
+        out.writeInt(magic)
+        out.writeShort(tables.size)
+        repeat(3) { out.writeShort(0) }
+        for (tag in tables) {
+            out.writeBytes(tag)
+            out.writeInt(0)
+            out.writeInt(12 + 16 * tables.size)
+            out.writeInt(length)
+        }
+        out.writeInt(0)
+        return bytes.toByteArray()
+    }
+
+    @Test
+    fun anOwnFontIsKeptUnderItsName_andFoundAgain() = runTest(StandardTestDispatcher()) {
+        val store = store()
+        val added = store.add("My Mincho.TTF", { fontFile().inputStream() })!!
+
+        assertEquals("My Mincho", added.name)
+        assertTrue(added.fileName, OwnFont.isFileName(added.fileName))
+        assertEquals(listOf(added), store.own.value)
+        assertTrue(store.file(added).readBytes().contentEquals(fontFile()))
+        assertEquals(listOf(added), store().own.value)
+        // The same file again is the same font.
+        store.add("Renamed.ttf", { fontFile().inputStream() })
+        assertEquals(listOf("Renamed"), store.own.value.map { it.name })
+
+        store.delete(store.own.value.single())
+        assertEquals(emptyList<OwnFont>(), store.own.value)
+        assertEquals(emptyList<String>(), File(folder.root, "fonts").list()!!.toList())
+    }
+
+    @Test
+    fun whatIsNoFont_isRefused_andLeavesNothing() = runTest(StandardTestDispatcher()) {
+        val store = store()
+        assertEquals(null, store.add("a.ttf", { "no font".toByteArray().inputStream() }))
+        assertEquals(null, store.add("cut.ttf", { fontFile(length = 400).inputStream() }))
+        assertEquals(null, store.add("empty.otf", { fontFile(0x4F54544F, listOf("head")).inputStream() }))
+        assertEquals(null, store.add("broken.ttf", { fontFile().inputStream() }, draws = { false }))
+        assertEquals(null, store.add("gone.ttf", { null }))
+        assertEquals(null, store.add("unreadable.ttf", { throw IOException("gone") }))
+
+        assertEquals(emptyList<OwnFont>(), store.own.value)
+        assertEquals(emptyList<String>(), File(folder.root, "fonts").list()!!.toList())
+    }
+
     @Test
     fun aDownloadedFontIsCheckedAndInstalled() = runTest(StandardTestDispatcher()) {
         val store = store()

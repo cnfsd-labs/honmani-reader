@@ -1,5 +1,6 @@
 package app.honmani.reader.lookup
 
+import app.honmani.reader.data.dictionary.DictionaryCatalog
 import app.honmani.reader.data.dictionary.TermEntity
 import kotlinx.serialization.json.JsonArray
 
@@ -62,7 +63,10 @@ data class LookupGroup(
     val wordClasses: Int = 0,
     /** What the word does in the sentence it was tapped in; only of the best word. */
     val note: SentenceNote? = null,
-)
+) {
+    /** Only a dictionary of names has it. */
+    val isName: Boolean get() = sections.isNotEmpty() && sections.all { DictionaryCatalog.isNames(it.dictionaryTitle) }
+}
 
 object LookupGroups {
     /**

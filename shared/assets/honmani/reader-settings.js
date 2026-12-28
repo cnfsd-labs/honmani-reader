@@ -37,6 +37,7 @@
     'fontFamilyGroupOne',
     'fontSize',
     'lineHeight',
+    'firstDimensionMargin',
     'writingMode',
     'viewMode',
     'hideFurigana',

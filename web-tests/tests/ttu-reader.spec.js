@@ -291,6 +291,12 @@ test('the menu\'s Contents opens ttu\'s table of contents', async ({ page }) => 
   await page.evaluate(() => window.honmaniReaderMenu.openContents());
   await expect(page.locator('[title="Open Table of Contents"]')).toBeHidden();
   await expect(page.locator('[title="Close Table of Contents"]')).toBeVisible();
+  // Where each chapter begins, in percent rather than ttu's bare character counts.
+  const starts = page.locator('[data-honmani-contents-list] > div > :last-child');
+  await expect(starts.first()).toHaveAttribute('data-honmani-at', '0%');
+  for (const at of await starts.evaluateAll((cells) => cells.map((cell) => cell.getAttribute('data-honmani-at')))) {
+    expect(at).toMatch(/^\d+%$/);
+  }
 });
 
 test('closeContents closes ttu\'s table of contents, however it was opened, and reports whether it did', async ({ page }) => {

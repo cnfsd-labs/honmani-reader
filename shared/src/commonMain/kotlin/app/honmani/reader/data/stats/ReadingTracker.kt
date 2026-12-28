@@ -56,7 +56,7 @@ interface ReadingStore {
  * [MIN_PAGE_SECONDS] (pages flicked through are not read), and up to what fits the time it was
  * on screen ([MAX_CHARACTERS_PER_SECOND]). A jump forward (contents, slider, search) is longer than
  * this book's pages ([isJump]) and counts as one page: the one left. Going back counts nothing. ttu's reports of all positions (from the library) count
- * what page turns missed, with a little allowance for reading before the app last stopped.
+ * what page turns missed unless it was a jump, with a little allowance for reading before the app last stopped.
  * A page turn in a book without a stored position only stores it.
  *
  * **Stretches read**: the part of the book of each page counted is passed on ([ReadingStore.addRead]),
@@ -106,6 +106,9 @@ class ReadingTracker(
 
     /** Time of page turns that kept the position, waiting for the turn that moves it. */
     private val carried = HashMap<Long, Map<String, Long>>()
+
+    /** Where a jump that has not arrived yet goes, by book; see [onJump]. */
+    private val jumpingTo = HashMap<Long, Long>()
 
     /** The lengths in characters of the last pages turned, by book: what tells a jump from a page. */
     private val pages = HashMap<Long, List<Long>>()
@@ -186,7 +189,7 @@ class ReadingTracker(
                 val byDay = onThisPage.sumWith(synchronized(lock) { carried.remove(ttuId).orEmpty() })
                 val seconds = byDay.values.sum() / 1_000
                 val read = if (seconds >= MIN_PAGE_SECONDS) {
-                    onePage(ttuId, characters - before).coerceIn(0L, seconds * MAX_CHARACTERS_PER_SECOND)
+                    onePage(ttuId, before, characters).coerceIn(0L, seconds * MAX_CHARACTERS_PER_SECOND)
                 } else {
                     0L
                 }
@@ -207,11 +210,23 @@ class ReadingTracker(
         })
     }
 
-    /** The part of a move forward by [moved] that was a page: all of it, or after a jump about the page left. */
-    private fun onePage(ttuId: Long, moved: Long): Long = synchronized(lock) {
+    /**
+     * The reader goes to [characters] of book [ttuId] (slider, search, a bookmark): the move there is no
+     * page, however short. A jump through ttu's own contents comes unannounced and is told by its length.
+     */
+    fun onJump(ttuId: Long, characters: Long) {
+        synchronized(lock) { jumpingTo[ttuId] = characters }
+    }
+
+    /** The part of the move forward from [from] to [to] that was a page: all of it, or after a jump about the page left. */
+    private fun onePage(ttuId: Long, from: Long, to: Long): Long = synchronized(lock) {
+        // The page that holds the place begins somewhat before it.
+        val jumped = jumpingTo[ttuId]?.let { to in (it - MAX_PAGE_CHARACTERS)..it } == true
+        if (jumped) jumpingTo.remove(ttuId)
+        val moved = to - from
         if (moved <= 0) return 0L
         val last = pages[ttuId].orEmpty()
-        if (isJump(moved, last)) return if (last.isEmpty()) 0L else last.sorted()[last.size / 2]
+        if (jumped || isJump(moved, last)) return if (last.isEmpty()) 0L else last.sorted()[last.size / 2]
         pages[ttuId] = (last + moved).takeLast(PAGES_KEPT)
         moved
     }
@@ -235,7 +250,7 @@ class ReadingTracker(
                     if (characters == start) continue
                     val seconds = byDay.values.sum() / 1_000
                     val allowed = seconds * MAX_CHARACTERS_PER_SECOND + SLACK_CHARACTERS
-                    val read = (characters - start).coerceIn(0L, allowed)
+                    val read = onePage(ttuId, start, characters).coerceIn(0L, allowed)
                     if (read > 0) addCharacters(ttuId, read, byDay)
                     safely { store.setPosition(ttuId, characters) }
                 }

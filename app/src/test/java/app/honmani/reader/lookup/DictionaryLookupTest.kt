@@ -137,6 +137,21 @@ class DictionaryLookupTest {
         // A longer match is still the longer match, and a word that is only a name is found.
         assertEquals("猫田", lookup.lookup("猫田です").entries.first().term.expression)
         assertEquals("猫田", lookup.lookup("猫田").entries.first().term.expression)
+        assertEquals(listOf(true), LookupGroups.from(lookup.lookup("猫田")).filter { it.expression == "猫田" }.map { it.isName })
+        assertFalse(LookupGroups.from(lookup.lookup("猫")).first().isName)
+    }
+
+    @Test
+    fun countedThingsAreNotSomebodysName() = runTest {
+        install(
+            "JMnedict [2026-10-30]",
+            listOf("四五人", "よごと", "given", 0, "Yogoto (given name)"),
+            listOf("五十嵐", "いがらし", "surname", 0, "Igarashi (surname)"),
+        )
+        install("JMdict", listOf("四五", "しご", "adv", 0, "four or five"), listOf("五十", "ごじゅう", "num", 0, "fifty"))
+
+        assertEquals("四五", lookup.lookup("四五人の男").entries.first().term.expression)
+        assertEquals("五十嵐", lookup.lookup("五十嵐さん").entries.first().term.expression)
     }
 
     @Test

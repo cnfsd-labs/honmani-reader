@@ -60,6 +60,7 @@ class BackupContentsTest {
             mapOf(
                 "fontSize" to "99999",
                 "lineHeight" to "NaN",
+                "firstDimensionMargin" to "-5",
                 "writingMode" to "sideways",
                 "viewMode" to "paginated",
                 "theme" to "black-theme",
@@ -76,7 +77,7 @@ class BackupContentsTest {
 
     @Test
     fun sensibleReaderValuesPass() {
-        val values = mapOf("fontSize" to "28", "lineHeight" to "1.65", "fontFamilyGroupOne" to "Honmani Klee One", "writingMode" to "vertical-rl")
+        val values = mapOf("fontSize" to "28", "lineHeight" to "1.65", "firstDimensionMargin" to "24", "fontFamilyGroupOne" to "Honmani Klee One", "writingMode" to "vertical-rl")
         assertEquals(values, ReaderSettingsCheck.valid(values))
     }
 

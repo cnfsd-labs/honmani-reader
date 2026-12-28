@@ -5,7 +5,8 @@
  * so the names are set again after each change of the page. Also the top bar's icon on the right on
  * a phone (a plain div that opens a small menu with Jump, Images, Settings), which has no name at all.
  * ttu's contents buttons get the app's word for them ("Contents"), and its list of chapters gets a
- * heading, a mark on the open chapter and rows as high as a finger.
+ * heading, a mark on the open chapter, rows as high as a finger and where each chapter begins in
+ * percent (ttu shows bare character counts).
  */
 (() => {
   'use strict';
@@ -24,13 +25,30 @@
 
   const CLOSE_CONTENTS = '[title="Close Table of Contents"]';
   const HERE = 'data-honmani-here';
+  const AT = 'data-honmani-at';
   const CONTENTS_CSS = `
-    [data-honmani-contents-head]::before { content: 'Contents'; display: block; font-size: 1.35em; }
-    [data-honmani-contents-head] { font-size: 0.9em; }
+    [data-honmani-contents-head]::before { content: 'Contents'; font-size: 1.25rem; }
+    [data-honmani-contents-head] { font-size: 0; }
     [data-honmani-contents-list] > div { margin: 0 -0.5rem; padding: 0.7rem 0.5rem; border-radius: 0.5rem; align-items: center; }
     [data-honmani-contents-list] > div > :first-child { flex: 1; }
-    [data-honmani-contents-list] > div > :last-child { opacity: 0.5; font-size: 0.85em; }
+    [data-honmani-contents-list] > div > :last-child { opacity: 0.6; font-size: 0; }
+    [data-honmani-contents-list] > div > :last-child::after { content: attr(data-honmani-at); font-size: 0.875rem; }
     [${HERE}] { background: rgba(128, 128, 128, 0.22); font-weight: 700; }`;
+
+  /** The open book's length in characters, from ttu's page changes; null until it is known. */
+  let bookLength = null;
+  document.addEventListener('ttsu:page.change', (event) => {
+    // The length comes in an event of its own, once per book; the others tell only the place.
+    const length = event.detail && event.detail.bookCharCount;
+    if (typeof length === 'number') bookLength = length > 0 ? length : null;
+  });
+
+  function showStart(cell) {
+    if (!cell) return;
+    const start = Number(cell.textContent.trim());
+    const at = bookLength && Number.isFinite(start) ? `${Math.min(100, Math.round((start / bookLength) * 100))}%` : '';
+    if (cell.getAttribute(AT) !== at) cell.setAttribute(AT, at);
+  }
 
   /** ttu dims the chapters read, but not the open one: the first row that is not dimmed is where the reader is. */
   function dressContents() {
@@ -51,6 +69,7 @@
     for (const row of rows) {
       if (row === here) row.setAttribute(HERE, '');
       else row.removeAttribute(HERE);
+      showStart(row.lastElementChild);
     }
   }
 
