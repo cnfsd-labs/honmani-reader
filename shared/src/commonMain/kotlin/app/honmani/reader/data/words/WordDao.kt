@@ -215,6 +215,12 @@ interface WordDao : TombstoneWriter {
     @Query("UPDATE word SET gloss = :gloss, updated_at = :now WHERE id = :id")
     suspend fun setGloss(id: Long, gloss: String, now: Long = UpdateClock.now())
 
+    @Query("UPDATE word_lookup SET sentence = :sentence, surface_start = :start, surface_end = :end WHERE id = :id")
+    suspend fun setLookupSentence(id: Long, sentence: String, start: Int, end: Int)
+
+    @Query("UPDATE word SET last_sentence = :sentence, last_surface_start = :start, last_surface_end = :end, updated_at = :now WHERE id = :id")
+    suspend fun setLastSentence(id: Long, sentence: String, start: Int, end: Int, now: Long = UpdateClock.now())
+
     @Query("UPDATE word SET note = :note, updated_at = :now WHERE id = :id")
     suspend fun setNote(id: Long, note: String, now: Long = UpdateClock.now())
 

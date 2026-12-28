@@ -25,9 +25,7 @@ object ReviewSentences {
      */
     fun pick(word: WordEntity, lookups: List<WordLookupEntity>, reviews: Int): ReviewSentence? {
         val found = lookups
-            .map(::of)
-            .filter(::usable)
-            .map(::tidied)
+            .mapNotNull(::shown)
             .distinctBy { it.text }
         if (found.isNotEmpty()) return found[reviews.coerceAtLeast(0) % found.size]
         val latest = ReviewSentence(word.lastSentence, word.lastSurfaceStart, word.lastSurfaceEnd, null, word.lastBookTitle)
@@ -36,6 +34,24 @@ object ReviewSentences {
 
     fun of(lookup: WordLookupEntity) =
         ReviewSentence(lookup.sentence, lookup.surfaceStart, lookup.surfaceEnd, lookup.bookId, lookup.bookTitle, lookup.position, lookup.manga)
+
+    /** The sentence of [lookup] as a card shows it; null when it has none to show. */
+    fun shown(lookup: WordLookupEntity): ReviewSentence? = of(lookup).takeIf(::usable)?.let(::tidied)
+
+    /**
+     * [old] with its text changed to [text] by the reader, the word found again in it; null when the
+     * word is no longer there. Written more than once, it is the place whose surroundings changed least.
+     */
+    fun edited(old: ReviewSentence, text: String): ReviewSentence? {
+        val written = old.text.substring(old.start, old.end)
+        val start = generateSequence(text.indexOf(written).takeIf { it >= 0 }) { from -> text.indexOf(written, from + 1).takeIf { it >= 0 } }
+            .maxByOrNull { at ->
+                val before = old.text.substring(0, old.start).commonSuffixWith(text.substring(0, at)).length
+                val after = old.text.substring(old.end).commonPrefixWith(text.substring(at + written.length)).length
+                before + after
+            } ?: return null
+        return old.copy(text = text, start = start, end = start + written.length)
+    }
 
     /** Without the closing brackets and marks a sentence cut out of a longer one can start with: "）ジョバンニは…". */
     private fun tidied(sentence: ReviewSentence): ReviewSentence {

@@ -4,6 +4,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import app.honmani.reader.data.HonmaniDatabase
 import app.honmani.reader.data.words.WordEntity
+import app.honmani.reader.data.words.WordLookupEntity
 import app.honmani.reader.data.words.WordRepository
 import app.honmani.reader.data.words.WordStatus
 import java.time.Instant
@@ -420,6 +421,29 @@ class ReviewSessionTest {
         assertEquals("", words.find(id)!!.note)
         // The meaning is not touched.
         assertEquals("g", words.find(id)!!.gloss)
+    }
+
+    @Test
+    fun aSentenceIsShortenedWhereverTheWordKeepsIt() = runTest {
+        val id = dueWord("猫")
+        val long = "庭に出ると、猫が寝ていた。"
+        val lookup = WordLookupEntity(
+            wordId = id, surface = "猫", sentence = "」$long", surfaceStart = 7, surfaceEnd = 8, lookedUpAt = now,
+        )
+        database.wordDao().insertLookups(listOf(lookup, lookup.copy(lookedUpAt = now + 1), lookup.copy(sentence = "猫だ。", surfaceStart = 0, surfaceEnd = 1)))
+        database.wordDao().setLastSentence(id, "」$long", 7, 8)
+        val session = session()
+        val old = ReviewSentence(long, 6, 7, null, null)
+
+        // Without the word nothing changes.
+        session.editSentence(old, "庭に出ると、")
+        assertEquals("」$long", session.current!!.word.lastSentence)
+
+        session.editSentence(old, " 猫が寝ていた。 ")
+        assertEquals("猫が寝ていた。", session.current!!.word.lastSentence)
+        val kept = database.wordDao().allLookups(id)
+        assertEquals(listOf("猫が寝ていた。", "猫が寝ていた。", "猫だ。"), kept.map { it.sentence })
+        assertTrue(kept.all { it.surfaceStart == 0 && it.surfaceEnd == 1 })
     }
 
     @Test

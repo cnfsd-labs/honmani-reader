@@ -177,6 +177,14 @@ class ReviewSession(
         queue[0] = item.copy(word = word)
     }
 
+    /** Changes the sentence on the current card, [old], to [text]. Not undoable, like [editMeaning]. */
+    suspend fun editSentence(old: ReviewSentence, text: String) {
+        val item = current ?: return
+        if (!words.setSentence(item.word.id, old, text)) return
+        val word: WordEntity = words.find(item.word.id) ?: return
+        queue[0] = item.copy(word = word)
+    }
+
     /** Sets or (blank) removes the note on the current word. Not undoable, like [editMeaning]. */
     suspend fun editNote(note: String) {
         val item = current ?: return

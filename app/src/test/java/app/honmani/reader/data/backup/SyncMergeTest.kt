@@ -433,6 +433,19 @@ class SyncMergeTest {
     }
 
     @Test
+    fun aShortenedSentenceIsNotJoinedByTheLongOneAgain() = runBlocking<Unit> {
+        val a = phone("a")
+        val b = phone("b")
+        val id = a.addWord()
+        val lookupId = a.db.wordDao().insertLookup(lookup(id, 10).copy(sentence = "庭で猫が寝る。", surfaceStart = 2, surfaceEnd = 3))
+        settle(a, b)
+        a.db.wordDao().setLookupSentence(lookupId, "猫が寝る。", 0, 1)
+        settle(b, a)
+        assertEquals("猫が寝る。", a.db.wordDao().allLookups(id).single().sentence)
+        assertEquals(1, b.db.wordDao().allLookups(b.findWord()!!.id).size)
+    }
+
+    @Test
     fun aLookupTakenBackWithDontCountStaysGoneOnBothPhones() = runBlocking<Unit> {
         val a = phone("a")
         val b = phone("b")

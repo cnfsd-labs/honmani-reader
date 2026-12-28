@@ -143,6 +143,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.honmani.reader.audio.UiSound
 import app.honmani.reader.data.review.ReviewSentence
+import app.honmani.reader.data.review.ReviewSentences
 import app.honmani.reader.data.words.MangaPlace
 import app.honmani.reader.data.words.WordRepository
 import app.honmani.reader.lookup.Furigana
@@ -191,6 +192,7 @@ import app.honmani.reader.sharedui.resources.review_done_tomorrow
 import app.honmani.reader.sharedui.resources.review_edit_label
 import app.honmani.reader.sharedui.resources.review_edit_meaning
 import app.honmani.reader.sharedui.resources.review_edit_note
+import app.honmani.reader.sharedui.resources.review_edit_sentence
 import app.honmani.reader.sharedui.resources.review_edit_title
 import app.honmani.reader.sharedui.resources.review_forgot
 import app.honmani.reader.sharedui.resources.review_from_book
@@ -213,6 +215,10 @@ import app.honmani.reader.sharedui.resources.review_open_in_book
 import app.honmani.reader.sharedui.resources.review_open_in_manga
 import app.honmani.reader.sharedui.resources.review_remove
 import app.honmani.reader.sharedui.resources.review_remove_note
+import app.honmani.reader.sharedui.resources.review_sentence_label
+import app.honmani.reader.sharedui.resources.review_sentence_note
+import app.honmani.reader.sharedui.resources.review_sentence_title
+import app.honmani.reader.sharedui.resources.review_sentence_without
 import app.honmani.reader.sharedui.resources.review_shortcuts_hint
 import app.honmani.reader.sharedui.resources.review_show_answer
 import app.honmani.reader.sharedui.resources.review_speak_sentence
@@ -598,6 +604,7 @@ private fun ReviewTopBar(
     var menuOpen by remember { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf(false) }
     var editingNote by rememberSaveable { mutableStateOf(false) }
+    var editingSentence by rememberSaveable { mutableStateOf(false) }
     var editingFurigana by rememberSaveable { mutableStateOf(false) }
     val card = state.card
     Surface(color = MaterialTheme.colorScheme.surface) {
@@ -636,6 +643,7 @@ private fun ReviewTopBar(
                         MenuItem(Res.string.review_suspend, close, Res.string.review_suspend_note, viewModel::suspend)
                         HorizontalDivider()
                         MenuItem(Res.string.review_edit_meaning, close) { editing = true }
+                        if (card.sentenceIsOwn) MenuItem(Res.string.review_edit_sentence, close) { editingSentence = true }
                         MenuItem(if (card.note.isEmpty()) Res.string.review_add_note else Res.string.review_edit_note, close) {
                             editingNote = true
                         }
@@ -710,6 +718,18 @@ private fun ReviewTopBar(
             onDismiss = { editingFurigana = false },
         )
     }
+    val editable = card?.sentence?.takeIf { card.sentenceIsOwn }
+    if (editingSentence && card != null && editable != null) {
+        SentenceDialog(
+            expression = card.expression,
+            sentence = editable,
+            onSave = {
+                editingSentence = false
+                viewModel.editSentence(editable, it)
+            },
+            onDismiss = { editingSentence = false },
+        )
+    }
     if (editingNote && card != null) {
         var text by rememberSaveable(card.wordId) { mutableStateOf(card.note) }
         AlertDialog(
@@ -739,6 +759,37 @@ private fun ReviewTopBar(
             dismissButton = { TextButton(onClick = { editingNote = false }) { Text(stringResource(Res.string.action_cancel)) } },
         )
     }
+}
+
+/** Shortens or corrects the card's sentence; it can only be saved with the word still in it. */
+@Composable
+private fun SentenceDialog(expression: String, sentence: ReviewSentence, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    var text by rememberSaveable(sentence.text) { mutableStateOf(sentence.text) }
+    val fits = ReviewSentences.edited(sentence, text) != null
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(dismissOnClickOutside = text == sentence.text),
+        title = { Text(stringResource(Res.string.review_sentence_title, expression), style = LocalTextStyle.current.ja()) },
+        text = {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it.replace("\n", "").take(WordRepository.MAX_SENTENCE_LENGTH) },
+                    textStyle = LocalTextStyle.current.ja(),
+                    label = { Text(stringResource(Res.string.review_sentence_label)) },
+                    isError = !fits,
+                    supportingText = {
+                        val written = sentence.text.substring(sentence.start, sentence.end)
+                        Text(if (fits) stringResource(Res.string.review_sentence_note) else stringResource(Res.string.review_sentence_without, written))
+                    },
+                    maxLines = 8,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = { TextButton(enabled = fits, onClick = { onSave(text) }) { Text(stringResource(Res.string.action_save)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
+    )
 }
 
 @Composable

@@ -1644,6 +1644,11 @@
     <string name="review_suspend_note">Stays in your words, never asked</string>
     <string name="review_now">Ask again at the end</string>
     <string name="review_edit_meaning">Edit meaning</string>
+    <string name="review_edit_sentence">Edit sentence</string>
+    <string name="review_sentence_title">Sentence with %1$s</string>
+    <string name="review_sentence_label">Sentence</string>
+    <string name="review_sentence_note">For example, cut away what you don’t need. The book itself stays as it is.</string>
+    <string name="review_sentence_without">The sentence has to contain %1$s.</string>
     <string name="review_add_note">Add note</string>
     <string name="review_edit_note">Edit note</string>
     <string name="review_note_title">Note on %1$s</string>

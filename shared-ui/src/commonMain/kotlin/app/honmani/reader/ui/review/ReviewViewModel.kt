@@ -55,6 +55,8 @@ data class ReviewCardUi(
     /** The furigana correction (`WordEntity.furigana`); empty if none. */
     val furigana: String = "",
     val sentence: ReviewSentence?,
+    /** From the reader's own lookups (it can be edited), not from a deck. */
+    val sentenceIsOwn: Boolean = false,
     val isNew: Boolean,
     /** In how many days it comes back after "Got it". */
     val nextDays: Int? = null,
@@ -313,6 +315,8 @@ class ReviewViewModel(
 
     fun editMeaning(gloss: String) = act(keepRevealed = true) { it.editMeaning(gloss) }
 
+    fun editSentence(old: ReviewSentence, text: String) = act(keepRevealed = true) { it.editSentence(old, text) }
+
     fun editNote(note: String) = act(keepRevealed = true) { it.editNote(note) }
 
     fun editFurigana(furigana: String) = act(keepRevealed = true) { it.editFurigana(furigana) }
@@ -473,7 +477,8 @@ class ReviewViewModel(
             val deck = extras(it.word.expression, it.word.reading)
             val ofDeck = deck?.card?.takeIf { card -> card.end > card.start }?.let { card -> ReviewSentence(card.sentence, card.start, card.end, null, deck.deck) }
             // The reader's own sentence first; the deck's when there is none.
-            val sentence = ReviewSentences.pick(it.word, lookups, it.card.reps) ?: ofDeck
+            val own = ReviewSentences.pick(it.word, lookups, it.card.reps)
+            val sentence = own ?: ofDeck
             val decksOwn = deck != null && sentence?.text == deck.card.sentence
             ReviewCardUi(
                 wordId = it.word.id,
@@ -483,6 +488,7 @@ class ReviewViewModel(
                 note = it.word.note,
                 furigana = it.word.furigana,
                 sentence = sentence,
+                sentenceIsOwn = own != null,
                 isNew = it.card.state == ReviewState.NEW,
                 nextDays = reviews.daysAfterPass(it.card),
                 picture = deck?.picture,

@@ -345,10 +345,11 @@ class SyncMerge(
             word.progress?.takeIf { current == null || id !in progressBefore }?.let {
                 progress[id] = WordStep(it.steps, it.reads, it.lookups, it.learned, it.kana)
             }
-            val known = lookups[id].orEmpty().mapTo(HashSet()) { Triple(it.lookedUpAt, it.sentence, it.surfaceStart) }
+            // Not by its sentence: the reader may have shortened that on one of the devices.
+            val known = lookups[id].orEmpty().mapTo(HashSet()) { it.lookedUpAt to it.surface }
             val added = ArrayList<WordLookupEntity>()
             for (lookup in word.lookups) {
-                if (Triple(lookup.lookedUpAt, lookup.sentence, lookup.surfaceStart) in known) continue
+                if ((lookup.lookedUpAt to lookup.surface) in known) continue
                 if (markers.has(SyncKeys.WORD_LOOKUP, SyncKeys.wordLookup(word.expression, word.reading, lookup.lookedUpAt, lookup.surface))) continue
                 added += WordLookupEntity(
                     wordId = id,

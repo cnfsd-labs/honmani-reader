@@ -3,6 +3,8 @@ package app.honmani.reader.data.words
 import app.honmani.reader.data.HonmaniDatabase
 import app.honmani.reader.data.review.ReadDayEntity
 import app.honmani.reader.data.review.ReviewCardEntity
+import app.honmani.reader.data.review.ReviewSentence
+import app.honmani.reader.data.review.ReviewSentences
 import app.honmani.reader.lookup.FuriganaOverride
 import app.honmani.reader.platform.inWriteTransaction
 import java.time.LocalDate
@@ -332,6 +334,24 @@ class WordRepository(
     /** Replaces the meaning kept for the word list and review (a lookup with a meaning of its own overwrites it). */
     suspend fun setGloss(id: Long, gloss: String) = dao.setGloss(id, gloss.take(MAX_GLOSS_LENGTH))
 
+    /**
+     * Changes a kept sentence of the word, [old] as a review card shows it, to [text] (to shorten a long
+     * one, say) in every lookup that has it. False, and nothing changed, when the word is not in [text].
+     */
+    suspend fun setSentence(id: Long, old: ReviewSentence, text: String): Boolean {
+        val new = ReviewSentences.edited(old, cutSentence(text.trim())) ?: return false
+        database.inWriteTransaction {
+            val word = dao.find(id) ?: return@inWriteTransaction
+            for (lookup in dao.allLookups(id)) {
+                val shown = ReviewSentences.shown(lookup) ?: continue
+                if (shown.text == old.text && shown.start == old.start) dao.setLookupSentence(lookup.id, new.text, new.start, new.end)
+            }
+            // As it is stored, it can still have the stray marks the card leaves out.
+            if (word.lastSentence.endsWith(old.text)) dao.setLastSentence(id, new.text, new.start, new.end)
+        }
+        return true
+    }
+
     /** Sets the reader's note on the word; blank removes it. Lookups never touch it. */
     suspend fun setNote(id: Long, note: String) = dao.setNote(id, note.trim().take(MAX_NOTE_LENGTH))
 
@@ -440,7 +460,7 @@ class WordRepository(
         /** Sentences kept per word; enough for example sentences on cards later. */
         const val KEPT_LOOKUPS = 10
         const val REPEAT_WINDOW_MS = 60L * 60 * 1000
-        private const val MAX_SENTENCE_LENGTH = 400
+        const val MAX_SENTENCE_LENGTH = 400
         const val MAX_GLOSS_LENGTH = 200
 
         /** Longest note on a word; the review dialog stops typing here. */

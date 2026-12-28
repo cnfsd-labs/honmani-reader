@@ -45,4 +45,15 @@ class ReviewSentencesTest {
         // An opening bracket belongs to it.
         assertEquals("「猫だ。」", ReviewSentences.pick(word("「猫だ。」", 1, 2), emptyList(), 0)!!.text)
     }
+
+    @Test
+    fun aShortenedSentenceKeepsItsWordMarked() {
+        val old = ReviewSentence("猫が来て、庭で黒い猫が寝ていた。", 9, 10, 3, "本")
+        val cut = ReviewSentences.edited(old, "黒い猫が寝ていた。")!!
+        assertEquals("黒い猫が寝ていた。" to (2 to 3), cut.text to (cut.start to cut.end))
+        assertEquals("本", cut.bookTitle)
+        // Both are left: the one that was looked up stays the marked one.
+        assertEquals(5, ReviewSentences.edited(old, "猫が、黒い猫が寝ていた。")!!.start)
+        assertNull(ReviewSentences.edited(old, "庭で寝ていた。"))
+    }
 }
