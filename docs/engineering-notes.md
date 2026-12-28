@@ -235,6 +235,9 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
   The bottom bar's Books/Manga follows the page being slid to (`MangaShelfSettings.named`), at once; `open` waits for the settled page, since the accent colour hangs on it.
 - **Taps in a manga** mean a word, not a character as in a book: a finger hides several. `MangaBubble.characters` has the place of each character
   (CharSpot's boxes, a `.mokuro` line shared evenly); `WordAtTap` goes back to the word's start. The sentence in the panel still takes single characters.
+- **The book page slides up** when the lookup panel would cover the word (`lookup.marked` from `tap-bridge.js`, `pageShift` in `ReaderScreen`), as over
+  manga: moved with `offset`, never laid out again, which would repaginate ttu.
+- **Search in a book** compares in half width and small letters; only when the text itself is nowhere are the dictionary's spellings of its reading tried.
 - **Manga lookups** keep series, chapter and page (`word_lookup.manga_*`, names as in the manga library, so the same on every device) for "Open in
   manga". Opening a page that way moves the reader's place only once a page is turned.
 - **AI answers** can be reported (a mail to CNFSD Labs, written and sent by the reader): Google Play asks for it. Google's terms allow the Gemini API

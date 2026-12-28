@@ -15,6 +15,9 @@ import kotlinx.serialization.json.decodeFromJsonElement
 sealed interface BridgeMessage {
     data class Lookup(val tap: TapLookup) : BridgeMessage
 
+    /** Where the looked-up word is marked: from [top] to [bottom], as shares of the page's height. */
+    data class Marked(val top: Float, val bottom: Float) : BridgeMessage
+
     /** A tap on the book away from text: close the lookup panel. */
     data object Dismiss : BridgeMessage
 
@@ -118,6 +121,7 @@ sealed interface BridgeMessage {
             val compact by lazy { message.replace(" ", "") }
             return when (type) {
                 "lookup" -> TapLookup.parse(message)?.let(::Lookup)
+                "lookup.marked" -> parseMarked(obj)
                 "turnPage" -> parseTurnPage(obj)
                 "image" -> parseImage(obj)
                 "dismiss" -> Dismiss.takeIf { compact == DISMISS_MESSAGE }
@@ -168,6 +172,16 @@ sealed interface BridgeMessage {
             } catch (_: IllegalArgumentException) {
                 null
             }
+
+        @Serializable
+        private data class MarkedEnvelope(val top: Double = -1.0, val bottom: Double = -1.0)
+
+        private fun parseMarked(obj: JsonObject): Marked? {
+            val envelope = decode<MarkedEnvelope>(obj) ?: return null
+            // A word half off the page is still a word; nonsense is not.
+            if (envelope.top !in -1.0..1.0 || envelope.bottom !in 0.0..2.0 || envelope.bottom <= envelope.top) return null
+            return Marked(envelope.top.toFloat(), envelope.bottom.toFloat())
+        }
 
         private fun parseTurnPage(obj: JsonObject): TurnPage? =
             (obj["next"] as? JsonPrimitive)?.takeIf { !it.isString }?.content?.let {

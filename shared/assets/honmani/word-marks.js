@@ -186,11 +186,11 @@
       parent.appendChild(style);
     }
     const alpha = Math.min(1, Math.max(0, fade));
-    // Faint tints vanish on a dark page at low screen brightness (AMOLED), so dark pages get more.
+    // Faint tints vanish on a dark page at low screen brightness (AMOLED), so dark pages get a little more; much more hid the page under boxes.
     if (measure) dark = darkPage();
-    const learning = dark ? 0.38 : 0.26;
-    const familiar = dark ? 0.2 : 0.13;
-    const fresh = dark ? 0.38 : 0.2;
+    const learning = dark ? 0.28 : 0.26;
+    const familiar = dark ? 0.15 : 0.13;
+    const fresh = dark ? 0.28 : 0.2;
     const tints = (names, share) =>
       `::highlight(${names[0]}) { background-color: rgba(${rgb}, ${(learning * share).toFixed(3)}); }\n` +
       `::highlight(${names[1]}) { background-color: rgba(128, 128, 128, ${(fresh * share).toFixed(3)}); }\n` +

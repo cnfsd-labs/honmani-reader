@@ -93,6 +93,8 @@ fun BookSearchScreen(
     onClose: () -> Unit,
     /** The search to start with (a word from the lookup panel); empty for a blank field. */
     initialQuery: String = "",
+    /** Other ways to write what was typed (sensei: 先生), looked for when the text itself is not in the book. */
+    writtenForms: suspend (String) -> List<String> = { emptyList() },
 ) {
     PlatformBackHandler(onBack = onClose)
     val loaded by produceState<Loaded>(Loaded.Loading, loadText) {
@@ -112,7 +114,13 @@ fun BookSearchScreen(
         }
         // Not on every key of a quick typist.
         delay(DEBOUNCE_MS)
-        results = withContext(Dispatchers.Default) { ready.text.find(query) }
+        val found = withContext(Dispatchers.Default) { ready.text.find(query) }
+        results = if (found.hits.isNotEmpty()) {
+            found
+        } else {
+            val forms = writtenForms(query)
+            if (forms.isEmpty()) found else withContext(Dispatchers.Default) { ready.text.find(forms) }
+        }
     }
 
     Surface(modifier = Modifier.fillMaxSize()) {

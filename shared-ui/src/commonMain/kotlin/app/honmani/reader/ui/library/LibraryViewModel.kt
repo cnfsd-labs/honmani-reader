@@ -110,6 +110,7 @@ data class LibraryBook(
     val format: BookFormat = BookFormat.EPUB,
     /** The folder the book is in; null for none. */
     val folderId: Long? = null,
+    val addedAt: Long = 0,
 )
 
 /** A folder with the books in it (not counting hidden ones). */
@@ -1415,6 +1416,7 @@ class LibraryViewModel(
         contentHash = book.contentHash,
         format = book.format,
         folderId = book.folderId,
+        addedAt = book.addedAt,
     )
 
     companion object {
@@ -1554,21 +1556,7 @@ class LibraryViewModel(
                         }
                     },
                     // Lookups off the main thread: a romaji search reads every title in the library.
-                    reading = { text ->
-                        val lookup = container.dictionaryLookup
-                        withContext(Dispatchers.Default) {
-                            TextReading.of(text) { part ->
-                                lookup.lookup(part).entries.firstOrNull()?.let { entry ->
-                                    entry.source.length to TextReading.readingOf(
-                                        entry.source,
-                                        entry.term.expression,
-                                        entry.term.reading,
-                                        entry.matchedExpression,
-                                    )
-                                }
-                            }
-                        }
-                    },
+                    reading = { text -> TextReading.of(text, container::readingAt) },
                 )
             }
         }

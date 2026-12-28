@@ -131,6 +131,8 @@ fun LookupPanel(
     state: LookupPanelState,
     /** The height the panel may use, e.g. the reader area; the panel sizes itself from it. */
     availableHeight: Dp,
+    /** The height it opens at, in pixels, once known and when it changes. */
+    onOpensAt: (Int) -> Unit = {},
     onClose: () -> Unit,
     onOpenDictionaries: () -> Unit,
     modifier: Modifier = Modifier,
@@ -205,6 +207,7 @@ fun LookupPanel(
         roomAbove = with(density) { (BUBBLE_TOUCH_HEIGHT - BUBBLE_INSET + BUBBLE_GAP).toPx() },
     )
     val maxExtra = rememberUpdatedState(heights.extra)
+    LaunchedEffect(heights.collapsed) { onOpensAt(heights.collapsed.roundToInt()) }
     // Changes only when a drag passes the middle, so the handle's label doesn't recompose every frame.
     val expanded by remember { derivedStateOf { extra > maxExtra.value / 2f } }
     val settleJob = remember { arrayOf<Job?>(null) }

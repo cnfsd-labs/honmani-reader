@@ -22,6 +22,8 @@ fun LibrarySort.apply(books: List<LibraryBook>, skill: Int? = null, difficulty: 
     LibrarySort.EASIEST -> books.sortedWith(compareBy(nullsLast()) { difficulty(it) })
     LibrarySort.HARDEST -> books.sortedWith(compareBy(nullsLast(reverseOrder())) { difficulty(it) })
     LibrarySort.TITLE -> books.sortedBy { it.title }
+    LibrarySort.AUTHOR -> books.sortedWith(compareBy<LibraryBook, String?>(nullsLast()) { it.author?.takeIf(String::isNotBlank) }.thenBy { it.title })
+    LibrarySort.ADDED -> books.sortedByDescending { it.addedAt }
 }
 
 /**

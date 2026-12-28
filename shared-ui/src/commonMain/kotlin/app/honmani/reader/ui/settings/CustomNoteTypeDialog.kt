@@ -52,6 +52,7 @@ import app.honmani.reader.sharedui.resources.custom_source_furigana_plain
 import app.honmani.reader.sharedui.resources.custom_source_meaning
 import app.honmani.reader.sharedui.resources.custom_source_glossary
 import app.honmani.reader.sharedui.resources.custom_source_picture
+import app.honmani.reader.sharedui.resources.custom_source_sentence_furigana
 import app.honmani.reader.sharedui.resources.custom_source_tick
 import app.honmani.reader.sharedui.resources.custom_source_pitch
 import app.honmani.reader.sharedui.resources.custom_source_pitch_position
@@ -214,6 +215,7 @@ private fun CardSource.label(): StringResource = when (this) {
     CardSource.GLOSSARY -> Res.string.custom_source_glossary
     CardSource.SENTENCE_MARKED -> Res.string.custom_source_sentence_marked
     CardSource.SENTENCE_PLAIN -> Res.string.custom_source_sentence_plain
+    CardSource.SENTENCE_FURIGANA -> Res.string.custom_source_sentence_furigana
     CardSource.BOOK -> Res.string.custom_source_book
     CardSource.WORD_AUDIO -> Res.string.custom_source_word_audio
     CardSource.SENTENCE_AUDIO -> Res.string.custom_source_sentence_audio

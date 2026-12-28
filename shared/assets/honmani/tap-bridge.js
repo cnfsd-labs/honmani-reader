@@ -528,7 +528,25 @@
       );
     }
     showMark(ranges, color);
+    tellMarked(ranges);
     logTiming(performance.now());
+  }
+
+  /**
+   * Tells the app where the marked word is, as shares of the page's height: it slides the page up when the lookup
+   * panel would cover the word. A word that runs on into the next column counts where it begins.
+   */
+  function tellMarked(ranges) {
+    const boxes = ranges.flatMap((range) => Array.from(range.getClientRects())).filter((r) => r.width > 0 && r.height > 0);
+    if (boxes.length === 0 || !(innerHeight > 0)) return;
+    const first = boxes[0];
+    const vertical = getComputedStyle(lastTap.block).writingMode.startsWith('vertical');
+    const beside = vertical ? boxes.filter((r) => Math.abs(r.left - first.left) < first.width / 2) : boxes;
+    post({
+      type: 'lookup.marked',
+      top: Math.min(...beside.map((r) => r.top)) / innerHeight,
+      bottom: Math.max(...beside.map((r) => r.bottom)) / innerHeight,
+    });
   }
 
   /** Paints the mark over `ranges` (one per text node), in the colour or the default amber. */

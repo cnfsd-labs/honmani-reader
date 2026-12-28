@@ -154,6 +154,7 @@ internal fun ReaderBookSheets(
             // The text the menu read already, if it did.
             loadText = { bookText ?: container.searchableBook(searchedBook) },
             initialQuery = overlays.searchQuery,
+            writtenForms = container::writtenForms,
             onOpenHit = { hit, text ->
                 overlays.searchShown = false
                 jumper.jump(

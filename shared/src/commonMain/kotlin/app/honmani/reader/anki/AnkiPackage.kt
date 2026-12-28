@@ -30,7 +30,12 @@ import kotlinx.serialization.json.putJsonObject
  */
 object AnkiPackage {
     /** One note: its fields in the [NoteModel]'s order and the media files (audio and optional picture) they name. */
-    class Note(val fields: List<String>, val media: List<File> = emptyList(), val pictureFile: File? = null)
+    class Note(
+        val fields: List<String>,
+        val media: List<File> = emptyList(),
+        val pictureFile: File? = null,
+        val tags: Set<String> = setOf(AnkiCard.TAG),
+    )
 
     /** Fixed, so every package from Honmani uses the same note type in Anki (the "Honmani" one; see [NoteModel.id]). */
     const val NOTE_TYPE_ID = 1_726_000_000_001L
@@ -124,7 +129,7 @@ object AnkiPackage {
                             noteStmt.bindText(2, guid(note.fields, model))
                             noteStmt.bindLong(3, model.id)
                             noteStmt.bindLong(4, seconds)
-                            noteStmt.bindText(5, " ${AnkiCard.TAG} ")
+                            noteStmt.bindText(5, note.tags.joinToString(" ", " ", " "))
                             noteStmt.bindText(6, note.fields.joinToString(FIELD_SEPARATOR))
                             // Anki's sort field: the same plain text the checksum is taken from.
                             noteStmt.bindText(7, AnkiCard.plainText(note.fields[0]))

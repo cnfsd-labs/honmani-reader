@@ -6,6 +6,8 @@ import app.honmani.reader.data.words.WordEntity
 import app.honmani.reader.data.words.WordLookupEntity
 import app.honmani.reader.data.words.WordRepository
 import app.honmani.reader.lookup.FuriganaOverride
+import app.honmani.reader.lookup.SentenceFurigana
+import app.honmani.reader.lookup.TextReading
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
@@ -58,6 +60,8 @@ class AnkiExporter(
      * null if there is none. The file stays the cache's: it is copied, never deleted here.
      */
     private val clip: suspend (CardContent) -> File? = { null },
+    /** The word at the start of a text: its length and how it is read ([app.honmani.reader.lookup.TextReading.of]). */
+    private val readingAt: suspend (String) -> Pair<Int, String>? = { null },
     /** What the installed dictionaries say about a word (senses from the best dictionary). */
     private val details: suspend (expression: String, reading: String) -> WordDetails,
 ) {
@@ -79,7 +83,7 @@ class AnkiExporter(
     /** [words] as a text file for Anki's import ([AnkiTextFile]), for the chosen deck. */
     suspend fun textFile(words: List<WordEntity>): String {
         val cards = words.map { content(it, null) }
-        return AnkiTextFile.text(cards, settings.deck.value)
+        return AnkiTextFile.text(cards, settings.deck.value) { settings.tagsFor(it.bookTitle) }
     }
 
     /**
@@ -149,7 +153,7 @@ class AnkiExporter(
                             }
                         }
                         onProgress(i + 1)
-                        AnkiPackage.Note(model.build(content, wordAudio, sentenceAudio, picture), media)
+                        AnkiPackage.Note(model.build(content, wordAudio, sentenceAudio, picture), media, tags = settings.tagsFor(content.bookTitle))
                     }
                     AnkiPackage.write(notes, settings.deck.value, dir, out, model = model)
                     problem
@@ -277,14 +281,26 @@ class AnkiExporter(
                     audioProblem = e.problem
                 }
             }
-            val fields = custom?.fields(content, wordAudio, sentenceAudio, picture)
+            val written = if (custom?.usesSentenceFurigana == true) content.copy(sentenceFurigana = sentenceFurigana(content)) else content
+            val fields = custom?.fields(written, wordAudio, sentenceAudio, picture)
                 ?: model.build(content, wordAudio, sentenceAudio, picture).take(fieldCount)
-            val noteId = anki.addNote(noteType, deck, fields, setOf(AnkiCard.TAG)) ?: return AnkiResult.Refused
+            val noteId = anki.addNote(noteType, deck, fields, settings.tagsFor(content.bookTitle)) ?: return AnkiResult.Refused
             markInAnki(content, noteId, deferred)
             return AnkiResult.Added(noteId, audioProblem)
         } finally {
             made.forEach { it.delete() }
         }
+    }
+
+    private suspend fun sentenceFurigana(content: CardContent): String {
+        if (content.sentence.isBlank()) return ""
+        val from = content.surfaceStart.coerceIn(0, content.sentence.length)
+        val surface = content.sentence.substring(from, content.surfaceEnd.coerceIn(from, content.sentence.length))
+        val reading = TextReading.readingOf(
+            surface, content.expression, content.reading.ifEmpty { content.expression },
+            matchedExpression = surface.isNotEmpty() && surface.first() == content.expression.first(),
+        )
+        return SentenceFurigana.of(content.sentence, content.surfaceStart, content.surfaceEnd, reading, readingAt)
     }
 
     /** Speaks [text], hands the file to AnkiDroid and returns the field's `[sound:…]`. */

@@ -200,6 +200,8 @@ fun ReaderWebView(
     volumeKeysTurnPages: Boolean = false,
     /** The lookup panel is open: a volume button then only closes it, the next one turns the page. */
     panelOpen: Boolean = false,
+    /** The looked-up word was marked on the page. */
+    onMarked: (BridgeMessage.Marked) -> Unit = {},
     /** A long press looks the text up and deselects it, so Android's Copy toolbar is not shown. */
     hideSelectionToolbar: Boolean = false,
     /** The characters that end a sentence, for the page's sentences (`tap-bridge.js`). */
@@ -222,6 +224,7 @@ fun ReaderWebView(
     prewarmTtuId: Long? = null,
 ) {
     val currentOnLookup by rememberUpdatedState(onLookup)
+    val currentOnMarked by rememberUpdatedState(onMarked)
     val currentOnDismiss by rememberUpdatedState(onDismiss)
     val currentOnAtLibraryChanged by rememberUpdatedState(onAtLibraryChanged)
     val currentOnBookChanged by rememberUpdatedState(onBookChanged)
@@ -448,6 +451,7 @@ fun ReaderWebView(
                         webViewRef.replyProxy = replyProxy
                         when (message) {
                             is BridgeMessage.Lookup -> currentOnLookup(message.tap)
+                            is BridgeMessage.Marked -> currentOnMarked(message)
                             BridgeMessage.Dismiss -> currentOnDismiss()
                             // Like a volume button: the first one only closes an open lookup panel.
                             is BridgeMessage.TurnPage ->

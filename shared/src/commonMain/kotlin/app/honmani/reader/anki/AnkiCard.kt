@@ -29,6 +29,8 @@ data class CardContent(
     val glossary: List<DictionaryMeaning> = emptyList(),
     /** Optional screenshot/panel image file (e.g. a manga panel) to embed on the card. */
     val pictureFile: File? = null,
+    /** The sentence in Anki's furigana notation ([app.honmani.reader.lookup.SentenceFurigana]), if a field asks for it. */
+    val sentenceFurigana: String = "",
 )
 
 /** What one dictionary says about a word: its title and its senses, each a list of glosses. */

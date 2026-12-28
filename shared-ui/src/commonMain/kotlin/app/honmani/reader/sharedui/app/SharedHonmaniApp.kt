@@ -751,6 +751,7 @@ private fun SharedHonmaniShell(
                                     }
                                 }
                             },
+                            writtenForms = container::writtenForms,
                             onOpenHit = { hit, text ->
                                 inBookSearchOpen = false
                                 if (searched != null) {

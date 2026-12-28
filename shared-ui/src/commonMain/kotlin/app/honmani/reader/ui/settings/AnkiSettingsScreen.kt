@@ -63,6 +63,8 @@ import app.honmani.reader.sharedui.resources.anki_deck_details
 import app.honmani.reader.sharedui.resources.anki_deck_honmani
 import app.honmani.reader.sharedui.resources.anki_known_summary
 import app.honmani.reader.sharedui.resources.anki_list_failed
+import app.honmani.reader.sharedui.resources.anki_tags
+import app.honmani.reader.sharedui.resources.anki_tags_details
 import app.honmani.reader.sharedui.resources.card_style
 import app.honmani.reader.sharedui.resources.card_style_custom
 import app.honmani.reader.sharedui.resources.card_style_details
@@ -90,6 +92,7 @@ import app.honmani.reader.ui.anki.rememberKnownFromAnki
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 /** Settings' Anki row: the switch and the deck; a tap opens [AnkiSettingsScreen]. */
@@ -137,6 +140,8 @@ private fun AnkiSettingsContent() {
     val deck by settings.deck.collectAsStateWithLifecycle()
     val audiobookSentences by settings.audiobookSentences.collectAsStateWithLifecycle()
     val cardStyle by settings.cardStyle.collectAsStateWithLifecycle()
+    val tags by settings.tags.collectAsStateWithLifecycle()
+    val bookTag by settings.bookTag.collectAsStateWithLifecycle()
     val sentenceEnds by settings.sentenceEnds.collectAsStateWithLifecycle()
     val customName by settings.customNoteTypeName.collectAsStateWithLifecycle()
     var customTypes by remember { mutableStateOf<List<AnkiNoteTypeInfo>?>(null) }
@@ -219,7 +224,15 @@ private fun AnkiSettingsContent() {
         customTypes?.let { types ->
             CustomNoteTypeDialog(types, settings, onDismiss = { customTypes = null })
         }
-        SentenceEndsRow(sentenceEnds, onChange = settings::setSentenceEnds)
+        TextRow(
+            Res.string.anki_tags, Res.string.anki_tags_details, tags, shown = (listOf(AnkiCard.TAG) + tags).joinToString(" ").trim(),
+            default = null, onChange = settings::setTags,
+        )
+        SettingsSwitchRow(SettingsEntry.ANKI_BOOK_TAG, checked = bookTag, onCheckedChange = settings::setBookTag)
+        TextRow(
+            Res.string.sentence_ends, Res.string.sentence_ends_details, sentenceEnds, shown = sentenceEnds,
+            default = Sentences.DEFAULT_ENDS, onChange = settings::setSentenceEnds,
+        )
         ListItem(
             headlineContent = { Text(stringResource(Res.string.action_mark_known_from_anki)) },
             supportingContent = { Text(stringResource(Res.string.anki_known_summary)) },
@@ -350,27 +363,27 @@ private fun CardStylePicker(selected: CardStyle, onSelect: (CardStyle) -> Unit) 
     }
 }
 
-/** The characters that end a sentence; a tap opens a field with Save, Default and Cancel. */
+/** A short text to set ([value], shown as [shown]); a tap opens a field with Save, Cancel and, if there is one, the [default]. */
 @Composable
-private fun SentenceEndsRow(ends: String, onChange: (String) -> Unit) {
+private fun TextRow(title: StringResource, details: StringResource, value: String, shown: String, default: String?, onChange: (String) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     ListItem(
-        headlineContent = { Text(stringResource(Res.string.sentence_ends)) },
-        supportingContent = { Text(ends) },
+        headlineContent = { Text(stringResource(title)) },
+        supportingContent = { Text(shown) },
         modifier = Modifier.clickable(role = Role.Button) { open = true },
     )
     if (open) {
-        var draft by rememberSaveable { mutableStateOf(ends) }
+        var draft by rememberSaveable { mutableStateOf(value) }
         val save = {
             onChange(draft)
             open = false
         }
         AlertDialog(
             onDismissRequest = { open = false },
-            title = { Text(stringResource(Res.string.sentence_ends)) },
+            title = { Text(stringResource(title)) },
             text = {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                    Text(stringResource(Res.string.sentence_ends_details), style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(details), style = MaterialTheme.typography.bodySmall)
                     OutlinedTextField(
                         value = draft,
                         onValueChange = { draft = it },
@@ -386,8 +399,8 @@ private fun SentenceEndsRow(ends: String, onChange: (String) -> Unit) {
             },
             dismissButton = {
                 Row {
-                    TextButton(onClick = { onChange(Sentences.DEFAULT_ENDS); open = false }) {
-                        Text(stringResource(Res.string.sentence_ends_default))
+                    if (default != null) {
+                        TextButton(onClick = { onChange(default); open = false }) { Text(stringResource(Res.string.sentence_ends_default)) }
                     }
                     TextButton(onClick = { open = false }) { Text(stringResource(Res.string.action_cancel)) }
                 }

@@ -11,6 +11,12 @@ object TextReading {
      */
     suspend fun of(text: String, segment: suspend (String) -> Pair<Int, String>?): String {
         val out = StringBuilder()
+        parts(text, segment) { part, reading -> out.append(reading ?: part) }
+        return out.toString()
+    }
+
+    /** The parts of [text] in order, each with its reading, or null for what is kept as written. */
+    suspend fun parts(text: String, segment: suspend (String) -> Pair<Int, String>?, onPart: (part: String, reading: String?) -> Unit) {
         var i = 0
         while (i < text.length) {
             val codePoint = text.codePointAt(i)
@@ -21,14 +27,15 @@ object TextReading {
                 null
             }
             if (match == null || match.first <= 0) {
-                out.appendCodePoint(codePoint)
-                i += Character.charCount(codePoint)
+                val length = Character.charCount(codePoint)
+                onPart(text.substring(i, i + length), null)
+                i += length
             } else {
-                out.append(match.second)
-                i += match.first
+                val length = minOf(match.first, text.length - i)
+                onPart(text.substring(i, i + length), match.second)
+                i += length
             }
         }
-        return out.toString()
     }
 
     /**

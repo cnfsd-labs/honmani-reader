@@ -1,9 +1,9 @@
 package app.honmani.reader.sharedui.manga
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -169,9 +169,9 @@ private fun LookSlider(label: StringResource, value: Float, onChange: (Float) ->
 @Composable
 private fun <T> ChoiceRow(label: StringResource, choices: List<T>, chosen: T, name: (T) -> StringResource, onChoose: (T) -> Unit) {
     Text(stringResource(label), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
-    Row(
+    FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+        modifier = Modifier.padding(horizontal = 16.dp),
     ) {
         for (choice in choices) FilterChip(selected = choice == chosen, onClick = { onChoose(choice) }, label = { Text(stringResource(name(choice))) })
     }

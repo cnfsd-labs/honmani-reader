@@ -709,6 +709,8 @@ class Backup(
             AnkiSettings.KEY_CUSTOM_NOTE_TYPE_NAME to BackupValue.STRING,
             AnkiSettings.KEY_FIELD_MAPPINGS to BackupValue.STRING,
             AnkiSettings.KEY_SENTENCE_ENDS to BackupValue.STRING,
+            AnkiSettings.KEY_TAGS to BackupValue.STRING,
+            AnkiSettings.KEY_BOOK_TAG to BackupValue.BOOLEAN,
         )
 
         fun typed(value: Any?): BackupValue? = when (value) {

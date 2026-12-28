@@ -50,7 +50,7 @@ class CardMappingTest {
                 "PitchCategories" to CardSource.PITCH_CATEGORY,
                 "FreqSort" to CardSource.FREQUENCY_RANK,
                 "Sentence" to CardSource.SENTENCE_MARKED,
-                "SentenceFurigana" to CardSource.SENTENCE_PLAIN,
+                "SentenceFurigana" to CardSource.SENTENCE_FURIGANA,
                 "SentenceAudio" to CardSource.SENTENCE_AUDIO,
                 "Picture" to CardSource.PICTURE,
                 "Frequency" to CardSource.FREQUENCY,
@@ -83,7 +83,7 @@ class CardMappingTest {
         assertEquals(CardSource.READING, guess.mapping.sources["WordReadingHiragana"])
         assertEquals(CardSource.WORD_AUDIO, guess.mapping.sources["WordAudio"])
         assertEquals(CardSource.SENTENCE_MARKED, guess.mapping.sources["Sentence"])
-        assertEquals(CardSource.SENTENCE_PLAIN, guess.mapping.sources["SentenceReading"])
+        assertEquals(CardSource.SENTENCE_FURIGANA, guess.mapping.sources["SentenceReading"])
         assertEquals(CardSource.SENTENCE_AUDIO, guess.mapping.sources["SentenceAudio"])
         assertEquals(CardSource.MEANING, guess.mapping.sources["PrimaryDefinition"])
         assertEquals(CardSource.PICTURE, guess.mapping.sources["Picture"])

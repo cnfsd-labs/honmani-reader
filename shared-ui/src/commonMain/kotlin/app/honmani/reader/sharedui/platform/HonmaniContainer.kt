@@ -155,8 +155,12 @@ import app.honmani.reader.known.KnownWords
 import app.honmani.reader.known.RankedWord
 import app.honmani.reader.known.WaniKaniToken
 import app.honmani.reader.lookup.DictionaryLookup
+import app.honmani.reader.lookup.Furigana
+import app.honmani.reader.lookup.JapaneseText
 import app.honmani.reader.lookup.LookupGroups
 import app.honmani.reader.lookup.RadicalIndex
+import app.honmani.reader.lookup.Romaji
+import app.honmani.reader.lookup.TextReading
 import app.honmani.reader.platform.HonmaniLog
 import app.honmani.reader.platform.KeyValueStore
 import app.honmani.reader.platform.inWriteTransaction
@@ -562,6 +566,23 @@ abstract class HonmaniContainer {
 
     val ankiSync: AnkiSync by lazy { AnkiSync(ankiApi, ankiSettings, wordRepository) }
 
+    /** The word at the start of [text]: its length, and how it reads as written there; null if no dictionary knows it. */
+    suspend fun readingAt(text: String): Pair<Int, String>? = withContext(Dispatchers.Default) {
+        dictionaryLookup.lookup(text).entries.firstOrNull()?.let { entry ->
+            entry.source.length to TextReading.readingOf(entry.source, entry.term.expression, entry.term.reading, entry.matchedExpression)
+        }
+    }
+
+    /** How the word typed as [query] in Latin letters or kana can stand in a book: sensei as 先生 or せんせい. */
+    suspend fun writtenForms(query: String): List<String> = withContext(Dispatchers.Default) {
+        val typed = query.trim()
+        val kana = if (Romaji.isRomaji(typed)) Romaji.toKana(typed).takeIf { it.complete }?.kana.orEmpty() else typed
+        if (kana.isEmpty() || !kana.all(Furigana::isKana)) return@withContext emptyList()
+        val hiragana = JapaneseText.toHiragana(kana)
+        val words = dictionaryLookup.lookup(hiragana).entries.map { it.term }.filter { JapaneseText.toHiragana(it.reading) == hiragana }
+        (listOf(kana, hiragana) + words.map { it.expression }).distinct().take(MAX_WRITTEN_FORMS)
+    }
+
     val ankiExporter: AnkiExporter by lazy {
         AnkiExporter(
             anki = ankiApi,
@@ -570,6 +591,7 @@ abstract class HonmaniContainer {
             phoneVoice = { deviceVoice },
             audioDir = ankiAudioDir,
             clip = { content -> sentenceClip(content.bookId, content.bookTitle, content.sentence) },
+            readingAt = ::readingAt,
             // Off the main thread: "Add all" and the text file look up every word.
             details = { expression, reading ->
                 withContext(Dispatchers.Default) {
@@ -1389,6 +1411,9 @@ abstract class HonmaniContainer {
     }
 
     private companion object {
+        /** The longest list of spellings a search in a book tries. */
+        const val MAX_WRITTEN_FORMS = 8
+
         const val KEY_DISMISSED_CONTINUE = "continue_dismissed"
 
         /** Names this installation in backups (see [Backup]). */

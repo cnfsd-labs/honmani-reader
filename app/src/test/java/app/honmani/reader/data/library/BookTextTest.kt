@@ -154,4 +154,17 @@ class BookTextTest {
         assertEquals(listOf(0), BookText(listOf("短い")).chapters)
         assertEquals(listOf(0), BookText(emptyList()).chapters)
     }
+
+    @Test
+    fun fullAndHalfWidthAreTheSame_andTheMatchIsAsTheBookHasIt() {
+        val hit = book("すると「Ｋが来た」").find("k").hits.single()
+        assertEquals("Ｋ", hit.match)
+        assertEquals("すると「", hit.before)
+    }
+
+    @Test
+    fun severalSpellingsAreFoundInReadingOrder_theLongestFirst() {
+        val hits = book("先生とせんせい", "先生方の先生").find(listOf("せんせい", "先生", "先生方")).hits
+        assertEquals(listOf("先生", "せんせい", "先生方", "先生"), hits.map { it.match })
+    }
 }

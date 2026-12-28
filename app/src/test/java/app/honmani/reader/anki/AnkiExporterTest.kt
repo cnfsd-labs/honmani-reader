@@ -53,6 +53,7 @@ class AnkiExporterTest {
             words = words,
             phoneVoice = { voice },
             audioDir = folder.root,
+            readingAt = { text -> if (text.startsWith("無い")) 2 to "ない" else null },
             details = { _, _ ->
                 WordDetails(listOf(listOf("name", "full name"), listOf("reputation")), listOf(0), "Jiten #600")
             },
@@ -124,7 +125,7 @@ class AnkiExporterTest {
         assertTrue(byName.getValue("ExpressionAudio").startsWith("[sound:honmani_"))
         assertEquals("<ol><li>name; full name</li><li>reputation</li></ol>", byName["MainDefinition"])
         assertEquals("<b>名前</b>はまだ無い。", byName["Sentence"])
-        assertEquals("名前はまだ無い。", byName["SentenceFurigana"])
+        assertEquals("<b>名前[なまえ]</b>はまだ 無[な]い。", byName["SentenceFurigana"])
         assertTrue(byName.getValue("SentenceAudio").startsWith("[sound:honmani_"))
         assertEquals("Jiten #600", byName["Frequency"])
         assertEquals("吾輩は猫である", byName["MiscInfo"])
@@ -815,5 +816,16 @@ class AnkiExporterTest {
             check(file.isFile)
             return "<img src=\"$preferredName.${file.extension}\">"
         }
+    }
+
+    @Test
+    fun aCardGetsTheReadersTags_andTheBooksTitleWithoutSpaces() = runBlocking {
+        settings.setTags(" mining、 n3  mining ")
+        settings.setBookTag(true)
+
+        exporter.add(CardContent("猫", "ねこ", listOf(listOf("cat")), sentence = "", surfaceStart = 0, surfaceEnd = 0, bookTitle = "銀河鉄道 の夜"))
+
+        assertEquals("mining n3", settings.tags.value)
+        assertEquals(setOf(AnkiCard.TAG, "mining", "n3", "銀河鉄道_の夜"), anki.notes.single().tags)
     }
 }

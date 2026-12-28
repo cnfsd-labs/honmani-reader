@@ -6,6 +6,9 @@ import android.content.ContextWrapper
 import android.os.SystemClock
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,6 +18,7 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.union
@@ -30,6 +34,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -44,14 +49,18 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -77,6 +86,7 @@ import app.honmani.reader.readaloud.PronunciationRules
 import app.honmani.reader.readaloud.ReadAloudPhase
 import app.honmani.reader.readaloud.SpokenSentence
 import app.honmani.reader.sharedui.ai.AiExplainSection
+import app.honmani.reader.sharedui.manga.MangaGestureMath
 import app.honmani.reader.sharedui.manga.MangaSeriesScreen
 import app.honmani.reader.sharedui.manga.MangaViewerScreen
 import app.honmani.reader.sharedui.platform.LayoutMode
@@ -136,11 +146,13 @@ import app.honmani.reader.ui.stats.durationOf
 import app.honmani.reader.ui.stats.number
 import app.honmani.reader.ui.theme.CollectHaptics
 import app.honmani.reader.ui.theme.CollectSounds
+import app.honmani.reader.ui.theme.LocalMotionEnabled
 import app.honmani.reader.ui.theme.ReadingEffect
 import app.honmani.reader.ui.theme.darkBarIcons
 import app.honmani.reader.ui.words.OpenablePlaces
 import app.honmani.reader.widget.HonmaniWidget
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -676,6 +688,24 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
     val layoutMode = if (with(density) { windowSize.width.toDp() } >= 840.dp) LayoutMode.Expanded else LayoutMode.Compact
     var readerHeightPx by remember { mutableIntStateOf(0) }
     val readerAvailableHeight = with(density) { (if (readerHeightPx > 0) readerHeightPx else windowSize.height).toDp() }
+    // The page slides up while the lookup panel would cover the word it explains.
+    var marked by remember { mutableStateOf<BridgeMessage.Marked?>(null) }
+    var pageTop by remember { mutableFloatStateOf(0f) }
+    var pageHeight by remember { mutableIntStateOf(0) }
+    var panelOpensAt by remember { mutableIntStateOf(0) }
+    val panelShown = panel != null
+    LaunchedEffect(panelShown) { if (!panelShown) marked = null }
+    val wantedShift = marked?.takeIf { panelShown && !atLibrary }?.let { word ->
+        MangaGestureMath.shiftAbovePanel(
+            top = word.top * pageHeight,
+            bottom = word.bottom * pageHeight,
+            containerHeight = readerHeightPx - pageTop,
+            panelHeight = panelOpensAt.toFloat(),
+            topSpace = 0f,
+            gap = with(density) { ABOVE_PANEL.toPx() },
+        )
+    } ?: 0f
+    val pageShift = animateFloatAsState(wantedShift, if (LocalMotionEnabled.current) tween(PAGE_SHIFT_MS) else snap(), label = "pageShift")
     CompositionLocalProvider(LocalLayoutMode provides layoutMode) {
         Box(modifier = Modifier.fillMaxSize()) {
         Box(
@@ -781,6 +811,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
                 volumeKeysTurnPages = VolumeKeys.turnPages(appSettings.volumeKeys, readAloudBarShown || audiobookBarShown, panelSpeaking),
                 hideSelectionToolbar = appSettings.selectionLookup,
                 panelOpen = panel != null,
+                onMarked = { marked = it },
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(bottom = bookBottom)
@@ -788,7 +819,14 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
                     // In immersive mode a book fills the screen, also under bars a swipe shows for
                     // a moment: keep the same insets while covered at the library so uncovering a
                     // parked book never resizes the WebView or reflows the page.
-                    .windowInsetsPadding(if (appSettings.immersive) bookInsets else WindowInsets.safeDrawing),
+                    .windowInsetsPadding(if (appSettings.immersive) bookInsets else WindowInsets.safeDrawing)
+                    .onGloballyPositioned { page ->
+                        pageTop = page.positionInParent().y
+                        pageHeight = page.size.height
+                    }
+                    .clipToBounds()
+                    // Moved, not laid out again: the page itself never notices.
+                    .offset { IntOffset(0, pageShift.value.roundToInt()) },
             )
             ReaderAudioBars(audio, overlays, readAloudBarShown, audiobookBarShown, readAloudBarHeight) { readAloudBarHeight = it }
             val state = panel
@@ -903,6 +941,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
                             null
                         },
                         availableHeight = readerAvailableHeight,
+                        onOpensAt = { panelOpensAt = it },
                         visible = state != null,
                         modifier = Modifier.align(Alignment.BottomCenter),
                     )
@@ -1345,6 +1384,10 @@ internal tailrec fun Context.findActivity(): Activity? = when (this) {
 /** The room an immersive book keeps clear: the display cutout and the keyboard, never the bars. */
 private val bookInsets: WindowInsets
     @Composable get() = WindowInsets.displayCutout.union(WindowInsets.ime)
+
+/** Room for the match pill between the looked-up word and the lookup panel. */
+private val ABOVE_PANEL = 64.dp
+private const val PAGE_SHIFT_MS = 180
 
 /** Empty placeholder state used to keep LookupPanel's shell composed while hidden. */
 private val WARM_PANEL_STATE = LookupPanelState.Results(

@@ -39,7 +39,7 @@ data class WordMark(val start: Int, val length: Int, val kind: Kind) {
         /** A word whose review card is due today: its own tint, instead of the [LEARNING] one. */
         DUE,
 
-        /** A [LEARNING] word that is nearly known ([WordKnowledge.isFamiliar]): a fainter tint, so marks fade as words are learned. */
+        /** A [LEARNING] word that is nearly known ([WordKnowledge.isFamiliar]) or among the very commonest: a fainter tint, so marks fade as words are learned. */
         FAMILIAR,
     }
 }
@@ -93,7 +93,7 @@ object WordMarks {
                 if (formDue) {
                     marks += WordMark(token.start, form.length, WordMark.Kind.DUE)
                 } else if (tint) {
-                    val familiar = keys.ifEmpty { setOf(token.key) }.all(knowledge::isFamiliar)
+                    val familiar = keys.ifEmpty { setOf(token.key) }.all(knowledge::isFamiliar) || (token.rank in 0..GRAMMAR_RANK_LIMIT && form.length == token.length)
                     marks += WordMark(token.start, form.length, if (familiar) WordMark.Kind.FAMILIAR else WordMark.Kind.LEARNING)
                 }
                 formEnd = token.start + form.length
@@ -106,7 +106,8 @@ object WordMarks {
             val kind = when {
                 isDue(token.key, due, knowledge) -> WordMark.Kind.DUE
                 tint && knowledge.isLearning(token.key) ->
-                    if (knowledge.isFamiliar(token.key)) WordMark.Kind.FAMILIAR else WordMark.Kind.LEARNING
+                    // The commonest words (私, 人) stand on every page: a full tint would cover it.
+                    if (knowledge.isFamiliar(token.key) || token.rank <= GRAMMAR_RANK_LIMIT) WordMark.Kind.FAMILIAR else WordMark.Kind.LEARNING
                 tint && mode == WordMarksMode.NEW && knowledge.isNew(token.key) -> WordMark.Kind.NEW
                 else -> null
             }

@@ -205,6 +205,8 @@ class TapLookupTest {
 
         assertEquals(BridgeMessage.Lookup(TapLookup("猫", "猫だ。", 0)), BridgeMessage.parse(lookup))
         assertEquals(BridgeMessage.Dismiss, BridgeMessage.parse("""{"type":"dismiss"}"""))
+        assertEquals(BridgeMessage.Marked(0.25f, 0.5f), BridgeMessage.parse("""{"type":"lookup.marked","top":0.25,"bottom":0.5}"""))
+        assertNull(BridgeMessage.parse("""{"type":"lookup.marked","top":0.5,"bottom":0.25}"""))
         assertEquals(BridgeMessage.TurnPage(true), BridgeMessage.parse("""{"type":"turnPage","next":true}"""))
         assertEquals(BridgeMessage.TurnPage(false), BridgeMessage.parse("""{"type":"turnPage","next":false}"""))
         assertNull(BridgeMessage.parse("""{"type":"turnPage","next":"true"}"""))

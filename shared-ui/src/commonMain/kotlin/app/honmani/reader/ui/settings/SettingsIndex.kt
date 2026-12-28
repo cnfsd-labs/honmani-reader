@@ -6,11 +6,15 @@ import app.honmani.reader.sharedui.resources.action_mark_known_from_anki
 import app.honmani.reader.sharedui.resources.action_share_diagnostics
 import app.honmani.reader.sharedui.resources.anki_audiobook_sentences
 import app.honmani.reader.sharedui.resources.anki_audiobook_sentences_details
+import app.honmani.reader.sharedui.resources.anki_book_tag
+import app.honmani.reader.sharedui.resources.anki_book_tag_details
 import app.honmani.reader.sharedui.resources.anki_connect_details
 import app.honmani.reader.sharedui.resources.anki_connect_title
 import app.honmani.reader.sharedui.resources.anki_deck
 import app.honmani.reader.sharedui.resources.anki_deck_details
 import app.honmani.reader.sharedui.resources.anki_known_summary
+import app.honmani.reader.sharedui.resources.anki_tags
+import app.honmani.reader.sharedui.resources.anki_tags_details
 import app.honmani.reader.sharedui.resources.backup_details
 import app.honmani.reader.sharedui.resources.backup_folder_summary
 import app.honmani.reader.sharedui.resources.backup_folder_title
@@ -97,6 +101,7 @@ import app.honmani.reader.sharedui.resources.search_words_ai_explain
 import app.honmani.reader.sharedui.resources.search_words_ambience
 import app.honmani.reader.sharedui.resources.search_words_animations
 import app.honmani.reader.sharedui.resources.search_words_anki_cards
+import app.honmani.reader.sharedui.resources.search_words_anki_tags
 import app.honmani.reader.sharedui.resources.search_words_auto_import
 import app.honmani.reader.sharedui.resources.search_words_backup
 import app.honmani.reader.sharedui.resources.search_words_card_audio
@@ -504,6 +509,8 @@ enum class SettingsEntry(
     ANKI_DECK(SettingsPage.ANKI, Res.string.anki_deck, Res.string.anki_deck_details, keywords = Res.string.search_words_deck),
     ANKI_CARD_TYPE(SettingsPage.ANKI, Res.string.card_style, Res.string.card_style_summary),
     ANKI_CUSTOM_NOTE_TYPE(SettingsPage.ANKI, Res.string.custom_note_type),
+    ANKI_TAGS(SettingsPage.ANKI, Res.string.anki_tags, Res.string.anki_tags_details, keywords = Res.string.search_words_anki_tags),
+    ANKI_BOOK_TAG(SettingsPage.ANKI, Res.string.anki_book_tag, Res.string.anki_book_tag_details),
     ANKI_SENTENCE_ENDS(SettingsPage.ANKI, Res.string.sentence_ends),
     ANKI_KNOWN_FROM_ANKI(SettingsPage.ANKI, Res.string.action_mark_known_from_anki, Res.string.anki_known_summary),
     ANKI_AUDIOBOOK_SENTENCES(

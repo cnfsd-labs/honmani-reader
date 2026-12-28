@@ -84,5 +84,8 @@ class LibraryFilterTest {
         assertEquals(listOf("D", "B", "A", "C"), order(LibrarySort.BEST_FIT, skill = 40))
         assertEquals(order(LibrarySort.EASIEST), order(LibrarySort.BEST_FIT))
         assertEquals(LibrarySort.RECENT, LibrarySort.fromName("nonsense"))
+        val shelf = listOf(book("A").copy(addedAt = 3), book("B", "夏目").copy(addedAt = 1), book("C", "太宰").copy(addedAt = 2))
+        assertEquals(listOf("B", "C", "A"), LibrarySort.AUTHOR.apply(shelf) { null }.map { it.title })
+        assertEquals(listOf("A", "C", "B"), LibrarySort.ADDED.apply(shelf) { null }.map { it.title })
     }
 }

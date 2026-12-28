@@ -41,6 +41,9 @@ enum class CardSource {
     /** The sentence as it is, or the word if none was stored. */
     SENTENCE_PLAIN,
 
+    /** The sentence with Anki's furigana brackets, the looked-up text in `<b>`. */
+    SENTENCE_FURIGANA,
+
     BOOK,
     WORD_AUDIO,
     SENTENCE_AUDIO,
@@ -92,6 +95,7 @@ enum class CardSource {
                 GLOSSARY to AnkiCard.glossary(content.glossary, content.senses),
                 SENTENCE_MARKED to honmani.getValue("Sentence"),
                 SENTENCE_PLAIN to SentenceCard.sentence(content),
+                SENTENCE_FURIGANA to content.sentenceFurigana.ifEmpty { SentenceCard.sentence(content) },
                 BOOK to honmani.getValue("Book"),
                 WORD_AUDIO to wordAudio,
                 SENTENCE_AUDIO to sentenceAudio,
@@ -191,7 +195,7 @@ object MappingPresets {
         // Lapis writes its furigana in Anki's bracket notation.
         "expressionfurigana" to CardSource.FURIGANA_PLAIN,
         "sentence" to CardSource.SENTENCE_MARKED,
-        "sentencefurigana" to CardSource.SENTENCE_PLAIN,
+        "sentencefurigana" to CardSource.SENTENCE_FURIGANA,
         "maindefinition" to CardSource.MEANING,
         "glossary" to CardSource.GLOSSARY,
         "expressionaudio" to CardSource.WORD_AUDIO,
@@ -210,7 +214,7 @@ object MappingPresets {
         "wordreadinghiragana" to CardSource.READING,
         "wordaudio" to CardSource.WORD_AUDIO,
         "sentence" to CardSource.SENTENCE_MARKED,
-        "sentencereading" to CardSource.SENTENCE_PLAIN,
+        "sentencereading" to CardSource.SENTENCE_FURIGANA,
         "sentenceaudio" to CardSource.SENTENCE_AUDIO,
         "primarydefinition" to CardSource.MEANING,
         "extradefinitions" to CardSource.GLOSSARY,
@@ -240,6 +244,7 @@ object MappingPresets {
         "translation" to CardSource.MEANING,
         "back" to CardSource.MEANING,
         "sentence" to CardSource.SENTENCE_MARKED,
+        "sentencefurigana" to CardSource.SENTENCE_FURIGANA,
         "example" to CardSource.SENTENCE_MARKED,
         "例文" to CardSource.SENTENCE_MARKED,
         "book" to CardSource.BOOK,
@@ -310,6 +315,7 @@ class CustomNoteType(val id: Long, val name: String, val fieldNames: List<String
 
     val usesWordAudio = mapping.uses(CardSource.WORD_AUDIO, fieldNames)
     val usesSentenceAudio = mapping.uses(CardSource.SENTENCE_AUDIO, fieldNames)
+    val usesSentenceFurigana = mapping.uses(CardSource.SENTENCE_FURIGANA, fieldNames)
     val usesPicture = mapping.uses(CardSource.PICTURE, fieldNames)
 
     fun fields(

@@ -58,6 +58,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -782,6 +783,13 @@ private fun LibraryContent(
             shownOrder = order
             gridState.scrollToItem(0)
         }
+    }
+    // At the top, the shelf stays at the top when another book comes first: the one just read, or a new one.
+    val firstBook = books?.firstOrNull()?.id
+    var shownFirst by remember { mutableStateOf(firstBook) }
+    if (firstBook != shownFirst) {
+        shownFirst = firstBook
+        if (Snapshot.withoutReadObservation { gridState.firstVisibleItemIndex } == 0) gridState.requestScrollToItem(0)
     }
     // After the effect above, which scrolls to the top when "Show" leaves a filter: the later scroll wins.
     // The shelf may still be changing when the highlight is set: scroll once the book is in it.

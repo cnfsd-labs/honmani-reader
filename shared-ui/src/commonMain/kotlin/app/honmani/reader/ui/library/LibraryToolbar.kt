@@ -106,6 +106,8 @@ import app.honmani.reader.sharedui.resources.library_search_hint
 import app.honmani.reader.sharedui.resources.library_select_all
 import app.honmani.reader.sharedui.resources.library_selected
 import app.honmani.reader.sharedui.resources.library_selection_details
+import app.honmani.reader.sharedui.resources.sort_added
+import app.honmani.reader.sharedui.resources.sort_author
 import app.honmani.reader.sharedui.resources.sort_best_fit
 import app.honmani.reader.sharedui.resources.sort_best_fit_detail
 import app.honmani.reader.sharedui.resources.sort_easiest
@@ -496,6 +498,8 @@ internal fun sortLabel(sort: LibrarySort): StringResource = when (sort) {
     LibrarySort.EASIEST -> Res.string.sort_easiest
     LibrarySort.HARDEST -> Res.string.sort_hardest
     LibrarySort.TITLE -> Res.string.sort_title
+    LibrarySort.AUTHOR -> Res.string.sort_author
+    LibrarySort.ADDED -> Res.string.sort_added
 }
 
 /**

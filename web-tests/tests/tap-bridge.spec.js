@@ -51,7 +51,7 @@ async function tapChar(page, selector, char, occurrence = 0) {
 // The haptic cues of a long press ("reader.longPress", "reader.longPressExtend") are checked on their own; lookups are what the rest asserts.
 const allMessages = (page) => page.evaluate(() => window.__messages);
 const messages = (page) =>
-  page.evaluate(() => window.__messages.filter((m) => m.type !== 'reader.longPress' && m.type !== 'reader.longPressExtend'));
+  page.evaluate(() => window.__messages.filter((m) => m.type !== 'reader.longPress' && m.type !== 'reader.longPressExtend' && m.type !== 'lookup.marked'));
 
 test('vertical text: scans forward from the tapped character, skipping furigana', async ({ page }) => {
   await tapChar(page, '#v1', '吾');
@@ -1538,4 +1538,16 @@ test.describe('desktop Shift + hover lookup (Yomitan-style)', () => {
     await page.mouse.up({ button: 'left' });
     await page.keyboard.up('Shift');
   });
+});
+
+test('tells where the marked word is, as shares of the page height', async ({ page }) => {
+  await tapChar(page, '#v1', '吾');
+  await reply(page, { type: 'highlight', length: 2 });
+  const marked = (await allMessages(page)).filter((m) => m.type === 'lookup.marked').at(-1);
+  const { y } = await charCenter(page, '#v1', '吾');
+  const end = await charCenter(page, '#v1', '輩');
+  const height = await page.evaluate(() => innerHeight);
+  expect(marked.top).toBeLessThan(y / height);
+  expect(marked.bottom).toBeGreaterThan(end.y / height);
+  expect(marked.bottom - marked.top).toBeLessThan(0.5);
 });

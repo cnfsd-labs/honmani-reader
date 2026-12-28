@@ -10,6 +10,10 @@ enum class LibrarySort {
     EASIEST,
     HARDEST,
     TITLE,
+    AUTHOR,
+
+    /** Newest in the library first. */
+    ADDED,
     ;
 
     companion object {

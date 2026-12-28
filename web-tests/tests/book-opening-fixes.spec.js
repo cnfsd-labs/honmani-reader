@@ -59,6 +59,7 @@ async function setUp(page, settings = {}, { visualStateCallback = false } = {}) 
   await page.addInitScript({ path: path.join(ASSETS, 'reading-activity.js') });
   await page.addInitScript({ path: path.join(ASSETS, 'book-frame.js') });
   await page.addInitScript({ path: path.join(ASSETS, 'reader-menu.js') });
+  await page.addInitScript({ path: path.join(ASSETS, 'button-labels.js') });
   await page.addInitScript({ path: path.join(ASSETS, 'word-marks.js') });
   await page.addInitScript({ path: path.join(ASSETS, 'book-search.js') });
   await page.addInitScript({ path: path.join(ASSETS, 'sentence-follow.js') });
@@ -163,6 +164,12 @@ for (const mode of ['first-open', 'fast-path']) {
     await expect(page.locator('[title="Close Table of Contents"]')).toBeVisible({ timeout: 3_000 });
     await page.locator('ul li, [role="button"], div').filter({ hasText: /^2$/ }).first().click();
     await expect(page.locator('.book-content')).toContainText('第二章の本文です。', { timeout: 3_000 });
+
+    // The open chapter is marked, and only that one.
+    await page.evaluate(() => window.honmaniReaderMenu.openContents());
+    await expect(page.locator('[data-honmani-here]')).toHaveText(/^2/, { timeout: 3_000 });
+    await expect(page.locator('[data-honmani-contents-head]')).toBeVisible();
+    await page.evaluate(() => window.honmaniReaderMenu.closeContents());
 
     // 2. Next chapter button inside TOC -> chapter 3, then Previous chapter -> chapter 2 -> chapter 1.
     await page.evaluate(() => window.honmaniReaderMenu.openContents());

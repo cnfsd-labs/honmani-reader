@@ -113,6 +113,36 @@ class AnkiSettings(
     /** The characters that end a sentence on cards, in highlights and in the sentence tint ([Sentences]). */
     val sentenceEnds: StateFlow<String> = _sentenceEnds.asStateFlow()
 
+    private val _tags = MutableStateFlow(preferences.getString(KEY_TAGS, null).orEmpty())
+
+    /** Tags for new cards besides [AnkiCard.TAG], with spaces between them. */
+    val tags: StateFlow<String> = _tags.asStateFlow()
+
+    private val _bookTag = MutableStateFlow(preferences.getBoolean(KEY_BOOK_TAG, false))
+
+    /** New cards are also tagged with the title of the book they are from. */
+    val bookTag: StateFlow<Boolean> = _bookTag.asStateFlow()
+
+    fun setTags(text: String) {
+        val clean = cleanTags(text).joinToString(" ")
+        _tags.value = clean
+        preferences.edit { putString(KEY_TAGS, clean) }
+    }
+
+    fun setBookTag(on: Boolean) {
+        _bookTag.value = on
+        preferences.edit { putBoolean(KEY_BOOK_TAG, on) }
+    }
+
+    /** The tags of a card from [bookTitle]; in Anki a tag has no spaces. */
+    fun tagsFor(bookTitle: String?): Set<String> = buildSet {
+        add(AnkiCard.TAG)
+        addAll(cleanTags(_tags.value))
+        if (_bookTag.value) bookTitle?.trim()?.replace(SPACES, "_")?.takeIf { it.isNotEmpty() }?.let(::add)
+    }
+
+    private fun cleanTags(text: String): List<String> = text.split(TAG_BREAKS).filter { it.isNotEmpty() }.distinct()
+
     private val _hasGoogleKey = MutableStateFlow(devicePreferences.contains(KEY_GOOGLE_KEY))
     val hasGoogleKey: StateFlow<Boolean> = _hasGoogleKey.asStateFlow()
 
@@ -246,6 +276,8 @@ class AnkiSettings(
         _cardStyle.value = CardStyle.fromName(preferences.getString(KEY_CARD_STYLE, null))
         _customNoteTypeName.value = preferences.getString(KEY_CUSTOM_NOTE_TYPE_NAME, null)
         _sentenceEnds.value = Sentences.cleanEnds(preferences.getString(KEY_SENTENCE_ENDS, null))
+        _tags.value = preferences.getString(KEY_TAGS, null).orEmpty()
+        _bookTag.value = preferences.getBoolean(KEY_BOOK_TAG, false)
     }
 
     /** The note type whose card template Honmani has checked (see [AnkiExporter]). */
@@ -278,6 +310,11 @@ class AnkiSettings(
          */
         fun isEnabled(choice: Boolean?, installed: Boolean): Boolean = choice ?: installed
 
+        private val SPACES = Regex("[\\s\\u3000]+")
+        private val TAG_BREAKS = Regex("[\\s\\u3000,、]+")
+
+        const val KEY_TAGS = "anki_tags"
+        const val KEY_BOOK_TAG = "anki_book_tag"
         const val KEY_ENABLED = "anki_enabled"
         const val KEY_AUDIO = "anki_audio"
         const val KEY_AUDIOBOOK_SENTENCES = "anki_audiobook_sentences"

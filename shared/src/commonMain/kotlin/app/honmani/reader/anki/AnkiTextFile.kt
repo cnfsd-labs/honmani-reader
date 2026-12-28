@@ -20,7 +20,12 @@ object AnkiTextFile {
     const val DECK_COLUMN = "Deck"
     const val TAGS_COLUMN = "Tags"
 
-    fun text(cards: List<CardContent>, deck: String, picture: String = ""): String = buildString {
+    fun text(
+        cards: List<CardContent>,
+        deck: String,
+        picture: String = "",
+        tags: (CardContent) -> Set<String> = { setOf(AnkiCard.TAG) },
+    ): String = buildString {
         append("#separator:tab\n")
         append("#html:true\n")
         append("#notetype:").append(AnkiCard.NOTE_TYPE).append('\n')
@@ -29,7 +34,7 @@ object AnkiTextFile {
         append("#columns:").append((COLUMNS + DECK_COLUMN + TAGS_COLUMN).joinToString("\t")).append('\n')
         for (card in cards) {
             val byName = AnkiCard.FIELDS.zip(AnkiCard.fields(card, picture = picture)).toMap()
-            (COLUMNS.map(byName::getValue) + deck + AnkiCard.TAG).joinTo(this, "\t") { quoted(it) }
+            (COLUMNS.map(byName::getValue) + deck + tags(card).joinToString(" ")).joinTo(this, "\t") { quoted(it) }
             append('\n')
         }
     }

@@ -272,4 +272,13 @@ class WordMarksTest {
             .map { text.substring(it.start, it.start + it.length) to it.kind }
         assertEquals(listOf("ねこ" to WordMark.Kind.LEARNING, "食べ過ぎた" to WordMark.Kind.LEARNING), onlyFirstTokenDue)
     }
+
+    @Test
+    fun theCommonestWordsAreOnlyMarkedFaintly() {
+        val looked = WordKnowledge(read = emptyMap(), progress = emptyMap(), learning = setOf("私", "猫"), learningForms = setOf("私"))
+        assertEquals(
+            listOf(WordMark.Kind.FAMILIAR, WordMark.Kind.LEARNING),
+            WordMarks.of("私は猫", segmenter, looked, WordMarksMode.LEARNING).map { it.kind },
+        )
+    }
 }

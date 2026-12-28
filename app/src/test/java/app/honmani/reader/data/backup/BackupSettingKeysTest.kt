@@ -69,6 +69,8 @@ class BackupSettingKeysTest {
                 "anki_custom_note_type_name" to "string",
                 "anki_field_mappings" to "string",
                 "anki_sentence_ends" to "string",
+                "anki_tags" to "string",
+                "anki_book_tag" to "boolean",
             ),
             Backup.SETTING_TYPES,
         )

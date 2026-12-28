@@ -63,20 +63,30 @@ class BookText(private val documents: List<String>) {
     }
 
     /**
-     * Where [query] (blanks around it ignored, upper and lower case alike) is in the book, in
+     * Where [query] (blanks around it ignored; upper and lower case, full and half width alike) is in the book, in
      * reading order: at most [maxHits] hits, matches never overlap.
      */
-    fun find(query: String, maxHits: Int = MAX_HITS): SearchResults {
-        val needle = query.trim()
-        if (needle.isEmpty()) return SearchResults(emptyList(), more = false)
+    fun find(query: String, maxHits: Int = MAX_HITS): SearchResults = find(listOf(query), maxHits)
+
+    /** Where any of [queries] is, as [find]; where several begin, the longest. */
+    fun find(queries: List<String>, maxHits: Int = MAX_HITS): SearchResults {
+        val needles = queries.map { plain(it.trim()) }.filter { it.isNotEmpty() }.distinct().sortedByDescending { it.length }
+        if (needles.isEmpty()) return SearchResults(emptyList(), more = false)
         val hits = ArrayList<SearchHit>()
         for ((index, text) in documents.withIndex()) {
             var counted = starts[index]
             var countedTo = 0
             var from = 0
+            val searched = plain(text)
+            // Where each needle is next, or the end of the text; found again only once passed.
+            val next = IntArray(needles.size) { -1 }
             while (true) {
-                val at = text.indexOf(needle, from, ignoreCase = true)
-                if (at < 0) break
+                for (i in needles.indices) {
+                    if (next[i] < from) next[i] = searched.indexOf(needles[i], from).let { if (it < 0) Int.MAX_VALUE else it }
+                }
+                val at = next.min()
+                if (at == Int.MAX_VALUE) break
+                val needle = needles[next.indexOf(at)]
                 if (hits.size == maxHits) return SearchResults(hits, more = true)
                 counted += EpubPositions.count(text.substring(countedTo, at))
                 countedTo = at
@@ -123,6 +133,15 @@ class BookText(private val documents: List<String>) {
      * show in one piece.
      */
     fun aroundPageStart(characters: Int): Around? = around(characters + PAGE_START_SLACK)
+
+    /** [text] letter for letter, small and in half width, as it is compared: Ｋ, ｋ and K are the same. */
+    private fun plain(text: String): String {
+        val letters = CharArray(text.length) { i ->
+            val c = text[i]
+            (if (c in '\uFF01'..'\uFF5E') c - 0xFEE0 else c).lowercaseChar()
+        }
+        return String(letters)
+    }
 
     private fun lineStart(text: String, at: Int): Int {
         var start = maxOf(text.lastIndexOf('\n', at - 1) + 1, at - CONTEXT)
