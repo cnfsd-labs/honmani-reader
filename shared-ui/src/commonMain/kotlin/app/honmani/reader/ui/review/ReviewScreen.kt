@@ -9,6 +9,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
@@ -79,6 +80,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -105,6 +107,9 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -179,6 +184,7 @@ import app.honmani.reader.sharedui.resources.review_done_missed
 import app.honmani.reader.sharedui.resources.review_done_missed_more
 import app.honmani.reader.sharedui.resources.review_done_now_known
 import app.honmani.reader.sharedui.resources.review_done_remembered
+import app.honmani.reader.sharedui.resources.review_done_still_today
 import app.honmani.reader.sharedui.resources.review_done_time
 import app.honmani.reader.sharedui.resources.review_done_title
 import app.honmani.reader.sharedui.resources.review_done_tomorrow
@@ -188,6 +194,7 @@ import app.honmani.reader.sharedui.resources.review_edit_note
 import app.honmani.reader.sharedui.resources.review_edit_title
 import app.honmani.reader.sharedui.resources.review_forgot
 import app.honmani.reader.sharedui.resources.review_from_book
+import app.honmani.reader.sharedui.resources.review_go_on_today
 import app.honmani.reader.sharedui.resources.review_got_it
 import app.honmani.reader.sharedui.resources.review_left
 import app.honmani.reader.sharedui.resources.review_mark_known
@@ -381,6 +388,15 @@ fun ReviewScreen(
     // Where the sentence was tapped for the panel now open; null while none is, or for the card's own word.
     var tappedAt by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(panel == null) { if (panel == null) tappedAt = null }
+    // The tapped line stays in sight: the card moves up when the panel would cover it.
+    var tappedBottom by remember { mutableFloatStateOf(0f) }
+    var panelTop by remember { mutableFloatStateOf(Float.MAX_VALUE) }
+    val lineGap = with(LocalDensity.current) { LINE_ABOVE_PANEL.toPx() }
+    val lift by animateFloatAsState(
+        if (panel != null && tappedAt != null) (tappedBottom + lineGap - panelTop).coerceAtLeast(0f) else 0f,
+        motionTween(REVEAL_MS),
+        label = "lift",
+    )
     val lookUpWord = { card: ReviewCardUi ->
         tappedAt = null
         panelModel.showSearched(card.expression, card.reading)
@@ -434,7 +450,8 @@ fun ReviewScreen(
                     ) {
                         val card = state.card ?: leaving?.card
                         if (state.speakers && card != null) {
-                            Speakers(
+                            // Hearing the word gives its reading away.
+                            if (state.revealed || state.card == null || state.listenFirst) Speakers(
                                 withSentence = state.showSentence && card.sentence != null,
                                 speaking = state.speaking,
                                 onWord = viewModel::speakWord,
@@ -489,6 +506,7 @@ fun ReviewScreen(
                                     onAnswer = answer,
                                     onScrolled = { cardScrolled = it },
                                     lookedUp = tappedAt?.let { at -> highlight?.takeIf { panel != null }?.let { (at - it.back) until (at - it.back + it.length) } },
+                                    onTapped = { tappedBottom = it },
                                     onLookUp = { at ->
                                         val sentence = card.sentence?.text
                                         if (at == null || sentence == null) {
@@ -498,14 +516,14 @@ fun ReviewScreen(
                                             panelModel.onTap(lookupAt(sentence, at))
                                         }
                                     },
-                                    modifier = Modifier.fillMaxSize(),
+                                    modifier = Modifier.fillMaxSize().graphicsLayer { translationY = -lift },
                                 )
                             }
                         }
                     } else if (!state.loading) {
                         // Wait for the last card's exit animation to clear before starting the Finished pop.
                         if (leaving == null) {
-                            Finished(state, onClose, continueBook, { onOpenBook(it, null) }, viewModel::reviewMore, modifier = Modifier.fillMaxSize())
+                            Finished(state, onClose, continueBook, { onOpenBook(it, null) }, viewModel::reviewMore, viewModel::reviewToday, modifier = Modifier.fillMaxSize())
                         }
                     } else {
                         LoadingSpinner(Modifier.fillMaxSize())
@@ -559,6 +577,7 @@ fun ReviewScreen(
                 onBack = { panelModel.back() },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
+                    .onGloballyPositioned { panelTop = it.positionInRoot().y }
                     .keepTaps(),
             )
         }
@@ -611,10 +630,11 @@ private fun ReviewTopBar(
                     }
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                         val close = { menuOpen = false }
+                        MenuItem(Res.string.review_now, close, action = viewModel::reviewNow)
                         MenuItem(Res.string.review_bury, close, action = viewModel::bury)
                         MenuItem(Res.string.review_mark_known, close, Res.string.review_mark_known_note, viewModel::markKnown)
                         MenuItem(Res.string.review_suspend, close, Res.string.review_suspend_note, viewModel::suspend)
-                        MenuItem(Res.string.review_now, close, action = viewModel::reviewNow)
+                        HorizontalDivider()
                         MenuItem(Res.string.review_edit_meaning, close) { editing = true }
                         MenuItem(if (card.note.isEmpty()) Res.string.review_add_note else Res.string.review_edit_note, close) {
                             editingNote = true
@@ -622,12 +642,14 @@ private fun ReviewTopBar(
                         if (FuriganaOverride.canCorrect(card.expression)) {
                             MenuItem(Res.string.furigana_correct, close) { editingFurigana = true }
                         }
+                        HorizontalDivider()
                         MenuItem(Res.string.action_lookup_word, close) { onLookUp(card) }
                         val sentence = card.sentence
                         val bookId = sentence?.bookId
                         if (bookId != null) MenuItem(Res.string.review_open_in_book, close) { onOpenBook(bookId, sentence.position) }
                         val manga = sentence?.manga?.takeIf(openable::has)
                         if (manga != null) MenuItem(Res.string.review_open_in_manga, close) { onOpenManga(manga) }
+                        HorizontalDivider()
                         MenuItem(Res.string.review_not_a_word, close, Res.string.review_not_a_word_note, viewModel::ignore)
                         MenuItem(Res.string.review_remove, close, Res.string.review_remove_note, viewModel::remove)
                     }
@@ -759,7 +781,10 @@ private fun CardFace(
     lookedUp: IntRange? = null,
     /** A tap on a character of the sentence, or on the card's word (null), once the answer shows. */
     onLookUp: (Int?) -> Unit = {},
+    /** Where the foot of the tapped line stands on the screen, told before [onLookUp]. */
+    onTapped: (Float) -> Unit = {},
 ) {
+    val tappedNow by rememberUpdatedState(onTapped)
     val lookUpNow by rememberUpdatedState(onLookUp)
     val sentence = card.sentence.takeIf { showSentence }
     val offset = remember { Animatable(0f) }
@@ -882,16 +907,25 @@ private fun CardFace(
                     val word = if (revealed) Modifier.pointerInput(card.wordId) { detectTapGestures { lookUpNow(null) } } else Modifier
                     if (sentence != null) {
                         var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+                        var place by remember { mutableStateOf<LayoutCoordinates?>(null) }
                         Text(
                             marked(sentence, lookedUp),
                             style = MaterialTheme.typography.headlineSmall.ja(),
                             textAlign = if (sentence.text.length > LONG_SENTENCE_CHARS) TextAlign.Start else TextAlign.Center,
                             onTextLayout = { layout = it },
                             modifier = Modifier
+                                .onGloballyPositioned { place = it }
                                 .fillMaxWidth()
                                 .then(
                                     if (revealed) {
-                                        Modifier.pointerInput(sentence) { detectTapGestures { tap -> layout?.characterAt(tap)?.let { lookUpNow(it) } } }
+                                        Modifier.pointerInput(sentence) { 
+                                            detectTapGestures { tap ->
+                                                val text = layout ?: return@detectTapGestures
+                                                val at = text.characterAt(tap) ?: return@detectTapGestures
+                                                place?.takeIf { it.isAttached }?.let { tappedNow(it.localToRoot(Offset(0f, text.getLineBottom(text.getLineForOffset(at)))).y) }
+                                                lookUpNow(at)
+                                            }
+                                        }
                                     } else {
                                         Modifier
                                     },
@@ -1270,6 +1304,8 @@ private fun Finished(
     onOpenBook: (Long) -> Unit,
     /** Starts a short extra session of the cards the daily limit kept back. */
     onReviewMore: () -> Unit,
+    /** Goes on with today's cards after a group of its own. */
+    onReviewToday: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val answered = state.forgotten + state.remembered
@@ -1390,7 +1426,20 @@ private fun Finished(
         }
         if (state.heldBack > 0) {
             Spacer(Modifier.height(20.dp))
-            HeldBack(state.heldBack, onReviewMore)
+            val more = minOf(state.heldBack, ReviewViewModel.MORE_CARDS)
+            StillToDo(
+                pluralStringResource(Res.plurals.review_done_held_back, state.heldBack, state.heldBack),
+                pluralStringResource(Res.plurals.review_more, more, more),
+                onReviewMore,
+            )
+        }
+        if (state.dueToday > 0) {
+            Spacer(Modifier.height(20.dp))
+            StillToDo(
+                pluralStringResource(Res.plurals.review_done_still_today, state.dueToday, state.dueToday),
+                stringResource(Res.string.review_go_on_today),
+                onReviewToday,
+            )
         }
         Spacer(Modifier.height(24.dp))
         if (continueBook != null) {
@@ -1485,9 +1534,9 @@ private fun Missed(words: List<MissedWord>) {
     }
 }
 
-/** What the daily limit kept back today, gently, with a short extra session for whoever wants it. */
+/** Cards there still are today, gently, with a [button] for whoever wants to go on. */
 @Composable
-private fun HeldBack(count: Int, onReviewMore: () -> Unit) {
+private fun StillToDo(text: String, button: String, onClick: () -> Unit) {
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.secondaryContainer,
@@ -1495,14 +1544,13 @@ private fun HeldBack(count: Int, onReviewMore: () -> Unit) {
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(16.dp)) {
             Text(
-                pluralStringResource(Res.plurals.review_done_held_back, count, count),
+                text,
                 style = MaterialTheme.typography.bodyMedium,
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(8.dp))
-            val more = minOf(count, ReviewViewModel.MORE_CARDS)
-            OutlinedButton(onClick = onReviewMore, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(pluralStringResource(Res.plurals.review_more, more, more), textAlign = TextAlign.Center)
+            OutlinedButton(onClick = onClick, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(button, textAlign = TextAlign.Center)
             }
         }
     }
@@ -1541,6 +1589,9 @@ private val BURST_AREA = 200.dp
 private val BUTTON_HEIGHT = 56.dp
 private const val SWIPE_FRACTION = 0.3f
 private const val SCRIM_ALPHA = 0.32f
+
+/** Room between the looked-up line and the panel. */
+private val LINE_ABOVE_PANEL = 12.dp
 
 /** A centred spinner that shows only once loading takes a moment, so a fast load doesn't flash it. */
 @Composable

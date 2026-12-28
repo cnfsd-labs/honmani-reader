@@ -65,6 +65,7 @@ import app.honmani.reader.ui.theme.ja
 import app.honmani.reader.ui.theme.motionEffects
 import app.honmani.reader.ui.theme.motionSpatial
 import app.honmani.reader.ui.theme.pressScale
+import java.io.File
 import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -266,7 +267,10 @@ internal fun CoverProgress(progress: Float, modifier: Modifier = Modifier) {
 }
 
 @Composable
-internal fun Cover(book: LibraryBook, corner: Dp = 10.dp, elevation: Dp = 0.dp) {
+internal fun Cover(book: LibraryBook, corner: Dp = 10.dp, elevation: Dp = 0.dp) = Cover(book.title, book.cover, corner, elevation)
+
+@Composable
+internal fun Cover(title: String, file: File?, corner: Dp = 10.dp, elevation: Dp = 0.dp) {
     val shape = RoundedCornerShape(corner)
     val eInk = LocalEInk.current
     val modifier = Modifier
@@ -275,7 +279,7 @@ internal fun Cover(book: LibraryBook, corner: Dp = 10.dp, elevation: Dp = 0.dp) 
         .then(if (!eInk && elevation > 0.dp) Modifier.shadow(elevation, shape) else Modifier)
         .clip(shape)
         .then(if (eInk) Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape) else Modifier)
-    val cover by rememberCover(book.cover)
+    val cover by rememberCover(file)
     val bitmap = cover?.picture
     if (bitmap != null) {
         Image(
@@ -288,7 +292,7 @@ internal fun Cover(book: LibraryBook, corner: Dp = 10.dp, elevation: Dp = 0.dp) 
         Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant))
     } else {
         // Books without a cover get a stitched binding with their title on a slip.
-        PlaceholderCover(book.title, modifier)
+        PlaceholderCover(title, modifier)
     }
 }
 

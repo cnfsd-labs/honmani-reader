@@ -99,6 +99,7 @@ import app.honmani.reader.sharedui.resources.bookmark_rename
 import app.honmani.reader.sharedui.resources.jump_back_action
 import app.honmani.reader.sharedui.resources.jump_back_message
 import app.honmani.reader.sharedui.resources.reader_menu_hint
+import app.honmani.reader.sharedui.resources.reader_menu_hint_open
 import app.honmani.reader.sharedui.resources.reader_saved_hint
 import app.honmani.reader.sharedui.resources.reader_turn_hint_horizontal
 import app.honmani.reader.sharedui.resources.reader_turn_hint_scroll
@@ -118,6 +119,7 @@ import app.honmani.reader.ui.anki.rememberAnkiAccess
 import app.honmani.reader.ui.anki.rememberAnkiEnabled
 import app.honmani.reader.ui.anki.showAnkiResult
 import app.honmani.reader.ui.anki.showVoiceProblem
+import app.honmani.reader.ui.library.ABOVE_TOOLBAR
 import app.honmani.reader.ui.library.AddBookStart
 import app.honmani.reader.ui.library.LibraryViewModel
 import app.honmani.reader.ui.library.SyncQuestionDialog
@@ -398,7 +400,8 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
             overlays.sessionShown = true
         }
     }
-    LaunchedEffect(atLibrary) { if (!atLibrary) sessionSnackbar.currentSnackbarData?.dismiss() }
+    // It tells of the book just left: not on another tab any more.
+    LaunchedEffect(atLibrary, tab) { if (!atLibrary || tab != HomeTab.LIBRARY) sessionSnackbar.currentSnackbarData?.dismiss() }
     // A passage the audiobook can't reach by turning pages: the book opens there, like a jump.
     SideEffect {
         audio.audiobook.navigate = { span ->
@@ -657,6 +660,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
         pageTurned = (savedPosition?.takeIf { it.first == current.ttuId }?.second ?: 0) > 0,
         settings = appSettings,
         snackbar = jumpSnackbar,
+        onOpenMenu = viewModel::openMenu,
     )
 
     // The room the read-aloud bar takes: the book lays itself out above it, since a bar over the
@@ -984,6 +988,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
                     seriesId = viewerSeries,
                     chapterKey = viewerChapter,
                     atPage = mangaViewerPage,
+                    volumeKeys = appSettings.volumeKeys,
                     onBack = {
                         mangaViewerSeriesId = null
                         mangaViewerChapterKey = null
@@ -1267,7 +1272,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
         )
         // Above the home screen's navigation bar.
         if (atLibrary && !mangaOpen) {
-            SwipeableSnackbarHost(sessionSnackbar, modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 80.dp))
+            SwipeableSnackbarHost(sessionSnackbar, modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 80.dp + ABOVE_TOOLBAR))
         }
         }
     }
@@ -1359,6 +1364,7 @@ private fun FirstBookHints(
     pageTurned: Boolean,
     settings: ReaderSettings,
     snackbar: SnackbarHostState,
+    onOpenMenu: () -> Unit,
 ) {
     val container = LocalHonmaniContainer.current
     val turn = stringResource(
@@ -1369,6 +1375,7 @@ private fun FirstBookHints(
         },
     )
     val menu = stringResource(Res.string.reader_menu_hint)
+    val openMenu = stringResource(Res.string.reader_menu_hint_open)
     val saved = stringResource(Res.string.reader_saved_hint)
     var lookedUp by rememberSaveable { mutableStateOf(false) }
     var turnShown by rememberSaveable { mutableStateOf(false) }
@@ -1384,7 +1391,9 @@ private fun FirstBookHints(
             snackbar.showSnackbar(turn, withDismissAction = true, duration = SnackbarDuration.Indefinite)
             return@LaunchedEffect
         }
-        snackbar.showSnackbar(menu, withDismissAction = true, duration = SnackbarDuration.Long)
+        // The banner lies over the edge it speaks of.
+        val shown = snackbar.showSnackbar(menu, actionLabel = openMenu, withDismissAction = true, duration = SnackbarDuration.Long)
         onTurnHintDone()
+        if (shown == SnackbarResult.ActionPerformed) onOpenMenu()
     }
 }

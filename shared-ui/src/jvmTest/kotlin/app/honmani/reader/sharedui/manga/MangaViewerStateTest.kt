@@ -161,4 +161,24 @@ class MangaViewerStateTest {
         isDownloaded = downloaded,
         status = status,
     )
+
+    @Test
+    fun twoPagesShareTheScreenOnlyWhereItIsWide() {
+        val two = MangaReadingMode.DOUBLE_SPREAD
+        assertEquals(MangaReadingMode.RTL_PAGED, MangaViewerState.shownMode(two, pairOnlyWide = true, wide = false))
+        assertEquals(two, MangaViewerState.shownMode(two, pairOnlyWide = true, wide = true))
+        assertEquals(two, MangaViewerState.shownMode(two, pairOnlyWide = false, wide = false))
+        assertEquals(MangaReadingMode.LTR_PAGED, MangaViewerState.shownMode(MangaReadingMode.LTR_PAGED, pairOnlyWide = true, wide = true))
+        // Paired from the cover on: pages 1 and 2 together.
+        assertEquals(listOf(0, 1), MangaViewerState.pagesShownWith(two, 1, 6, coverSingle = false))
+    }
+
+    @Test
+    fun aSavedPageGetsTheEndingOfItsPicture() {
+        fun first(vararg bytes: Int) = ByteArray(16) { bytes.getOrElse(it) { 0 }.toByte() }
+        assertEquals("png", pictureType(first(0x89, 0x50, 0x4E, 0x47)).first)
+        assertEquals("webp", pictureType(first(0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50)).first)
+        assertEquals("jpg", pictureType(first(0xFF, 0xD8, 0xFF)).first)
+        assertEquals("jpg", pictureType(ByteArray(0)).first)
+    }
 }

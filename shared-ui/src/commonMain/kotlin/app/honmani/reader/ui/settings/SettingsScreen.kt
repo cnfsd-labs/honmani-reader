@@ -73,6 +73,7 @@ import app.honmani.reader.data.opds.OpdsCatalog
 import app.honmani.reader.data.settings.Accent
 import app.honmani.reader.data.settings.customAccentColor
 import app.honmani.reader.sharedui.ai.AiSettingsSection
+import app.honmani.reader.sharedui.manga.MangaDisplaySheet
 import app.honmani.reader.sharedui.manga.MangaFolderRow
 import app.honmani.reader.sharedui.manga.MangaOnlineCoversSwitch
 import app.honmani.reader.sharedui.manga.rememberMangaFolderAdder
@@ -543,6 +544,7 @@ private fun SettingsRowContent(
         SettingsRow.MANGA_FOLDERS -> MangaFoldersSettingsSection()
         SettingsRow.MIHON_AUTO_SYNC -> MihonAutoSyncSection()
         SettingsRow.MANGA_ONLINE_COVERS -> MangaOnlineCoversSwitch()
+        SettingsRow.MANGA_DISPLAY -> MangaDisplayRow()
         SettingsRow.MANGA_READ_AHEAD -> MangaReadAheadSection(onNeedModels = { onOpenPage(SettingsPage.OCR_MODELS) })
         SettingsRow.PROGRESS_SYNC -> ProgressSyncSection()
         SettingsRow.BACKUP -> BackupSection()
@@ -635,6 +637,13 @@ private fun MangaFoldersSettingsSection() {
             }
         }
     }
+}
+
+@Composable
+private fun MangaDisplayRow() {
+    var shown by rememberSaveable { mutableStateOf(false) }
+    SettingsActionRow(SettingsEntry.MANGA_DISPLAY, onClick = { shown = true })
+    if (shown) MangaDisplaySheet(series = null, onDismiss = { shown = false })
 }
 
 @Composable

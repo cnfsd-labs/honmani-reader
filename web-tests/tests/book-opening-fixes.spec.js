@@ -607,7 +607,7 @@ test('An import never closes a book being read, but makes a parked one go', asyn
 
 for (const writingMode of ['vertical-rl', 'horizontal-tb']) {
   test(`A layout that settles just after the book is shown still gives the right counts and page (${writingMode})`, async ({ page }) => {
-    await setUp(page, { viewMode: 'paginated', writingMode, fontFamilyGroupOne: 'IPAGothic', fontFamilyGroupTwo: 'IPAGothic' });
+    await setUp(page, { showCharacterCounter: '1', viewMode: 'paginated', writingMode, fontFamilyGroupOne: 'IPAGothic', fontFamilyGroupTwo: 'IPAGothic' });
     // The text grows in the same frame the reader measured it in ('late'), or before it ('early').
     await page.addInitScript(() => {
       const grow = () => {

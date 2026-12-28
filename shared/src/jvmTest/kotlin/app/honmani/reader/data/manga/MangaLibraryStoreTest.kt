@@ -40,6 +40,55 @@ class MangaLibraryStoreTest {
         )
     }
 
+    /** Six chapters of one series, nothing read. */
+    private fun storeWithChapters(dataDir: java.io.File, now: () -> Long): Pair<MangaLibraryStore, String> {
+        val store = MangaLibraryStore(dataDir, now = now)
+        val folder = store.addWatchedFolder("/mihon/downloads", "Mihon")
+        val chapters = (1..6).map { n ->
+            ScannedMangaChapter(
+                canonicalChapterKey = "ch:$n", title = "Chapter $n", chapterNumber = n.toFloat(), volume = null,
+                entryId = "ch$n.cbz", fileHandle = "/mihon/downloads/ch$n.cbz", isArchive = true, pageCount = 20,
+            )
+        }
+        store.applyScan(sampleScan(folder.id, "Yotsuba", chapters))
+        return store to MangaSeriesId.of("Yotsuba")
+    }
+
+    @Test
+    fun severalChaptersAreMarkedAtOnceAndThoseReadBeforeKeepTheirTime() {
+        var clock = 1_000L
+        val (store, id) = storeWithChapters(tempFolder.newFolder("many")) { clock }
+        store.markChapterStatus(id, "ch:2", MangaReadStatus.COMPLETED)
+        clock = 9_000L
+
+        store.markChapters(id, MangaShelf.upTo(store.chaptersOf(id), setOf("ch:4", "ch:1")), MangaReadStatus.COMPLETED)
+
+        val chapters = store.chaptersOf(id)
+        assertEquals(listOf(true, true, true, true, false, false), chapters.map { it.status == MangaReadStatus.COMPLETED })
+        assertEquals(listOf(9_000L, 1_000L), chapters.take(2).map { it.lastReadAt })
+        assertEquals("ch:5", store.nextChapterToContinue(id)?.canonicalChapterKey)
+        store.markChapters(id, listOf("ch:3", "ch:4"), MangaReadStatus.UNREAD)
+        assertEquals("ch:3", store.nextChapterToContinue(id)?.canonicalChapterKey)
+    }
+
+    @Test
+    fun aChaptersBookmarkIsKeptByScansAndTravelsWithTheProgress() {
+        var clock = 1_000L
+        val dir = tempFolder.newFolder("marks")
+        val (store, id) = storeWithChapters(dir) { clock }
+        store.setBookmarked(id, listOf("ch:3"), true)
+
+        assertEquals(listOf("ch:3"), MangaShelf.listed(MangaLibraryStore(dir).chaptersOf(id), MangaChapterFilter.BOOKMARKED, false).map { it.canonicalChapterKey })
+        val (other, _) = storeWithChapters(tempFolder.newFolder("other")) { clock }
+        other.mergeProgress(store.exportProgress())
+        assertEquals(listOf("ch:3"), other.chaptersOf(id).filter { it.bookmarked }.map { it.canonicalChapterKey })
+        // Taken off later on one device: off on the other one, too.
+        clock = 2_000L
+        store.setBookmarked(id, listOf("ch:3"), false)
+        other.mergeProgress(store.exportProgress())
+        assertTrue(other.chaptersOf(id).none { it.bookmarked })
+    }
+
     @Test
     fun vanishedChapterPreservesCompletedStatusPurgesOcrCacheAndReconnectsWithoutDuplicates() {
         val dataDir = tempFolder.newFolder("data")

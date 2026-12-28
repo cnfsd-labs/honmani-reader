@@ -2,6 +2,7 @@ package app.honmani.reader.sharedui.platform
 
 import androidx.compose.runtime.MutableState
 import app.honmani.reader.data.library.DocumentTree
+import app.honmani.reader.data.manga.MangaRotation
 import app.honmani.reader.ui.anki.AnkiProblemNotice
 import java.io.File
 import java.io.IOException
@@ -79,6 +80,12 @@ interface PlatformActions {
 
     /** The clock and the navigation bar around the app; while hidden, a swipe from the edge shows them for a moment. */
     fun showSystemBars(show: Boolean) = Unit
+
+    /** How the screen may turn, until it is set to [MangaRotation.AUTO] again; a window on a desktop doesn't turn. */
+    fun setRotation(rotation: MangaRotation) = Unit
+
+    /** The volume buttons turn pages (true: the next one) while [onTurn] is set, instead of changing the volume. */
+    fun setVolumePageTurn(onTurn: ((next: Boolean) -> Unit)?) = Unit
 
     /** The problem with the reader's own Anki note type that a dialog is telling about; null: none. */
     val ankiProblem: MutableState<AnkiProblemNotice?>

@@ -51,6 +51,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.honmani.reader.data.decks.DeckRole
 import app.honmani.reader.data.decks.DeckSample
@@ -58,6 +59,8 @@ import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.platform.LocalPlatformActions
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_cancel
+import app.honmani.reader.sharedui.resources.deck_add
+import app.honmani.reader.sharedui.resources.deck_add_hint
 import app.honmani.reader.sharedui.resources.deck_add_words
 import app.honmani.reader.sharedui.resources.deck_again
 import app.honmani.reader.sharedui.resources.deck_card_type
@@ -83,7 +86,10 @@ import app.honmani.reader.sharedui.resources.deck_role_sentence_audio
 import app.honmani.reader.sharedui.resources.deck_role_sentence_meaning
 import app.honmani.reader.sharedui.resources.deck_role_word
 import app.honmani.reader.sharedui.resources.deck_role_word_audio
+import app.honmani.reader.sharedui.resources.deck_settings_intro
+import app.honmani.reader.sharedui.resources.deck_standing_total
 import app.honmani.reader.sharedui.resources.deck_update
+import app.honmani.reader.sharedui.resources.review_scope_decks
 import app.honmani.reader.ui.ProgressBar
 import app.honmani.reader.ui.PullDownSheet
 import app.honmani.reader.ui.settings.SettingsActionRow
@@ -104,7 +110,65 @@ fun DeckImportRow() {
     val scope = rememberCoroutineScope()
     val model: DeckImportViewModel = viewModel(key = "deck_settings", factory = DeckImportViewModel.factory(container))
     DeckImportSheet(model)
-    SettingsActionRow(SettingsEntry.ANKI_DECK_IMPORT, onClick = { scope.launch { platform.pickBookFile(listOf("apkg"))?.let(model::open) } })
+    var shown by rememberSaveable { mutableStateOf(false) }
+    SettingsActionRow(SettingsEntry.ANKI_DECK_IMPORT, onClick = { shown = true })
+    if (shown) {
+        val decks by container.deckStore.decks.collectAsStateWithLifecycle(emptyList())
+        YourDecksSheet(
+            ReviewDecks(
+                decks = decks,
+                standing = container.reviewRepository::observeDeckProgress,
+                onAdd = { scope.launch { platform.pickBookFile(listOf("apkg"))?.let(model::open) } },
+                onRemove = { deck -> container.applicationScope.launch { container.deckStore.remove(deck.id) } },
+            ),
+            onDismiss = { shown = false },
+        )
+    }
+}
+
+/** Settings: the decks there are, each opening its dialog, and adding another one. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun YourDecksSheet(decks: ReviewDecks, onDismiss: () -> Unit) {
+    var about by rememberSaveable { mutableStateOf<String?>(null) }
+    PullDownSheet(onDismiss = onDismiss) {
+        Column(Modifier.navigationBarsPadding().verticalScroll(rememberScrollState(), overscrollEffect = null).padding(bottom = 24.dp)) {
+            Text(
+                stringResource(Res.string.review_scope_decks),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(horizontal = 24.dp).semantics { heading() },
+            )
+            Text(
+                stringResource(Res.string.deck_settings_intro),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+            )
+            for (deck in decks.decks) {
+                SheetRow(deck.name, pluralStringResource(Res.plurals.deck_standing_total, deck.cards.size, deck.cards.size)) { about = deck.id }
+            }
+            SheetRow(stringResource(Res.string.deck_add), stringResource(Res.string.deck_add_hint), accent = true) {
+                onDismiss()
+                decks.onAdd?.invoke()
+            }
+        }
+    }
+    decks.decks.firstOrNull { it.id == about }?.let { DeckDialog(it, decks, onDismiss = { about = null }) }
+}
+
+@Composable
+private fun SheetRow(title: String, detail: String, accent: Boolean = false, onClick: () -> Unit) {
+    Column(
+        verticalArrangement = Arrangement.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 56.dp)
+            .padding(horizontal = 24.dp, vertical = 8.dp),
+    ) {
+        Text(title, style = MaterialTheme.typography.bodyLarge.ja(), color = if (accent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+        Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }
 
 /** The steps of adding an Anki deck; nothing while none is under way. */
@@ -197,12 +261,13 @@ private fun Choose(step: DeckImportViewModel.Step.Choose, model: DeckImportViewM
             Switch(checked = step.withProgress, onCheckedChange = null)
         }
     }
-    if (step.studied == 0) Text(stringResource(Res.string.deck_progress_none), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (step.studied == 0 && !step.again) Text(stringResource(Res.string.deck_progress_none), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (step.again) Text(stringResource(Res.string.deck_again), style = MaterialTheme.typography.bodyMedium)
     Text(stringResource(Res.string.deck_how), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Button(onClick = model::import, enabled = step.samples.isNotEmpty(), modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
         Text(if (step.again) stringResource(Res.string.deck_update) else pluralStringResource(Res.plurals.deck_add_words, step.samples.size, step.samples.size))
     }
+    TextButton(onClick = model::cancel, modifier = Modifier.fillMaxWidth()) { Text(stringResource(Res.string.action_cancel)) }
 }
 
 /** One note of the deck as Honmani's review will show it, front over back. */

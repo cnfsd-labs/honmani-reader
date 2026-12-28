@@ -30,7 +30,9 @@ import app.honmani.reader.data.words.BookCoverage
 import app.honmani.reader.data.words.UnknownWords
 import app.honmani.reader.data.words.WordCounts
 import app.honmani.reader.diagnostics.logWarning
+import app.honmani.reader.sharedui.manga.mangaSeriesCover
 import app.honmani.reader.sharedui.platform.HonmaniContainer
+import java.io.File
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -70,6 +72,10 @@ data class StatisticsUiState(
     val words: WordCounts = WordCounts(),
     /** Titles of the books in [PeriodSummary.books], by book id. */
     val titles: Map<Long, String> = emptyMap(),
+    /** Their covers, where there is a picture. */
+    val covers: Map<Long, File> = emptyMap(),
+    /** The books that are in the library and can be opened; not the manga and not what was removed. */
+    val openable: Set<Long> = emptySet(),
 )
 
 /** One book's statistics, for its sheet in the library. */
@@ -130,6 +136,9 @@ class StatisticsViewModel(
     private val recordedFinished: Flow<List<FinishedBookEntity>> = flowOf(emptyList()),
     /** Titles of the manga series, by the id their reading is counted under. */
     private val mangaTitles: Flow<Map<Long, String>> = flowOf(emptyMap()),
+    /** The covers of books and, by the id their reading is counted under, of manga series. */
+    private val bookCover: (BookEntity) -> File? = { null },
+    private val mangaCovers: Flow<Map<Long, File>> = flowOf(emptyMap()),
     /** Where the numbers are worked out; tests run it in place. */
     private val work: CoroutineContext = Dispatchers.Default,
 ) : ViewModel() {
@@ -175,7 +184,7 @@ class StatisticsViewModel(
         combine(books, recordedFinished) { books, recorded -> books to FinishedBooks.merge(books, recorded) }
 
     val uiState: StateFlow<StatisticsUiState?> =
-        combine(days, libraryBooks, periodLookups, words, mangaTitles) { days, (books, finished), counted, words, manga ->
+        combine(days, libraryBooks, periodLookups, words, combine(mangaTitles, mangaCovers, ::Pair)) { days, (books, finished), counted, words, (manga, mangaCovers) ->
             val period = counted.period
             val today = counted.today
             val from = firstDay(period, today)
@@ -192,6 +201,8 @@ class StatisticsViewModel(
                 reviews = counted.reviews,
                 words = words,
                 titles = manga + books.associate { it.id to it.title },
+                covers = mangaCovers + books.mapNotNull { book -> bookCover(book)?.let { book.id to it } },
+                openable = books.mapTo(HashSet()) { it.id },
             )
         }.flowOn(work).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -335,6 +346,11 @@ class StatisticsViewModel(
                     markRefoldExported = container.readingDao::markRefoldExported,
                     recordedFinished = container.finishedBookDao.observeAll(),
                     mangaTitles = container.mangaLibraryStore.state.map { manga -> manga.series.associate { mangaStatsBookId(it.seriesId) to it.title } },
+                    bookCover = container.bookImporter::coverFile,
+                    mangaCovers = container.mangaLibraryStore.let { store ->
+                        val folder = store.storeFile.parentFile ?: File(".")
+                        store.state.map { manga -> manga.series.mapNotNull { series -> mangaSeriesCover(series, folder)?.let { mangaStatsBookId(series.seriesId) to it } }.toMap() }
+                    },
                 )
             }
         }

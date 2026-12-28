@@ -84,6 +84,7 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
 - **Look of Statistics** (`StatsArt.kt`): what was read is shown as paper (`PrintedAmount`: 600 characters a page, 200 pages a paperback) and
   read days as red seals. The faint kanji behind a number never decide a card's height and are left out on e-ink; everything that grows
   goes through `rememberGrowth`, which stands still without motion.
+  A period shows the covers of what was read (tap opens it) and its best day under a 最高 seal; the columns of a seal run from the right.
 - **Welcome back** (`WelcomeBack`) shows once, over a book last read 3 or more days ago in which something was looked up that day; Android only
   (the desktop's WebView2 cannot have Compose drawn over it).
 - **Milestones are stamps** (`SealStamp`, `MilestoneStamp`): each red seal is drawn from its text and a seed, a little worn, so it looks the same
@@ -203,11 +204,17 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
   quiet until it is switched on or asked for again. `MangaGrader` grades from the cached text, per device, apart from the books' grades.
 - **Double tap in a manga while the pages settle:** the pager takes the first touch to stop them, so the page never sees it.
   `onDoubleTapWhileMoving` listens on the pager itself in the initial pass and zooms the page coming to rest.
+- **A tap on a page's edge turns at once**, without waiting for a second one: double tap zooms only between the edges (and on a bubble, or to zoom
+  out). While pages still slide, the pager swallows the touch, so `onDoubleTapWhileMoving` takes edge taps itself, and `turningTo` counts on from the
+  page being turned to. Waiting cost a Mihon user three of four quick taps.
+- **How manga pages look** (`MangaPageLook`): one colour matrix in the page's own draw call, not a blend over it: Difference and Multiply need Android 10.
+- **Chapter bookmarks** are in `manga-library.json` and the backup; the newer change wins, unlike "read", which never goes back in a merge.
 - **Zoom in continuous mode** (`MangaStripZoom`): the list is laid out shorter by the factor it is magnified, so it scrolls to both ends by itself.
 - **Reading time in a manga** is counted only while the viewer is visible (`repeatOnLifecycle(STARTED)`): a manga left open in the background read on
   for hours. Hiding its bars hides the system bars too; leaving the viewer brings them back.
 - **One of each for both apps:** `BookSearchScreen` (search inside a book) and `GlossLines` (definitions, also in the manga panel). Don't rebuild them.
 - **Library pages:** Books and Manga are a pager over one tab bar (`PageTabRow`, the same as in Words and Progress); each page has its own toolbar and tells when its search hides the tabs.
+  The bottom bar's Books/Manga follows the page being slid to (`MangaShelfSettings.named`), at once; `open` waits for the settled page, since the accent colour hangs on it.
 - **Taps in a manga** mean a word, not a character as in a book: a finger hides several. `MangaBubble.characters` has the place of each character
   (CharSpot's boxes, a `.mokuro` line shared evenly); `WordAtTap` goes back to the word's start. The sentence in the panel still takes single characters.
 - **Manga lookups** keep series, chapter and page (`word_lookup.manga_*`, names as in the manga library, so the same on every device) for "Open in

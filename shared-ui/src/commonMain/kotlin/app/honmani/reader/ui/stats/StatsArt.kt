@@ -1,6 +1,7 @@
 package app.honmani.reader.ui.stats
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.material3.Card
@@ -34,6 +36,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -44,6 +47,7 @@ import app.honmani.reader.data.stats.DayTotal
 import app.honmani.reader.data.stats.PrintedAmount
 import app.honmani.reader.data.stats.ReadingStats
 import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.stats_best_day
 import app.honmani.reader.sharedui.resources.stats_in_print_books
 import app.honmani.reader.sharedui.resources.stats_in_print_pages
 import app.honmani.reader.sharedui.resources.stats_stamp_card
@@ -53,6 +57,8 @@ import app.honmani.reader.ui.theme.LocalMotionEnabled
 import app.honmani.reader.ui.theme.ja
 import app.honmani.reader.ui.theme.motionTween
 import java.time.format.DateTimeFormatter
+import kotlin.math.ceil
+import kotlin.math.floor
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -99,7 +105,7 @@ internal fun InPrint(characters: Long, color: Color, growthKey: Any?) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 10.dp)) {
         Canvas(Modifier.fillMaxWidth().height(46.dp).clearAndSetSemantics {}) {
             when (amount) {
-                is PrintedAmount.Pages -> pages(amount.count, growth(), color, accent)
+                is PrintedAmount.Pages -> pages(amount.count, growth(), color)
                 is PrintedAmount.Books -> shelf(amount.tenths / 10f, growth(), color, accent, eInk)
             }
             drawLine(color.copy(alpha = if (eInk) 1f else 0.5f), Offset(0f, size.height), Offset(size.width, size.height), 1.5.dp.toPx())
@@ -115,18 +121,30 @@ internal fun InPrint(characters: Long, color: Color, growthKey: Any?) {
     }
 }
 
-/** Every page a thin sheet; each tenth one stands out, so they can be counted. */
-private fun DrawScope.pages(count: Int, growth: Float, color: Color, accent: Color) {
-    val step = minOf(11.dp.toPx(), size.width / count)
-    val width = (step * 0.55f).coerceAtLeast(1f)
+/** Small sheets with a line or two of text, as many as were read, in as many rows as they need. */
+private fun DrawScope.pages(count: Int, growth: Float, color: Color) {
+    val room = size.height - 5.dp.toPx()
+    // The largest sheets that all find room.
+    var step = 16.dp.toPx()
+    while (step > 2f && ceil(count / floor(size.width / step)) * step * SHEET > room) step *= 0.95f
+    val perRow = floor(size.width / step).toInt().coerceAtLeast(1)
+    val sheet = Size(step * 0.74f, step * SHEET * 0.84f)
     for (i in 0 until count) {
-        val shown = ((growth * count) - i).coerceIn(0f, 1f)
+        val shown = (growth * count - i).coerceIn(0f, 1f)
         if (shown == 0f) return
-        val tenth = i % 10 == 9
-        val height = size.height * (if (tenth) 0.95f else 0.72f) * shown
-        drawRoundRect(if (tenth) accent else color.copy(alpha = 0.75f), Offset(i * step, size.height - height), Size(width, height), CornerRadius(width / 3))
+        // The first row stands on the line, the next ones above it.
+        val bottom = room - (i / perRow) * step * SHEET
+        val at = Offset(i % perRow * step, bottom - sheet.height - (1 - shown) * 8.dp.toPx())
+        drawRoundRect(color, at, sheet, CornerRadius(1.dp.toPx()), alpha = 0.85f * shown)
+        for (line in 1..3) {
+            val y = at.y + sheet.height * line / 4f
+            drawLine(Color.Black.copy(alpha = 0.35f * shown), Offset(at.x + sheet.width * 0.2f, y), Offset(at.x + sheet.width * (if (line == 3) 0.55f else 0.8f), y), sheet.height * 0.06f)
+        }
     }
 }
+
+/** A sheet's height with the gap above it, as a share of the way to the next one. */
+private const val SHEET = 1.25f
 
 private val HEIGHTS = floatArrayOf(0.86f, 0.96f, 0.80f, 0.90f, 1f, 0.84f, 0.93f)
 
@@ -204,6 +222,25 @@ internal fun WeekStamps(days: List<DayTotal>, weekday: DateTimeFormatter) {
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+/** The best day of a week or month, as a certificate: a red seal and what was read. */
+@Composable
+internal fun BestDay(day: String, time: String, characters: String?) {
+    Card(
+        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        border = BorderStroke(1.5.dp, if (LocalEInk.current) MaterialTheme.colorScheme.outline else SEAL_RED.copy(alpha = 0.7f)),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(16.dp)) {
+            SealStamp(listOf("高", "最"), round = false, seed = day.hashCode(), fresh = true, delayMillis = 300L, modifier = Modifier.width(56.dp).clearAndSetSemantics {})
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(Res.string.stats_best_day), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(day, style = MaterialTheme.typography.titleLarge)
+                Text(listOfNotNull(time, characters).joinToString(" \u00B7 "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

@@ -8,22 +8,6 @@
  */
 package app.honmani.reader.sharedui.manga
 
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.ui.text.style.TextAlign
-import app.honmani.reader.sharedui.resources.manga_page_unreadable
-import app.honmani.reader.ui.theme.MotionSpinner
-import app.honmani.reader.sharedui.resources.Res
-import app.honmani.reader.sharedui.resources.manga_loading_page
-import org.jetbrains.compose.resources.stringResource
-import app.honmani.reader.ui.theme.rememberHaptics
-import app.honmani.reader.ui.theme.Haptic
-import androidx.compose.ui.input.pointer.PointerInputChange
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.AwaitPointerEventScope
-import androidx.compose.ui.composed
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -36,10 +20,15 @@ import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -50,17 +39,22 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.isAltPressed
 import androidx.compose.ui.input.pointer.isCtrlPressed
@@ -69,19 +63,28 @@ import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import app.honmani.reader.data.manga.MangaBox
 import app.honmani.reader.data.manga.MangaBubble
+import app.honmani.reader.data.manga.MangaPageLook
 import app.honmani.reader.data.manga.MangaPageOcr
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.manga_loading_page
+import app.honmani.reader.sharedui.resources.manga_page_unreadable
+import app.honmani.reader.ui.theme.Haptic
 import app.honmani.reader.ui.theme.LocalEInk
 import app.honmani.reader.ui.theme.LocalMotionEnabled
+import app.honmani.reader.ui.theme.MotionSpinner
+import app.honmani.reader.ui.theme.rememberHaptics
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Reports a dragged box from the exact point pressed to the pointer. The usual drag detector starts
@@ -119,8 +122,13 @@ internal suspend fun PointerInputScope.detectBoxDrag(
 internal fun Modifier.onDoubleTapWhileMoving(
     key: Any,
     moving: () -> Boolean,
+    /** Takes the first tap at once, if it is on an edge that turns the page: turning on must not wait for the pages. */
+    onEdgeTap: (normalizedX: Float) -> Unit = {},
+    edges: Boolean = false,
     onDoubleTap: (at: Offset) -> Unit,
 ): Modifier = composed {
+    val latestEdgeTap by rememberUpdatedState(onEdgeTap)
+    val latestEdges by rememberUpdatedState(edges)
     val latest by rememberUpdatedState(onDoubleTap)
     val latestMoving by rememberUpdatedState(moving)
     pointerInput(key) {
@@ -139,6 +147,11 @@ internal fun Modifier.onDoubleTapWhileMoving(
             if (!latestMoving()) return@awaitEachGesture
             val timing = viewConfiguration
             withTimeoutOrNull(timing.longPressTimeoutMillis) { tapEnds(first) } ?: return@awaitEachGesture
+            val x = first.position.x / size.width.coerceAtLeast(1)
+            if (latestEdges && MangaGestureMath.isEdge(x)) {
+                latestEdgeTap(x)
+                return@awaitEachGesture
+            }
             val second = withTimeoutOrNull(timing.doubleTapTimeoutMillis) { awaitFirstDown(requireUnconsumed = false, pass = pass) }
                 ?: return@awaitEachGesture
             second.consume()
@@ -273,6 +286,8 @@ internal fun MangaGestureCanvas(
     onRegionSelected: (pageIndex: Int, box: MangaBox) -> Unit = { _, _ -> },
     onTapZone: (normalizedX: Float) -> Unit = {},
     onTurnPage: (PageTurnDirection) -> Unit = {},
+    /** A page held without drawing a box. */
+    onHoldPage: (pageIndex: Int) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val motionEnabled = LocalMotionEnabled.current
@@ -297,6 +312,7 @@ internal fun MangaGestureCanvas(
     val latestOnRegionSelected by rememberUpdatedState(onRegionSelected)
     val latestOnTapZone by rememberUpdatedState(onTapZone)
     val latestOnTurnPage by rememberUpdatedState(onTurnPage)
+    val latestOnHoldPage by rememberUpdatedState(onHoldPage)
     val latestIsVertical by rememberUpdatedState(isVerticalPaging)
     val latestInvertHorizontal by rememberUpdatedState(invertHorizontalTurn)
 
@@ -702,8 +718,20 @@ internal fun MangaGestureCanvas(
             }
             // Tap bubble / HUD zones & bubble-aware double-tap zoom
             .pointerInput(Unit) {
+                /** An edge turns the page as soon as the finger is up; everywhere else a second tap may follow. */
+                fun turnsAtOnce(tap: Offset) = !latestIsVertical && !controller.isZoomed && containerSize.width > 0f &&
+                    MangaGestureMath.isEdge(tap.x / containerSize.width) && findHitBubble(tap) == null
+                var turnedAt: Offset? = null
                 detectTapGestures(
-                    onTap = { tap ->
+                    onPress = { at ->
+                        val pressed = System.nanoTime()
+                        val atOnce = turnsAtOnce(at)
+                        turnedAt = at.takeIf { atOnce }
+                        val held = { (System.nanoTime() - pressed) / 1_000_000 >= viewConfiguration.longPressTimeoutMillis }
+                        if (atOnce && tryAwaitRelease() && !held()) latestOnTapZone((at.x / containerSize.width).coerceIn(0f, 1f))
+                    },
+                    onTap = onTap@{ tap ->
+                        if (turnedAt != null) return@onTap
                         val hit = findHitBubble(tap)
                         if (hit != null) {
                             latestOnBubbleTap(hit.layout.page.pageIndex, hit.bubble, hit.character)
@@ -711,7 +739,7 @@ internal fun MangaGestureCanvas(
                             latestOnTapZone((tap.x / containerSize.width).coerceIn(0f, 1f))
                         }
                     },
-                    onDoubleTap = { tap -> zoomAt(tap) },
+                    onDoubleTap = { tap -> if (turnedAt == null) zoomAt(tap) },
                 )
             }
             // Long-press + drag anywhere to draw a quick ad-hoc OCR box
@@ -732,7 +760,12 @@ internal fun MangaGestureCanvas(
                         dragStart = null
                         dragEnd = null
                         if (s != null && e != null) {
-                            finishSelectionBox(s, e)
+                            if ((e - s).getDistance() < viewConfiguration.touchSlop) {
+                                val left = latestLeftPage?.takeIf { s.x < containerSize.width / 2f }
+                                latestOnHoldPage((left ?: latestRightPage).pageIndex)
+                            } else {
+                                finishSelectionBox(s, e)
+                            }
                         }
                     },
                     onDragCancel = {
@@ -743,6 +776,7 @@ internal fun MangaGestureCanvas(
             }
     }
 
+    val pageColors = LocalMangaPageColors.current
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -799,6 +833,7 @@ internal fun MangaGestureCanvas(
                             width = rect.width.roundToInt().coerceAtLeast(1),
                             height = rect.height.roundToInt().coerceAtLeast(1),
                         ),
+                        colorFilter = pageColors,
                     )
                 }
             }
@@ -895,6 +930,9 @@ internal fun MangaGestureCanvas(
         }
     }
 }
+
+/** Dimmed, warm or inverted pages ([MangaPageLook]); null: as drawn. */
+internal val LocalMangaPageColors = compositionLocalOf<ColorFilter?> { null }
 
 /** How far the outline of the chosen bubble stands off its text. */
 internal val SELECTED_ROOM = 5.dp

@@ -70,6 +70,7 @@ import app.honmani.reader.data.aozora.AozoraException
 import app.honmani.reader.data.aozora.AozoraSort
 import app.honmani.reader.data.aozora.AozoraWork
 import app.honmani.reader.data.difficulty.DifficultyBand
+import app.honmani.reader.data.stats.PrintedAmount
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.platform.PlatformBackHandler
 import app.honmani.reader.sharedui.resources.Res
@@ -90,12 +91,14 @@ import app.honmani.reader.sharedui.resources.aozora_include_old
 import app.honmani.reader.sharedui.resources.aozora_intro_message
 import app.honmani.reader.sharedui.resources.aozora_intro_title
 import app.honmani.reader.sharedui.resources.aozora_length
+import app.honmani.reader.sharedui.resources.aozora_length_pages
 import app.honmani.reader.sharedui.resources.aozora_level_beyond
 import app.honmani.reader.sharedui.resources.aozora_load
 import app.honmani.reader.sharedui.resources.aozora_no_results
 import app.honmani.reader.sharedui.resources.aozora_old_kana
 import app.honmani.reader.sharedui.resources.aozora_old_kana_details
 import app.honmani.reader.sharedui.resources.aozora_old_kanji_details
+import app.honmani.reader.sharedui.resources.aozora_pages
 import app.honmani.reader.sharedui.resources.aozora_refresh
 import app.honmani.reader.sharedui.resources.aozora_search
 import app.honmani.reader.sharedui.resources.aozora_sort_no_skill
@@ -355,7 +358,7 @@ private fun subtitle(work: AozoraWork): String {
     val parts = listOfNotNull(
         // What the number beside it means.
         work.difficulty?.let { difficultyLevel(it) },
-        work.characters?.let { characters(roundedLength(it)) },
+        work.characters?.let { lengthText(it) },
         work.author.takeIf { it.isNotEmpty() },
         stringResource(Res.string.aozora_old_kana).takeIf { work.oldKana },
     )
@@ -376,7 +379,7 @@ private fun WorkDetails(work: AozoraWork, download: AozoraDownload?, onAdd: () -
             Text(work.author, style = MaterialTheme.typography.bodyLarge.ja(), modifier = Modifier.padding(top = 4.dp))
         }
         val details = listOfNotNull(
-            work.characters?.let { stringResource(Res.string.aozora_length, characters(roundedLength(it))) },
+            work.characters?.let { stringResource(Res.string.aozora_length, lengthText(it)) },
             stringResource(Res.string.aozora_old_kana_details).takeIf { work.oldKana },
             stringResource(Res.string.aozora_old_kanji_details).takeIf { work.oldKanji },
         )
@@ -426,6 +429,14 @@ private fun WorkDetails(work: AozoraWork, download: AozoraDownload?, onAdd: () -
             }
         }
     }
+}
+
+/** "2,000 characters (3 pages)": the pages of a paperback, up to a whole one. */
+@Composable
+private fun lengthText(characters: Int): String {
+    val length = characters(roundedLength(characters))
+    val pages = (PrintedAmount.of(characters.toLong()) as? PrintedAmount.Pages)?.count ?: return length
+    return stringResource(Res.string.aozora_length_pages, length, pluralStringResource(Res.plurals.aozora_pages, pages, pages))
 }
 
 /** A length to choose by, not to count with: two figures of it (1,974 is 2,000). */

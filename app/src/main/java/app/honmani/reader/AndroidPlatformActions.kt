@@ -8,9 +8,6 @@
  */
 package app.honmani.reader
 
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
@@ -18,6 +15,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -31,12 +29,16 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.mutableStateOf
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import app.honmani.reader.anki.AnkiDroid
 import app.honmani.reader.data.backup.ContentFolderTarget
 import app.honmani.reader.data.library.DEVICE_STORAGE_URI
 import app.honmani.reader.data.library.DocumentTree
 import app.honmani.reader.data.library.ResolverDocumentTree
 import app.honmani.reader.data.library.WatchedFolder
+import app.honmani.reader.data.manga.MangaRotation
 import app.honmani.reader.sharedui.platform.PickedPlatformFile
 import app.honmani.reader.sharedui.platform.PickedPlatformFolder
 import app.honmani.reader.sharedui.platform.PlatformActions
@@ -303,6 +305,18 @@ class AndroidPlatformActions(
             controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             controller.hide(WindowInsetsCompat.Type.systemBars())
         }
+    }
+
+    override fun setRotation(rotation: MangaRotation) = runOnMain {
+        activity.requestedOrientation = when (rotation) {
+            MangaRotation.AUTO -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            MangaRotation.PORTRAIT -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+            MangaRotation.LANDSCAPE -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        }
+    }
+
+    override fun setVolumePageTurn(onTurn: ((next: Boolean) -> Unit)?) {
+        (activity as? MainActivity)?.volumePageTurn = onTurn
     }
 
     override val ankiProblem = mutableStateOf<AnkiProblemNotice?>(null)

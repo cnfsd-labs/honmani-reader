@@ -1,12 +1,14 @@
 package app.honmani.reader.ui.stats
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,7 +16,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -37,6 +43,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
@@ -53,6 +60,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
@@ -101,6 +109,7 @@ import app.honmani.reader.sharedui.resources.refold_nothing
 import app.honmani.reader.sharedui.resources.stats_best_streak
 import app.honmani.reader.sharedui.resources.stats_best_streak_now
 import app.honmani.reader.sharedui.resources.stats_books_finished
+import app.honmani.reader.sharedui.resources.stats_books_read
 import app.honmani.reader.sharedui.resources.stats_books_today
 import app.honmani.reader.sharedui.resources.stats_cards
 import app.honmani.reader.sharedui.resources.stats_characters
@@ -123,7 +132,7 @@ import app.honmani.reader.sharedui.resources.stats_how
 import app.honmani.reader.sharedui.resources.stats_keep_streak
 import app.honmani.reader.sharedui.resources.stats_lookup_rate
 import app.honmani.reader.sharedui.resources.stats_lookup_trend
-import app.honmani.reader.sharedui.resources.stats_lookups
+import app.honmani.reader.sharedui.resources.stats_lookups_reading
 import app.honmani.reader.sharedui.resources.stats_minutes
 import app.honmani.reader.sharedui.resources.stats_month
 import app.honmani.reader.sharedui.resources.stats_month_short
@@ -140,6 +149,7 @@ import app.honmani.reader.sharedui.resources.stats_speed_recent
 import app.honmani.reader.sharedui.resources.stats_speed_trend
 import app.honmani.reader.sharedui.resources.stats_speed_trend_empty
 import app.honmani.reader.sharedui.resources.stats_speed_value
+import app.honmani.reader.sharedui.resources.stats_speed_wait
 import app.honmani.reader.sharedui.resources.stats_streak
 import app.honmani.reader.sharedui.resources.stats_this_week
 import app.honmani.reader.sharedui.resources.stats_title
@@ -147,9 +157,9 @@ import app.honmani.reader.sharedui.resources.stats_today
 import app.honmani.reader.sharedui.resources.stats_today_none
 import app.honmani.reader.sharedui.resources.stats_total
 import app.honmani.reader.sharedui.resources.stats_under_a_minute
+import app.honmani.reader.sharedui.resources.stats_under_a_minute_short
 import app.honmani.reader.sharedui.resources.stats_vs_last_week
 import app.honmani.reader.sharedui.resources.stats_vs_month_before
-import app.honmani.reader.sharedui.resources.stats_vs_start
 import app.honmani.reader.sharedui.resources.stats_vs_week_before
 import app.honmani.reader.sharedui.resources.stats_week
 import app.honmani.reader.sharedui.resources.stats_week_chart
@@ -159,6 +169,7 @@ import app.honmani.reader.sharedui.resources.stats_with_audio
 import app.honmani.reader.sharedui.resources.stats_yesterday
 import app.honmani.reader.ui.InfoButton
 import app.honmani.reader.ui.InfoDialog
+import app.honmani.reader.ui.library.Cover
 import app.honmani.reader.ui.mediumDateFormat
 import app.honmani.reader.ui.review.ReadNext
 import app.honmani.reader.ui.review.ReadNextButton
@@ -191,6 +202,7 @@ fun StatisticsContent(
     /** What to read when nothing was read (today), and going there. */
     readNext: ReadNext? = null,
     onReadNext: (ReadNext) -> Unit = {},
+    onOpenBook: (Long) -> Unit = {},
     /** The reading calendar and the records, shown with all time. */
     calendar: @Composable () -> Unit = {},
     viewModel: StatisticsViewModel = viewModel(factory = StatisticsViewModel.factory(LocalHonmaniContainer.current)),
@@ -255,11 +267,18 @@ fun StatisticsContent(
                 val locale = LocalLocale.current.platformLocale
                 WeekStamps(summary.chart, remember(locale) { DateTimeFormatter.ofPattern("EEE", locale) })
             }
+            BooksRead(
+                summary.books.filter { (id, total) -> total.worthShowing && (id in current.titles || summary.period == StatsPeriod.TODAY) },
+                current,
+                summary.period,
+                onOpenBook,
+            )
             // Also on a day with reviews and no reading.
             if (current.reviews.count > 0) ReviewTiles(current.reviews)
             when (summary.period) {
-                StatsPeriod.TODAY, StatsPeriod.WEEK, StatsPeriod.MONTH -> {
-                    BooksToday(summary.books.filter { (_, total) -> total.worthShowing }, current.titles)
+                // The stamps say how the week goes; its chart is under "7 days".
+                StatsPeriod.TODAY -> Unit
+                StatsPeriod.WEEK, StatsPeriod.MONTH -> {
                     // The order of day and month is the language's, not a fixed European one.
                     val locale = LocalLocale.current.platformLocale
                     val dayFormat = remember(locale) {
@@ -267,15 +286,18 @@ fun StatisticsContent(
                     }
                     val monthFormat = remember(locale) { localizedDateFormat(locale, "MMMd") }
                     val weekdayFormat = remember(locale) { DateTimeFormatter.ofPattern("EEE", locale) }
+                    summary.bestDay?.let { best ->
+                        BestDay(best.day.format(remember(locale) { localizedDateFormat(locale, "EEEEMMMd") }), duration(best.seconds), characters(best.characters).takeIf { best.characters > 0 })
+                    }
                     BarChart(
                         title = stringResource(Res.string.stats_day_chart),
                         bars = summary.chart,
                         label = { it.day.format(dayFormat) },
                         axis = if (summary.period == StatsPeriod.MONTH) ChartAxis.Ends { it.day.format(monthFormat) } else ChartAxis.EveryBar { it.day.format(weekdayFormat) },
-                        // Under "Today" it starts on today, also when nothing was read yet.
-                        latest = summary.period == StatsPeriod.TODAY,
+                        // Told above, as the best day.
+                        nameHighest = summary.bestDay == null,
                     )
-                    if (summary.period != StatsPeriod.TODAY && current.reviews.count > 0) {
+                    if (current.reviews.count > 0) {
                         BarChart(
                             title = stringResource(Res.string.stats_review_chart),
                             // A bar's height is its cards.
@@ -440,7 +462,11 @@ private fun Headline(summary: PeriodSummary, onInfo: () -> Unit) {
                 val full = duration(summary.seconds)
                 Text(
                     // In whole minutes, so the words don't jump.
-                    duration(if (summary.seconds < 60) summary.seconds else (summary.seconds * growth()).toLong().coerceAtLeast(60)),
+                    when (summary.seconds) {
+                        0L -> full
+                        in 1L..59L -> stringResource(Res.string.stats_under_a_minute_short)
+                        else -> duration((summary.seconds * growth()).toLong().coerceAtLeast(60))
+                    },
                     style = MaterialTheme.typography.displayMedium,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
@@ -517,16 +543,19 @@ private fun ExportCard(icon: DrawableResource, title: String, note: String, onCl
 @Composable
 private fun Tiles(state: StatisticsUiState) {
     val summary = state.summary
-    val speedLabel = stringResource(if (summary.period == StatsPeriod.ALL) Res.string.stats_speed_recent else Res.string.stats_speed)
+    val allTime = summary.period == StatsPeriod.ALL
     val speedTile: @Composable (Modifier) -> Unit = { modifier ->
-        val speedValue = summary.charactersPerHour
-        val speedDetail = if (speedValue != null) {
-            listOfNotNull(stringResource(Res.string.book_per_hour), comparison(summary)).joinToString("\n")
+        val speedValue = if (allTime) summary.averageCharactersPerHour else summary.charactersPerHour
+        val speedDetail = if (speedValue == null) {
+            stringResource(Res.string.stats_speed_wait)
         } else {
-            null
+            listOfNotNull(
+                stringResource(Res.string.book_per_hour),
+                if (allTime) summary.charactersPerHour?.let { stringResource(Res.string.stats_speed_recent, number(it)) } else comparison(summary),
+            ).joinToString("\n")
         }
         StatTile(
-            label = speedLabel,
+            label = stringResource(Res.string.stats_speed),
             value = speedValue?.let { number(it) } ?: NO_VALUE,
             detail = speedDetail,
             mark = "速",
@@ -563,7 +592,7 @@ private fun Tiles(state: StatisticsUiState) {
     }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.height(IntrinsicSize.Min)) {
         StatTile(
-            label = stringResource(Res.string.stats_lookups),
+            label = stringResource(Res.string.stats_lookups_reading),
             value = number(state.lookups.toLong()),
             mark = "調",
             modifier = Modifier.weight(1f).fillMaxHeight(),
@@ -590,7 +619,7 @@ private fun ReviewTiles(reviews: ReviewTotals) {
         )
         StatTile(
             label = stringResource(Res.string.stats_review_time),
-            value = duration(reviews.millis / 1000),
+            value = (reviews.millis / 1000).let { if (it in 1L..59L) stringResource(Res.string.stats_under_a_minute_short) else duration(it) },
             mark = "時",
             modifier = Modifier.weight(1f).fillMaxHeight(),
         )
@@ -607,14 +636,12 @@ private fun comparison(summary: PeriodSummary): String? {
             StatsPeriod.TODAY -> Res.string.stats_vs_last_week
             StatsPeriod.WEEK -> Res.string.stats_vs_week_before
             StatsPeriod.MONTH -> Res.string.stats_vs_month_before
-            StatsPeriod.ALL -> Res.string.stats_vs_start
+            StatsPeriod.ALL -> return null
         },
     )
     val percent = ((now - before) * 100.0 / before).roundToInt()
     return when {
         percent > 0 -> stringResource(Res.string.stats_faster, percent, span)
-        // Harder books read slower: against the very first weeks that says nothing about the reader.
-        percent < 0 && summary.period == StatsPeriod.ALL -> null
         percent < 0 -> stringResource(Res.string.stats_slower, -percent, span)
         else -> stringResource(Res.string.stats_same_speed, span)
     }
@@ -629,7 +656,8 @@ fun StatTile(label: String, value: String, modifier: Modifier = Modifier, detail
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
       Box(Modifier.fillMaxSize()) {
-        if (mark != null) KanjiMark(mark, MaterialTheme.colorScheme.primary, alpha = 0.16f)
+        // Fainter where a line of small text runs across it.
+        if (mark != null) KanjiMark(mark, MaterialTheme.colorScheme.primary, alpha = if (detail == null) 0.16f else 0.10f)
         Column(
             modifier = Modifier.padding(horizontal = if (compact) 12.dp else 16.dp, vertical = if (compact) 8.dp else 16.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -655,55 +683,69 @@ fun StatTile(label: String, value: String, modifier: Modifier = Modifier, detail
     }
 }
 
-/** A book only glanced into (under a minute, nothing read) is no reading of today. */
-internal val DayTotal.worthShowing: Boolean get() = seconds >= 60 || characters > 0
+/** A book only glanced into (under half a minute, nothing read) is no reading of today. */
+internal val DayTotal.worthShowing: Boolean get() = seconds >= 30 || characters > 0
 
-/** Today's reading per book. */
+/** The books read in the period, as their covers on a shelf with the time spent in each; a tap opens one. */
 @Composable
-private fun BooksToday(books: List<Pair<Long, DayTotal>>, titles: Map<Long, String>) {
+private fun BooksRead(books: List<Pair<Long, DayTotal>>, state: StatisticsUiState, period: StatsPeriod, onOpen: (Long) -> Unit) {
     if (books.isEmpty()) return
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(
-                stringResource(Res.string.stats_books_today),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                stringResource(if (period == StatsPeriod.TODAY) Res.string.stats_books_today else Res.string.stats_books_read),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(horizontal = 16.dp).semantics { heading() },
             )
-            for ((bookId, total) in books) {
-                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    Text(
-                        titles[bookId] ?: stringResource(Res.string.stats_removed_book),
-                        style = MaterialTheme.typography.bodyLarge.ja(),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        listOfNotNull(duration(total.seconds), total.characters.takeIf { it > 0 }?.let { characters(it) }).joinToString(" · "),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(horizontal = 16.dp)) {
+                items(books.take(BOOKS_SHOWN), key = { it.first }) { (id, total) ->
+                    val title = state.titles[id] ?: stringResource(Res.string.stats_removed_book)
+                    Column(
+                        modifier = Modifier
+                            .width(84.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .then(if (id in state.openable) Modifier.clickable(role = Role.Button) { onOpen(id) } else Modifier)
+                            .semantics(mergeDescendants = true) {},
+                    ) {
+                        Cover(title, state.covers[id], corner = 6.dp)
+                        Text(
+                            title,
+                            style = MaterialTheme.typography.labelMedium.ja(),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 6.dp),
+                        )
+                        Text(
+                            if (total.seconds < 60) stringResource(Res.string.stats_under_a_minute_short) else duration(total.seconds),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
         }
     }
 }
 
+/** More than this many covers are no overview any more: the ones read longest. */
+private const val BOOKS_SHOWN = 24
+
 /**
  * Minutes read per bar: thin bars in the accent colour from a quiet baseline; tapping a bar
  * shows its [label] and values above the chart (the latest bar's by default).
  */
 @Composable
-private fun BarChart(title: String, bars: List<DayTotal>, label: @Composable (DayTotal) -> String, axis: ChartAxis, latest: Boolean = false,
+private fun BarChart(title: String, bars: List<DayTotal>, label: @Composable (DayTotal) -> String, axis: ChartAxis, nameHighest: Boolean = true,
     /** What a bar's height says, in words, and the height of the smallest full scale. */
     amount: @Composable (Long) -> String = { duration(it) },
     least: Float = 60f,
 ) {
     if (bars.isEmpty()) return
-    var selected by rememberSaveable(bars.size, latest) { mutableStateOf(bars.indexOfLast { it.seconds > 0 }.takeIf { it >= 0 && !latest } ?: bars.lastIndex) }
+    var selected by rememberSaveable(bars.size) { mutableStateOf(bars.indexOfLast { it.seconds > 0 }.takeIf { it >= 0 } ?: bars.lastIndex) }
     val bar = bars[selected.coerceIn(bars.indices)]
     val growth = rememberGrowth(bars)
     val color = MaterialTheme.colorScheme.primary
@@ -815,7 +857,7 @@ private fun BarChart(title: String, bars: List<DayTotal>, label: @Composable (Da
             val highest = summary.highest
             val totals = listOfNotNull(
                 stringResource(Res.string.stats_chart_total, amount(summary.totalSeconds)),
-                highest?.takeIf { it != bars.getOrNull(selected) }?.let { stringResource(Res.string.stats_chart_highest, label(it), amount(it.seconds)) },
+                highest?.takeIf { nameHighest && it != bars.getOrNull(selected) }?.let { stringResource(Res.string.stats_chart_highest, label(it), amount(it.seconds)) },
             ).joinToString(" \u00B7 ")
             Text(totals, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

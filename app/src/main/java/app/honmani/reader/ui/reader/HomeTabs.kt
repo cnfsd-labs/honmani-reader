@@ -113,7 +113,7 @@ internal fun HomeTabs(
         overlays.ankiSettingsShown = false
     }
     val counts = mapOf(HomeTab.WORDS to reviewDue)
-    val mangaShelf by container.mangaShelfSettings.open.collectAsStateWithLifecycle()
+    val mangaShelf by container.mangaShelfSettings.named.collectAsStateWithLifecycle()
     val windowSize = LocalWindowInfo.current.containerSize
     // In landscape (wider than tall) the tabs go at the side and the screens get no bottom bar.
     val atTheSide = windowSize.width > windowSize.height

@@ -36,4 +36,13 @@ class ReviewSentencesTest {
         assertEquals("猫だ。", ReviewSentences.pick(word("猫だ。", 0, 1), emptyList(), 0)!!.text)
         assertNull(ReviewSentences.pick(word(), emptyList(), 0))
     }
+
+    @Test
+    fun aStrayBracketAtTheStartIsLeftOut_andTheWordStaysMarked() {
+        val shown = ReviewSentences.pick(word(), listOf(lookup("）　猫は寝る。", 2, 3)), 0)!!
+        assertEquals("猫は寝る。", shown.text)
+        assertEquals("猫", shown.text.substring(shown.start, shown.end))
+        // An opening bracket belongs to it.
+        assertEquals("「猫だ。」", ReviewSentences.pick(word("「猫だ。」", 1, 2), emptyList(), 0)!!.text)
+    }
 }

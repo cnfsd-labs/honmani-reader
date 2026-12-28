@@ -11,12 +11,12 @@ class BooksTodayTest {
 
     @Test
     fun aBookOnlyGlancedIntoIsLeftOut() {
-        assertFalse(total(seconds = 59, characters = 0).worthShowing)
+        assertFalse(total(seconds = 29, characters = 0).worthShowing)
     }
 
     @Test
-    fun aMinuteOrAnythingReadCounts() {
-        assertTrue(total(seconds = 60, characters = 0).worthShowing)
+    fun halfAMinuteOrAnythingReadCounts() {
+        assertTrue(total(seconds = 30, characters = 0).worthShowing)
         assertTrue(total(seconds = 5, characters = 1).worthShowing)
     }
 }

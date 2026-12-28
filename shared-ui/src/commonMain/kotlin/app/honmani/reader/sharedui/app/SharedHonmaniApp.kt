@@ -810,7 +810,7 @@ private fun SharedHonmaniShell(
 
                     else -> {
                         val counts = mapOf(HomeTab.WORDS to dueToday.size)
-                        val mangaShelf by container.mangaShelfSettings.open.collectAsState()
+                        val mangaShelf by container.mangaShelfSettings.named.collectAsState()
                         fun selectTab(tab: HomeTab) {
                             // The open tab again: on to its next page, as on the phone.
                             if (tab == selectedTab && tab == HomeTab.LIBRARY) libraryTaps++

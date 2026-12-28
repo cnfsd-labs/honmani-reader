@@ -12,6 +12,7 @@ import app.honmani.reader.data.HonmaniDatabase
 import app.honmani.reader.data.decks.DeckCard
 import app.honmani.reader.data.decks.DeckExtras
 import app.honmani.reader.data.review.Grade
+import app.honmani.reader.data.review.ReviewFilter
 import app.honmani.reader.data.review.ReviewRepository
 import app.honmani.reader.data.review.ReviewRules
 import app.honmani.reader.data.settings.ReviewAutoPlay
@@ -665,6 +666,37 @@ class ReviewViewModelTest {
         waitFor(model) { it.card == null && !it.loading }
         assertEquals(0, model.state.value.heldBack)
         assertEquals(2, model.state.value.remembered)
+    }
+
+    @Test
+    fun afterAGroupTheEndTellsWhatElseIsDueTodayAndGoesOnWithIt() {
+        var time = System.currentTimeMillis() - 100 * ReviewRules.DAY_MS
+        val reviews = ReviewRepository(database, now = { time })
+        runBlocking {
+            for ((expression, reading) in listOf("猫" to "ねこ", "犬" to "いぬ", "鳥" to "とり")) {
+                word(expression, reading, 1.0)
+                val id = database.wordDao().find(expression, reading)!!.id
+                reviews.introduce(id)
+                reviews.record(id, Grade.GOOD)
+            }
+            database.wordDao().find("猫", "ねこ")!!.let { database.wordDao().setStarred(it.id, true) }
+        }
+        time = System.currentTimeMillis()
+        val model = ReviewViewModel(
+            reviews, WordRepository(database), settings, filter = { ReviewFilter { it.starred } }, withNew = { false }, audio = audio,
+        ).also { owned += it }
+        model.start()
+        waitFor(model) { it.card?.expression == "猫" }
+        assertEquals(1, model.state.value.remaining)
+        model.reveal()
+        model.gotIt()
+        waitFor(model) { it.card == null && !it.loading }
+        assertEquals(2, model.state.value.dueToday)
+
+        model.reviewToday()
+        waitFor(model) { it.card != null }
+        assertEquals(2, model.state.value.remaining)
+        assertEquals(0, model.state.value.dueToday)
     }
 
     @Test

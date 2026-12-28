@@ -258,6 +258,12 @@
     <string name="aozora_difficulty">Approximate difficulty %1$d</string>
     <string name="aozora_difficulty_details">Approximate difficulty (1–100): %1$s</string>
     <string name="aozora_length">Length: about %1$s</string>
+    <!-- 1: the length in characters, 2: "3 pages" -->
+    <string name="aozora_length_pages">%1$s (%2$s)</string>
+    <plurals name="aozora_pages">
+        <item quantity="one">%1$d page</item>
+        <item quantity="other">%1$d pages</item>
+    </plurals>
     <string name="aozora_add">Download and read</string>
     <string name="aozora_error_list_network">The list could not be loaded. Check your internet connection and try again.</string>
     <string name="aozora_error_list_new">The list needs a newer version of Honmani.</string>
@@ -545,6 +551,7 @@
     <!-- In the Learning list: read so often without a lookup that it counts as known; its reviews go on -->
     <string name="word_known_by_reading">Known by reading</string>
     <string name="word_progress">%1$d% known</string>
+    <string name="word_progress_how">How well you know this word. It rises each time you read past the word in a book without looking it up, and with every review you get right. Looking it up again lowers it. At 100% the word moves to Known.</string>
     <plurals name="word_read_times">
         <item quantity="one">read %1$d time</item>
         <item quantity="other">read %1$d times</item>
@@ -667,6 +674,7 @@
     <!-- Once, after the first lookup in a book -->
     <string name="reader_saved_hint">Words you look up are saved in Words, for review, and stay marked in the book while you learn them. Particles are left out.</string>
     <string name="reader_menu_hint">Swipe up or tap the bottom edge for the reader menu</string>
+    <string name="reader_menu_hint_open">Open it</string>
     <string name="reader_menu_settings">Reader settings</string>
     <string name="reader_menu_search">Search in book</string>
     <string name="reader_menu_search_short">Search</string>
@@ -1293,7 +1301,7 @@
     <string name="inflection_potential_or_passive">passive or potential (is …-ed / can …)</string>
     <string name="inflection_causative">causative (make / let …)</string>
     <string name="inflection_causative_short">causative, colloquial (make / let …)</string>
-    <string name="inflection_volitional">volitional (let's … / I'll …)</string>
+    <string name="inflection_volitional">volitional (let's … / I'll …; with とする: try to, be about to)</string>
     <string name="inflection_imperative">imperative (do …!)</string>
     <string name="inflection_conditional_ba">conditional ば (if …)</string>
     <string name="inflection_conditional_tara">conditional たら (if / when …)</string>
@@ -1331,6 +1339,7 @@
     <string name="picture_viewer_close">Close picture</string>
     <string name="lookup_dont_count">Don't save this lookup</string>
     <string name="lookup_dont_count_note">Takes back this one lookup</string>
+    <string name="lookup_star_note">Review starred words on their own, find them in one list</string>
     <string name="lookup_mark_known_note">No more marks in books</string>
     <string name="lookup_not_counted">Lookup of %1$s not saved</string>
     <string name="lookup_copy_word">Copy word</string>
@@ -1412,6 +1421,10 @@
         <item quantity="one">card to practise</item>
         <item quantity="other">cards to practise</item>
     </plurals>
+    <plurals name="review_page_deck_cards">
+        <item quantity="one">card today</item>
+        <item quantity="other">cards today</item>
+    </plurals>
     <string name="review_page_no_cards_title">No cards here</string>
     <string name="review_page_no_cards_body">None of the words you are learning comes up in this book, or it has not been measured yet.</string>
     <string name="review_scope_title">What to review</string>
@@ -1431,6 +1444,7 @@
     <string name="settings_deck_import">Study an Anki deck</string>
     <string name="settings_deck_import_details">Adds a deck file (.apkg) to your reviews, with its sound and pictures.</string>
     <string name="deck_add">Add an Anki deck…</string>
+    <string name="deck_settings_intro">Its words join your reviews with their sound and pictures. How often a word comes is worked out here, not in Anki.</string>
     <string name="deck_add_hint">A file ending in .apkg, for example from ankiweb.net/shared/decks</string>
     <string name="deck_about">About this deck: %1$s</string>
     <string name="deck_reading_file">Reading the deck…</string>
@@ -1553,6 +1567,11 @@
     <string name="review_done_tomorrow">due tomorrow</string>
     <string name="review_done_known_words">Now Known: %1$s</string>
     <string name="review_done_known_words_more">Now Known: %1$s and %2$d more</string>
+    <plurals name="review_done_still_today">
+        <item quantity="one">%1$d more card is due today.</item>
+        <item quantity="other">%1$d more cards are due today.</item>
+    </plurals>
+    <string name="review_go_on_today">Go on with today's reviews</string>
     <plurals name="review_done_held_back">
         <item quantity="one">%1$d more card is due. Your daily limit keeps it for later, so reviews stay short.</item>
         <item quantity="other">%1$d more cards are due. Your daily limit keeps them for the coming days, most overdue first, so reviews stay short.</item>
@@ -1569,7 +1588,7 @@
     <string name="review_done_close">Close</string>
     <string name="review_continue_reading">Continue reading %1$s</string>
     <string name="review_go_to_library">Go to Books</string>
-    <string name="review_bury">Bury until tomorrow</string>
+    <string name="review_bury">Skip until tomorrow</string>
     <string name="review_mark_known">Mark as known</string>
     <string name="review_mark_known_note">Counts as known, asked again much later</string>
     <string name="review_suspend">Don't review</string>
@@ -1927,15 +1946,16 @@
         <item quantity="other">about %1$d pages of a paperback</item>
     </plurals>
     <string name="stats_in_print_books">about %1$s paperbacks</string>
-    <string name="stats_speed_recent">Speed, last 2 weeks</string>
+    <string name="stats_speed_recent">last 2 weeks: %1$s</string>
     <string name="stats_faster">▲ %1$d% vs. %2$s</string>
     <string name="stats_slower">▼ %1$d% vs. %2$s</string>
     <string name="stats_same_speed">Same as %1$s</string>
     <string name="stats_vs_last_week">the 7 days before today</string>
     <string name="stats_vs_week_before">the 7 days before</string>
     <string name="stats_vs_month_before">the 30 days before</string>
-    <string name="stats_vs_start">your first 2 weeks</string>
-    <string name="stats_books_today">Books today</string>
+    <string name="stats_books_today">Read today</string>
+    <string name="stats_books_read">What you read</string>
+    <string name="stats_best_day">Your best day</string>
     <string name="stats_removed_book">Removed book</string>
     <string name="stats_week_chart">Reading time per week, last %1$d weeks</string>
     <string name="stats_day_chart">Reading time per day</string>
@@ -1966,6 +1986,7 @@
         <item quantity="other">%1$s characters</item>
     </plurals>
     <string name="stats_speed">Reading speed</string>
+    <string name="stats_speed_wait">after 10 minutes of reading</string>
     <string name="stats_speed_value">%1$s characters/hour</string>
     <string name="stats_reviews">Cards reviewed</string>
     <string name="review_remove_note">Deletes the word and its sentences</string>
@@ -1979,9 +2000,11 @@
     <string name="stats_review_time">Review time</string>
     <string name="stats_books_finished">Books finished</string>
     <string name="stats_lookups">Lookups</string>
+    <string name="stats_lookups_reading">Lookups while reading</string>
     <string name="stats_how">Time counts while a book is on screen; after 5 minutes without a page turn or tap it stops. Time with an audiobook or Read aloud playing is also counted as time with audio. Characters count for pages on screen for at least 5 seconds; pages flicked past and jumps through the table of contents don't.</string>
     <string name="stats_no_time">0 min</string>
     <string name="stats_under_a_minute">under a minute</string>
+    <string name="stats_under_a_minute_short">&lt; 1 min</string>
     <string name="stats_minutes">%1$d min</string>
     <string name="stats_hours_minutes">%1$d h %2$d min</string>
     <string name="stats_book_time">Time spent</string>
@@ -2464,6 +2487,47 @@
     <string name="reader_jump_back">Back to where you were</string>
     <string name="manga_crop_margins">Cut empty page margins</string>
     <string name="manga_bubble_frames">Frames around speech bubbles</string>
+    <!-- The viewer's sheet for how pages look and turn -->
+    <string name="manga_display">Brightness and display</string>
+    <string name="manga_display_title">Manga pages</string>
+    <string name="manga_display_as_drawn">As drawn</string>
+    <string name="manga_display_dim">Darker</string>
+    <string name="manga_display_warm">Warmer, for the evening</string>
+    <string name="manga_display_invert">White on black</string>
+    <string name="manga_display_rotation">Screen</string>
+    <string name="manga_rotation_auto">Turns with the phone</string>
+    <string name="manga_rotation_portrait">Upright</string>
+    <string name="manga_rotation_landscape">Sideways</string>
+    <string name="manga_display_page_number">Page number</string>
+    <string name="manga_display_page_number_details">Small, at the bottom of the page</string>
+    <string name="manga_display_pair_wide">Two pages only on a wide screen</string>
+    <string name="manga_display_pair_wide_details">Held upright, one page at a time</string>
+    <string name="manga_display_pair_shift">Pair the pages the other way round</string>
+    <string name="manga_display_pair_shift_details">If the halves of a double page are not next to each other</string>
+    <string name="manga_page_save">Save the picture</string>
+    <string name="manga_page_send">Send the picture</string>
+    <string name="manga_page_as_cover">Use as the cover</string>
+    <string name="manga_page_send_failed">The page could not be saved.</string>
+    <string name="manga_cover_done">This page is the cover now.</string>
+    <string name="manga_turn_on">Or turn the page once more</string>
+    <string name="manga_chapters_title">Chapters</string>
+    <plurals name="manga_chapters_selected">
+        <item quantity="one">%1$d chapter</item>
+        <item quantity="other">%1$d chapters</item>
+    </plurals>
+    <string name="manga_select">Select</string>
+    <string name="manga_select_all">Select all</string>
+    <string name="manga_read_up_to">Read up to here</string>
+    <string name="manga_bookmark">Bookmark</string>
+    <string name="manga_bookmark_remove">Remove bookmark</string>
+    <string name="manga_filter_all">All</string>
+    <string name="manga_filter_bookmarked">Bookmarked</string>
+    <string name="manga_first_first">First on top</string>
+    <string name="manga_last_first">Last on top</string>
+    <string name="manga_none_bookmarked">No bookmarked chapters. Hold a chapter to bookmark it.</string>
+    <string name="manga_none_unread">Everything here is read.</string>
+    <string name="settings_manga_display_summary">Darker or warmer pages, rotation, page number, two pages</string>
+    <string name="search_words_manga_display">manga brightness dim dark night warm blue light filter colour color invert rotation rotate orientation lock landscape portrait page number crop border margins spread double</string>
     <string name="manga_add">Add manga</string>
     <string name="manga_add_folder">Add manga folder</string>
     <string name="manga_add_folder_details">Mihon: choose the folder “Mihon” itself, not “downloads” inside it. Then the chapters you read there are marked as read here too.</string>
@@ -2524,7 +2588,7 @@
         <item quantity="other">Estimated from the text of %1$d pages</item>
     </plurals>
     <string name="manga_difficulty_none">The difficulty is worked out once some of its text has been recognised.</string>
-    <string name="manga_ocr_button">OCR</string>
+    <string name="manga_ocr_button">Prepare text</string>
     <string name="manga_ocr_open_failed">This chapter’s pages could not be opened.</string>
     <string name="manga_models_hint">To tap words, download the text recognition once (%1$d MB)</string>
     <string name="manga_models_downloading">Downloading the text recognition… %1$d%. You can go on reading.</string>
@@ -2565,8 +2629,8 @@
     <string name="manga_status_unread">Unread</string>
     <string name="manga_page">Page %1$d</string>
     <string name="manga_page_of">Page %1$d of %2$d</string>
-    <string name="manga_ocr_pages">OCR %1$d/%2$d</string>
-    <string name="manga_ocr_some">OCR started</string>
+    <string name="manga_ocr_pages">Text ready: %1$d of %2$d</string>
+    <string name="manga_ocr_some">Text partly ready</string>
     <string name="manga_ocr_page_progress">Recognising text: page %1$d of %2$d</string>
     <string name="manga_reading_direction">Reading direction</string>
     <string name="manga_mode_rtl">Right to left</string>
@@ -2574,9 +2638,9 @@
     <string name="manga_mode_spread">Two pages, right to left</string>
     <string name="manga_mode_continuous">Continuous, downwards</string>
     <string name="manga_mode_snap">Page by page, downwards</string>
-    <string name="manga_mode_rtl_short">RTL</string>
-    <string name="manga_mode_ltr_short">LTR</string>
-    <string name="manga_mode_spread_short">Spread</string>
+    <string name="manga_mode_rtl_short">Right to left</string>
+    <string name="manga_mode_ltr_short">Left to right</string>
+    <string name="manga_mode_spread_short">Two pages</string>
     <string name="manga_mode_continuous_short">Continuous</string>
     <string name="manga_mode_snap_short">Downwards</string>
     <string name="manga_read_by">Text read with %1$s</string>

@@ -8,16 +8,6 @@
  */
 package app.honmani.reader.sharedui.manga
 
-import app.honmani.reader.sharedui.resources.Res
-import app.honmani.reader.sharedui.resources.manga_back_to_series
-import app.honmani.reader.sharedui.resources.manga_chapter_finished
-import app.honmani.reader.sharedui.resources.manga_next_chapter
-import app.honmani.reader.sharedui.resources.manga_no_more_chapters
-import app.honmani.reader.sharedui.resources.manga_no_more_chapters_details
-import app.honmani.reader.sharedui.resources.manga_open_mihon
-import app.honmani.reader.sharedui.resources.manga_stay
-import app.honmani.reader.sharedui.resources.manga_up_next
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -41,6 +31,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.data.manga.MangaChapter
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.manga_back_to_series
+import app.honmani.reader.sharedui.resources.manga_chapter_finished
+import app.honmani.reader.sharedui.resources.manga_next_chapter
+import app.honmani.reader.sharedui.resources.manga_no_more_chapters
+import app.honmani.reader.sharedui.resources.manga_no_more_chapters_details
+import app.honmani.reader.sharedui.resources.manga_open_mihon
+import app.honmani.reader.sharedui.resources.manga_stay
+import app.honmani.reader.sharedui.resources.manga_turn_on
+import app.honmani.reader.sharedui.resources.manga_up_next
+import org.jetbrains.compose.resources.stringResource
 
 /** Shown after the last page: the next chapter, or where to get one. */
 @Composable
@@ -87,6 +88,13 @@ internal fun ChapterEndCard(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(stringResource(Res.string.manga_next_chapter))
+                    }
+                    if (onStay != null) {
+                        Text(
+                            text = stringResource(Res.string.manga_turn_on),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
                 ChapterEndState.NoMoreDownloadedChapters -> {

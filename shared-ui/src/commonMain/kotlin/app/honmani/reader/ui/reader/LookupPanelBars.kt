@@ -83,6 +83,7 @@ import app.honmani.reader.sharedui.resources.lookup_match_longer
 import app.honmani.reader.sharedui.resources.lookup_match_shorter
 import app.honmani.reader.sharedui.resources.lookup_read_aloud_from_here
 import app.honmani.reader.sharedui.resources.lookup_read_sentence
+import app.honmani.reader.sharedui.resources.lookup_star_note
 import app.honmani.reader.sharedui.resources.review_not_a_word_note
 import app.honmani.reader.ui.theme.ja
 import org.jetbrains.compose.resources.StringResource
@@ -435,6 +436,7 @@ private fun MenuLabel(label: StringResource) {
     val note = when (label) {
         Res.string.action_mark_learned -> Res.string.lookup_mark_known_note
         Res.string.action_ignore_word -> Res.string.review_not_a_word_note
+        Res.string.action_star_word -> Res.string.lookup_star_note
         Res.string.lookup_dont_count -> Res.string.lookup_dont_count_note
         else -> null
     }

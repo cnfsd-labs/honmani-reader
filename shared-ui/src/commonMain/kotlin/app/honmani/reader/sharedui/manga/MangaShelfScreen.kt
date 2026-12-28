@@ -46,6 +46,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
@@ -120,6 +121,7 @@ import app.honmani.reader.sharedui.resources.manga_backup_hint
 import app.honmani.reader.sharedui.resources.manga_empty_folders_message
 import app.honmani.reader.sharedui.resources.manga_empty_message
 import app.honmani.reader.sharedui.resources.manga_empty_no_dictionary
+import app.honmani.reader.sharedui.resources.manga_chapters
 import app.honmani.reader.sharedui.resources.manga_empty_title
 import app.honmani.reader.sharedui.resources.manga_folder_choose
 import app.honmani.reader.sharedui.resources.manga_import_failed
@@ -489,6 +491,7 @@ fun MangaShelfScreen(
                                     if (next != null) onOpenChapter(id, next.canonicalChapterKey) else onOpenSeries(id)
                                 },
                                 onDetails = { detailsFor = entry.series.seriesId },
+                                onChapters = { onOpenSeries(entry.series.seriesId) },
                                 modifier = if (motion) Modifier.animateItem() else Modifier,
                             )
                         }
@@ -637,6 +640,7 @@ private fun MangaCard(
     skill: Int?,
     onOpen: () -> Unit,
     onDetails: () -> Unit,
+    onChapters: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val interactions = remember { MutableInteractionSource() }
@@ -685,6 +689,16 @@ private fun MangaCard(
                 IconButton(onClick = onDetails, modifier = Modifier.padding(top = 2.dp).size(28.dp).shownWhilePointed(interactions)) {
                     Icon(Icons.Filled.MoreVert, contentDescription = stringResource(Res.string.library_selection_details))
                 }
+            } else {
+                // A tap on the cover reads on; the way to the chapters must be seen, too.
+                IconButton(onClick = onChapters, modifier = Modifier.padding(top = 2.dp).size(32.dp)) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.List,
+                        contentDescription = stringResource(Res.string.manga_chapters),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
             }
         }
         Text(
@@ -721,8 +735,7 @@ internal fun MangaCoverThumbnail(
     modifier: Modifier = Modifier,
 ) {
     val file = remember(series.coverThumbPath, series.seriesId, dataDir) {
-        val explicit = series.coverThumbPath?.let(::File)?.takeIf { it.isFile }
-        explicit ?: dataDir?.let { mangaCoverFile(it, series.seriesId) }?.takeIf { it.isFile }
+        mangaSeriesCover(series, dataDir)
     }
     val cover by rememberCover(file, remember(file) { file?.lastModified() ?: 0 })
     val bitmap = cover?.picture

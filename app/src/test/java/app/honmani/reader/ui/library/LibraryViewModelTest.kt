@@ -958,6 +958,14 @@ class LibraryViewModelTest {
     }
 
     @Test
+    fun aBookOpenedButNotPagedYetIsOfferedToContinueToo() = runBlocking {
+        val neko = addAndWait("neko.epub", TestBooks.epub())
+        dao.setLastOpened(neko.id, 1L)
+
+        assertEquals(neko.id, viewModel.uiState.first { it.continueBook != null }.continueBook!!.id)
+    }
+
+    @Test
     fun aSwipedAwayBubbleStaysAwayUntilABookIsOpenedAgain() = runBlocking {
         val dismissed = MutableStateFlow<String?>(null)
         val library = LibraryViewModel(

@@ -334,6 +334,7 @@ data class BackupMangaChapter(
     val status: String,
     val lastPage: Int = 0,
     val pageCount: Int = 0,
+    val bookmarked: Boolean = false,
     val lastReadMs: Long = 0,
     val updatedMs: Long = 0,
 )

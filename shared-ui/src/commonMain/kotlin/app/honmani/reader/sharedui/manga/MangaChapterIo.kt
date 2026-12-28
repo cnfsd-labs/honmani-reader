@@ -18,6 +18,7 @@ import app.honmani.reader.data.manga.MangaLibraryStore
 import app.honmani.reader.data.manga.MangaOcrJobStatus
 import app.honmani.reader.data.manga.MangaPageOcr
 import app.honmani.reader.data.manga.MangaReadingMode
+import app.honmani.reader.data.manga.MangaSeries
 import app.honmani.reader.data.manga.MangaWatchedFolder
 import app.honmani.reader.data.manga.MokuroParser
 import app.honmani.reader.data.manga.ScannedMangaSeries
@@ -126,6 +127,11 @@ internal class MangaPageLoader(
 }
 
 internal fun mangaCoversDir(dataDir: File): File = File(dataDir, "manga-covers")
+
+/** The picture a series shows on the shelf: the one chosen for it, else its own; null without one. */
+internal fun mangaSeriesCover(series: MangaSeries, dataDir: File?): File? =
+    series.coverThumbPath?.let(::File)?.takeIf { it.isFile }
+        ?: dataDir?.let { mangaCoverFile(it, series.seriesId) }?.takeIf { it.isFile }
 
 internal fun mangaCoverFile(dataDir: File, seriesId: String): File {
     val safeId = seriesId

@@ -97,7 +97,8 @@ data class ReaderSettings(
         put(VIEW_MODE, if (paginated) PAGINATED else CONTINUOUS)
         put(VERTICAL_SNAP, flag(verticalPageSnap))
         put(HIDE_FURIGANA, flag(!furigana))
-        put(CHARACTER_COUNTER, flag(showProgress))
+        // ttu's "78 / 3418" reads like pages but counts characters.
+        put(CHARACTER_COUNTER, flag(false))
         put(PERCENTAGE, flag(showProgress))
         put(PROGRESS_BAR, flag(progressBar))
         put(WORD_MARKS, wordMarks.storage)
@@ -157,7 +158,7 @@ data class ReaderSettings(
 
         /** Only the progress counter's values, for the reader's menu (the rest stays as it is). */
         fun progressStorage(show: Boolean): Map<String, String> =
-            mapOf(CHARACTER_COUNTER to flag(show), PERCENTAGE to flag(show))
+            mapOf(CHARACTER_COUNTER to flag(false), PERCENTAGE to flag(show))
 
         /** The settings from ttu's stored values ([key] to value, null for unset). */
         fun fromStorage(values: Map<String, String?>): ReaderSettings {
@@ -173,7 +174,7 @@ data class ReaderSettings(
                 paginated = values[VIEW_MODE]?.let { it != CONTINUOUS } ?: defaults.paginated,
                 verticalPageSnap = flag(VERTICAL_SNAP, defaults.verticalPageSnap),
                 furigana = !flag(HIDE_FURIGANA, !defaults.furigana),
-                showProgress = flag(CHARACTER_COUNTER, defaults.showProgress) || flag(PERCENTAGE, defaults.showProgress),
+                showProgress = flag(CHARACTER_COUNTER, false) || flag(PERCENTAGE, defaults.showProgress),
                 progressBar = flag(PROGRESS_BAR, defaults.progressBar),
                 wordMarks = WordMarksMode.fromStorage(values[WORD_MARKS]),
                 keepScreenOn = flag(WAKE_LOCK, defaults.keepScreenOn),

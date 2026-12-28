@@ -183,7 +183,7 @@ Format: do -> expect. Run what a change touches; the Release pass for every rele
   (system touch feedback, logged under `Honmani.haptic`) and, with Sounds on (see Appearance below), a
   sound. The end screen shows the result and animates in. Front = sentence with
   the word marked; tap = answer; Forgot / Got it (or swipe); Undo; Back mid-session keeps answers.
-- ⋮: Bury until tomorrow, Mark as known, Don't review, Review now, Edit meaning, Correct furigana (field per
+- ⋮: Skip until tomorrow, Mark as known, Don't review, Review now, Edit meaning, Correct furigana (field per
   kanji part, kana only, Reset; also in the panel ⋮; changes only Honmani's built furigana, never the
   book), Add/Edit note (max 500 chars; back of the card; empty removes; survives re-lookup, remove and
   take back, restore; Words shows it), Look up, Open in book (at the sentence; Back -> Words), Not a
@@ -563,17 +563,23 @@ adb shell bmgr enable false
 - Tap the page's middle -> the bars and Android's status bar go, the page doesn't move; leave the viewer -> the status bar is back.
 - Tap a bubble low on the page: the page slides up until the bubble is over the panel, and back when it closes. A word learned there:
   its review answer shows the panel (Settings -> Flashcards -> manga picture), a tap makes it large.
+- Tap one edge quickly, about three times a second -> every tap turns a page, none is lost; the bars go away with the first turn.
+- Volume buttons turn pages (Settings -> Reading page -> volume buttons); outside the manga they change the volume again.
+- Past the last page the next chapter is announced; one more swipe or edge tap opens it, a swipe back stays.
+- The slider button at the top: darker, warmer, white on black, rotation lock (free again after leaving), page number; two pages: only sideways,
+  "the other way round" shifts the pairs. Hold a finger on a page -> save, send, use as cover.
+- Chapter list: hold a chapter -> choose several, "Read up to here", bookmark; Unread and Bookmarked, first or last on top.
 - Leave a manga open, lock the phone for ten minutes -> Progress, Statistics: "Today" has not grown.
 - The panel's definitions look as in a book: furigana above example sentences, nothing underlined; a tap on a character looks it up.
 - Slider: a tick for each page, the thumb stays under the finger (`logcat -s Honmani.haptic`). Speech bubble symbol -> frames on and off.
 - Double tap right after a swipe, while the page still moves -> it zooms at once; a single tap then still only stops or shows the bars.
 - Tap a word in a bubble, also in its middle -> that word, marked on the page; a tap on another word of its sentence in the panel moves both.
-- ⋮ -> "Cut empty page margins" (off by default; not in continuous mode): the drawing fills the screen, taps still hit their words,
+- Slider button -> "Cut empty page margins" (off by default; not in continuous mode): the drawing fills the screen, taps still hit their words,
   double tap and pinch as before; two pages side by side meet without a gap. Off -> whole pages.
 - "Read the bubble again" in the word's menu (⋮), then tap another bubble at once: the panel stays on the second.
 - Long-press drag or the pencil -> the box is read; no text recognition -> the download page, back -> the same page; "Download" in the hint starts it in place, with its progress; `.mokuro` chapters work anyway.
 - Add to Anki -> card with the panel's picture; without AnkiDroid's permission it is asked for first.
-- "OCR chapter": notification with progress and Cancel, goes on in the background, resumes.
+- "Prepare text" on a chapter: notification with progress and Cancel, goes on in the background, resumes.
 - A word looked up in a bubble: Words -> the word -> "Open in manga" shows that page; back without turning a page -> the chapter still
   continues where it was. Chapter file deleted and scanned -> no "Open in manga". The review card's menu has it too.
 - Last page -> end card (next chapter, back); reopen -> same page.

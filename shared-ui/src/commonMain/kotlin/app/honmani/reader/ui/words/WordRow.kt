@@ -31,14 +31,18 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -91,6 +95,7 @@ import app.honmani.reader.sharedui.resources.word_label_star
 import app.honmani.reader.sharedui.resources.word_not_selected
 import app.honmani.reader.sharedui.resources.word_note_line
 import app.honmani.reader.sharedui.resources.word_progress
+import app.honmani.reader.sharedui.resources.word_progress_how
 import app.honmani.reader.sharedui.resources.word_read_times
 import app.honmani.reader.sharedui.resources.word_selected
 import app.honmani.reader.sharedui.resources.word_starred
@@ -99,6 +104,7 @@ import app.honmani.reader.sharedui.resources.words_lookup_count
 import app.honmani.reader.sharedui.resources.words_read_no_entry
 import app.honmani.reader.sharedui.resources.words_saved_at
 import app.honmani.reader.sharedui.resources.words_select_start
+import app.honmani.reader.ui.InfoDialog
 import app.honmani.reader.ui.ProgressBar
 import app.honmani.reader.ui.onSecondaryClick
 import app.honmani.reader.ui.reader.FrequencyBadge
@@ -184,7 +190,18 @@ internal fun ReadWordRow(expression: String, reads: Int, details: ReadWordDetail
 private fun WordProgressBar(progress: Float, inWords: Boolean) {
     val percent = WordProgress.shownPercent(progress)
     val spoken = if (percent == 100) stringResource(Res.string.word_known_by_reading) else stringResource(Res.string.word_progress, percent)
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.clearAndSetSemantics { contentDescription = spoken }) {
+    var explaining by rememberSaveable { mutableStateOf(false) }
+    if (explaining) InfoDialog(spoken, stringResource(Res.string.word_progress_how), onDismiss = { explaining = false })
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier
+            .then(if (inWords) Modifier.clickable(role = Role.Button) { explaining = true } else Modifier)
+            .clearAndSetSemantics {
+                contentDescription = spoken
+                if (inWords) onClick { explaining = true; true }
+            },
+    ) {
         ProgressBar(progress = { progress }, modifier = Modifier.width(48.dp), growIn = false)
         if (inWords) {
             Text(spoken, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1, softWrap = false)

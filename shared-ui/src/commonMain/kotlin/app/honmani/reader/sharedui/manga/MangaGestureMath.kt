@@ -46,6 +46,8 @@ data class MangaSpread(
  * zoom targeting, edge page-turn handoff, and RTL double-page spread pairing.
  */
 object MangaGestureMath {
+    /** How much of the width, on either side, turns the page. */
+    private const val EDGE_SHARE = 0.25f
     const val MIN_SCALE: Float = 1f
     const val MAX_SCALE: Float = 5f
     const val ZOOMED_THRESHOLD: Float = 1.05f
@@ -427,6 +429,9 @@ object MangaGestureMath {
             if (invertDirection) PageTurnDirection.PREVIOUS else PageTurnDirection.NEXT
         }
     }
+
+    /** Whether a tap at this share of the width turns the page. */
+    fun isEdge(normalizedX: Float): Boolean = normalizedX < EDGE_SHARE || normalizedX > 1f - EDGE_SHARE
 
     /**
      * Pairs pages into RTL spreads for `DOUBLE_SPREAD` mode:

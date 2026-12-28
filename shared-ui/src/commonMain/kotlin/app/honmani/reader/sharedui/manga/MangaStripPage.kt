@@ -88,6 +88,7 @@ internal fun ContinuousVerticalPageItem(
     onRegionSelected: (pageIndex: Int, box: MangaBox) -> Unit,
     onToggleHud: () -> Unit,
     onDoubleTap: (at: Offset, pageWidth: Float) -> Unit = { _, _ -> },
+    onHoldPage: () -> Unit = {},
 ) {
     var boxSize by remember { mutableStateOf(Size.Zero) }
     var dragStart by remember { mutableStateOf<Offset?>(null) }
@@ -101,6 +102,8 @@ internal fun ContinuousVerticalPageItem(
     val latestOnDoubleTap by rememberUpdatedState(onDoubleTap)
     val haptics = rememberHaptics()
     val latestDrawBoxMode by rememberUpdatedState(drawBoxMode)
+    val latestOnHoldPage by rememberUpdatedState(onHoldPage)
+    val pageColors = LocalMangaPageColors.current
 
     fun triggerShiftHover(point: Offset) {
         if (boxSize.width <= 0f || boxSize.height <= 0f) return
@@ -235,7 +238,9 @@ internal fun ContinuousVerticalPageItem(
                         val e = dragEnd
                         dragStart = null
                         dragEnd = null
-                        if (s != null && e != null) completeBox(s, e)
+                        if (s != null && e != null) {
+                            if ((e - s).getDistance() < viewConfiguration.touchSlop) latestOnHoldPage() else completeBox(s, e)
+                        }
                     },
                     onDragCancel = {
                         dragStart = null
@@ -278,6 +283,7 @@ internal fun ContinuousVerticalPageItem(
                     image = bitmap,
                     dstOffset = IntOffset.Zero,
                     dstSize = IntSize(size.width.roundToInt().coerceAtLeast(1), size.height.roundToInt().coerceAtLeast(1)),
+                    colorFilter = pageColors,
                 )
                 val strokePx = 1.5.dp.toPx()
                 val corner = CornerRadius(6.dp.toPx(), 6.dp.toPx())

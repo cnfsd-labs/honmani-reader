@@ -94,6 +94,10 @@ object MangaViewerState {
         MangaOcrSource.AI_VISION -> Res.string.manga_source_ai
     }
 
+    /** How a series is shown: two pages next to each other only on a screen wider than high, if the reader wants that. */
+    fun shownMode(chosen: MangaReadingMode, pairOnlyWide: Boolean, wide: Boolean): MangaReadingMode =
+        if (chosen == MangaReadingMode.DOUBLE_SPREAD && pairOnlyWide && !wide) MangaReadingMode.RTL_PAGED else chosen
+
     /** Number of discrete pager/scroll steps for [mode] and [pageCount]. */
     fun stepCount(
         mode: MangaReadingMode,
@@ -126,11 +130,11 @@ object MangaViewerState {
     }
 
     /** The pages on screen together with [pageIndex] in [mode]. */
-    fun pagesShownWith(mode: MangaReadingMode, pageIndex: Int, pageCount: Int): List<Int> {
+    fun pagesShownWith(mode: MangaReadingMode, pageIndex: Int, pageCount: Int, coverSingle: Boolean = true): List<Int> {
         if (pageCount <= 0) return emptyList()
         val page = pageIndex.coerceIn(0, pageCount - 1)
         if (mode != MangaReadingMode.DOUBLE_SPREAD) return listOf(page)
-        val spreads = MangaGestureMath.buildSpreads(pageCount, coverSingle = true)
+        val spreads = MangaGestureMath.buildSpreads(pageCount, coverSingle)
         return spreads.getOrNull(MangaGestureMath.spreadIndexForPage(spreads, page))?.pageIndices ?: listOf(page)
     }
 

@@ -562,7 +562,7 @@ class LibraryViewModel(
             }
             val inFolders = shown.groupingBy { it.folderId }.eachCount()
             val last = entities.filter { !it.hidden && it.lastOpenedAt != null }.maxByOrNull { it.lastOpenedAt!! }
-            val lastBook = last?.let(::toLibraryBook)?.takeIf { it.status == ReadingStatus.READING }
+            val lastBook = last?.let(::toLibraryBook)?.takeIf { it.status != ReadingStatus.FINISHED }
             LibraryUiState(
                 books = onShelf.filter { LibrarySearch.matches(it, query, readings[it.id]) },
                 totalBooks = books.size,

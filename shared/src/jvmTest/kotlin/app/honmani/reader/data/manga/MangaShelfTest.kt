@@ -108,11 +108,39 @@ class MangaShelfTest {
         MangaShelfSettings(FileKeyValueStore(file)).run {
             assertFalse(open.value)
             assertFalse(readAhead.value)
+            // The tab's name runs ahead and is not what the library opens on.
+            setNamed(true)
+            assertFalse(open.value)
             setOpen(true)
             setSort(MangaSort.UNREAD)
         }
         val again = MangaShelfSettings(FileKeyValueStore(file))
         assertTrue(again.open.value)
+        assertTrue(again.named.value)
         assertEquals(MangaSort.UNREAD, again.sort.value)
+    }
+
+    @Test
+    fun theChapterListShowsTheUnreadOnesFromEitherEnd() {
+        fun chapter(n: Int, status: MangaReadStatus) = MangaChapter("s", "ch:$n", "Chapter $n", chapterNumber = n.toFloat(), status = status)
+        val chapters = listOf(chapter(1, MangaReadStatus.COMPLETED), chapter(2, MangaReadStatus.IN_PROGRESS), chapter(3, MangaReadStatus.UNREAD))
+
+        fun keys(filter: MangaChapterFilter, newest: Boolean) = MangaShelf.listed(chapters, filter, newest).map { it.canonicalChapterKey }
+        assertEquals(listOf("ch:3", "ch:2", "ch:1"), keys(MangaChapterFilter.ALL, true))
+        assertEquals(listOf("ch:2", "ch:3"), keys(MangaChapterFilter.UNREAD, false))
+        assertEquals(emptyList<String>(), MangaShelf.upTo(chapters, setOf("gone")))
+    }
+
+    @Test
+    fun aPagesColoursAreDimmedWarmedAndInverted() {
+        fun MangaPageLook.apply(value: Float) = matrix().let { m -> (0..2).map { m[it * 5 + it] * value + m[it * 5 + 4] } }
+
+        assertEquals(listOf(255f, 255f, 255f), MangaPageLook().apply(255f))
+        assertEquals(listOf(0f, 0f, 0f), MangaPageLook(inverted = true).apply(255f))
+        assertEquals(listOf(255f, 255f, 255f), MangaPageLook(inverted = true).apply(0f))
+        // Even at its darkest white stays readable; warm takes the blue away first.
+        assertTrue(MangaPageLook(dim = 1f).apply(255f).all { it in 40f..60f })
+        val (red, green, blue) = MangaPageLook(warm = 1f).apply(255f)
+        assertTrue(red == 255f && green in 200f..230f && blue in 100f..130f)
     }
 }

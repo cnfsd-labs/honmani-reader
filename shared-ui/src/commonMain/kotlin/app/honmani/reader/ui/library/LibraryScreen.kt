@@ -46,6 +46,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -207,6 +208,12 @@ fun LibraryScreen(
     LaunchedEffect(shelfPager) {
         snapshotFlow { shelfPager.settledPage }.collect { shelfSettings.setOpen(it == LibraryShelfMode.MANGA.ordinal) }
     }
+    // The tab's symbol and name change with the tap, not when the slide has ended.
+    LaunchedEffect(shelfPager) {
+        snapshotFlow { shelfPager.targetPage }.collect { shelfSettings.setNamed(it == LibraryShelfMode.MANGA.ordinal) }
+    }
+    // Left for another tab in the middle of the slide: the page it was going to.
+    DisposableEffect(shelfPager) { onDispose { shelfSettings.setOpen(shelfPager.targetPage == LibraryShelfMode.MANGA.ordinal) } }
     LaunchedEffect(viewModel) {
         viewModel.mangaImported.collect {
             // On its own: a swipe meanwhile ends the scrolling, not the listening.
@@ -215,7 +222,7 @@ fun LibraryScreen(
     }
     val firstPageCycle = remember { pageCycle }
     LaunchedEffect(pageCycle) {
-        if (pageCycle != firstPageCycle) shelfPager.motionScrollToPage(nextPageInCycle(shelfPager.currentPage, LibraryShelfMode.entries.size), motionOn)
+        if (pageCycle != firstPageCycle) shelfPager.motionScrollToPage(nextPageInCycle(shelfPager.targetPage, LibraryShelfMode.entries.size), motionOn)
     }
     // The page that downloads the manga text recognition, opened from the manga page.
     var ocrModels by rememberSaveable { mutableStateOf(false) }

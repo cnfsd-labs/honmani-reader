@@ -27,14 +27,23 @@ object ReviewSentences {
         val found = lookups
             .map(::of)
             .filter(::usable)
+            .map(::tidied)
             .distinctBy { it.text }
         if (found.isNotEmpty()) return found[reviews.coerceAtLeast(0) % found.size]
         val latest = ReviewSentence(word.lastSentence, word.lastSurfaceStart, word.lastSurfaceEnd, null, word.lastBookTitle)
-        return latest.takeIf(::usable)
+        return latest.takeIf(::usable)?.let(::tidied)
     }
 
     fun of(lookup: WordLookupEntity) =
         ReviewSentence(lookup.sentence, lookup.surfaceStart, lookup.surfaceEnd, lookup.bookId, lookup.bookTitle, lookup.position, lookup.manga)
+
+    /** Without the closing brackets and marks a sentence cut out of a longer one can start with: "）ジョバンニは…". */
+    private fun tidied(sentence: ReviewSentence): ReviewSentence {
+        val from = sentence.text.indexOfFirst { it !in STRAY_START && !it.isWhitespace() }.coerceIn(0, sentence.start)
+        return if (from == 0) sentence else sentence.copy(text = sentence.text.substring(from), start = sentence.start - from, end = sentence.end - from)
+    }
+
+    private const val STRAY_START = "）)」』】〉》〕］。、，．！？!?"
 
     private fun usable(sentence: ReviewSentence) =
         sentence.text.isNotBlank() && sentence.start >= 0 && sentence.end > sentence.start && sentence.end <= sentence.text.length

@@ -65,7 +65,9 @@ class ReadingStatsTest {
         assertEquals(7, summary.chart.size)
         assertEquals(today, summary.chart.last().day)
         assertEquals(9_000L * 3_600 / (45 * 60), summary.earlierCharactersPerHour)
-        assertTrue(summary.books.isEmpty())
+        // Every book of the days, the one read longest first, dated its last day; book 1's tenth day back is not among them.
+        assertEquals(listOf(1L to DayTotal(today, (20 + 30 + 15 + 60) * 60L, 24_000), 2L to DayTotal(today, 10 * 60, 1_000)), summary.books)
+        assertEquals(today.minusDays(4), summary.bestDay?.day)
     }
 
     @Test
@@ -79,6 +81,8 @@ class ReadingStatsTest {
         assertEquals(30_000L, summary.characters)
         assertEquals(4, summary.daysRead)
         assertEquals(12_000L, summary.charactersPerHour)
+        assertEquals(30_000L * 3_600 / (210 * 60), summary.averageCharactersPerHour)
+        assertNull(summary.bestDay)
         assertEquals(6_000L, summary.earlierCharactersPerHour)
         assertEquals(ReadingStats.TREND_WEEKS, summary.speedTrend.size)
         assertEquals(12_000L, summary.speedTrend.last().value)
@@ -101,6 +105,11 @@ class ReadingStatsTest {
 
         assertEquals(10_000L, summary.charactersPerHour)
         assertNull(summary.earlierCharactersPerHour)
+    }
+
+    @Test
+    fun aSingleDayIsNoBestDay() {
+        assertNull(ReadingStats.period(listOf(row(1, 2, 30, 5_000)), today, StatsPeriod.MONTH).bestDay)
     }
 
     @Test

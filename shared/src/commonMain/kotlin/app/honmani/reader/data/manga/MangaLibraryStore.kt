@@ -58,6 +58,8 @@ data class MangaSeries(
     val lastReadAt: Long = 0L,
     val watchedFolderId: String? = null,
     val readingMode: MangaReadingMode = MangaReadingMode.RTL_PAGED,
+    /** Two pages side by side are paired from the first page on, instead of leaving the cover alone. */
+    val pairedFromCover: Boolean = false,
     val updatedAt: Long = 0L,
 )
 
@@ -83,6 +85,7 @@ data class MangaChapter(
     val status: MangaReadStatus = MangaReadStatus.UNREAD,
     val lastPage: Int = 0,
     val pageCount: Int = 0,
+    val bookmarked: Boolean = false,
     val lastReadAt: Long = 0L,
     val updatedAt: Long = 0L,
 )
@@ -392,26 +395,53 @@ class MangaLibraryStore(
         pageCount: Int? = null,
     ) {
         synchronized(lock) {
-            val key = seriesId to canonicalChapterKey
-            val existing = chaptersMap[key] ?: return
-            val ts = now()
-            chaptersMap[key] = existing.copy(
-                status = status,
-                lastPage = (lastPage ?: if (status == MangaReadStatus.UNREAD) 0 else existing.lastPage).coerceAtLeast(0),
-                pageCount = (pageCount ?: existing.pageCount).coerceAtLeast(0),
-                lastReadAt = if (status == MangaReadStatus.UNREAD) existing.lastReadAt else ts,
-                updatedAt = ts,
-            )
-            // "Mark as unread" on the furthest chapter also takes back how far the series was read.
-            val number = existing.chapterNumber
-            if (status != MangaReadStatus.COMPLETED && number != null) {
-                seriesMap[seriesId]?.takeIf { it.highestChapterRead == number }?.let {
-                    seriesMap[seriesId] = it.copy(highestChapterRead = null)
-                }
-            }
-            recomputeSeriesStatsLocked(seriesId)
+            markLocked(seriesId, canonicalChapterKey, status, lastPage, pageCount)
             persistAndPublishLocked()
         }
+    }
+
+    /** Sets several chapters read or unread at once. */
+    fun markChapters(seriesId: String, canonicalChapterKeys: Collection<String>, status: MangaReadStatus) {
+        synchronized(lock) {
+            for (key in canonicalChapterKeys) {
+                // One already so keeps the time it was read at.
+                if (chaptersMap[seriesId to key]?.status != status) markLocked(seriesId, key, status, null, null)
+            }
+            persistAndPublishLocked()
+        }
+    }
+
+    /** Puts a bookmark on chapters, or takes it off. */
+    fun setBookmarked(seriesId: String, canonicalChapterKeys: Collection<String>, bookmarked: Boolean) {
+        synchronized(lock) {
+            for (chapterKey in canonicalChapterKeys) {
+                val key = seriesId to chapterKey
+                val existing = chaptersMap[key] ?: continue
+                if (existing.bookmarked != bookmarked) chaptersMap[key] = existing.copy(bookmarked = bookmarked, updatedAt = now())
+            }
+            persistAndPublishLocked()
+        }
+    }
+
+    private fun markLocked(seriesId: String, canonicalChapterKey: String, status: MangaReadStatus, lastPage: Int?, pageCount: Int?) {
+        val key = seriesId to canonicalChapterKey
+        val existing = chaptersMap[key] ?: return
+        val ts = now()
+        chaptersMap[key] = existing.copy(
+            status = status,
+            lastPage = (lastPage ?: if (status == MangaReadStatus.UNREAD) 0 else existing.lastPage).coerceAtLeast(0),
+            pageCount = (pageCount ?: existing.pageCount).coerceAtLeast(0),
+            lastReadAt = if (status == MangaReadStatus.UNREAD) existing.lastReadAt else ts,
+            updatedAt = ts,
+        )
+        // "Mark as unread" on the furthest chapter also takes back how far the series was read.
+        val number = existing.chapterNumber
+        if (status != MangaReadStatus.COMPLETED && number != null) {
+            seriesMap[seriesId]?.takeIf { it.highestChapterRead == number }?.let {
+                seriesMap[seriesId] = it.copy(highestChapterRead = null)
+            }
+        }
+        recomputeSeriesStatsLocked(seriesId)
     }
 
     /** Shows the picture at [path] for the series; one [isChosenCover] tells is kept by later scans. */
@@ -461,6 +491,15 @@ class MangaLibraryStore(
                     onlineCoverAt = 0L,
                 )
             }
+            persistAndPublishLocked()
+        }
+    }
+
+    fun setPairedFromCover(seriesId: String, paired: Boolean) {
+        synchronized(lock) {
+            val series = seriesMap[seriesId] ?: return
+            if (series.pairedFromCover == paired) return
+            seriesMap[seriesId] = series.copy(pairedFromCover = paired)
             persistAndPublishLocked()
         }
     }
@@ -629,7 +668,7 @@ class MangaLibraryStore(
         val bySeries = chaptersMap.values.groupBy { it.seriesId }
         seriesMap.values.mapNotNull { series ->
             val progressChapters = bySeries[series.seriesId].orEmpty()
-                .filter { it.status != MangaReadStatus.UNREAD || it.lastPage > 0 || it.lastReadAt > 0L || it.updatedAt > 0L }
+                .filter { it.status != MangaReadStatus.UNREAD || it.bookmarked || it.lastPage > 0 || it.lastReadAt > 0L || it.updatedAt > 0L }
                 .sortedWith(CHAPTER_COMPARATOR)
                 .map { ch ->
                     BackupMangaChapter(
@@ -640,6 +679,7 @@ class MangaLibraryStore(
                         status = ch.status.name,
                         lastPage = ch.lastPage,
                         pageCount = ch.pageCount,
+                        bookmarked = ch.bookmarked,
                         lastReadMs = ch.lastReadAt,
                         updatedMs = ch.updatedAt,
                     )
@@ -740,6 +780,7 @@ class MangaLibraryStore(
                         status = incStatus,
                         lastPage = incCh.lastPage.coerceAtLeast(0),
                         pageCount = incCh.pageCount.coerceAtLeast(0),
+                        bookmarked = incCh.bookmarked,
                         lastReadAt = chLastRead,
                         updatedAt = chUpdated,
                     )
@@ -762,6 +803,7 @@ class MangaLibraryStore(
                         status = nextStatus,
                         lastPage = nextPage,
                         pageCount = maxOf(existing.pageCount, incCh.pageCount.coerceAtLeast(0)),
+                        bookmarked = if (chUpdated > existing.updatedAt) incCh.bookmarked else existing.bookmarked,
                         lastReadAt = maxOf(existing.lastReadAt, chLastRead),
                         updatedAt = maxOf(existing.updatedAt, chUpdated),
                     )

@@ -35,6 +35,8 @@
     autoBookmarkTime: '0',
     // Images in books are shown, not blurred until tapped.
     hideSpoilerImage: '0',
+    // "78 / 3418" reads like pages but counts characters: the foot of the page says the percentage only.
+    showCharacterCounter: '0',
   };
   /** ttu's theme colours (lib/data/theme-option.ts): background, text. */
   const DARK_TEXT = 'rgba(255, 255, 255, 0.87)';

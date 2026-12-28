@@ -89,6 +89,7 @@ import app.honmani.reader.sharedui.resources.review_page_ahead_body
 import app.honmani.reader.sharedui.resources.review_page_ahead_cards
 import app.honmani.reader.sharedui.resources.review_page_cards
 import app.honmani.reader.sharedui.resources.review_page_deck_body
+import app.honmani.reader.sharedui.resources.review_page_deck_cards
 import app.honmani.reader.sharedui.resources.review_page_deck_nothing_body
 import app.honmani.reader.sharedui.resources.review_page_deck_nothing_title
 import app.honmani.reader.sharedui.resources.review_page_minutes
@@ -291,7 +292,7 @@ fun ReviewPage(
                     CardStack(cards = total ?: 1, onClick = onStart) {
                         // Counted in a moment; the card keeps its place until then.
                         Text(total?.toString().orEmpty(), style = MaterialTheme.typography.displayLarge, color = MaterialTheme.colorScheme.primary)
-                        Text(pluralStringResource(Res.plurals.review_page_ahead_cards, total ?: 2), style = MaterialTheme.typography.titleMedium)
+                        Text(pluralStringResource(if (choice.scope is ReviewScope.Deck) Res.plurals.review_page_deck_cards else Res.plurals.review_page_ahead_cards, total ?: 2), style = MaterialTheme.typography.titleMedium)
                     }
                     if (ahead != null) Text(if (choice.scope is ReviewScope.Deck) deckCountText(ahead) else scopeCountText(ahead), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(
@@ -336,7 +337,13 @@ fun ReviewPage(
             }
         }
     }
-    decks.decks.firstOrNull { it.id == about }?.let { DeckDialog(it, decks, onDismiss = { about = null }) }
+    decks.decks.firstOrNull { it.id == about }?.let { 
+        DeckDialog(it, decks, onDismiss = {
+            about = null
+            // Back to where its (i) is.
+            choosing = true
+        })
+     }
     if (choosing) {
         ScopeSheet(
             choice = choice,

@@ -224,7 +224,7 @@ fun ProgressTab(
                     scope.launch { pager.motionScrollToPage(ProgressSection.STATISTICS.ordinal, motion) }
                 })
                 ProgressSection.MILESTONES -> MilestonesContent()
-                ProgressSection.STATISTICS -> StatisticsContent(readNext = readNext, onReadNext = onReadNext, calendar = { CalendarAndRecords() }, viewModel = statistics)
+                ProgressSection.STATISTICS -> StatisticsContent(readNext = readNext, onOpenBook = onOpenBook, onReadNext = onReadNext, calendar = { CalendarAndRecords() }, viewModel = statistics)
             }
         }
     }

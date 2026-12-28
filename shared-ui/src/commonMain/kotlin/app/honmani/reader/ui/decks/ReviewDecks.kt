@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -51,16 +52,16 @@ internal fun DeckDialog(deck: StudyDeck, decks: ReviewDecks, onDismiss: () -> Un
     var removing by rememberSaveable { mutableStateOf(false) }
     if (removing) {
         AlertDialog(
-            onDismissRequest = onDismiss,
+            onDismissRequest = { removing = false },
             title = { Text(stringResource(Res.string.deck_remove_title, deck.name)) },
             text = { Text(stringResource(Res.string.deck_remove_text)) },
             confirmButton = {
                 TextButton(onClick = {
                     decks.onRemove(deck)
                     onDismiss()
-                }) { Text(stringResource(Res.string.deck_remove)) }
+                }, colors = removeColors()) { Text(stringResource(Res.string.deck_remove)) }
             },
-            dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
+            dismissButton = { TextButton(onClick = { removing = false }) { Text(stringResource(Res.string.action_cancel)) } },
         )
         return
     }
@@ -81,9 +82,13 @@ internal fun DeckDialog(deck: StudyDeck, decks: ReviewDecks, onDismiss: () -> Un
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_close)) } },
-        dismissButton = { TextButton(onClick = { removing = true }) { Text(stringResource(Res.string.deck_remove)) } },
+        dismissButton = { TextButton(onClick = { removing = true }, colors = removeColors()) { Text(stringResource(Res.string.deck_remove)) } },
     )
 }
+
+/** Red: it takes something away. */
+@Composable
+private fun removeColors() = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
 
 @Composable
 private fun Figure(number: Int, label: String) {

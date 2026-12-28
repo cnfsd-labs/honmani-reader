@@ -33,17 +33,24 @@ data class PeriodSummary(
     val charactersPerHour: Long?,
     /** The speed to compare with: the 7 days before today or before the last 7 days; for all time, the first weeks read. */
     val earlierCharactersPerHour: Long?,
+    /** The speed over the whole period; for all time not the recent one of [charactersPerHour]. */
+    val averageCharactersPerHour: Long? = charactersPerHour,
     /** Bars, oldest first: the last 7 days, or for all time the last [ReadingStats.TREND_WEEKS] weeks. */
     val chart: List<DayTotal>,
     /** All time only: speed per week over the last [ReadingStats.TREND_WEEKS] weeks, oldest first. */
     val speedTrend: List<WeekValue>,
-    /** Today only: reading per book (book id to its total), most time first. */
+    /** Reading per book in the period (book id to its total, dated its last day), most time first. */
     val books: List<Pair<Long, DayTotal>>,
     /** Whether anything at all has been counted, in any period. */
     val anyReading: Boolean,
     /** Today only: yesterday's reading, for the hint while today has none yet. */
     val yesterday: DayTotal? = null,
-)
+) {
+    /** The day with the most reading time of a week or month, once there is more than one to choose from. */
+    val bestDay: DayTotal?
+        get() = chart.takeIf { period == StatsPeriod.WEEK || period == StatsPeriod.MONTH }
+            ?.filter(ReadingStats::isReadingDay)?.takeIf { it.size > 1 }?.maxByOrNull { it.seconds }
+}
 
 /** The one line under an empty Today: what keeps the day from looking like nothing. */
 sealed interface TodayHint {
@@ -180,6 +187,7 @@ object ReadingStats {
             // A run that ends today or yesterday is one of the runs counted, so this is never below the streak.
             bestStreak = ReadingSummaries.bestStreak(byDay.values.filter(::isReadingDay).map { it.day }),
             charactersPerHour = speedNow,
+            averageCharactersPerHour = speedOf(inPeriod),
             // For all time, only once the first weeks and the recent ones don't overlap.
             earlierCharactersPerHour = speedBefore.takeIf {
                 // No days yet (nothing read): nothing to compare, and no first day.
@@ -192,18 +200,19 @@ object ReadingStats {
                 StatsPeriod.ALL -> trend.map { week -> DayTotal(week.first().day, week.sumOf { it.seconds }, week.sumOf { it.characters }) }
             },
             speedTrend = trend.map { week -> WeekValue(week.first().day, speedOf(week)) },
-            books = if (period == StatsPeriod.TODAY) {
-                rows.filter { LocalDate.parse(it.day) == today && (it.seconds > 0 || it.characters > 0) }
-                    .groupBy { it.bookId }
-                    .map { (book, list) -> book to DayTotal(today, list.sumOf { it.seconds }, list.sumOf { it.characters }) }
-                    .sortedByDescending { it.second.seconds }
-            } else {
-                emptyList()
-            },
+            books = booksIn(rows, if (period == StatsPeriod.ALL) null else inPeriod.first().day),
             anyReading = rows.any { it.seconds > 0 || it.characters > 0 },
             yesterday = if (period == StatsPeriod.TODAY) total(today.minusDays(1)) else null,
         )
     }
+
+    /** The reading of each book since [from] (null: ever), most time first. */
+    private fun booksIn(rows: List<ReadingDayEntity>, from: LocalDate?): List<Pair<Long, DayTotal>> =
+        // The days are written so that they sort as text: no parsing of every row.
+        rows.filter { (from == null || it.day >= from.toString()) && (it.seconds > 0 || it.characters > 0) }
+            .groupBy { it.bookId }
+            .map { (book, list) -> book to DayTotal(LocalDate.parse(list.maxOf { it.day }), list.sumOf { it.seconds }, list.sumOf { it.characters }) }
+            .sortedByDescending { it.second.seconds }
 
     fun book(rows: List<ReadingDayEntity>): BookReading {
         val days = rows.perBookAndDay().filter { it.seconds >= MIN_DAY_SECONDS || it.characters > 0 }.map { LocalDate.parse(it.day) }

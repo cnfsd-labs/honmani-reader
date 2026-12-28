@@ -104,6 +104,10 @@ data class ReviewUiState(
     val millis: Long = 0,
     /** Once finished: due cards the daily limit keeps for later (0 under a chip or without a limit). */
     val heldBack: Int = 0,
+    /** Once a group, book or deck is finished: the cards still due today outside of it. */
+    val dueToday: Int = 0,
+    /** Settings: the word is to be heard before the answer shows, so its button is there on the front too. */
+    val listenFirst: Boolean = false,
     /** Once finished: the reviews a session tomorrow opens with; null before the end. */
     val tomorrow: Int? = null,
 ) {
@@ -203,6 +207,7 @@ class ReviewViewModel(
         speakers = settings.speakers.value,
         swipeBeforeReveal = settings.swipeBeforeReveal.value,
         swipeHint = swipeHint?.shown == true,
+        listenFirst = settings.autoPlay.value == ReviewAutoPlay.ON_SHOW,
     )
 
     /** Builds a fresh queue. */
@@ -235,13 +240,13 @@ class ReviewViewModel(
         }
     }
 
-    private suspend fun startLocked() {
+    private suspend fun startLocked(today: Boolean = false) {
         _state.value = initialState()
         val next = ReviewSession(
             reviews, words, settings.newPerDay.value, settings.knownAfterDays.value, settings.reviewsPerDay.value,
         )
-        val chosen = filter()
-        next.start(chosen, withNew())
+        val chosen = if (today) null else filter()
+        next.start(chosen, today || withNew())
         limited = chosen == null
         session = next
         publish(next, restart = true)
@@ -260,6 +265,17 @@ class ReviewViewModel(
                 next.startMore(MORE_CARDS)
                 session = next
                 publish(next, restart = true)
+            }
+        }
+    }
+
+    /** After a group, book or deck: what else is due today, as a session of its own (the finished screen's button). */
+    fun reviewToday() {
+        viewModelScope.launch {
+            lock.withLock {
+                val active = session ?: return@withLock
+                if (active.current != null || _state.value.dueToday == 0) return@withLock
+                startLocked(today = true)
             }
         }
     }
@@ -480,6 +496,7 @@ class ReviewViewModel(
         // The end of the session tells what comes next: tomorrow's reviews and what the limit kept back.
         val perDay = settings.reviewsPerDay.value
         val heldBack = if (card == null && limited) reviews.heldBackToday(perDay) else 0
+        val dueToday = if (card == null && !limited) reviews.dueCountToday(perDay) else 0
         val tomorrow = if (card == null) reviews.dueTomorrow(perDay) else null
         if (!keepRevealed) showing++
         val shown = _state.value.let {
@@ -500,6 +517,7 @@ class ReviewViewModel(
                 },
                 millis = active.millis,
                 heldBack = heldBack,
+                dueToday = dueToday,
                 tomorrow = tomorrow,
             )
         }

@@ -3,6 +3,7 @@ package app.honmani.reader.data.manga
 import app.honmani.reader.data.library.WatchedFolder
 import app.honmani.reader.lookup.JapaneseText
 import app.honmani.reader.platform.KeyValueStore
+import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -114,10 +115,58 @@ object MangaShelf {
         return volume to WatchedFolder.pathOf(handle).orEmpty().trimEnd('/')
     }
 
+    /** [chapters], in reading order, as the series' list shows them. */
+    fun listed(chapters: List<MangaChapter>, filter: MangaChapterFilter, newestFirst: Boolean): List<MangaChapter> {
+        val shown = when (filter) {
+            MangaChapterFilter.ALL -> chapters
+            MangaChapterFilter.UNREAD -> chapters.filter { it.status != MangaReadStatus.COMPLETED }
+            MangaChapterFilter.BOOKMARKED -> chapters.filter { it.bookmarked }
+        }
+        return if (newestFirst) shown.asReversed() else shown
+    }
+
+    /** The keys of all [chapters], in reading order, up to the last one of [selected]. */
+    fun upTo(chapters: List<MangaChapter>, selected: Set<String>): List<String> {
+        val last = chapters.indexOfLast { it.canonicalChapterKey in selected }
+        return chapters.take(last + 1).map { it.canonicalChapterKey }
+    }
+
     private fun normalize(text: String): String =
         JapaneseText.toHiragana(MangaSeriesId.normalizeTitle(text)).filterNot { it.isWhitespace() }
 
     const val AHEAD = 3
+}
+
+/** Which chapters of a series its list shows, and in which order. */
+enum class MangaChapterFilter { ALL, UNREAD, BOOKMARKED }
+
+/** How the screen may turn while manga is read. */
+enum class MangaRotation { AUTO, PORTRAIT, LANDSCAPE }
+
+/** How the pages look on screen: [dim] and [warm] from 0 (as drawn) to 1. */
+data class MangaPageLook(val dim: Float = 0f, val warm: Float = 0f, val inverted: Boolean = false) {
+    val plain: Boolean get() = dim <= 0f && warm <= 0f && !inverted
+
+    /**
+     * The page's colours as a 4x5 matrix: inverted first, then less blue (and a little less green) for warmth,
+     * then darker. [MAX_DIM] keeps the darkest page readable.
+     */
+    fun matrix(): FloatArray {
+        val light = 1f - dim.coerceIn(0f, 1f) * MAX_DIM
+        val warmth = warm.coerceIn(0f, 1f)
+        val gains = floatArrayOf(light, light * (1f - 0.18f * warmth), light * (1f - 0.55f * warmth))
+        return FloatArray(20).also { m ->
+            for (channel in 0..2) {
+                m[channel * 5 + channel] = if (inverted) -gains[channel] else gains[channel]
+                m[channel * 5 + 4] = if (inverted) 255f * gains[channel] else 0f
+            }
+            m[18] = 1f
+        }
+    }
+
+    private companion object {
+        const val MAX_DIM = 0.8f
+    }
 }
 
 /** How the library's manga side was left, and whether text is read in advance; for this device only. */
@@ -126,6 +175,15 @@ class MangaShelfSettings(private val store: KeyValueStore) {
 
     /** Whether the library shows manga instead of books. */
     val open: StateFlow<Boolean> = _open.asStateFlow()
+
+    private val _named = MutableStateFlow(_open.value)
+
+    /** What the library's tab is called: as [open], but from the moment the pages start to slide. Not stored. */
+    val named: StateFlow<Boolean> = _named.asStateFlow()
+
+    fun setNamed(manga: Boolean) {
+        _named.value = manga
+    }
 
     private val _reading = MutableStateFlow<Boolean?>(null)
 
@@ -159,6 +217,58 @@ class MangaShelfSettings(private val store: KeyValueStore) {
 
     private val _backupHintDismissed = MutableStateFlow(store.getBoolean(KEY_BACKUP_HINT, false))
     val backupHintDismissed: StateFlow<Boolean> = _backupHintDismissed.asStateFlow()
+
+    private val _look = MutableStateFlow(
+        MangaPageLook(store.getInt(KEY_DIM, 0) / 100f, store.getInt(KEY_WARM, 0) / 100f, store.getBoolean(KEY_INVERTED, false)),
+    )
+    val look: StateFlow<MangaPageLook> = _look.asStateFlow()
+
+    private val _rotation = MutableStateFlow(
+        MangaRotation.entries.firstOrNull { it.name == store.getString(KEY_ROTATION, null) } ?: MangaRotation.AUTO,
+    )
+    val rotation: StateFlow<MangaRotation> = _rotation.asStateFlow()
+
+    private val _pageNumber = MutableStateFlow(store.getBoolean(KEY_PAGE_NUMBER, true))
+
+    /** The page's number stays on screen while the bars are away. */
+    val pageNumber: StateFlow<Boolean> = _pageNumber.asStateFlow()
+
+    private val _pairOnlyWide = MutableStateFlow(store.getBoolean(KEY_PAIR_WIDE, true))
+
+    /** Two pages side by side only where the screen is wider than high; one otherwise. */
+    val pairOnlyWide: StateFlow<Boolean> = _pairOnlyWide.asStateFlow()
+
+    private val _newestFirst = MutableStateFlow(store.getBoolean(KEY_NEWEST_FIRST, false))
+    val newestFirst: StateFlow<Boolean> = _newestFirst.asStateFlow()
+
+    fun setLook(look: MangaPageLook) {
+        store.edit {
+            putInt(KEY_DIM, (look.dim * 100).roundToInt())
+            putInt(KEY_WARM, (look.warm * 100).roundToInt())
+            putBoolean(KEY_INVERTED, look.inverted)
+        }
+        _look.value = look
+    }
+
+    fun setRotation(rotation: MangaRotation) {
+        store.edit { putString(KEY_ROTATION, rotation.name) }
+        _rotation.value = rotation
+    }
+
+    fun setPageNumber(on: Boolean) {
+        store.edit { putBoolean(KEY_PAGE_NUMBER, on) }
+        _pageNumber.value = on
+    }
+
+    fun setPairOnlyWide(on: Boolean) {
+        store.edit { putBoolean(KEY_PAIR_WIDE, on) }
+        _pairOnlyWide.value = on
+    }
+
+    fun setNewestFirst(on: Boolean) {
+        store.edit { putBoolean(KEY_NEWEST_FIRST, on) }
+        _newestFirst.value = on
+    }
 
     fun setOpen(open: Boolean) {
         if (_open.value == open) return
@@ -207,6 +317,13 @@ class MangaShelfSettings(private val store: KeyValueStore) {
         const val KEY_CROP = "manga_crop_margins"
         const val KEY_ONLINE_COVERS = "manga_online_covers"
         const val KEY_DISMISSED = "manga_dismissed_continue"
+        const val KEY_DIM = "manga_dim"
+        const val KEY_WARM = "manga_warm"
+        const val KEY_INVERTED = "manga_inverted"
+        const val KEY_ROTATION = "manga_rotation"
+        const val KEY_PAGE_NUMBER = "manga_page_number"
+        const val KEY_PAIR_WIDE = "manga_pair_only_wide"
+        const val KEY_NEWEST_FIRST = "manga_chapters_newest_first"
         const val KEY_BACKUP_HINT = "manga_backup_hint_dismissed"
     }
 }

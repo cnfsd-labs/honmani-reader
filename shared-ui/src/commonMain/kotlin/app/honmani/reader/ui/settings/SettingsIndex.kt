@@ -29,6 +29,7 @@ import app.honmani.reader.sharedui.resources.known_card_details
 import app.honmani.reader.sharedui.resources.known_title
 import app.honmani.reader.sharedui.resources.library_export
 import app.honmani.reader.sharedui.resources.library_export_backup_details
+import app.honmani.reader.sharedui.resources.manga_display_title
 import app.honmani.reader.sharedui.resources.network_activity_summary
 import app.honmani.reader.sharedui.resources.network_activity_title
 import app.honmani.reader.sharedui.resources.reader_settings_all
@@ -74,14 +75,14 @@ import app.honmani.reader.sharedui.resources.review_settings_in_panel
 import app.honmani.reader.sharedui.resources.review_settings_in_panel_details
 import app.honmani.reader.sharedui.resources.review_settings_known_after
 import app.honmani.reader.sharedui.resources.review_settings_known_after_details
+import app.honmani.reader.sharedui.resources.review_settings_manga_picture
+import app.honmani.reader.sharedui.resources.review_settings_manga_picture_details
 import app.honmani.reader.sharedui.resources.review_settings_new_per_day
 import app.honmani.reader.sharedui.resources.review_settings_new_per_day_details
 import app.honmani.reader.sharedui.resources.review_settings_reviews_per_day
 import app.honmani.reader.sharedui.resources.review_settings_reviews_per_day_details
 import app.honmani.reader.sharedui.resources.review_settings_speakers
 import app.honmani.reader.sharedui.resources.review_settings_speakers_details
-import app.honmani.reader.sharedui.resources.review_settings_manga_picture
-import app.honmani.reader.sharedui.resources.review_settings_manga_picture_details
 import app.honmani.reader.sharedui.resources.review_settings_swipe_before_reveal
 import app.honmani.reader.sharedui.resources.review_settings_swipe_before_reveal_details
 import app.honmani.reader.sharedui.resources.search_words_about
@@ -113,6 +114,7 @@ import app.honmani.reader.sharedui.resources.search_words_known_after
 import app.honmani.reader.sharedui.resources.search_words_known_words
 import app.honmani.reader.sharedui.resources.search_words_line_spacing
 import app.honmani.reader.sharedui.resources.search_words_manga_accent
+import app.honmani.reader.sharedui.resources.search_words_manga_display
 import app.honmani.reader.sharedui.resources.search_words_manga_folders
 import app.honmani.reader.sharedui.resources.search_words_manga_ocr_models
 import app.honmani.reader.sharedui.resources.search_words_manga_online_covers
@@ -175,6 +177,7 @@ import app.honmani.reader.sharedui.resources.settings_lookup_text_size_details
 import app.honmani.reader.sharedui.resources.settings_lookup_text_size_label
 import app.honmani.reader.sharedui.resources.settings_manga_accent
 import app.honmani.reader.sharedui.resources.settings_manga_accent_details
+import app.honmani.reader.sharedui.resources.settings_manga_display_summary
 import app.honmani.reader.sharedui.resources.settings_manga_folders_summary
 import app.honmani.reader.sharedui.resources.settings_manga_folders_title
 import app.honmani.reader.sharedui.resources.settings_manga_ocr_models_summary
@@ -262,6 +265,7 @@ enum class SettingsRow(val page: SettingsPage) {
     MANGA_OCR_MODELS(SettingsPage.BOOKS),
     MANGA_FOLDERS(SettingsPage.BOOKS),
     MIHON_AUTO_SYNC(SettingsPage.BOOKS),
+    MANGA_DISPLAY(SettingsPage.BOOKS),
     MANGA_READ_AHEAD(SettingsPage.BOOKS),
     MANGA_ONLINE_COVERS(SettingsPage.BOOKS),
     PROGRESS_SYNC(SettingsPage.BOOKS),
@@ -548,6 +552,10 @@ enum class SettingsEntry(
     MIHON_AUTO_SYNC(
         SettingsPage.BOOKS, Res.string.settings_mihon_auto_sync_title, Res.string.settings_mihon_auto_sync_summary,
         SettingsRow.MIHON_AUTO_SYNC, Res.string.search_words_mihon_auto_sync,
+    ),
+    MANGA_DISPLAY(
+        SettingsPage.BOOKS, Res.string.manga_display_title, Res.string.settings_manga_display_summary,
+        SettingsRow.MANGA_DISPLAY, Res.string.search_words_manga_display,
     ),
     MANGA_READ_AHEAD(
         SettingsPage.BOOKS, Res.string.settings_manga_read_ahead_title, Res.string.settings_manga_read_ahead_summary,

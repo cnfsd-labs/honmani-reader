@@ -47,6 +47,9 @@ async function setUp(page, settings = {}) {
   await page.addInitScript({ path: path.join(ASSETS, 'button-labels.js') });
 }
 
+/** ttu's "78 / 3418" at the foot of the page, which the app keeps off: these tests read the place from it. */
+const counter = { showCharacterCounter: '1' };
+
 const nekoEpub = {
   name: 'neko.epub',
   mimeType: 'application/epub+zip',
@@ -341,7 +344,7 @@ test('a page turn saves the reading position right away, without a bookmark butt
 });
 
 test('PageDown and Space turn one page like the arrow key, with the desktop shortcuts loaded', async ({ page }) => {
-  await setUp(page, { ...userFont, writingMode: 'horizontal-tb', viewMode: 'paginated' });
+  await setUp(page, { ...userFont, ...counter, writingMode: 'horizontal-tb', viewMode: 'paginated' });
   await page.addInitScript({ path: path.join(ASSETS, 'desktop-input.js') });
   await countPageChanges(page);
   const paragraphs = Array.from({ length: 60 }, (_, i) => `第${i + 1}段落。吾輩は猫である。名前はまだ無い。どこで生れたかとんと見当がつかぬ。`);
@@ -365,7 +368,7 @@ test('PageDown and Space turn one page like the arrow key, with the desktop shor
 
 for (const writingMode of ['vertical-rl', 'horizontal-tb']) {
   test(`turning back over a chapter boundary saves that page, not the chapter's start (${writingMode})`, async ({ page }) => {
-    await setUp(page, { ...userFont, writingMode, viewMode: 'paginated' });
+    await setUp(page, { ...userFont, ...counter, writingMode, viewMode: 'paginated' });
     const chapter = (n) => Array.from({ length: 40 }, (_, i) => `第${n}章の${i + 1}段落。吾輩は猫である。名前はまだ無い。どこで生れたかとんと見当がつかぬ。`);
     await importAndOpen(page, { ...nekoEpub, name: 'two.epub', buffer: buildEpub({ title: '二章の本', chapters: [chapter(1), chapter(2)] }) }, '二章の本');
     const [next, previous] = writingMode === 'vertical-rl' ? ['ArrowLeft', 'ArrowRight'] : ['ArrowRight', 'ArrowLeft'];
@@ -933,7 +936,7 @@ test.describe('rotation keeps the reading position', () => {
 });
 
 test('one notch of the wheel turns one page, with the desktop shortcuts loaded', async ({ page }) => {
-  await setUp(page, { ...userFont, writingMode: 'vertical-rl', viewMode: 'paginated' });
+  await setUp(page, { ...userFont, ...counter, writingMode: 'vertical-rl', viewMode: 'paginated' });
   await page.addInitScript({ path: path.join(ASSETS, 'desktop-input.js') });
   const paragraphs = Array.from({ length: 60 }, (_, i) => `第${i + 1}段落。吾輩は猫である。名前はまだ無い。どこで生れたかとんと見当がつかぬ。`);
   await importAndOpen(page, { ...nekoEpub, name: 'long.epub', buffer: buildEpub({ title: '長い本', paragraphs }) }, '長い本');

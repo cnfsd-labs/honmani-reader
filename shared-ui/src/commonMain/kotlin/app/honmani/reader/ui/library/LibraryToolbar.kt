@@ -591,4 +591,4 @@ internal fun ActionTooltip(label: String, content: @Composable () -> Unit) {
 }
 
 /** Lifts a message over the floating toolbar, so its buttons stay in reach. */
-internal val ABOVE_TOOLBAR = 64.dp
+val ABOVE_TOOLBAR = 64.dp
