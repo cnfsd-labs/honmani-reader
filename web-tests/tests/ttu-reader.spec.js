@@ -301,7 +301,7 @@ test('closeContents closes ttu\'s table of contents, however it was opened, and 
   expect(await close()).toBe(false);
 
   // Opened with ttu's own button in its bar.
-  await page.mouse.click(page.viewportSize().width / 2, 10);
+  await page.locator('button.fixed.inset-x-0.top-0').evaluate((strip) => strip.click());
   await page.locator('[title="Open Table of Contents"]').click();
   await expect(page.locator('[title="Close Table of Contents"]')).toBeVisible();
   expect(await close()).toBe(true);

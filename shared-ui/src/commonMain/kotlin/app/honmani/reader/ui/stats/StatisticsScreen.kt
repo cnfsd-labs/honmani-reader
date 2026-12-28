@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -240,16 +241,18 @@ fun StatisticsContent(
         RefoldDialog(viewModel, onDismiss = { refoldDialog = false })
     }
     Column(modifier = modifier.fillMaxSize()) {
-        PeriodPicker(period, viewModel::setPeriod)
-        val current = state ?: return@Column
-        val summary = current.summary
-        Column(
+        // Within the thumb's reach on a phone; with a mouse on top, as usual.
+        if (actions.isDesktop) PeriodPicker(period, viewModel::setPeriod)
+        val current = state
+        if (current == null) Spacer(Modifier.weight(1f)) else Column(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
+                .weight(1f)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
+            val summary = current.summary
             if (!summary.anyReading) {
                 Text(
                     text = stringResource(Res.string.stats_empty),
@@ -332,6 +335,7 @@ fun StatisticsContent(
             // It covers all reading, so it stands with all time.
             if (summary.period == StatsPeriod.ALL) ExportSection(onCsv = { viewModel.exportCsv { csv -> actions.saveFile(csvFileName, "text/csv") { it.write(csv.toByteArray()) } } }, onRefold = { refoldDialog = true })
         }
+        if (!actions.isDesktop) PeriodPicker(period, viewModel::setPeriod)
     }
 }
 
