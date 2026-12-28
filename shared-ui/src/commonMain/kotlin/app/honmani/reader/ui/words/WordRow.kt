@@ -99,10 +99,13 @@ import app.honmani.reader.sharedui.resources.word_label_learned
 import app.honmani.reader.sharedui.resources.word_label_learning
 import app.honmani.reader.sharedui.resources.word_label_star
 import app.honmani.reader.sharedui.resources.word_next_days
+import app.honmani.reader.sharedui.resources.word_next_days_short
 import app.honmani.reader.sharedui.resources.word_next_never
 import app.honmani.reader.sharedui.resources.word_next_new
+import app.honmani.reader.sharedui.resources.word_next_soon
 import app.honmani.reader.sharedui.resources.word_next_today
 import app.honmani.reader.sharedui.resources.word_next_tomorrow
+import app.honmani.reader.sharedui.resources.word_next_tomorrow_short
 import app.honmani.reader.sharedui.resources.word_not_selected
 import app.honmani.reader.sharedui.resources.word_note_line
 import app.honmani.reader.sharedui.resources.word_paused
@@ -250,6 +253,10 @@ internal fun WordRow(
     card: ReviewCardEntity? = null,
     /** Takes a word back into the reviews that "Don't review" took out. */
     onReviewAgain: () -> Unit = {},
+    /** The row tells when the word is asked next (the list is ordered by it). */
+    showNext: Boolean = false,
+    /** "Mark as known" is offered; not where every word is known already. */
+    canMarkLearned: Boolean = true,
     onToggleExpanded: () -> Unit,
     onSetStarred: (Boolean) -> Unit,
     onMarkLearned: () -> Unit,
@@ -374,7 +381,9 @@ internal fun WordRow(
                 )
             }
             // How often, when and where it was met, without opening the row; the sentences below name the books.
-            val meta = details(word, now, withBook = !(expanded && lookups.isNotEmpty()), savedDate = savedDate, withTime = expanded || savedDate)
+            val told = details(word, now, withBook = !(expanded && lookups.isNotEmpty()), savedDate = savedDate, withTime = expanded || savedDate)
+            val next = if (showNext && !expanded && !due) nextReview(word, card) else null
+            val meta = listOfNotNull(next, told.ifEmpty { null }).joinToString(" · ")
             val known = if (steps != null || memory != null) WordProgress.shown(steps ?: 0, memory) else null
             if (meta.isNotEmpty() || known != null) {
                 Row(
@@ -484,7 +493,7 @@ internal fun WordRow(
                         }
                     }
                 }
-                Labelled(if (word.status == WordStatus.LEARNED) Res.string.word_label_learning else Res.string.word_label_learned) {
+                if (canMarkLearned || word.status == WordStatus.LEARNED) Labelled(if (word.status == WordStatus.LEARNED) Res.string.word_label_learning else Res.string.word_label_learned) {
                     if (word.status == WordStatus.LEARNED) {
                         IconButton(onClick = onMarkLearning, modifier = Modifier.size(ACTION_SIZE)) {
                             Icon(
@@ -559,6 +568,18 @@ private fun LookupPicture(lookup: WordLookupEntity) {
     val sentence = remember(lookup) { ReviewSentences.of(lookup) }
     val picture by produceState(pictures.loaded(sentence), sentence) { value = pictures.load(sentence) }
     picture?.let { MangaPictureView(it, Modifier.padding(vertical = 8.dp).widthIn(max = 420.dp).heightIn(max = 260.dp)) }
+}
+
+/** "asked in 3 days", for a list ordered by it; null for a word that has no day. */
+@Composable
+private fun nextReview(word: WordEntity, card: ReviewCardEntity?): String? {
+    if (word.scheduler != WordScheduler.HONMANI || card?.state != ReviewState.REVIEW || card.stability >= ReviewRules.RETIRE_AFTER_DAYS) return null
+    val days = LocalHonmaniContainer.current.reviewRepository.daysUntil(maxOf(card.due, card.buriedUntil ?: 0))
+    return when {
+        days <= 0 -> stringResource(Res.string.word_next_soon)
+        days == 1 -> stringResource(Res.string.word_next_tomorrow_short)
+        else -> pluralStringResource(Res.plurals.word_next_days_short, days, days)
+    }
 }
 
 /** When [word] is asked next and how it went so far; for one taken out of the reviews the way back. */

@@ -17,4 +17,11 @@ class DeckSearchTest {
         assertEquals(cards.map { it.expression }, search(" "))
         assertEquals("not a pattern", emptyList<String>(), search("(e"))
     }
+
+    @Test
+    fun aReadingIsFoundInLatinLetters() {
+        assertEquals(listOf("空"), search("sora"))
+        assertEquals(listOf("凄い"), search("sugo"))
+        assertEquals(emptyList<String>(), search("mizu"))
+    }
 }

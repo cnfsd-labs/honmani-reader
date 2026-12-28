@@ -78,6 +78,7 @@ import app.honmani.reader.sharedui.resources.sentence_ends_details
 import app.honmani.reader.sharedui.resources.sentence_ends_save
 import app.honmani.reader.sharedui.resources.settings_anki
 import app.honmani.reader.sharedui.resources.settings_anki_details
+import app.honmani.reader.sharedui.resources.settings_anki_row
 import app.honmani.reader.sharedui.resources.settings_anki_summary
 import app.honmani.reader.ui.HonmaniTopAppBar
 import app.honmani.reader.ui.InfoAction
@@ -102,7 +103,7 @@ fun AnkiSettingsRow(onClick: () -> Unit) {
         SettingsSwitchRow(SettingsEntry.ANKI_CARDS, checked = enabled, onCheckedChange = settings::setEnabled)
         if (enabled) {
             ListItem(
-                headlineContent = { Text(stringResource(Res.string.settings_anki)) },
+                headlineContent = { Text(stringResource(Res.string.settings_anki_row)) },
                 supportingContent = { Text(stringResource(Res.string.settings_anki_summary, deck)) },
                 modifier = Modifier.clickable(role = Role.Button, onClick = onClick),
             )

@@ -994,6 +994,8 @@ private fun WordList(
                         due = word.id in dueIds,
                         card = uiState.cards[word.id],
                         onReviewAgain = { onReviewAgain(word.id) },
+                        showNext = uiState.sortOf(filter) == WordSort.NEXT_REVIEW,
+                        canMarkLearned = filter != WordFilter.KNOWN,
                         expanded = expanded,
                         lookups = lookups,
                         onOpenPlace = place?.let { { onOpenPlace(it) } },

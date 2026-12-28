@@ -57,8 +57,6 @@ import app.honmani.reader.ui.theme.LocalMotionEnabled
 import app.honmani.reader.ui.theme.ja
 import app.honmani.reader.ui.theme.motionTween
 import java.time.format.DateTimeFormatter
-import kotlin.math.ceil
-import kotlin.math.floor
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -121,30 +119,31 @@ internal fun InPrint(characters: Long, color: Color, growthKey: Any?) {
     }
 }
 
-/** Small sheets with a line or two of text, as many as were read, in as many rows as they need. */
+/** Sheets with a few lines of text: side by side while there is room, fanned out like cards when there are more. */
 private fun DrawScope.pages(count: Int, growth: Float, color: Color) {
-    val room = size.height - 5.dp.toPx()
-    // The largest sheets that all find room.
-    var step = 16.dp.toPx()
-    while (step > 2f && ceil(count / floor(size.width / step)) * step * SHEET > room) step *= 0.95f
-    val perRow = floor(size.width / step).toInt().coerceAtLeast(1)
-    val sheet = Size(step * 0.74f, step * SHEET * 0.84f)
+    val height = size.height - 5.dp.toPx()
+    val sheet = Size(height * 0.72f, height)
+    val step = minOf(sheet.width + 5.dp.toPx(), (size.width - sheet.width) / (count - 1).coerceAtLeast(1))
+    val corner = CornerRadius(1.5.dp.toPx())
+    val ink = Color.Black.copy(alpha = 0.35f)
     for (i in 0 until count) {
         val shown = (growth * count - i).coerceIn(0f, 1f)
         if (shown == 0f) return
-        // The first row stands on the line, the next ones above it.
-        val bottom = room - (i / perRow) * step * SHEET
-        val at = Offset(i % perRow * step, bottom - sheet.height - (1 - shown) * 8.dp.toPx())
-        drawRoundRect(color, at, sheet, CornerRadius(1.dp.toPx()), alpha = 0.85f * shown)
-        for (line in 1..3) {
-            val y = at.y + sheet.height * line / 4f
-            drawLine(Color.Black.copy(alpha = 0.35f * shown), Offset(at.x + sheet.width * 0.2f, y), Offset(at.x + sheet.width * (if (line == 3) 0.55f else 0.8f), y), sheet.height * 0.06f)
+        // No pile of paper is quite even.
+        val at = Offset(i * step, UNEVEN[i % UNEVEN.size].dp.toPx() - (1 - shown) * 8.dp.toPx())
+        drawRoundRect(color, at, sheet, corner, alpha = shown)
+        // The edge that tells a sheet from the one under it.
+        if (step < sheet.width) drawLine(ink.copy(alpha = 0.45f * shown), at, at.copy(y = at.y + sheet.height), minOf(1.dp.toPx(), step * 0.4f))
+        // Only the last one shows its text once they overlap.
+        if (step < sheet.width && i < count - 1) continue
+        for (line in 1..4) {
+            val y = at.y + sheet.height * line / 5f
+            drawLine(ink.copy(alpha = 0.35f * shown), Offset(at.x + sheet.width * 0.2f, y), Offset(at.x + sheet.width * (if (line == 4) 0.55f else 0.8f), y), sheet.height * 0.04f)
         }
     }
 }
 
-/** A sheet's height with the gap above it, as a share of the way to the next one. */
-private const val SHEET = 1.25f
+private val UNEVEN = floatArrayOf(2f, 0.5f, 3f, 1.5f, 0f, 2.5f, 1f)
 
 private val HEIGHTS = floatArrayOf(0.86f, 0.96f, 0.80f, 0.90f, 1f, 0.84f, 0.93f)
 

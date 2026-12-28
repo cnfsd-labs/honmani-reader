@@ -37,6 +37,7 @@ import app.honmani.reader.sharedui.resources.deck_standing_total
 import app.honmani.reader.sharedui.resources.deck_standing_waiting
 import app.honmani.reader.sharedui.resources.deck_words_show
 import app.honmani.reader.ui.ProgressBar
+import app.honmani.reader.ui.stats.number
 import app.honmani.reader.ui.theme.ja
 import kotlinx.coroutines.flow.Flow
 import org.jetbrains.compose.resources.pluralStringResource
@@ -85,7 +86,7 @@ internal fun DeckDialog(deck: StudyDeck, decks: ReviewDecks, onDismiss: () -> Un
         title = { Text(deck.name, style = MaterialTheme.typography.headlineSmall.ja()) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(pluralStringResource(Res.plurals.deck_standing_total, deck.cards.size, deck.cards.size))
+                Text(pluralStringResource(Res.plurals.deck_standing_total, deck.cards.size, number(deck.cards.size.toLong())))
                 if (standing != null) {
                     ProgressBar(progress = { standing.known.toFloat() / standing.total.coerceAtLeast(1) }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
                     Figure(standing.known, stringResource(Res.string.deck_standing_known))

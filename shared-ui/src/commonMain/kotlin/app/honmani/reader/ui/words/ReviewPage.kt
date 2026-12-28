@@ -129,6 +129,7 @@ import app.honmani.reader.ui.review.ReadNext
 import app.honmani.reader.ui.review.ReadNextButton
 import app.honmani.reader.ui.review.ReviewScopeChoice
 import app.honmani.reader.ui.settings.ReviewSettingsSection
+import app.honmani.reader.ui.stats.number
 import app.honmani.reader.ui.theme.LocalEInk
 import app.honmani.reader.ui.theme.LocalMotionEnabled
 import app.honmani.reader.ui.theme.motionEffects
@@ -448,7 +449,7 @@ private fun scopeCountText(count: ScopeCount): String =
 
 @Composable
 private fun deckCountText(count: ScopeCount): String =
-    if (count.more + count.later == 0) stringResource(Res.string.review_scope_deck_done, count.due) else stringResource(Res.string.review_scope_deck_count, count.due, count.more, count.later)
+    if (count.more + count.later == 0) stringResource(Res.string.review_scope_deck_done, count.due) else stringResource(Res.string.review_scope_deck_count, number(count.due.toLong()), number(count.more.toLong()), number(count.later.toLong()))
 
 /**
  * Every group of words a review can take, with its cards: today's, the starred ones, and each book like a deck

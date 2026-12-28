@@ -7,9 +7,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -28,6 +28,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -36,6 +37,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.honmani.reader.data.decks.DeckCard
 import app.honmani.reader.data.decks.StudyDeck
 import app.honmani.reader.data.words.WordStatus
+import app.honmani.reader.lookup.Romaji
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.deck_word_known
 import app.honmani.reader.sharedui.resources.deck_word_learning
@@ -53,8 +55,17 @@ fun searchDeck(cards: List<DeckCard>, query: String): List<DeckCard> {
     val text = query.trim()
     if (text.isEmpty()) return cards
     val whole = Regex("(?<!\\p{L})" + Regex.escape(text) + "(?!\\p{L})", RegexOption.IGNORE_CASE)
-    return cards.filter { it.expression.contains(text) || it.reading.contains(text) || it.gloss.contains(text, ignoreCase = true) }
-        .sortedBy { if (it.expression == text || it.reading == text || whole.containsMatchIn(it.gloss)) 0 else 1 }
+    // "mizu" finds みず, as in the word list.
+    val romaji = if (Romaji.isRomaji(text)) Romaji.loose(text).takeIf { it.length >= 2 } else null
+    return cards.mapNotNull { card ->
+        val sounds = romaji?.let { Romaji.loose(Romaji.fromKana(card.reading.ifEmpty { card.expression })) }
+        when {
+            card.expression == text || card.reading == text || sounds != null && sounds == romaji || whole.containsMatchIn(card.gloss) -> card to 0
+            card.expression.contains(text) || card.reading.contains(text) || card.gloss.contains(text, ignoreCase = true) -> card to 1
+            sounds != null && sounds.startsWith(romaji) -> card to 1
+            else -> null
+        }
+    }.sortedBy { it.second }.map { it.first }
 }
 
 /** Every word of [deck] in its order, with a search; a tick tells Honmani that a word still to come is known. */
@@ -112,8 +123,9 @@ private fun DeckWordRow(card: DeckCard, status: WordStatus?, onKnow: () -> Unit)
             when (status) {
                 WordStatus.LEARNED -> Text(stringResource(Res.string.deck_word_known), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                 WordStatus.LEARNING -> Text(stringResource(Res.string.deck_word_learning), style = MaterialTheme.typography.labelMedium)
-                null -> IconButton(onClick = onKnow) {
-                    Icon(Icons.Filled.Check, contentDescription = stringResource(Res.string.deck_words_know, card.expression), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                null -> {
+                    val label = stringResource(Res.string.deck_words_know, card.expression)
+                    Checkbox(checked = false, onCheckedChange = { onKnow() }, modifier = Modifier.semantics { contentDescription = label })
                 }
             }
         },

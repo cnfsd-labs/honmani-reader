@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -24,6 +25,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -46,6 +48,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -90,10 +93,11 @@ import app.honmani.reader.sharedui.resources.deck_settings_intro
 import app.honmani.reader.sharedui.resources.deck_standing_total
 import app.honmani.reader.sharedui.resources.deck_update
 import app.honmani.reader.sharedui.resources.review_scope_decks
+import app.honmani.reader.sharedui.resources.settings_deck_import_details
 import app.honmani.reader.ui.ProgressBar
 import app.honmani.reader.ui.PullDownSheet
-import app.honmani.reader.ui.settings.SettingsActionRow
 import app.honmani.reader.ui.settings.SettingsEntry
+import app.honmani.reader.ui.stats.number
 import app.honmani.reader.ui.theme.LocalEInk
 import app.honmani.reader.ui.theme.MotionSpinner
 import app.honmani.reader.ui.theme.ja
@@ -111,9 +115,14 @@ fun DeckImportRow() {
     val model: DeckImportViewModel = viewModel(key = "deck_settings", factory = DeckImportViewModel.factory(container))
     DeckImportSheet(model)
     var shown by rememberSaveable { mutableStateOf(false) }
-    SettingsActionRow(SettingsEntry.ANKI_DECK_IMPORT, onClick = { shown = true })
+    val decks by container.deckStore.decks.collectAsStateWithLifecycle(emptyList())
+    ListItem(
+        headlineContent = { Text(stringResource(SettingsEntry.ANKI_DECK_IMPORT.title)) },
+        // The decks there are, so it shows that they are changed here too.
+        supportingContent = { Text(decks.joinToString(", ") { it.name }.ifEmpty { stringResource(Res.string.settings_deck_import_details) }, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+        modifier = Modifier.clickable(role = Role.Button) { shown = true },
+    )
     if (shown) {
-        val decks by container.deckStore.decks.collectAsStateWithLifecycle(emptyList())
         YourDecksSheet(
             ReviewDecks(
                 decks = decks,
@@ -147,7 +156,7 @@ private fun YourDecksSheet(decks: ReviewDecks, onDismiss: () -> Unit) {
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
             )
             for (deck in decks.decks) {
-                SheetRow(deck.name, pluralStringResource(Res.plurals.deck_standing_total, deck.cards.size, deck.cards.size)) { about = deck.id }
+                SheetRow(deck.name, pluralStringResource(Res.plurals.deck_standing_total, deck.cards.size, number(deck.cards.size.toLong()))) { about = deck.id }
             }
             SheetRow(stringResource(Res.string.deck_add), stringResource(Res.string.deck_add_hint), accent = true) {
                 onDismiss()
@@ -184,8 +193,7 @@ fun DeckImportSheet(model: DeckImportViewModel) {
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .verticalScroll(rememberScrollState(), overscrollEffect = null)
-                .padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
+                .padding(start = 24.dp, end = 24.dp, bottom = 12.dp),
         ) {
             val name = when (step) {
                 is DeckImportViewModel.Step.Reading -> step.name
@@ -213,7 +221,7 @@ fun DeckImportSheet(model: DeckImportViewModel) {
 }
 
 @Composable
-private fun Choose(step: DeckImportViewModel.Step.Choose, model: DeckImportViewModel) {
+private fun ColumnScope.Choose(step: DeckImportViewModel.Step.Choose, model: DeckImportViewModel) {
     val sample = step.samples.getOrNull(step.example)
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
@@ -224,9 +232,17 @@ private fun Choose(step: DeckImportViewModel.Step.Choose, model: DeckImportViewM
         )
         if (step.samples.size > 1) TextButton(onClick = model::nextExample) { Text(stringResource(Res.string.deck_next_example)) }
     }
-    if (sample != null) Example(sample, model) else Text(stringResource(Res.string.deck_example_none))
-
     var fields by rememberSaveable { mutableStateOf(false) }
+    val example: @Composable () -> Unit = {
+        if (sample != null) Example(sample, model, small = fields) else Text(stringResource(Res.string.deck_example_none))
+    }
+    // While its fields are being put right, the card stays in sight above them.
+    if (fields) example()
+    Column(
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState(), overscrollEffect = null),
+    ) {
+    if (!fields) example()
     if (fields) {
         Column {
             if (step.source.noteTypes.size > 1) {
@@ -266,15 +282,19 @@ private fun Choose(step: DeckImportViewModel.Step.Choose, model: DeckImportViewM
     if (step.studied == 0 && !step.again) Text(stringResource(Res.string.deck_progress_none), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (step.again) Text(stringResource(Res.string.deck_again), style = MaterialTheme.typography.bodyMedium)
     Text(stringResource(Res.string.deck_how), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Button(onClick = model::import, enabled = step.samples.isNotEmpty(), modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-        Text(if (step.again) stringResource(Res.string.deck_update) else pluralStringResource(Res.plurals.deck_add_words, step.words, step.words))
     }
-    TextButton(onClick = model::cancel, modifier = Modifier.fillMaxWidth()) { Text(stringResource(Res.string.action_cancel)) }
+    // Always in sight, whatever the size of the card above.
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        TextButton(onClick = model::cancel) { Text(stringResource(Res.string.action_cancel)) }
+        Button(onClick = model::import, enabled = step.samples.isNotEmpty(), modifier = Modifier.weight(1f).heightIn(min = 56.dp)) {
+            Text(if (step.again) stringResource(Res.string.deck_update) else pluralStringResource(Res.plurals.deck_add_words, step.words, number(step.words.toLong())))
+        }
+    }
 }
 
-/** One note of the deck as Honmani's review will show it, front over back. */
+/** One note of the deck as Honmani's review will show it, front over back; [small] leaves room for the fields below it. */
 @Composable
-private fun Example(sample: DeckSample, model: DeckImportViewModel) {
+private fun Example(sample: DeckSample, model: DeckImportViewModel, small: Boolean) {
     val picture by produceState<ImageBitmap?>(null, sample.picture) { value = sample.picture?.let { model.picture(it) } }
     val highlight = SpanStyle(color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
     Surface(
@@ -283,7 +303,7 @@ private fun Example(sample: DeckSample, model: DeckImportViewModel) {
         border = if (LocalEInk.current) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(16.dp)) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (small) 4.dp else 8.dp), modifier = Modifier.padding(if (small) 12.dp else 16.dp)) {
             val sentence = sample.sentence
             if (sentence.end > sentence.start) {
                 Text(
@@ -304,18 +324,19 @@ private fun Example(sample: DeckSample, model: DeckImportViewModel) {
                 style = MaterialTheme.typography.titleMedium.ja(),
                 textAlign = TextAlign.Center,
             )
-            if (sample.meaning.isNotEmpty()) Text(sample.meaning, textAlign = TextAlign.Center, maxLines = 4, overflow = TextOverflow.Ellipsis)
+            if (sample.meaning.isNotEmpty()) Text(sample.meaning, textAlign = TextAlign.Center, maxLines = if (small) 2 else 4, overflow = TextOverflow.Ellipsis)
             if (sample.sentenceMeaning.isNotEmpty()) {
                 Text(
                     sample.sentenceMeaning,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
-                    maxLines = 3,
+                    fontStyle = FontStyle.Italic,
+                    maxLines = if (small) 1 else 3,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            picture?.let { Image(it, contentDescription = null, modifier = Modifier.widthIn(max = 240.dp).heightIn(max = 120.dp).clip(RoundedCornerShape(8.dp))) }
+            picture?.let { Image(it, contentDescription = null, modifier = Modifier.widthIn(max = 240.dp).heightIn(max = if (small) 56.dp else 120.dp).clip(RoundedCornerShape(8.dp))) }
             val sounds = listOfNotNull(
                 stringResource(Res.string.deck_example_sound_word).takeIf { sample.wordAudio != null },
                 stringResource(Res.string.deck_example_sound_sentence).takeIf { sample.sentenceAudio != null },
@@ -343,8 +364,8 @@ private fun Picker(label: String, options: List<String>, chosen: Int, onPick: (I
             .clickable(role = Role.DropdownList) { open = true }
             .heightIn(min = 48.dp),
     ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-        Box(Modifier.weight(1f)) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(0.8f))
+        Box(Modifier.weight(1.2f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(options.getOrElse(chosen) { "" }, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 Icon(Icons.Filled.ArrowDropDown, contentDescription = null)

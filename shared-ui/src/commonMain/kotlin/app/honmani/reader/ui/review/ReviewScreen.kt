@@ -15,6 +15,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -94,10 +95,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -108,6 +113,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
@@ -126,6 +132,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -237,7 +244,6 @@ import app.honmani.reader.ui.anki.rememberCardAccess
 import app.honmani.reader.ui.anki.rememberAnkiEnabled
 import app.honmani.reader.ui.anki.showAnkiResult
 import app.honmani.reader.ui.anki.showVoiceProblem
-import app.honmani.reader.ui.dismissOnTap
 import app.honmani.reader.ui.keepTaps
 import app.honmani.reader.ui.lookup.lookupAt
 import app.honmani.reader.ui.reader.FuriganaDialog
@@ -407,6 +413,15 @@ fun ReviewScreen(
         tappedAt = null
         panelModel.showSearched(card.expression, card.reading)
     }
+    val lookUpAt = { at: Int ->
+        state.card?.sentence?.text?.let { sentence ->
+            tappedAt = at
+            panelModel.onTap(lookupAt(sentence, at))
+        }
+        Unit
+    }
+    // Finds the sentence's character under a point of the screen, for a tap beside the open panel.
+    var sentenceAt by remember { mutableStateOf<((Offset) -> Int?)?>(null) }
     // The keys of a computer. A button that had the focus is gone with its card, so the focus comes back for each one.
     val keyFocus = remember { FocusRequester() }
     if (actions.isDesktop) LaunchedEffect(cardKey(state), state.revealed, panel == null) { if (panel == null) keyFocus.requestFocus() }
@@ -512,16 +527,10 @@ fun ReviewScreen(
                                     onAnswer = answer,
                                     onScrolled = { cardScrolled = it },
                                     lookedUp = tappedAt?.let { at -> highlight?.takeIf { panel != null }?.let { (at - it.back) until (at - it.back + it.length) } },
-                                    onTapped = { tappedBottom = it },
-                                    onLookUp = { at ->
-                                        val sentence = card.sentence?.text
-                                        if (at == null || sentence == null) {
-                                            lookUpWord(card)
-                                        } else {
-                                            tappedAt = at
-                                            panelModel.onTap(lookupAt(sentence, at))
-                                        }
-                                    },
+                                    // Where the line stands without the card's own way up.
+                                    onTapped = { tappedBottom = it + lift },
+                                    onLookUp = { at -> if (at == null || card.sentence == null) lookUpWord(card) else lookUpAt(at) },
+                                    onSentencePlaced = { sentenceAt = it },
                                     modifier = Modifier.fillMaxSize().graphicsLayer { translationY = -lift },
                                 )
                             }
@@ -556,12 +565,20 @@ fun ReviewScreen(
 
     val shown = panel
     if (shown != null) {
+        var scrim by remember { mutableStateOf<LayoutCoordinates?>(null) }
         PlatformBackHandler { if (!panelModel.back()) panelModel.dismiss() }
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = SCRIM_ALPHA))
-                .dismissOnTap(panelModel::dismiss),
+                // Another word of the sentence is looked up right away; anywhere else closes the panel.
+                .onGloballyPositioned { scrim = it }
+                .pointerInput(panelModel) {
+                    detectTapGestures { tap ->
+                        val at = scrim?.takeIf { it.isAttached }?.let { sentenceAt?.invoke(it.localToRoot(tap)) }
+                        if (at != null) lookUpAt(at) else panelModel.dismiss()
+                    }
+                },
         ) {
             LookupPanel(
                 state = shown,
@@ -639,8 +656,8 @@ private fun ReviewTopBar(
                         val close = { menuOpen = false }
                         MenuItem(Res.string.review_now, close, action = viewModel::reviewNow)
                         MenuItem(Res.string.review_bury, close, action = viewModel::bury)
-                        MenuItem(Res.string.review_mark_known, close, Res.string.review_mark_known_note, viewModel::markKnown)
-                        MenuItem(Res.string.review_suspend, close, Res.string.review_suspend_note, viewModel::suspend)
+                        MenuItem(Res.string.review_mark_known, close, Res.string.review_mark_known_note, action = viewModel::markKnown)
+                        MenuItem(Res.string.review_suspend, close, Res.string.review_suspend_note, action = viewModel::suspend)
                         HorizontalDivider()
                         MenuItem(Res.string.review_edit_meaning, close) { editing = true }
                         if (card.sentenceIsOwn) MenuItem(Res.string.review_edit_sentence, close) { editingSentence = true }
@@ -658,8 +675,8 @@ private fun ReviewTopBar(
                         val manga = sentence?.manga?.takeIf(openable::has)
                         if (manga != null) MenuItem(Res.string.review_open_in_manga, close) { onOpenManga(manga) }
                         HorizontalDivider()
-                        MenuItem(Res.string.review_not_a_word, close, Res.string.review_not_a_word_note, viewModel::ignore)
-                        MenuItem(Res.string.review_remove, close, Res.string.review_remove_note, viewModel::remove)
+                        MenuItem(Res.string.review_not_a_word, close, Res.string.review_not_a_word_note, action = viewModel::ignore)
+                        MenuItem(Res.string.review_remove, close, Res.string.review_remove_note, danger = true, action = viewModel::remove)
                     }
                 }
             }
@@ -793,11 +810,11 @@ private fun SentenceDialog(expression: String, sentence: ReviewSentence, onSave:
 }
 
 @Composable
-private fun MenuItem(label: StringResource, close: () -> Unit, note: StringResource? = null, action: () -> Unit) {
+private fun MenuItem(label: StringResource, close: () -> Unit, note: StringResource? = null, danger: Boolean = false, action: () -> Unit) {
     DropdownMenuItem(
         text = {
             Column {
-                Text(stringResource(label))
+                Text(stringResource(label), color = if (danger) MaterialTheme.colorScheme.error else Color.Unspecified)
                 if (note != null) Text(stringResource(note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
@@ -806,6 +823,28 @@ private fun MenuItem(label: StringResource, close: () -> Unit, note: StringResou
             action()
         },
     )
+}
+
+/** The text fades out at an edge behind which more of it is; nothing on e-ink, where a fade is a smudge. */
+@Composable
+private fun Modifier.fadingEdges(scroll: ScrollState): Modifier {
+    if (LocalEInk.current) return this
+    return graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+        drawContent()
+        val edge = 28.dp.toPx()
+        val above = (scroll.value / edge).coerceIn(0f, 1f)
+        val below = ((scroll.maxValue - scroll.value) / edge).coerceIn(0f, 1f)
+        if (above > 0f) {
+            drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 1f - above), Color.Black), endY = edge), size = size.copy(height = edge), blendMode = BlendMode.DstIn)
+        }
+        if (below > 0f) {
+            val top = size.height - edge
+            drawRect(
+                Brush.verticalGradient(listOf(Color.Black, Color.Black.copy(alpha = 1f - below)), startY = top, endY = size.height),
+                topLeft = Offset(0f, top), size = size.copy(height = edge), blendMode = BlendMode.DstIn,
+            )
+        }
+    }
 }
 
 /** The card: the front, and below it the back once shown. Swiping it (after the answer is shown) grades it. */
@@ -834,6 +873,8 @@ private fun CardFace(
     onLookUp: (Int?) -> Unit = {},
     /** Where the foot of the tapped line stands on the screen, told before [onLookUp]. */
     onTapped: (Float) -> Unit = {},
+    /** Told how to find the character of the shown sentence under a point of the screen. */
+    onSentencePlaced: (((Offset) -> Int?)?) -> Unit = {},
 ) {
     val tappedNow by rememberUpdatedState(onTapped)
     val lookUpNow by rememberUpdatedState(onLookUp)
@@ -936,6 +977,7 @@ private fun CardFace(
                         if (leave == null) {
                             Modifier
                                 .then(if (!revealed) Modifier.clickable(onClickLabel = showLabel, onClick = onReveal) else Modifier)
+                                .fadingEdges(scroll)
                                 .verticalScroll(scroll)
                         } else {
                             Modifier.wrapContentHeight(Alignment.Top, unbounded = true).offset { IntOffset(0, -leave.scrolled) }
@@ -960,6 +1002,21 @@ private fun CardFace(
                     if (sentence != null) {
                         var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
                         var place by remember { mutableStateOf<LayoutCoordinates?>(null) }
+                        if (revealed && leave == null) {
+                            DisposableEffect(sentence) {
+                                onSentencePlaced { point ->
+                                    val at = place?.takeIf { it.isAttached }
+                                    val inside = at?.localPositionOf(at.findRootCoordinates(), point)
+                                    val text = layout
+                                    if (inside == null || text == null || inside.y < 0 || inside.y > text.size.height) {
+                                        null
+                                    } else {
+                                        text.characterAt(inside)?.also { tappedNow(at.localToRoot(Offset(0f, text.getLineBottom(text.getLineForOffset(it)))).y) }
+                                    }
+                                }
+                                onDispose { onSentencePlaced(null) }
+                            }
+                        }
                         Text(
                             marked(sentence, lookedUp),
                             style = MaterialTheme.typography.headlineSmall.ja(),
@@ -1039,7 +1096,8 @@ private fun CardFace(
                         Spacer(Modifier.height(12.dp))
                         Text(
                             card.sentenceMeaning,
-                            style = MaterialTheme.typography.bodyMedium,
+                            // Slanted, so it isn't taken for another meaning of the word.
+                            style = MaterialTheme.typography.bodyMedium.copy(fontStyle = FontStyle.Italic),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
                         )

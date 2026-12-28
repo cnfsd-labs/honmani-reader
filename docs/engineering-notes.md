@@ -146,6 +146,8 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
 - **The day's limit of new words** can be passed on request ("Learn 5 more now", `ReviewRepository.learnMoreToday`): for that day only, not stored.
 - **Intervals from 3 days are spread** like Anki's (`ReviewRules.spreadInterval`), the same for a card each time, as the button names the day.
 - **"Don't review"** can be undone in the open word row and in "Ignored and not reviewed".
+- **Editing a card's sentence** changes the kept lookups (`WordRepository.setSentence`); a merge tells lookups by time and written text, not by sentence,
+  or the long one would come back.
 - **Review reminder** (`ReviewReminderWorker`): off by default, silent, a device setting (not backed up). Each run plans the next, so it keeps its hour over a clock change.
 - **Meanings on the answer** (`FurtherMeanings.kt`): the next two dictionary senses follow in small text only while the card still
   shows the unedited first sense; own wording and a deck's meaning stand alone. Looked up, not stored.

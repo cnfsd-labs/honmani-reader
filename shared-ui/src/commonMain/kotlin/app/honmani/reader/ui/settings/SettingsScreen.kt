@@ -120,12 +120,14 @@ import app.honmani.reader.sharedui.resources.settings_dictionaries_installed
 import app.honmani.reader.sharedui.resources.settings_dictionaries_none
 import app.honmani.reader.sharedui.resources.settings_flashcards_summary
 import app.honmani.reader.sharedui.resources.settings_goal_summary
+import app.honmani.reader.sharedui.resources.settings_heading_anki
 import app.honmani.reader.sharedui.resources.settings_heading_books
 import app.honmani.reader.sharedui.resources.settings_heading_colours
 import app.honmani.reader.sharedui.resources.settings_heading_lookup
 import app.honmani.reader.sharedui.resources.settings_heading_motion_sound
 import app.honmani.reader.sharedui.resources.settings_heading_open_book
 import app.honmani.reader.sharedui.resources.settings_heading_shown
+import app.honmani.reader.sharedui.resources.settings_heading_voice_words
 import app.honmani.reader.sharedui.resources.settings_help_summary
 import app.honmani.reader.sharedui.resources.settings_manga_folders_add
 import app.honmani.reader.sharedui.resources.settings_manga_ocr_cache_size
@@ -471,6 +473,8 @@ private fun headingOver(row: SettingsRow): StringResource? = when (row) {
     SettingsRow.ACCENT -> Res.string.settings_heading_colours
     SettingsRow.SOUNDS -> Res.string.settings_heading_motion_sound
     SettingsRow.COVER_DIFFICULTY -> Res.string.settings_heading_shown
+    SettingsRow.ANKI -> Res.string.settings_heading_anki
+    SettingsRow.VOICE -> Res.string.settings_heading_voice_words
     else -> null
 }
 

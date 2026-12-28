@@ -93,7 +93,7 @@ import app.honmani.reader.sharedui.resources.csv_stats_export_card
 import app.honmani.reader.sharedui.resources.csv_stats_exported
 import app.honmani.reader.sharedui.resources.csv_stats_failed
 import app.honmani.reader.sharedui.resources.csv_stats_file_name
-import app.honmani.reader.sharedui.resources.ic_refold
+import app.honmani.reader.sharedui.resources.ic_export
 import app.honmani.reader.sharedui.resources.ic_table
 import app.honmani.reader.sharedui.resources.no_value_description
 import app.honmani.reader.sharedui.resources.refold_again_warning
@@ -434,8 +434,8 @@ private fun PeriodSummary.nothingToday() = period == StatsPeriod.TODAY && second
 @Composable
 private fun Headline(summary: PeriodSummary, onInfo: () -> Unit) {
     val onHero = MaterialTheme.colorScheme.onPrimaryContainer
-    // Counts up when it comes on screen.
-    val growth = rememberGrowth(summary.period)
+    // Counts up when it comes on screen; another period's numbers stand at once.
+    val growth = rememberGrowth(Unit)
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = onHero)) {
       Box {
         // Smaller on the low card of a day without reading, where a large one would be cut off.
@@ -473,7 +473,12 @@ private fun Headline(summary: PeriodSummary, onInfo: () -> Unit) {
                     autoSize = TextAutoSize.StepBased(minFontSize = 24.sp, maxFontSize = MaterialTheme.typography.displayMedium.fontSize),
                     modifier = Modifier.clearAndSetSemantics { contentDescription = full },
                 )
-                Text(characters(summary.characters), style = MaterialTheme.typography.titleMedium)
+                val read = characters(summary.characters)
+                Text(
+                    characters((summary.characters * growth()).toLong()),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.clearAndSetSemantics { contentDescription = read },
+                )
             }
             when (val hint = TodayHint.of(summary)) {
                 is TodayHint.KeepStreak -> stringResource(Res.string.stats_keep_streak, hint.days)
@@ -511,7 +516,7 @@ private fun ExportSection(onCsv: () -> Unit, onRefold: () -> Unit) {
             Modifier.weight(1f).fillMaxHeight(),
         )
         ExportCard(
-            Res.drawable.ic_refold,
+            Res.drawable.ic_export,
             stringResource(Res.string.refold_export_card),
             stringResource(Res.string.stats_export_refold_note),
             onRefold,
@@ -657,7 +662,7 @@ fun StatTile(label: String, value: String, modifier: Modifier = Modifier, detail
     ) {
       Box(Modifier.fillMaxSize()) {
         // Fainter where a line of small text runs across it.
-        if (mark != null) KanjiMark(mark, MaterialTheme.colorScheme.primary, alpha = if (detail == null) 0.16f else 0.10f)
+        if (mark != null) KanjiMark(mark, MaterialTheme.colorScheme.primary, size = 48.sp, alpha = if (detail == null) 0.14f else 0.07f)
         Column(
             modifier = Modifier.padding(horizontal = if (compact) 12.dp else 16.dp, vertical = if (compact) 8.dp else 16.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -769,6 +774,14 @@ private fun BarChart(title: String, bars: List<DayTotal>, label: @Composable (Da
             val haptics = rememberHaptics()
             val eInk = LocalEInk.current
             val full = bars.maxOf { it.seconds.toFloat() }.coerceAtLeast(least)
+            // What the full height stands for.
+            Text(
+                amount(full.toLong()),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.End,
+                modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
+            )
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -850,6 +863,7 @@ private fun BarChart(title: String, bars: List<DayTotal>, label: @Composable (Da
                     }
                 }
                 drawLine(baseline, Offset(0f, size.height), Offset(size.width, size.height), strokeWidth = 1.dp.toPx())
+                drawLine(baseline.copy(alpha = baseline.alpha * 0.6f), Offset.Zero, Offset(size.width, 0f), strokeWidth = 1.dp.toPx())
             }
             // The bars say nothing about which day or week they are: the labels do, and the line below the totals.
             AxisLabels(bars, axis, selected)
