@@ -16,7 +16,7 @@ conjugated: 食べさせられなかった leads straight to 食べる.
   that already has text in it
 - Manga Reader: five reading modes (RTL paged, LTR paged, double spread, continuous vertical, and
   vertical snap), `.mokuro` overlay support, optional on-demand live manga OCR (comic-text-detector +
-  CharSpot) and region re-OCR, reading panel by panel, Mihon in-place watched folders (no duplicate copies), single `.cbz` files,
+  CharSpot) and region re-OCR, reading panel by panel, Mihon in-place watched folders (no duplicate copies), single `.cbz` and PDF files,
   ahead-only `.tachibk` progress sync, and Anki panel screenshot cards
 - Windows desktop app: books (in WebView2, offline, same Content-Security-Policy) with lookup by click or Shift + hover as in
   Yomitan, bookmarks, highlights and enlarged pictures; the same library, book servers, Aozora catalogue, words, review, dictionaries,

@@ -108,6 +108,8 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
   Tall pictures (a long screenshot) are read in overlapping slices; photos are turned by their EXIF note first (`PhotoRotation`).
 - **Empty manga margins** (`PageMargins`, off by default): only the fitted rectangle changes, so taps, bubbles and zoom work with the whole page's
   coordinates as before.
+- **Manga as PDF** (`MangaArchive.PdfChapterSource`): pages are drawn when wanted, 2000 pixels high, by the renderer the PDF books use; nothing is converted.
+  In a chosen folder PDFs count only inside a series' folder, or where there are no folders: next to folders they are more likely papers.
 - **Panel by panel** (`MangaPanels`, off by default): own detection, no model. A page is cut along straight gutters (slanted too) that are at least
   80 % paper, so a bubble may lie over them, with something drawn along both sides; rows before columns. Tuned on 39 pages of ブラックジャックによろしく:
   looking further than a few pixels for a frame beside a gutter finds "gutters" inside drawings, unless it is a full one (`FRAME`). It takes about

@@ -4,6 +4,8 @@ import android.content.ContentResolver
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
+import app.honmani.reader.data.ocr.AndroidPdfPageSource
+import app.honmani.reader.data.ocr.PdfPageSource
 import app.honmani.reader.platform.HonmaniLog
 import java.io.InputStream
 import java.nio.channels.SeekableByteChannel
@@ -52,6 +54,13 @@ class ResolverDocumentTree(private val resolver: ContentResolver, private val tr
         resolver.openInputStream(uriOf(id))
     } catch (e: Exception) {
         HonmaniLog.w("Honmani.library", "Could not read a file in the chosen folder", e)
+        null
+    }
+
+    override fun openPdf(id: String): PdfPageSource? = try {
+        resolver.openFileDescriptor(uriOf(id), "r")?.let { AndroidPdfPageSource(it) }
+    } catch (e: Exception) {
+        HonmaniLog.w("Honmani.library", "Could not open a PDF in the chosen folder", e)
         null
     }
 

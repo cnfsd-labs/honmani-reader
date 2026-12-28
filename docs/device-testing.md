@@ -543,7 +543,8 @@ adb shell bmgr enable false
   come back -> the page left open.
 - Plus -> "Add a manga folder": with Mihon installed it first says to choose "Mihon", not "downloads". Folder inside a watched one or around it:
   one entry stays, progress kept. The folders are listed there and in Settings; the bin asks first, and keeps the reading history.
-- Plus -> refresh, or pull down -> new and removed chapters. "Import .cbz" -> its series is on the shelf.
+- Plus -> refresh, or pull down -> new and removed chapters. "Import a .cbz or PDF file" -> its series is on the shelf. A PDF in a
+  series' folder is a volume of it; its pages open, turn and are read like the others.
 - Tap a cover -> the chapter to go on with (everything read: the chapters), back -> the shelf. Long press -> details, "Show chapters".
 - Filters, sort and search at the bottom; the keyboard covers the tabs while searching. Own cover from the details (stays after a refresh).
 - Series -> chapters on the device and "No longer on this device"; delete a chapter file and refresh -> it moves there with its status.

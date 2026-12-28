@@ -2,8 +2,10 @@ package app.honmani.reader.data.manga
 
 import app.honmani.reader.data.BoundedInputStream
 import app.honmani.reader.data.library.DocumentTree
+import app.honmani.reader.data.ocr.PdfPageSource
 import app.honmani.reader.data.ocr.PlatformImages
 import app.honmani.reader.data.ocr.RgbImage
+import app.honmani.reader.data.ocr.openPdfPageSource
 import app.honmani.reader.data.readBytesAtMost
 import app.honmani.reader.platform.HonmaniLog
 import java.io.File
@@ -105,6 +107,9 @@ object MangaArchive {
     private val IMAGE_EXTENSIONS = setOf("jpg", "jpeg", "png", "webp")
     private val ARCHIVE_EXTENSIONS = setOf("cbz", "zip")
 
+    /** The longest side of a PDF's page as a picture: sharp when zoomed, and about what scans have. */
+    private const val PDF_PAGE_SIDE = 2_000
+
     /** Returns true for supported page images (`.jpg`, `.jpeg`, `.png`, `.webp`), ignoring macOS/hidden junk. */
     fun isSupportedImageName(pathOrName: String): Boolean {
         if (isIgnoredEntry(pathOrName)) return false
@@ -118,6 +123,11 @@ object MangaArchive {
         val ext = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
         return ext in ARCHIVE_EXTENSIONS
     }
+
+    fun isPdfFileName(name: String): Boolean = !isIgnoredEntry(name) && name.endsWith(".pdf", ignoreCase = true)
+
+    /** A file that is a chapter or a volume: an archive or a PDF. */
+    fun isChapterFileName(name: String): Boolean = isArchiveFileName(name) || isPdfFileName(name)
 
     /** Returns true for standard Mihon/series cover filenames (`cover.jpg`, `cover.png`, `cover.webp`). */
     fun isCoverImageName(name: String): Boolean {
@@ -154,8 +164,9 @@ object MangaArchive {
         return false
     }
 
-    /** Opens a local `.cbz`/`.zip` [File] in place via random-access [ZipFile]. */
-    fun openArchive(file: File): MangaChapterSource = LocalZipChapterSource(file)
+    /** Opens a local `.cbz`/`.zip` in place via random-access [ZipFile], or a PDF. */
+    fun openArchive(file: File): MangaChapterSource =
+        if (isPdfFileName(file.name)) PdfChapterSource(openPdfPageSource(file)) else LocalZipChapterSource(file)
 
     /**
      * Opens a `.cbz`/`.zip` archive in place. When [localFile] exists on disk, uses random-access
@@ -169,7 +180,7 @@ object MangaArchive {
         openChannel: () -> SeekableByteChannel? = { null },
     ): MangaChapterSource {
         if (localFile != null && localFile.isFile) {
-            return LocalZipChapterSource(localFile)
+            return openArchive(localFile)
         }
         openChannel()?.let { channel ->
             try {
@@ -189,6 +200,9 @@ object MangaArchive {
     fun openTreeArchive(tree: DocumentTree, entryId: String): MangaChapterSource {
         val handle = runCatching { tree.handleOf(entryId) }.getOrNull()
         val localFile = resolveLocalFile(handle)
+        if (localFile == null && handle != null && isPdfFileName(handle.substringAfterLast("%2F").substringAfterLast('/'))) {
+            return PdfChapterSource(tree.openPdf(entryId) ?: throw IOException("Could not open the PDF"))
+        }
         return openArchive(
             openStream = { tree.open(entryId) },
             localFile = localFile,
@@ -204,7 +218,7 @@ object MangaArchive {
     fun openLooseFolder(dir: File): MangaChapterSource = LocalFolderChapterSource(dir)
 
     /**
-     * Copies ONLY a manually picked standalone `.cbz` file into `<destDir>/manga-imports/`.
+     * Copies ONLY a manually picked standalone `.cbz` or PDF file into `<destDir>/manga-imports/`.
      * Watched/Mihon folders must NEVER call this method.
      */
     fun importStandaloneCbz(
@@ -223,10 +237,11 @@ object MangaArchive {
             .take(80)
             .ifEmpty { "manga" }
 
-        var target = File(importsDir, "$safeBase.cbz")
+        val extension = if (isPdfFileName(displayName)) "pdf" else "cbz"
+        var target = File(importsDir, "$safeBase.$extension")
         var suffix = 2
         while (target.exists()) {
-            target = File(importsDir, "$safeBase ($suffix).cbz")
+            target = File(importsDir, "$safeBase ($suffix).$extension")
             suffix++
         }
 
@@ -253,6 +268,23 @@ object MangaArchive {
         if (handle.startsWith("content://") || handle.startsWith("file://")) return null
         val candidate = File(handle)
         return candidate.takeIf { it.exists() }
+    }
+
+    /** The pages of a PDF, drawn when they are wanted. */
+    private class PdfChapterSource(private val pdf: PdfPageSource) : MangaChapterSource {
+        override val pages: List<MangaPageRef> = List(pdf.pageCount) { MangaPageRef(index = it, name = "${it + 1}.jpg", entryId = "${it + 1}") }
+
+        override fun readComicInfo(): ComicInfo? = null
+
+        override fun readPageBytes(pageIndex: Int): ByteArray? = decodePage(pageIndex)?.let { PlatformImages.encodeJpeg(it, quality = 92) }
+
+        override fun decodePage(pageIndex: Int, maxDimension: Int): RgbImage? {
+            if (pageIndex !in pages.indices) return null
+            // Scans come in any size on paper; only how many pixels they get matters.
+            return pdf.renderPage(pageIndex, dpi = 1_200, maxDimension = if (maxDimension > 0) maxDimension else PDF_PAGE_SIDE)
+        }
+
+        override fun close() = pdf.close()
     }
 
     private class LocalZipChapterSource(file: File) : MangaChapterSource {

@@ -343,7 +343,10 @@ object MihonLibraryScanner {
             .sortedWith(compareBy(NaturalOrderComparator) { it.name })
 
         // Check if the container itself is one series: it directly holds CBZ or image chapters.
-        val directArchives = children.filter { !it.isFolder && MangaArchive.isArchiveFileName(it.name) }
+        // PDFs only where nothing else is: next to folders they are more likely papers than manga.
+        val directArchives = children.filter {
+            !it.isFolder && (MangaArchive.isArchiveFileName(it.name) || subFolders.isEmpty() && MangaArchive.isPdfFileName(it.name))
+        }
         val oneSeries = (directArchives.isNotEmpty() || subFolders.any { holdsPages(tree, it.id) }) &&
             subFolders.none { hasDirectChapters(tree, it.id) }
         if (oneSeries) {
@@ -417,11 +420,11 @@ object MihonLibraryScanner {
     }
 
     /**
-     * A folder is a Series folder if it directly contains `.cbz`/`.zip` chapter archives OR
+     * A folder is a Series folder if it directly contains `.cbz`/`.zip` chapter archives or PDFs, OR
      * child folders that are loose image chapters (rather than nested series folders).
      */
     private fun isSeriesFolder(tree: DocumentTree, children: List<TreeEntry>): Boolean {
-        if (children.any { !it.isFolder && MangaArchive.isArchiveFileName(it.name) }) {
+        if (children.any { !it.isFolder && MangaArchive.isChapterFileName(it.name) }) {
             return true
         }
         val childFolders = children.filter { it.isFolder && !MangaArchive.isIgnoredEntry(it.name) }
@@ -434,7 +437,7 @@ object MihonLibraryScanner {
      */
     private fun isLooseImageChapterFolder(tree: DocumentTree, folderId: String): Boolean {
         val children = tree.children(folderId) ?: return false
-        if (children.any { !it.isFolder && MangaArchive.isArchiveFileName(it.name) }) return false
+        if (children.any { !it.isFolder && MangaArchive.isChapterFileName(it.name) }) return false
         val nonCoverImages = children.count {
             !it.isFolder && MangaArchive.isSupportedImageName(it.name) && !MangaArchive.isCoverImageName(it.name)
         }
@@ -472,7 +475,7 @@ object MihonLibraryScanner {
         val chapters = ArrayList<ScannedMangaChapter>()
         for (entry in children) {
             if (MangaArchive.isIgnoredEntry(entry.name)) continue
-            if (!entry.isFolder && MangaArchive.isArchiveFileName(entry.name)) {
+            if (!entry.isFolder && MangaArchive.isChapterFileName(entry.name)) {
                 coroutineContext.ensureActive()
                 val baseName = entry.name.substringBeforeLast('.')
                 val mokuro = mokuroByStem[baseName.lowercase(Locale.ROOT)]

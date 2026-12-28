@@ -12,9 +12,12 @@ import kotlin.math.roundToInt
  * Android [PdfPageSource] backed by [PdfRenderer], rendering one page at a time onto a white
  * `ARGB_8888` bitmap and recycling the bitmap immediately after extracting RGB pixels.
  */
-class AndroidPdfPageSource(pdfFile: File) : PdfPageSource {
-    private val pfd: ParcelFileDescriptor =
-        ParcelFileDescriptor.open(pdfFile, ParcelFileDescriptor.MODE_READ_ONLY)
+class AndroidPdfPageSource private constructor(private val pfd: ParcelFileDescriptor, private val pdfFile: File?) : PdfPageSource {
+    constructor(pdfFile: File) : this(ParcelFileDescriptor.open(pdfFile, ParcelFileDescriptor.MODE_READ_ONLY), pdfFile)
+
+    /** For a file that is only there through its [pfd], which is closed with this: without title and chapters. */
+    constructor(pfd: ParcelFileDescriptor) : this(pfd, null)
+
     private val renderer: PdfRenderer = try {
         PdfRenderer(pfd)
     } catch (e: Throwable) {
@@ -24,21 +27,22 @@ class AndroidPdfPageSource(pdfFile: File) : PdfPageSource {
     private val lock = Any()
     private var closed = false
 
-    override val metadata: PdfMetadata = run {
-        val info = PdfOutlineParser.parseInfo(pdfFile)
-        val outline = PdfOutlineParser.parse(pdfFile)
+    override val pageCount: Int = renderer.pageCount
+
+    override val metadata: PdfMetadata by lazy {
+        val info = pdfFile?.let(PdfOutlineParser::parseInfo)
         PdfMetadata(
-            pageCount = renderer.pageCount,
-            title = info.title,
-            author = info.author,
-            outline = outline,
+            pageCount = pageCount,
+            title = info?.title,
+            author = info?.author,
+            outline = pdfFile?.let(PdfOutlineParser::parse).orEmpty(),
         )
     }
 
     override fun renderPage(pageIndex: Int, dpi: Int, maxDimension: Int): RgbImage = synchronized(lock) {
         check(!closed) { "AndroidPdfPageSource is already closed" }
-        require(pageIndex in 0 until metadata.pageCount) {
-            "Page index $pageIndex out of bounds (pageCount=${metadata.pageCount})"
+        require(pageIndex in 0 until pageCount) {
+            "Page index $pageIndex out of bounds (pageCount=$pageCount)"
         }
         renderer.openPage(pageIndex).use { page ->
             val baseW = page.width.coerceAtLeast(1)

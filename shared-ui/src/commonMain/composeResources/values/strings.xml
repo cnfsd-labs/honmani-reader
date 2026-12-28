@@ -2634,7 +2634,7 @@
     <string name="search_words_ai_explain">gemini ai grammar explain sentence vision byok</string>
     <string name="search_words_ocr_models">pdf ocr ndl ndlocr scan models epub</string>
     <string name="search_words_manga_ocr_models">manga ocr bubbles comic detector models cache</string>
-    <string name="search_words_manga_folders">manga mihon tachiyomi cbz folder library</string>
+    <string name="search_words_manga_folders">manga mihon tachiyomi cbz pdf folder library</string>
     <string name="search_words_mihon_auto_sync">mihon tachiyomi tachibk manga progress</string>
     <string name="library_shelf_books">Books</string>
     <string name="library_shelf_manga">Manga</string>
@@ -2719,7 +2719,7 @@
     <string name="manga_add">Add manga</string>
     <string name="manga_add_folder">Add manga folder</string>
     <string name="manga_add_folder_details">Mihon: choose the folder “Mihon” itself, not “downloads” inside it. Then the chapters you read there are marked as read here too.</string>
-    <string name="manga_import_file">Import a .cbz file</string>
+    <string name="manga_import_file">Import a .cbz or PDF file</string>
     <string name="manga_import_file_details">One chapter or volume, copied into Honmani</string>
     <string name="manga_refresh">Refresh</string>
     <string name="manga_refresh_details">Looks for new chapters and for what you read in Mihon</string>
@@ -2776,7 +2776,7 @@
     <string name="manga_empty_title">No manga yet</string>
     <string name="manga_empty_no_dictionary">Add the folder your manga is in; nothing is copied.</string>
     <string name="manga_empty_message">Add the folder your manga is in; nothing is copied. While reading, tap a word in a speech bubble to look it up.</string>
-    <string name="manga_empty_folders_message">There are no chapters in your folders yet. Put .cbz files into one of your folders, then refresh.</string>
+    <string name="manga_empty_folders_message">There are no chapters in your folders yet. Put .cbz or PDF files into one of your folders, then refresh.</string>
     <plurals name="manga_not_on_device">
         <item quantity="one">%1$d manga no longer on this device</item>
         <item quantity="other">%1$d manga no longer on this device</item>

@@ -9,6 +9,9 @@ import java.io.FileOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.test.runTest
+import org.apache.pdfbox.pdmodel.PDDocument
+import org.apache.pdfbox.pdmodel.PDPage
+import org.apache.pdfbox.pdmodel.common.PDRectangle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -195,6 +198,41 @@ class MihonLibraryScannerTest {
         assertEquals("Frieren", series.title)
         assertNull(series.sourceName)
         assertEquals(listOf("ch:2", "ch:10"), series.chapters.map { it.canonicalChapterKey })
+    }
+
+    private fun writePdf(file: File, pages: Int) {
+        file.parentFile.mkdirs()
+        PDDocument().use { pdf ->
+            repeat(pages) { pdf.addPage(PDPage(PDRectangle(300f, 450f))) }
+            pdf.save(file)
+        }
+    }
+
+    @Test
+    fun pdfsAreVolumesOfTheirFolder_andReadPageByPage() = runTest {
+        val root = tempFolder.newFolder("Pdfs")
+        writePdf(File(root, "Series/Vol 1.pdf"), pages = 3)
+        writeCbz(File(root, "Series/Vol 2.cbz"), mapOf("1.png" to tinyPngBytes()))
+        writePdf(File(root, "invoice.pdf"), pages = 1)
+        val tree = FileDocumentTree(root)
+        val series = MihonLibraryScanner.scan(tree, "wf").series.single()
+        assertEquals("a paper beside the folders is no manga", listOf(3, 1), series.chapters.map { it.pageCount })
+        MangaArchive.openTreeArchive(tree, series.chapters.first().entryId).use { volume ->
+            assertEquals(3, volume.pageCount)
+            val page = volume.decodePage(1)!!
+            assertEquals("as sharp as a scan", 2_000, page.height)
+            assertEquals(1_000, volume.decodePage(1, 1_000)!!.height)
+            assertEquals(0xFF.toByte(), volume.readPageBytes(2)!!.first())
+            assertNull(volume.readPageBytes(3))
+        }
+    }
+
+    @Test
+    fun aPdfStaysAPdfWhenItIsImported() {
+        val source = File(tempFolder.newFolder("From"), "Vol 1.pdf").also { writePdf(it, pages = 2) }
+        val file = source.inputStream().use { MangaArchive.importStandaloneCbz(it, "Vol 1.pdf", tempFolder.newFolder("To")) }
+        assertEquals("Vol 1.pdf", file.name)
+        MangaArchive.openArchive(file).use { assertEquals(2, it.pageCount) }
     }
 
     @Test

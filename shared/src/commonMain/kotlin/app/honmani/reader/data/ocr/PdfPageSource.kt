@@ -34,6 +34,9 @@ data class PdfMetadata(
 interface PdfPageSource : AutoCloseable {
     val metadata: PdfMetadata
 
+    /** Without reading the title and the chapters, which can take a while in a large file. */
+    val pageCount: Int get() = metadata.pageCount
+
     /**
      * Renders 0-based [pageIndex] onto a white background at [dpi], capping the longest side
      * at [maxDimension] pixels.

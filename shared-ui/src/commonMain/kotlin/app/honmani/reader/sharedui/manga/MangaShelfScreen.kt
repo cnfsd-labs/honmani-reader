@@ -295,7 +295,7 @@ fun MangaShelfScreen(
     fun importFile() {
         if (importing != null) return
         libraryScope.launch {
-            val picked = actions.pickBookFile(listOf("cbz", "zip")) ?: return@launch
+            val picked = actions.pickBookFile(listOf("cbz", "zip", "pdf")) ?: return@launch
             importing = picked.name
             val message = try {
                 getString(Res.string.manga_imported, withContext(Dispatchers.IO) { importStandalone(container.mangaLibraryStore, dataDir, picked) })

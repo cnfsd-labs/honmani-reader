@@ -1,5 +1,6 @@
 package app.honmani.reader.data.library
 
+import app.honmani.reader.data.ocr.PdfPageSource
 import java.io.InputStream
 import java.nio.channels.SeekableByteChannel
 
@@ -33,6 +34,9 @@ interface DocumentTree {
 
     /** Opens file [id] for reading at any position; null if this folder's provider cannot (use [open]). */
     fun openChannel(id: String): SeekableByteChannel? = null
+
+    /** Opens the PDF [id] to draw its pages; null if it cannot be read, or if [handleOf] is a path that says where it is. */
+    fun openPdf(id: String): PdfPageSource? = null
 
     /** Makes a new file in folder [folderId] (the provider may change the name); null if it cannot. */
     fun createFile(folderId: String, mimeType: String, name: String): String?
