@@ -92,9 +92,13 @@ import app.honmani.reader.sharedui.resources.review_page_deck_body
 import app.honmani.reader.sharedui.resources.review_page_deck_cards
 import app.honmani.reader.sharedui.resources.review_page_deck_nothing_body
 import app.honmani.reader.sharedui.resources.review_page_deck_nothing_title
+import app.honmani.reader.sharedui.resources.review_page_held_body
+import app.honmani.reader.sharedui.resources.review_page_held_title
+import app.honmani.reader.sharedui.resources.review_page_learn_more
 import app.honmani.reader.sharedui.resources.review_page_minutes
 import app.honmani.reader.sharedui.resources.review_page_new
 import app.honmani.reader.sharedui.resources.review_page_no_cards_body
+import app.honmani.reader.sharedui.resources.review_page_no_cards_now_body
 import app.honmani.reader.sharedui.resources.review_page_no_cards_title
 import app.honmani.reader.sharedui.resources.review_page_no_starred_body
 import app.honmani.reader.sharedui.resources.review_page_no_starred_title
@@ -198,6 +202,9 @@ fun ReviewPage(
     decks: ReviewDecks = ReviewDecks(),
     /** In how many days the next card is due, for the page with nothing to review; null: not known. */
     daysToNext: suspend () -> Int? = { null },
+    /** New words the day's limit keeps for the next days; [onLearnMore] allows some of them today. */
+    heldWords: Int = 0,
+    onLearnMore: () -> Unit = {},
 ) {
     val state = reviewPageState(choice.scope, due, newWords, starredLearning, hasWords || decks.decks.isNotEmpty())
     // Reviews only starts no new word.
@@ -206,7 +213,7 @@ fun ReviewPage(
     /** The deck whose dialog is open. */
     var about by rememberSaveable { mutableStateOf<String?>(null) }
     val counts = remember { mutableStateMapOf<ReviewScope, ScopeCount>() }
-    LaunchedEffect(choice.scope, choosing, due, newWords, starredLearning, decks.decks) {
+    LaunchedEffect(choice.scope, choosing, due, newWords, heldWords, starredLearning, decks.decks) {
         if (state.mode == ReviewPageMode.NoWords) return@LaunchedEffect
         val chosen = listOfNotNull(choice.scope.takeIf { it != ReviewScope.Due && it != ReviewScope.DueOnly })
         // The books one after another: each has its word list to read.
@@ -280,10 +287,25 @@ fun ReviewPage(
                             else -> stringResource(Res.string.review_page_nothing_in_days, next)
                         },
                     )
+                    if (heldWords > 0 && choice.scope == ReviewScope.Due) {
+                        Text(
+                            pluralStringResource(Res.plurals.review_page_held_body, heldWords, heldWords),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                        LearnMoreButton(onLearnMore)
+                    }
                 }
                 ReviewPageMode.Ahead -> if (ahead?.total == 0) {
                     if (choice.scope is ReviewScope.Deck) {
                         Message("済", Res.string.review_page_deck_nothing_title, Res.string.review_page_deck_nothing_body)
+                        if (ahead.later > 0) LearnMoreButton(onLearnMore)
+                    } else if (ahead.later > 0) {
+                        Message("済", stringResource(Res.string.review_page_held_title), pluralStringResource(Res.plurals.review_page_held_body, ahead.later, ahead.later))
+                        LearnMoreButton(onLearnMore)
+                    } else if (choice.scope == ReviewScope.Starred || choice.scope == ReviewScope.AllLearning) {
+                        Message("空", Res.string.review_page_no_cards_title, Res.string.review_page_no_cards_now_body)
                     } else {
                         Message("空", Res.string.review_page_no_cards_title, Res.string.review_page_no_cards_body)
                     }
@@ -564,6 +586,14 @@ internal fun BookPickerDialog(
         confirmButton = {},
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
     )
+}
+
+/** How many new words [LearnMoreButton] allows beyond the day's limit. */
+internal const val LEARN_MORE = 5
+
+@Composable
+private fun LearnMoreButton(onClick: () -> Unit) {
+    OutlinedButton(onClick = onClick) { Text(stringResource(Res.string.review_page_learn_more, LEARN_MORE)) }
 }
 
 /** The page modes with nothing to start: they offer [ReadNext]. */

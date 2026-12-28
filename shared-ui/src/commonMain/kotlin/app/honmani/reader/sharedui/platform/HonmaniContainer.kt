@@ -104,6 +104,7 @@ import app.honmani.reader.data.settings.ReaderMenuHint
 import app.honmani.reader.data.settings.ReadingGoalSettings
 import app.honmani.reader.data.settings.ReadingTimeSettings
 import app.honmani.reader.data.settings.RefoldExportSettings
+import app.honmani.reader.data.settings.ReminderSettings
 import app.honmani.reader.data.settings.ReviewSettings
 import app.honmani.reader.data.settings.ReviewSwipeHint
 import app.honmani.reader.data.settings.SearchHistory
@@ -388,6 +389,7 @@ abstract class HonmaniContainer {
 
     /** The home-screen widget's, where there is one. */
     val widgetSettings: WidgetSettings by lazy { WidgetSettings(deviceStore) }
+    val reminderSettings: ReminderSettings by lazy { ReminderSettings(deviceStore) }
     val reviewSwipeHint: ReviewSwipeHint by lazy { ReviewSwipeHint(deviceStore) }
     val searchHistory: SearchHistory by lazy { SearchHistory(deviceStore) }
     val libraryFolderView: LibraryFolderView by lazy { LibraryFolderView(deviceStore) }
@@ -435,7 +437,7 @@ abstract class HonmaniContainer {
 
     val wordRepository: WordRepository by lazy { WordRepository(database) }
 
-    val reviewRepository: ReviewRepository by lazy { ReviewRepository(database, startHour = { daySettings.startHour.value }, relevance = ::openBookRelevance, decks = deckStore, starredOnly = reviewSettings.newStarredOnly) }
+    val reviewRepository: ReviewRepository by lazy { ReviewRepository(database, startHour = { daySettings.startHour.value }, relevance = ::openBookRelevance, decks = deckStore, starredOnly = reviewSettings.newStarredOnly, spread = true) }
 
     /** Anki decks added to the review. */
     val deckStore: DeckStore by lazy { DeckStore(File(filesDir, "decks")) }

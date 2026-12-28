@@ -72,7 +72,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.honmani.reader.data.library.BookEntity
+import app.honmani.reader.data.review.ReviewCardEntity
+import app.honmani.reader.data.review.ReviewRules
 import app.honmani.reader.data.review.ReviewScope
+import app.honmani.reader.data.review.ReviewState
 import app.honmani.reader.data.words.WordEntity
 import app.honmani.reader.data.words.WordLookupEntity
 import app.honmani.reader.data.words.WordStatus
@@ -140,9 +143,9 @@ import app.honmani.reader.ui.ProgressBar
 import app.honmani.reader.ui.ShowOpened
 import app.honmani.reader.ui.anki.KnownFromAnkiDialogs
 import app.honmani.reader.ui.anki.label
-import app.honmani.reader.ui.anki.rememberCardAccess
 import app.honmani.reader.ui.anki.rememberAnkiEnabled
 import app.honmani.reader.ui.anki.rememberAnkiInstalled
+import app.honmani.reader.ui.anki.rememberCardAccess
 import app.honmani.reader.ui.anki.rememberKnownFromAnki
 import app.honmani.reader.ui.anki.showAnkiCheck
 import app.honmani.reader.ui.anki.showAnkiResult
@@ -193,6 +196,9 @@ fun WordsScreen(
     /** The review's entrance under the search field: cards due, new words the session would start. */
     reviewDue: Int = 0,
     reviewNew: Int = 0,
+    /** New words the day's limit keeps for the next days, and allowing some of them today. */
+    reviewHeld: Int = 0,
+    onLearnMore: () -> Unit = {},
     /** Ids of the words due today, marked with a dot in the list. */
     dueIds: Set<Long> = emptySet(),
     onStartReview: () -> Unit = {},
@@ -304,7 +310,8 @@ fun WordsScreen(
     var showIgnored by rememberSaveable { mutableStateOf(false) }
     if (showIgnored) {
         val ignored by viewModel.ignoredWords.collectAsStateWithLifecycle()
-        IgnoredSheet(ignored, onUnignore = viewModel::unignore, onDismiss = { showIgnored = false })
+        val paused by viewModel.pausedWords.collectAsStateWithLifecycle()
+        IgnoredSheet(ignored, onUnignore = viewModel::unignore, onDismiss = { showIgnored = false }, paused = paused, onReviewAgain = viewModel::resumeReviews)
     }
 
     // The dictionary search: results while typing, the last searches when the field is empty.
@@ -423,6 +430,7 @@ fun WordsScreen(
                     onMarkLearning = viewModel::markLearning,
                     onDelete = viewModel::delete,
                     onIgnore = viewModel::ignore,
+                    onReviewAgain = viewModel::resumeReviews,
                     onSort = viewModel::setSort,
                     onToggleSelected = viewModel::toggleSelected,
                     onSelectAll = viewModel::selectAll,
@@ -456,6 +464,8 @@ fun WordsScreen(
                 WordsPage.REVIEW -> ReviewPage(
                     due = reviewDue,
                     newWords = reviewNew,
+                    heldWords = reviewHeld,
+                    onLearnMore = onLearnMore,
                     starredLearning = uiState.learning.orEmpty().count { it.starred },
                     onStart = onStartReview,
                     choice = reviewChoice,
@@ -469,6 +479,8 @@ fun WordsScreen(
                         decks = decks,
                         standing = container.reviewRepository::observeDeckProgress,
                         onAdd = { scope.launch { platform.pickBookFile(listOf("apkg"))?.let(deckImport::open) } },
+                        words = container.reviewRepository::observeDeckWords,
+                        onKnow = { deck, card -> container.applicationScope.launch { container.reviewRepository.knowDeckWord(deck, card) } },
                         onRemove = { deck ->
                             if (reviewChoice.scope == ReviewScope.Deck(deck.id, deck.name)) reviewChoice.onChange(ReviewScope.Due)
                             container.applicationScope.launch { container.deckStore.remove(deck.id) }
@@ -575,6 +587,7 @@ private fun WordsContent(
     onMarkLearning: (id: Long) -> Unit,
     onDelete: (id: Long) -> Unit,
     onIgnore: (WordEntity) -> Unit = {},
+    onReviewAgain: (id: Long) -> Unit = {},
     onSort: (WordFilter, WordSort) -> Unit = { _, _ -> },
     onToggleSelected: (id: Long) -> Unit = {},
     onSelectAll: (ids: Collection<Long>) -> Unit = {},
@@ -623,7 +636,7 @@ private fun WordsContent(
         // The list as shown: searched, narrowed to a book and in the chosen order.
         val shownWords = remember(filter, uiState.learning, uiState.known, uiState.query, uiState.bookWords, sort) {
             (if (filter == WordFilter.LEARNING) uiState.learning else uiState.known)
-                ?.let { sortWords(filterByBook(filterWords(it, uiState.query), uiState.bookWords), sort) }
+                ?.let { sortWords(filterByBook(filterWords(it, uiState.query), uiState.bookWords), sort) { uiState.cards.nextReview(it) } }
         }
         val listStates = WordFilter.entries.map { rememberLazyListState() }
         val activeListState = if (uiState.query.isNotEmpty() || uiState.book != null) {
@@ -833,6 +846,7 @@ private fun WordsContent(
             onMarkLearning = onMarkLearning,
             onDelete = onDelete,
             onIgnore = onIgnore,
+            onReviewAgain = onReviewAgain,
             onAddToAnki = onAddToAnki,
             offerKnown = offerKnown,
             ankiEnabled = ankiEnabled,
@@ -878,6 +892,7 @@ private fun WordList(
     onMarkLearning: (id: Long) -> Unit,
     onDelete: (id: Long) -> Unit,
     onIgnore: (WordEntity) -> Unit = {},
+    onReviewAgain: (id: Long) -> Unit = {},
     onAddToAnki: (WordEntity, WordLookupEntity?) -> Unit,
     offerKnown: Boolean = false,
     ankiEnabled: Boolean = true,
@@ -977,6 +992,8 @@ private fun WordList(
                         memory = if (filter == WordFilter.LEARNING) uiState.memory[word.id] else null,
                         frequency = uiState.frequencies[word.id],
                         due = word.id in dueIds,
+                        card = uiState.cards[word.id],
+                        onReviewAgain = { onReviewAgain(word.id) },
                         expanded = expanded,
                         lookups = lookups,
                         onOpenPlace = place?.let { { onOpenPlace(it) } },
@@ -1009,6 +1026,10 @@ private fun WordList(
         }
     }
 }
+
+/** When a word is asked next; null if it is not in the reviews. */
+private fun Map<Long, ReviewCardEntity>.nextReview(word: WordEntity): Long? =
+    get(word.id)?.takeIf { it.state == ReviewState.REVIEW && it.stability < ReviewRules.RETIRE_AFTER_DAYS }?.let { maxOf(it.due, it.buriedUntil ?: 0) }
 
 private fun filterLabel(filter: WordFilter) = when (filter) {
     WordFilter.LEARNING -> Res.string.words_filter_learning

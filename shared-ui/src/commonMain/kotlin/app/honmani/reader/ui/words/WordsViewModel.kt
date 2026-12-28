@@ -9,6 +9,7 @@ import app.honmani.reader.anki.AnkiResult
 import app.honmani.reader.anki.VoiceProblem
 import app.honmani.reader.audio.UiSound
 import app.honmani.reader.data.export.CsvExports
+import app.honmani.reader.data.review.ReviewCardEntity
 import app.honmani.reader.data.review.ReviewRules
 import app.honmani.reader.data.review.ReviewState
 import app.honmani.reader.data.settings.AppearanceSettings
@@ -79,6 +80,8 @@ data class WordsUiState(
     val steps: Map<Long, Int> = emptyMap(),
     /** Memory of the words in review, 0 to 1 (1: known by memory), by id; together with [steps] in `WordProgress.shown`. */
     val memory: Map<Long, Float> = emptyMap(),
+    /** The review card of each word that has one, by word id. */
+    val cards: Map<Long, ReviewCardEntity> = emptyMap(),
     val knownCount: Int = 0,
     /** Words in the learning list without an Anki card, for "Add all to Anki" (grammar words it left out not counted). */
     val notInAnki: Int = 0,
@@ -212,6 +215,10 @@ class WordsViewModel(
     private val knowledge: Flow<WordKnowledge?> = flowOf(null),
     /** Memory of the words in review (see [WordsUiState.memory]). */
     private val memory: Flow<Map<Long, Float>> = flowOf(emptyMap()),
+    /** The review cards there are. */
+    cards: Flow<List<ReviewCardEntity>> = flowOf(emptyList()),
+    /** Takes a word back into the reviews ("Don't review" undone). */
+    private val reviewAgain: suspend (Long) -> Unit = {},
     /** Looks a word up in the dictionaries, as a tap in a book would. */
     private val lookUp: suspend (String) -> List<LookupGroup> = { emptyList() },
     /** Whether the list shows how common each word is (a setting). */
@@ -235,6 +242,7 @@ class WordsViewModel(
     /** Where the lists are worked out; tests run it in place. */
     private val work: CoroutineContext = Dispatchers.Default,
 ) : ViewModel() {
+    private val cardsById: Flow<Map<Long, ReviewCardEntity>> = cards.map { list -> list.associateBy { it.wordId } }
     private val filter = MutableStateFlow(WordFilter.LEARNING)
     private val expanded = MutableStateFlow<Long?>(null)
     private val query = MutableStateFlow("")
@@ -337,6 +345,7 @@ class WordsViewModel(
             .combine(checkingAnki) { state, checking -> state.copy(checkingAnki = checking) }
             .combine(readWord) { state, word -> state.copy(readWord = word) }
             .combine(memory.onStart { emit(emptyMap()) }) { state, memory -> state.copy(memory = memory) }
+            .combine(cardsById.onStart { emit(emptyMap()) }) { state, cards -> state.copy(cards = cards) }
             .combine(frequencies.onStart { emit(emptyMap()) }) { state, found -> state.copy(frequencies = found) }
             .combine(session) { state, session -> state.copy(session = session) }
             .combine(query) { state, query -> state.copy(query = query) }
@@ -489,6 +498,15 @@ class WordsViewModel(
     /** The ignored words, for the sheet "Ignored words". */
     val ignoredWords: StateFlow<List<WordEntity>> = repository.ignored
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** The words taken out of the reviews ("Don't review"), for the same sheet. */
+    val pausedWords: StateFlow<List<WordEntity>> = combine(repository.all, cardsById) { words, cards ->
+        words.filter { !it.ignored && cards[it.id]?.state == ReviewState.SUSPENDED }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun resumeReviews(id: Long) {
+        viewModelScope.launch { reviewAgain(id) }
+    }
 
     fun ignore(word: WordEntity) {
         viewModelScope.launch {
@@ -730,6 +748,8 @@ class WordsViewModel(
                     memory = combine(container.reviewRepository.observeCards(), container.reviewSettings.knownAfterDays) { cards, knownAfter ->
                         cards.filter { it.state == ReviewState.REVIEW }.associate { it.wordId to ReviewRules.memory(it, knownAfter) }
                     },
+                    cards = container.reviewRepository.observeCards(),
+                    reviewAgain = container.reviewRepository::unsuspend,
                     lookUp = { word -> LookupGroups.from(container.dictionaryLookup.lookup(word, emptyList())) },
                     showFrequency = container.appearanceSettings.showWordFrequency,
                     frequencyOf = { words -> container.dictionaryLookup.frequencies(words) },

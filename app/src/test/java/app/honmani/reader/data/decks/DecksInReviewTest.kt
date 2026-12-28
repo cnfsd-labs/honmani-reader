@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.honmani.reader.data.HonmaniDatabase
 import app.honmani.reader.data.review.DeckStanding
 import app.honmani.reader.data.review.Grade
+import app.honmani.reader.data.review.NewWords
 import app.honmani.reader.data.review.ReviewFilter
 import app.honmani.reader.data.review.ReviewLimit
 import app.honmani.reader.data.review.ReviewRepository
@@ -163,6 +164,34 @@ class DecksInReviewTest {
         session(5).start(ReviewFilter { it.starred })
         assertNull(words.find("一", "よみ"))
         assertEquals(ScopeCount(0, 0), reviews.pool(5).count { it.starred })
+    }
+
+    @Test
+    fun moreNewWordsTodayOnRequestOnly() = runTest {
+        deck("Core", "猫", "犬", "鳥", "魚", "馬")
+        assertEquals(listOf("猫", "犬"), session(2).apply { start() }.rest())
+        assertEquals(NewWords(0, 3), reviews.observeNew(flowOf(2)).first())
+        assertEquals("no new words wanted", NewWords(0, 0), reviews.observeNew(flowOf(0)).first())
+        val starvedScope = reviews.pool(2).count(decks = true) { it.lastBookTitle == "Core" }
+        assertEquals("what the limit holds back is counted", 3, starvedScope.later)
+
+        reviews.learnMoreToday(2, 2)
+        assertEquals(NewWords(2, 1), reviews.observeNew(flowOf(2)).first())
+        assertEquals(listOf("鳥", "魚"), session(2).apply { start(withNew = true) }.rest().filter { it == "鳥" || it == "魚" })
+
+        now += ReviewRules.DAY_MS
+        assertEquals("tomorrow the limit counts again", 2, reviews.newLeftToday(2))
+    }
+
+    @Test
+    fun aDeckWordKnownAlreadyIsNeverAsked() = runTest {
+        val deck = deck("Core", "猫", "犬")
+        own("犬", 1.0)
+        reviews.knowDeckWord(deck, deck.cards[0])
+        reviews.knowDeckWord(deck, deck.cards[1])
+        assertEquals(mapOf(deck.cards[0].key to WordStatus.LEARNED, deck.cards[1].key to WordStatus.LEARNED), reviews.observeDeckWords(deck).first())
+        assertNull("not one learned today", database.wordDao().find("猫", "よみ")!!.learnedAt)
+        assertEquals(emptyList<String>(), session(10).apply { start() }.rest())
     }
 
     @Test

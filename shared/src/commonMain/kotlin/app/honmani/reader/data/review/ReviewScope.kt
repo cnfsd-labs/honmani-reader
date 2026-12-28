@@ -25,7 +25,7 @@ sealed interface ReviewScope {
     data object AllLearning : ReviewScope
 }
 
-/** The cards of a scope: [due] today, and [more] that are new or would be reviewed early. [later]: a deck's words that wait for other days. */
+/** The cards of a scope: [due] today, and [more] that are new or would be reviewed early. [later]: new words the day's limit keeps for other days. */
 data class ScopeCount(val due: Int, val more: Int, val later: Int = 0) {
     val total: Int get() = due + more
 }
@@ -43,7 +43,7 @@ class ReviewPool(
     fun count(decks: Boolean = false, early: Boolean = true, accepts: (WordEntity) -> Boolean): ScopeCount {
         val fresh = new.count(accepts) + if (decks) inDecks.count(accepts) else 0
         val today = minOf(newLeft, fresh)
-        return ScopeCount(due.count(accepts), today + if (early) ahead.count(accepts) else 0, later = if (early) 0 else fresh - today)
+        return ScopeCount(due.count(accepts), today + if (early) ahead.count(accepts) else 0, later = fresh - today)
     }
 }
 

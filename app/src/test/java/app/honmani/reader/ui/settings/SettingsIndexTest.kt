@@ -36,6 +36,12 @@ class SettingsIndexTest {
     }
 
     @Test
+    fun whatAnkiUsersLookForIsFound() {
+        assertTrue(SettingsEntry.REVIEW_REMINDER in find("notification"))
+        assertTrue(SettingsEntry.HOW_IT_WORKS in find("fsrs"))
+    }
+
+    @Test
     fun everyBlockHoldsAtLeastOneSetting() {
         val used = SettingsEntry.entries.mapNotNull { it.row }.toSet()
         assertEquals(emptyList<SettingsRow>(), SettingsRow.entries.filter { it !in used })

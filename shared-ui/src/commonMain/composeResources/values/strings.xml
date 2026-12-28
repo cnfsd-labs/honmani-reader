@@ -444,12 +444,13 @@
     <string name="search_words_reading_time">timer pause statistics</string>
     <string name="search_words_widget">home screen refresh</string>
     <string name="search_words_known_words">known learned vocabulary level list</string>
-    <string name="search_words_new_per_day">limit srs flashcards learning</string>
+    <string name="search_words_new_per_day">limit srs flashcards learning anki</string>
+    <string name="search_words_review_reminder">notification notify alarm habit</string>
     <string name="search_words_reviews_per_day">limit srs flashcards due</string>
     <string name="search_words_known_after">learned mature interval</string>
     <string name="search_words_dictionaries">yomitan yomichan jmdict import download</string>
     <string name="search_words_about">version licence license credits source</string>
-    <string name="search_words_how_it_works">help explained learning steps marks</string>
+    <string name="search_words_how_it_works">help explained learning steps marks fsrs srs algorithm schedule</string>
     <string name="action_mark_finished">Mark as finished</string>
     <string name="library_search_hint">Title or author</string>
     <string name="library_search_empty">No books match.</string>
@@ -521,6 +522,7 @@
     <string name="words_sort_priority">Most looked up lately</string>
     <string name="words_sort_newest">Recently saved</string>
     <string name="words_sort_oldest">Saved longest ago</string>
+    <string name="words_sort_next_review">Next review</string>
     <string name="words_sort_reading">By reading (あ to ん)</string>
     <string name="words_sort_recent">Recently learned</string>
     <string name="words_select_start">Select several words</string>
@@ -575,12 +577,33 @@
     <string name="word_starred">Starred</string>
     <string name="word_due">Due for review</string>
     <string name="word_due_short">Due</string>
+    <string name="word_paused_short">Not reviewed</string>
+    <string name="word_paused">You took this word out of your reviews.</string>
+    <string name="action_review_again">Review again</string>
+    <string name="word_next_new">New: comes up in one of your next reviews</string>
+    <string name="word_next_never">Known for good, not asked any more</string>
+    <string name="word_next_today">Next review today</string>
+    <string name="word_next_tomorrow">Next review tomorrow</string>
+    <plurals name="word_next_days">
+        <item quantity="one">Next review in %1$d day</item>
+        <item quantity="other">Next review in %1$d days</item>
+    </plurals>
+    <plurals name="word_remembered">
+        <item quantity="one">remembered once</item>
+        <item quantity="other">remembered %1$d times</item>
+    </plurals>
+    <plurals name="word_forgotten">
+        <item quantity="one">forgotten once</item>
+        <item quantity="other">forgotten %1$d times</item>
+    </plurals>
     <string name="action_ignore_word">Ignore word</string>
     <string name="action_unignore_word">Stop ignoring</string>
-    <string name="ignored_words_open">Ignored words</string>
+    <string name="ignored_words_open">Ignored and not reviewed</string>
     <string name="ignored_words_title">Ignored words</string>
     <string name="ignored_words_hint">Ignored words get no marks in books and are left out of counts and review. Lookups still work.</string>
     <string name="ignored_words_empty">No ignored words. Ignore a name or a wrong split from the lookup panel (\u22EE) or a word in this list.</string>
+    <string name="paused_words_title">Not reviewed</string>
+    <string name="paused_words_hint">Words you took out of your reviews. They keep their place and their progress.</string>
     <string name="word_ignored">%1$s ignored</string>
     <string name="action_mark_learned">Mark as known</string>
     <string name="action_mark_learning">Move back to “Learning”</string>
@@ -958,6 +981,7 @@
     <string name="anki_known_learning">still learning, with your progress</string>
     <string name="anki_known_saved">saved already, stay as they are</string>
     <string name="anki_known_left_out">not studied yet, left out</string>
+    <string name="anki_known_not_told">Anki did not say which words you have studied. This would mark every word of the deck.</string>
     <string name="anki_known_unmatched">not in your dictionaries</string>
     <string name="anki_known_where">Review the words you are learning</string>
     <string name="anki_known_in_anki">In Anki, as before</string>
@@ -1405,11 +1429,11 @@
     <string name="how_marks_title">Marks in the book</string>
     <string name="how_marks_body">In the reader settings, Mark words tints the words you are still learning, and optionally the ones that are new to you, right in the text. A word you know loses its mark.</string>
     <string name="how_review_title">Review and Known</string>
-    <string name="how_review_body">The Review page asks for the words in Learning like flashcards: a few new ones and the cards that are due each day. A card you get right comes back later and later. When you can wait 21 days between reviews, the word counts as known. You can change the days and the daily limits under Review settings. Words you mark as known (the tick) are known at once.</string>
+    <string name="how_review_body">The Review page asks for the words in Learning like flashcards: a few new ones and the cards that are due each day. A card you get right comes back later and later; the schedule comes from FSRS, the method Anki uses today. When you can wait 21 days between reviews, the word counts as known. You can change the days and the daily limits under Review settings. Words you mark as known (the tick) are known at once.</string>
     <string name="how_starred_title">Starred words</string>
     <string name="how_starred_body">A star puts a word at the top of the list and lets you review just the starred words. Use it for words you really want to remember.</string>
     <string name="how_ignored_title">Ignored words</string>
-    <string name="how_ignored_body">Ignore a name or a wrong split and it gets no marks in books and is left out of counts and review. Lookups still work. You can bring an ignored word back from the menu, under Ignored words.</string>
+    <string name="how_ignored_body">Ignore a name or a wrong split and it gets no marks in books and is left out of counts and review. Lookups still work. You can bring an ignored word back from the menu, under Ignored and not reviewed. The words you took out of the reviews are there too.</string>
     <plurals name="review_page_cards">
         <item quantity="one">card today</item>
         <item quantity="other">cards today</item>
@@ -1437,6 +1461,13 @@
     </plurals>
     <string name="review_page_no_cards_title">No cards here</string>
     <string name="review_page_no_cards_body">None of the words you are learning comes up in this book, or it has not been measured yet.</string>
+    <string name="review_page_no_cards_now_body">None of these words can be reviewed right now.</string>
+    <string name="review_page_held_title">New words done for today</string>
+    <plurals name="review_page_held_body">
+        <item quantity="one">%1$d new word waits for the next days.</item>
+        <item quantity="other">%1$d new words wait for the next days.</item>
+    </plurals>
+    <string name="review_page_learn_more">Learn %1$d more now</string>
     <string name="review_scope_title">What to review</string>
     <string name="review_scope_today">Today</string>
     <string name="review_scope_group">Practise a group</string>
@@ -1512,6 +1543,14 @@
     <string name="deck_standing_known">Known</string>
     <string name="deck_standing_learning">In your reviews</string>
     <string name="deck_standing_waiting">Still to come</string>
+    <string name="deck_words_show">Show the words</string>
+    <string name="deck_words_hint">In the order they come up. Tick the words you know already.</string>
+    <string name="deck_words_search">Word, reading or meaning</string>
+    <string name="deck_words_search_clear">Clear search</string>
+    <string name="deck_words_none">No such word in this deck.</string>
+    <string name="deck_word_known">Known</string>
+    <string name="deck_word_learning">Learning</string>
+    <string name="deck_words_know">I know %1$s</string>
     <string name="deck_remove">Remove deck</string>
     <string name="deck_remove_title">Remove %1$s?</string>
     <string name="deck_remove_text">Its sound, pictures and the words you have not started go. Words you already review stay with their progress.</string>
@@ -1628,6 +1667,11 @@
     <string name="review_asked_again">%1$s comes back at the end</string>
     <string name="review_settings_new_per_day">New words per day</string>
     <string name="review_settings_new_per_day_details">New words each day, from your Learning list and your Anki decks together.</string>
+    <string name="review_settings_other">Other…</string>
+    <string name="review_settings_other_range">1 to %1$d</string>
+    <string name="review_reminder">Daily reminder</string>
+    <string name="review_reminder_details">A silent notification when cards are waiting, around this time.</string>
+    <string name="review_reminder_off">Off</string>
     <string name="review_settings_new_starred_only">New words: only starred</string>
     <string name="review_settings_new_starred_only_details">Words you only looked up stay in your list and are not asked. Anki decks are not affected.</string>
     <string name="review_settings_reviews_per_day">Reviews per day</string>
@@ -2270,7 +2314,7 @@
     <string name="sync_question_go">Go to %1$d%</string>
     <string name="backup_title">Back up and restore</string>
     <string name="backup_details">Settings, progress, statistics, words and reviews in one file</string>
-    <string name="backup_message">A backup keeps your settings, book titles, reading progress, bookmarks, highlights, statistics, skill, saved words, review cards, milestones and book server addresses with user names (no passwords) in one file, saved where you choose (nothing is sent anywhere). Books are not in it: after a restore, add them again (from your book server, or the same files) and their progress comes back with them.\n\nRestoring adds to what is on this device; it never deletes anything. Review cards in the file replace the same word's card here.</string>
+    <string name="backup_message">A backup keeps your settings, book titles, reading progress, bookmarks, highlights, statistics, skill, saved words, review cards, milestones and book server addresses with user names (no passwords) in one file, saved where you choose (nothing is sent anywhere). Books are not in it: after a restore, add them again (from your book server, or the same files) and their progress comes back with them. An Anki deck you added is not in it either: the words you started are, so add the deck file again and it goes on where you were.\n\nRestoring adds to what is on this device; it never deletes anything. Review cards in the file replace the same word's card here.</string>
     <string name="backup_save">Back up…</string>
     <string name="backup_restore">Restore…</string>
     <string name="backup_working">One moment…</string>

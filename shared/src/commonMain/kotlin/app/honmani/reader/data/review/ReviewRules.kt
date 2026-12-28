@@ -5,6 +5,8 @@ import app.honmani.reader.data.words.LookupOrigin
 import app.honmani.reader.data.words.WordEntity
 import app.honmani.reader.data.words.WordScheduler
 import java.time.ZoneId
+import kotlin.math.roundToInt
+import kotlin.random.Random
 
 /**
  * When reading and lookups count as evidence about a word's memory, and how a grade changes a
@@ -31,6 +33,9 @@ object ReviewRules {
      */
     const val RETIRE_AFTER_DAYS = 365
 
+    /** Shorter intervals are not spread ([spreadInterval]). */
+    private const val SPREAD_FROM_DAYS = 3
+
     fun retrievability(card: ReviewCardEntity, now: Long): Double {
         val last = card.lastReviewAt ?: return 1.0
         if (card.stability <= 0) return 1.0
@@ -42,7 +47,7 @@ object ReviewRules {
      * counts towards [ReviewCardEntity.passedReviews] and unburies; evidence doesn't. An Again
      * [inSession] comes back in 10 minutes, though never later than this day's end (in the evening it would
      * leave the day's count and wait for tomorrow), otherwise tomorrow; any other grade comes after the
-     * FSRS interval (at least a day).
+     * FSRS interval (at least a day), a little earlier or later with [spread] ([spreadInterval]).
      */
     fun grade(
         card: ReviewCardEntity,
@@ -52,6 +57,7 @@ object ReviewRules {
         real: Boolean,
         inSession: Boolean = false,
         startHour: Int = 0,
+        spread: Boolean = false,
     ): ReviewCardEntity {
         val reviewed = card.stability > 0 && card.lastReviewAt != null
         val memory = if (reviewed) {
@@ -67,7 +73,8 @@ object ReviewRules {
             val tomorrow = startOfDay(now, zone, 1, startHour)
             if (inSession) minOf(now + AGAIN_DELAY_MS, tomorrow - 1) else tomorrow
         } else {
-            startOfDay(now, zone, Fsrs.interval(memory.stability), startHour)
+            val days = Fsrs.interval(memory.stability)
+            startOfDay(now, zone, if (spread) spreadInterval(days, card.wordId, card.reps) else days, startHour)
         }
         return card.copy(
             state = if (card.state == ReviewState.SUSPENDED) card.state else ReviewState.REVIEW,
@@ -82,6 +89,18 @@ object ReviewRules {
             lastReviewAt = now,
             buriedUntil = if (real) null else card.buriedUntil,
         )
+    }
+
+    /**
+     * [days] a little shorter or longer, as Anki does it, so that words learned together don't all come back on
+     * the same day. The same card gets the same answer each time: the button tells the day before it is pressed.
+     */
+    fun spreadInterval(days: Int, wordId: Long, reps: Int): Int {
+        if (days < SPREAD_FROM_DAYS) return days
+        val room = 1 + 0.15 * (minOf(days, 7) - 2.5) + 0.1 * (minOf(days, 20) - 7).coerceAtLeast(0) + 0.05 * (days - 20).coerceAtLeast(0)
+        val from = (days - room).roundToInt().coerceAtLeast(2)
+        val to = (days + room).roundToInt()
+        return from + Random(wordId * 1_000_003 + reps).nextInt(to - from + 1)
     }
 
     /**

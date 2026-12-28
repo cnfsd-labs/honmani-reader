@@ -51,6 +51,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -182,6 +183,8 @@ fun LookupPanel(
      */
     visible: Boolean = true,
 ) {
+    // Whoever learns only starred words stars them here, so the star is one tap away.
+    val picksWords by LocalHonmaniContainer.current.reviewSettings.newStarredOnly.collectAsState()
     // Moved synchronously while dragging; an earlier version queued each move as a coroutine,
     // and moves that ran after the release cancelled the closing animation, leaving the panel
     // half pushed down (it looked smaller instead of closing).
@@ -476,8 +479,8 @@ fun LookupPanel(
                                 WordActions(
                                     word = menuWordLabel(group.expression, group.reading).takeIf { currentEntryAmbiguous(count, detailOf) },
                                     starred = key in results.starred,
-                                    // Without Anki the star has the place of its button beside the word.
-                                    onSetStarred = if (showAnki) ({ onSetStarred(group, it) }) else null,
+                                    // Without Anki, or when only starred words are learned, the star stands beside the word.
+                                    onSetStarred = if (showAnki && !picksWords) ({ onSetStarred(group, it) }) else null,
                                     onMarkLearned = onMarkLearned?.takeUnless { key in results.learned }?.let { { it(group) } },
                                     onCorrectFurigana = if (onSetFurigana != null && FuriganaOverride.canCorrect(group.expression)) {
                                         { correcting = group }
@@ -603,7 +606,7 @@ fun LookupPanel(
                                     onAddToAnki = { onAddToAnki(group) },
                                     showAnki = showAnki,
                                     starred = WordRepository.key(group.expression, group.reading) in state.starred,
-                                    onSetStarred = if (!showAnki && state.previous == null) ({ onSetStarred(group, it) }) else null,
+                                    onSetStarred = if ((!showAnki || picksWords) && state.previous == null) ({ onSetStarred(group, it) }) else null,
                                     onListen = { onListen(group) },
                                     onLookupWord = onLookupWord,
                                     onLearn = if (onLearn != null && state.previous == null) {

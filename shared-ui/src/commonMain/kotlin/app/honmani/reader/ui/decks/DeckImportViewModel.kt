@@ -64,6 +64,9 @@ class DeckImportViewModel(private val container: HonmaniContainer) : ViewModel()
             /** The notes with a word, as cards. */
             val samples: List<DeckSample> by lazy { source.noteTypes[type].notes.mapNotNull { DeckImporter.sample(source, it, roles) } }
 
+            /** The words to learn: one that is in the deck twice counts once, as [DeckImporter.import] takes it. */
+            val words: Int by lazy { samples.distinctBy { it.word to it.reading }.size }
+
             /** Notes that were studied in Anki; 0 for a deck shared without its reviews. */
             val studied: Int by lazy { source.noteTypes[type].notes.count { it.progress != null } }
         }

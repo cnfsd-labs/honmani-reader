@@ -120,6 +120,8 @@ fun DeckImportRow() {
                 standing = container.reviewRepository::observeDeckProgress,
                 onAdd = { scope.launch { platform.pickBookFile(listOf("apkg"))?.let(model::open) } },
                 onRemove = { deck -> container.applicationScope.launch { container.deckStore.remove(deck.id) } },
+                words = container.reviewRepository::observeDeckWords,
+                onKnow = { deck, card -> container.applicationScope.launch { container.reviewRepository.knowDeckWord(deck, card) } },
             ),
             onDismiss = { shown = false },
         )
@@ -265,7 +267,7 @@ private fun Choose(step: DeckImportViewModel.Step.Choose, model: DeckImportViewM
     if (step.again) Text(stringResource(Res.string.deck_again), style = MaterialTheme.typography.bodyMedium)
     Text(stringResource(Res.string.deck_how), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Button(onClick = model::import, enabled = step.samples.isNotEmpty(), modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-        Text(if (step.again) stringResource(Res.string.deck_update) else pluralStringResource(Res.plurals.deck_add_words, step.samples.size, step.samples.size))
+        Text(if (step.again) stringResource(Res.string.deck_update) else pluralStringResource(Res.plurals.deck_add_words, step.words, step.words))
     }
     TextButton(onClick = model::cancel, modifier = Modifier.fillMaxWidth()) { Text(stringResource(Res.string.action_cancel)) }
 }

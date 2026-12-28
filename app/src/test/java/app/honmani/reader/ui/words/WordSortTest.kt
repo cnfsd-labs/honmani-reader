@@ -53,6 +53,12 @@ class WordSortTest {
     }
 
     @Test
+    fun theSoonestReviewComesFirstAndWordsWithoutOneLast() {
+        val due = mapOf("late" to 30L, "soon" to 10L)
+        assertEquals(listOf("soon", "late", "none"), names(sortWords(listOf(word("none"), word("late"), word("soon")), WordSort.NEXT_REVIEW) { due[it.expression] }))
+    }
+
+    @Test
     fun readingOrdersByKanaNotByTheKanjiCodePoint() {
         // By code point 猫 (U+732B) would come before 犬 (U+72AC); by reading ねこ comes after いぬ.
         val words = listOf(word("猫", "ねこ"), word("犬", "いぬ"), word("鳥", "とり"), word("あ", "あ"))

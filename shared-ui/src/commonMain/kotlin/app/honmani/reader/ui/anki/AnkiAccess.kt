@@ -1,6 +1,16 @@
 package app.honmani.reader.ui.anki
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -9,6 +19,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.honmani.reader.anki.AnkiCheck
 import app.honmani.reader.anki.AnkiNoteTypeInfo
@@ -31,6 +44,7 @@ import app.honmani.reader.sharedui.resources.anki_check_cleared
 import app.honmani.reader.sharedui.resources.anki_check_failed
 import app.honmani.reader.sharedui.resources.anki_check_marked
 import app.honmani.reader.sharedui.resources.anki_check_nothing
+import app.honmani.reader.sharedui.resources.anki_deck
 import app.honmani.reader.sharedui.resources.anki_failed
 import app.honmani.reader.sharedui.resources.anki_failed_no_space
 import app.honmani.reader.sharedui.resources.anki_no_permission
@@ -77,15 +91,44 @@ fun rememberCardAccess(): AnkiAccess {
     val scope = rememberCoroutineScope()
     var question by remember { mutableStateOf<CardStyleQuestion?>(null) }
     question?.let { asked ->
+        var deck by remember(asked) { mutableStateOf(container.ankiSettings.deck.value) }
+        var picking by remember(asked) { mutableStateOf(false) }
         fun answered(choose: () -> Unit) {
             question = null
+            container.ankiSettings.setDeck(deck)
             choose()
             asked.action()
         }
         AlertDialog(
             onDismissRequest = { question = null },
             title = { Text(stringResource(Res.string.anki_style_ask_title)) },
-            text = { Text(stringResource(Res.string.anki_style_ask_text, asked.noteType.name)) },
+            text = {
+                Column {
+                    Text(stringResource(Res.string.anki_style_ask_text, asked.noteType.name))
+                    if (asked.decks.isNotEmpty()) {
+                        Text(
+                            stringResource(Res.string.anki_deck),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(top = 16.dp, bottom = 4.dp),
+                        )
+                        Box {
+                            OutlinedButton(onClick = { picking = true }) {
+                                Text(deck, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                                Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
+                            }
+                            DropdownMenu(expanded = picking, onDismissRequest = { picking = false }) {
+                                for (name in (asked.decks + deck).distinct().sorted()) {
+                                    DropdownMenuItem(text = { Text(name) }, onClick = {
+                                        picking = false
+                                        deck = name
+                                    })
+                                }
+                            }
+                        }
+                    }
+                }
+            },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -109,9 +152,11 @@ fun rememberCardAccess(): AnkiAccess {
                     scope.launch {
                         val known = withContext(Dispatchers.IO) {
                             // Another app's provider: without its answer the card is simply Honmani's own.
-                            runCatching { MappingPresets.wellKnown(container.ankiApi.noteTypes()) }.getOrNull()
+                            runCatching {
+                                MappingPresets.wellKnown(container.ankiApi.noteTypes())?.let { CardStyleQuestion(it.first, it.second, container.ankiApi.deckNames(), action) }
+                            }.getOrNull()
                         }
-                        if (known == null) action() else question = CardStyleQuestion(known.first, known.second, action)
+                        if (known == null) action() else question = known
                     }
                 }
             }
@@ -119,7 +164,7 @@ fun rememberCardAccess(): AnkiAccess {
     }
 }
 
-private class CardStyleQuestion(val noteType: AnkiNoteTypeInfo, val mapping: FieldMapping, val action: () -> Unit)
+private class CardStyleQuestion(val noteType: AnkiNoteTypeInfo, val mapping: FieldMapping, val decks: List<String>, val action: () -> Unit)
 
 /** Whether this device has Anki, for a reader who hasn't chosen; without asking Anki on the desktop. */
 @Composable

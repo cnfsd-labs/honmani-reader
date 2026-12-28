@@ -56,6 +56,7 @@ import app.honmani.reader.data.ai.AiSentenceContext
 import app.honmani.reader.data.library.BookEntity
 import app.honmani.reader.data.library.BookFormat
 import app.honmani.reader.data.library.BookText
+import app.honmani.reader.data.review.NewWords
 import app.honmani.reader.data.review.ReviewWord
 import app.honmani.reader.data.sync.EpubPositions
 import app.honmani.reader.data.words.LookupOrigin
@@ -116,6 +117,7 @@ import app.honmani.reader.ui.theme.HonmaniAppTheme
 import app.honmani.reader.ui.theme.LocalBookColors
 import app.honmani.reader.ui.theme.ReadingEffect
 import app.honmani.reader.ui.theme.ja
+import app.honmani.reader.ui.words.LEARN_MORE
 import app.honmani.reader.ui.words.OpenablePlaces
 import app.honmani.reader.ui.words.WordPlace
 import app.honmani.reader.ui.words.WordsScreen
@@ -965,14 +967,17 @@ private fun WordsTab(
     onOpenPlace: (WordPlace) -> Unit,
 ) {
     val scope by container.reviewScope.collectAsState()
-    val newWords by remember(container) { container.reviewRepository.observeNewAvailable(container.reviewSettings.newPerDay) }.collectAsState(0)
+    val newWords by remember(container) { container.reviewRepository.observeNew(container.reviewSettings.newPerDay) }.collectAsState(NewWords(0, 0))
+    val coroutineScope = rememberCoroutineScope()
     WordsScreen(
         bottomBar = {},
         onOpenLibrary = onOpenLibrary,
         onOpenDictionaries = onOpenDictionaries,
         pageCycle = pageCycle,
         reviewDue = dueToday.size,
-        reviewNew = newWords,
+        reviewNew = newWords.available,
+        reviewHeld = newWords.held,
+        onLearnMore = { coroutineScope.launch { container.reviewRepository.learnMoreToday(container.reviewSettings.newPerDay.value, LEARN_MORE) } },
         dueIds = remember(dueToday) { dueToday.mapTo(HashSet()) { it.id } },
         onStartReview = onStartReview,
         readNext = readNext,

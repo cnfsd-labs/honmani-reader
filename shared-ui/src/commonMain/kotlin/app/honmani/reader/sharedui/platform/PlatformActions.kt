@@ -102,5 +102,11 @@ interface PlatformActions {
     /** "Refresh the widget every hour" was switched on or off. */
     fun widgetRefreshChanged() = Unit
 
+    /** Whether this device can remind of reviews. */
+    val hasReviewReminder: Boolean get() = false
+
+    /** The hour of the review reminder changed ([app.honmani.reader.data.settings.ReminderSettings]). */
+    fun reviewReminderChanged() = Unit
+
     fun requestNotificationPermission(onResult: (Boolean) -> Unit)
 }

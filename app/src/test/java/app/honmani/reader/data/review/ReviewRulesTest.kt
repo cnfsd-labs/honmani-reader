@@ -50,6 +50,15 @@ class ReviewRulesTest {
     private val fresh = t0 + 2 * day
 
     @Test
+    fun wordsLearnedTogetherComeBackOnDifferentDays() {
+        assertEquals("one and two days stay", listOf(1, 2), listOf(1, 2).map { ReviewRules.spreadInterval(it, 5, 0) })
+        val three = (1L..200L).map { ReviewRules.spreadInterval(3, it, 0) }
+        assertEquals(setOf(2, 3, 4), three.toSet())
+        assertEquals("the button and the answer agree", three, (1L..200L).map { ReviewRules.spreadInterval(3, it, 0) })
+        assertTrue((1L..200L).all { ReviewRules.spreadInterval(100, it, 4) in 93..107 })
+    }
+
+    @Test
     fun readingCountsOnlyWhenDueIshAfterAPassedReview() {
         assertNotNull(ReviewRules.onRead(card(), honmani, dueish, zone, readToday = false))
         assertNull("recall still high", ReviewRules.onRead(card(), honmani, fresh, zone, readToday = false))

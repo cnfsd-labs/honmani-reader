@@ -40,8 +40,6 @@ import app.honmani.reader.sharedui.resources.reader_settings_custom_css
 import app.honmani.reader.sharedui.resources.reader_settings_direction
 import app.honmani.reader.sharedui.resources.reader_settings_edge_forward
 import app.honmani.reader.sharedui.resources.reader_settings_edge_forward_details
-import app.honmani.reader.sharedui.resources.reader_settings_page_turn
-import app.honmani.reader.sharedui.resources.reader_settings_page_turn_details
 import app.honmani.reader.sharedui.resources.reader_settings_edge_taps
 import app.honmani.reader.sharedui.resources.reader_settings_edge_taps_details
 import app.honmani.reader.sharedui.resources.reader_settings_eink
@@ -55,6 +53,8 @@ import app.honmani.reader.sharedui.resources.reader_settings_immersive_details
 import app.honmani.reader.sharedui.resources.reader_settings_keep_screen_on
 import app.honmani.reader.sharedui.resources.reader_settings_mark_due
 import app.honmani.reader.sharedui.resources.reader_settings_mark_due_details
+import app.honmani.reader.sharedui.resources.reader_settings_page_turn
+import app.honmani.reader.sharedui.resources.reader_settings_page_turn_details
 import app.honmani.reader.sharedui.resources.reader_settings_page_turns
 import app.honmani.reader.sharedui.resources.reader_settings_progress
 import app.honmani.reader.sharedui.resources.reader_settings_progress_bar
@@ -70,6 +70,8 @@ import app.honmani.reader.sharedui.resources.reader_settings_vertical_page_snap_
 import app.honmani.reader.sharedui.resources.reader_settings_volume_keys
 import app.honmani.reader.sharedui.resources.reader_settings_volume_keys_details
 import app.honmani.reader.sharedui.resources.reader_settings_word_marks
+import app.honmani.reader.sharedui.resources.review_reminder
+import app.honmani.reader.sharedui.resources.review_reminder_details
 import app.honmani.reader.sharedui.resources.review_settings_auto_play
 import app.honmani.reader.sharedui.resources.review_settings_auto_play_summary
 import app.honmani.reader.sharedui.resources.review_settings_front
@@ -133,6 +135,7 @@ import app.honmani.reader.sharedui.resources.search_words_progress_sync
 import app.honmani.reader.sharedui.resources.search_words_random_accent
 import app.honmani.reader.sharedui.resources.search_words_reader
 import app.honmani.reader.sharedui.resources.search_words_reading_time
+import app.honmani.reader.sharedui.resources.search_words_review_reminder
 import app.honmani.reader.sharedui.resources.search_words_reviews_per_day
 import app.honmani.reader.sharedui.resources.search_words_sounds
 import app.honmani.reader.sharedui.resources.search_words_sync_folder
@@ -462,6 +465,10 @@ enum class SettingsEntry(
         SettingsPage.FLASHCARDS, Res.string.review_settings_new_starred_only, Res.string.review_settings_new_starred_only_details,
         SettingsRow.REVIEW,
     ),
+    REVIEW_REMINDER(
+        SettingsPage.FLASHCARDS, Res.string.review_reminder, Res.string.review_reminder_details,
+        SettingsRow.REVIEW, Res.string.search_words_review_reminder,
+    ),
     CARD_FRONT(SettingsPage.FLASHCARDS, Res.string.review_settings_front, row = SettingsRow.REVIEW),
     MANGA_PICTURE(
         SettingsPage.FLASHCARDS, Res.string.review_settings_manga_picture, Res.string.review_settings_manga_picture_details,
@@ -613,7 +620,7 @@ enum class SettingsEntry(
 
     /** Whether the setting is on screen: the book-server ones only once a server is added, and what the platform has. */
     fun isShown(hasCatalogs: Boolean, isDesktop: Boolean): Boolean = when (this) {
-        READER_KEEP_SCREEN_ON, READER_VOLUME_KEYS, READER_IMMERSIVE, READER_ALL, ANKI_AUDIOBOOK_SENTENCES -> !isDesktop
+        READER_KEEP_SCREEN_ON, READER_VOLUME_KEYS, READER_IMMERSIVE, READER_ALL, ANKI_AUDIOBOOK_SENTENCES, REVIEW_REMINDER -> !isDesktop
         ANKI_CONNECT -> isDesktop
         else -> row?.isShown(hasCatalogs, isDesktop) ?: true
     }

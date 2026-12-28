@@ -6,23 +6,47 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.honmani.reader.data.review.ReviewLimit
+import app.honmani.reader.data.settings.ReminderSettings
 import app.honmani.reader.data.settings.ReviewAutoPlay
 import app.honmani.reader.data.settings.ReviewAutoPlayContent
 import app.honmani.reader.data.settings.ReviewSettings
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
+import app.honmani.reader.sharedui.platform.LocalPlatformActions
+import app.honmani.reader.sharedui.platform.hourText
 import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.action_cancel
+import app.honmani.reader.sharedui.resources.action_ok
+import app.honmani.reader.sharedui.resources.review_reminder_off
 import app.honmani.reader.sharedui.resources.review_settings_auto_play_content
 import app.honmani.reader.sharedui.resources.review_settings_auto_play_details
 import app.honmani.reader.sharedui.resources.review_settings_auto_play_off
@@ -38,6 +62,9 @@ import app.honmani.reader.sharedui.resources.review_settings_heading_card
 import app.honmani.reader.sharedui.resources.review_settings_heading_day
 import app.honmani.reader.sharedui.resources.review_settings_heading_sound
 import app.honmani.reader.sharedui.resources.review_settings_no_limit
+import app.honmani.reader.sharedui.resources.review_settings_other
+import app.honmani.reader.sharedui.resources.review_settings_other_range
+import app.honmani.reader.ui.rememberWithNotifications
 import org.jetbrains.compose.resources.stringResource
 
 /** Settings → Flashcards: new words and reviews a day, the front of a card, and when a word counts as known. */
@@ -68,6 +95,7 @@ fun ReviewSettingsSection(inSheet: Boolean = false) {
                 label = { ChipNumber(choice.toString()) },
             )
         }
+        OtherNumber(SettingsEntry.NEW_PER_DAY, newPerDay, ReviewSettings.MAX_NEW_PER_DAY, settings::setNewPerDay)
     }
     SettingsSwitchRow(
         SettingsEntry.NEW_STARRED_ONLY,
@@ -88,7 +116,9 @@ fun ReviewSettingsSection(inSheet: Boolean = false) {
                 },
             )
         }
+        OtherNumber(SettingsEntry.REVIEWS_PER_DAY, reviewsPerDay, MAX_REVIEWS_PER_DAY, settings::setReviewsPerDay)
     }
+    if (LocalPlatformActions.current.hasReviewReminder) ReminderChoice(itemColors)
     RowsHeading(Res.string.review_settings_heading_card)
     SettingsTextRow(SettingsEntry.CARD_FRONT, colors = itemColors)
     Chips {
@@ -163,6 +193,64 @@ fun ReviewSettingsSection(inSheet: Boolean = false) {
         colors = itemColors,
     )
 }
+
+/** The hour of the daily reminder; Android asks for the notification permission with the first choice. */
+@Composable
+private fun ReminderChoice(colors: ListItemColors) {
+    val reminder = LocalHonmaniContainer.current.reminderSettings
+    val actions = LocalPlatformActions.current
+    val withNotifications = rememberWithNotifications()
+    val hour by reminder.hour.collectAsStateWithLifecycle()
+    fun set(value: Int?) {
+        reminder.setHour(value)
+        actions.reviewReminderChanged()
+    }
+    SettingsTextRow(SettingsEntry.REVIEW_REMINDER, colors = colors)
+    Chips {
+        FilterChip(selected = hour == null, onClick = { set(null) }, label = { Text(stringResource(Res.string.review_reminder_off)) })
+        for (choice in ReminderSettings.CHOICES) {
+            FilterChip(selected = choice == hour, onClick = { withNotifications { set(choice) } }, label = { Text(hourText(choice)) })
+        }
+    }
+}
+
+/** "Other…": any number up to [max] for a daily limit. */
+@Composable
+private fun OtherNumber(entry: SettingsEntry, current: Int, max: Int, onSet: (Int) -> Unit) {
+    var asking by rememberSaveable { mutableStateOf(false) }
+    AssistChip(onClick = { asking = true }, label = { Text(stringResource(Res.string.review_settings_other)) })
+    if (!asking) return
+    // Opened with the old number selected: typing replaces it.
+    var typed by remember { mutableStateOf(TextFieldValue(current.toString(), TextRange(0, current.toString().length))) }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    val number = typed.text.toIntOrNull()?.takeIf { it in 1..max }
+    fun done() {
+        if (number == null) return
+        onSet(number)
+        asking = false
+    }
+    AlertDialog(
+        onDismissRequest = { asking = false },
+        title = { Text(stringResource(entry.title)) },
+        text = {
+            OutlinedTextField(
+                value = typed,
+                onValueChange = { new -> if (new.text.length <= 4 && new.text.all(Char::isDigit)) typed = new },
+                singleLine = true,
+                isError = typed.text.isNotEmpty() && number == null,
+                supportingText = { Text(stringResource(Res.string.review_settings_other_range, max)) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { done() }),
+                modifier = Modifier.focusRequester(focus),
+            )
+        },
+        confirmButton = { TextButton(onClick = ::done, enabled = number != null) { Text(stringResource(Res.string.action_ok)) } },
+        dismissButton = { TextButton(onClick = { asking = false }) { Text(stringResource(Res.string.action_cancel)) } },
+    )
+}
+
+private const val MAX_REVIEWS_PER_DAY = 2000
 
 /** A single digit makes a chip as wide as two do: narrower ones stand apart, as a touch target needs its width. */
 @Composable

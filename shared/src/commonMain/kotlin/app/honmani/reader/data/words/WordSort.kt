@@ -14,6 +14,9 @@ enum class WordSort {
     /** The words met longest ago first: the backlog to clear. */
     OLDEST,
 
+    /** The words whose review comes soonest first; those without one last. */
+    NEXT_REVIEW,
+
     /** By how the word is read (あ to ん), as a dictionary does. */
     READING,
 
@@ -26,9 +29,10 @@ enum class WordSort {
 
 /**
  * [words] in the order of [sort]. [WordSort.PRIORITY] keeps the order given (the learning list
- * arrives in it). Ties keep the incoming order, so a list never reshuffles for no reason.
+ * arrives in it). [nextReview] is when a word is due, null if it is not in review. Ties keep the incoming order, so a list never reshuffles for no reason.
  */
-fun sortWords(words: List<WordEntity>, sort: WordSort): List<WordEntity> = when (sort) {
+fun sortWords(words: List<WordEntity>, sort: WordSort, nextReview: (WordEntity) -> Long? = { null }): List<WordEntity> = when (sort) {
+    WordSort.NEXT_REVIEW -> words.sortedBy { nextReview(it) ?: Long.MAX_VALUE }
     WordSort.PRIORITY -> words
     WordSort.NEWEST -> words.sortedByDescending { it.firstLookedUpAt }
     WordSort.OLDEST -> words.sortedBy { it.firstLookedUpAt }

@@ -38,6 +38,9 @@ fun orderNew(candidates: List<NewCandidate>, score: (String) -> Double): List<Ne
 fun <T> takeTurns(lists: List<List<T>>): List<T> =
     (0 until (lists.maxOfOrNull { it.size } ?: 0)).flatMap { i -> lists.mapNotNull { it.getOrNull(i) } }
 
+/** New words for today: [available] within the day's limit, and [held] ones that wait for the next days. */
+data class NewWords(val available: Int, val held: Int)
+
 /** How far the reader is with a deck of [total] words: [known], in review ([learning]) and still [waiting]. */
 data class DeckStanding(val known: Int, val learning: Int, val waiting: Int, val total: Int)
 
@@ -61,9 +64,26 @@ class ReviewRepository(
     private val decks: DeckStore? = null,
     /** Whether only starred words become new cards ([app.honmani.reader.data.settings.ReviewSettings.newStarredOnly]). */
     private val starredOnly: StateFlow<Boolean> = MutableStateFlow(false),
+    /** Intervals vary a little ([ReviewRules.spreadInterval]). */
+    private val spread: Boolean = false,
 ) {
     private val dao = database.reviewDao()
     private val words = database.wordDao()
+
+    /** The limit of new words the reader raised for one day ([learnMoreToday]): the day's start and the limit; not kept over a restart. */
+    private val raised = MutableStateFlow(0L to 0)
+
+    private fun limitOn(dayStart: Long, newPerDay: Int, raised: Pair<Long, Int>) =
+        if (raised.first == dayStart) maxOf(newPerDay, raised.second) else newPerDay
+
+    /** How many new words today still allows: [newPerDay], or more after [learnMoreToday], less those done. */
+    suspend fun newLeftToday(newPerDay: Int): Int =
+        maxOf(limitOn(ReviewRules.startOfDay(now(), zone(), startHour = startHour()), newPerDay, raised.value) - newWordsToday(), 0)
+
+    /** Allows [count] new words more than today's limit still leaves; tomorrow the limit is [newPerDay] again. */
+    suspend fun learnMoreToday(newPerDay: Int, count: Int) {
+        raised.value = ReviewRules.startOfDay(now(), zone(), startHour = startHour()) to newWordsToday() + newLeftToday(newPerDay) + count
+    }
 
     /**
      * Cards due today (before the start of the next day), not buried, cut to [perDay] reviews a
@@ -157,7 +177,7 @@ class ReviewRepository(
         val due = dueCountToday(perDay)
         if (!withNew) return due
         val time = now()
-        val left = maxOf(newPerDay - newWordsToday(), 0)
+        val left = newLeftToday(newPerDay)
         return due + minOf(left, dao.observeNewCardCount(time).first() + dao.observeUnintroducedCount(starredOnly.value).first() + waiting().sumOf { it.cards.size })
     }
 
@@ -192,6 +212,29 @@ class ReviewRepository(
         DeckStanding(known, learning, deck.cards.count { it.key in untouched || it.key !in status && it.key !in deck.started }, deck.cards.size)
     }.distinctUntilChanged()
 
+    /** What became of each word of [deck], by [DeckCard.key]; a word not in it waits, or was deleted by the reader. */
+    fun observeDeckWords(deck: StudyDeck): Flow<Map<String, WordStatus>> = words.observeWordKeys().map { saved ->
+        val status = saved.associate { WordRepository.key(it.expression, it.reading) to it.status }
+        deck.cards.mapNotNull { card -> status[card.key]?.let { card.key to it } }.toMap()
+    }.distinctUntilChanged()
+
+    /** The reader knows a word of [deck] already: it goes to Known without a review. Not counted as learned on a day. */
+    suspend fun knowDeckWord(deck: StudyDeck, card: DeckCard) {
+        database.inWriteTransaction {
+            val saved = words.find(card.expression, card.reading)
+            if (saved != null) {
+                words.markLearned(saved.id)
+            } else {
+                val time = now()
+                words.insert(
+                    card.asWord(deck.name).copy(status = WordStatus.LEARNED, firstLookedUpAt = time, lastLookedUpAt = time, rankKey = WordScore.add(null, time)),
+                    byReader = true,
+                )
+            }
+        }
+        decks?.markStarted(deck.id, listOf(card.key))
+    }
+
     /** Cards introduced but never reviewed, oldest first. */
     suspend fun newCards(limit: Int): List<CardWithWord> = dao.newCards(now(), limit)
 
@@ -200,14 +243,24 @@ class ReviewRepository(
      * after today's first reviews, at most the introduced new cards plus the Learning words that
      * could still be introduced. Again when the next day starts.
      */
+    fun observeNewAvailable(newPerDay: Flow<Int>): Flow<Int> = observeNew(newPerDay).map { it.available }.distinctUntilChanged()
+
+    /** [observeNewAvailable] with the new words the limit keeps for the next days. */
     @OptIn(ExperimentalCoroutinesApi::class)
-    fun observeNewAvailable(newPerDay: Flow<Int>): Flow<Int> = combine(newPerDay, dayStarts(), ::Pair).flatMapLatest { (limit, dayStart) ->
+    fun observeNew(newPerDay: Flow<Int>): Flow<NewWords> = combine(newPerDay, dayStarts(), raised) { perDay, dayStart, raised ->
+        limitOn(dayStart, perDay, raised) to dayStart
+    }.flatMapLatest { (limit, dayStart) ->
         combine(
             dao.observeNewCardCount(now()),
             starredOnly.flatMapLatest { dao.observeUnintroducedCount(it) },
             observeWaitingCount(),
             dao.observeFirstReviewsSince(dayStart),
-        ) { existing, fresh, waiting, done -> minOf(maxOf(limit - done, 0), existing + fresh + waiting) }
+        ) { existing, fresh, waiting, done ->
+            val all = existing + fresh + waiting
+            val available = minOf(maxOf(limit - done, 0), all)
+            // Who wants no new words is not told of those waiting.
+            NewWords(available, if (limit == 0) 0 else all - available)
+        }
     }
 
     /**
@@ -306,12 +359,12 @@ class ReviewRepository(
         new = newCards(Int.MAX_VALUE).map { it.word } + dao.unintroducedWords(starredOnly.value),
         inDecks = waiting().flatMap { group -> group.cards.map { it.asWord(group.deck.name) } },
         ahead = notDueLearningCards().map { it.word },
-        newLeft = maxOf(newPerDay - newWordsToday(), 0),
+        newLeft = newLeftToday(newPerDay),
     )
 
     /** In how many days [card] comes back after a "Got it" now. */
     fun daysAfterPass(card: ReviewCardEntity): Int =
-        daysUntil(ReviewRules.grade(card, Grade.GOOD, now(), zone(), real = true, inSession = true, startHour = startHour()).due)
+        daysUntil(ReviewRules.grade(card, Grade.GOOD, now(), zone(), real = true, inSession = true, startHour = startHour(), spread = spread).due)
 
     /** Puts a card back as it was (takes back a bury, a suspension or a change of memory). */
     suspend fun restore(card: ReviewCardEntity) {
@@ -382,7 +435,7 @@ class ReviewRepository(
         val before = dao.find(wordId) ?: ReviewCardEntity(wordId = wordId, due = time, addedAt = time)
         if (before.state == ReviewState.SUSPENDED) return@inWriteTransaction null
         val graded = from?.takeIf { it.wordId == wordId } ?: before
-        val after = ReviewRules.grade(graded, grade, time, zone(), real = true, inSession = inSession, startHour = startHour())
+        val after = ReviewRules.grade(graded, grade, time, zone(), real = true, inSession = inSession, startHour = startHour(), spread = spread)
         dao.upsert(after)
         val elapsed = graded.lastReviewAt?.let { (time - it) / ReviewRules.DAY_MS.toDouble() } ?: 0.0
         val logId = dao.insertLog(ReviewLogEntity(wordId = wordId, at = time, grade = grade.value, elapsedDays = elapsed))

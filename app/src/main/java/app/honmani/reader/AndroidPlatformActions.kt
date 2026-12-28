@@ -39,6 +39,7 @@ import app.honmani.reader.data.library.DocumentTree
 import app.honmani.reader.data.library.ResolverDocumentTree
 import app.honmani.reader.data.library.WatchedFolder
 import app.honmani.reader.data.manga.MangaRotation
+import app.honmani.reader.review.ReviewReminderWorker
 import app.honmani.reader.sharedui.platform.PickedPlatformFile
 import app.honmani.reader.sharedui.platform.PickedPlatformFolder
 import app.honmani.reader.sharedui.platform.PlatformActions
@@ -336,6 +337,10 @@ class AndroidPlatformActions(
     override fun refreshWidget() = HonmaniWidget.refresh(appContext)
 
     override fun widgetRefreshChanged() = WidgetRefreshWorker.sync(appContext)
+
+    override val hasReviewReminder get() = true
+
+    override fun reviewReminderChanged() = ReviewReminderWorker.schedule(appContext)
 
     override fun requestNotificationPermission(onResult: (Boolean) -> Unit) {
         val granted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||

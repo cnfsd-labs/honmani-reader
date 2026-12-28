@@ -235,6 +235,16 @@ class KnownWordsTest {
     }
 
     @Test
+    fun aDeckThatWasNeverStudiedBringsNothingByItself() = runTest {
+        jmdict()
+        val words = listOf(DeckWord(1, "猫"), DeckWord(2, "犬"))
+        val every = known.planDeck("Mining", words.map { WantedWord(it.form) }, skippedNotes = 0)
+        val plan = known.planStudied(every, words, DeckProgress(known = emptySet(), learning = emptyMap()))
+        assertEquals(0, plan.change.changed + plan.change.learning)
+        assertEquals(2, plan.leftOut)
+    }
+
+    @Test
     fun twoWordsWrittenAlikeKeepTheirOwnProgress() = runTest {
         install("JMdict", listOf("辛い", "からい", "", 10, "spicy"), listOf("辛い", "つらい", "", 9, "painful"), listOf("猫", "ねこ", "", 10, "cat"))
         // The same word twice in the deck, once in kana: the better known note counts.

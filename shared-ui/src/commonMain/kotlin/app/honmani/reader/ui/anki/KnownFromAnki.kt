@@ -61,6 +61,7 @@ import app.honmani.reader.sharedui.resources.anki_known_left_out
 import app.honmani.reader.sharedui.resources.anki_known_mark
 import app.honmani.reader.sharedui.resources.anki_known_no_decks
 import app.honmani.reader.sharedui.resources.anki_known_none
+import app.honmani.reader.sharedui.resources.anki_known_not_told
 import app.honmani.reader.sharedui.resources.anki_known_pick_deck
 import app.honmani.reader.sharedui.resources.anki_known_saved
 import app.honmani.reader.sharedui.resources.anki_known_studied
@@ -98,7 +99,7 @@ class KnownFromAnki internal constructor(
 
         data class Reading(val deck: String) : Step
 
-        /** [studied]: only what the reader learned, with its progress; null if Anki did not tell or nothing was studied. */
+        /** [studied]: only what the reader learned, with its progress (nothing for a deck never studied); null if Anki did not tell. */
         data class Confirm(val everyWord: KnownPlan, val studied: KnownPlan?) : Step
     }
 
@@ -147,7 +148,6 @@ class KnownFromAnki internal constructor(
                         val wanted = result.words.map { WantedWord(it.form, it.reading) }.distinct()
                         val every = container.knownWords.planDeck(deck, wanted, result.skipped)
                         every to result.progress?.let { container.knownWords.planStudied(every, result.words, it) }
-                            ?.takeIf { it.resolved.words.isNotEmpty() || it.learning.isNotEmpty() }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -303,6 +303,8 @@ private fun ConfirmDialog(step: KnownFromAnki.Step.Confirm, state: KnownFromAnki
                         Choice(stringResource(Res.string.anki_known_every), every) { every = true }
                     }
                     Spacer(Modifier.height(12.dp))
+                } else {
+                    Text(stringResource(Res.string.anki_known_not_told), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(bottom = 12.dp))
                 }
                 Amount(plan.change.changed, stringResource(Res.string.anki_known_become))
                 if (plan.change.learning > 0) Amount(plan.change.learning, stringResource(Res.string.anki_known_learning))

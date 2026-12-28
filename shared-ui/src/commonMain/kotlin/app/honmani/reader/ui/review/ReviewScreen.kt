@@ -1401,7 +1401,7 @@ private fun Finished(
             if (answered > 0) {
                 // The positive first; a part that is zero is left out.
                 val remembered = pluralStringResource(Res.plurals.review_done_remembered, state.remembered, state.remembered)
-                val again = pluralStringResource(Res.plurals.review_done_again, state.forgotten, state.forgotten)
+                val again = pluralStringResource(Res.plurals.review_done_again, state.missed.size, state.missed.size)
                 when {
                     state.forgotten == 0 -> remembered
                     state.remembered == 0 -> again

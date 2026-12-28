@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -20,8 +21,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.honmani.reader.data.decks.DeckCard
 import app.honmani.reader.data.decks.StudyDeck
 import app.honmani.reader.data.review.DeckStanding
+import app.honmani.reader.data.words.WordStatus
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_cancel
 import app.honmani.reader.sharedui.resources.action_close
@@ -32,6 +35,7 @@ import app.honmani.reader.sharedui.resources.deck_standing_known
 import app.honmani.reader.sharedui.resources.deck_standing_learning
 import app.honmani.reader.sharedui.resources.deck_standing_total
 import app.honmani.reader.sharedui.resources.deck_standing_waiting
+import app.honmani.reader.sharedui.resources.deck_words_show
 import app.honmani.reader.ui.ProgressBar
 import app.honmani.reader.ui.theme.ja
 import kotlinx.coroutines.flow.Flow
@@ -44,12 +48,21 @@ class ReviewDecks(
     val standing: (StudyDeck) -> Flow<DeckStanding>? = { null },
     val onAdd: (() -> Unit)? = null,
     val onRemove: (StudyDeck) -> Unit = {},
+    /** What became of each word of a deck, by its key ([app.honmani.reader.data.review.ReviewRepository.observeDeckWords]). */
+    val words: (StudyDeck) -> Flow<Map<String, WordStatus>>? = { null },
+    /** The reader knows a word of the deck already. */
+    val onKnow: (StudyDeck, DeckCard) -> Unit = { _, _ -> },
 )
 
 /** How far the reader is with [deck], and removing it. */
 @Composable
 internal fun DeckDialog(deck: StudyDeck, decks: ReviewDecks, onDismiss: () -> Unit) {
     var removing by rememberSaveable { mutableStateOf(false) }
+    var listing by rememberSaveable { mutableStateOf(false) }
+    if (listing) {
+        DeckWordsSheet(deck, decks, onDismiss = { listing = false })
+        return
+    }
     if (removing) {
         AlertDialog(
             onDismissRequest = { removing = false },
@@ -79,6 +92,7 @@ internal fun DeckDialog(deck: StudyDeck, decks: ReviewDecks, onDismiss: () -> Un
                     Figure(standing.learning, stringResource(Res.string.deck_standing_learning))
                     Figure(standing.waiting, stringResource(Res.string.deck_standing_waiting))
                 }
+                OutlinedButton(onClick = { listing = true }, modifier = Modifier.padding(top = 8.dp)) { Text(stringResource(Res.string.deck_words_show)) }
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_close)) } },

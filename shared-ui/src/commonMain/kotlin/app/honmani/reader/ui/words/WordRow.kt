@@ -54,10 +54,14 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import app.honmani.reader.data.review.ReviewCardEntity
+import app.honmani.reader.data.review.ReviewRules
 import app.honmani.reader.data.review.ReviewSentences
+import app.honmani.reader.data.review.ReviewState
 import app.honmani.reader.data.words.WordEntity
 import app.honmani.reader.data.words.WordLookupEntity
 import app.honmani.reader.data.words.WordProgress
+import app.honmani.reader.data.words.WordScheduler
 import app.honmani.reader.data.words.WordStatus
 import app.honmani.reader.lookup.Frequency
 import app.honmani.reader.lookup.FuriganaOverride
@@ -72,6 +76,7 @@ import app.honmani.reader.sharedui.resources.action_delete
 import app.honmani.reader.sharedui.resources.action_ignore_word
 import app.honmani.reader.sharedui.resources.action_mark_learned
 import app.honmani.reader.sharedui.resources.action_mark_learning
+import app.honmani.reader.sharedui.resources.action_review_again
 import app.honmani.reader.sharedui.resources.action_star_word
 import app.honmani.reader.sharedui.resources.action_unstar_word
 import app.honmani.reader.sharedui.resources.ic_add_card
@@ -85,6 +90,7 @@ import app.honmani.reader.sharedui.resources.review_open_in_book
 import app.honmani.reader.sharedui.resources.review_open_in_manga
 import app.honmani.reader.sharedui.resources.word_due
 import app.honmani.reader.sharedui.resources.word_due_short
+import app.honmani.reader.sharedui.resources.word_forgotten
 import app.honmani.reader.sharedui.resources.word_in_anki
 import app.honmani.reader.sharedui.resources.word_known_by_reading
 import app.honmani.reader.sharedui.resources.word_label_anki
@@ -92,11 +98,19 @@ import app.honmani.reader.sharedui.resources.word_label_ignore
 import app.honmani.reader.sharedui.resources.word_label_learned
 import app.honmani.reader.sharedui.resources.word_label_learning
 import app.honmani.reader.sharedui.resources.word_label_star
+import app.honmani.reader.sharedui.resources.word_next_days
+import app.honmani.reader.sharedui.resources.word_next_never
+import app.honmani.reader.sharedui.resources.word_next_new
+import app.honmani.reader.sharedui.resources.word_next_today
+import app.honmani.reader.sharedui.resources.word_next_tomorrow
 import app.honmani.reader.sharedui.resources.word_not_selected
 import app.honmani.reader.sharedui.resources.word_note_line
+import app.honmani.reader.sharedui.resources.word_paused
+import app.honmani.reader.sharedui.resources.word_paused_short
 import app.honmani.reader.sharedui.resources.word_progress
 import app.honmani.reader.sharedui.resources.word_progress_how
 import app.honmani.reader.sharedui.resources.word_read_times
+import app.honmani.reader.sharedui.resources.word_remembered
 import app.honmani.reader.sharedui.resources.word_selected
 import app.honmani.reader.sharedui.resources.word_starred
 import app.honmani.reader.sharedui.resources.words_just_now
@@ -232,6 +246,10 @@ internal fun WordRow(
     frequency: Frequency? = null,
     /** The word's card is due today. */
     due: Boolean = false,
+    /** The word's review card, for when it comes next; null if it has none. */
+    card: ReviewCardEntity? = null,
+    /** Takes a word back into the reviews that "Don't review" took out. */
+    onReviewAgain: () -> Unit = {},
     onToggleExpanded: () -> Unit,
     onSetStarred: (Boolean) -> Unit,
     onMarkLearned: () -> Unit,
@@ -327,6 +345,14 @@ internal fun WordRow(
                             .clearAndSetSemantics { contentDescription = description },
                     )
                 }
+                if (card?.state == ReviewState.SUSPENDED) {
+                    Text(
+                        stringResource(Res.string.word_paused_short),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = muted,
+                        modifier = Modifier.padding(start = 8.dp),
+                    )
+                }
                 // Last, so the stars stand below each other.
                 if (word.starred) {
                     Icon(
@@ -420,6 +446,7 @@ internal fun WordRow(
                     )
                 }
             }
+            ReviewSchedule(word, card, due, onReviewAgain)
             if (onOpenPlace != null) {
                 TextButton(
                     onClick = onOpenPlace,
@@ -532,6 +559,47 @@ private fun LookupPicture(lookup: WordLookupEntity) {
     val sentence = remember(lookup) { ReviewSentences.of(lookup) }
     val picture by produceState(pictures.loaded(sentence), sentence) { value = pictures.load(sentence) }
     picture?.let { MangaPictureView(it, Modifier.padding(vertical = 8.dp).widthIn(max = 420.dp).heightIn(max = 260.dp)) }
+}
+
+/** When [word] is asked next and how it went so far; for one taken out of the reviews the way back. */
+@Composable
+private fun ReviewSchedule(word: WordEntity, card: ReviewCardEntity?, due: Boolean, onReviewAgain: () -> Unit) {
+    // Anki asks its own words; Honmani knows nothing of when.
+    if (word.scheduler != WordScheduler.HONMANI) return
+    val repository = LocalHonmaniContainer.current.reviewRepository
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    if (card?.state == ReviewState.SUSPENDED) {
+        FlowRow(itemVerticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 16.dp, end = 8.dp)) {
+            Text(stringResource(Res.string.word_paused), style = MaterialTheme.typography.bodySmall, color = muted)
+            TextButton(onClick = onReviewAgain) { Text(stringResource(Res.string.action_review_again)) }
+        }
+        return
+    }
+    val next = when {
+        card == null || card.state == ReviewState.NEW ->
+            if (word.status == WordStatus.LEARNING) stringResource(Res.string.word_next_new) else return
+        card.stability >= ReviewRules.RETIRE_AFTER_DAYS -> stringResource(Res.string.word_next_never)
+        else -> {
+            val days = if (due) 0 else repository.daysUntil(maxOf(card.due, card.buriedUntil ?: 0))
+            when {
+                days <= 0 -> stringResource(Res.string.word_next_today)
+                days == 1 -> stringResource(Res.string.word_next_tomorrow)
+                else -> pluralStringResource(Res.plurals.word_next_days, days, days)
+            }
+        }
+    }
+    val history = card?.takeIf { it.state == ReviewState.REVIEW }?.let {
+        listOfNotNull(
+            pluralStringResource(Res.plurals.word_remembered, it.passedReviews, it.passedReviews).takeIf { _ -> it.passedReviews > 0 },
+            pluralStringResource(Res.plurals.word_forgotten, it.lapses, it.lapses).takeIf { _ -> it.lapses > 0 },
+        )
+    }.orEmpty()
+    Text(
+        (listOf(next) + history).joinToString(" · "),
+        style = MaterialTheme.typography.bodySmall,
+        color = muted,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
+    )
 }
 
 /** The word actions' touch size. */

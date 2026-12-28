@@ -544,7 +544,7 @@ class ReviewSessionTest {
         for (fresh in listOf("三", "四", "五")) word(fresh)
         // One new word was started today, so two of the three are left.
         val pool = reviews.pool(newPerDay = 3)
-        assertEquals(ScopeCount(due = 1, more = 3), pool.count { true })
+        assertEquals(ScopeCount(due = 1, more = 3, later = 1), pool.count { true })
         assertEquals(ScopeCount(due = 0, more = 1), pool.count { it.expression == "二" })
         assertEquals(ScopeCount(due = 0, more = 0), pool.count { false })
         val all = ReviewSession(reviews, words, newPerDay = 3).also { it.start(ReviewFilter { true }) }

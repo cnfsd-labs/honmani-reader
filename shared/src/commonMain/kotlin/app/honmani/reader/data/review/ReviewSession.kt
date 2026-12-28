@@ -85,7 +85,7 @@ class ReviewSession(
         // A chip other than Due is a choice of words: the daily limit does not apply to it.
         val due = (if (filter == null) reviews.dueCardsToday(reviewsPerDay) else reviews.dueCards(Int.MAX_VALUE))
             .filter { filter == null || filter.accepts(it.word) }
-        val left = newPerDay - reviews.newWordsToday()
+        val left = reviews.newLeftToday(newPerDay)
         queue.addAll(due)
         if (withNew) queue.addAll(reviews.introduceNew(left, filter).filter { fresh -> due.none { it.word.id == fresh.word.id } })
         if (filter != null && filter.early) {

@@ -64,6 +64,12 @@
     <string name="shortcut_search">Search</string>
     <string name="shortcut_search_long">Search dictionaries</string>
     <string name="shortcut_review">Review</string>
+    <string name="notification_channel_reminder">Daily review reminder</string>
+    <plurals name="reminder_title">
+        <item quantity="one">%1$d card is waiting</item>
+        <item quantity="other">%1$d cards are waiting</item>
+    </plurals>
+    <string name="reminder_text">A few minutes keep your words fresh.</string>
     <string name="shortcut_review_long">Review words</string>
     <!-- First-start screen -->
     <string name="download_failed_no_space">There is not enough free space on this phone. Free some space and try again.</string>

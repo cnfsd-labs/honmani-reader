@@ -1,6 +1,6 @@
 # Privacy policy for Honmani
 
-*Last updated: 2026-12-27.*
+*Last updated: 2026-12-28.*
 
 Honmani is a free reader for Japanese books and manga for Android and Windows, published by CNFSD Labs. It has no
 account, no ads, no analytics and no tracking. CNFSD Labs does not receive any data from the app.
@@ -235,7 +235,7 @@ the app stops.
   network changed before a login is sent over `http://`.
 - **Foreground service**, **keep awake** and **run at startup:** downloads, imports, text recognition and playback that go on while
   you use another app, and work you asked for that was cut off by a restart (such as an hourly widget update, if you switched it on).
-- **Notifications:** their progress, and the playback controls. Asked for when one starts.
+- **Notifications:** their progress, the playback controls, and a daily review reminder if you switch it on. Asked for when one starts.
 - **AnkiDroid's database:** adding cards. Asked for when you first add one.
 
 Honmani asks for no location, contacts, camera, microphone or access to all your files.

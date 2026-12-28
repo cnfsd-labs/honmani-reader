@@ -143,11 +143,16 @@ everywhere are in `CLAUDE.md`. Don't reopen a decision without new facts.
   A due word tapped in a book offers Forgot / Got it in the panel (`PanelReview`): graded from the card as
   it was before the tap's lapse, outside a session (no 10-minute return).
 - **Only starred words** (`review_new_starred_only`): stops new cards from plain lookups; cards already started and Anki decks go on.
+- **The day's limit of new words** can be passed on request ("Learn 5 more now", `ReviewRepository.learnMoreToday`): for that day only, not stored.
+- **Intervals from 3 days are spread** like Anki's (`ReviewRules.spreadInterval`), the same for a card each time, as the button names the day.
+- **"Don't review"** can be undone in the open word row and in "Ignored and not reviewed".
+- **Review reminder** (`ReviewReminderWorker`): off by default, silent, a device setting (not backed up). Each run plans the next, so it keeps its hour over a clock change.
 - **Meanings on the answer** (`FurtherMeanings.kt`): the next two dictionary senses follow in small text only while the card still
   shows the unedited first sense; own wording and a deck's meaning stand alone. Looked up, not stored.
 - **Spelling variants** (`SpellingVariants`): kanji forms of 2+ characters listed together by one
   dictionary entry count as one word for marks, coverage and progress; single kanji excluded; the
   vocabulary estimate and grading keep exact forms.
+- **Bringing over an Anki deck:** without studied words nothing becomes known by default; only when Anki gives no progress at all is every word offered, and the dialog says so.
 - **Anki:** own client for AnkiDroid's content provider (not the LGPL library). Note types "Honmani"
   (deck "Honmani"), "Honmani Sentence" (`SentenceCard`, `anki_card_style`) and "My own" (`CardMapping.kt`:
   per-field `CardSource` mapping as JSON, presets Lapis/JPMN/generic): fills a user's note type, never
