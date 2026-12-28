@@ -65,8 +65,8 @@ Format: do -> expect. Run what a change touches; the Release pass for every rele
   tapping an open result's word folds it. TalkBack reads one "Show this word" action per folded result.
 - **Reader menu hint**: the first book ever opened shows "Swipe up or tap the bottom edge for the reader menu" once (after the
   audiobook snackbar if both apply); a faint grab bar sits in the strip. Reset: `device.xml` key `reader_menu_hint_shown`.
-- **Reader menu entry**: top bar -> More (portrait) shows "Reader menu" first; landscape shows a three-line icon first in
-  the row. A tap closes the bar and opens the bottom menu, in horizontal and vertical text.
+- **Reader menu entry**: on a phone held upright a tap on the top edge opens the bottom menu (ttu's own bar does not show); in
+  landscape the bar's row of icons starts with a three-line icon that opens it, in horizontal and vertical text.
 - **Reader bottom menu**: tap the strip under the text -> Contents, slider, Add bookmark, Bookmarks,
   Highlights, Search in book, Reader settings, Words from this session, Show progress (page reloads),
   Close book. Strip easy to hit with the gesture bar; edge turns still work. Long swipe up (~1/4 screen,

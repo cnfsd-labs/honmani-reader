@@ -668,7 +668,8 @@ fun StatTile(label: String, value: String, modifier: Modifier = Modifier, detail
     ) {
       Box(Modifier.fillMaxSize()) {
         // Fainter where a line of small text runs across it.
-        if (mark != null) KanjiMark(mark, MaterialTheme.colorScheme.primary, size = 48.sp, alpha = if (detail == null) 0.14f else 0.07f)
+        // Not behind a line of text.
+        if (mark != null && detail == null) KanjiMark(mark, MaterialTheme.colorScheme.primary, size = 48.sp, alpha = 0.14f)
         Column(
             modifier = Modifier.padding(horizontal = if (compact) 12.dp else 16.dp, vertical = if (compact) 8.dp else 16.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),

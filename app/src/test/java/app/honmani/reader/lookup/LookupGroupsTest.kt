@@ -223,6 +223,10 @@ class LookupGroupsTest {
             listOf("now", "Note: usually kana", "afresh", "sub-sense", "again"),
             LookupGroups.brief(lines).map { (it.items.single() as GlossItem.Text).text },
         )
+        // The word class of the first meaning left out goes with it.
+        val tag = GlossLine(listOf(GlossItem.Tag("particle")), GlossStyle.GLOSS, 1, null)
+        val withTag = listOf(tag) + lines.take(7) + tag + lines.drop(7)
+        assertEquals(listOf(true) + List(5) { false }, LookupGroups.brief(withTag).map { it.items.single() is GlossItem.Tag })
         // Without markers, everything but the examples is the one meaning.
         assertEquals(1, LookupGroups.brief(listOf(line("a"), line("ex", style = GlossStyle.EXAMPLE))).size)
     }

@@ -60,6 +60,8 @@ data class ReviewCardUi(
     /** From the reader's own lookups (it can be edited), not from a deck. */
     val sentenceIsOwn: Boolean = false,
     val isNew: Boolean,
+    /** A new word that was passed once and is asked again to be sure. */
+    val secondTime: Boolean = false,
     /** In how many days it comes back after "Got it". */
     val nextDays: Int? = null,
     /** A pass brings the card back in this session ([ReviewSession.asksAgain]). */
@@ -533,6 +535,7 @@ class ReviewViewModel(
                 sentence = sentence,
                 sentenceIsOwn = own != null,
                 isNew = it.card.state == ReviewState.NEW,
+                secondTime = active.secondTime,
                 nextDays = reviews.daysAfterPass(it.card),
                 asksAgain = active.asksAgain,
                 forgotten = it.card.lapses,

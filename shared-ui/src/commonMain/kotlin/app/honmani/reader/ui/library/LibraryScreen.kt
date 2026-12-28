@@ -118,6 +118,7 @@ import app.honmani.reader.sharedui.resources.manga_scan_failed
 import app.honmani.reader.sharedui.resources.manga_scan_unreadable
 import app.honmani.reader.sharedui.resources.milestone_reached
 import app.honmani.reader.sharedui.resources.milestones_reached
+import app.honmani.reader.sharedui.resources.onboarding_free_books
 import app.honmani.reader.sharedui.resources.onboarding_retry
 import app.honmani.reader.sharedui.resources.remove_book_message
 import app.honmani.reader.sharedui.resources.remove_book_statistics
@@ -1110,6 +1111,12 @@ private fun LibraryContent(
                                 skill = uiState.skill,
                             )
                         }
+                        // Whoever has only the first story yet: where more comes from.
+                        if (uiState.totalBooks <= FEW_BOOKS && !selecting && uiState.filter == null && uiState.query.isBlank()) {
+                            item(key = "free-books", span = { GridItemSpan(maxLineSpan) }) {
+                                Box(contentAlignment = Alignment.Center) { OutlinedButton(onClick = onFreeBooks) { Text(stringResource(Res.string.onboarding_free_books)) } }
+                            }
+                        }
                         if (uiState.finishedLeftOut > 0) {
                             item(key = "finished-books", span = { GridItemSpan(maxLineSpan) }) {
                                 FinishedLink(uiState.finishedLeftOut) { onFilter(ReadingStatus.FINISHED) }
@@ -1367,3 +1374,6 @@ private val WIDE_SHELF = 700.dp
 
 /** How long a book that "Show" brought into view stays marked. */
 private const val HIGHLIGHT_MS = 2_500L
+
+/** Up to so many books the shelf says where free ones are. */
+private const val FEW_BOOKS = 2

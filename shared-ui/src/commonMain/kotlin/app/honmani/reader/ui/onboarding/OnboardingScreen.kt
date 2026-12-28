@@ -506,10 +506,10 @@ private fun BookStep(
     onAddServer: () -> Unit,
     onSkip: () -> Unit,
 ) {
-    // A failed download comes first: it is why tapping a word will not work, and the retry must
-    // not wait below the books (out of sight at large font sizes).
-    val failed = pack is StarterPackState.Failed
-    if (failed) DictionariesCard(pack, onRetry, onGetDictionaries)
+    // The download comes first: it was just asked for, and it says to keep the app open. A failed one too: it is why
+    // tapping a word will not work, and the retry must not wait below the books.
+    val first = pack != StarterPackState.NotStarted
+    if (first) DictionariesCard(pack, onRetry, onGetDictionaries)
     Step(number = 2, title = stringResource(Res.string.onboarding_book_title)) {
         Text(stringResource(Res.string.onboarding_book_message), style = MaterialTheme.typography.bodyMedium.ja())
         Button(onClick = { onTrySample(SampleBook.FIRST) }, modifier = Modifier.fillMaxWidth()) {
@@ -522,7 +522,7 @@ private fun BookStep(
             SecondaryBookOption(Res.drawable.ic_download, stringResource(Res.string.onboarding_add_server), onAddServer)
         }
     }
-    if (!failed) DictionariesCard(pack, onRetry, onGetDictionaries)
+    if (!first) DictionariesCard(pack, onRetry, onGetDictionaries)
     TextButton(onClick = onSkip) { Text(stringResource(Res.string.onboarding_skip)) }
 }
 

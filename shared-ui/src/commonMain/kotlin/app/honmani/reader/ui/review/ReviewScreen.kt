@@ -218,6 +218,7 @@ import app.honmani.reader.sharedui.resources.review_new_label
 import app.honmani.reader.sharedui.resources.review_next_at_once
 import app.honmani.reader.sharedui.resources.review_next_forgot
 import app.honmani.reader.sharedui.resources.review_next_got_it
+import app.honmani.reader.sharedui.resources.review_next_once_more
 import app.honmani.reader.sharedui.resources.review_no_meaning
 import app.honmani.reader.sharedui.resources.review_not_a_word
 import app.honmani.reader.sharedui.resources.review_not_a_word_note
@@ -230,6 +231,7 @@ import app.honmani.reader.sharedui.resources.review_open_in_book
 import app.honmani.reader.sharedui.resources.review_open_in_manga
 import app.honmani.reader.sharedui.resources.review_remove
 import app.honmani.reader.sharedui.resources.review_remove_note
+import app.honmani.reader.sharedui.resources.review_second_label
 import app.honmani.reader.sharedui.resources.review_sentence_label
 import app.honmani.reader.sharedui.resources.review_sentence_note
 import app.honmani.reader.sharedui.resources.review_sentence_title
@@ -1007,7 +1009,7 @@ private fun CardFace(
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                     if (card.isNew) {
                         Text(
-                            stringResource(Res.string.review_new_label),
+                            stringResource(if (card.secondTime) Res.string.review_second_label else Res.string.review_new_label),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary,
                         )
@@ -1400,7 +1402,7 @@ private fun AnswerButtons(revealed: Boolean, nextDays: Int?, asksAgain: Boolean,
                             .heightIn(min = BUTTON_HEIGHT),
                     ) { AnswerLabel(
                         stringResource(Res.string.review_got_it),
-                        if (asksAgain) stringResource(Res.string.review_next_forgot) else nextDays?.let { pluralStringResource(Res.plurals.review_next_got_it, it, it) },
+                        if (asksAgain) stringResource(Res.string.review_next_once_more) else nextDays?.let { pluralStringResource(Res.plurals.review_next_got_it, it, it) },
                     ) }
                 }
                 if (swipeHint) Text(

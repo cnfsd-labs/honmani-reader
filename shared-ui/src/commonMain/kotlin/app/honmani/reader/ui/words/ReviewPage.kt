@@ -237,8 +237,9 @@ fun ReviewPage(
     val startDescription =
         if (state.mode == ReviewPageMode.Due) stringResource(Res.string.review_start_description, due, newShown) else null
     // Counts on top (small), what is due in the middle, and what the thumb needs (the scope
-    // chips and a big Start) at the bottom; the page scrolls when the screen is too short.
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+    // chips and a big Start) at the bottom, always in sight; what is above scrolls when the screen is too short.
+    Column(modifier = modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f)) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -254,7 +255,7 @@ fun ReviewPage(
                     val motion = LocalMotionEnabled.current
                     val slideSpec = motionSpatial<IntOffset>()
                     val fadeSpec = motionEffects<Float>()
-                    CardStack(cards = due + newShown, onClick = onStart) {
+                    CardStack(cards = due + newShown, onClick = onStart, low = askLookups) {
                         AnimatedContent(
                             targetState = due + newShown,
                             transitionSpec = {
@@ -349,6 +350,13 @@ fun ReviewPage(
             if (state.mode != ReviewPageMode.NoWords && decks.decks.isEmpty() && decks.onAdd != null) {
                 TextButton(onClick = decks.onAdd) { Text(stringResource(Res.string.deck_add)) }
             }
+        }
+    }
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+        ) {
             if (state.mode != ReviewPageMode.NoWords) ScopePicker(choice, onOpen = { choosing = true })
             // Nothing to start: its place goes to what can be done.
             if (state.mode != ReviewPageMode.NoWords && state.mode != ReviewPageMode.Nothing) Button(
@@ -423,15 +431,16 @@ internal fun LookupsQuestion(onAnswer: (onlyStarred: Boolean) -> Unit) {
 
 /** The waiting cards as a small stack, as thick as there are cards; a tap starts. */
 @Composable
-private fun CardStack(cards: Int, onClick: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+private fun CardStack(cards: Int, onClick: () -> Unit, /** Leaves room for something to answer below. */ low: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+    val height = if (low) STACK_HEIGHT_LOW else STACK_HEIGHT
     val shape = RoundedCornerShape(24.dp)
     val eInk = LocalEInk.current
     val colors = MaterialTheme.colorScheme
     val border = if (eInk) BorderStroke(1.dp, colors.outline) else null
     Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 16.dp)) {
         // The cards behind show at the corners only; one card alone has none.
-        if (cards > 2) Surface(shape = shape, color = colors.surfaceContainer, border = border, modifier = Modifier.size(STACK_WIDTH, STACK_HEIGHT).rotate(7f)) {}
-        if (cards > 1) Surface(shape = shape, color = colors.surfaceContainerHigh, border = border, modifier = Modifier.size(STACK_WIDTH, STACK_HEIGHT).rotate(-4f)) {}
+        if (cards > 2) Surface(shape = shape, color = colors.surfaceContainer, border = border, modifier = Modifier.size(STACK_WIDTH, height).rotate(7f)) {}
+        if (cards > 1) Surface(shape = shape, color = colors.surfaceContainerHigh, border = border, modifier = Modifier.size(STACK_WIDTH, height).rotate(-4f)) {}
         Surface(
             onClick = onClick,
             shape = shape,
@@ -439,12 +448,12 @@ private fun CardStack(cards: Int, onClick: () -> Unit, content: @Composable Colu
             border = border,
             shadowElevation = if (eInk) 0.dp else 6.dp,
             // The Start button says the same with its counts.
-            modifier = Modifier.widthIn(min = STACK_WIDTH).heightIn(min = STACK_HEIGHT).clearAndSetSemantics {},
+            modifier = Modifier.widthIn(min = STACK_WIDTH).heightIn(min = height).clearAndSetSemantics {},
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
-                modifier = Modifier.heightIn(min = STACK_HEIGHT).widthIn(min = STACK_WIDTH).padding(16.dp),
+                modifier = Modifier.heightIn(min = height).widthIn(min = STACK_WIDTH).padding(16.dp),
                 content = content,
             )
         }
@@ -453,6 +462,7 @@ private fun CardStack(cards: Int, onClick: () -> Unit, content: @Composable Colu
 
 private val STACK_WIDTH = 176.dp
 private val STACK_HEIGHT = 216.dp
+private val STACK_HEIGHT_LOW = 128.dp
 
 /** What to work on: the chosen group of words as one chip that opens all of them with their cards ([ScopeSheet]). */
 @Composable

@@ -10,6 +10,9 @@
  * so it follows the reader theme; no pointer events, so a tap on it is a tap on the strip) as the
  * visible hint that the menu is there.
  *
+ * On a phone a tap on the strip along the top, which shows ttu's own reader bar, opens the same menu: the bar has only
+ * unlabelled icons for what the menu names. On a wide screen the bar has its row of icons and stays.
+ *
  * A long swipe up anywhere on a book page opens the same menu, with { type: 'reader.menuSwipe' }:
  * one finger, at least a quarter of the viewport height up, and mostly straight (|dy| at least
  * twice |dx|), so a page-turn swipe does not trigger it; quick enough not to be a drag of a text
@@ -45,6 +48,8 @@
   const BAR_STRIP = 'button.fixed.inset-x-0.top-0';
   const CONTENTS_BUTTON = '[title="Open Table of Contents"]';
   const CLOSE_CONTENTS_BUTTON = '[title="Close Table of Contents"]';
+  /** From this width on ttu's bar is a row of icons instead of a dropdown (Tailwind's sm). */
+  const WIDE = 640;
   /** ttu draws its bar in the next tick; the button is looked for this many frames. */
   const MAX_FRAMES = 20;
 
@@ -86,6 +91,20 @@
     (event) => {
       const footer = event.target instanceof Element ? event.target.closest(FOOTER) : null;
       if (!footer || !window.location.pathname.startsWith('/b')) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      post({ type: 'reader.menu' });
+    },
+    true,
+  );
+
+  // openContents shows the bar with a click of its own, which is not trusted.
+  window.addEventListener(
+    'click',
+    (event) => {
+      if (!event.isTrusted || window.innerWidth >= WIDE) return;
+      const strip = event.target instanceof Element ? event.target.closest(BAR_STRIP) : null;
+      if (!strip || !window.location.pathname.startsWith('/b')) return;
       event.preventDefault();
       event.stopImmediatePropagation();
       post({ type: 'reader.menu' });

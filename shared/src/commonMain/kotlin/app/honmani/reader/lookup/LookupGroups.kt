@@ -219,7 +219,11 @@ object LookupGroups {
         val kept = ArrayList<GlossLine>()
         for (line in lines) {
             if (outer != null && line.marker != null && line.depth == outer) senses++
-            if (senses > maxSenses) break
+            if (senses > maxSenses) {
+                // The word class above the first meaning left out belongs to that one.
+                while (kept.isNotEmpty() && kept.last().let { it.marker == null && it.items.all { item -> item is GlossItem.Tag } }) kept.removeAt(kept.lastIndex)
+                break
+            }
             if (line.style != GlossStyle.EXAMPLE && line.style != GlossStyle.TRANSLATION) kept += line
         }
         return kept

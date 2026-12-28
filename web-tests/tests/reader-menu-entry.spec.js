@@ -55,7 +55,7 @@ const BAR = 'div.fixed.inset-x-0.top-0';
 const ENTRY = '[data-honmani-reader-menu]';
 
 async function showBar(page) {
-  await page.locator('button.fixed.inset-x-0.top-0').click();
+  await page.locator('button.fixed.inset-x-0.top-0').evaluate((strip) => strip.click());
   await expect(page.locator(BAR)).toHaveCount(1);
 }
 

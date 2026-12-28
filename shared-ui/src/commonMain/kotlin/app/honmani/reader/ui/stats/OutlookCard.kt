@@ -39,8 +39,8 @@ import org.jetbrains.compose.resources.stringResource
 internal fun OutlookCard(outlook: ReviewOutlook) {
     val primary = MaterialTheme.colorScheme.primary
     val parts = listOf(
-        Triple(outlook.fresh, stringResource(Res.string.stats_outlook_week), primary.copy(alpha = 0.35f)),
-        Triple(outlook.settling, stringResource(Res.string.stats_outlook_weeks), primary.copy(alpha = 0.65f)),
+        Triple(outlook.fresh, stringResource(Res.string.stats_outlook_week), primary.copy(alpha = 0.5f)),
+        Triple(outlook.settling, stringResource(Res.string.stats_outlook_weeks), primary.copy(alpha = 0.75f)),
         Triple(outlook.firm, stringResource(Res.string.stats_outlook_longer), primary),
     )
     Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {

@@ -79,6 +79,9 @@ class ReviewSession(
     val asksAgain: Boolean
         get() = newTwice && current.let { it != null && it.card.state == ReviewState.NEW && it.word.id !in passedOnce } && queue.size > MIN_BETWEEN
 
+    /** The current card is a new word's second time. */
+    val secondTime: Boolean get() = current.let { it != null && it.card.state == ReviewState.NEW && it.word.id in passedOnce }
+
     val canUndo: Boolean get() = actions.isNotEmpty() || earlier.isNotEmpty()
 
     /** The action [undo] would take back, as an id that no other action in this process gets. */

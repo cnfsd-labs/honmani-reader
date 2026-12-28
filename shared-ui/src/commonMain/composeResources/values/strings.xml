@@ -1605,6 +1605,8 @@
     <string name="deck_remove_text">Its sound, pictures and the words you have not started go. Words you already review stay with their progress.</string>
     <!-- Under the answer buttons: when the card comes back -->
     <string name="review_next_at_once">again now</string>
+    <string name="review_next_once_more">once more to be sure</string>
+    <string name="review_second_label">New · second time</string>
     <string name="review_next_forgot">in a few cards</string>
     <plurals name="review_next_got_it">
         <item quantity="one">tomorrow</item>
@@ -1628,7 +1630,7 @@
     </plurals>
     <string name="review_close">Leave the review</string>
     <string name="review_lookups_question">Which of the words you look up become flashcards?</string>
-    <string name="review_lookups_note">With “Only starred”, the others stay in your word list and are not asked. You can change this in the review settings.</string>
+    <string name="review_lookups_note">“Only starred”: the others stay in your word list and are not asked. Changeable in Review settings.</string>
     <string name="review_lookups_starred">Only starred</string>
     <string name="review_lookups_all">All of them</string>
     <string name="review_left_new_again">%1$d left · %2$d new · %3$d again</string>
@@ -2148,7 +2150,7 @@
     <string name="stats_speed_value">%1$s characters/hour</string>
     <string name="stats_reviews">Cards reviewed</string>
     <string name="review_remove_note">Deletes the word and its sentences</string>
-    <string name="stats_reviews_remembered_wait">% remembered: from the second time a word comes</string>
+    <string name="stats_reviews_remembered_wait">The share remembered shows once words come a second time</string>
     <string name="stats_reviews_remembered">%1$d% remembered</string>
     <string name="stats_review_chart">Cards reviewed per day</string>
     <plurals name="stats_cards">
@@ -2158,7 +2160,7 @@
     <string name="stats_this_week">This week so far</string>
     <string name="stats_review_time">Review time</string>
     <string name="stats_outlook">Reviews of the next two weeks</string>
-    <string name="stats_outlook_firm">How firmly your words sit</string>
+    <string name="stats_outlook_firm">How long your words last</string>
     <string name="stats_outlook_week">under a week</string>
     <string name="stats_outlook_weeks">1 to 3 weeks</string>
     <string name="stats_outlook_longer">longer</string>

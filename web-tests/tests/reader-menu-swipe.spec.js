@@ -97,11 +97,18 @@ test('short, diagonal, downward and horizontal swipes do not open the menu', asy
 test('no menu while the reader bar is open', async ({ page }) => {
   await openBook(page, { viewMode: 'paginated', writingMode: 'horizontal-tb' });
   const height = page.viewportSize().height;
-  await page.locator('button.fixed.inset-x-0.top-0').click();
+  await page.locator('button.fixed.inset-x-0.top-0').evaluate((strip) => strip.click());
   await expect(page.locator('div.fixed.inset-x-0.top-0')).toHaveCount(1);
   await swipe(page, 0, -height * 0.5);
   await page.waitForTimeout(300);
   expect(await menuMessages(page)).toBe(0);
+});
+
+test('a tap on the strip at the top opens the menu instead of the reader bar on a phone', async ({ page }) => {
+  await openBook(page, { viewMode: 'paginated', writingMode: 'vertical-rl' });
+  await page.mouse.click(page.viewportSize().width / 2, 10);
+  await expect.poll(() => page.evaluate(() => window.__messages.filter((m) => m.type === 'reader.menu').length)).toBe(1);
+  await expect(page.locator('div.fixed.inset-x-0.top-0')).toHaveCount(0);
 });
 
 test('isMenuSwipe decides on length and straightness', async ({ page }) => {
