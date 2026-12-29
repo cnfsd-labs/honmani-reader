@@ -1,5 +1,6 @@
 package app.honmani.reader.ui.progress
 
+import app.honmani.reader.ui.OwnedViewModels
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import app.honmani.reader.data.library.BookEntity
@@ -41,6 +42,8 @@ class ProgressViewModelTest {
         ),
     )
 
+    private val owned = OwnedViewModels()
+
     @Before
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
@@ -48,6 +51,7 @@ class ProgressViewModelTest {
 
     @After
     fun tearDown() {
+        owned.end()
         Dispatchers.resetMain()
     }
 
@@ -55,7 +59,7 @@ class ProgressViewModelTest {
         books: List<BookEntity> = emptyList(),
         recorded: List<FinishedBookEntity> = emptyList(),
         goalMinutes: Int? = null,
-    ) = ProgressViewModel(
+    ) = owned keep ProgressViewModel(
         days = days,
         books = flowOf(books),
         recordedFinished = flowOf(recorded),

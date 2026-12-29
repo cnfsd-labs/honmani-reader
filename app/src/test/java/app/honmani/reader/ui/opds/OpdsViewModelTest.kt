@@ -1,5 +1,6 @@
 package app.honmani.reader.ui.opds
 
+import app.honmani.reader.ui.OwnedViewModels
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import app.honmani.reader.data.HonmaniDatabase
@@ -61,6 +62,8 @@ class OpdsViewModelTest {
     private val store by lazy { MangaLibraryStore(File(folder.root, "manga")) }
     private val stopped = Collections.synchronizedList(mutableListOf<Long>())
 
+    private val owned = OwnedViewModels()
+
     @Before
     fun setUp() {
         Dispatchers.setMain(Dispatchers.Unconfined)
@@ -73,7 +76,7 @@ class OpdsViewModelTest {
             override fun decrypt(encrypted: String) = encrypted
         }
         repository = OpdsRepository(database.opdsCatalogDao(), plain, client)
-        viewModel = OpdsViewModel(
+        viewModel = owned keep OpdsViewModel(
             repository = repository,
             client = client,
             adder = BookAdder(database.bookDao(), BookImporter(database.bookDao(), File(folder.root, "books"), File(folder.root, "covers")), TtuLibrary()),
@@ -96,6 +99,7 @@ class OpdsViewModelTest {
     @After
     fun tearDown() {
         server.stop()
+        owned.end()
         database.close()
         Dispatchers.resetMain()
     }

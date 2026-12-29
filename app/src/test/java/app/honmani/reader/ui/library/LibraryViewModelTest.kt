@@ -1,5 +1,6 @@
 package app.honmani.reader.ui.library
 
+import app.honmani.reader.ui.OwnedViewModels
 import app.honmani.reader.data.opds.OpdsCheck
 import androidx.lifecycle.SavedStateHandle
 import app.honmani.reader.data.library.BookDao
@@ -27,7 +28,6 @@ import app.honmani.reader.ui.reader.TtuProgress
 import java.io.File
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
-import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import kotlinx.coroutines.awaitCancellation
@@ -83,11 +83,13 @@ class LibraryViewModelTest {
     private lateinit var importer: BookImporter
     private lateinit var viewModel: LibraryViewModel
 
+    private val owned = OwnedViewModels()
+
     @Before
     fun setUp() {
         Dispatchers.setMain(Dispatchers.Unconfined)
         importer = BookImporter(dao, File(folder.root, "books"), File(folder.root, "covers"))
-        viewModel = LibraryViewModel(
+        viewModel = owned keep LibraryViewModel(
             dao = dao,
             importer = importer,
             ttu = ttu,
@@ -100,7 +102,7 @@ class LibraryViewModelTest {
     @After
     fun tearDown() {
         // Its last step may still be on its way back to Main from another thread, which must not meet the reset.
-        runBlocking { withTimeoutOrNull(5_000) { viewModel.viewModelScope.coroutineContext.job.cancelAndJoin() } }
+        owned.end()
         Dispatchers.resetMain()
     }
 
@@ -183,7 +185,7 @@ class LibraryViewModelTest {
     fun aBookOpenedFromAnotherAppWhileOneIsOpening_opensAfterIt() = runBlocking {
         val first = addAndWait("a.epub", TestBooks.epub(author = "初版"))
         val answer = CompletableDeferred<Unit>()
-        val asking = LibraryViewModel(
+        val asking = owned keep LibraryViewModel(
             dao = dao,
             importer = importer,
             ttu = ttu,
@@ -230,7 +232,7 @@ class LibraryViewModelTest {
             restored += book
             book
         })
-        viewModel = LibraryViewModel(
+        viewModel = owned keep LibraryViewModel(
             dao = dao,
             importer = importer,
             ttu = ttu,
@@ -346,7 +348,7 @@ class LibraryViewModelTest {
     }
 
     /** The library while the reader's skill is still being worked out: it never comes here. */
-    private fun libraryWaitingForSkill(sort: LibrarySort) = LibraryViewModel(
+    private fun libraryWaitingForSkill(sort: LibrarySort) = owned keep LibraryViewModel(
         dao = dao,
         importer = importer,
         ttu = ttu,
@@ -373,7 +375,7 @@ class LibraryViewModelTest {
         viewModel.add(listOf(pick("neko.epub", TestBooks.epub())))
         val book = eventually { dao.books.value.singleOrNull() }
         val hide = MutableStateFlow(false)
-        val library = LibraryViewModel(
+        val library = owned keep LibraryViewModel(
             dao = dao, importer = importer, ttu = ttu, openFile = { null }, now = { 42L },
             hideFinished = hide, saveHideFinished = { hide.value = it },
         )
@@ -410,7 +412,7 @@ class LibraryViewModelTest {
         }
     }
 
-    private fun desktopLibrary() = LibraryViewModel(
+    private fun desktopLibrary() = owned keep LibraryViewModel(
         dao = dao,
         importer = importer,
         ttu = ttu,
@@ -453,7 +455,7 @@ class LibraryViewModelTest {
 
     @Test
     fun theSampleBookIsAddedAndOpened() = runBlocking {
-        val withSample = LibraryViewModel(
+        val withSample = owned keep LibraryViewModel(
             dao = dao,
             importer = importer,
             ttu = ttu,
@@ -490,7 +492,7 @@ class LibraryViewModelTest {
     @Test
     fun aCopyOfTheBookFileIsSavedWhereTheReaderPicked() = runBlocking {
         val saved = HashMap<String, ByteArray>()
-        viewModel = LibraryViewModel(
+        viewModel = owned keep LibraryViewModel(
             dao = dao,
             importer = importer,
             ttu = ttu,
@@ -528,7 +530,7 @@ class LibraryViewModelTest {
             openTree = { tree },
             writeDocument = { file, uri -> written[uri.toString()] = file.readBytes() },
         ),
-    ) = LibraryViewModel(
+    ) = owned keep LibraryViewModel(
         dao = dao,
         checkServers = servers,
         sendProgress = sync,
@@ -968,7 +970,7 @@ class LibraryViewModelTest {
     @Test
     fun aSwipedAwayBubbleStaysAwayUntilABookIsOpenedAgain() = runBlocking {
         val dismissed = MutableStateFlow<String?>(null)
-        val library = LibraryViewModel(
+        val library = owned keep LibraryViewModel(
             dao = dao,
             importer = importer,
             ttu = ttu,
@@ -1188,7 +1190,7 @@ class LibraryViewModelTest {
     fun removingABookDeletesItsBookmarksAndHighlights() = runBlocking {
         val bookmarks = mutableListOf<String>()
         val highlights = mutableListOf<String>()
-        viewModel = LibraryViewModel(
+        viewModel = owned keep LibraryViewModel(
             dao = dao,
             importer = importer,
             ttu = ttu,
@@ -1209,7 +1211,7 @@ class LibraryViewModelTest {
     private fun viewModelRecording(
         recorded: MutableList<FinishedBookEntity>,
         forgotten: MutableList<Pair<Long, String>>,
-    ) = LibraryViewModel(
+    ) = owned keep LibraryViewModel(
         dao = dao,
         importer = importer,
         ttu = ttu,
@@ -1253,7 +1255,7 @@ class LibraryViewModelTest {
     @Test
     fun removingABookForgetsItsDerivedDataButNotOtherBooks() = runBlocking {
         val forgotten = mutableListOf<String>()
-        viewModel = LibraryViewModel(
+        viewModel = owned keep LibraryViewModel(
             dao = dao,
             importer = importer,
             ttu = ttu,

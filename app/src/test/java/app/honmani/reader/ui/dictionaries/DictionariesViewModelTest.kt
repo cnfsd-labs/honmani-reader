@@ -1,5 +1,6 @@
 package app.honmani.reader.ui.dictionaries
 
+import app.honmani.reader.ui.OwnedViewModels
 import app.honmani.reader.data.dictionary.CatalogDictionary
 import app.honmani.reader.data.dictionary.DictionaryCatalog
 import app.honmani.reader.data.dictionary.DictionaryDao
@@ -41,14 +42,17 @@ class DictionariesViewModelTest {
     )
     private lateinit var viewModel: DictionariesViewModel
 
+    private val owned = OwnedViewModels()
+
     @Before
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
-        viewModel = DictionariesViewModel(DictionaryRepository(dao), scheduler, checker)
+        viewModel = owned keep DictionariesViewModel(DictionaryRepository(dao), scheduler, checker)
     }
 
     @After
     fun tearDown() {
+        owned.end()
         Dispatchers.resetMain()
     }
 
@@ -276,7 +280,7 @@ class DictionariesViewModelTest {
         checker.start(all = true)
         // Requested by an earlier screen: only the running import tells.
         scheduler.imports.value = listOf(ImportStatus.Running("u", progress = null, replaces = id))
-        val reopened = DictionariesViewModel(DictionaryRepository(dao), scheduler, checker)
+        val reopened = owned keep DictionariesViewModel(DictionaryRepository(dao), scheduler, checker)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { reopened.uiState.collect {} }
         fun state() = reopened.uiState.value as DictionariesUiState.Loaded
 
@@ -300,7 +304,7 @@ class DictionariesViewModelTest {
 
         // Running from an earlier screen: only the running import tells.
         scheduler.imports.value = listOf(ImportStatus.Running("r", progress = null, dictionaryId = other.id))
-        val reopened = DictionariesViewModel(DictionaryRepository(dao), scheduler, checker)
+        val reopened = owned keep DictionariesViewModel(DictionaryRepository(dao), scheduler, checker)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { reopened.uiState.collect {} }
         fun state(id: String) = (reopened.uiState.value as DictionariesUiState.Loaded).catalog
             .single { it.dictionary.id == id }.state

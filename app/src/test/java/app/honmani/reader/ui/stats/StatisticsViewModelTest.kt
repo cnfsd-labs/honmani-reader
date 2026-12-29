@@ -1,5 +1,6 @@
 package app.honmani.reader.ui.stats
 
+import app.honmani.reader.ui.OwnedViewModels
 import app.honmani.reader.data.export.RefoldExport
 import app.honmani.reader.data.library.BookEntity
 import app.honmani.reader.data.library.BookFormat
@@ -38,6 +39,8 @@ class StatisticsViewModelTest {
     /** Lookups in the database (times), as the statistics query counts them. */
     private val lookupTimes = MutableStateFlow(listOf<Long>())
 
+    private val owned = OwnedViewModels()
+
     @Before
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
@@ -45,6 +48,7 @@ class StatisticsViewModelTest {
 
     @After
     fun tearDown() {
+        owned.end()
         Dispatchers.resetMain()
     }
 
@@ -55,7 +59,7 @@ class StatisticsViewModelTest {
         markRefoldExported: suspend (List<RefoldExport.Mark>) -> Unit = {},
         mangaTitles: Map<Long, String> = emptyMap(),
         chaptersRead: List<Long> = emptyList(),
-    ) = StatisticsViewModel(
+    ) = owned keep StatisticsViewModel(
         days = flowOf(days),
         bookDays = { flowOf(emptyList()) },
         books = flowOf(books),
