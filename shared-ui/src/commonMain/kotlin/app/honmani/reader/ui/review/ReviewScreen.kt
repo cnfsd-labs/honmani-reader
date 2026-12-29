@@ -93,6 +93,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
@@ -189,6 +190,7 @@ import app.honmani.reader.sharedui.resources.review_done_again
 import app.honmani.reader.sharedui.resources.review_done_close
 import app.honmani.reader.sharedui.resources.review_done_counts
 import app.honmani.reader.sharedui.resources.review_done_empty
+import app.honmani.reader.sharedui.resources.review_done_first_looks
 import app.honmani.reader.sharedui.resources.review_done_held_back
 import app.honmani.reader.sharedui.resources.review_done_known_words
 import app.honmani.reader.sharedui.resources.review_done_known_words_more
@@ -1415,6 +1417,9 @@ private fun AnswerButtons(revealed: Boolean, nextDays: Int?, asksAgain: Boolean,
         }
     }
     val eInk = LocalEInk.current
+    // Its room stays for the rest of the session once the hint is gone, or the buttons would move from under the thumb.
+    var hintRoom by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(swipeHint) { if (swipeHint) hintRoom = true }
     Crossfade(
         targetState = revealed,
         animationSpec = motionTween(REVEAL_MS),
@@ -1448,11 +1453,11 @@ private fun AnswerButtons(revealed: Boolean, nextDays: Int?, asksAgain: Boolean,
                         if (asksAgain) stringResource(Res.string.review_next_once_more) else nextDays?.let { pluralStringResource(Res.plurals.review_next_got_it, it, it) },
                     ) }
                 }
-                if (swipeHint) Text(
+                if (swipeHint || hintRoom) Text(
                     stringResource(Res.string.review_swipe_hint),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 8.dp),
+                    modifier = Modifier.padding(top = 8.dp).then(if (swipeHint) Modifier else Modifier.alpha(0f).clearAndSetSemantics {}),
                 )
             }
         }
@@ -1571,6 +1576,15 @@ private fun Finished(
         if (answered > 0) {
             Spacer(Modifier.height(20.dp))
             SessionFigures(state)
+            if (state.firstLooks > 0) {
+                Text(
+                    pluralStringResource(Res.plurals.review_done_first_looks, state.firstLooks, state.firstLooks),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
         }
         if (state.newlyKnown.isNotEmpty()) {
             Spacer(Modifier.height(16.dp))
@@ -1655,7 +1669,7 @@ private fun Figure(value: String, label: String) {
     }
 }
 
-/** The words forgotten in the session, once more with reading and meaning: the ones a second look helps most. */
+/** The words forgotten today, once more with reading and meaning: the ones a second look helps most. */
 @Composable
 private fun Missed(words: List<MissedWord>) {
     Surface(

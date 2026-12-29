@@ -114,6 +114,7 @@ import app.honmani.reader.sharedui.resources.jump_back_message
 import app.honmani.reader.sharedui.resources.reader_menu_hint
 import app.honmani.reader.sharedui.resources.reader_menu_hint_open
 import app.honmani.reader.sharedui.resources.reader_saved_hint
+import app.honmani.reader.sharedui.resources.reader_saved_hint_starred
 import app.honmani.reader.sharedui.resources.reader_turn_hint_horizontal
 import app.honmani.reader.sharedui.resources.reader_turn_hint_scroll
 import app.honmani.reader.sharedui.resources.reader_turn_hint_vertical
@@ -1508,12 +1509,16 @@ private fun FirstBookHints(
     val menu = stringResource(Res.string.reader_menu_hint)
     val openMenu = stringResource(Res.string.reader_menu_hint_open)
     val saved = stringResource(Res.string.reader_saved_hint)
+    val onlyStarred = stringResource(Res.string.reader_saved_hint_starred)
     var lookedUp by rememberSaveable { mutableStateOf(false) }
     var turnShown by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(wordSaved) { if (wordSaved) lookedUp = true }
     LaunchedEffect(inBook, turnHint, pageTurned) {
         if (!inBook) return@LaunchedEffect
-        if (lookedUp && container.savedWordsHint.take()) untilNextPage(saved)
+        if (lookedUp && container.savedWordsHint.take()) {
+            val only = onlyStarred.takeUnless { container.reviewSettings.newStarredOnly.value }
+            if (untilNextPage(saved, only) == SnackbarResult.ActionPerformed) container.reviewSettings.answerLookups(onlyStarred = true)
+        }
         if (!turnHint) return@LaunchedEffect
         if (!pageTurned) {
             // Whoever closed it, or looked up a word with it on screen, has read it.

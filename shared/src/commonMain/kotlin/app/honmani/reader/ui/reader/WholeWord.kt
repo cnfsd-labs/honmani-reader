@@ -25,7 +25,11 @@ class WholeWord(
         val word = start?.let(tap::fromWordStart) ?: return null
         val found = SentenceContext.apply(lookup(word.text, word.ruby), word.sentence, word.sentenceOffset)
         // Nothing begins at the start of a name: ジョウフクイン, not ョウフクイン, is what is not in the dictionaries.
-        if (found.entries.isEmpty() && Segmenter.isKatakana(tap.text.first()) && lookup(tap.text, tap.ruby).entries.isEmpty()) return word to found
+        // Nor is a word that only sounds like its end: 蒸す for the ム of トムさん.
+        if (found.entries.isEmpty() && Segmenter.isKatakana(tap.text.first())) {
+            val inName = word.text.take(word.back).all(Segmenter::isKatakana)
+            if (lookup(tap.text, tap.ruby).entries.none { !inName || JapaneseText.containsKatakana(it.term.expression) }) return word to found
+        }
         if (leansOn != null) return if (found.entries.isEmpty()) null else word to found
         // The dictionary's word has to reach the tapped character.
         if (found.entries.isEmpty() || found.matchedLength <= word.back) return null

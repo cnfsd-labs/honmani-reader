@@ -64,6 +64,7 @@ import app.honmani.reader.sharedui.resources.anki_known_none
 import app.honmani.reader.sharedui.resources.anki_known_not_told
 import app.honmani.reader.sharedui.resources.anki_known_pick_deck
 import app.honmani.reader.sharedui.resources.anki_known_saved
+import app.honmani.reader.sharedui.resources.anki_known_from_deck
 import app.honmani.reader.sharedui.resources.anki_known_studied
 import app.honmani.reader.sharedui.resources.anki_known_undo
 import app.honmani.reader.sharedui.resources.anki_known_unmatched
@@ -277,7 +278,7 @@ fun KnownFromAnkiDialogs(state: KnownFromAnki) {
         )
         is KnownFromAnki.Step.Reading -> AlertDialog(
             onDismissRequest = state::cancel,
-            title = { Text(step.deck) },
+            title = { Text(stringResource(Res.string.anki_known_from_deck, step.deck.substringAfterLast("::"))) },
             text = { MotionSpinner() },
             confirmButton = {},
             dismissButton = { TextButton(onClick = state::cancel) { Text(stringResource(Res.string.action_cancel)) } },
@@ -294,7 +295,7 @@ private fun ConfirmDialog(step: KnownFromAnki.Step.Confirm, state: KnownFromAnki
     val plan = step.studied?.takeUnless { every } ?: step.everyWord
     AlertDialog(
         onDismissRequest = state::cancel,
-        title = { Text(plan.detail.substringAfterLast("::"), maxLines = 2, overflow = TextOverflow.Ellipsis) },
+        title = { Text(stringResource(Res.string.anki_known_from_deck, plan.detail.substringAfterLast("::")), maxLines = 3, overflow = TextOverflow.Ellipsis) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 if (step.studied != null) {
