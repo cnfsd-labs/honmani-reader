@@ -46,6 +46,20 @@ data class TtuBook(val id: Long, val title: String)
 /** A book's reading position: [progress] 0 to 1, [characters] read up to it (if ttu says). */
 data class TtuProgress(val id: Long, val progress: Float, val characters: Long? = null)
 
+/** How a page is to look while the reader tries it: [background] and [text] as #rrggbb, sizes in CSS px. */
+data class ReaderLook(val background: String, val text: String, val font: String, val fontSize: Int, val lineHeight: Float, val margin: Int) {
+    fun toJson(): String = Json.encodeToString(
+        buildJsonObject {
+            put("background", background)
+            put("text", text)
+            put("font", font)
+            put("fontSize", fontSize)
+            put("lineHeight", lineHeight)
+            put("margin", margin)
+        },
+    )
+}
+
 class TtuLibraryException(message: String) : Exception(message)
 
 /**
@@ -257,6 +271,11 @@ class TtuLibrary(
         if (values.isNotEmpty()) page.value?.onBookInvalidated(null, unload = false)
         val json = Json.encodeToString(buildJsonObject { put("settings", buildJsonObject { values.forEach { (key, value) -> put(key, value) } }) })
         page.value?.evaluate("window.honmaniReaderSettings && honmaniReaderSettings.write($json);")
+    }
+
+    /** Shows a [look] on the open book before it is [reload]ed with it (`page-look.js`). Does nothing without a page. */
+    fun showLook(look: ReaderLook) {
+        page.value?.evaluate("window.honmaniPageLook && honmaniPageLook.show(${look.toJson()});")
     }
 
     /**

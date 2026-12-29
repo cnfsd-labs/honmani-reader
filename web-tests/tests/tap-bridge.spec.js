@@ -1162,6 +1162,23 @@ test.describe('edge zone width and both edges forward', () => {
     expect((await types(page)).slice(2)).not.toContain('turnPage');
   });
 
+  test('beside the text: a character at the edge is looked up, the free page there turns', async ({ page }) => {
+    await set(page, { honmaniEdgeZone: 'beside' });
+    const char = await page.evaluate(() => {
+      const node = document.createTreeWalker(document.querySelector('#h2'), NodeFilter.SHOW_TEXT).nextNode();
+      const range = document.createRange();
+      range.setStart(node, 0);
+      range.setEnd(node, 1);
+      const rect = range.getClientRects()[0];
+      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    });
+    expect(char.x).toBeLessThan((await width(page)) * 0.15);
+    await page.mouse.click(char.x, char.y);
+    expect(await types(page)).not.toContain('turnPage');
+    await page.mouse.click(5, await rowY(page, '#blank'));
+    expect((await types(page)).at(-1)).toBe('turnPage');
+  });
+
   test('both edges forward, horizontal text: left and right both go to the next page', async ({ page }) => {
     await set(page, { honmaniEdgeForward: '1' });
     const w = await width(page);

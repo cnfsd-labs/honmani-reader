@@ -1,5 +1,8 @@
 package app.honmani.reader.ui.theme
 
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.collectAsState
+import app.honmani.reader.sharedui.platform.HonmaniContainer
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -113,6 +116,22 @@ fun HonmaniTheme(
         ) {
             Box(modifier = Modifier.drawWithContent { with(fade) { drawFading(layer) } }, propagateMinConstraints = true) { content() }
         }
+    }
+}
+
+/** What lies over a page in the page's own light or dark: a dark panel over a white page glares, and the other way round. */
+@Composable
+fun PageTheme(container: HonmaniContainer, background: Color?, content: @Composable () -> Unit) {
+    val here = MaterialTheme.colorScheme
+    val dark = background?.let { it.luminance() < 0.5f }
+    if (dark == null || LocalEInk.current || dark == here.surface.luminance() < 0.5f) {
+        content()
+        return
+    }
+    val accent by container.appearanceSettings.accent.collectAsState()
+    val hue by container.appearanceSettings.customHue.collectAsState()
+    MaterialTheme(colorScheme = colorSchemeOf(accent, hue, dark, eInk = false), shapes = HonmaniShapes) {
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface, content = content)
     }
 }
 

@@ -45,6 +45,7 @@
     'showPercentage',
     'enableReaderWakeLock',
     'honmaniProgressBar',
+    'honmaniChapterPage',
     'honmaniWordMarks',
     'honmaniVolumeKeys',
     'honmaniEdgeTaps',

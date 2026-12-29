@@ -1,5 +1,30 @@
 package app.honmani.reader.ui.settings
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.Icons
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Surface
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import app.honmani.reader.ui.reader.ReaderLook
+import app.honmani.reader.ui.theme.LocalEInk
+import app.honmani.reader.ui.theme.PageTheme
+import app.honmani.reader.sharedui.resources.lookup_close
+import app.honmani.reader.sharedui.resources.reader_look_all
+import app.honmani.reader.sharedui.resources.reader_look_title
+import app.honmani.reader.sharedui.resources.reader_settings_chapter_page
+import app.honmani.reader.sharedui.resources.reader_settings_chapter_page_details
+import app.honmani.reader.sharedui.resources.reader_settings_edge_zone_beside
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -194,6 +219,9 @@ fun ReaderSettingsScreen(
     onClose: () -> Unit,
     /** Closes this screen for ttu's own settings page, which must not stay under anything. */
     onOpenedAll: () -> Unit = onClose,
+    /** Over an open book: first only what changes its look, with the page in sight, until [onShowAll]. */
+    pageInSight: Boolean = false,
+    onShowAll: () -> Unit = {},
     viewModel: ReaderSettingsViewModel = viewModel(factory = ReaderSettingsViewModel.factory(LocalHonmaniContainer.current)),
 ) {
     LaunchedEffect(viewModel) { viewModel.load() }
@@ -243,6 +271,27 @@ fun ReaderSettingsScreen(
         onClose()
     }
     PlatformBackHandler(onBack = close)
+    val readerFonts = ReaderFonts(
+        states = fontStates,
+        file = viewModel::fontFile,
+        onDownload = viewModel::downloadFont,
+        onDelete = viewModel::deleteFont,
+        own = ownFonts,
+        ownFile = viewModel::fontFile,
+        onAdd = pickFont,
+        onDeleteOwn = viewModel::deleteFont,
+    )
+    if (pageInSight) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            (state as? ReaderSettingsState.Loaded)?.let {
+                PageLookSheet(it.settings, readerFonts, viewModel::update, viewModel::tryLook, onShowAll, close)
+            }
+            // The page didn't answer: the full screen says so.
+            LaunchedEffect(state) { if (state == ReaderSettingsState.Unavailable) onShowAll() }
+            SnackbarHost(snackbar, modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+        }
+        return
+    }
     Scaffold(
         topBar = { HonmaniTopAppBar(title = stringResource(Res.string.reader_settings_title), onBack = close) },
         snackbarHost = { SnackbarHost(snackbar) },
@@ -257,16 +306,7 @@ fun ReaderSettingsScreen(
                 )
                 is ReaderSettingsState.Loaded -> CompositionLocalProvider(LocalSoughtSetting provides sought) { ReaderSettingsContent(
                     settings = current.settings,
-                    fonts = ReaderFonts(
-                        states = fontStates,
-                        file = viewModel::fontFile,
-                        onDownload = viewModel::downloadFont,
-                        onDelete = viewModel::deleteFont,
-                        own = ownFonts,
-                        ownFile = viewModel::fontFile,
-                        onAdd = pickFont,
-                        onDeleteOwn = viewModel::deleteFont,
-                    ),
+                    fonts = readerFonts,
                     onChange = viewModel::update,
                     onOpenAll = {
                         viewModel.openAll(TTU_SETTINGS_PATH)
@@ -295,65 +335,9 @@ private fun ReaderSettingsContent(
     ) {
         Preview(settings, fonts)
 
-        Section(stringResource(Res.string.reader_settings_theme), Res.string.reader_settings_theme) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (theme in ReaderTheme.entries) {
-                    ThemeSwatch(theme, selected = settings.theme == theme) { onChange(settings.copy(theme = theme)) }
-                }
-            }
-        }
-        Section(stringResource(Res.string.reader_settings_font), Res.string.reader_settings_font) {
-            FontList(settings.font, fonts) { onChange(settings.copy(font = it)) }
-            SwitchRow(Res.string.reader_settings_book_gothic, Res.string.reader_settings_book_gothic_details, settings.bookGothic) {
-                onChange(settings.copy(bookGothic = it))
-            }
-        }
-        val haptics = rememberHaptics()
-        val textSizeTitle = stringResource(Res.string.reader_settings_text_size, settings.fontSize)
-        Section(textSizeTitle, Res.string.settings_index_text_size) {
-            Slider(
-                modifier = Modifier.semantics { contentDescription = textSizeTitle },
-                value = settings.fontSize.toFloat(),
-                onValueChange = {
-                    val next = it.roundToInt()
-                    if (next != settings.fontSize) haptics.perform(Haptic.Tick)
-                    onChange(settings.copy(fontSize = next))
-                },
-                valueRange = ReaderSettings.FONT_SIZES.first.toFloat()..ReaderSettings.FONT_SIZES.last.toFloat(),
-                steps = (ReaderSettings.FONT_SIZES.last - ReaderSettings.FONT_SIZES.first) / 2 - 1,
-            )
-        }
-        val lineSpacingTitle = stringResource(
-            Res.string.reader_settings_line_spacing,
-            String.format(Locale.getDefault(), "%.1f", settings.lineHeight),
-        )
-        Section(lineSpacingTitle, Res.string.settings_index_line_spacing) {
-            Slider(
-                modifier = Modifier.semantics { contentDescription = lineSpacingTitle },
-                value = settings.lineHeight,
-                onValueChange = {
-                    val next = (it * 10).roundToInt() / 10f
-                    if (next != settings.lineHeight) haptics.perform(Haptic.Tick)
-                    onChange(settings.copy(lineHeight = next))
-                },
-                valueRange = ReaderSettings.MIN_LINE_HEIGHT..ReaderSettings.MAX_LINE_HEIGHT,
-                steps = ((ReaderSettings.MAX_LINE_HEIGHT - ReaderSettings.MIN_LINE_HEIGHT) * 10).roundToInt() - 1,
-            )
-        }
-        val marginTitle = stringResource(Res.string.reader_settings_margins, settings.margin)
-        Section(marginTitle, Res.string.settings_index_margins) {
-            Slider(
-                modifier = Modifier.semantics { contentDescription = marginTitle },
-                value = settings.margin.toFloat(),
-                onValueChange = {
-                    val next = (it / ReaderSettings.MARGIN_STEP).roundToInt() * ReaderSettings.MARGIN_STEP
-                    if (next != settings.margin) haptics.perform(Haptic.Tick)
-                    onChange(settings.copy(margin = next))
-                },
-                valueRange = 0f..ReaderSettings.MAX_MARGIN.toFloat(),
-                steps = ReaderSettings.MAX_MARGIN / ReaderSettings.MARGIN_STEP - 1,
-            )
-        }
+        ColourSection(settings, onChange)
+        FontSection(settings, fonts, onChange)
+        SizeSections(settings, onChange)
         Section(stringResource(Res.string.reader_settings_direction), Res.string.reader_settings_direction) {
             Choice(
                 options = listOf(true to Res.string.reader_settings_vertical, false to Res.string.reader_settings_horizontal),
@@ -419,6 +403,11 @@ private fun ReaderSettingsContent(
         SwitchRow(Res.string.reader_settings_progress, Res.string.reader_settings_progress_details, settings.showProgress) {
             onChange(settings.copy(showProgress = it))
         }
+        if (settings.showProgress && settings.paginated) {
+            SwitchRow(Res.string.reader_settings_chapter_page, Res.string.reader_settings_chapter_page_details, settings.chapterPage) {
+                onChange(settings.copy(chapterPage = it))
+            }
+        }
         SwitchRow(Res.string.reader_settings_progress_bar, Res.string.reader_settings_progress_bar_details, settings.progressBar) {
             onChange(settings.copy(progressBar = it))
         }
@@ -443,6 +432,7 @@ private fun ReaderSettingsContent(
             Section(stringResource(Res.string.reader_settings_edge_zone)) {
                 Choice(
                     options = listOf(
+                        EdgeZone.BESIDE to Res.string.reader_settings_edge_zone_beside,
                         EdgeZone.NARROW to Res.string.reader_settings_edge_zone_narrow,
                         EdgeZone.MEDIUM to Res.string.reader_settings_edge_zone_medium,
                         EdgeZone.WIDE to Res.string.reader_settings_edge_zone_wide,
@@ -481,6 +471,140 @@ private fun ReaderSettingsContent(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ColourSection(settings: ReaderSettings, onChange: (ReaderSettings) -> Unit) {
+    Section(stringResource(Res.string.reader_settings_theme), Res.string.reader_settings_theme) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (theme in ReaderTheme.entries) {
+                ThemeSwatch(theme, selected = settings.theme == theme) { onChange(settings.copy(theme = theme)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FontSection(settings: ReaderSettings, fonts: ReaderFonts, onChange: (ReaderSettings) -> Unit) {
+    Section(stringResource(Res.string.reader_settings_font), Res.string.reader_settings_font) {
+        FontList(settings.font, fonts) { onChange(settings.copy(font = it)) }
+        SwitchRow(Res.string.reader_settings_book_gothic, Res.string.reader_settings_book_gothic_details, settings.bookGothic) {
+            onChange(settings.copy(bookGothic = it))
+        }
+    }
+}
+
+@Composable
+private fun SizeSections(settings: ReaderSettings, onChange: (ReaderSettings) -> Unit) {
+    val haptics = rememberHaptics()
+    val textSizeTitle = stringResource(Res.string.reader_settings_text_size, settings.fontSize)
+    Section(textSizeTitle, Res.string.settings_index_text_size) {
+        Slider(
+            modifier = Modifier.semantics { contentDescription = textSizeTitle },
+            value = settings.fontSize.toFloat(),
+            onValueChange = {
+                val next = it.roundToInt()
+                if (next != settings.fontSize) haptics.perform(Haptic.Tick)
+                onChange(settings.copy(fontSize = next))
+            },
+            valueRange = ReaderSettings.FONT_SIZES.first.toFloat()..ReaderSettings.FONT_SIZES.last.toFloat(),
+            steps = (ReaderSettings.FONT_SIZES.last - ReaderSettings.FONT_SIZES.first) / 2 - 1,
+        )
+    }
+    val lineSpacingTitle = stringResource(
+        Res.string.reader_settings_line_spacing,
+        String.format(Locale.getDefault(), "%.1f", settings.lineHeight),
+    )
+    Section(lineSpacingTitle, Res.string.settings_index_line_spacing) {
+        Slider(
+            modifier = Modifier.semantics { contentDescription = lineSpacingTitle },
+            value = settings.lineHeight,
+            onValueChange = {
+                val next = (it * 10).roundToInt() / 10f
+                if (next != settings.lineHeight) haptics.perform(Haptic.Tick)
+                onChange(settings.copy(lineHeight = next))
+            },
+            valueRange = ReaderSettings.MIN_LINE_HEIGHT..ReaderSettings.MAX_LINE_HEIGHT,
+            steps = ((ReaderSettings.MAX_LINE_HEIGHT - ReaderSettings.MIN_LINE_HEIGHT) * 10).roundToInt() - 1,
+        )
+    }
+    val marginTitle = stringResource(Res.string.reader_settings_margins, settings.margin)
+    Section(marginTitle, Res.string.settings_index_margins) {
+        Slider(
+            modifier = Modifier.semantics { contentDescription = marginTitle },
+            value = settings.margin.toFloat(),
+            onValueChange = {
+                val next = (it / ReaderSettings.MARGIN_STEP).roundToInt() * ReaderSettings.MARGIN_STEP
+                if (next != settings.margin) haptics.perform(Haptic.Tick)
+                onChange(settings.copy(margin = next))
+            },
+            valueRange = 0f..ReaderSettings.MAX_MARGIN.toFloat(),
+            steps = ReaderSettings.MAX_MARGIN / ReaderSettings.MARGIN_STEP - 1,
+        )
+    }
+}
+
+/**
+ * What changes the look of the page, over the lower part of the open book: each choice shows on the page above at once.
+ * A tap on the page closes it.
+ */
+@Composable
+private fun PageLookSheet(
+    settings: ReaderSettings,
+    fonts: ReaderFonts,
+    onChange: (ReaderSettings) -> Unit,
+    onTry: (ReaderLook) -> Unit,
+    onShowAll: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val (background, text) = colorsOf(settings.theme ?: ReaderTheme.AUTO)
+    val look = ReaderLook(background.hex(), text.hex(), settings.font, settings.fontSize, settings.lineHeight, settings.margin)
+    val opened = remember { look }
+    var changed by remember { mutableStateOf(false) }
+    // The page as it was opened stands already, a theme of ttu's own included.
+    LaunchedEffect(look) {
+        if (look != opened) changed = true
+        if (changed) onTry(look)
+    }
+    Column(modifier = Modifier.fillMaxSize()) {
+        val closeLabel = stringResource(Res.string.lookup_close)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f - LOOK_SHEET_SHARE)
+                .clickable(interactionSource = null, indication = null, onClickLabel = closeLabel, onClick = onClose),
+        )
+        Box(modifier = Modifier.fillMaxWidth().weight(LOOK_SHEET_SHARE)) {
+            PageTheme(LocalHonmaniContainer.current, background.takeUnless { settings.eInk }) {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    shadowElevation = if (LocalEInk.current) 0.dp else 8.dp,
+                    border = if (LocalEInk.current) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null,
+                ) {
+                    Column {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 16.dp, end = 4.dp, top = 4.dp)) {
+                            Text(stringResource(Res.string.reader_look_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                            TextButton(onClick = onShowAll) { Text(stringResource(Res.string.reader_look_all)) }
+                            IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = closeLabel) }
+                        }
+                        Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 8.dp)) {
+                            // Colours do nothing on an E-ink page: black on white.
+                            if (!settings.eInk) ColourSection(settings, onChange)
+                            SizeSections(settings, onChange)
+                            FontSection(settings, fonts, onChange)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private const val LOOK_SHEET_SHARE = 0.5f
+
+private fun Color.hex(): String = String.format(Locale.ROOT, "#%06x", toArgb() and 0xFFFFFF)
+
 /** How the text will look: the theme's colours (black on white in E-ink mode), the font, size and line spacing. */
 @Composable
 private fun Preview(settings: ReaderSettings, fonts: ReaderFonts) {
@@ -492,6 +616,21 @@ private fun Preview(settings: ReaderSettings, fonts: ReaderFonts) {
     val density = LocalDensity.current
     // ttu sizes text in CSS pixels, which are dp in the WebView.
     val fontSize = with(density) { settings.fontSize.dp.toSp() }
+    val frame = Modifier
+        .padding(horizontal = 16.dp, vertical = 8.dp)
+        .fillMaxWidth()
+        .clip(RoundedCornerShape(12.dp))
+        .background(background)
+        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
+    if (settings.vertical) {
+        VerticalSample(
+            stringResource(Res.string.reader_settings_preview),
+            LocalTextStyle.current.ja().copy(color = text, fontSize = fontSize, fontFamily = fonts.familyOf(settings.font)),
+            line = (settings.fontSize * settings.lineHeight).dp,
+            modifier = frame,
+        )
+        return
+    }
     Text(
         text = stringResource(Res.string.reader_settings_preview),
         style = LocalTextStyle.current.ja(),
@@ -500,15 +639,31 @@ private fun Preview(settings: ReaderSettings, fonts: ReaderFonts) {
         lineHeight = fontSize * settings.lineHeight,
         fontFamily = fonts.familyOf(settings.font),
         maxLines = 3,
-        modifier = Modifier
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(background)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
-            .padding(16.dp),
+        modifier = frame.padding(16.dp),
     )
 }
+
+/** [text] from top to bottom in lines from right to left, as many as fit. */
+@Composable
+private fun VerticalSample(text: String, style: TextStyle, line: Dp, modifier: Modifier) {
+    val measurer = rememberTextMeasurer()
+    // Punctuation as it stands in vertical text.
+    val upright = style.copy(fontFeatureSettings = "vert", lineHeight = TextUnit.Unspecified)
+    val signs = remember(text, upright) { text.map { measurer.measure(it.toString(), upright) } }
+    Canvas(modifier.height(SAMPLE_HEIGHT).semantics { contentDescription = text }) {
+        val step = signs.first().size.width.toFloat()
+        val margin = 16.dp.toPx()
+        val inLine = ((size.height - 2 * margin) / step).toInt().coerceAtLeast(1)
+        val lines = ((size.width - 2 * margin) / line.toPx()).toInt().coerceAtLeast(1)
+        signs.take(inLine * lines).forEachIndexed { i, sign ->
+            val center = size.width - margin - (i / inLine + 0.5f) * line.toPx()
+            val top = margin + (i % inLine) * step
+            drawText(sign, topLeft = Offset(center - sign.size.width / 2f, top + (step - sign.size.height) / 2f))
+        }
+    }
+}
+
+private val SAMPLE_HEIGHT = 200.dp
 
 /** The downloadable fonts for the screen: their states, files and actions. */
 class ReaderFonts(

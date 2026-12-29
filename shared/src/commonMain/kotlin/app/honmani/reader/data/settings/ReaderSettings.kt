@@ -23,6 +23,8 @@ enum class ReaderFont(val storage: String) {
 
 /** How wide the page-turn zones at the sides are when edge taps are on (`tap-bridge.js` has the widths). */
 enum class EdgeZone(val storage: String) {
+    /** Beside the text only: a tap on a character near the edge still looks it up. */
+    BESIDE("beside"),
     NARROW("narrow"),
     MEDIUM("medium"),
     WIDE("wide"),
@@ -56,6 +58,8 @@ data class ReaderSettings(
     val furigana: Boolean = true,
     /** ttu's character counter and percentage at the bottom of the page. */
     val showProgress: Boolean = true,
+    /** "3 / 12" before the percentage: the page in the chapter (`page-look.js`). */
+    val chapterPage: Boolean = true,
     /** Honmani's thin bar along the bottom of the page (`book-frame.js`). */
     val progressBar: Boolean = true,
     /** Which words get a tint in the book (`word-marks.js`). */
@@ -106,6 +110,7 @@ data class ReaderSettings(
         put(CHARACTER_COUNTER, flag(false))
         put(PERCENTAGE, flag(showProgress))
         put(PROGRESS_BAR, flag(progressBar))
+        put(CHAPTER_PAGE, flag(chapterPage))
         put(WORD_MARKS, wordMarks.storage)
         put(WAKE_LOCK, flag(keepScreenOn))
         put(VOLUME_KEYS, flag(volumeKeys))
@@ -145,6 +150,7 @@ data class ReaderSettings(
         private const val PERCENTAGE = "showPercentage"
         private const val WAKE_LOCK = "enableReaderWakeLock"
         private const val PROGRESS_BAR = "honmaniProgressBar"
+        private const val CHAPTER_PAGE = "honmaniChapterPage"
         private const val WORD_MARKS = "honmaniWordMarks"
         private const val VOLUME_KEYS = "honmaniVolumeKeys"
         private const val EDGE_TAPS = "honmaniEdgeTaps"
@@ -187,6 +193,7 @@ data class ReaderSettings(
                 furigana = !flag(HIDE_FURIGANA, !defaults.furigana),
                 showProgress = flag(CHARACTER_COUNTER, false) || flag(PERCENTAGE, defaults.showProgress),
                 progressBar = flag(PROGRESS_BAR, defaults.progressBar),
+                chapterPage = flag(CHAPTER_PAGE, defaults.chapterPage),
                 wordMarks = WordMarksMode.fromStorage(values[WORD_MARKS]),
                 keepScreenOn = flag(WAKE_LOCK, defaults.keepScreenOn),
                 volumeKeys = flag(VOLUME_KEYS, defaults.volumeKeys),

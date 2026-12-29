@@ -1,5 +1,6 @@
 package app.honmani.reader.ui.settings
 
+import app.honmani.reader.ui.reader.ReaderLook
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
@@ -160,6 +161,9 @@ class ReaderSettingsViewModel(
         stored = values
         changed = true
     }
+
+    /** Shows [look] on the open page at once; it is stored by [update] and comes to stay with [close]. */
+    fun tryLook(look: ReaderLook) = ttu.showLook(look)
 
     /** The screen closes: the reader reloads if anything changed. */
     fun close() {

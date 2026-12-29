@@ -30,6 +30,7 @@ class ReaderSettingsTest {
                 "showPercentage" to "0",
                 "enableReaderWakeLock" to "1",
                 "honmaniProgressBar" to "0",
+                "honmaniChapterPage" to "0",
                 "honmaniWordMarks" to "new",
                 "honmaniVolumeKeys" to "0",
                 "honmaniEdgeTaps" to "1",
@@ -45,7 +46,7 @@ class ReaderSettingsTest {
         )
 
         assertEquals(
-            ReaderSettings(ReaderTheme.SEPIA, ReaderFont.SANS.storage, 32, 1.8f, 24, vertical = false, paginated = false, furigana = false, showProgress = false, progressBar = false, wordMarks = WordMarksMode.NEW, keepScreenOn = true, volumeKeys = false, edgeTaps = true, edgeZone = EdgeZone.WIDE, edgeForward = true, pageTurn = true, selectionLookup = false, hideKnownFurigana = true, tintOneUnknown = true, immersive = true, eInk = true),
+            ReaderSettings(ReaderTheme.SEPIA, ReaderFont.SANS.storage, 32, 1.8f, 24, vertical = false, paginated = false, furigana = false, showProgress = false, progressBar = false, chapterPage = false, wordMarks = WordMarksMode.NEW, keepScreenOn = true, volumeKeys = false, edgeTaps = true, edgeZone = EdgeZone.WIDE, edgeForward = true, pageTurn = true, selectionLookup = false, hideKnownFurigana = true, tintOneUnknown = true, immersive = true, eInk = true),
             settings,
         )
     }
@@ -73,6 +74,7 @@ class ReaderSettingsTest {
         assertEquals("vertical-rl", stored["writingMode"])
         assertEquals("0", stored["hideFurigana"])
         assertEquals("1", stored["honmaniProgressBar"])
+        assertEquals("1", stored["honmaniChapterPage"])
         assertEquals("learning", stored["honmaniWordMarks"])
         assertEquals("1", stored["honmaniVolumeKeys"])
         assertEquals("0", stored["honmaniEdgeTaps"])

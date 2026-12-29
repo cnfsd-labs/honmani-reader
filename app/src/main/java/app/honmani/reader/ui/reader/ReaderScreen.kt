@@ -70,6 +70,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import app.honmani.reader.ui.theme.PageTheme
 import app.honmani.reader.HonmaniApplication
 import app.honmani.reader.audio.UiSound
 import app.honmani.reader.data.ai.AiSentenceContext
@@ -668,9 +669,11 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
             if (System.currentTimeMillis() - since < ReviewViewModel.WAIT_FOR_BOOK_MS) overlays.reviewShown = true
         }
     }
+    val pageLook = overlays.readerSettings && !atLibrary && !overlays.allReaderSettings
+    LaunchedEffect(overlays.readerSettings) { if (!overlays.readerSettings) overlays.allReaderSettings = false }
     val appOverlay = overlays.readerSettings || overlays.searchShown || overlays.reviewShown || mangaOpen
     val frame = when {
-        atLibrary || appOverlay -> null
+        atLibrary || (appOverlay && !pageLook) -> null
         picture != null -> Color.Black
         else -> bookBackground
     }
@@ -882,6 +885,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
                     }
                 }
                 CompositionLocalProvider(LocalBookOccurrences provides occurrences) {
+                    PageTheme(container, bookBackground) {
                     LookupPanel(
                         state = panelState,
                         onClose = { viewModel.dismiss(panelState.tap) },
@@ -957,6 +961,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
                         visible = state != null,
                         modifier = Modifier.align(Alignment.BottomCenter),
                     )
+                    }
                 }
             }
             WelcomeBackCard(
@@ -1326,7 +1331,10 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
         if (overlays.readerSettings) {
             // On top of everything; closing it reloads the reader if anything changed.
             ReaderSettingsScreen(
-                onClose = { overlays.readerSettings = false; if (overlays.openedFromMenu) viewModel.openMenu() },
+                // To the page, not to the menu: what was changed is to be seen.
+                onClose = { overlays.readerSettings = false },
+                pageInSight = pageLook,
+                onShowAll = { overlays.allReaderSettings = true },
                 onOpenedAll = { overlays.readerSettings = false },
             )
         }

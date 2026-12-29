@@ -47,6 +47,13 @@ class SentenceContextTest {
     }
 
     @Test
+    fun beforeAVerbTheHonorificIsO() {
+        val honorific = arrayOf(entry("御", "御", "ご"), entry("御", "御", "お"))
+        assertEquals("お", at("|御歩きになる", *honorific).readings().first())
+        assertEquals("ご", at("|御病気は", *honorific).readings().first())
+    }
+
+    @Test
     fun beforeNaTheAdjectiveIsMeant() {
         fun before(sentence: String, word: String) = at(sentence, entry(word, word, word)).beforeNa
         assertEquals(true, before("|恰好な宿を探す", "恰好"))

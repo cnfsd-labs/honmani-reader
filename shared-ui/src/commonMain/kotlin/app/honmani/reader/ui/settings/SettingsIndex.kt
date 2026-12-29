@@ -1,5 +1,9 @@
 package app.honmani.reader.ui.settings
 
+import app.honmani.reader.sharedui.resources.reader_settings_chapter_page
+import app.honmani.reader.sharedui.resources.reader_settings_chapter_page_details
+import app.honmani.reader.sharedui.resources.search_words_page_number
+import app.honmani.reader.sharedui.resources.search_words_page_turn
 import app.honmani.reader.data.manga.MangaTracking
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.about_title
@@ -443,6 +447,10 @@ enum class SettingsEntry(
     READER_PROGRESS(
         SettingsPage.READER_SETTINGS, Res.string.reader_settings_progress, Res.string.reader_settings_progress_details,
     ),
+    READER_CHAPTER_PAGE(
+        SettingsPage.READER_SETTINGS, Res.string.reader_settings_chapter_page, Res.string.reader_settings_chapter_page_details,
+        keywords = Res.string.search_words_page_number,
+    ),
     READER_PROGRESS_BAR(
         SettingsPage.READER_SETTINGS, Res.string.reader_settings_progress_bar, Res.string.reader_settings_progress_bar_details,
     ),
@@ -468,7 +476,10 @@ enum class SettingsEntry(
     READER_EDGE_FORWARD(
         SettingsPage.READER_SETTINGS, Res.string.reader_settings_edge_forward, Res.string.reader_settings_edge_forward_details,
     ),
-    READER_PAGE_TURN(SettingsPage.READER_SETTINGS, Res.string.reader_settings_page_turn, Res.string.reader_settings_page_turn_details),
+    READER_PAGE_TURN(
+        SettingsPage.READER_SETTINGS, Res.string.reader_settings_page_turn, Res.string.reader_settings_page_turn_details,
+        keywords = Res.string.search_words_page_turn,
+    ),
     READER_SELECTION_LOOKUP(
         SettingsPage.READER_SETTINGS, Res.string.reader_settings_selection_lookup,
         Res.string.reader_settings_selection_lookup_details,

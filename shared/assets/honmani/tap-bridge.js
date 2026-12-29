@@ -273,17 +273,21 @@
 
   /**
    * The share of the page's width at each side where a tap turns the page (edge taps on), by
-   * localStorage "honmaniEdgeZone"; medium (the default) is the width edge taps always had.
+   * localStorage "honmaniEdgeZone"; medium (the default) is the width edge taps always had, and
+   * beside has that width too, but a tap on a character there looks it up.
    */
-  const EDGE_ZONES = { narrow: 0.1, medium: 0.15, wide: 0.25 };
+  const EDGE_ZONES = { beside: 0.15, narrow: 0.1, medium: 0.15, wide: 0.25 };
 
-  function edgeZone() {
+  function edgeZoneName() {
     try {
-      return EDGE_ZONES[window.localStorage.getItem('honmaniEdgeZone')] ?? EDGE_ZONES.medium;
+      const name = window.localStorage.getItem('honmaniEdgeZone');
+      return Object.hasOwn(EDGE_ZONES, name) ? name : 'medium';
     } catch (error) {
-      return EDGE_ZONES.medium;
+      return 'medium';
     }
   }
+
+  const edgeZone = () => EDGE_ZONES[edgeZoneName()];
 
   /** localStorage "honmaniEdgeForward" = "1": both edges turn to the next page. */
   function edgeBothForward() {
@@ -304,12 +308,13 @@
   }
 
   /** For a tap in an edge zone of the book page: whether it turns to the next page; else null. */
-  function edgeTurn(x, target) {
+  function edgeTurn(x, y, target) {
     const root = target.closest(BOOK_ROOT_SELECTOR);
     if (!root || target.closest(INTERACTIVE_SELECTOR) || !edgeTapsOn()) return null;
     const zone = edgeZone();
     const left = x < innerWidth * zone;
     if (!left && x <= innerWidth * (1 - zone)) return null;
+    if (edgeZoneName() === 'beside' && (charAt(x, y) || rubyBaseOf(target))) return null;
     if (edgeBothForward()) return true;
     const vertical = getComputedStyle(root).writingMode.startsWith('vertical');
     return vertical ? left : !left;
@@ -1216,7 +1221,7 @@
       return;
     }
 
-    const next = edgeTurn(x, target);
+    const next = edgeTurn(x, y, target);
     if (next !== null) {
       clearHighlight();
       tapNumber++;

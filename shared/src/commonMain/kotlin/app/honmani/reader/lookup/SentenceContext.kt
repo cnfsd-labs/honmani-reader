@@ -164,6 +164,8 @@ object SentenceContext {
             rest.startsWith("と") && last == 'を' && best.term.expression.startsWith("と") && best.term.rules.isNotEmpty() -> word("取る", "とる")
             // お入りください: the verb.
             last != null && last in "おご御" && listOf("下さい", "ください", "にな", "する", "します").any(after::startsWith) -> prefer { it.source == source && it.inflections == STEM }
+            // 御歩きになる: お before a verb's stem; 御病気 keeps ご.
+            source == "御" && Regex("御\\p{IsHan}[きしちみりぎびえけせてめれべげい]").matchesAt(rest, 0) -> word("御", "お")
             source == "その上" -> word("その上", "そのうえ")
             source == "それは" -> shorter("それ")
             // Set phrases that begin a sentence, or stand alone.

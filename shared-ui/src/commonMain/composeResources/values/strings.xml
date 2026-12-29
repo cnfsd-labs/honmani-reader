@@ -129,7 +129,7 @@
     <string name="settings_show_book_count_details">How often the word occurs in the open book, with all its forms; a tap searches the book. Under “Examples”, sentences with the word from what you have already read. Once a book is graded.</string>
     <string name="settings_previous_sentence_details">Shows the sentence before the tapped one, dimmed, in the lookup panel</string>
     <string name="settings_animations">Animations</string>
-    <string name="settings_animations_details">Screens fade, panels slide and cards move. The book page never animates.</string>
+    <string name="settings_animations_details">Screens fade, panels slide and cards move. For books see Soft page turn.</string>
     <string name="settings_lookup_animation">Animate lookup panel</string>
     <string name="settings_lookup_animation_details">Turn off to open the dictionary panel immediately on tap while keeping animations elsewhere.</string>
     <string name="settings_sounds">Sounds</string>
@@ -2395,6 +2395,8 @@
     <string name="onboarding_get_dictionaries">Get dictionaries</string>
     <!-- Reader settings (Honmani's own screen) -->
     <string name="reader_settings_title">Reader settings</string>
+    <string name="reader_look_title">Page look</string>
+    <string name="reader_look_all">All settings</string>
     <string name="reader_settings_unavailable">The reader isn't ready yet. Try again in a moment.</string>
     <string name="reader_settings_preview">吾輩は猫である。名前はまだ無い。どこで生れたかとんと見当がつかぬ。</string>
     <string name="reader_settings_theme">Colours</string>
@@ -2428,7 +2430,11 @@
     <string name="reader_settings_word_marks_new_details">Words you are learning, plus words never met in grey.</string>
     <string name="reader_settings_furigana">Furigana</string>
     <string name="reader_settings_progress">Progress at the bottom</string>
-    <string name="reader_settings_progress_details">Characters read and percentage</string>
+    <string name="reader_settings_progress_details">How far you have read, in percent</string>
+    <string name="reader_settings_chapter_page">Page number</string>
+    <string name="reader_settings_chapter_page_details">Before the percentage: the page in this chapter and how many it has. For books shown in pages.</string>
+    <string name="search_words_page_number">pages chapter count footer</string>
+    <string name="search_words_page_turn">animation animate slide flip transition</string>
     <string name="reader_settings_progress_bar">Progress bar</string>
     <string name="reader_settings_progress_bar_details">A thin line along the bottom of the page</string>
     <string name="reader_settings_keep_screen_on">Keep the screen on while reading</string>
@@ -2451,6 +2457,7 @@
     <string name="reader_settings_edge_taps_details">Taps at the left or right edge turn the page (paginated only).</string>
     <string name="reader_settings_edge_taps_hint">In a book, a tap near the left or right edge now turns the page in the paginated layout; a tap anywhere else still looks the word up.</string>
     <string name="reader_settings_edge_zone">Width of the page edges</string>
+    <string name="reader_settings_edge_zone_beside">Beside the text</string>
     <string name="reader_settings_edge_zone_narrow">Narrow</string>
     <string name="reader_settings_edge_zone_medium">Medium</string>
     <string name="reader_settings_edge_zone_wide">Wide</string>

@@ -25,6 +25,9 @@ internal class ReaderOverlays(bookmarkDraft: MutableState<BookmarkDraft?>) {
     /** Honmani's reader settings, from the Settings tab or the reader's top bar. */
     var readerSettings by mutableStateOf(false)
 
+    /** All of the reader settings; else only the page's look, with an open book in sight. */
+    var allReaderSettings by mutableStateOf(false)
+
     /** The open sub-screen came from the reader menu: Back returns there (a tap outside or a swipe down closes to the book). */
     var openedFromMenu by mutableStateOf(false)
 

@@ -85,6 +85,11 @@ area, only if the code can't show it: the reason and what breaks otherwise, not 
 - **Chapters in the reader menu** are the book's documents (`BookText.chapters`), as ttu's table of contents often has no usable places; tiny ones
   (cover, title page) count to the next. **Highlight of the day** (`HighlightOfTheDay`, Progress) needs no stored state: the day picks it.
 - **Soft page turn** (`page-turn.js`, off by default) only animates `translate` and `opacity` after ttu has scrolled; the old page is not kept, so a turn is never late.
+- **Centred lines** (`page-centre.js`): ttu fills a page from the right and pads paragraphs with furigana by 10 px, so margins and line counts differed from page
+  to page; it narrows the box before ttu measures and lets single lines stand (`orphans`/`widows` 1). Desktop Chromium widens lines with furigana, the phone doesn't.
+- **Page look** (the reader's settings over an open book): `page-look.js` lays a style over ttu's until the sheet closes and the page reloads. ttu's own layout is
+  not told, so nothing may be saved from it. It also writes "3 / 12" before the percentage: the page in ttu's section, not in the book, whose length in pages nobody knows.
+- **The lookup panel over a book** is light over a light page and dark over a dark one (`PageTheme`), whatever the app's theme.
 - **The book page slides up** when the lookup panel would cover the word (`lookup.marked` from `tap-bridge.js`, `pageShift` in `ReaderScreen`), as over
   manga: moved with `offset`, never laid out again, which would repaginate ttu.
 - **Search in a book** compares in half width and small letters; only when the text itself is nowhere are the dictionary's spellings of its reading tried.
