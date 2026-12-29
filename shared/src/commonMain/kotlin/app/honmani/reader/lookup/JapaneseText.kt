@@ -29,6 +29,20 @@ object JapaneseText {
 
     fun isHiragana(c: Char): Boolean = c in 'ぁ'..'ゖ'
 
+    /** A mark that only draws out or repeats what stands before it (ー, 〜, ゝ, 々): no word begins with one. */
+    fun leansOnBefore(c: Char): Boolean = c in "ー－ｰ〜～ゝゞヽヾ々〃゛゜"
+
+    /** Whether [text] has a letter that stands for itself, so it can be a word: not ー, 々 or …. */
+    fun canBeAWord(text: String): Boolean = text.any { !leansOnBefore(it) && (Character.isLetterOrDigit(it) || Character.isSurrogate(it)) }
+
+    /** The letter before [index] in [text] that the mark there leans on; null if there is no such mark or letter. */
+    fun letterBeforeMark(text: String, index: Int): Int? {
+        if (index !in text.indices || !leansOnBefore(text[index])) return null
+        var i = index
+        while (i > 0 && leansOnBefore(text[i])) i--
+        return i.takeIf { !leansOnBefore(text[it]) && Character.isLetter(text[it]) }
+    }
+
     fun isKana(c: Char): Boolean = c in 'ぁ'..'ゟ' || c in '゠'..'ヿ'
 
     /** Whether [codePoint] is a kanji (a Han character, but not the repeat mark 々). */

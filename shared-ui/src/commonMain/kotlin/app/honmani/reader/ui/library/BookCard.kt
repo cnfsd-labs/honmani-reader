@@ -10,6 +10,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -142,33 +143,7 @@ internal fun BookCard(
             // The bar alone: the percentage stands beside the author, off the artwork.
             if (inProgressPercent != null) CoverProgress(book.progress, Modifier.align(Alignment.BottomCenter))
             if (selected) {
-                // A tint and an outline over the whole cover (crisp border only on E-ink), and a check in its middle.
-                val shape = RoundedCornerShape(10.dp)
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .then(
-                            if (eInk) {
-                                Modifier
-                                    .border(3.dp, MaterialTheme.colorScheme.primary, shape)
-                                    .padding(3.dp)
-                                    .border(1.dp, MaterialTheme.colorScheme.surface, RoundedCornerShape(7.dp))
-                            } else {
-                                Modifier
-                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.3f), shape)
-                                    .border(3.dp, MaterialTheme.colorScheme.primary, shape)
-                            },
-                        ),
-                )
-                Icon(
-                    imageVector = Icons.Filled.CheckCircle,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .size(40.dp)
-                        .background(MaterialTheme.colorScheme.surface, CircleShape),
-                )
+                SelectedCover()
             }
             if (difficulty != null) {
                 // In the corner that holds neither a cover's seal nor the finished one, above the progress bar.
@@ -300,3 +275,36 @@ private const val COVER_ASPECT_RATIO = 2f / 3f
 
 /** 了: read to the end. */
 private val FINISHED_SEAL = listOf("了")
+
+/** What marks a selected cover, over all of it. */
+@Composable
+internal fun BoxScope.SelectedCover() {
+    // A tint and an outline over the whole cover (crisp border only on E-ink), and a check in its middle.
+    val eInk = LocalEInk.current
+    val shape = RoundedCornerShape(10.dp)
+    Box(
+        modifier = Modifier
+            .matchParentSize()
+            .then(
+                if (eInk) {
+                    Modifier
+                        .border(3.dp, MaterialTheme.colorScheme.primary, shape)
+                        .padding(3.dp)
+                        .border(1.dp, MaterialTheme.colorScheme.surface, RoundedCornerShape(7.dp))
+                } else {
+                    Modifier
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.3f), shape)
+                        .border(3.dp, MaterialTheme.colorScheme.primary, shape)
+                },
+            ),
+    )
+    Icon(
+        imageVector = Icons.Filled.CheckCircle,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.primary,
+        modifier = Modifier
+            .align(Alignment.Center)
+            .size(40.dp)
+            .background(MaterialTheme.colorScheme.surface, CircleShape),
+    )
+}

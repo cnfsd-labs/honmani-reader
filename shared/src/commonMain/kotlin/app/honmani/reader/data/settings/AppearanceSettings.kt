@@ -296,6 +296,11 @@ class AppearanceSettings(
     /** Books and manga stand in a list with their whole titles instead of as covers. */
     val shelfAsList: StateFlow<Boolean> = _shelfAsList.asStateFlow()
 
+    private val _coverSize = MutableStateFlow(coverSizeOf(preferences.getString(KEY_COVER_SIZE, null)))
+
+    /** How large the covers on both shelves are, which decides how many stand side by side. */
+    val coverSize: StateFlow<CoverSize> = _coverSize.asStateFlow()
+
     private val _sounds = MutableStateFlow(preferences.getBoolean(KEY_SOUNDS, false))
 
     /** Whether short interface sounds play (reviews, milestones); off until switched on. */
@@ -343,6 +348,11 @@ class AppearanceSettings(
     fun setShelfAsList(list: Boolean) {
         _shelfAsList.value = list
         preferences.edit { putBoolean(KEY_SHELF_AS_LIST, list) }
+    }
+
+    fun setCoverSize(size: CoverSize) {
+        _coverSize.value = size
+        preferences.edit { putString(KEY_COVER_SIZE, size.name) }
     }
 
     fun setHideFinished(hide: Boolean) {
@@ -430,6 +440,7 @@ class AppearanceSettings(
         _showDifficulty.value = preferences.getBoolean(KEY_SHOW_DIFFICULTY, true)
         _librarySort.value = preferences.getString(KEY_LIBRARY_SORT, null)
         _shelfAsList.value = preferences.getBoolean(KEY_SHELF_AS_LIST, false)
+        _coverSize.value = coverSizeOf(preferences.getString(KEY_COVER_SIZE, null))
         _hideFinished.value = preferences.getBoolean(KEY_HIDE_FINISHED, false)
         _showPreviousSentence.value = preferences.getBoolean(KEY_SHOW_PREVIOUS_SENTENCE, false)
         _showWordFrequency.value = preferences.getBoolean(KEY_SHOW_WORD_FREQUENCY, true)
@@ -460,6 +471,9 @@ class AppearanceSettings(
         const val KEY_EINK = "eink_mirror"
         const val KEY_LIBRARY_SORT = "library_sort"
         const val KEY_SHELF_AS_LIST = "library_as_list"
+        const val KEY_COVER_SIZE = "library_cover_size"
+
+        private fun coverSizeOf(name: String?) = CoverSize.entries.firstOrNull { it.name == name } ?: CoverSize.MEDIUM
         const val KEY_HIDE_FINISHED = "library_hide_finished"
         const val KEY_WORDS_SORT_LEARNING = "words_sort_learning"
         const val KEY_WORDS_SORT_KNOWN = "words_sort_known"
@@ -483,3 +497,6 @@ class AppearanceSettings(
         const val DEFAULT_CUSTOM_HUE = 195f
     }
 }
+
+/** How large the covers on the shelves are: about four, three or two side by side on a phone. */
+enum class CoverSize { SMALL, MEDIUM, LARGE }

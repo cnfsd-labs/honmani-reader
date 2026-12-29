@@ -520,6 +520,10 @@
     <string name="action_close_hidden">Back to the library</string>
     <string name="library_all_finished">You have finished every book here.</string>
     <string name="library_as_list">Show as a list</string>
+    <string name="library_cover_size">Covers</string>
+    <string name="library_cover_small">Small</string>
+    <string name="library_cover_medium">Medium</string>
+    <string name="library_cover_large">Large</string>
     <string name="library_hide_finished">Hide finished</string>
     <plurals name="library_finished_left_out">
         <item quantity="one">%1$d finished · Show</item>
@@ -2954,6 +2958,16 @@
     <string name="manga_category_delete_details">The manga in it stay in the library.</string>
     <string name="manga_sort_unread">Most unread chapters</string>
     <string name="manga_sort_recent">Recently read</string>
+    <string name="manga_select_multiple">Select several manga</string>
+    <string name="manga_select_all_shown">Select all shown manga</string>
+    <plurals name="manga_marked_read">
+        <item quantity="one">%1$d manga marked as read</item>
+        <item quantity="other">%1$d manga marked as read</item>
+    </plurals>
+    <plurals name="manga_marked_unread">
+        <item quantity="one">%1$d manga marked as unread</item>
+        <item quantity="other">%1$d manga marked as unread</item>
+    </plurals>
     <string name="manga_read_count">%1$d of %2$d read</string>
     <string name="manga_chapters_read">Chapters read: %1$d of %2$d</string>
     <string name="manga_chapters_on_device">On this device: %1$d</string>
@@ -3091,6 +3105,8 @@
     <string name="manga_chapter_finished">Chapter finished</string>
     <string name="manga_up_next">Up next: %1$s</string>
     <string name="manga_no_more_chapters">No more downloaded chapters</string>
+    <string name="manga_last_chapter">That was the last chapter</string>
+    <string name="manga_last_chapter_details">There are no more chapters of this manga here. Your progress is saved.</string>
     <string name="manga_no_more_chapters_details">Download more chapters to keep reading. Your progress here is saved.</string>
     <string name="manga_back_to_series">Back to series</string>
     <string name="manga_stay">Stay on page</string>

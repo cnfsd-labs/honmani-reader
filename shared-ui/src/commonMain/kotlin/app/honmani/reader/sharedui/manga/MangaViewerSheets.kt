@@ -308,7 +308,7 @@ private fun backgroundName(background: MangaBackground): StringResource = when (
     MangaBackground.WHITE -> Res.string.manga_background_white
 }
 
-private fun rotationName(rotation: MangaRotation): StringResource = when (rotation) {
+internal fun rotationName(rotation: MangaRotation): StringResource = when (rotation) {
     MangaRotation.AUTO -> Res.string.manga_rotation_auto
     MangaRotation.PORTRAIT -> Res.string.manga_rotation_portrait
     MangaRotation.LANDSCAPE -> Res.string.manga_rotation_landscape

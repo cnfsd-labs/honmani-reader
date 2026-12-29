@@ -2,6 +2,7 @@ package app.honmani.reader.data.words
 
 import app.honmani.reader.data.review.ReviewCardEntity
 import app.honmani.reader.data.review.ReviewRepository
+import app.honmani.reader.lookup.JapaneseText
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -36,6 +37,8 @@ class LookupRecorder(
 ) {
     /** Records [word]; the result describes what changed, null if nothing did. */
     suspend fun record(word: LookedUpWord): LookupUndo? {
+        // A lone ー or 々 has a dictionary entry, too, but is nothing to learn.
+        if (!JapaneseText.canBeAWord(word.expression)) return null
         // The step is read before the lookup: the tracker works out the cost of it afterwards.
         val existing = words.find(word.expression, word.reading)
         val step = existing?.let { saved -> withContext(io) { progress.load()[saved.id] } }

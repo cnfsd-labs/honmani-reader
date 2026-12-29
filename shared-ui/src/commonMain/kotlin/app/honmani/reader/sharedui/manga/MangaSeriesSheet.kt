@@ -1,6 +1,5 @@
 package app.honmani.reader.sharedui.manga
 
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -53,6 +53,8 @@ import app.honmani.reader.sharedui.resources.manga_cover_failed
 import app.honmani.reader.sharedui.resources.manga_cover_reset
 import app.honmani.reader.sharedui.resources.manga_difficulty_none
 import app.honmani.reader.sharedui.resources.manga_difficulty_pages
+import app.honmani.reader.sharedui.resources.manga_page_of
+import app.honmani.reader.sharedui.resources.manga_select_multiple
 import app.honmani.reader.sharedui.resources.stats_book_time
 import app.honmani.reader.ui.ProgressBar
 import app.honmani.reader.ui.PullDownSheet
@@ -78,6 +80,8 @@ internal fun MangaSeriesSheet(
     /** Opens the chapter to go on with; null if there is none on the device. */
     onContinue: (() -> Unit)?,
     onChapters: () -> Unit,
+    /** Starts selecting several, with this one. */
+    onSelect: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val container = LocalHonmaniContainer.current
@@ -123,7 +127,14 @@ internal fun MangaSeriesSheet(
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(series.title, style = MaterialTheme.typography.titleLarge.ja(), maxLines = 4, overflow = TextOverflow.Ellipsis)
                     series.sourceName?.takeIf { it.isNotBlank() }?.let { Fact(it) }
-                    Fact(stringResource(Res.string.manga_chapters_read, entry.read, entry.known))
+                    val begun = entry.begun
+                    Fact(
+                        if (begun != null) {
+                            stringResource(Res.string.manga_page_of, begun.lastPage + 1, begun.pageCount)
+                        } else {
+                            stringResource(Res.string.manga_chapters_read, entry.read, entry.known)
+                        },
+                    )
                     ProgressBar(progress = { entry.progress }, modifier = Modifier.fillMaxWidth())
                     Fact(stringResource(Res.string.manga_chapters_on_device, entry.downloaded))
                     val seconds = days.sumOf { it.seconds }
@@ -159,6 +170,7 @@ internal fun MangaSeriesSheet(
                 }
             }
             Column {
+                TextButton(onClick = onSelect) { Text(stringResource(Res.string.manga_select_multiple)) }
                 TextButton(onClick = ::chooseCover) { Text(stringResource(Res.string.manga_cover_choose)) }
                 if (replacedCover) TextButton(onClick = ::resetCover) { Text(stringResource(Res.string.manga_cover_reset)) }
                 if (coverFailed) Text(stringResource(Res.string.manga_cover_failed), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)

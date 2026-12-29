@@ -24,12 +24,21 @@ data class MangaShelfEntry(
     val unread: Int,
     /** When the newest of its chapters came to this device; 0 if not known. */
     val newestChapterAt: Long = 0L,
+    /** Its only chapter, begun: how far that is read says more than "0 of 1". */
+    val begun: MangaChapter? = null,
 ) {
     val onDevice: Boolean get() = downloaded > 0
 
     /** Chapters read or waiting to be. */
     val known: Int get() = read + unread
-    val progress: Float get() = if (known == 0) 0f else read.toFloat() / known
+    val progress: Float get() = when {
+        begun != null -> (begun.lastPage + 1f) / begun.pageCount
+        known == 0 -> 0f
+        else -> read.toFloat() / known
+    }.coerceIn(0f, 1f)
+
+    /** Partly read, so that a bar has something to show. */
+    val underWay: Boolean get() = progress > 0f && progress < 1f
 }
 
 object MangaShelf {
@@ -51,6 +60,7 @@ object MangaShelf {
                 read = read,
                 downloaded = own.count { it.isDownloaded },
                 unread = unread,
+                begun = own.singleOrNull()?.takeIf { it.status == MangaReadStatus.IN_PROGRESS && it.pageCount > 0 },
                 newestChapterAt = own.maxOfOrNull { if (it.isDownloaded) it.addedAt else 0L } ?: 0L,
             )
         }
@@ -118,6 +128,13 @@ object MangaShelf {
     fun hidesMihonBackups(folder: MangaWatchedFolder): Boolean =
         folder.treeHandle.startsWith("content://") &&
             (WatchedFolder.pathOf(folder.treeHandle) ?: folder.displayName).trimEnd('/').substringAfterLast('/').equals("downloads", ignoreCase = true)
+
+    /** Whether Mihon downloads into this folder: it has its backups ([newestBackup] is not 0) or the name it gives its own. */
+    fun isMihons(folder: MangaWatchedFolder, newestBackup: Long = 0L): Boolean {
+        if (newestBackup > 0L) return true
+        val names = (WatchedFolder.pathOf(folder.treeHandle) ?: folder.displayName).replace('\\', '/').trimEnd('/').split('/')
+        return names.last().equals("downloads", ignoreCase = true) || names.any { it.contains("mihon", ignoreCase = true) }
+    }
 
     /** Whether [folder] lies somewhere in [other]. */
     fun isInside(folder: MangaWatchedFolder, other: MangaWatchedFolder): Boolean {

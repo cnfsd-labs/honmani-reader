@@ -14,7 +14,8 @@ object WordAtTap {
      * (0: none).
      */
     suspend fun start(text: String, index: Int, matchLength: suspend (String) -> Int): Int {
-        val tapped = letterNear(text, index) ?: return 0
+        val near = letterNear(text, index) ?: return 0
+        val tapped = JapaneseText.letterBeforeMark(text, near) ?: near
         var at = safeStart(text, tapped)
         while (at < tapped) {
             val next = at + matchLength(text.substring(at)).coerceAtLeast(Character.charCount(text.codePointAt(at)))

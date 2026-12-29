@@ -80,6 +80,7 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.honmani.reader.data.settings.CoverSize
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_add_book
 import app.honmani.reader.sharedui.resources.action_clear_selection
@@ -96,11 +97,15 @@ import app.honmani.reader.sharedui.resources.ic_folder
 import app.honmani.reader.sharedui.resources.ic_hidden
 import app.honmani.reader.sharedui.resources.ic_sort
 import app.honmani.reader.sharedui.resources.ic_visible
+import app.honmani.reader.sharedui.resources.library_as_list
+import app.honmani.reader.sharedui.resources.library_cover_large
+import app.honmani.reader.sharedui.resources.library_cover_medium
+import app.honmani.reader.sharedui.resources.library_cover_size
+import app.honmani.reader.sharedui.resources.library_cover_small
 import app.honmani.reader.sharedui.resources.library_finished_left_out
 import app.honmani.reader.sharedui.resources.library_folders
 import app.honmani.reader.sharedui.resources.library_hidden_books
 import app.honmani.reader.sharedui.resources.library_hidden_shelf
-import app.honmani.reader.sharedui.resources.library_as_list
 import app.honmani.reader.sharedui.resources.library_hide_finished
 import app.honmani.reader.sharedui.resources.library_search_hint
 import app.honmani.reader.sharedui.resources.library_select_all
@@ -237,6 +242,8 @@ internal fun LibraryToolbar(
     onHideFinished: (Boolean) -> Unit = {},
     asList: Boolean = false,
     onAsList: (Boolean) -> Unit = {},
+    coverSize: CoverSize = CoverSize.MEDIUM,
+    onCoverSize: (CoverSize) -> Unit = {},
     onToggleFolders: () -> Unit = {},
 ) {
     Box {
@@ -303,7 +310,7 @@ internal fun LibraryToolbar(
                             }
                         }
                     }
-                    SortButton(uiState.sort, uiState.skill, onSort, uiState.hideFinished, onHideFinished, asList, onAsList)
+                    SortButton(uiState.sort, uiState.skill, onSort, uiState.hideFinished, onHideFinished, asList, onAsList, coverSize, onCoverSize)
                     ActionTooltip(stringResource(Res.string.action_search)) {
                         FilledTonalIconButton(onClick = onStartSearch) {
                             Icon(Icons.Filled.Search, contentDescription = stringResource(Res.string.action_search))
@@ -367,6 +374,8 @@ private fun SortButton(
     onHideFinished: (Boolean) -> Unit,
     asList: Boolean,
     onAsList: (Boolean) -> Unit,
+    coverSize: CoverSize,
+    onCoverSize: (CoverSize) -> Unit,
 ) {
     SortMenuButton(
         // Best fit needs a skill; until there is one it is left out.
@@ -381,6 +390,8 @@ private fun SortButton(
         onHideFinished = onHideFinished,
         asList = asList,
         onAsList = onAsList,
+        coverSize = coverSize,
+        onCoverSize = onCoverSize,
     )
 }
 
@@ -397,6 +408,8 @@ internal fun <T> SortMenuButton(
     /** Whether the shelf is a list instead of covers: another switch. */
     asList: Boolean,
     onAsList: (Boolean) -> Unit,
+    coverSize: CoverSize,
+    onCoverSize: (CoverSize) -> Unit,
     detail: @Composable (T) -> String? = { null },
 ) {
     var open by remember { mutableStateOf(false) }
@@ -476,6 +489,32 @@ internal fun <T> SortMenuButton(
                 open = false
                 onAsList(it)
             }
+            // The menu stays open: the shelf behind it shows what a size does.
+            if (!asList) CoverSizes(coverSize, onCoverSize)
+        }
+    }
+}
+
+@Composable
+private fun CoverSizes(chosen: CoverSize, onChoose: (CoverSize) -> Unit) = Column(modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp)) {
+    Text(stringResource(Res.string.library_cover_size), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (size in CoverSize.entries) {
+            FilterChip(
+                selected = size == chosen,
+                onClick = { onChoose(size) },
+                label = {
+                    Text(
+                        stringResource(
+                            when (size) {
+                                CoverSize.SMALL -> Res.string.library_cover_small
+                                CoverSize.MEDIUM -> Res.string.library_cover_medium
+                                CoverSize.LARGE -> Res.string.library_cover_large
+                            },
+                        ),
+                    )
+                },
+            )
         }
     }
 }

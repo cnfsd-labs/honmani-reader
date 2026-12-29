@@ -63,6 +63,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -146,6 +147,7 @@ import app.honmani.reader.data.manga.MangaPageFit
 import app.honmani.reader.data.manga.MangaPageOcr
 import app.honmani.reader.data.manga.MangaReadingMode
 import app.honmani.reader.data.manga.MangaRotation
+import app.honmani.reader.data.manga.MangaShelf
 import app.honmani.reader.data.manga.MangaWidePages
 import app.honmani.reader.data.ocr.PlatformImages
 import app.honmani.reader.data.stats.ReadingDayEntity
@@ -171,6 +173,8 @@ import app.honmani.reader.sharedui.resources.ic_bookmark
 import app.honmani.reader.sharedui.resources.ic_bookmark_add
 import app.honmani.reader.sharedui.resources.ic_bubble
 import app.honmani.reader.sharedui.resources.ic_bubble_outline
+import app.honmani.reader.sharedui.resources.ic_crop
+import app.honmani.reader.sharedui.resources.ic_rotation
 import app.honmani.reader.sharedui.resources.ic_skip_next
 import app.honmani.reader.sharedui.resources.ic_skip_previous
 import app.honmani.reader.sharedui.resources.ic_tune
@@ -181,8 +185,10 @@ import app.honmani.reader.sharedui.resources.manga_chapter_empty
 import app.honmani.reader.sharedui.resources.manga_chapter_open_failed
 import app.honmani.reader.sharedui.resources.manga_chapter_unknown
 import app.honmani.reader.sharedui.resources.manga_chapters
+import app.honmani.reader.sharedui.resources.manga_crop_margins
 import app.honmani.reader.sharedui.resources.manga_detecting_text
 import app.honmani.reader.sharedui.resources.manga_display
+import app.honmani.reader.sharedui.resources.manga_display_rotation
 import app.honmani.reader.sharedui.resources.manga_draw_box
 import app.honmani.reader.sharedui.resources.manga_draw_box_exit
 import app.honmani.reader.sharedui.resources.manga_draw_box_hint
@@ -215,6 +221,7 @@ import app.honmani.reader.ui.theme.Haptic
 import app.honmani.reader.ui.theme.LocalEInk
 import app.honmani.reader.ui.theme.LocalMotionEnabled
 import app.honmani.reader.ui.theme.MotionSpinner
+import app.honmani.reader.ui.theme.motionEffects
 import app.honmani.reader.ui.theme.rememberHaptics
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -224,6 +231,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -312,6 +320,11 @@ fun MangaViewerScreen(
     }
     val chapterEndState = remember(allChapters, chapterKey) {
         MangaViewerState.resolveChapterEndState(allChapters, chapterKey)
+    }
+    // A file of the reader's own, one from a server or in another folder has nothing to do with Mihon.
+    val fromMihon = remember(chapter, snapshot.watchedFolders) {
+        val folder = snapshot.watchedFolders.firstOrNull { it.id == chapter?.watchedFolderId }
+        folder != null && MangaShelf.isMihons(folder, container.mangaFolders.backups.value[folder.id] ?: 0L) && actions.isMihonInstalled()
     }
     val previousChapter = remember(allChapters, chapterKey) {
         MangaViewerState.previousDownloadedChapter(allChapters, chapterKey)
@@ -1585,7 +1598,7 @@ fun MangaViewerScreen(
                                 ) {
                                     ChapterEndCard(
                                         endState = chapterEndState,
-                                        mihonInstalled = actions.isMihonInstalled(),
+                                        fromMihon = fromMihon,
                                         eInk = eInk,
                                         onNextChapter = { goOn() },
                                         onOpenMihon = { actions.openMihonApp() },
@@ -1875,8 +1888,21 @@ fun MangaViewerScreen(
             }
         }
 
-        // Floating "Scan visible area" pill whenever zoomed in
-        if (readingMode != MangaReadingMode.CONTINUOUS_VERTICAL && activeZoomController.showsPart && !activeZoomController.onPanel && activeLookup == null && !showEndOverlay) {
+        // The button to read what is on screen: there while the page is zoomed or moved, then out of the picture's way.
+        var scanOffered by remember(activeZoomController) { mutableStateOf(true) }
+        LaunchedEffect(activeZoomController) {
+            snapshotFlow { activeZoomController.scale to activeZoomController.panOffset }.collectLatest {
+                scanOffered = true
+                delay(SCAN_OFFER_MS)
+                scanOffered = false
+            }
+        }
+        val scanAlpha by animateFloatAsState(
+            if (scanOffered || scanningRegion || hudVisible) 1f else 0f,
+            if (motionEnabled) motionEffects() else snap(),
+            label = "scan button",
+        )
+        if (scanAlpha > 0f && readingMode != MangaReadingMode.CONTINUOUS_VERTICAL && activeZoomController.showsPart && !activeZoomController.onPanel && activeLookup == null && !showEndOverlay) {
             FilledTonalButton(
                 onClick = {
                     val box = activeZoomController.currentVisibleBox()
@@ -1888,7 +1914,8 @@ fun MangaViewerScreen(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .windowInsetsPadding(bottomBarInsets)
-                    .padding(bottom = if (hudVisible) 88.dp else 24.dp),
+                    .padding(bottom = if (hudVisible) 104.dp else 24.dp)
+                    .graphicsLayer { alpha = scanAlpha },
             ) {
                 if (scanningRegion && motionEnabled) {
                     MotionSpinner(
@@ -2024,18 +2051,31 @@ fun MangaViewerScreen(
                     } else {
                         stringResource(Res.string.manga_page_of, currentPageIndex + 1, pageCount)
                     }
-                    Text(
-                        text = listOfNotNull(
-                            pageLabel,
-                            MangaViewerState.minutesLeft(container.mangaShelfSettings.millisPerPage, pagesTogether.maxOrNull() ?: currentPageIndex, pageCount)
-                                ?.let { stringResource(Res.string.manga_minutes_left, it) },
-                            textState,
-                        ).joinToString(" · "),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = 4.dp),
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        // What Mihon's readers switch most often, one tap away; for this manga alone, as in the display sheet.
+                        fun setLook(rotation: MangaRotation, crop: Boolean) {
+                            markActivity()
+                            container.applicationScope.launch(Dispatchers.IO) {
+                                store.setOwnLook(seriesId, rotation.takeIf { it != rotationOfAll }, crop.takeIf { it != cropAll })
+                            }
+                        }
+                        IconToggleButton(checked = cropMargins, onCheckedChange = { setLook(rotation, it) }, modifier = Modifier.size(40.dp)) {
+                            Icon(painterResource(Res.drawable.ic_crop), contentDescription = stringResource(Res.string.manga_crop_margins), modifier = Modifier.size(20.dp))
+                        }
+                        Text(
+                            text = listOfNotNull(
+                                pageLabel,
+                                MangaViewerState.minutesLeft(container.mangaShelfSettings.millisPerPage, pagesTogether.maxOrNull() ?: currentPageIndex, pageCount)
+                                    ?.let { stringResource(Res.string.manga_minutes_left, it) },
+                                textState,
+                            ).joinToString(" · "),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+                        )
+                        if (actions.isDesktop) Spacer(Modifier.width(40.dp)) else RotationButton(rotation) { setLook(it, cropMargins) }
+                    }
                 }
             }
         }
@@ -2068,7 +2108,7 @@ fun MangaViewerScreen(
             ) {
                 ChapterEndCard(
                     endState = chapterEndState,
-                    mihonInstalled = actions.isMihonInstalled(),
+                    fromMihon = fromMihon,
                     eInk = eInk,
                     onNextChapter = { next ->
                         showEndOverlay = false
@@ -2281,3 +2321,34 @@ private fun MenuCheck() {
 /** How far a swipe goes past the end to be meant. In a strip further: there a swipe is also how the end is reached. */
 internal val SWIPE_ON = 48.dp
 private val SCROLL_ON = 96.dp
+
+/** How the screen turns with this manga, from a small menu. */
+@Composable
+private fun RotationButton(chosen: MangaRotation, onChoose: (MangaRotation) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }, modifier = Modifier.size(40.dp)) {
+            Icon(
+                painterResource(Res.drawable.ic_rotation),
+                contentDescription = stringResource(Res.string.manga_display_rotation),
+                tint = if (chosen == MangaRotation.AUTO) LocalContentColor.current else MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            for (rotation in MangaRotation.entries) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(rotationName(rotation))) },
+                    leadingIcon = { Box(Modifier.size(24.dp)) { if (rotation == chosen) Icon(Icons.Filled.Check, contentDescription = null) } },
+                    onClick = {
+                        open = false
+                        onChoose(rotation)
+                    },
+                )
+            }
+        }
+    }
+}
+
+/** How long the button to read what is on screen stays after the page was last zoomed or moved. */
+private const val SCAN_OFFER_MS = 2_500L

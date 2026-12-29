@@ -19,10 +19,14 @@ class WholeWord(
     /** [tap] from the start of its word and what was found there; null: the tapped character is looked up as it is. */
     suspend fun of(tap: TapLookup): Pair<TapLookup, LookupResult>? {
         if (tap.bySelection) return null
-        val word = wordStart(tap.sentence, tap.sentenceOffset)?.let(tap::fromWordStart) ?: return null
+        // The ー of カッコいー means the word it draws out, not the sign.
+        val leansOn = JapaneseText.letterBeforeMark(tap.sentence, tap.sentenceOffset)
+        val start = wordStart(tap.sentence, leansOn ?: tap.sentenceOffset) ?: leansOn
+        val word = start?.let(tap::fromWordStart) ?: return null
         val found = SentenceContext.apply(lookup(word.text, word.ruby), word.sentence, word.sentenceOffset)
         // Nothing begins at the start of a name: ジョウフクイン, not ョウフクイン, is what is not in the dictionaries.
         if (found.entries.isEmpty() && Segmenter.isKatakana(tap.text.first()) && lookup(tap.text, tap.ruby).entries.isEmpty()) return word to found
+        if (leansOn != null) return if (found.entries.isEmpty()) null else word to found
         // The dictionary's word has to reach the tapped character.
         if (found.entries.isEmpty() || found.matchedLength <= word.back) return null
         return if (endsAPhrase(tap, word.back, found.matchedLength)) null else word to found

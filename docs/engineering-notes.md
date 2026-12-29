@@ -287,6 +287,8 @@ area, only if the code can't show it: the reason and what breaks otherwise, not 
   file, then the cache, then the models; one page at a time (`MangaPageOcrService`), a new chapter job replaces the running one.
 - **Manga categories** are names on the series in `manga-library.json` and the backup; null means never chosen, and only then Mihon's come in with its
   backup (`TachibkSync.categoriesOf`; a manga names a category by its *order*). A category without manga does not exist, so there is no list to keep.
+- **Marking whole series** (`MangaLibraryStore.markSeries`): "read" takes the chapters on the device, "unread" all known ones. Undo (`restoreMarks`) writes
+  the old state with a new date, so another device follows.
 - **What was read when** (`MangaShelf.history`) comes from the chapters' own dates (`MangaChapter.readAt`). Marking a chapter as read gives both dates the same moment,
   which is how it is told apart from reading.
 - **Chapter bookmarks** are in `manga-library.json` and the backup; the newer change wins, unlike "read", which never goes back in a merge.
@@ -341,7 +343,7 @@ area, only if the code can't show it: the reason and what breaks otherwise, not 
   coordinates as before. In a strip the page is laid out without its margins; `pageRect` is where the whole page would lie, and
   `MangaStripZoom.contentOf` tells the panel's shift the same.
 - **Screen and margins per series** (`MangaSeries.rotation`, `cropMargins`; null: as for all): chosen in the viewer they belong to the manga, in the
-  settings to all; back at the value for all they are null again.
+  settings to all; back at the value for all they are null again. The two icons beside the page number do the same.
 - **Panel by panel** (`MangaPanels`, off by default): own detection, no model. A page is cut along straight gutters (slanted too) that are at least
   80 % paper, so a bubble may lie over them, with something drawn along both sides; rows before columns. Tuned on 39 pages of ブラックジャックによろしく:
   looking further than a few pixels for a frame beside a gutter finds "gutters" inside drawings, unless it is a full one (`FRAME`). It takes about
@@ -358,6 +360,8 @@ area, only if the code can't show it: the reason and what breaks otherwise, not 
   the dictionary found 縷々 in them. ドキドキ stays a word.
 - **Names in kanji** (`UnknownName`): 2 to 4 kanji of which no dictionary has two together (斉藤) are said to be a possible name, and the single
   character's entry below is not recorded.
+- **A sign that leans on the letter before it** (ー, 〜, 々; `JapaneseText.leansOnBefore`): a tap on it means the word before it, in books too, and one
+  alone is never recorded. The dictionaries do have entries for them.
 - **Particles get no card** (`PARTICLES` in `ReviewDao`) unless starred: in a manga a finger often lands on の. They stay in the word list.
 - **Manga picture on review answers** (`MangaPictures`, `MangaPictureStore`): the panel around the bubble is cut out of the page when a word is
   looked up and kept in `noBackupDir/manga-pictures`, because chapters get deleted while their words are still learned. Words of one panel share a file;

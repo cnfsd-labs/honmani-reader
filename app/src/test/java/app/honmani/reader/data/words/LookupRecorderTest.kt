@@ -179,4 +179,12 @@ class LookupRecorderTest {
         taught.record(lookup("猫", "猫がいる。"))
         assertEquals("my cat", words.find(id)!!.gloss)
     }
+
+    @Test
+    fun aSignAloneIsNotKeptAsAWord() = runTest {
+        for (sign in listOf("ー", "々", "〜", "…")) assertEquals(null, recorder.record(lookup(sign)))
+        assertEquals(0, events())
+        recorder.record(lookup("コーヒー"))
+        assertEquals(1, events())
+    }
 }

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -37,6 +38,8 @@ import app.honmani.reader.sharedui.resources.manga_back_to_series
 import app.honmani.reader.sharedui.resources.manga_before_this
 import app.honmani.reader.sharedui.resources.manga_chapter_begins
 import app.honmani.reader.sharedui.resources.manga_chapter_finished
+import app.honmani.reader.sharedui.resources.manga_last_chapter
+import app.honmani.reader.sharedui.resources.manga_last_chapter_details
 import app.honmani.reader.sharedui.resources.manga_next_chapter
 import app.honmani.reader.sharedui.resources.manga_no_more_chapters
 import app.honmani.reader.sharedui.resources.manga_no_more_chapters_details
@@ -53,7 +56,8 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun ChapterEndCard(
     endState: ChapterEndState,
-    mihonInstalled: Boolean,
+    /** The chapters come from Mihon, which is installed: more can be downloaded there. */
+    fromMihon: Boolean,
     eInk: Boolean,
     onNextChapter: (MangaChapter) -> Unit,
     onOpenMihon: () -> Unit,
@@ -105,17 +109,17 @@ internal fun ChapterEndCard(
                 }
                 ChapterEndState.NoMoreDownloadedChapters -> {
                     Text(
-                        text = stringResource(Res.string.manga_no_more_chapters),
+                        text = stringResource(if (fromMihon) Res.string.manga_no_more_chapters else Res.string.manga_last_chapter),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        text = stringResource(Res.string.manga_no_more_chapters_details),
+                        text = stringResource(if (fromMihon) Res.string.manga_no_more_chapters_details else Res.string.manga_last_chapter_details),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(4.dp))
-                    if (mihonInstalled) {
+                    if (fromMihon) {
                         Button(
                             onClick = onOpenMihon,
                             modifier = Modifier.fillMaxWidth(),
@@ -129,13 +133,13 @@ internal fun ChapterEndCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                OutlinedButton(
-                    onClick = onBackToSeries,
-                    // The usual ones break the words on a phone.
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text(stringResource(Res.string.manga_back_to_series))
+                val back: @Composable RowScope.() -> Unit = { Text(stringResource(Res.string.manga_back_to_series)) }
+                // The usual ones break the words on a phone.
+                val padding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+                if (endState == ChapterEndState.NoMoreDownloadedChapters && !fromMihon) {
+                    Button(onClick = onBackToSeries, contentPadding = padding, modifier = Modifier.weight(1f), content = back)
+                } else {
+                    OutlinedButton(onClick = onBackToSeries, contentPadding = padding, modifier = Modifier.weight(1f), content = back)
                 }
                 if (onStay != null) {
                     TextButton(

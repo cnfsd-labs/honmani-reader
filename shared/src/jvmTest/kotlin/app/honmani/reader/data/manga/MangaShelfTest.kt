@@ -93,6 +93,15 @@ class MangaShelfTest {
     }
 
     @Test
+    fun knowsTheFolderMihonDownloadsInto() {
+        assertTrue(MangaShelf.isMihons(picked("Mihon")))
+        assertTrue(MangaShelf.isMihons(picked("Comics/downloads")))
+        assertTrue("any name, if its backups are there", MangaShelf.isMihons(picked("Comics"), newestBackup = 1L))
+        // Android's own folder for files from the web.
+        assertFalse(MangaShelf.isMihons(picked("Download/Manga")))
+    }
+
+    @Test
     fun knowsAFolderInsideAnother() {
         assertTrue(MangaShelf.isInside(picked("Mihon/downloads"), picked("Mihon")))
         assertFalse(MangaShelf.isInside(picked("Mihon"), picked("Mihon")))
@@ -194,5 +203,19 @@ class MangaShelfTest {
         val m = MangaPageLook(grey = true).matrix()
         for (channel in 0..2) assertEquals(listOf(0.2126f, 0.7152f, 0.0722f), (0..2).map { m[channel * 5 + it] })
         assertFalse(MangaPageLook(grey = true).plain)
+    }
+
+    @Test
+    fun anOnlyChapterThatIsBegunCountsItsPages() {
+        val begun = chapter("one", 1, MangaReadStatus.IN_PROGRESS).copy(lastPage = 5, pageCount = 8)
+        val library = MangaLibrarySnapshot(
+            series = listOf(series("one"), series("two")),
+            chapters = listOf(begun, begun.copy(seriesId = "two"), chapter("two", 2)),
+        )
+        val entries = MangaShelf.entries(library).associateBy { it.series.seriesId }
+        assertEquals(0.75f, entries.getValue("one").progress)
+        assertTrue(entries.getValue("one").underWay)
+        assertEquals("chapters are counted as soon as there are two", 0f, entries.getValue("two").progress)
+        assertFalse(entries.getValue("two").underWay)
     }
 }

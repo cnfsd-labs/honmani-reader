@@ -503,4 +503,35 @@ class MangaLibraryStoreTest {
         assertEquals(listOf(4_000L, 30_000L), store.chaptersOf(id).map { it.addedAt })
         assertEquals(4_000L, store.seriesById(id)?.addedAt)
     }
+
+    @Test
+    fun aWholeSeriesIsMarkedReadAndPutBackAsItWas() {
+        var now = 1_000L
+        val (store, id) = storeWithChapters(tempFolder.newFolder("marks")) { now }
+        store.recordProgress(id, "ch:1", 19, 20)
+        store.recordProgress(id, "ch:2", 7, 20)
+        now = 5_000L
+        val before = store.markSeries(listOf(id), MangaReadStatus.COMPLETED)
+        assertEquals(6, store.summary(id).readCount)
+        assertEquals("the one read before keeps its day", 1_000L, store.chapterOf(id, "ch:1")!!.lastReadAt)
+        now = 6_000L
+        store.restoreMarks(before)
+        assertEquals(1, store.summary(id).readCount)
+        val second = store.chapterOf(id, "ch:2")!!
+        assertEquals(MangaReadStatus.IN_PROGRESS to 7, second.status to second.lastPage)
+        assertEquals("another device takes it back, too", 6_000L, second.updatedAt)
+        assertEquals(1f, store.seriesById(id)!!.highestChapterRead)
+        assertEquals(1_000L, store.seriesById(id)!!.lastReadAt)
+        store.markSeries(listOf(id), MangaReadStatus.UNREAD)
+        assertEquals(0, store.summary(id).readCount)
+        assertNull(store.seriesById(id)!!.highestChapterRead)
+    }
+
+    @Test
+    fun severalSeriesGetACategoryAndKeepTheirOthers() {
+        val (store, id) = storeWithChapters(tempFolder.newFolder("shelves")) { 1_000L }
+        store.setCategories(id, listOf("Now", "Funny"))
+        store.changeCategories(listOf(id, "unknown"), added = listOf("Later"), removed = listOf("Now"))
+        assertEquals(listOf("Funny", "Later"), store.seriesById(id)!!.categories)
+    }
 }

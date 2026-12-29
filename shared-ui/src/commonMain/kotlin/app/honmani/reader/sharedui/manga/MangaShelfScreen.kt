@@ -29,9 +29,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -62,7 +64,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -81,16 +85,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.honmani.reader.data.manga.MangaLibraryStore
+import app.honmani.reader.data.manga.MangaReadStatus
 import app.honmani.reader.data.manga.MangaSeries
 import app.honmani.reader.data.manga.MangaSeriesStatus
 import app.honmani.reader.data.manga.MangaShelf
@@ -105,12 +117,21 @@ import app.honmani.reader.sharedui.platform.LocalPlatformActions
 import app.honmani.reader.sharedui.platform.PickedPlatformFile
 import app.honmani.reader.sharedui.platform.PlatformBackHandler
 import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.action_clear_selection
 import app.honmani.reader.sharedui.resources.action_close
 import app.honmani.reader.sharedui.resources.action_dismiss
 import app.honmani.reader.sharedui.resources.action_search
+import app.honmani.reader.sharedui.resources.action_undo
+import app.honmani.reader.sharedui.resources.ic_folder
 import app.honmani.reader.sharedui.resources.ic_history
+import app.honmani.reader.sharedui.resources.ic_not_started
+import app.honmani.reader.sharedui.resources.ic_select_all
+import app.honmani.reader.sharedui.resources.library_book_not_selected
+import app.honmani.reader.sharedui.resources.library_book_selected
 import app.honmani.reader.sharedui.resources.library_continue_reading
 import app.honmani.reader.sharedui.resources.library_filter_finished
+import app.honmani.reader.sharedui.resources.library_select_toggle
+import app.honmani.reader.sharedui.resources.library_selected
 import app.honmani.reader.sharedui.resources.library_selection_details
 import app.honmani.reader.sharedui.resources.manga_add
 import app.honmani.reader.sharedui.resources.manga_add_folder
@@ -121,6 +142,7 @@ import app.honmani.reader.sharedui.resources.manga_ahead_begun
 import app.honmani.reader.sharedui.resources.manga_ahead_read
 import app.honmani.reader.sharedui.resources.manga_ahead_title
 import app.honmani.reader.sharedui.resources.manga_backup_hint
+import app.honmani.reader.sharedui.resources.manga_categories
 import app.honmani.reader.sharedui.resources.manga_chapters
 import app.honmani.reader.sharedui.resources.manga_empty_folders_message
 import app.honmani.reader.sharedui.resources.manga_empty_message
@@ -133,17 +155,23 @@ import app.honmani.reader.sharedui.resources.manga_import_failed
 import app.honmani.reader.sharedui.resources.manga_import_file
 import app.honmani.reader.sharedui.resources.manga_imported
 import app.honmani.reader.sharedui.resources.manga_importing
+import app.honmani.reader.sharedui.resources.manga_mark_read
+import app.honmani.reader.sharedui.resources.manga_mark_unread
+import app.honmani.reader.sharedui.resources.manga_marked_read
+import app.honmani.reader.sharedui.resources.manga_marked_unread
 import app.honmani.reader.sharedui.resources.manga_new_chapters
 import app.honmani.reader.sharedui.resources.manga_none_here
 import app.honmani.reader.sharedui.resources.manga_not_on_device
 import app.honmani.reader.sharedui.resources.manga_not_on_device_title
 import app.honmani.reader.sharedui.resources.manga_open_mihon_failed
 import app.honmani.reader.sharedui.resources.manga_own_server
+import app.honmani.reader.sharedui.resources.manga_page_of
 import app.honmani.reader.sharedui.resources.manga_read_count
 import app.honmani.reader.sharedui.resources.manga_refresh
 import app.honmani.reader.sharedui.resources.manga_scanning
 import app.honmani.reader.sharedui.resources.manga_search_hint
 import app.honmani.reader.sharedui.resources.manga_search_mihon
+import app.honmani.reader.sharedui.resources.manga_select_all_shown
 import app.honmani.reader.sharedui.resources.manga_show_all
 import app.honmani.reader.sharedui.resources.manga_sort_added
 import app.honmani.reader.sharedui.resources.manga_sort_new_chapters
@@ -154,6 +182,7 @@ import app.honmani.reader.sharedui.resources.sort_hardest
 import app.honmani.reader.sharedui.resources.sort_title
 import app.honmani.reader.ui.DifficultyBadge
 import app.honmani.reader.ui.MangaArt
+import app.honmani.reader.ui.PullDownSheet
 import app.honmani.reader.ui.SwipeableSnackbarHost
 import app.honmani.reader.ui.library.ABOVE_TOOLBAR
 import app.honmani.reader.ui.library.ActionTooltip
@@ -165,6 +194,7 @@ import app.honmani.reader.ui.library.FinishedLink
 import app.honmani.reader.ui.library.ListColumns
 import app.honmani.reader.ui.library.PlaceholderCover
 import app.honmani.reader.ui.library.ReadingStatus
+import app.honmani.reader.ui.library.SelectedCover
 import app.honmani.reader.ui.library.ShelfRow
 import app.honmani.reader.ui.library.SortMenuButton
 import app.honmani.reader.ui.library.StatusFilters
@@ -188,6 +218,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.painterResource
@@ -245,12 +276,15 @@ fun MangaShelfScreen(
     var category by rememberSaveable { mutableStateOf<String?>(null) }
     var history by rememberSaveable { mutableStateOf(false) }
     val asList by container.appearanceSettings.shelfAsList.collectAsStateWithLifecycle()
+    val coverSize by container.appearanceSettings.coverSize.collectAsStateWithLifecycle()
     val hideFinished by container.appearanceSettings.hideFinished.collectAsStateWithLifecycle()
     var gone by rememberSaveable { mutableStateOf(false) }
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var adding by rememberSaveable { mutableStateOf(false) }
     var detailsFor by rememberSaveable { mutableStateOf<String?>(null) }
+    var chosen by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    var shelving by rememberSaveable { mutableStateOf(false) }
     var importing by remember { mutableStateOf<String?>(null) }
     val gridState = rememberLazyGridState()
     val addFolder = rememberMangaFolderAdder()
@@ -273,6 +307,25 @@ fun MangaShelfScreen(
         val shelf = if (gone) entries.filter { !it.onDevice } else onDevice
         MangaShelf.sorted(shelf, sort, ::difficulty)
             .filter { inCategory(it) && (filter == null || it.status.reading() == filter) && !(leaveOut && it.status == MangaSeriesStatus.FINISHED) && MangaShelf.matches(it.series, query) }
+    }
+
+    // Only what can be seen is changed: one that left the shelf meanwhile is no longer selected.
+    val selected = remember(chosen, shown) { shown.map { it.series.seriesId }.filter { it in chosen } }
+    val selecting = selected.isNotEmpty()
+    fun toggle(id: String) {
+        chosen = if (id in selected) selected - id else selected + id
+    }
+    fun mark(status: MangaReadStatus) {
+        val ids = selected
+        chosen = emptyList()
+        libraryScope.launch {
+            // Writes the whole library file.
+            val before = withContext(Dispatchers.IO) { store.markSeries(ids, status) }
+            val text = getPluralString(if (status == MangaReadStatus.COMPLETED) Res.plurals.manga_marked_read else Res.plurals.manga_marked_unread, ids.size, ids.size)
+            if (messages.showSnackbar(text, getString(Res.string.action_undo), duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) {
+                withContext(Dispatchers.IO) { store.restoreMarks(before) }
+            }
+        }
     }
 
     LaunchedEffect(folders) { folders.scanOnce() }
@@ -310,6 +363,7 @@ fun MangaShelfScreen(
     }
     PlatformBackHandler(enabled = gone && !searching) { gone = false }
     PlatformBackHandler(enabled = searching) { endSearch() }
+    PlatformBackHandler(enabled = selecting) { chosen = emptyList() }
     LaunchedEffect(searching) { onSearching(searching) }
 
     fun importFile() {
@@ -361,7 +415,17 @@ fun MangaShelfScreen(
     // As in the library: on top in a wide window.
     val onTop = LocalLayoutMode.current == LayoutMode.Expanded
     val toolbar: @Composable () -> Unit = {
-        if (searching) {
+        if (selecting) {
+            SeriesSelectionBar(
+                count = selected.size,
+                allSelected = selected.size == shown.size,
+                onClear = { chosen = emptyList() },
+                onSelectAll = { chosen = shown.map { it.series.seriesId } },
+                onCategories = { shelving = true },
+                onRead = { mark(MangaReadStatus.COMPLETED) },
+                onUnread = { mark(MangaReadStatus.UNREAD) },
+            )
+        } else if (searching) {
             ToolbarSearchField(query, stringResource(Res.string.manga_search_hint), onSearch = { query = it }, onEndSearch = ::endSearch)
         } else if (entries.isNotEmpty()) {
             if (categories.isNotEmpty() && !gone) {
@@ -401,6 +465,8 @@ fun MangaShelfScreen(
                     onHideFinished = container.appearanceSettings::setHideFinished,
                     asList = asList,
                     onAsList = container.appearanceSettings::setShelfAsList,
+                    coverSize = coverSize,
+                    onCoverSize = container.appearanceSettings::setCoverSize,
                 )
                 if (hasHistory) {
                     ActionTooltip(stringResource(Res.string.manga_history)) {
@@ -442,7 +508,7 @@ fun MangaShelfScreen(
                     val lastNext = remember { arrayOf(next) }
                     if (next != null) lastNext[0] = next
                     AnimatedVisibility(
-                        visible = next != null && !searching,
+                        visible = next != null && !searching && !selecting,
                         enter = if (motion) fadeIn(motionEffects()) + expandVertically(motionSpatial()) else EnterTransition.None,
                         exit = if (motion) fadeOut(motionEffects()) + shrinkVertically(motionSpatial()) else ExitTransition.None,
                         modifier = Modifier.tucksAway(tuck.tucked),
@@ -542,7 +608,7 @@ fun MangaShelfScreen(
                         if (goneCount > 0 && !gone) GoneLink(goneCount) { openGone() }
                     }
                     else -> LazyVerticalGrid(
-                        columns = if (asList) ListColumns else CoverColumns,
+                        columns = if (asList) ListColumns else CoverColumns(coverSize),
                         state = gridState,
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = bottomInset + 16.dp),
@@ -559,12 +625,13 @@ fun MangaShelfScreen(
                                 onOpen = {
                                     val id = entry.series.seriesId
                                     val next = store.nextChapterToContinue(id)
-                                    if (next != null) onOpenChapter(id, next.canonicalChapterKey) else onOpenSeries(id)
+                                    if (selecting) toggle(id) else if (next != null) onOpenChapter(id, next.canonicalChapterKey) else onOpenSeries(id)
                                 },
-                                onDetails = { detailsFor = entry.series.seriesId },
+                                onDetails = { if (selecting) toggle(entry.series.seriesId) else detailsFor = entry.series.seriesId },
                                 onChapters = { onOpenSeries(entry.series.seriesId) },
                                 modifier = if (motion) Modifier.animateItem() else Modifier,
                                 asList = asList,
+                                selected = if (selecting) entry.series.seriesId in selected else null,
                             )
                         }
                         if (finishedLeftOut > 0) {
@@ -593,6 +660,20 @@ fun MangaShelfScreen(
             },
             onDismiss = { history = false },
         )
+    }
+
+    if (shelving && selecting) {
+        val all = remember(library, selected) { library.series.filter { it.seriesId in selected }.map { it.categories.orEmpty().toSet() } }
+        // On are those that every one of them is in.
+        val shared = categories.filter { name -> all.all { name in it } }
+        PullDownSheet(onDismiss = { shelving = false }) {
+            Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
+                CategoryChooser(categories, shared) { wanted ->
+                    val ids = selected
+                    container.applicationScope.launch(Dispatchers.IO) { store.changeCategories(ids, wanted - shared.toSet(), shared - wanted.toSet()) }
+                }
+            }
+        }
     }
 
     if (adding) {
@@ -653,8 +734,53 @@ fun MangaShelfScreen(
                 detailsFor = null
                 onOpenSeries(entry.series.seriesId)
             },
+            onSelect = {
+                detailsFor = null
+                chosen = listOf(entry.series.seriesId)
+            },
             onDismiss = { detailsFor = null },
         )
+    }
+}
+
+/** Replaces the shelf's buttons while series are selected: the count, then what can be done with all of them. */
+@Composable
+private fun SeriesSelectionBar(
+    count: Int,
+    allSelected: Boolean,
+    onClear: () -> Unit,
+    onSelectAll: () -> Unit,
+    onCategories: () -> Unit,
+    onRead: () -> Unit,
+    onUnread: () -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 4.dp)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape)
+            .padding(horizontal = 4.dp),
+    ) {
+        BarButton(Res.string.action_clear_selection, rememberVectorPainter(Icons.Filled.Close), onClear)
+        Text(
+            pluralStringResource(Res.plurals.library_selected, count, count),
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).padding(horizontal = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        BarButton(Res.string.manga_select_all_shown, painterResource(Res.drawable.ic_select_all), onSelectAll, enabled = !allSelected)
+        BarButton(Res.string.manga_categories, painterResource(Res.drawable.ic_folder), onCategories)
+        BarButton(Res.string.manga_mark_unread, painterResource(Res.drawable.ic_not_started), onUnread)
+        BarButton(Res.string.manga_mark_read, rememberVectorPainter(Icons.Filled.CheckCircle), onRead)
+    }
+}
+
+@Composable
+private fun BarButton(label: StringResource, icon: Painter, onClick: () -> Unit, enabled: Boolean = true) {
+    ActionTooltip(stringResource(label)) {
+        IconButton(onClick = onClick, enabled = enabled) { Icon(icon, contentDescription = stringResource(label)) }
     }
 }
 
@@ -737,20 +863,30 @@ private fun MangaCard(
     onChapters: () -> Unit,
     modifier: Modifier = Modifier,
     asList: Boolean = false,
+    /** Whether it is among the selected; null while none are. */
+    selected: Boolean? = null,
 ) {
+    val begun = entry.begun
+    val readTo = if (begun != null) {
+        stringResource(Res.string.manga_page_of, begun.lastPage + 1, begun.pageCount)
+    } else {
+        stringResource(Res.string.manga_read_count, entry.read, entry.known)
+    }
     if (asList) {
         ShelfRow(
             title = entry.series.title,
-            detail = stringResource(Res.string.manga_read_count, entry.read, entry.known),
-            progress = if (entry.read in 1..<entry.known) entry.read.toFloat() / entry.known else null,
+            detail = readTo,
+            progress = entry.progress.takeIf { entry.underWay },
             finished = entry.status == MangaSeriesStatus.FINISHED,
             difficulty = difficulty,
             skill = skill,
             onOpen = onOpen,
             onLongPress = onDetails,
             modifier = modifier,
+            selecting = selected != null,
+            selected = selected == true,
             trailing = {
-                IconButton(onClick = onChapters) {
+                if (selected == null) IconButton(onClick = onChapters) {
                     Icon(
                         Icons.AutoMirrored.Filled.List,
                         contentDescription = stringResource(Res.string.manga_chapters),
@@ -762,21 +898,29 @@ private fun MangaCard(
         return
     }
     val interactions = remember { MutableInteractionSource() }
+    val selectedState = selected?.let { stringResource(if (it) Res.string.library_book_selected else Res.string.library_book_not_selected) }
     Column(
         modifier = modifier
             .combinedClickable(
                 interactionSource = interactions,
                 indication = LocalIndication.current,
                 role = Role.Button,
+                onClickLabel = if (selected != null) stringResource(Res.string.library_select_toggle) else null,
                 onClick = onOpen,
-                onLongClickLabel = stringResource(Res.string.library_selection_details),
+                onLongClickLabel = stringResource(if (selected != null) Res.string.library_select_toggle else Res.string.library_selection_details),
                 onLongClick = onDetails,
             )
-            .onSecondaryClick(onDetails),
+            .onSecondaryClick(onDetails)
+            .semantics {
+                if (selected != null && selectedState != null) {
+                    this.selected = selected
+                    stateDescription = selectedState
+                }
+            },
     ) {
         Box(Modifier.pressScale(interactions)) {
             MangaCover(entry.series, dataDir, shadow = true)
-            val inProgress = entry.read > 0 && entry.read < entry.known
+            val inProgress = entry.underWay
             if (difficulty != null) {
                 // In the same corner as on a book, above the progress bar.
                 DifficultyBadge(
@@ -785,7 +929,8 @@ private fun MangaCard(
                     modifier = Modifier.align(Alignment.BottomStart).padding(start = 5.dp, bottom = if (inProgress) 18.dp else 5.dp),
                 )
             }
-            if (inProgress) CoverProgress(entry.read.toFloat() / entry.known, Modifier.align(Alignment.BottomCenter))
+            if (inProgress) CoverProgress(entry.progress, Modifier.align(Alignment.BottomCenter))
+            if (selected == true) SelectedCover()
             if (entry.status == MangaSeriesStatus.FINISHED) {
                 Icon(
                     imageVector = Icons.Filled.CheckCircle,
@@ -804,7 +949,7 @@ private fun MangaCard(
         // The button beside the count: beside the title it took a quarter of its room.
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = stringResource(Res.string.manga_read_count, entry.read, entry.known),
+                text = readTo,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -812,7 +957,9 @@ private fun MangaCard(
                 modifier = Modifier.weight(1f),
             )
             // With a mouse nobody thinks of a long press.
-            if (LocalPlatformActions.current.isDesktop) {
+            if (selected != null) {
+                Spacer(Modifier.height(32.dp))
+            } else if (LocalPlatformActions.current.isDesktop) {
                 IconButton(onClick = onDetails, modifier = Modifier.size(28.dp).shownWhilePointed(interactions)) {
                     Icon(Icons.Filled.MoreVert, contentDescription = stringResource(Res.string.library_selection_details))
                 }

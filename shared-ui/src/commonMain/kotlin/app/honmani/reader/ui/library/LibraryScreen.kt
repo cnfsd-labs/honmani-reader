@@ -58,8 +58,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -78,6 +78,7 @@ import app.honmani.reader.data.library.BookFormat
 import app.honmani.reader.data.library.FolderResult
 import app.honmani.reader.data.ocr.PdfOcrJobState
 import app.honmani.reader.data.opds.AutoImportStatus
+import app.honmani.reader.data.settings.CoverSize
 import app.honmani.reader.data.stats.Milestone
 import app.honmani.reader.readaloud.AudiobookExportResult
 import app.honmani.reader.sharedui.manga.MangaShelfScreen
@@ -546,6 +547,7 @@ fun LibraryScreen(
             )
         } else {
         val shelfAsList by container.appearanceSettings.shelfAsList.collectAsStateWithLifecycle()
+        val coverSize by container.appearanceSettings.coverSize.collectAsStateWithLifecycle()
         LibraryContent(
             difficulty = { book ->
                 if (showDifficulty) grades[book.contentHash]?.difficulty?.score?.takeIf { it > 0 } else null
@@ -595,6 +597,8 @@ fun LibraryScreen(
             onHideFinished = viewModel::setHideFinished,
             asList = shelfAsList,
             onAsList = container.appearanceSettings::setShelfAsList,
+            coverSize = coverSize,
+            onCoverSize = container.appearanceSettings::setCoverSize,
             onDismissContinue = viewModel::dismissContinue,
             highlightedBook = highlightedBook,
             onHighlightDone = { highlightedBook = null },
@@ -770,6 +774,8 @@ private fun LibraryContent(
     /** The shelf is a list instead of covers. */
     asList: Boolean = false,
     onAsList: (Boolean) -> Unit = {},
+    coverSize: CoverSize = CoverSize.MEDIUM,
+    onCoverSize: (CoverSize) -> Unit = {},
     onDismissContinue: () -> Unit = {},
     /** A book to scroll to and mark for a moment (after "Show" on an added book); null: none. */
     highlightedBook: Long? = null,
@@ -940,6 +946,8 @@ private fun LibraryContent(
                 onHideFinished = onHideFinished,
                 asList = asList,
                 onAsList = onAsList,
+                coverSize = coverSize,
+                onCoverSize = onCoverSize,
                 onToggleFolders = { onSetFoldersOpen(!uiState.foldersOpen) },
             )
         }
@@ -1092,7 +1100,7 @@ private fun LibraryContent(
                     enabled = onRefresh != null && !selecting,
                 ) {
                     LazyVerticalGrid(
-                        columns = if (asList) ListColumns else CoverColumns,
+                        columns = if (asList) ListColumns else CoverColumns(coverSize),
                         state = gridState,
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = bottomInset + 16.dp),
@@ -1386,15 +1394,29 @@ private fun LibraryContent(
 /** Saves the selected book ids across rotation. */
 private val SelectionSaver = Saver<Set<Long>, LongArray>(save = { it.toLongArray() }, restore = { it.toSet() })
 
-/** At least three covers side by side, even with a large display size; more where they fit. */
-internal object CoverColumns : GridCells {
+/** At least two, three or four covers of a size side by side, even with a large display size; more where they fit. */
+internal data class CoverColumns(private val size: CoverSize) : GridCells {
     override fun Density.calculateCrossAxisCellSizes(availableSize: Int, spacing: Int): List<Int> {
         // A window or tablet has the room for covers whose titles can be read.
-        val least = if (availableSize.toDp() >= WIDE_SHELF) COVER_WIDE_WIDTH else COVER_MIN_WIDTH
-        val count = maxOf(3, (availableSize + spacing) / (least.roundToPx() + spacing))
+        val least = (if (availableSize.toDp() >= WIDE_SHELF) COVER_WIDE_WIDTH else COVER_MIN_WIDTH) * size.scale
+        val count = maxOf(size.fewest, (availableSize + spacing) / (least.roundToPx() + spacing))
         return with(GridCells.Fixed(count)) { calculateCrossAxisCellSizes(availableSize, spacing) }
     }
 }
+
+private val CoverSize.fewest: Int
+    get() = when (this) {
+        CoverSize.SMALL -> 4
+        CoverSize.MEDIUM -> 3
+        CoverSize.LARGE -> 2
+    }
+
+private val CoverSize.scale: Float
+    get() = when (this) {
+        CoverSize.SMALL -> 0.8f
+        CoverSize.MEDIUM -> 1f
+        CoverSize.LARGE -> 1.55f
+    }
 
 private val COVER_MIN_WIDTH = 96.dp
 private val COVER_WIDE_WIDTH = 128.dp

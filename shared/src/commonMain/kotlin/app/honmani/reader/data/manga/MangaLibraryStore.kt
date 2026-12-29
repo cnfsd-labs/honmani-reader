@@ -459,6 +459,52 @@ class MangaLibraryStore(
         }
     }
 
+    /**
+     * Sets whole series read or unread: read are the chapters on this device, unread is everything known. The result
+     * is what they were before, for [restoreMarks].
+     */
+    fun markSeries(seriesIds: Collection<String>, status: MangaReadStatus): MangaLibrarySnapshot = synchronized(lock) {
+        val series = seriesIds.mapNotNull { seriesMap[it] }
+        val wanted = series.mapTo(HashSet()) { it.seriesId }
+        val chapters = chaptersMap.values.filter {
+            it.seriesId in wanted && it.status != status && (it.isDownloaded || status == MangaReadStatus.UNREAD)
+        }
+        for (chapter in chapters) markLocked(chapter.seriesId, chapter.canonicalChapterKey, status, null, null)
+        persistAndPublishLocked()
+        MangaLibrarySnapshot(series = series, chapters = chapters)
+    }
+
+    /** Takes [markSeries] back; what changed about the chapters otherwise stays. */
+    fun restoreMarks(before: MangaLibrarySnapshot) {
+        synchronized(lock) {
+            val ts = now()
+            for (old in before.chapters) {
+                val key = old.seriesId to old.canonicalChapterKey
+                val chapter = chaptersMap[key] ?: continue
+                // Newer than the mark, so another device takes it back as well.
+                chaptersMap[key] = chapter.copy(status = old.status, lastPage = old.lastPage, lastReadAt = old.lastReadAt, updatedAt = ts)
+            }
+            for (old in before.series) {
+                seriesMap[old.seriesId]?.let {
+                    seriesMap[old.seriesId] = it.copy(highestChapterRead = old.highestChapterRead, lastReadAt = old.lastReadAt)
+                }
+            }
+            persistAndPublishLocked()
+        }
+    }
+
+    /** Puts several series on the shelves [added] and takes them off [removed]; their other ones stay. */
+    fun changeCategories(seriesIds: Collection<String>, added: List<String>, removed: List<String>) {
+        synchronized(lock) {
+            for (id in seriesIds) {
+                val existing = seriesMap[id] ?: continue
+                val chosen = cleanCategories(existing.categories.orEmpty() - removed.toSet() + added)
+                if (existing.categories.orEmpty() != chosen) seriesMap[id] = existing.copy(categories = chosen, updatedAt = now())
+            }
+            persistAndPublishLocked()
+        }
+    }
+
     /** Deletes the files of those chapters the app holds itself ([isOwnFile]); what was read is kept. */
     fun deleteFiles(seriesId: String, canonicalChapterKeys: Collection<String>) {
         val files = synchronized(lock) {

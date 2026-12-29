@@ -34,6 +34,14 @@ class WordAtTapTest {
     }
 
     @Test
+    fun aTapOnASignThatDrawsOutAWordMeansTheWord() {
+        assertEquals(0, wordAt("自分ーー", 3))
+        assertEquals(0, wordAt("メシー", 2))
+        assertEquals(3, wordAt("手術…メシ〜", 5))
+        assertEquals("nothing before it", 0, wordAt("ー", 0))
+    }
+
+    @Test
     fun unknownTextIsStillTappedCharacterByCharacter() {
         assertEquals(2, wordAt("䨺䨻䨼", 2))
         assertEquals(2, wordAt("𠮷𠮷", 3))
