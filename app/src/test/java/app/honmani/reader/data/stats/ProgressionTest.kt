@@ -14,7 +14,7 @@ class ProgressionTest {
         days: List<DayTotal> = emptyList(),
         finished: List<LocalDate?> = emptyList(),
         wordsLearned: Int = 0,
-        ankiCards: Int = 0,
+        ankiCards: Int? = 0,
     ) = ProgressionData(days, finished, wordsLearned, ankiCards)
 
     private fun List<Milestone>.of(kind: MilestoneKind, goal: Long) = single { it.kind == kind && it.goal == goal }
@@ -82,6 +82,13 @@ class ProgressionTest {
         val undated = Progression.milestones(data(finished = listOf(today.minusDays(2), null)), seen, today)
         assertEquals(2, undated.of(MilestoneKind.BOOKS, 1).current)
         assertEquals(today.minusDays(5), undated.of(MilestoneKind.BOOKS, 1).reachedOn)
+    }
+
+    @Test
+    fun aReaderWithoutAnkiHasNoMilestoneForIt() {
+        fun kinds(ankiCards: Int?) = Progression.milestones(data(ankiCards = ankiCards), emptyMap(), today).map { it.kind }.toSet()
+        assertFalse(MilestoneKind.ANKI in kinds(null))
+        assertEquals(MilestoneKind.entries.toSet(), kinds(0))
     }
 
     @Test

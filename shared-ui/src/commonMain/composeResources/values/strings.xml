@@ -3016,6 +3016,8 @@
     <string name="manga_ahead_accept">Take over</string>
     <string name="manga_ahead_always">Always do this</string>
     <string name="manga_search_mihon">Search for “%1$s” in Mihon</string>
+    <string name="manga_search_mihon_any">Search in Mihon</string>
+    <string name="manga_search_mihon_type">Type a title to look for it in Mihon.</string>
     <string name="manga_search_hint">Title</string>
     <string name="manga_sort_new_chapters">Newest chapters</string>
     <string name="manga_sort_added">Added last</string>

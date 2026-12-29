@@ -50,7 +50,8 @@ data class ProgressionData(
     /** One entry per finished book: the day it was finished, null where that isn't known. */
     val finished: List<LocalDate?>,
     val wordsLearned: Int,
-    val ankiCards: Int,
+    /** Null for a reader without Anki, who gets no milestone for it. */
+    val ankiCards: Int?,
 )
 
 /**
@@ -100,7 +101,7 @@ object Progression {
         val finishedDates = data.finished.filterNotNull().sorted()
         val speeds = speeds(days, today)
 
-        return TIERS.flatMap { (kind, goals) ->
+        return TIERS.filterKeys { it != MilestoneKind.ANKI || data.ankiCards != null }.flatMap { (kind, goals) ->
             goals.map { goal ->
                 val (current, fromData) = when (kind) {
                     MilestoneKind.CHARACTERS -> days.sumOf { it.characters } to firstCumulative(days, goal) { it.characters }
@@ -110,7 +111,7 @@ object Progression {
                         finishedDates.getOrNull(goal.toInt() - 1)?.takeIf { finishedDates.size == data.finished.size }
                     MilestoneKind.DAYS -> readingDays.size.toLong() to readingDays.getOrNull(goal.toInt() - 1)
                     MilestoneKind.WORDS_LEARNED -> data.wordsLearned.toLong() to null
-                    MilestoneKind.ANKI -> data.ankiCards.toLong() to null
+                    MilestoneKind.ANKI -> (data.ankiCards ?: 0).toLong() to null
                     MilestoneKind.SPEED -> (speeds.maxOfOrNull { it.second } ?: 0L) to
                         speeds.firstOrNull { it.second >= goal }?.first
                 }

@@ -1444,10 +1444,8 @@ private fun AnswerButtons(revealed: Boolean, nextDays: Int?, asksAgain: Boolean,
                             .weight(1f)
                             .heightIn(min = BUTTON_HEIGHT),
                     ) { AnswerLabel(stringResource(Res.string.review_forgot), stringResource(if (last) Res.string.review_next_at_once else Res.string.review_next_forgot)) }
-                    val gotIt = gotItColors()
                     Button(
                         onClick = { if (revealed && gradeReady) onGotIt() },
-                        colors = ButtonDefaults.buttonColors(containerColor = gotIt.primary, contentColor = gotIt.onPrimary),
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = BUTTON_HEIGHT),

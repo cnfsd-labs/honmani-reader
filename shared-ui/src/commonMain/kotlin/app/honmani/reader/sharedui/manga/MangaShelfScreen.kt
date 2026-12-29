@@ -171,6 +171,8 @@ import app.honmani.reader.sharedui.resources.manga_refresh
 import app.honmani.reader.sharedui.resources.manga_scanning
 import app.honmani.reader.sharedui.resources.manga_search_hint
 import app.honmani.reader.sharedui.resources.manga_search_mihon
+import app.honmani.reader.sharedui.resources.manga_search_mihon_any
+import app.honmani.reader.sharedui.resources.manga_search_mihon_type
 import app.honmani.reader.sharedui.resources.manga_select_all_shown
 import app.honmani.reader.sharedui.resources.manga_show_all
 import app.honmani.reader.sharedui.resources.manga_sort_added
@@ -581,6 +583,17 @@ fun MangaShelfScreen(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             ) {
                 when {
+                    // Nothing here to find: the search is for Mihon alone.
+                    entries.isEmpty() && searching -> Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = bottomInset),
+                    ) {
+                        inMihon?.invoke() ?: Text(
+                            stringResource(Res.string.manga_search_mihon_type),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     entries.isEmpty() -> EmptyShelf(
                         hasFolders = library.watchedFolders.isNotEmpty(),
                         onAddFolder = addFolder,
@@ -589,6 +602,7 @@ fun MangaShelfScreen(
                         onServer = { if (servers.isEmpty()) onAddServer() else adding = true },
                         onRefresh = ::refresh,
                         onMore = { adding = true },
+                        onSearch = { searching = true },
                         modifier = Modifier.padding(bottom = bottomInset),
                     )
                     shown.isEmpty() -> Column(
@@ -1025,8 +1039,11 @@ private fun EmptyShelf(
     onServer: () -> Unit,
     onRefresh: () -> Unit,
     onMore: () -> Unit,
+    /** Opens the search, offered where Mihon is there to look in. */
+    onSearch: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val mihon = LocalPlatformActions.current.isMihonInstalled()
     // Without a dictionary a tapped word finds nothing: not promised then.
     val container = LocalHonmaniContainer.current
     val dictionaries by produceState<List<*>?>(null, container) { container.dictionaryRepository.dictionaries.collect { value = it } }
@@ -1052,11 +1069,13 @@ private fun EmptyShelf(
         if (hasFolders) {
             Button(onClick = onRefresh) { Text(stringResource(Res.string.manga_refresh)) }
             TextButton(onClick = onMore) { Text(stringResource(Res.string.manga_add)) }
+            if (mihon) TextButton(onClick = onSearch) { Text(stringResource(Res.string.manga_search_mihon_any)) }
         } else {
             Button(onClick = onAddFolder) { Text(stringResource(Res.string.manga_add_folder)) }
             TextButton(onClick = onImport) { Text(stringResource(Res.string.manga_import_file)) }
             TextButton(onClick = onServer) { Text(stringResource(Res.string.manga_own_server)) }
-            if (LocalPlatformActions.current.isMihonInstalled()) {
+            if (mihon) {
+                TextButton(onClick = onSearch) { Text(stringResource(Res.string.manga_search_mihon_any)) }
                 Text(
                     text = stringResource(Res.string.manga_add_folder_details),
                     style = MaterialTheme.typography.bodySmall,

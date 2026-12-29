@@ -25,7 +25,10 @@ fun accentLooksWrong(colors: ColorScheme): Boolean {
     return minOf(apart, 360f - apart) < ALIKE
 }
 
-/** The colours of "Got it" beside "Forgot": the accent's, or with a red accent (also pink and orange) green ones. */
+/**
+ * The colours of "Got it" where only colour tells it from "Forgot" (the swiped card, the history): the accent's,
+ * or with a red accent (also pink and orange) green ones. The buttons differ by shape and keep the accent.
+ */
 @Composable
 fun gotItColors(): ColorScheme {
     val colors = MaterialTheme.colorScheme

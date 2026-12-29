@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.honmani.reader.anki.AnkiSettings
 import app.honmani.reader.data.difficulty.StoredDifficulty
 import app.honmani.reader.data.library.BookEntity
 import app.honmani.reader.data.review.ReviewSummary
@@ -90,7 +91,8 @@ class ProgressViewModel(
     private val days: Flow<List<ReadingDayEntity>>,
     private val books: Flow<List<BookEntity>>,
     private val wordsLearned: Flow<Int>,
-    private val ankiCards: Flow<Int>,
+    /** Null while Anki is not used. */
+    private val ankiCards: Flow<Int?>,
     private val store: MilestoneStore,
     /** Book grades by content hash. */
     private val grades: Flow<Map<String, StoredDifficulty>> = flowOf(emptyMap()),
@@ -188,7 +190,10 @@ class ProgressViewModel(
                     wordsLearned = container.wordKnowledge.map { knowledge ->
                         knowledge.progress.values.count { it.steps >= WordProgress.KNOWN }
                     },
-                    ankiCards = container.wordRepository.ankiCards,
+                    // A card once added keeps its milestone, also with Anki switched off since.
+                    ankiCards = combine(container.wordRepository.ankiCards, container.ankiSettings.enabledChoice) { cards, choice ->
+                        cards.takeIf { it > 0 || AnkiSettings.isEnabled(choice, installed = choice == null && container.ankiApi.packageName() != null) }
+                    }.flowOn(Dispatchers.IO),
                     recordedFinished = container.finishedBookDao.observeAll(),
                     store = container.milestoneStore,
                     grades = container.difficultyStore.grades,
