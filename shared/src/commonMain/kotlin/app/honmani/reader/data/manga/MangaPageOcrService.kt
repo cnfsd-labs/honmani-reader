@@ -222,11 +222,11 @@ class MangaPageOcrService(
             return mokuroPage.copy(pageIndex = pageIndex)
         }
         if (!forceRecompute) {
-            cache.get(seriesId, chapterKey, pageIndex)?.let { return it }
+            upToDate(seriesId, chapterKey, pageIndex)?.let { return it }
         }
         return inferenceMutex.withLock {
             if (!forceRecompute) {
-                cache.get(seriesId, chapterKey, pageIndex)?.let { return it }
+                upToDate(seriesId, chapterKey, pageIndex)?.let { return it }
             }
             // A page takes seconds and cannot be stopped halfway: keep the result even if the reader
             // has turned the page meanwhile.
@@ -235,6 +235,10 @@ class MangaPageOcrService(
             }
         }
     }
+
+    /** What was read of a page before, unless it is worth reading again. */
+    private fun upToDate(seriesId: String, chapterKey: String, pageIndex: Int): MangaPageOcr? =
+        cache.get(seriesId, chapterKey, pageIndex)?.takeUnless { it.isOutdated }
 
     /**
      * Non-blocking, cancellable background prefetch of the pages after [currentPage], then of
@@ -255,7 +259,7 @@ class MangaPageOcrService(
             for (nextPage in pages) {
                 ensureActive()
                 if (nextPage in mokuroPages) continue
-                if (cache.get(seriesId, chapterKey, nextPage) != null) continue
+                if (upToDate(seriesId, chapterKey, nextPage) != null) continue
                 try {
                     val img = loader(nextPage) ?: continue
                     ocrPage(
@@ -396,7 +400,7 @@ class MangaPageOcrService(
             val mokuro = mokuroPages[pageIndex]
             val pageOcr = when {
                 mokuro != null -> mokuro.copy(pageIndex = pageIndex)
-                else -> cache.get(seriesId, chapterKey, pageIndex) ?: run {
+                else -> upToDate(seriesId, chapterKey, pageIndex) ?: run {
                     val img = pageLoader(pageIndex)
                     if (img != null) {
                         ocrPage(

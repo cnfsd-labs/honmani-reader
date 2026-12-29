@@ -310,6 +310,8 @@ internal fun MangaBubbleSheet(
         // The height it has been pulled to; null while it is as high as what is in it, up to where it opens.
         var pulled by remember(request.pageIndex, request.bubbleBox) { mutableStateOf<Float?>(null) }
         val natural = remember { floatArrayOf(0f) }
+        // From word to word of a bubble the panel grows, but does not shrink: the next tap finds the page where it was.
+        val highestYet = remember(request.pageIndex, request.bubbleBox) { floatArrayOf(0f) }
         val settling = remember { arrayOf<Job?>(null) }
         val settleSpec = motionSpring<Float>(stiffness = Spring.StiffnessMedium)
         val enlarged by remember(heights.expanded) { derivedStateOf { (pulled ?: 0f) > (natural[0] + heights.expanded) / 2 } }
@@ -341,12 +343,15 @@ internal fun MangaBubbleSheet(
                     val placeable = measurable.measure(
                         if (height == null) {
                             val highest = opens.roundToInt().coerceAtMost(constraints.maxHeight)
-                            constraints.copy(minHeight = least.roundToInt().coerceAtMost(highest), maxHeight = highest)
+                            constraints.copy(minHeight = maxOf(least, highestYet[0]).roundToInt().coerceAtMost(highest), maxHeight = highest)
                         } else {
                             constraints.copy(minHeight = height, maxHeight = height)
                         },
                     )
-                    if (height == null) natural[0] = placeable.height.toFloat()
+                    if (height == null) {
+                        natural[0] = placeable.height.toFloat()
+                        highestYet[0] = natural[0]
+                    }
                     layout(placeable.width, placeable.height) { placeable.place(0, 0) }
                 }
                 .graphicsLayer { translationY = pulled?.let { maxOf(natural[0] - it, 0f) } ?: 0f }

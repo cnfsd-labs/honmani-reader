@@ -66,6 +66,7 @@ import app.honmani.reader.data.library.PronunciationDao
 import app.honmani.reader.data.library.WatchedFolder
 import app.honmani.reader.data.manga.AniListCovers
 import app.honmani.reader.data.manga.AniListTracker
+import app.honmani.reader.data.manga.MangaChapter
 import app.honmani.reader.data.manga.MangaCoverFinder
 import app.honmani.reader.data.manga.MangaGrader
 import app.honmani.reader.data.manga.MangaLibraryStore
@@ -1381,15 +1382,22 @@ abstract class HonmaniContainer {
     val mangaReadAhead: MangaReadAhead by lazy {
         MangaReadAhead(
             scope = applicationScope,
-            enabled = { mangaShelfSettings.readAhead.value && mangaOcrModelStore.isInstalled.value },
+            // Without reading ahead still a few pages of a new series, for the level on its cover.
+            enabled = { (mangaShelfSettings.readAhead.value || appearanceSettings.showDifficulty.value) && mangaOcrModelStore.isInstalled.value },
             scheduler = mangaOcrScheduler,
             candidates = {
-                MangaShelf.toReadAhead(mangaLibraryStore.state.value).filter {
-                    val kept = mangaOcrCache.cachedPageCount(it.seriesId, it.canonicalChapterKey)
-                    it.mokuroHandle == null && (kept == 0 || kept < it.pageCount)
+                val library = mangaLibraryStore.state.value
+                fun kept(chapter: MangaChapter) = mangaOcrCache.cachedPageCount(chapter.seriesId, chapter.canonicalChapterKey)
+                val wanted = if (mangaShelfSettings.readAhead.value) {
+                    MangaShelf.toReadAhead(library).filter { kept(it) == 0 || kept(it) < it.pageCount }
+                } else {
+                    MangaShelf.toSample(library) { kept(it) > 0 }
                 }
+                wanted.filter { it.mokuroHandle == null }
             },
-            start = { startChapterOcr(this, it, inAdvance = true) },
+            start = {
+                startChapterOcr(this, it, inAdvance = true, pages = if (mangaShelfSettings.readAhead.value) Int.MAX_VALUE else MangaReadAhead.SAMPLE_PAGES)
+            },
             onDone = {
                 try {
                     mangaGrader.gradeAll()

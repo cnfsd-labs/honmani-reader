@@ -101,6 +101,32 @@ class MangaPageOcrServiceTest {
         service.close()
     }
 
+    /** Where the characters are is kept only since a later version: without it a tap means the first word. */
+    @Test
+    fun aPageReadByAnOlderVersionIsReadAgain() {
+        val page = RgbImage(1024, 1024, IntArray(1024 * 1024))
+        val cache = MangaOcrCache(folder.root)
+        val nothing = session("images", "blk") {
+            mapOf("blk" to OnnxTensorValue.FloatTensor(floatArrayOf(300f, 300f, 100f, 200f, 0.1f, 0.1f, 0.1f), longArrayOf(1L, 1L, 7L)))
+        }
+        val service = MangaPageOcrService(
+            modelStore = MangaOcrModelStore(folder.root, specs = emptyList()),
+            cache = cache,
+            sessionFactory = { _, _ -> nothing },
+            vocabProvider = { listOf("零", "一") },
+        )
+        fun kept(bubble: MangaBubble) = MangaPageOcr(0, 1024, 1024, listOf(bubble), MangaOcrSource.LOCAL_MANGA_OCR)
+        val old = MangaBubble("a", MangaBox(0.1f, 0.1f, 0.2f, 0.2f), "一")
+        fun read(bubble: MangaBubble): Int = runBlocking {
+            cache.put("series", "1", kept(bubble))
+            service.ocrPage("series", "1", 0, page).bubbles.size
+        }
+        assertEquals(0, read(old))
+        assertEquals(1, read(old.copy(characters = listOf(1, 2, 3, 4))))
+        assertEquals(1, read(old.copy(engine = MangaOcrSource.AI_VISION)))
+        service.close()
+    }
+
     @Test
     fun aCropHasAMarginButStaysOnThePage() {
         val page = RgbImage(100, 200, IntArray(20_000))

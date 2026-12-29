@@ -151,6 +151,30 @@ class MangaShelfTest {
     }
 
     @Test
+    fun aSeriesWithoutAnyTextYetIsSampledOnce() {
+        val library = MangaLibrarySnapshot(
+            series = listOf(series("new"), series("begun", lastRead = 5, highest = 1f)),
+            chapters = listOf(chapter("new", 2), chapter("new", 1), chapter("begun", 1, MangaReadStatus.COMPLETED), chapter("begun", 2), chapter("begun", 3)),
+        )
+        fun sampled(vararg withText: String) =
+            MangaShelf.toSample(library) { "${it.seriesId} ${it.canonicalChapterKey}" in withText }.map { it.seriesId to it.canonicalChapterKey }
+        assertEquals(listOf("begun" to "ch:2", "new" to "ch:1"), sampled())
+        // Any chapter's text will do.
+        assertEquals(listOf("new" to "ch:1"), sampled("begun ch:1"))
+        assertEquals(emptyList<Pair<String, String>>(), sampled("begun ch:1", "new ch:2"))
+    }
+
+    @Test
+    fun thatEveryWordCanBeTappedIsSaidThreeTimesOrUntilItWasDone() {
+        val settings = MangaShelfSettings(FileKeyValueStore(File(temp.root, "device.json")))
+        assertEquals(listOf(true, true, true, false), List(4) { settings.takeWordsHint() })
+        val other = MangaShelfSettings(FileKeyValueStore(File(temp.root, "other.json")))
+        assertTrue(other.takeWordsHint())
+        other.wordsHintDone()
+        assertFalse(other.takeWordsHint())
+    }
+
+    @Test
     fun coversOnlineAreOfferedOnce() {
         val file = File(temp.root, "device.json")
         MangaShelfSettings(FileKeyValueStore(file)).run {

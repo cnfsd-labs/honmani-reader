@@ -118,4 +118,9 @@ class MangaReadAhead(
             }
         }
     }
+
+    companion object {
+        /** So many pages of a new series are read to tell how difficult it is; the first few are often pictures. */
+        const val SAMPLE_PAGES = 20
+    }
 }

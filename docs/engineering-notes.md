@@ -379,6 +379,8 @@ area, only if the code can't show it: the reason and what breaks otherwise, not 
   character's entry below is not recorded.
 - **A sign that leans on the letter before it** (ー, 〜, 々; `JapaneseText.leansOnBefore`): a tap on it means the word before it, in books too, and one
   alone is never recorded. The dictionaries do have entries for them.
+- **A word tapped beside the one meant** is taken back by the next tap in the same bubble within 3 s (`LookupRecorder.recordTap`), unless something was
+  done with it. The panel keeps the word before until the next is found, and its height over one bubble only grows, so it does not jump.
 - **Particles get no card** (`PARTICLES` in `ReviewDao`) unless starred: in a manga a finger often lands on の. They stay in the word list.
 - **Manga picture on review answers** (`MangaPictures`, `MangaPictureStore`): the panel around the bubble is cut out of the page when a word is
   looked up and kept in `noBackupDir/manga-pictures`, because chapters get deleted while their words are still learned. Words of one panel share a file;
@@ -396,7 +398,8 @@ area, only if the code can't show it: the reason and what breaks otherwise, not 
   - Keep `Backup.SETTING_TYPES` aligned with persisted/restored setting keys and types (`BackupSettingKeysTest`).
 - **An open chapter is read ahead to its end**, then the pages before, stopped when the chapter is left: it is read anyway, and "Find in this chapter" needs it.
 - **Reading ahead** (`MangaReadAhead`, off by default) runs through the same scheduler as a chapter asked for, which replaces it; a cancel keeps it
-  quiet until it is switched on or asked for again. `MangaGrader` grades from the cached text, per device, apart from the books' grades.
+  quiet until it is switched on or asked for again. Switched off, it still reads `SAMPLE_PAGES` of a series without any text, unannounced, for the
+  level on the cover (not with levels hidden or the battery low). `MangaGrader` grades from the cached text, per device, apart from the books' grades.
 - **Two bubbles in one box, small numbers, large signs** (`MangaTextColumns`, `ComicTextDetector`): the columns of one bubble begin at the same height,
   so a box is cut where a column begins more than 1.2 characters off or stands more than 3.2 away. Numbers standing upright in a column are read once
   more from a larger cut-out, taken only if that gives more digits. Boxes between 0.2 and 0.4 count where nothing surer is. All three measured on 39

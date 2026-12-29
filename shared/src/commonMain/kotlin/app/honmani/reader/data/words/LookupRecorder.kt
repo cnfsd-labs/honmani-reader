@@ -5,6 +5,8 @@ import app.honmani.reader.data.review.ReviewRepository
 import app.honmani.reader.lookup.JapaneseText
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -34,7 +36,29 @@ class LookupRecorder(
     private val io: CoroutineDispatcher = Dispatchers.IO,
     /** What an added Anki deck says a word means; null: no deck has it. */
     private val meaningInDecks: suspend (expression: String, reading: String) -> String? = { _, _ -> null },
+    private val now: () -> Long = System::currentTimeMillis,
 ) {
+    private class Last(val undo: LookupUndo, val sentence: String, val start: Int, val at: Long)
+
+    private val tapping = Mutex()
+
+    /** The lookup a tap beside it can still turn out to replace. */
+    private var last: Last? = null
+
+    /**
+     * Records a word tapped in a sentence. Tapped within [SLIP_MS] of another word of that sentence, it is the one that
+     * was meant, and the other is taken back: a finger hides several words of a speech bubble.
+     */
+    suspend fun recordTap(word: LookedUpWord): LookupUndo? = tapping.withLock {
+        val slip = last?.takeIf { it.sentence == word.sentence && it.start != word.surfaceStart && now() - it.at in 0 until SLIP_MS }
+        last = null
+        if (slip != null) undo(slip.undo)
+        record(word).also { undo -> if (undo != null) last = Last(undo, word.sentence, word.surfaceStart, now()) }
+    }
+
+    /** The reader did something with the word (a star, a card, an answer): it was meant. */
+    suspend fun keepLast() = tapping.withLock { last = null }
+
     /** Records [word]; the result describes what changed, null if nothing did. */
     suspend fun record(word: LookedUpWord): LookupUndo? {
         // A lone ー or 々 has a dictionary entry, too, but is nothing to learn.
@@ -57,5 +81,10 @@ class LookupRecorder(
         val saved = undo.word ?: return
         words.undo(saved)
         withContext(io) { progress.revert(saved.wordId, undo.progress) }
+    }
+
+    companion object {
+        /** Long enough to see that it is the wrong word, too short to read what it means. */
+        const val SLIP_MS = 3_000L
     }
 }

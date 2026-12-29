@@ -204,4 +204,12 @@ data class MangaPageOcr(
     val imageHeight: Int,
     val bubbles: List<MangaBubble>,
     val source: MangaOcrSource,
-)
+) {
+    /**
+     * Read by a version of the app that did not keep where the characters are: a tap could only mean a bubble's first
+     * word. Worth reading again, but not over what an AI read since.
+     */
+    val isOutdated: Boolean
+        get() = source == MangaOcrSource.LOCAL_MANGA_OCR && bubbles.isNotEmpty() &&
+            bubbles.all { it.engine == MangaOcrSource.LOCAL_MANGA_OCR && it.characters.isEmpty() }
+}

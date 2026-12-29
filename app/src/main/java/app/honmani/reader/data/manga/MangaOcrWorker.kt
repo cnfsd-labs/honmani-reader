@@ -57,7 +57,9 @@ class MangaOcrWorker(
         val opened = openChapterInPlace(chapter, snapshot.watchedFolders)
             ?: return failure(seriesId, chapterKey, chapterTitle, applicationContext.getString(R.string.manga_ocr_chapter_missing))
 
-        val totalPages = opened.source.pageCount.coerceAtLeast(inputData.getInt(KEY_PAGE_COUNT, 0))
+        // Fewer than the chapter has: a sample for the level on the cover, which nobody asked for and is not announced.
+        val totalPages = inputData.getInt(KEY_PAGE_COUNT, 0).takeIf { it in 1 until opened.source.pageCount } ?: opened.source.pageCount
+        val quiet = totalPages < opened.source.pageCount
         val manager = applicationContext.getSystemService(NotificationManager::class.java)
         val notificationId = notificationIdFor(seriesId, chapterKey)
         var lastPostedMs = 0L
@@ -80,7 +82,7 @@ class MangaOcrWorker(
                     KEY_TOTAL_PAGES to totalPages,
                 ),
             )
-            runInForeground(
+            if (!quiet) runInForeground(
                 notificationId = notificationId,
                 chapterTitle = chapterTitle,
                 completed = 0,
@@ -90,7 +92,7 @@ class MangaOcrWorker(
             container.mangaPageOcrService.ocrChapter(
                 seriesId = seriesId,
                 chapterKey = chapterKey,
-                pageCount = opened.source.pageCount,
+                pageCount = totalPages,
                 pageLoader = { idx -> opened.source.decodePage(idx, maxDimension = OCR_MAX_DIMENSION) },
                 mokuroPages = opened.mokuroPages,
                 rightToLeft = rightToLeft,
@@ -108,7 +110,7 @@ class MangaOcrWorker(
                                 KEY_TOTAL_PAGES to total,
                             ),
                         )
-                        manager.notify(
+                        if (!quiet) manager.notify(
                             notificationId,
                             buildNotification(chapterTitle, completed, total),
                         )
@@ -121,8 +123,8 @@ class MangaOcrWorker(
                     KEY_SERIES_ID to seriesId,
                     KEY_CHAPTER_KEY to chapterKey,
                     KEY_CHAPTER_TITLE to chapterTitle,
-                    KEY_COMPLETED_PAGES to opened.source.pageCount,
-                    KEY_TOTAL_PAGES to opened.source.pageCount,
+                    KEY_COMPLETED_PAGES to totalPages,
+                    KEY_TOTAL_PAGES to totalPages,
                 ),
             )
         } catch (e: CancellationException) {

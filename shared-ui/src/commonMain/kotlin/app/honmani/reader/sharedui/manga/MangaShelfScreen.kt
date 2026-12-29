@@ -92,6 +92,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -171,7 +172,9 @@ import app.honmani.reader.sharedui.resources.manga_not_on_device_title
 import app.honmani.reader.sharedui.resources.manga_open_mihon_failed
 import app.honmani.reader.sharedui.resources.manga_own_server
 import app.honmani.reader.sharedui.resources.manga_page_of
+import app.honmani.reader.sharedui.resources.manga_page_of_short
 import app.honmani.reader.sharedui.resources.manga_read_count
+import app.honmani.reader.sharedui.resources.manga_read_count_short
 import app.honmani.reader.sharedui.resources.manga_refresh
 import app.honmani.reader.sharedui.resources.manga_scanning
 import app.honmani.reader.sharedui.resources.manga_search_hint
@@ -1009,12 +1012,16 @@ private fun MangaCard(
         // The button beside the count: beside the title it took a quarter of its room.
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = readTo,
+                text = if (begun != null) {
+                    stringResource(Res.string.manga_page_of_short, begun.lastPage + 1, begun.pageCount)
+                } else {
+                    stringResource(Res.string.manga_read_count_short, entry.read, entry.known)
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = quietText(),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).semantics { contentDescription = readTo },
             )
             // With a mouse nobody thinks of a long press.
             if (selected != null) {

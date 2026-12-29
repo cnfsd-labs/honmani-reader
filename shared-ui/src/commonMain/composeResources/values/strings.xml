@@ -3064,7 +3064,7 @@
         <item quantity="one">Estimated from the text of %1$d page</item>
         <item quantity="other">Estimated from the text of %1$d pages</item>
     </plurals>
-    <string name="manga_difficulty_none">The difficulty is worked out once some of its text has been recognised.</string>
+    <string name="manga_difficulty_none">The difficulty appears once Honmani has read a few of its pages.</string>
     <string name="manga_ocr_button">Prepare text</string>
     <string name="manga_ocr_open_failed">This chapter’s pages could not be opened.</string>
     <string name="manga_models_hint">To tap words, download the text recognition once (%1$d MB)</string>
@@ -3143,6 +3143,9 @@
     <string name="manga_status_unread">Unread</string>
     <string name="manga_page">Page %1$d</string>
     <string name="manga_pages_of">Pages %1$s of %2$d</string>
+    <!-- Below a cover, where there is little room: page 3 of 45, and 12 of 200 chapters read. -->
+    <string name="manga_page_of_short">p. %1$d/%2$d</string>
+    <string name="manga_read_count_short">%1$d/%2$d read</string>
     <string name="manga_page_of">Page %1$d of %2$d</string>
     <string name="manga_ocr_pages">Text %1$d/%2$d</string>
     <string name="manga_ocr_some">Text partly ready</string>
@@ -3171,6 +3174,7 @@
     <string name="manga_region_empty">No text found there.</string>
     <string name="manga_region_failed">The text there could not be read. Try again.</string>
     <string name="manga_draw_box">Read text in a box you draw</string>
+    <string name="manga_words_hint">You can tap any word on the page, or here in the sentence.</string>
     <string name="manga_draw_box_hint">Drag a box over the text</string>
     <string name="manga_draw_box_exit">Stop drawing</string>
     <string name="manga_scan_visible">Read what is on screen</string>

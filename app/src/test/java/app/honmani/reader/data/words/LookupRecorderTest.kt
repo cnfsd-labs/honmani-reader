@@ -44,7 +44,7 @@ class LookupRecorderTest {
         reviews = ReviewRepository(database, now = { now }, zone = { ZoneId.of("Europe/Berlin") })
         file = File.createTempFile("word-progress", ".json").also { it.delete() }
         store = WordProgressStore(file)
-        recorder = LookupRecorder(words, reviews, store)
+        recorder = LookupRecorder(words, reviews, store, now = { now })
     }
 
     @After
@@ -95,6 +95,33 @@ class LookupRecorderTest {
         assertTrue("the star is not part of the lookup", back.starred)
         assertEquals(listOf("猫だ。"), words.latestLookups(id).map { it.sentence })
         assertEquals(1, events())
+    }
+
+    @Test
+    fun aWordTappedByMistakeIsTakenBackByTheOneBesideIt() = runTest {
+        val sentence = "犬と猫と鳥だ。"
+        fun tap(word: String) = lookup(word, sentence).copy(surfaceStart = sentence.indexOf(word))
+        recorder.recordTap(tap("犬"))
+        now += 1_000
+        recorder.recordTap(tap("猫"))
+        assertNull(words.find("犬", "よみ"))
+        assertNotNull(words.find("猫", "よみ"))
+
+        // Read before going on: both were meant.
+        now += LookupRecorder.SLIP_MS
+        recorder.recordTap(tap("鳥"))
+        assertNotNull(words.find("猫", "よみ"))
+
+        // Something was done with it.
+        recorder.keepLast()
+        now += 1_000
+        recorder.recordTap(tap("犬"))
+        assertNotNull(words.find("鳥", "よみ"))
+        // Another sentence is no correction.
+        now += 1_000
+        recorder.recordTap(lookup("馬"))
+        assertNotNull(words.find("犬", "よみ"))
+        assertEquals(4, events())
     }
 
     @Test

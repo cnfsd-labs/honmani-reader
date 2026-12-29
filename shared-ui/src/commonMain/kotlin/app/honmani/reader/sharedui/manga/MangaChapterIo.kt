@@ -406,8 +406,8 @@ private fun deleteMarkedCovers(dataDir: File, seriesId: String, mark: String, ex
     mangaCoversDir(dataDir).listFiles { file -> file.name.startsWith(prefix) && file != except }?.forEach { it.delete() }
 }
 
-/** Opens [chapter] and hands its text recognition to the scheduler; false if it can't be opened. */
-internal suspend fun startChapterOcr(container: HonmaniContainer, chapter: MangaChapter, inAdvance: Boolean): Boolean {
+/** Opens [chapter] and hands the text recognition of its first [pages] to the scheduler; false if it can't be opened. */
+internal suspend fun startChapterOcr(container: HonmaniContainer, chapter: MangaChapter, inAdvance: Boolean, pages: Int = Int.MAX_VALUE): Boolean {
     val store = container.mangaLibraryStore
     val opened = withContext(Dispatchers.IO) {
         runCatching { openChapterInPlace(chapter, store.watchedFolders(), container::openDocumentTree) }
@@ -422,7 +422,7 @@ internal suspend fun startChapterOcr(container: HonmaniContainer, chapter: Manga
         seriesId = chapter.seriesId,
         chapterKey = chapter.canonicalChapterKey,
         chapterTitle = chapter.title,
-        pageCount = opened.source.pageCount,
+        pageCount = minOf(opened.source.pageCount, pages),
         pageLoader = { page ->
             withContext(Dispatchers.IO) { runCatching { opened.source.decodePage(page) }.getOrNull() }
         },

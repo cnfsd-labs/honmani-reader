@@ -676,7 +676,8 @@ fun MangaViewerScreen(
             }
             if (cached != null) {
                 ocrByPage[pIdx] = cached
-                continue
+                // An outdated one is shown until it is read again.
+                if (!cached.isOutdated) continue
             }
             if (!mangaOcrInstalled) continue
             val computed = withContext(Dispatchers.IO) {
@@ -699,7 +700,7 @@ fun MangaViewerScreen(
             if (computed != null) {
                 failedPages -= pIdx
                 ocrByPage[pIdx] = computed
-            } else {
+            } else if (cached == null) {
                 failedPages += pIdx
             }
         }

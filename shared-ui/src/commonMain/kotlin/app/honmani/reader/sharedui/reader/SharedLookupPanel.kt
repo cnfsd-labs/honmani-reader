@@ -125,6 +125,7 @@ import app.honmani.reader.sharedui.resources.lookup_probably_sound
 import app.honmani.reader.sharedui.resources.manga_reread
 import app.honmani.reader.sharedui.resources.manga_reread_failed
 import app.honmani.reader.sharedui.resources.manga_reread_running
+import app.honmani.reader.sharedui.resources.manga_words_hint
 import app.honmani.reader.sharedui.resources.panel_review_next_in_days
 import app.honmani.reader.sharedui.resources.panel_review_next_tomorrow
 import app.honmani.reader.ui.anki.ankiResultText
@@ -141,6 +142,7 @@ import java.io.File
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.StringResource
@@ -188,6 +190,15 @@ data class LookupRequest(
     val panelImage: suspend () -> ByteArray? = { null },
     val onRereadBubble: (suspend (MangaOcrSource) -> String?)? = null,
 )
+
+/** Shorter than this a speech bubble is often a single word. */
+private const val HINT_FROM = 6
+
+/** What the panel showed last. */
+private class ShownWord {
+    var result: LookupResult? = null
+    var groups: List<LookupGroup> = emptyList()
+}
 
 private data class LookupStackEntry(
     val text: String,
@@ -271,6 +282,11 @@ fun SharedLookupPanel(
     // The word looked up in the sentence itself, for the AI: not the ones followed from there.
     var sentenceWord by remember(request) { mutableStateOf<String?>(null) }
 
+    // Few find out by themselves that every word of a bubble can be tapped.
+    val wordsHint = remember(request) {
+        request.manga != null && request.sentence.length > HINT_FROM && container.mangaShelfSettings.takeWordsHint()
+    }
+
     // Back from a word looked up inside another one, the first is as it was left: what was open, and where.
     val places = remember(request) { ArrayList<LookupPlace>() }
     val depth = stack.size
@@ -279,14 +295,17 @@ fun SharedLookupPanel(
         places.find { it.depth == depth } ?: LookupPlace(depth, currentQuery).also(places::add)
     }
 
+    // The word before stays until the next one of the sentence is found: an empty panel in between made it jump.
+    val shown = remember { ShownWord() }
+    val held = shown.takeIf { stack.size == 1 && place.result == null }
     var loading by remember(currentQuery) { mutableStateOf(place.result == null) }
     var failed by remember(currentQuery) { mutableStateOf(false) }
     // The word found for each text followed: a definition is looked up from the tap to its end.
     val followed = remember(request) { mutableStateMapOf<LookupStackEntry, String>() }
     var maybeName by remember(currentQuery) { mutableStateOf(place.maybeName) }
     var isSound by remember(currentQuery) { mutableStateOf(false) }
-    var result by remember(currentQuery) { mutableStateOf(place.result) }
-    var groups by remember(currentQuery) { mutableStateOf(place.groups) }
+    var result by remember(currentQuery) { mutableStateOf(place.result ?: held?.result) }
+    var groups by remember(currentQuery) { mutableStateOf(place.groups.ifEmpty { held?.groups.orEmpty() }) }
     var starredKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
     var learnedKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
     var ignoredKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -311,6 +330,7 @@ fun SharedLookupPanel(
     fun lookUpInSentence(offset: Int) {
         val start = firstLookupOffset(request.sentence, offset)
         if (start >= request.sentence.length || (start == sentenceOffset && stack.size == 1)) return
+        if (request.manga != null) container.mangaShelfSettings.wordsHintDone()
         stack.clear()
         stack.add(LookupStackEntry(request.sentence.substring(start), sentenceOffset = start))
     }
@@ -374,6 +394,8 @@ fun SharedLookupPanel(
         result = lookupResult
         grouped.firstOrNull()?.let { followed[currentQuery] = it.expression }
         groups = grouped
+        shown.result = lookupResult
+        shown.groups = grouped
         place.result = lookupResult
         place.groups = grouped
         place.maybeName = maybeName
@@ -389,8 +411,9 @@ fun SharedLookupPanel(
             // Coming back to it is no second lookup.
             if (!again && stack.size == 1 && request.origin == LookupOrigin.READER && !request.bySelection && maybeName == null) {
                 val firstGloss = top.sections.firstOrNull()?.senses?.firstOrNull()?.glosses?.joinToString("; ").orEmpty()
-                val recorded = withContext(Dispatchers.IO) {
-                    container.lookupRecorder.record(
+                // Also when the next word is tapped meanwhile: half a record could not be taken back.
+                val recorded = withContext(Dispatchers.IO + NonCancellable) {
+                    container.lookupRecorder.recordTap(
                         LookedUpWord(
                             expression = top.expression,
                             reading = top.reading,
@@ -468,6 +491,13 @@ fun SharedLookupPanel(
                         onTapSentence = { offset -> lookUpInSentence(offset) },
                         onSpeakSentence = { container.speakSentence(request.sentence) },
                     )
+                    if (wordsHint) {
+                        Text(
+                            text = stringResource(Res.string.manga_words_hint),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
             if (sentenceOnTop) {
@@ -582,7 +612,7 @@ fun SharedLookupPanel(
                 }
 
                 val res = result
-                if (loading) {
+                if (loading && groups.isEmpty()) {
                     item(key = "loading") {
                         Box(
                             modifier = Modifier.fillMaxWidth().padding(24.dp),
@@ -750,6 +780,7 @@ fun SharedLookupPanel(
                             onGradeDue = { gotIt ->
                                 scope.launch {
                                     val undo = withContext(Dispatchers.IO) {
+                                        container.lookupRecorder.keepLast()
                                         container.panelReview.grade(group.expression, group.reading, gotIt, primaryUndo)
                                     }
                                     if (undo != null) {
@@ -1135,6 +1166,7 @@ private suspend fun ensureWordSaved(
     sentenceOffset: Int,
 ) {
     withContext(Dispatchers.IO) {
+        container.lookupRecorder.keepLast()
         if (container.wordRepository.find(group.expression, group.reading) == null) {
             val firstGloss = group.sections.firstOrNull()?.senses?.firstOrNull()?.glosses?.joinToString("; ").orEmpty()
             container.wordRepository.record(

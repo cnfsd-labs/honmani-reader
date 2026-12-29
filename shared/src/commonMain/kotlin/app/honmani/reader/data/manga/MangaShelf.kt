@@ -103,6 +103,12 @@ object MangaShelf {
         return wanted.isEmpty() || (series.altTitles + series.title).any { wanted in normalize(it) }
     }
 
+    /** A chapter of each series nothing was read of yet ([hasText]): a few of its pages tell how difficult the series is. */
+    fun toSample(library: MangaLibrarySnapshot, hasText: (MangaChapter) -> Boolean): List<MangaChapter> {
+        val known = library.chapters.filter { it.isDownloaded && hasText(it) }.mapTo(HashSet()) { it.seriesId }
+        return toReadAhead(library).distinctBy { it.seriesId }.filter { it.seriesId !in known }
+    }
+
     /**
      * The chapters to read the text of in advance: the next [AHEAD] unread ones of each series being read, the last
      * read first, then one of each series not started, which is enough to grade it.
@@ -344,6 +350,19 @@ class MangaShelfSettings(private val store: KeyValueStore) {
     /** The shelf's offer to keep the reader's AniList up to date was answered: it comes once. */
     val trackingOffered: StateFlow<Boolean> = _trackingOffered.asStateFlow()
 
+    /** Whether to say once more that every word can be tapped; counts as said. */
+    fun takeWordsHint(): Boolean {
+        val said = store.getInt(KEY_WORDS_HINT, 0)
+        if (said >= WORDS_HINTS) return false
+        store.edit { putInt(KEY_WORDS_HINT, said + 1) }
+        return true
+    }
+
+    /** The reader did it. */
+    fun wordsHintDone() {
+        if (store.getInt(KEY_WORDS_HINT, 0) < WORDS_HINTS) store.edit { putInt(KEY_WORDS_HINT, WORDS_HINTS) }
+    }
+
     private val _look = MutableStateFlow(
         MangaPageLook(store.getInt(KEY_DIM, 0) / 100f, store.getInt(KEY_WARM, 0) / 100f, store.getBoolean(KEY_INVERTED, false), store.getBoolean(KEY_GREY, false)),
     )
@@ -524,6 +543,8 @@ class MangaShelfSettings(private val store: KeyValueStore) {
         const val KEY_SERVER_PLACES = "manga_server_places"
         const val KEY_ONLINE_COVERS = "manga_online_covers"
         const val KEY_TRACKING_OFFERED = "manga_tracking_offered"
+        const val KEY_WORDS_HINT = "manga_words_hint"
+        const val WORDS_HINTS = 3
         const val KEY_COVERS_OFFERED = "manga_online_covers_offered"
         const val KEY_DISMISSED = "manga_dismissed_continue"
         const val KEY_DIM = "manga_dim"
