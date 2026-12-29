@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -160,6 +161,7 @@ import app.honmani.reader.ui.theme.motionSpatial
 import app.honmani.reader.ui.theme.rememberHaptics
 import kotlin.time.TimeSource
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -219,6 +221,12 @@ fun LibraryScreen(
     // The tab's symbol and name change with the tap, not when the slide has ended.
     LaunchedEffect(shelfPager) {
         snapshotFlow { shelfPager.targetPage }.collect { shelfSettings.setNamed(it == LibraryShelfMode.MANGA.ordinal) }
+    }
+    // The colours, too; under a finger once it lets go, or they would change back and forth with it.
+    val dragged by shelfPager.interactionSource.collectIsDraggedAsState()
+    LaunchedEffect(shelfPager) {
+        snapshotFlow { shelfPager.targetPage.takeUnless { dragged } }.filterNotNull()
+            .collect { shelfSettings.setTinted(it == LibraryShelfMode.MANGA.ordinal) }
     }
     // Left for another tab in the middle of the slide: the page it was going to.
     DisposableEffect(shelfPager) { onDispose { shelfSettings.setOpen(shelfPager.targetPage == LibraryShelfMode.MANGA.ordinal) } }
@@ -824,6 +832,20 @@ private fun LibraryContent(
     val openStack = uiState.openStack
     // An opened stack starts at its top, and the shelf keeps its place behind it.
     val gridState = if (openStack == null) shelfState else remember(openStack.key) { LazyGridState() }
+    // Unless the stack moved, by reading one of its books: then the shelf follows it, or the series would seem to be gone.
+    var openedStack by rememberSaveable { mutableStateOf<String?>(null) }
+    var openedStackAt by rememberSaveable { mutableStateOf(0) }
+    val openStackOf: (ShelfItem.Stack) -> Unit = { stack ->
+        openedStack = stack.key
+        openedStackAt = uiState.items.indexOf(stack)
+        onOpenStack(stack.key)
+    }
+    LaunchedEffect(openStack == null) {
+        val key = openedStack
+        if (openStack != null || key == null) return@LaunchedEffect
+        openedStack = null
+        BookStacks.movedTo(uiState.items, key, openedStackAt)?.let { shelfState.scrollToItem(it) }
+    }
     // A new order or filter starts at the top; coming back from a book keeps the place.
     var shownOrder by rememberSaveable { mutableStateOf(uiState.sort to uiState.filter) }
     val motion = LocalMotionEnabled.current
@@ -1170,7 +1192,7 @@ private fun LibraryContent(
                                         finished = item.finished == ids.size,
                                         difficulty = null,
                                         skill = null,
-                                        onOpen = { if (selecting) pick() else onOpenStack(item.key) },
+                                        onOpen = { if (selecting) pick() else openStackOf(item) },
                                         onLongPress = pick,
                                         modifier = placed,
                                         selecting = selecting,
@@ -1178,7 +1200,7 @@ private fun LibraryContent(
                                         highlighted = highlightedBook in ids,
                                     ) { StackedCover(item, edge = 3.dp, corner = 5.dp) }
                                 } else {
-                                    StackCard(item, selecting, allSelected, onOpen = { onOpenStack(item.key) }, onSelect = pick, modifier = placed)
+                                    StackCard(item, selecting, allSelected, onOpen = { openStackOf(item) }, onSelect = pick, modifier = placed)
                                 }
                                 return@items
                             }

@@ -93,6 +93,10 @@ object BookStacks {
             ?: last ?: inOrder.first()
     }
 
+    /** Where the stack [key] went on the shelf while it was open: reading a volume brings it to the front. Null if it kept its place or is gone. */
+    fun movedTo(items: List<ShelfItem>, key: String, openedAt: Int): Int? =
+        items.indexOfFirst { it is ShelfItem.Stack && it.key == key }.takeIf { it >= 0 && it != openedAt }
+
     /** The series key of a stack the reader takes apart; null for a folder. */
     fun seriesKey(stackKey: String): String? = stackKey.takeIf { it.startsWith(SERIES) }?.removePrefix(SERIES)
 

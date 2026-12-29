@@ -175,6 +175,20 @@ class MangaShelfTest {
     }
 
     @Test
+    fun theColourChangesBeforeTheSlideEndsAndIsNotKept() {
+        val file = File(temp.root, "device.json")
+        MangaShelfSettings(FileKeyValueStore(file)).run {
+            setTinted(true)
+            assertTrue(tinted.value)
+            assertFalse(open.value)
+        }
+        val again = MangaShelfSettings(FileKeyValueStore(file))
+        assertFalse(again.tinted.value)
+        again.setOpen(true)
+        assertTrue(again.tinted.value)
+    }
+
+    @Test
     fun coversOnlineAreOfferedOnce() {
         val file = File(temp.root, "device.json")
         MangaShelfSettings(FileKeyValueStore(file)).run {

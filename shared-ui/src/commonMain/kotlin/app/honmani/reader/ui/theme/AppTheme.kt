@@ -21,6 +21,7 @@ fun HonmaniAppTheme(container: HonmaniContainer, content: @Composable () -> Unit
     val mangaAccent by appearance.mangaAccent.collectAsStateWithLifecycle()
     val mangaCustomHue by appearance.mangaCustomHue.collectAsStateWithLifecycle()
     val shelf by container.mangaShelfSettings.open.collectAsStateWithLifecycle()
+    val tinted by container.mangaShelfSettings.tinted.collectAsStateWithLifecycle()
     val reading by container.mangaShelfSettings.reading.collectAsStateWithLifecycle()
     val eInk by appearance.eInk.collectAsStateWithLifecycle()
     val animations by appearance.animations.collectAsStateWithLifecycle()
@@ -28,8 +29,9 @@ fun HonmaniAppTheme(container: HonmaniContainer, content: @Composable () -> Unit
         accent = accent,
         customHue = customHue,
         mangaAccent = if (mangaAccentOn) mangaAccent to mangaCustomHue else null,
-        manga = reading ?: shelf,
-        fadeAccent = reading == null,
+        manga = reading ?: tinted,
+        // Not while the library slides: a still picture of the old page would lie over the moving one.
+        fadeAccent = reading == null && tinted == shelf,
         // Large black areas flash and leave shadows on E-ink: light, also on a phone in dark mode.
         darkTheme = isSystemInDarkTheme() && !eInk,
         eInk = eInk,

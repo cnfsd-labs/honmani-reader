@@ -76,6 +76,19 @@ class BookStacksTest {
     }
 
     @Test
+    fun aVolumeBeingReadStaysInItsStack_andTheShelfFindsTheStackAgain() {
+        val other = book(9, "点と線")
+        val before = shelf(listOf(other, book(1, "三体 1"), book(2, "三体 2")))
+        val key = (before.last() as ShelfItem.Stack).key
+        // Read lately: the volume read comes first, and its series with it.
+        val after = shelf(listOf(book(1, "三体 1", opened = 5), other, book(2, "三体 2")))
+        assertEquals(listOf(1L, 2L), (after.first() as ShelfItem.Stack).books.map { it.id })
+        assertEquals(0, BookStacks.movedTo(after, key, openedAt = 1))
+        assertNull(BookStacks.movedTo(before, key, openedAt = 1))
+        assertNull(BookStacks.movedTo(listOf(ShelfItem.Single(other)), key, openedAt = 1))
+    }
+
+    @Test
     fun aFolderKeepsAVolumeOutOfItsSeries() {
         val apart = shelf(listOf(book(1, "三体 1", folder = 9), book(2, "三体 2"), book(3, "点と線", folder = 9)))
         assertEquals(listOf(2, 1), apart.map { it.books.size })

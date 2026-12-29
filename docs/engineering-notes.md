@@ -124,9 +124,11 @@ area, only if the code can't show it: the reason and what breaks otherwise, not 
   one tap each. A search and the finished counter still show those books, and a line after the last cover says how many are left out.
 - **Stacked covers** (`ShelfStacks`, on for folders and series): `BookStacks` turns the shelf's sorted books into stacks, a folder before a series. A series is read from the titles
   (`SeriesTitle`: a number at the end or before a subtitle, same author, at least two different numbers) and never saved, so nothing has to be migrated and a wrong guess is taken apart with
-  "Show as single books" (`seriesApart`). The cover is the volume being read, else the first unread one. Search and the three counters show single books; hide finished drops a stack only once all of it is finished.
+  "Show as single books" (`seriesApart`). The cover is the volume being read, else the first unread one; a volume never leaves the
+  stack by being read, only the Reading counter shows it alone. Closing a stack that reading moved to the front takes the shelf there. Search and the three counters show single books; hide finished drops a stack only once all of it is finished.
 - **Library pages:** Books and Manga are a pager over one tab bar (`PageTabRow`, the same as in Words and Progress); each page has its own toolbar and tells when its search hides the tabs.
-  The bottom bar's Books/Manga follows the page being slid to (`MangaShelfSettings.named`), at once; `open` waits for the settled page, since the accent colour hangs on it.
+  The bottom bar's Books/Manga follows the page being slid to (`MangaShelfSettings.named`), at once; so does manga's accent (`tinted`), without
+  its fade, whose picture would stand still over the slide. `open` waits for the settled page.
 - ttu reads TXT as UTF-8 or Shift_JIS only and drops furigana: `TextEncoding` converts to UTF-8 and
   Aozora texts become EPUBs (`AozoraText`, `AozoraEpub`); the hash stays the original file's.
 - **History of ッツ and Hoshi Reader** (`TtuHistory`): their zip export becomes a `BackupFile`, so the restore merges it and a second import adds nothing. It names books by title only: the key

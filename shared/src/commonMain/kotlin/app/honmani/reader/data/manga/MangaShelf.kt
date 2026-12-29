@@ -255,6 +255,15 @@ class MangaShelfSettings(private val store: KeyValueStore) {
     /** What the library's tab is called: as [open], but from the moment the pages start to slide. Not stored. */
     val named: StateFlow<Boolean> = _named.asStateFlow()
 
+    private val _tinted = MutableStateFlow(_open.value)
+
+    /** Whether the screen has manga's colour: from the tap on, where [open] waits for the end of the slide. */
+    val tinted: StateFlow<Boolean> = _tinted.asStateFlow()
+
+    fun setTinted(manga: Boolean) {
+        _tinted.value = manga
+    }
+
     fun setNamed(manga: Boolean) {
         _named.value = manga
     }
@@ -447,6 +456,7 @@ class MangaShelfSettings(private val store: KeyValueStore) {
     }
 
     fun setOpen(open: Boolean) {
+        _tinted.value = open
         if (_open.value == open) return
         store.edit { putBoolean(KEY_OPEN, open) }
         _open.value = open
