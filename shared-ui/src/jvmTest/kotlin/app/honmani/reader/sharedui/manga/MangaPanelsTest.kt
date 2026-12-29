@@ -128,6 +128,10 @@ class MangaPanelsTest {
         val panels = listOf(MangaBox(0.5f, 0f, 0.5f, 0.4f), MangaBox(0f, 0f, 0.45f, 0.4f), MangaBox(0f, 0.5f, 1f, 0.5f))
         assertEquals(1, MangaGestureMath.panelAt(panels, Offset(0.2f, 0.2f)))
         assertEquals(2, MangaGestureMath.panelAt(panels, Offset(0.9f, 0.48f)))
+        val withWhole = MangaGestureMath.wholeFirst(panels)
+        assertTrue(MangaGestureMath.isWholePage(withWhole.first()))
+        assertEquals("not the page itself", 2, MangaGestureMath.panelAt(withWhole, Offset(0.2f, 0.2f)))
+        assertEquals("one panel is the whole page already", panels.take(1), MangaGestureMath.wholeFirst(panels.take(1)))
     }
 
     @Test

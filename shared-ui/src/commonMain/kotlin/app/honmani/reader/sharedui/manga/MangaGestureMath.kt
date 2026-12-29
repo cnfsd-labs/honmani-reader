@@ -375,6 +375,13 @@ object MangaGestureMath {
         }
     }
 
+    /** The whole page before its [steps], where there is more than one. */
+    fun wholeFirst(steps: List<MangaBox>): List<MangaBox> = if (steps.size < 2) steps else listOf(WHOLE_PAGE) + steps
+
+    fun isWholePage(box: MangaBox): Boolean = box == WHOLE_PAGE
+
+    private val WHOLE_PAGE = MangaBox(0f, 0f, 1f, 1f)
+
     fun isWidePage(width: Int, height: Int): Boolean = height > 0 && width >= height * WIDE_PAGE
 
     fun isUpright(viewAspect: Float): Boolean = viewAspect <= UPRIGHT
@@ -444,8 +451,9 @@ object MangaGestureMath {
         return ZoomTarget(scale, clampOffsetForContent(pan, scale, containerSize, contentRect.size))
     }
 
-    /** The panel at a point of the page, or the nearest one. */
+    /** The panel at a point of the page, or the nearest one; not the whole page. */
     fun panelAt(panels: List<MangaBox>, at: Offset): Int = panels.indices.minBy { index ->
+        if (isWholePage(panels[index])) return@minBy Float.MAX_VALUE
         val box = panels[index]
         val dx = maxOf(box.x - at.x, 0f, at.x - box.x - box.width)
         val dy = maxOf(box.y - at.y, 0f, at.y - box.bottom)

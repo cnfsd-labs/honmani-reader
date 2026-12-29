@@ -558,6 +558,7 @@ private fun SettingsRowContent(
         SettingsRow.PREVIOUS_SENTENCE -> PreviousSentenceSection()
         SettingsRow.LOOKUP_TEXT_SIZE -> LookupTextSizeSection()
         SettingsRow.LOOKUP_ANIMATION -> LookupAnimationSection()
+        SettingsRow.LOW_PANEL -> LowPanelSection()
         SettingsRow.PITCH -> LookupPitchSection()
         SettingsRow.FULL_MEANINGS -> FullMeaningsSection()
         SettingsRow.BOOK_COUNT -> LookupBookCountSection()

@@ -52,6 +52,13 @@ fun FullMeaningsSection() {
     SwitchSection(SettingsEntry.FULL_MEANINGS, settings.fullMeanings, settings::setFullMeanings)
 }
 
+/** Settings → Reading: a lookup panel that covers a third of the page (off by default). */
+@Composable
+fun LowPanelSection() {
+    val settings = LocalHonmaniContainer.current.appearanceSettings
+    SwitchSection(SettingsEntry.LOW_PANEL, settings.lowPanel, settings::setLowPanel)
+}
+
 /** Settings → Reading: the count of a word's uses in the open book in the lookup panel (on by default). */
 @Composable
 fun LookupBookCountSection() {

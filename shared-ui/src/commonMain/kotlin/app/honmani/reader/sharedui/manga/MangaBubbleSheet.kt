@@ -8,6 +8,25 @@
  */
 package app.honmani.reader.sharedui.manga
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animate
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import kotlinx.coroutines.Job
+import app.honmani.reader.ui.theme.motionSpring
+import app.honmani.reader.ui.reader.PanelSizing
+import app.honmani.reader.sharedui.resources.lookup_panel_collapse
+import app.honmani.reader.sharedui.resources.lookup_panel_expand
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -18,7 +37,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -278,17 +296,102 @@ internal fun MangaBubbleSheet(
             }
         }
     } else {
+        val density = LocalDensity.current
+        val low by container.appearanceSettings.lowPanel.collectAsState()
+        val heights = PanelSizing.heights(
+            available = LocalWindowInfo.current.containerSize.height.toFloat(),
+            minCollapsed = with(density) { MIN_HEIGHT.toPx() },
+            low = low,
+        )
+        val opens = with(density) { if (low) heights.collapsed else minOf(MAX_HEIGHT.toPx(), heights.expanded) }
+        val least = minOf(with(density) { MIN_HEIGHT.toPx() }, opens)
+        val closeDistance = with(density) { CLOSE_DISTANCE.toPx() }
+        val closeVelocity = with(density) { CLOSE_VELOCITY.toPx() }
+        // The height it has been pulled to; null while it is as high as what is in it, up to where it opens.
+        var pulled by remember(request.pageIndex, request.bubbleBox) { mutableStateOf<Float?>(null) }
+        val natural = remember { floatArrayOf(0f) }
+        val settling = remember { arrayOf<Job?>(null) }
+        val settleSpec = motionSpring<Float>(stiffness = Spring.StiffnessMedium)
+        val enlarged by remember(heights.expanded) { derivedStateOf { (pulled ?: 0f) > (natural[0] + heights.expanded) / 2 } }
+
+        fun settleAt(target: Float, velocity: Float = 0f) {
+            val from = pulled ?: natural[0]
+            settling[0]?.cancel()
+            settling[0] = scope.launch {
+                animate(from, target, initialVelocity = -velocity, animationSpec = settleSpec) { value, _ -> pulled = value }
+                if (target == natural[0]) pulled = null
+            }
+        }
+
+        fun release(velocity: Float) {
+            val height = pulled ?: return
+            val below = natural[0] - height
+            when {
+                below > 0 && (velocity > closeVelocity || below > PanelSizing.closesAt(natural[0], closeDistance, CLOSE_FRACTION)) -> onClose()
+                PanelSizing.settlesExpanded(-below, heights.expanded - natural[0], velocity, closeVelocity) -> settleAt(heights.expanded, velocity)
+                else -> settleAt(natural[0], velocity)
+            }
+        }
         Surface(
             modifier = modifier
                 .fillMaxWidth()
-                .heightIn(min = 240.dp, max = 480.dp),
+                // Read while measuring: pulling it only lays it out again.
+                .layout { measurable, constraints ->
+                    val height = pulled?.let { maxOf(it, natural[0]).roundToInt().coerceAtMost(constraints.maxHeight) }
+                    val placeable = measurable.measure(
+                        if (height == null) {
+                            val highest = opens.roundToInt().coerceAtMost(constraints.maxHeight)
+                            constraints.copy(minHeight = least.roundToInt().coerceAtMost(highest), maxHeight = highest)
+                        } else {
+                            constraints.copy(minHeight = height, maxHeight = height)
+                        },
+                    )
+                    if (height == null) natural[0] = placeable.height.toFloat()
+                    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+                }
+                .graphicsLayer { translationY = pulled?.let { maxOf(natural[0] - it, 0f) } ?: 0f }
+                .draggable(
+                    state = rememberDraggableState { delta ->
+                        settling[0]?.cancel()
+                        pulled = ((pulled ?: natural[0]) - delta).coerceIn(0f, heights.expanded)
+                    },
+                    orientation = Orientation.Vertical,
+                    onDragStopped = { velocity -> release(velocity) },
+                ),
             shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
             // The same as the panel over a book.
             color = MaterialTheme.colorScheme.surfaceContainerLow,
             shadowElevation = if (eInk) 0.dp else 8.dp,
             border = if (eInk) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null,
         ) {
-            sheetContent()
+            Column {
+                val handle = stringResource(if (enlarged) Res.string.lookup_panel_collapse else Res.string.lookup_panel_expand)
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(HANDLE_HEIGHT)
+                        .clickable(onClickLabel = handle, role = Role.Button) { settleAt(if (enlarged) natural[0] else heights.expanded) }
+                        .semantics { contentDescription = handle },
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(width = 32.dp, height = 4.dp)
+                            .background(
+                                if (eInk) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                                CircleShape,
+                            ),
+                    )
+                }
+                Box(Modifier.weight(1f, fill = false)) { sheetContent() }
+            }
         }
     }
 }
+
+private val MIN_HEIGHT = 240.dp
+private val MAX_HEIGHT = 480.dp
+private val HANDLE_HEIGHT = 20.dp
+private val CLOSE_DISTANCE = 56.dp
+private val CLOSE_VELOCITY = 600.dp
+private const val CLOSE_FRACTION = 0.25f

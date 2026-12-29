@@ -236,6 +236,9 @@ import app.honmani.reader.sharedui.resources.settings_sample_books
 import app.honmani.reader.sharedui.resources.settings_sample_books_details
 import app.honmani.reader.sharedui.resources.settings_full_meanings
 import app.honmani.reader.sharedui.resources.settings_full_meanings_details
+import app.honmani.reader.sharedui.resources.settings_low_panel
+import app.honmani.reader.sharedui.resources.settings_low_panel_details
+import app.honmani.reader.sharedui.resources.search_words_low_panel
 import app.honmani.reader.sharedui.resources.settings_show_book_count
 import app.honmani.reader.sharedui.resources.settings_show_book_count_details
 import app.honmani.reader.sharedui.resources.settings_show_pitch
@@ -271,6 +274,7 @@ enum class SettingsRow(val page: SettingsPage) {
     PREVIOUS_SENTENCE(SettingsPage.READING),
     LOOKUP_TEXT_SIZE(SettingsPage.READING),
     LOOKUP_ANIMATION(SettingsPage.READING),
+    LOW_PANEL(SettingsPage.READING),
     PITCH(SettingsPage.READING),
     FULL_MEANINGS(SettingsPage.READING),
     BOOK_COUNT(SettingsPage.READING),
@@ -377,6 +381,10 @@ enum class SettingsEntry(
     LOOKUP_ANIMATION(
         SettingsPage.READING, Res.string.settings_lookup_animation, Res.string.settings_lookup_animation_details,
         SettingsRow.LOOKUP_ANIMATION, summaryInInfo = true,
+    ),
+    LOW_PANEL(
+        SettingsPage.READING, Res.string.settings_low_panel, Res.string.settings_low_panel_details,
+        SettingsRow.LOW_PANEL, Res.string.search_words_low_panel,
     ),
     PITCH(
         SettingsPage.READING, Res.string.settings_show_pitch, Res.string.settings_show_pitch_details,

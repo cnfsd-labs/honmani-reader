@@ -1,5 +1,7 @@
 package app.honmani.reader.ui.reader
 
+import androidx.compose.runtime.collectAsState
+import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.expandVertically
@@ -83,6 +85,7 @@ import app.honmani.reader.sharedui.resources.lookup_in_words
 import app.honmani.reader.sharedui.resources.lookup_in_words_options
 import app.honmani.reader.sharedui.resources.lookup_learn
 import app.honmani.reader.sharedui.resources.lookup_more_meanings
+import app.honmani.reader.sharedui.resources.lookup_always_all
 import app.honmani.reader.sharedui.resources.lookup_show_less
 import app.honmani.reader.sharedui.resources.lookup_show_more
 import app.honmani.reader.sharedui.resources.panel_review_due
@@ -146,6 +149,8 @@ internal fun LookupGroupItem(
     menu: (@Composable () -> Unit)? = null,
 ) {
     val folded = detail == Detail.FOLDED
+    val appearance = LocalHonmaniContainer.current.appearanceSettings
+    val allMeanings by appearance.fullMeanings.collectAsState()
     val motion = LocalMotionEnabled.current
     val resizeSpec = motionSpatial<IntSize>()
     val columnModifier = if (folded) {
@@ -154,7 +159,7 @@ internal fun LookupGroupItem(
         Modifier
             .fillMaxWidth()
             .semantics { stateDescription = collapsedState }
-            .clickable(onClickLabel = expandLabel) { onDetail(Detail.BRIEF) }
+            .clickable(onClickLabel = expandLabel) { onDetail(if (allMeanings) Detail.FULL else Detail.BRIEF) }
     } else {
         Modifier
     }
@@ -282,7 +287,11 @@ internal fun LookupGroupItem(
             brief && hidden -> DetailLink(
                 if (moreMeanings > 0) pluralStringResource(Res.plurals.lookup_more_meanings, moreMeanings, moreMeanings) else stringResource(Res.string.lookup_show_more),
             ) { onDetail(Detail.FULL) }
-            detail == Detail.FULL -> DetailLink(stringResource(Res.string.lookup_show_less)) { onDetail(Detail.BRIEF) }
+            detail == Detail.FULL -> FlowRow(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                DetailLink(stringResource(Res.string.lookup_show_less)) { onDetail(Detail.BRIEF) }
+                // Whoever opens them each time need not look for the setting.
+                if (!allMeanings) DetailLink(stringResource(Res.string.lookup_always_all)) { appearance.setFullMeanings(true) }
+            }
         }
         underMeanings?.invoke()
         if (metIn != null) MetBefore(group.expression, group.reading, metIn)

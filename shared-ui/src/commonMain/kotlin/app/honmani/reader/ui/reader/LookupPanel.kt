@@ -199,12 +199,14 @@ fun LookupPanel(
     val showPitch by (appearance?.showPitch ?: DEFAULT_SHOW_PITCH).collectAsStateWithLifecycle()
     val textPercent by (appearance?.lookupTextPercent ?: DEFAULT_TEXT_PERCENT).collectAsStateWithLifecycle()
     val lookupAnimation by (appearance?.lookupAnimation ?: DEFAULT_LOOKUP_ANIMATION).collectAsStateWithLifecycle()
+    val lowPanel by LocalHonmaniContainer.current.appearanceSettings.lowPanel.collectAsStateWithLifecycle()
     val closeDistance = with(density) { CLOSE_DISTANCE.toPx() }
     val closeVelocity = with(density) { CLOSE_VELOCITY.toPx() }
     val heights = PanelSizing.heights(
         available = with(density) { availableHeight.toPx() },
         minCollapsed = with(density) { MIN_COLLAPSED.toPx() },
         roomAbove = with(density) { (BUBBLE_TOUCH_HEIGHT - BUBBLE_INSET + BUBBLE_GAP).toPx() },
+        low = lowPanel,
     )
     val maxExtra = rememberUpdatedState(heights.extra)
     LaunchedEffect(heights.collapsed) { onOpensAt(heights.collapsed.roundToInt()) }
@@ -230,13 +232,21 @@ fun LookupPanel(
     val currentTap = rememberUpdatedState(state.tap)
     val swipe = remember { SwipeState() }
     val groups = (state as? LookupPanelState.Results)?.groups
-    // How much of each result is shown, by position; reset for every new word.
-    val details = remember(groups) { mutableStateMapOf<Int, Detail>() }
+    val pageDepth = state.historyDepth()
+    val rootTap = state.rootTap()
+    // Back from a word looked up inside this one, everything is as it was left; every new word starts afresh.
+    val places = remember(rootTap) { ArrayList<PanelPlace>() }
+    val place = remember(places, groups, pageDepth) {
+        places.removeAll { it.depth > pageDepth || (it.depth == pageDepth && it.groups != groups) }
+        places.find { it.depth == pageDepth } ?: PanelPlace(pageDepth, groups).also(places::add)
+    }
+    // How much of each result is shown, by position.
+    val details = place.details
     val fullMeanings by LocalHonmaniContainer.current.appearanceSettings.fullMeanings.collectAsStateWithLifecycle()
     // The best match opens with its first meanings; the others are folded to a line each until tapped.
     val detailOf = { i: Int -> details[i] ?: if (i == 0) (if (fullMeanings) Detail.FULL else Detail.BRIEF) else Detail.FOLDED }
     // The entry opened last: the panel menu's word actions act on it while it stays open.
-    var lastOpened by remember(groups) { mutableStateOf<Int?>(null) }
+    var lastOpened by place.lastOpened
     // The word whose furigana is being corrected.
     var correcting by remember { mutableStateOf<LookupGroup?>(null) }
     val correct = correcting
@@ -519,8 +529,6 @@ fun LookupPanel(
                 // Only the results scale, not the header, the bubble or the highlight bar (their height is fixed):
                 // the font scale is multiplied, so dp sizes and the panel's height stay.
                 val scaled = Density(density.density, density.fontScale * textPercent / 100f)
-                val pageDepth = state.historyDepth()
-                val rootTap = state.rootTap()
                 val pageKey = state.pageKey(pageDepth)
                 // Only slide horizontally when drilling into a kanji/referenced word or stepping Back within
                 // the same root lookup (not on a fresh book tap or match-length step), keyed so frame 0 has no flicker.
@@ -535,22 +543,30 @@ fun LookupPanel(
                 // when shifting (so frame 0 starts at alpha 0 without flickering).
                 val listStateRef = remember { arrayOfNulls<LazyListState>(1) }
                 var listResetKey by remember { mutableIntStateOf(0) }
+                val shownPlace = remember { arrayOf(place) }
+                if (shownPlace[0] !== place) {
+                    listStateRef[0]?.let {
+                        shownPlace[0].index = it.firstVisibleItemIndex
+                        shownPlace[0].offset = it.firstVisibleItemScrollOffset
+                    }
+                    shownPlace[0] = place
+                }
                 if (pageChanged) {
                     lastNav.value = Triple(rootTap, pageDepth, pageKey)
                     val wasScrolled = listStateRef[0]?.let {
                         it.firstVisibleItemIndex != 0 || it.firstVisibleItemScrollOffset != 0
                     } == true
-                    if (wasScrolled || shouldShift) {
+                    if (wasScrolled || shouldShift || place.isScrolled) {
                         listResetKey++
                     }
                 }
                 val pageSpec = motionTween<Float>(PAGE_SHIFT_MS, LinearOutSlowInEasing)
                 CompositionLocalProvider(LocalShowPitch provides showPitch, LocalDensity provides scaled) {
                     key(listResetKey) {
-                        val listState = rememberLazyListState()
+                        val listState = rememberLazyListState(place.index, place.offset)
                         listStateRef[0] = listState
                         // The same page with other results (the match made longer or shorter) also starts at the top.
-                        LaunchedEffect(groups) { if (groups != null) listState.scrollToItem(0) }
+                        LaunchedEffect(groups) { if (groups != null) listState.scrollToItem(place.index, place.offset) }
                         val pageTransition = remember { Animatable(if (shouldShift) 0f else 1f) }
                         val activeShiftDir = remember { shiftDir }
                         LaunchedEffect(Unit) {
@@ -798,6 +814,15 @@ private const val CLOSE_FRACTION = 0.25f
 
 private const val ENTER_MS = 130
 private val ENTER_MAX_SLIDE = 96.dp
+
+/** What was open of a word's [groups], and how far they were scrolled, while another word is looked up from there. */
+private class PanelPlace(val depth: Int, val groups: List<LookupGroup>?) {
+    val details = mutableStateMapOf<Int, Detail>()
+    val lastOpened = mutableStateOf<Int?>(null)
+    var index = 0
+    var offset = 0
+    val isScrolled: Boolean get() = index != 0 || offset != 0
+}
 
 /** Whether the current touch on the results began with them scrolled to the top. */
 private class SwipeState {

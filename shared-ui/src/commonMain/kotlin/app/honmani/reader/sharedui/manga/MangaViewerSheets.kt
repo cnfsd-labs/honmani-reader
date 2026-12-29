@@ -90,6 +90,8 @@ import app.honmani.reader.sharedui.resources.manga_page_send
 import app.honmani.reader.sharedui.resources.manga_page_send_failed
 import app.honmani.reader.sharedui.resources.manga_panels
 import app.honmani.reader.sharedui.resources.manga_panels_details
+import app.honmani.reader.sharedui.resources.manga_panels_whole_first
+import app.honmani.reader.sharedui.resources.manga_panels_whole_first_details
 import app.honmani.reader.sharedui.resources.manga_rotation_auto
 import app.honmani.reader.sharedui.resources.manga_rotation_landscape
 import app.honmani.reader.sharedui.resources.manga_rotation_portrait
@@ -138,6 +140,7 @@ fun MangaDisplaySheet(
     val cropAll by settings.cropMargins.collectAsState()
     val cropMargins = series?.cropMargins ?: cropAll
     val panels by settings.panelByPanel.collectAsState()
+    val wholePageFirst by settings.wholePageFirst.collectAsState()
     val pairSideways by settings.pairSideways.collectAsState()
     val pageFit by settings.pageFit.collectAsState()
     val widePages by settings.widePages.collectAsState()
@@ -180,6 +183,12 @@ fun MangaDisplaySheet(
                     Res.string.manga_panels, panels, settings::setPanelByPanel,
                     summary = Res.string.manga_panels_details, colors = colors,
                 )
+                if (panels) {
+                    SettingsSwitchRow(
+                        Res.string.manga_panels_whole_first, wholePageFirst, settings::setWholePageFirst,
+                        summary = Res.string.manga_panels_whole_first_details, colors = colors,
+                    )
+                }
             }
             if (series?.readingMode != MangaReadingMode.CONTINUOUS_VERTICAL) {
                 ChoiceRow(Res.string.manga_page_fit, MangaPageFit.entries, pageFit, ::pageFitName, settings::setPageFit)

@@ -209,6 +209,16 @@ class AppearanceSettings(
         preferences.edit { putBoolean(KEY_FULL_MEANINGS, full) }
     }
 
+    private val _lowPanel = MutableStateFlow(preferences.getBoolean(KEY_LOW_PANEL, false))
+
+    /** The lookup panel opens over the lower third of the screen instead of half of it. */
+    val lowPanel: StateFlow<Boolean> = _lowPanel.asStateFlow()
+
+    fun setLowPanel(low: Boolean) {
+        _lowPanel.value = low
+        preferences.edit { putBoolean(KEY_LOW_PANEL, low) }
+    }
+
     private val _showBookCount = MutableStateFlow(preferences.getBoolean(KEY_SHOW_BOOK_COUNT, true))
 
     /**
@@ -410,6 +420,7 @@ class AppearanceSettings(
         _showPitch.value = preferences.getBoolean(KEY_SHOW_PITCH, true)
         _showBookCount.value = preferences.getBoolean(KEY_SHOW_BOOK_COUNT, true)
         _fullMeanings.value = preferences.getBoolean(KEY_FULL_MEANINGS, false)
+        _lowPanel.value = preferences.getBoolean(KEY_LOW_PANEL, false)
         _accent.value = Accent.fromName(preferences.getString(KEY_ACCENT, null))
         _randomAccent.value = AccentRandom.fromName(preferences.getString(KEY_ACCENT_RANDOM, null))
         _customHue.value = storedHue(KEY_CUSTOM_HUE)
@@ -441,6 +452,7 @@ class AppearanceSettings(
         const val KEY_SHOW_PITCH = "show_pitch_accent"
         const val KEY_SHOW_BOOK_COUNT = "show_book_count"
         const val KEY_FULL_MEANINGS = "lookup_full_meanings"
+        const val KEY_LOW_PANEL = "lookup_low_panel"
         const val KEY_LOOKUP_TEXT_PERCENT = "lookup_text_percent"
         const val KEY_SOUNDS = "ui_sounds"
         const val KEY_ANIMATIONS = "ui_animations"

@@ -696,6 +696,7 @@ class Backup(
             AppearanceSettings.KEY_SHOW_PITCH to BackupValue.BOOLEAN,
             AppearanceSettings.KEY_SHOW_BOOK_COUNT to BackupValue.BOOLEAN,
             AppearanceSettings.KEY_FULL_MEANINGS to BackupValue.BOOLEAN,
+            AppearanceSettings.KEY_LOW_PANEL to BackupValue.BOOLEAN,
             AppearanceSettings.KEY_LOOKUP_TEXT_PERCENT to BackupValue.INT,
             AppearanceSettings.KEY_SOUNDS to BackupValue.BOOLEAN,
             AppearanceSettings.KEY_ANIMATIONS to BackupValue.BOOLEAN,

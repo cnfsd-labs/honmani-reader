@@ -619,7 +619,8 @@ internal fun MangaGestureCanvas(
     val haptics = rememberHaptics()
     fun zoomAt(tap: Offset) {
         if (controller.panels.size > 1) {
-            if (controller.onPanel) {
+            // From the whole page, shown before its panels, to the one tapped.
+            if (controller.shownPanel?.let(MangaGestureMath::isWholePage) == false) {
                 controller.leavePanel()
                 animateOrSnapZoom(ZoomTarget(MangaGestureMath.MIN_SCALE, Offset.Zero))
                 return

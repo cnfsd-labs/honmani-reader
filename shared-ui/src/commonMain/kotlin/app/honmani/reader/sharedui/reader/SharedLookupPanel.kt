@@ -1,5 +1,6 @@
 package app.honmani.reader.sharedui.reader
 
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -194,6 +195,15 @@ private data class LookupStackEntry(
     val sentenceOffset: Int = 0,
 )
 
+/** A lookup while others are opened from it: what it found, what of it was open, and how far it was scrolled. */
+private class LookupPlace(val depth: Int, val query: LookupStackEntry) {
+    var result: LookupResult? = null
+    var groups: List<LookupGroup> = emptyList()
+    var maybeName: String? = null
+    val details = mutableStateMapOf<Int, Detail>()
+    val list = LazyListState()
+}
+
 /** Buttons of what holds the panel, drawn in its first row (the manga viewer's "read again" and Close). */
 internal val LocalPanelActions = compositionLocalOf<(@Composable () -> Unit)?> { null }
 
@@ -260,14 +270,22 @@ fun SharedLookupPanel(
     // The word looked up in the sentence itself, for the AI: not the ones followed from there.
     var sentenceWord by remember(request) { mutableStateOf<String?>(null) }
 
-    var loading by remember(currentQuery) { mutableStateOf(true) }
+    // Back from a word looked up inside another one, the first is as it was left: what was open, and where.
+    val places = remember(request) { ArrayList<LookupPlace>() }
+    val depth = stack.size
+    val place = remember(places, currentQuery, depth) {
+        places.removeAll { it.depth > depth || (it.depth == depth && it.query != currentQuery) }
+        places.find { it.depth == depth } ?: LookupPlace(depth, currentQuery).also(places::add)
+    }
+
+    var loading by remember(currentQuery) { mutableStateOf(place.result == null) }
     var failed by remember(currentQuery) { mutableStateOf(false) }
     // The word found for each text followed: a definition is looked up from the tap to its end.
     val followed = remember(request) { mutableStateMapOf<LookupStackEntry, String>() }
-    var maybeName by remember(currentQuery) { mutableStateOf<String?>(null) }
+    var maybeName by remember(currentQuery) { mutableStateOf(place.maybeName) }
     var isSound by remember(currentQuery) { mutableStateOf(false) }
-    var result by remember(currentQuery) { mutableStateOf<LookupResult?>(null) }
-    var groups by remember(currentQuery) { mutableStateOf<List<LookupGroup>>(emptyList()) }
+    var result by remember(currentQuery) { mutableStateOf(place.result) }
+    var groups by remember(currentQuery) { mutableStateOf(place.groups) }
     var starredKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
     var learnedKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
     var ignoredKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -278,7 +296,7 @@ fun SharedLookupPanel(
     var statusMessage by remember(currentQuery) { mutableStateOf<String?>(null) }
     var rereading by remember(request) { mutableStateOf(false) }
     // As over a book: the best match open, the others a line each.
-    val details = remember(currentQuery) { mutableStateMapOf<Int, Detail>() }
+    val details = place.details
     val fullMeanings by container.appearanceSettings.fullMeanings.collectAsState()
     fun detailOf(index: Int): Detail = details[index] ?: if (index == 0) (if (fullMeanings) Detail.FULL else Detail.BRIEF) else Detail.FOLDED
 
@@ -305,7 +323,8 @@ fun SharedLookupPanel(
     }
 
     LaunchedEffect(currentQuery) {
-        loading = true
+        val again = place.result != null
+        loading = !again
         statusMessage = null
         isSound = stack.size == 1 && request.manga != null && SoundEffect.isSound(request.sentence)
         if (isSound) {
@@ -342,6 +361,9 @@ fun SharedLookupPanel(
         result = lookupResult
         grouped.firstOrNull()?.let { followed[currentQuery] = it.expression }
         groups = grouped
+        place.result = lookupResult
+        place.groups = grouped
+        place.maybeName = maybeName
         loading = false
         if (stack.size == 1) {
             sentenceWord = grouped.firstOrNull()?.expression
@@ -351,7 +373,8 @@ fun SharedLookupPanel(
         val pairs = grouped.map { it.expression to it.reading }
         if (pairs.isNotEmpty()) {
             val top = grouped.first()
-            if (stack.size == 1 && request.origin == LookupOrigin.READER && !request.bySelection && maybeName == null) {
+            // Coming back to it is no second lookup.
+            if (!again && stack.size == 1 && request.origin == LookupOrigin.READER && !request.bySelection && maybeName == null) {
                 val firstGloss = top.sections.firstOrNull()?.senses?.firstOrNull()?.glosses?.joinToString("; ").orEmpty()
                 val recorded = withContext(Dispatchers.IO) {
                     container.lookupRecorder.record(
@@ -436,7 +459,8 @@ fun SharedLookupPanel(
             }
             if (sentenceOnTop) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 12.dp, bottom = 4.dp),
+                    // Below the handle of a sheet no more room is needed.
+                    modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = if (layoutMode == LayoutMode.Expanded) 12.dp else 0.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(Modifier.weight(1f)) { sentenceCard() }
@@ -535,6 +559,7 @@ fun SharedLookupPanel(
             }
 
             LazyColumn(
+                state = place.list,
                 modifier = Modifier.fillMaxWidth().weight(1f, fill = layoutMode == LayoutMode.Expanded),
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),

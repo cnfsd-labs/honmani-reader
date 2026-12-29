@@ -34,6 +34,13 @@ class PanelSizingTest {
     }
 
     @Test
+    fun aLowPanelLeavesTwoThirdsOfThePageButOpensAsFar() {
+        val low = PanelSizing.heights(available = 2000f, minCollapsed = 500f, low = true)
+        assertEquals(660f, low.collapsed, 0.01f)
+        assertEquals(1760f, low.expanded, 0.01f)
+    }
+
+    @Test
     fun expandedIsNeverBelowCollapsed() {
         val h = PanelSizing.heights(available = 100f, minCollapsed = 500f)
         assertTrue(h.expanded >= h.collapsed)

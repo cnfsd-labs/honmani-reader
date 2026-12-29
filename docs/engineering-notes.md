@@ -138,7 +138,9 @@ area, only if the code can't show it: the reason and what breaks otherwise, not 
   charges a one-letter particle extra after a space or where a sentence starts, and `SentenceContext` prefers the longest word there. Check changes on real
   sentences with every dictionary, not only on the unit tests: a rule for one sentence easily breaks another.
 - **Short view:** three meanings, then "2 more meanings" (`LookupGroups.brief`, `leftOut`); before な the meanings as a な-adjective come first, with the dictionary's own numbers (`beforeNa`), also on
-  cards. "All meanings at once" opens everything.
+  cards. "All meanings at once" opens everything; "Always show all" under opened meanings switches it on.
+- **Back from a word looked up in the panel** the first one is as it was left (opened entries, scroll position): `PanelPlace` (books) and `LookupPlace` (manga,
+  desktop) keep it per depth and are dropped by the next tap. Coming back is not recorded as a second lookup.
 - **Correcting a match** (the arrows of the lookup panel) replaces the saved lookup of the match before it, or parts of words land in the review.
 
 ## Word marks, saved words, highlights
@@ -335,6 +337,7 @@ area, only if the code can't show it: the reason and what breaks otherwise, not 
   80 % paper, so a bubble may lie over them, with something drawn along both sides; rows before columns. Tuned on 39 pages of ブラックジャックによろしく:
   looking further than a few pixels for a frame beside a gutter finds "gutters" inside drawings, unless it is a full one (`FRAME`). It takes about
   0.1 s a page and runs after the pictures are loaded. Pictures on cards show the panel too (`MangaCut.scene`).
+  "Whole page first" puts the page itself before its panels (`wholeFirst`); `panelAt` must never choose it, since it holds every point.
 
 ## Manga: words, cards
 

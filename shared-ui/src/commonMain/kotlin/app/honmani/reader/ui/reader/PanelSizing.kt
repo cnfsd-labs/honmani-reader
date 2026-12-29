@@ -9,15 +9,16 @@ data class PanelHeights(val collapsed: Float, val expanded: Float) {
 /** The lookup panel's heights and snapping: fixed, so its top edge stays put from word to word. */
 object PanelSizing {
     const val COLLAPSED_FRACTION = 0.5f
+    const val LOW_FRACTION = 0.33f
     const val EXPANDED_FRACTION = 0.88f
 
     /**
-     * Collapsed is [COLLAPSED_FRACTION] of [available], but in a short (landscape) area at least
+     * Collapsed is [COLLAPSED_FRACTION] of [available] ([LOW_FRACTION] when [low]), but in a short (landscape) area at least
      * [minCollapsed], never more than 60% of it; expanded is [EXPANDED_FRACTION], leaving at least
      * [roomAbove] free for what floats above the panel (see [SelectionBubble]).
      */
-    fun heights(available: Float, minCollapsed: Float, roomAbove: Float = 0f): PanelHeights {
-        val collapsed = maxOf(available * COLLAPSED_FRACTION, minOf(available * 0.6f, minCollapsed))
+    fun heights(available: Float, minCollapsed: Float, roomAbove: Float = 0f, low: Boolean = false): PanelHeights {
+        val collapsed = maxOf(available * (if (low) LOW_FRACTION else COLLAPSED_FRACTION), minOf(available * 0.6f, minCollapsed))
         return PanelHeights(collapsed, maxOf(collapsed, minOf(available * EXPANDED_FRACTION, available - roomAbove)))
     }
 

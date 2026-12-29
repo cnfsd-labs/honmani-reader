@@ -121,6 +121,8 @@
     <string name="settings_lookup_text_size_details">Scales the text in the lookup panel; 100% is the usual size</string>
     <string name="settings_show_pitch">Show pitch accent</string>
     <string name="settings_show_pitch_details">Pitch accent over the reading. Anki cards get it either way.</string>
+    <string name="settings_low_panel">Low lookup panel</string>
+    <string name="settings_low_panel_details">The lookup panel opens over the lower third of the screen, so more of the page stays in view. Pull it up to see the rest</string>
     <string name="settings_full_meanings">All meanings at once</string>
     <string name="settings_full_meanings_details">The lookup panel opens with every meaning, example and dictionary of the word instead of the first three meanings</string>
     <string name="settings_show_book_count">Show uses in your books</string>
@@ -442,6 +444,7 @@
     <string name="search_words_ambience">ambience ambient noise rain water stream river sea ocean waves beach relax focus white noise music</string>
     <string name="search_words_keep_playing">background lock screen notification audiobook tts speech</string>
     <string name="search_words_examples">tatoeba sentences download</string>
+    <string name="search_words_low_panel">height size small half compact lower popup dictionary</string>
     <string name="search_words_pitch">accent pitch drop downstep</string>
     <string name="search_words_anki_cards">ankidroid flashcards srs export apkg deck</string>
     <string name="search_words_deck">ankidroid</string>
@@ -1392,6 +1395,7 @@
         <item quantity="other">%1$d more meanings</item>
     </plurals>
     <string name="lookup_show_more">More details</string>
+    <string name="lookup_always_all">Always show all</string>
     <string name="lookup_show_less">Fewer details</string>
     <string name="lookup_frequency_explained">Frequency rank in %1$s: number %2$s among the most common Japanese words. The lower the number, the more often you will meet the word.</string>
     <string name="lookup_frequency_count_explained">Frequency in %1$s: %2$s. This list counts how often the word occurs, so a higher number means a more common word.</string>
@@ -2759,6 +2763,8 @@
     <string name="manga_find_ready">Text is ready on %1$d of %2$d pages; the rest is still being read.</string>
     <string name="manga_minutes_left">about %1$d min left</string>
     <string name="manga_panels">Panel by panel</string>
+    <string name="manga_panels_whole_first">Whole page first</string>
+    <string name="manga_panels_whole_first_details">Each page is shown whole before its first panel</string>
     <string name="manga_panels_details">Each tap or swipe shows the next panel, as large as it fits. A double tap shows the whole page, and another one the panel you tap.</string>
     <string name="manga_crop_margins">Cut empty page margins</string>
     <string name="manga_page_fit">Page size</string>

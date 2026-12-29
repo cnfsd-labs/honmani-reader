@@ -320,6 +320,7 @@ fun MangaViewerScreen(
     val pairOnlyWide by container.mangaShelfSettings.pairOnlyWide.collectAsState()
     val pairSideways by container.mangaShelfSettings.pairSideways.collectAsState()
     val panelByPanel by container.mangaShelfSettings.panelByPanel.collectAsState()
+    val wholePageFirst by container.mangaShelfSettings.wholePageFirst.collectAsState()
     val edgeTaps by container.mangaShelfSettings.edgeTaps.collectAsState()
     val edgesTurn = edgeTaps != MangaEdgeTaps.OFF
     val ownVolumeKeys by container.mangaShelfSettings.volumeKeys.collectAsState()
@@ -1339,7 +1340,7 @@ fun MangaViewerScreen(
                             modifier = Modifier.fillMaxSize().onDoubleTapWhileMoving(pagerState, moving = { pagerState.isScrollInProgress && !drawBoxMode }, onEdgeTap = { x, y -> handleTapZone(Offset(x, y)) }, edges = edgesTurn, tapOpen = { edgeRhythm.isOpen(System.currentTimeMillis()) }) { at -> zoomMovingPage(pagerState, at) }.onSwipePastEnd(pagerState, Offset(if (isRtl) 1f else -1f, 0f), onBefore = ::showStart, onPast = ::showEnd),
                         ) { pageIdx ->
                             val page = rememberPageBitmap(pageLoader, pageIdx)
-                            ShowPanels(pageLoader, pageIdx, zoomControllerOf(pageIdx), fromRight, halves = splitWide)
+                            ShowPanels(pageLoader, pageIdx, zoomControllerOf(pageIdx), fromRight, halves = splitWide, wholeFirst = byPanel && wholePageFirst)
                             MangaGestureCanvas(
                                 rightPage = MangaRenderedPage(pageIdx, page.bitmap, ocrByPage[pageIdx], page.failed, page.content),
                                 controller = zoomControllerOf(pageIdx),
@@ -1448,7 +1449,7 @@ fun MangaViewerScreen(
                             modifier = Modifier.fillMaxSize().onDoubleTapWhileMoving(pagerState, moving = { pagerState.isScrollInProgress && !drawBoxMode }) { at -> zoomMovingPage(pagerState, at) }.onSwipePastEnd(pagerState, Offset(0f, -1f), onBefore = ::showStart, onPast = ::showEnd),
                         ) { pageIdx ->
                             val page = rememberPageBitmap(pageLoader, pageIdx)
-                            ShowPanels(pageLoader, pageIdx, zoomControllerOf(pageIdx), fromRight, halves = splitWide)
+                            ShowPanels(pageLoader, pageIdx, zoomControllerOf(pageIdx), fromRight, halves = splitWide, wholeFirst = byPanel && wholePageFirst)
                             MangaGestureCanvas(
                                 rightPage = MangaRenderedPage(pageIdx, page.bitmap, ocrByPage[pageIdx], page.failed, page.content),
                                 controller = zoomControllerOf(pageIdx),
@@ -2256,13 +2257,18 @@ private fun rememberPageBitmap(loader: MangaPageLoader, pageIndex: Int): PageBit
 
 /** Hands the page's panels to its [controller] once they are found. */
 @Composable
-private fun ShowPanels(loader: MangaPageLoader, pageIndex: Int, controller: MangaZoomController, rightToLeft: Boolean, halves: Boolean) {
+private fun ShowPanels(loader: MangaPageLoader, pageIndex: Int, controller: MangaZoomController, rightToLeft: Boolean, halves: Boolean, wholeFirst: Boolean) {
     val window = LocalWindowInfo.current.containerSize
     val viewAspect = window.width.toFloat() / window.height.coerceAtLeast(1)
-    LaunchedEffect(loader, pageIndex, controller, viewAspect, halves) {
+    LaunchedEffect(loader, pageIndex, controller, viewAspect, halves, wholeFirst) {
         val panels = loader.foundPanels(pageIndex) ?: withContext(Dispatchers.IO) { loader.panels(pageIndex) }
         val page = loader.loaded(pageIndex) ?: if (halves) withContext(Dispatchers.IO) { loader.load(pageIndex) } else null
-        controller.panels = if (page == null) panels else if (halves && panels.size < 2 && MangaGestureMath.isWidePage(page.width, page.height)) MangaGestureMath.halves(rightToLeft) else MangaGestureMath.panelSteps(panels, page.width.toFloat() / page.height, viewAspect, rightToLeft)
+        val steps = when {
+            page == null -> panels
+            halves && panels.size < 2 && MangaGestureMath.isWidePage(page.width, page.height) -> MangaGestureMath.halves(rightToLeft)
+            else -> MangaGestureMath.panelSteps(panels, page.width.toFloat() / page.height, viewAspect, rightToLeft)
+        }
+        controller.panels = if (wholeFirst) MangaGestureMath.wholeFirst(steps) else steps
     }
 }
 
