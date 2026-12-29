@@ -66,7 +66,8 @@
     const range = document.createRange();
     range.setStart(node, offset);
     range.setEnd(node, offset + 1);
-    return Array.from(range.getClientRects()).find((rect) => rect.width > 0 && rect.height > 0) || null;
+    // Some fonts give kanji no height in vertical text: such a character still has its place.
+    return Array.from(range.getClientRects()).find((rect) => rect.width > 0 || rect.height > 0) || null;
   }
 
   /** Scrolls to the page the noted character is on now. */
