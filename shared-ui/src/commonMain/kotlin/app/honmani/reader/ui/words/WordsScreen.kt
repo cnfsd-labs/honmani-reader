@@ -149,6 +149,7 @@ import app.honmani.reader.sharedui.resources.words_started_over_many
 import app.honmani.reader.sharedui.resources.words_tab_dictionary
 import app.honmani.reader.sharedui.resources.words_tab_list
 import app.honmani.reader.sharedui.resources.words_tab_review_due
+import app.honmani.reader.ui.ClearFocusWithKeyboard
 import app.honmani.reader.ui.PageTabRow
 import app.honmani.reader.ui.ProgressBar
 import app.honmani.reader.ui.ShowOpened
@@ -751,6 +752,7 @@ private fun WordsContent(
                     }
                 }
                 val typed = rememberTypedText(uiState.query)
+                ClearFocusWithKeyboard()
                 OutlinedTextField(
                     value = typed.field,
                     onValueChange = { value -> typed.type(value)?.let(onQuery) },

@@ -358,6 +358,10 @@
         <item quantity="one">%1$d new book</item>
         <item quantity="other">%1$d new books</item>
     </plurals>
+    <plurals name="library_refreshed_renamed">
+        <item quantity="one">%1$d title updated</item>
+        <item quantity="other">%1$d titles updated</item>
+    </plurals>
     <string name="library_refreshed_nothing">No new books</string>
     <string name="library_refreshed_server_failed">A book server could not be reached.</string>
     <string name="library_refreshed_wifi">On mobile data, books from servers wait for Wi-Fi.</string>
@@ -365,7 +369,7 @@
     <string name="library_refreshed_sync_failed">The reading progress could not be synced.</string>
     <string name="library_refreshing">Looking for new books…</string>
     <string name="library_refresh">Refresh</string>
-    <string name="library_refresh_details">Looks for new books on your servers and in your folder, and sends reading progress</string>
+    <string name="library_refresh_details">Looks for new books and changed titles on your servers and in your folder, and sends reading progress</string>
     <plurals name="library_watched_added">
         <item quantity="one">%1$d new book from the watched folder</item>
         <item quantity="other">%1$d new books from the watched folder</item>

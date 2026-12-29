@@ -43,6 +43,8 @@ data class OpdsCheck(
     val failed: Boolean = false,
     /** Nothing was downloaded: the network is metered. */
     val waiting: Boolean = false,
+    /** Books whose title or author was changed on the server. */
+    val renamed: Int = 0,
 )
 
 /**
@@ -51,6 +53,9 @@ data class OpdsCheck(
  * that is neither in the library nor was removed from it. A catalogue's first run reads only the
  * newest page ([FIRST_RUN_PAGES]); later runs stop at the first page that brings nothing new. The
  * older books come on the reader's request ([importOlder]), up to [MAX_PAGES] pages.
+ *
+ * A book's title and author follow the server's, on the pages a run reads; a run the reader asked for ([check]) reads on
+ * until it has seen all of the library's books, up to [CHECK_PAGES] pages.
  *
  * Runs on their own skip a metered network (mobile data) unless [networkAllowed] says otherwise
  * (the "Download books over mobile data" setting); they happen on the next start on Wi-Fi.
@@ -88,6 +93,11 @@ class OpdsAutoImport(
     /** A forced start came while a run was going: run again once it ends. */
     @Volatile private var rerun = false
 
+    /** The run asked for by [check] also looks for changed titles on the older pages. */
+    @Volatile private var thorough = false
+
+    private val renamed = AtomicInteger()
+
     /** The catalogue being imported from, and the job doing it. */
     @Volatile private var current: Pair<Long, Job>? = null
 
@@ -119,7 +129,7 @@ class OpdsAutoImport(
             while (true) {
                 rerun = false
                 val latest = runAll()
-                total = latest.copy(added = total.added + latest.added)
+                total = latest.copy(added = total.added + latest.added, renamed = total.renamed + latest.renamed)
                 synchronized(this@OpdsAutoImport) {
                     if (!rerun) {
                         outcome = total
@@ -135,6 +145,7 @@ class OpdsAutoImport(
     suspend fun check(): OpdsCheck? {
         val run = synchronized(this) {
             outcome = null
+            thorough = true
             start(force = true)
             job
         }
@@ -184,6 +195,8 @@ class OpdsAutoImport(
     private suspend fun runAll(): OpdsCheck {
         // Counts at once: a run that fails later has added these all the same.
         val added = AtomicInteger()
+        renamed.set(0)
+        val all = thorough.also { thorough = false }
         var failed = false
         var waiting = false
         val allowed = networkAllowed()
@@ -196,7 +209,7 @@ class OpdsAutoImport(
                     continue
                 }
                 try {
-                    importStoppable(catalog, older, added)
+                    importStoppable(catalog, older, all, added)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -207,12 +220,12 @@ class OpdsAutoImport(
         } finally {
             _status.value = null
         }
-        return OpdsCheck(added.get(), failed, waiting)
+        return OpdsCheck(added.get(), failed, waiting, renamed.get())
     }
 
     /** [importFrom] in a child job that [stop] can cancel without ending the whole run. */
-    private suspend fun importStoppable(catalog: OpdsCatalogEntity, older: Boolean, total: AtomicInteger) = coroutineScope {
-        val child = async { importFrom(catalog, older, total) }
+    private suspend fun importStoppable(catalog: OpdsCatalogEntity, older: Boolean, all: Boolean, total: AtomicInteger) = coroutineScope {
+        val child = async { importFrom(catalog, older, all, total) }
         current = catalog.id to child
         try {
             child.await()
@@ -230,8 +243,8 @@ class OpdsAutoImport(
         return latest.autoImport && latest.url == catalog.url && latest.username == catalog.username
     }
 
-    /** [older]: read up to [MAX_PAGES] pages, past pages without new books. */
-    private suspend fun importFrom(catalog: OpdsCatalogEntity, older: Boolean, total: AtomicInteger) {
+    /** [older]: read up to [MAX_PAGES] pages, past pages without new books; [all]: compare the library's books on older pages too. */
+    private suspend fun importFrom(catalog: OpdsCatalogEntity, older: Boolean, all: Boolean, total: AtomicInteger) {
         val server = repository.server(catalog)
         val root = client.feed(server, catalog.url)
         val newest = newestBooksUrl(root, catalog.url)
@@ -243,7 +256,10 @@ class OpdsAutoImport(
             addAll(bookDao.sourceIds(BookSource.OPDS))
             addAll(bookDao.removedSourceIds(BookSource.OPDS))
         }
+        val mine = bookDao.fromSource(BookSource.OPDS).associateByTo(HashMap()) { it.sourceId!! }
         var added = 0
+        /** The page after the last one read. */
+        var rest: String? = null
         var url: String? = newest
         var pages = 0
         val maxPages = if (older || catalog.autoImportComplete) MAX_PAGES else FIRST_RUN_PAGES
@@ -251,6 +267,8 @@ class OpdsAutoImport(
             if (!stillWanted(catalog)) return
             val feed = if (url == catalog.url) root else client.feed(server, url)
             pages++
+            rest = feed.nextUrl
+            followServer(feed, mine)
             val wanted = feed.entries.filter { it.book != null && it.isJapanese && it.id !in known }
             for (entry in wanted) {
                 currentCoroutineContext().ensureActive()
@@ -278,7 +296,31 @@ class OpdsAutoImport(
         // reading all pages again on every start. Older books are offered unless the first page
         // was the whole catalogue.
         if (!catalog.autoImportComplete || older) repository.setAutoImportComplete(catalog, olderToo = older || url == null)
+        while (all && rest != null && mine.isNotEmpty() && pages < CHECK_PAGES) {
+            if (!stillWanted(catalog)) return
+            val feed = client.feed(server, rest)
+            pages++
+            rest = feed.nextUrl
+            followServer(feed, mine)
+        }
         log("Automatic import from ${catalog.title}: $added added, $pages pages read")
+    }
+
+    /** Takes over the titles and authors [feed] has for the library's books among [mine], and strikes those off. */
+    private suspend fun followServer(feed: OpdsFeed, mine: MutableMap<String, BookEntity>) {
+        for (entry in feed.entries) {
+            val book = mine.remove(entry.id) ?: continue
+            if (followServer(entry, book)) renamed.incrementAndGet()
+        }
+    }
+
+    private suspend fun followServer(entry: OpdsEntry, book: BookEntity): Boolean {
+        val title = entry.title.trim().ifEmpty { book.title }
+        // The library keeps the first author of several: as long as the server names them too, nothing changed.
+        val author = if (entry.authors.isEmpty() || book.author in entry.authors) book.author else entry.authors.first()
+        if (title == book.title && author == book.author) return false
+        bookDao.setDetails(book.id, title, author)
+        return true
     }
 
     /** Downloads and adds one book; true if it is new in the library. */
@@ -302,7 +344,9 @@ class OpdsAutoImport(
             }
             if (result is BookImporter.Result.Added) {
                 // Handed to the reader when first opened; nothing here can make the library drop it.
-                syncProgress(importer.restoreFor(result.book))
+                val book = importer.restoreFor(result.book)
+                followServer(entry, book)
+                syncProgress(book)
                 return true
             }
             // A copy of a book already in the library, or a file the library can't read: don't
@@ -323,6 +367,9 @@ class OpdsAutoImport(
          * older books are left for browsing.
          */
         const val MAX_PAGES = 100
+
+        /** A [check] compares titles on at most this many pages (Calibre-Web: 60 books each), so that it stays a matter of seconds. */
+        const val CHECK_PAGES = 20
 
         /**
          * A catalogue's first run reads only this many pages (its newest books); "Import older

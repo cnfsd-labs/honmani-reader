@@ -50,6 +50,14 @@ interface BookDao {
         return insertRow(book.copy(updatedAt = if (chosen) UpdateClock.now() else 0))
     }
 
+    /** The books from [source], to compare with what it says about them now. */
+    @Query("SELECT * FROM book WHERE source = :source AND source_id IS NOT NULL")
+    suspend fun fromSource(source: BookSource): List<BookEntity>
+
+    /** What a server changed about a book; its progress and history hang on the file, not on these. */
+    @Query("UPDATE book SET title = :title, author = :author WHERE id = :id")
+    suspend fun setDetails(id: Long, title: String, author: String?)
+
     @Query("UPDATE book SET ttu_id = :ttuId, ttu_title = :ttuTitle WHERE id = :id")
     suspend fun setTtuBook(id: Long, ttuId: Long, ttuTitle: String)
 

@@ -215,6 +215,8 @@ sealed interface LibraryNotice {
         val syncFailed: Boolean = false,
         /** Files in the folder that are no readable books. */
         val unreadable: Int = 0,
+        /** Books whose title or author was changed on a server. */
+        val renamed: Int = 0,
     ) : LibraryNotice
 
     /** A folder import ended ([stopped]: cancelled; [incomplete]: too many files or too deep). */
@@ -940,6 +942,7 @@ class LibraryViewModel(
                         folderFailed = look.unreadable,
                         syncFailed = !sent.await(),
                         unreadable = look.failed,
+                        renamed = check?.renamed ?: 0,
                     )
                     // Stopped by the reader: only worth a word if something came of the rest.
                     if (check != null || result != LibraryNotice.Refreshed(added = 0)) _notices.trySend(result)

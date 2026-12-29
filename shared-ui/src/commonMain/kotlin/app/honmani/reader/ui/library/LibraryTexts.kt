@@ -6,6 +6,7 @@ import app.honmani.reader.sharedui.resources.library_refreshed_folder_failed
 import app.honmani.reader.sharedui.resources.library_refreshed_wifi
 import app.honmani.reader.sharedui.resources.library_refreshed_server_failed
 import app.honmani.reader.sharedui.resources.library_refreshed_nothing
+import app.honmani.reader.sharedui.resources.library_refreshed_renamed
 import app.honmani.reader.sharedui.resources.library_refreshed_added
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
@@ -109,6 +110,7 @@ internal fun noticeText(notice: LibraryNotice): String = when (notice) {
         BatchSummary.sentence(
             listOf(
                 notice.added to { n -> pluralOf(Res.plurals.library_refreshed_added, n, n) },
+                notice.renamed to { n -> pluralOf(Res.plurals.library_refreshed_renamed, n, n) },
                 notice.unreadable to { n -> textOf(Res.string.library_folder_failed, n) },
             ),
         ).ifEmpty { stringResource(Res.string.library_refreshed_nothing) + "." },

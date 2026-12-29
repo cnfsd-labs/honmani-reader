@@ -343,7 +343,7 @@ fun eInkColorScheme(darkTheme: Boolean): ColorScheme = if (darkTheme) {
 }
 
 /** Hue angle of [color] in degrees (0..360), pure Kotlin so JVM unit tests need no Android stub. */
-private fun hueOf(color: Color): Float {
+internal fun hueOf(color: Color): Float {
     val max = maxOf(color.red, color.green, color.blue)
     val min = minOf(color.red, color.green, color.blue)
     val delta = max - min

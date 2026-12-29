@@ -278,6 +278,7 @@ import app.honmani.reader.ui.theme.HapticThreshold
 import app.honmani.reader.ui.theme.LocalEInk
 import app.honmani.reader.ui.theme.LocalMotionEnabled
 import app.honmani.reader.ui.theme.MotionSpinner
+import app.honmani.reader.ui.theme.gotItColors
 import app.honmani.reader.ui.theme.ja
 import app.honmani.reader.ui.theme.motionBounce
 import app.honmani.reader.ui.theme.motionSpring
@@ -919,7 +920,7 @@ private fun CardFace(
         val progress = (x / distance).coerceIn(-1f, 1f)
         val tint = when {
             progress < 0 -> MaterialTheme.colorScheme.errorContainer
-            else -> MaterialTheme.colorScheme.primaryContainer
+            else -> gotItColors().primaryContainer
         }
         val eInk = LocalEInk.current
         val containerColor = lerp(MaterialTheme.colorScheme.surfaceContainerHigh, tint, abs(progress) * 0.8f)
@@ -1443,8 +1444,10 @@ private fun AnswerButtons(revealed: Boolean, nextDays: Int?, asksAgain: Boolean,
                             .weight(1f)
                             .heightIn(min = BUTTON_HEIGHT),
                     ) { AnswerLabel(stringResource(Res.string.review_forgot), stringResource(if (last) Res.string.review_next_at_once else Res.string.review_next_forgot)) }
+                    val gotIt = gotItColors()
                     Button(
                         onClick = { if (revealed && gradeReady) onGotIt() },
+                        colors = ButtonDefaults.buttonColors(containerColor = gotIt.primary, contentColor = gotIt.onPrimary),
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = BUTTON_HEIGHT),

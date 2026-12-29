@@ -39,6 +39,7 @@ import app.honmani.reader.sharedui.resources.word_history_reviews
 import app.honmani.reader.sharedui.resources.word_history_title
 import app.honmani.reader.sharedui.resources.word_history_twice
 import app.honmani.reader.ui.PullDownSheet
+import app.honmani.reader.ui.theme.gotItColors
 import app.honmani.reader.ui.theme.ja
 import java.time.Instant
 import java.time.ZoneId
@@ -99,7 +100,7 @@ internal fun WordHistorySheet(wordId: Long, expression: String, onDismiss: () ->
                     Text(
                         stringResource(if (forgot) Res.string.review_forgot else Res.string.review_got_it),
                         style = MaterialTheme.typography.labelLarge,
-                        color = if (forgot) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                        color = if (forgot) MaterialTheme.colorScheme.error else gotItColors().primary,
                     )
                 }
             }

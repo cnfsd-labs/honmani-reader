@@ -5,6 +5,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 import app.honmani.reader.data.settings.Accent
 import app.honmani.reader.data.settings.customAccentColor
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -52,6 +53,16 @@ class ThemeContrastTest {
             val scheme = accentColorScheme(color, darkTheme = false)
             val ratio = contrastRatio(scheme.primary, scheme.background)
             assertTrue("$name: $ratio", ratio >= 4.5f)
+        }
+    }
+
+    @Test
+    fun onlyRedLikeAccentsGiveUpTheirPlaceForGotIt() {
+        for (dark in listOf(false, true)) {
+            fun wrong(argb: Long) = accentLooksWrong(accentColorScheme(Color(argb), dark))
+            assertTrue(wrong(0xFFE53935))
+            assertTrue(wrong(0xFFD81B60))
+            for (other in listOf(0xFF7C4DFF, 0xFF1E88E5, 0xFF43A047, 0xFF00897B, 0xFFFDD835, 0xFF808080)) assertFalse("$other", wrong(other))
         }
     }
 

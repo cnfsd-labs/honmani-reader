@@ -191,6 +191,7 @@ import app.honmani.reader.ui.library.ContinueBubble
 import app.honmani.reader.ui.library.CoverColumns
 import app.honmani.reader.ui.library.COVER_LEVEL_BOTTOM
 import app.honmani.reader.ui.library.CoverProgress
+import app.honmani.reader.ui.library.quietText
 import app.honmani.reader.ui.library.FinishedLink
 import app.honmani.reader.ui.library.ListColumns
 import app.honmani.reader.ui.library.PlaceholderCover
@@ -952,7 +953,7 @@ private fun MangaCard(
             Text(
                 text = readTo,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = quietText(),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -34,7 +35,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -192,7 +196,7 @@ internal fun BookCard(
                 Text(
                     text = book.author.orEmpty(),
                     style = MaterialTheme.typography.bodySmall.ja(),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = quietText(),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
@@ -213,31 +217,54 @@ internal fun BookCard(
     }
 }
 
-/** How far a book or series is read, as a thin bar over the foot of its cover, clear of the rounded corners. */
+/** For the line under a title: in some colour themes [androidx.compose.material3.ColorScheme.onSurfaceVariant] is nearly the title's colour. */
+@Composable
+internal fun quietText(): Color = MaterialTheme.colorScheme.onSurfaceVariant.let { if (LocalEInk.current) it else it.copy(alpha = 0.72f) }
+
+/**
+ * How far a book or series is read: a slim line at the foot of its cover, on a shadow that rises from the edge so that it
+ * shows on light and dark pictures alike. E-ink has no half tones for that: a plain bar with an outline.
+ */
 @Composable
 internal fun CoverProgress(progress: Float, modifier: Modifier = Modifier) {
-    val eInk = LocalEInk.current
+    val done = progress.coerceIn(0.06f, 1f)
+    if (LocalEInk.current) {
+        Box(
+            modifier
+                .padding(start = 7.dp, end = 7.dp, bottom = 4.dp)
+                .fillMaxWidth()
+                .height(7.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surface)
+                .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape),
+        ) { Box(Modifier.fillMaxWidth(done).fillMaxHeight().clip(CircleShape).background(MaterialTheme.colorScheme.primary)) }
+        return
+    }
+    val accent = MaterialTheme.colorScheme.primary
     Box(
+        contentAlignment = Alignment.BottomCenter,
         modifier = modifier
-            .padding(start = 7.dp, end = 7.dp, bottom = 4.dp)
             .fillMaxWidth()
-            .height(7.dp)
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = if (eInk) 1f else 0.85f))
-            .then(if (eInk) Modifier.border(1.dp, MaterialTheme.colorScheme.outline, CircleShape) else Modifier)
-            .padding(1.dp)
-            .clip(CircleShape)
-            .background(
-                if (eInk) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.92f),
-            ),
+            .height(44.dp)
+            .clip(RoundedCornerShape(bottomStart = 10.dp, bottomEnd = 10.dp))
+            .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.7f)))),
     ) {
         Box(
-            modifier = Modifier
-                .fillMaxWidth(progress.coerceIn(0.08f, 1f))
-                .height(5.dp)
+            Modifier
+                .padding(start = 8.dp, end = 8.dp, bottom = 6.dp)
+                .fillMaxWidth()
+                .height(4.dp)
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary),
-        )
+                .background(Color.White.copy(alpha = 0.35f)),
+        ) {
+            Box(
+                Modifier
+                    .fillMaxWidth(done)
+                    .fillMaxHeight()
+                    .clip(CircleShape)
+                    .background(Brush.horizontalGradient(listOf(accent, lerp(accent, Color.White, 0.35f)))),
+            )
+        }
     }
 }
 

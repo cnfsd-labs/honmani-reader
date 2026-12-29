@@ -88,7 +88,7 @@ internal fun StackCard(
     ) {
         Box(Modifier.pressScale(interactions)) {
             StackedCover(stack, edge = 5.dp, corner = 10.dp)
-            if (percent != null) CoverProgress(stack.current.progress, Modifier.align(Alignment.BottomCenter))
+            if (percent != null) CoverProgress(stack.current.progress, Modifier.align(Alignment.BottomCenter).padding(horizontal = 5.dp * COVER_ASPECT_RATIO))
             if (selected) SelectedCover()
             StackCount(stack.books.size, Modifier.align(Alignment.TopEnd).padding(top = 15.dp, end = 5.dp))
         }
@@ -103,7 +103,7 @@ internal fun StackCard(
             Text(
                 stack.detail(),
                 style = MaterialTheme.typography.bodySmall.ja(),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = quietText(),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),

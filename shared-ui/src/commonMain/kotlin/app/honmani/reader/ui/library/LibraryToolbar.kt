@@ -121,6 +121,7 @@ import app.honmani.reader.sharedui.resources.sort_easiest
 import app.honmani.reader.sharedui.resources.sort_hardest
 import app.honmani.reader.sharedui.resources.sort_recent
 import app.honmani.reader.sharedui.resources.sort_title
+import app.honmani.reader.ui.ClearFocusWithKeyboard
 import app.honmani.reader.ui.text.rememberTypedText
 import app.honmani.reader.ui.theme.ja
 import org.jetbrains.compose.resources.StringResource
@@ -338,6 +339,7 @@ internal fun ToolbarSearchField(query: String, hint: String, onSearch: (String) 
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
     LaunchedEffect(Unit) { focus.requestFocus() }
+    ClearFocusWithKeyboard()
     val typed = rememberTypedText(query)
     OutlinedTextField(
         value = typed.field,

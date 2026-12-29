@@ -149,6 +149,28 @@ class OpdsAutoImportTest {
     }
 
     @Test
+    fun aTitleChangedOnTheServerIsTakenOverByACheck_onOlderPagesToo() = runBlocking {
+        pages = listOf(listOf(book("new", "jpn")), listOf(book("old", "jpn"), book("never", "jpn")))
+        val id = addCatalog()
+        autoImport.check()
+        autoImport.importOlder(id)
+        autoImport.join()
+        database.bookDao().delete(database.bookDao().findBySource(BookSource.OPDS, "urn:never")!!.id)
+        val old = database.bookDao().findBySource(BookSource.OPDS, "urn:old")!!
+        database.bookDao().setProgress(old.id, 0.4f)
+
+        pages = listOf(listOf(book("new", "jpn")), listOf(book("old", "jpn", title = "無職転生 14", author = "理不尽な孫の手"), book("never", "jpn")))
+        autoImport.run()
+        assertEquals("a run on its own reads no older pages", old.title, database.bookDao().find(old.id)!!.title)
+        assertEquals(OpdsCheck(renamed = 1), autoImport.check())
+        val now = database.bookDao().find(old.id)!!
+        assertEquals("無職転生 14" to "理不尽な孫の手", now.title to now.author)
+        assertEquals(0.4f, now.progress)
+        assertEquals("nothing left to change, nothing older added", OpdsCheck(), autoImport.check())
+        assertEquals(setOf("urn:new", "urn:old"), libraryIds())
+    }
+
+    @Test
     fun booksAddedBeforeTheServerFailedAreCounted() = runBlocking {
         pages = listOf(listOf(book("a", "jpn"), book("locked", "jpn")))
         addCatalog()
@@ -396,13 +418,13 @@ class OpdsAutoImportTest {
         assertNull(OpdsAutoImport.newestBooksUrl(OpdsFeed("", emptyList()), "https://h/opds"))
     }
 
-    private fun book(name: String, language: String, format: String = "epub"): String {
+    private fun book(name: String, language: String, format: String = "epub", title: String = "本$name", author: String? = null): String {
         val type = when (format) {
             "epub" -> EPUB_TYPE
             "txt" -> TEXT_TYPE
             else -> "application/pdf"
         }
-        return """<entry><title>本$name</title><id>urn:$name</id>""" +
+        return """<entry><title>$title</title><id>urn:$name</id>${author?.let { "<author><name>$it</name></author>" }.orEmpty()}""" +
             """<dcterms:language xmlns:dcterms="http://purl.org/dc/terms/">$language</dcterms:language>""" +
             """<link rel="http://opds-spec.org/acquisition" href="/download/$name.$format" type="$type"/></entry>"""
     }

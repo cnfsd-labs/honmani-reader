@@ -1368,6 +1368,10 @@ private class FakeReaderPage(private val ttu: TtuLibrary) : TtuPage {
 }
 
 private class FakeBookDao : BookDao {
+        override suspend fun fromSource(source: BookSource): List<BookEntity> = emptyList()
+
+        override suspend fun setDetails(id: Long, title: String, author: String?) = Unit
+
     val books = MutableStateFlow<List<BookEntity>>(emptyList())
     private var nextId = 1L
 

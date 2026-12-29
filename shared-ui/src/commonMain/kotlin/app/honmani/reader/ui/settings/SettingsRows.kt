@@ -51,6 +51,7 @@ import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_clear
 import app.honmani.reader.sharedui.resources.settings_search_hint
 import app.honmani.reader.sharedui.resources.settings_search_none
+import app.honmani.reader.ui.ClearFocusWithKeyboard
 import app.honmani.reader.ui.InfoAction
 import app.honmani.reader.ui.theme.LocalMotionEnabled
 import kotlinx.coroutines.delay
@@ -144,6 +145,7 @@ fun SettingsActionRow(entry: SettingsEntry, onClick: () -> Unit, modifier: Modif
 fun SettingsSearchField(query: String, onQueryChange: (String) -> Unit, modifier: Modifier = Modifier) {
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
+    ClearFocusWithKeyboard()
     OutlinedTextField(
         value = query,
         onValueChange = onQueryChange,
