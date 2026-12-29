@@ -3079,6 +3079,8 @@
     <string name="settings_manga_tracking_title">Keep your AniList up to date</string>
     <string name="settings_manga_tracking_summary">Honmani tells your manga list on AniList which chapter you finished.</string>
     <string name="search_words_manga_tracking">manga anilist track tracking tracker list progress chapter myanimelist account sign in login</string>
+    <string name="manga_tracking_offer">Do you keep a manga list on AniList? Honmani can tell it which chapter you finished.</string>
+    <string name="manga_tracking_offer_accept">Set up</string>
     <string name="manga_tracking_signed_in">Signed in as %1$s</string>
     <string name="manga_tracking_ended">Your AniList sign-in has ended. Sign in again in Settings.</string>
     <string name="manga_tracking_ask">With an AniList account you can keep your list there up to date: when you finish a chapter, Honmani sends the manga and the chapter number to AniList (anilist.co). It finds the manga by its title; you can choose another one on the manga’s page.\n\nNothing is sent about chapters you read before signing in, about books or about words. Your password goes to AniList only, on its own page.</string>
@@ -3107,6 +3109,10 @@
     <string name="settings_manga_server_places_title">Keep your page on your manga server</string>
     <string name="settings_manga_server_places_summary">Chapters from your own Komga or Kavita open where you left them on another device, and the server learns what you read here.</string>
     <string name="search_words_manga_server_places">manga komga kavita opds server sync progress page position other device tablet</string>
+    <plurals name="manga_online_covers_offer">
+        <item quantity="one">%1$d manga shows its first page instead of a cover. Look for one on AniList?</item>
+        <item quantity="other">%1$d manga show their first page instead of a cover. Look for covers on AniList?</item>
+    </plurals>
     <string name="manga_online_covers_ask_title">Get covers from AniList?</string>
     <string name="manga_online_covers_ask">Honmani sends the titles of your manga that have no cover of their own to AniList (anilist.co), now and when you add new ones, and downloads the matching covers. AniList also sees your IP address, as any website does. Nothing else about you or your reading is sent.\n\nSwitching this off removes the covers again.</string>
     <string name="manga_online_covers_agree">Get covers</string>

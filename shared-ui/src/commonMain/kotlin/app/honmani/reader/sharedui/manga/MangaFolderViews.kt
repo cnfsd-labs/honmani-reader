@@ -247,20 +247,25 @@ internal fun MangaOnlineCoversSwitch(colors: ListItemColors = ListItemDefaults.c
         onCheckedChange = { if (it) asking = true else container.setMangaOnlineCovers(false) },
         colors = colors,
     )
-    if (asking) {
-        AlertDialog(
-            onDismissRequest = { asking = false },
-            title = { Text(stringResource(Res.string.manga_online_covers_ask_title)) },
-            text = { Text(stringResource(Res.string.manga_online_covers_ask)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        asking = false
-                        container.setMangaOnlineCovers(true)
-                    },
-                ) { Text(stringResource(Res.string.manga_online_covers_agree)) }
-            },
-            dismissButton = { TextButton(onClick = { asking = false }) { Text(stringResource(Res.string.action_cancel)) } },
-        )
-    }
+    if (asking) OnlineCoversDialog { asking = false }
+}
+
+/** Says what is sent to whom before the covers are looked for online; nothing starts without it. */
+@Composable
+internal fun OnlineCoversDialog(onClose: () -> Unit) {
+    val container = LocalHonmaniContainer.current
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(stringResource(Res.string.manga_online_covers_ask_title)) },
+        text = { Text(stringResource(Res.string.manga_online_covers_ask)) },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    onClose()
+                    container.setMangaOnlineCovers(true)
+                },
+            ) { Text(stringResource(Res.string.manga_online_covers_agree)) }
+        },
+        dismissButton = { TextButton(onClick = onClose) { Text(stringResource(Res.string.action_cancel)) } },
+    )
 }

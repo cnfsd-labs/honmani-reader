@@ -104,7 +104,7 @@ internal fun MangaTrackingRow() {
 }
 
 @Composable
-private fun MangaTrackingDialog(tracking: MangaTracking, notes: MangaTracking.Notes, onDismiss: () -> Unit) {
+internal fun MangaTrackingDialog(tracking: MangaTracking, notes: MangaTracking.Notes, onDismiss: () -> Unit) {
     val actions = LocalPlatformActions.current
     val signIn by tracking.signIn.collectAsStateWithLifecycle()
     val signedIn = notes.name != null && !notes.signInEnded

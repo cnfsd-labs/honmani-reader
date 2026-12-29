@@ -168,14 +168,14 @@ not your device's model or operating system version (progress sync sends the nam
   device that you have spoken aloud or put on a card, Honmani asks that address for the word and its reading, and keeps the answer. Who
   runs that server sees the word, its reading, your IP address and the app's name. Sound that plays by itself never asks it. Such an
   address can begin with http://; then the request is not encrypted. The address is part of your backups.
-- **Manga covers from AniList, only if you switch on "Get missing covers online"** (Settings → Books, manga and sync, or the plus menu
-  of the manga page; off by default, and Honmani asks before it starts): Honmani sends the titles of the manga on your device that have no
+- **Manga covers from AniList, only if you switch on "Get missing covers online"** (Settings → Books, manga and sync, the plus menu
+  of the manga page or its one-time offer; off by default, and Honmani asks before it starts): Honmani sends the titles of the manga on your device that have no
   cover picture of their own, one at a time, to AniList (graphql.anilist.co) and downloads the matching covers
   (from anilist.co servers), over an encrypted connection: when you switch it on, when a new manga appears, and again after 30 days for those
   not found. AniList sees the title, your IP address and the app's name; no account, no identifier, no
   chapters and nothing about your reading. Switching it off deletes the covers it brought.
   AniList's own [terms and privacy policy](https://anilist.co/terms) apply.
-- **Your list on AniList, only if you sign in there** (Settings → Books, manga and sync → "Keep your AniList up to date"; off by
+- **Your list on AniList, only if you sign in there** (Settings → Books, manga and sync → "Keep your AniList up to date", or the one-time offer on the manga page; off by
   default): when you finish a manga chapter, Honmani looks the manga up on AniList (graphql.anilist.co) by its title, reads what
   your list there says about it, and sets the chapter or volume number and whether you are reading or have finished it, over an encrypted
   connection. AniList sees this with your account, your IP address and the app's name. You sign in on AniList's own page in the

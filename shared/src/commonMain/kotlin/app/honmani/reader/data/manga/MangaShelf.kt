@@ -122,6 +122,14 @@ object MangaShelf {
     }
 
     /**
+     * Whether this reader finished enough chapters for a list of them to be worth offering.
+     */
+    fun readsRegularly(library: MangaLibrarySnapshot): Boolean =
+        library.chapters.asSequence().filter { it.status == MangaReadStatus.COMPLETED }.take(OFFER_LIST_AFTER).count() == OFFER_LIST_AFTER
+
+    private const val OFFER_LIST_AFTER = 3
+
+    /**
      * Whether Mihon's backups, the only place it tells what was read, lie next to this folder instead of in it:
      * Honmani may only look into the folder the reader chose.
      */
@@ -326,6 +334,16 @@ class MangaShelfSettings(private val store: KeyValueStore) {
     private val _backupHintDismissed = MutableStateFlow(store.getBoolean(KEY_BACKUP_HINT, false))
     val backupHintDismissed: StateFlow<Boolean> = _backupHintDismissed.asStateFlow()
 
+    private val _coversOffered = MutableStateFlow(store.getBoolean(KEY_COVERS_OFFERED, false))
+
+    /** The shelf's offer to look for covers online was answered, there or at the switch: it comes once. */
+    val coversOffered: StateFlow<Boolean> = _coversOffered.asStateFlow()
+
+    private val _trackingOffered = MutableStateFlow(store.getBoolean(KEY_TRACKING_OFFERED, false))
+
+    /** The shelf's offer to keep the reader's AniList up to date was answered: it comes once. */
+    val trackingOffered: StateFlow<Boolean> = _trackingOffered.asStateFlow()
+
     private val _look = MutableStateFlow(
         MangaPageLook(store.getInt(KEY_DIM, 0) / 100f, store.getInt(KEY_WARM, 0) / 100f, store.getBoolean(KEY_INVERTED, false), store.getBoolean(KEY_GREY, false)),
     )
@@ -467,6 +485,17 @@ class MangaShelfSettings(private val store: KeyValueStore) {
     fun setOnlineCovers(on: Boolean) {
         store.edit { putBoolean(KEY_ONLINE_COVERS, on) }
         _onlineCovers.value = on
+        dismissCoversOffer()
+    }
+
+    fun dismissTrackingOffer() {
+        store.edit { putBoolean(KEY_TRACKING_OFFERED, true) }
+        _trackingOffered.value = true
+    }
+
+    fun dismissCoversOffer() {
+        store.edit { putBoolean(KEY_COVERS_OFFERED, true) }
+        _coversOffered.value = true
     }
 
     fun dismissContinue(key: String) {
@@ -494,6 +523,8 @@ class MangaShelfSettings(private val store: KeyValueStore) {
         const val KEY_PAIR_SIDEWAYS = "manga_pair_sideways"
         const val KEY_SERVER_PLACES = "manga_server_places"
         const val KEY_ONLINE_COVERS = "manga_online_covers"
+        const val KEY_TRACKING_OFFERED = "manga_tracking_offered"
+        const val KEY_COVERS_OFFERED = "manga_online_covers_offered"
         const val KEY_DISMISSED = "manga_dismissed_continue"
         const val KEY_DIM = "manga_dim"
         const val KEY_WARM = "manga_warm"

@@ -136,6 +136,38 @@ class MangaShelfTest {
     }
 
     @Test
+    fun aListOnAniListIsOfferedToWhoeverReadsAFewChapters() {
+        fun reads(read: Int) = MangaShelf.readsRegularly(
+            MangaLibrarySnapshot(
+                chapters = List(5) { MangaChapter("s", "ch:$it", "Chapter $it", status = if (it < read) MangaReadStatus.COMPLETED else MangaReadStatus.IN_PROGRESS) },
+            ),
+        )
+        assertFalse(reads(2))
+        assertTrue(reads(3))
+
+        val file = File(temp.root, "device.json")
+        MangaShelfSettings(FileKeyValueStore(file)).dismissTrackingOffer()
+        assertTrue(MangaShelfSettings(FileKeyValueStore(file)).trackingOffered.value)
+    }
+
+    @Test
+    fun coversOnlineAreOfferedOnce() {
+        val file = File(temp.root, "device.json")
+        MangaShelfSettings(FileKeyValueStore(file)).run {
+            assertFalse(coversOffered.value)
+            dismissCoversOffer()
+            assertFalse(onlineCovers.value)
+        }
+        assertTrue(MangaShelfSettings(FileKeyValueStore(file)).coversOffered.value)
+
+        // Whoever used the switch has decided already.
+        val other = MangaShelfSettings(FileKeyValueStore(File(temp.root, "other.json")))
+        other.setOnlineCovers(true)
+        other.setOnlineCovers(false)
+        assertTrue(other.coversOffered.value)
+    }
+
+    @Test
     fun theChapterListShowsTheUnreadOnesFromEitherEnd() {
         fun chapter(n: Int, status: MangaReadStatus) = MangaChapter("s", "ch:$n", "Chapter $n", chapterNumber = n.toFloat(), status = status)
         val chapters = listOf(chapter(1, MangaReadStatus.COMPLETED), chapter(2, MangaReadStatus.IN_PROGRESS), chapter(3, MangaReadStatus.UNREAD))

@@ -108,6 +108,7 @@ import app.honmani.reader.data.manga.MangaSeriesStatus
 import app.honmani.reader.data.manga.MangaShelf
 import app.honmani.reader.data.manga.MangaShelfEntry
 import app.honmani.reader.data.manga.MangaSort
+import app.honmani.reader.data.manga.MangaTracking
 import app.honmani.reader.data.opds.OpdsCatalog
 import app.honmani.reader.platform.HonmaniLog
 import app.honmani.reader.sharedui.platform.LayoutMode
@@ -161,6 +162,10 @@ import app.honmani.reader.sharedui.resources.manga_marked_read
 import app.honmani.reader.sharedui.resources.manga_marked_unread
 import app.honmani.reader.sharedui.resources.manga_new_chapters
 import app.honmani.reader.sharedui.resources.manga_none_here
+import app.honmani.reader.sharedui.resources.manga_online_covers_agree
+import app.honmani.reader.sharedui.resources.manga_online_covers_offer
+import app.honmani.reader.sharedui.resources.manga_tracking_offer
+import app.honmani.reader.sharedui.resources.manga_tracking_offer_accept
 import app.honmani.reader.sharedui.resources.manga_not_on_device
 import app.honmani.reader.sharedui.resources.manga_not_on_device_title
 import app.honmani.reader.sharedui.resources.manga_open_mihon_failed
@@ -268,6 +273,22 @@ fun MangaShelfScreen(
     val readAhead by settings.readAhead.collectAsStateWithLifecycle()
     val dismissedContinue by settings.dismissedContinue.collectAsStateWithLifecycle()
     val hintDismissed by settings.backupHintDismissed.collectAsStateWithLifecycle()
+    val coversOffered by settings.coversOffered.collectAsStateWithLifecycle()
+    val onlineCovers by settings.onlineCovers.collectAsStateWithLifecycle()
+    val offerCovers = !coversOffered && !onlineCovers
+    val coverless by produceState<Int?>(null, library, offerCovers) {
+        value = if (offerCovers) withContext(Dispatchers.IO) { store.withoutCover(Long.MAX_VALUE).size } else 0
+    }
+    var askingCovers by rememberSaveable { mutableStateOf(false) }
+    val trackingOffered by settings.trackingOffered.collectAsStateWithLifecycle()
+    val trackingNotes by container.mangaTracking.notes.collectAsStateWithLifecycle()
+    var settingUpTracking by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(trackingNotes.name) { if (trackingNotes.name != null) settings.dismissTrackingOffer() }
+    val offerTracking = remember(library, trackingOffered) {
+        !trackingOffered && MangaTracking.signInPage(actions.isDesktop) != null && MangaShelf.readsRegularly(library)
+    }
+    // The answer to one offer is not followed by the next right away.
+    val coversOfferedBefore = rememberSaveable { settings.coversOffered.value }
     val following by remember { container.mangaServers.followed.map { it.isNotEmpty() } }.collectAsStateWithLifecycle(false)
     val fetching by container.mangaServers.fetching.collectAsStateWithLifecycle()
     val scanning by folders.scanning.collectAsStateWithLifecycle()
@@ -299,6 +320,8 @@ fun MangaShelfScreen(
     val entries = remember(library) { MangaShelf.entries(library) }
     val onDevice = remember(entries) { entries.filter { it.onDevice } }
     val goneCount = entries.size - onDevice.size
+    // Also once everything was deleted: what was read then waits behind its own link.
+    val bare = onDevice.isEmpty() && !gone
     val categories = remember(onDevice) { MangaShelf.categories(onDevice) }
     val hasHistory = remember(library) { MangaShelf.history(library).isNotEmpty() }
     // Renamed or taken away, also by another device.
@@ -432,7 +455,7 @@ fun MangaShelfScreen(
             )
         } else if (searching) {
             ToolbarSearchField(query, stringResource(Res.string.manga_search_hint), onSearch = { query = it }, onEndSearch = ::endSearch)
-        } else if (entries.isNotEmpty()) {
+        } else if (!bare) {
             if (categories.isNotEmpty() && !gone) {
                 CategoryRow(
                     categories, category, onChoose = { category = it },
@@ -567,7 +590,32 @@ fun MangaShelfScreen(
                     },
                 )
             }
-            if (!hintDismissed && actions.isMihonInstalled() && library.watchedFolders.isNotEmpty() && library.watchedFolders.all(MangaShelf::hidesMihonBackups)) {
+            val backupHint = !hintDismissed && actions.isMihonInstalled() &&
+                library.watchedFolders.isNotEmpty() && library.watchedFolders.all(MangaShelf::hidesMihonBackups)
+            // One thing at a time, and only once the shelf has settled.
+            val roomForOffer = !backupHint && aheadRead + aheadBegun == 0 && busy == null && !searching && !selecting && !gone
+            if (roomForOffer && coverless == 0 && offerTracking && (coversOfferedBefore || !coversOffered)) {
+                Notice(
+                    title = null,
+                    message = stringResource(Res.string.manga_tracking_offer),
+                    action = stringResource(Res.string.manga_tracking_offer_accept),
+                    onAction = { settingUpTracking = true },
+                    onDismiss = settings::dismissTrackingOffer,
+                )
+            }
+            if (settingUpTracking) MangaTrackingDialog(container.mangaTracking, trackingNotes, onDismiss = { settingUpTracking = false })
+            val missing = coverless ?: 0
+            if (roomForOffer && missing > 0) {
+                Notice(
+                    title = null,
+                    message = pluralStringResource(Res.plurals.manga_online_covers_offer, missing, missing),
+                    action = stringResource(Res.string.manga_online_covers_agree),
+                    onAction = { askingCovers = true },
+                    onDismiss = settings::dismissCoversOffer,
+                )
+            }
+            if (askingCovers) OnlineCoversDialog { askingCovers = false }
+            if (backupHint) {
                 Notice(
                     title = null,
                     message = stringResource(Res.string.manga_backup_hint),
@@ -584,7 +632,7 @@ fun MangaShelfScreen(
             ) {
                 when {
                     // Nothing here to find: the search is for Mihon alone.
-                    entries.isEmpty() && searching -> Column(
+                    bare && searching -> Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = bottomInset),
@@ -594,7 +642,9 @@ fun MangaShelfScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    entries.isEmpty() -> EmptyShelf(
+                    bare -> EmptyShelf(
+                        goneCount = goneCount,
+                        onGone = ::openGone,
                         hasFolders = library.watchedFolders.isNotEmpty(),
                         onAddFolder = addFolder,
                         onImport = ::importFile,
@@ -1033,6 +1083,9 @@ internal fun MangaCoverThumbnail(
 
 @Composable
 private fun EmptyShelf(
+    /** Manga read once and no longer on the device. */
+    goneCount: Int,
+    onGone: () -> Unit,
     hasFolders: Boolean,
     onAddFolder: () -> Unit,
     onImport: () -> Unit,
@@ -1084,5 +1137,6 @@ private fun EmptyShelf(
                 )
             }
         }
+        if (goneCount > 0) GoneLink(goneCount, onGone)
     }
 }
