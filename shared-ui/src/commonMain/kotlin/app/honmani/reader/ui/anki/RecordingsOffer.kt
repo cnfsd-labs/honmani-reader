@@ -17,7 +17,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /** Asks once, when the device's voice has said its first word, whether to download people's recordings instead. */
 @Composable
-internal fun RecordingsOffer() {
+fun RecordingsOffer() {
     val container = LocalHonmaniContainer.current
     val asked by container.offerRecordings.collectAsStateWithLifecycle()
     if (!asked) return

@@ -15,6 +15,7 @@ import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.platform.LocalPlatformActions
 import app.honmani.reader.sharedui.platform.textOf
 import app.honmani.reader.ui.anki.AnkiProblemDialog
+import app.honmani.reader.ui.anki.RecordingsOffer
 import app.honmani.reader.ui.reader.LocalExampleSentences
 import app.honmani.reader.ui.search.SearchRequests
 import app.honmani.reader.ui.theme.AppBarIcons
@@ -62,6 +63,7 @@ class LookupActivity : ComponentActivity() {
                             preview = isPreview(intent),
                         )
                     }
+                    RecordingsOffer()
                     AnkiProblemDialog(onOpenCardSettings = {
                         startActivity(Intent(this, MainActivity::class.java).setAction(SearchRequests.ACTION_ANKI_SETTINGS))
                         finish()

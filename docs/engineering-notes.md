@@ -250,6 +250,7 @@ area, only if the code can't show it: the reason and what breaks otherwise, not 
   by default, an exception to no background work). `PlaybackService` (mediaPlayback foreground service,
   framework `MediaSession`, no media3) only shows and controls what the reader screen plays
   (`PlaybackHub`); leaving the book for the library or closing the app ends it. Off = pause on ON_STOP.
+- **Shown over every screen** means three places: `SharedHonmaniApp` is the desktop's root, Android's are `MainActivity` and `LookupActivity`.
 - **Recorded words** (`WordRecordings`): deck recording, then Kanji alive's archive (kept as one zip, AAC plays everywhere), then the reader's own address, then
   the voice. `shared/assets/word-recordings.txt` is made from `language-data/ka_data.csv` of kanjialive/kanji-data-media: the n-th example of a kanji is
   `<kname>_06_<n-th letter>`; checked by comparing lengths of words and files (0.81 against 0.25 when shifted by one). No address is suggested:
