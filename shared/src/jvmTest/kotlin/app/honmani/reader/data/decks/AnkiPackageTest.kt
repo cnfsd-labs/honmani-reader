@@ -96,6 +96,21 @@ class AnkiPackageTest {
         ),
     )
 
+    /** `deck-schedule-*.apkg`: made with Anki itself, a deck with its own FSRS-6 parameters, 84% to remember and one studied card. */
+    @Test
+    fun theReadersScheduleComesAlong() {
+        for (name in listOf("old", "new")) {
+            val file = File(folder.root, "$name.apkg").also { it.writeBytes(javaClass.getResourceAsStream("/decks/deck-schedule-$name.apkg")!!.readBytes()) }
+            AnkiPackage.open(file, folder.newFolder()).use { deck ->
+                assertEquals(name, 84, deck.schedule?.retention)
+                val parameters = deck.schedule!!.parameters!!
+                assertEquals(21, parameters.size)
+                assertEquals(0.3, parameters[0], 0.0001)
+                assertEquals(0.25, parameters[20], 0.0001)
+            }
+        }
+    }
+
     @Test
     fun anotherFileIsRefusedWithItsReason() {
         fun reason(file: File) = assertThrows(AnkiPackageException::class.java) { AnkiPackage.open(file, folder.newFolder()) }.reason
@@ -110,6 +125,7 @@ class AnkiPackageTest {
         val file = System.getenv("HONMANI_TEST_DECK")?.let(::File)
         assumeTrue(file != null)
         AnkiPackage.open(file!!, folder.newFolder()).use { deck ->
+            println("schedule: ${deck.schedule?.retention} ${deck.schedule?.parameters?.toList()}")
             val type = deck.noteTypes.first()
             val roles = DeckFields.guess(type.fieldNames, type.notes.map { it.fields })
             println("${deck.name}: ${type.notes.size} notes, ${roles.map { (role, field) -> "$role=${type.fieldNames[field]}" }}")

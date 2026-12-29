@@ -1,6 +1,9 @@
 package app.honmani.reader.data.decks
 
 import androidx.sqlite.SQLiteConnection
+import app.honmani.reader.data.review.Fsrs
+import app.honmani.reader.data.review.FsrsParameters
+import app.honmani.reader.diagnostics.logWarning
 import app.honmani.reader.platform.openSqliteConnection
 import app.honmani.reader.platform.zstdStream
 import java.io.Closeable
@@ -10,8 +13,10 @@ import java.io.IOException
 import java.io.InputStream
 import java.util.zip.ZipException
 import java.util.zip.ZipFile
+import kotlin.math.roundToInt
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -33,6 +38,9 @@ data class NoteProgress(val interval: Int, val dueInDays: Int)
 /** One note: its [fields] as Anki's HTML, and [progress] if the deck was shared with the reviews and the note has been studied. */
 class PackageNote(val id: Long, val fields: List<String>, val progress: NoteProgress? = null)
 
+/** How Anki schedules the deck: the reader's fitted FSRS [parameters] and the share to remember; null where it is Anki's standard. */
+class DeckSchedule(val parameters: DoubleArray?, val retention: Int?)
+
 /** The notes of one note type, in the order the deck teaches them. */
 class PackageNoteType(val id: Long, val name: String, val fieldNames: List<String>, val notes: List<PackageNote>)
 
@@ -46,6 +54,8 @@ class AnkiPackage private constructor(
     val name: String,
     /** Those with notes, the largest first. */
     val noteTypes: List<PackageNoteType>,
+    /** The schedule of a deck shared with its options; null if there is none or it is the standard. */
+    val schedule: DeckSchedule?,
     private val zip: ZipFile,
     /** The name of a media file to its entry in the ZIP. */
     private val media: Map<String, String>,
@@ -73,6 +83,9 @@ class AnkiPackage private constructor(
         private const val MAX_MEDIA_LIST_BYTES = 60L * 1024 * 1024
         private const val DAY_SECONDS = 86_400L
 
+        /** Newest first. */
+        private val PARAMETER_FIELDS = listOf(6, 5, 3)
+
         /** Newest first; a newer file keeps an `anki2` with one note asking to update Anki. */
         private val COLLECTIONS = listOf("collection.anki21b", "collection.anki21", "collection.anki2")
 
@@ -98,8 +111,9 @@ class AnkiPackage private constructor(
                     }
                     val connection = openSqliteConnection(database.path, readOnly = true)
                     try {
-                        val (name, types) = Collection(connection, packed, now).read()
-                        return AnkiPackage(name, types, zip, media?.let { if (packed) mediaEntries(it) else mediaJson(it) }.orEmpty(), packed)
+                        val collection = Collection(connection, packed, now)
+                        val (name, types) = collection.read()
+                        return AnkiPackage(name, types, collection.schedule(), zip, media?.let { if (packed) mediaEntries(it) else mediaJson(it) }.orEmpty(), packed)
                     } finally {
                         connection.close()
                     }
@@ -162,6 +176,7 @@ class AnkiPackage private constructor(
         fun read(): Pair<String, List<PackageNoteType>> {
             val names = if (packed) typesFromTables() else typesFromJson()
             val rows = notes()
+            studiedIn = rows.filter { it.progress != null }.groupingBy { it.deck }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
             val byType = rows.groupBy { it.type }
             val types = byType.mapNotNull { (type, notes) ->
                 val (name, fields) = names[type] ?: return@mapNotNull null
@@ -169,6 +184,68 @@ class AnkiPackage private constructor(
             }.sortedByDescending { it.notes.size }
             return deckName(rows.mapTo(HashSet()) { it.deck }) to types
         }
+
+        /** The decks with studied notes, the one with the most first. */
+        private var studiedIn: List<Long> = emptyList()
+
+        /** The first schedule of [studiedIn] that is not Anki's standard; none for a deck of others: its author's memory is not the reader's. */
+        fun schedule(): DeckSchedule? = try {
+            studiedIn.asSequence().mapNotNull(if (packed) ::scheduleFromTables else scheduleFromJson()).firstOrNull { it.parameters != null || it.retention != null }
+        } catch (e: Exception) {
+            // Only an extra: the words come over without it.
+            logWarning("Honmani.decks", "The deck's options can't be read", e)
+            null
+        }
+
+        /** `Deck.KindContainer { normal = 1 { config_id = 1, desired_retention = 10 } }` names a `DeckConfig.Config` with the parameters of FSRS 4.5, 5 and 6 in 3, 5 and 6 and the retention in 37. */
+        private fun scheduleFromTables(deck: Long): DeckSchedule? {
+            var options = 0L
+            var own: Double? = null
+            query("SELECT kind FROM decks WHERE id = $deck") {
+                val kind = getBlob(0)
+                ProtoReader(kind, 0, kind.size).forEach { field, normal ->
+                    if (field == 1) normal?.forEach { inner, value ->
+                        if (inner == 1 && value == null) options = number
+                        if (inner == 10 && value == null) own = float()
+                    }
+                }
+            }
+            val sets = HashMap<Int, List<Double>>()
+            var retention: Double? = null
+            query("SELECT config FROM deck_config WHERE id = $options") {
+                val config = getBlob(0)
+                ProtoReader(config, 0, config.size).forEach { field, value ->
+                    if (field in PARAMETER_FIELDS && value != null) sets[field] = value.floats()
+                    if (field == 37 && value == null) retention = float()
+                }
+            }
+            return schedule(PARAMETER_FIELDS.firstNotNullOfOrNull { sets[it]?.ifEmpty { null } }, own ?: retention)
+        }
+
+        private fun scheduleFromJson(): (Long) -> DeckSchedule? {
+            var decks = "{}"
+            var configs = "{}"
+            query("SELECT decks, dconf FROM col") {
+                decks = getText(0)
+                configs = getText(1)
+            }
+            val deckList = Json.parseToJsonElement(decks).jsonObject
+            val configList = Json.parseToJsonElement(configs).jsonObject
+            return { id ->
+                val config = deckList[id.toString()]?.jsonObject?.get("conf")?.jsonPrimitive?.content?.let { configList[it] }?.jsonObject
+                config?.let {
+                    val parameters = listOf("fsrsParams6", "fsrsParams5", "fsrsWeights").firstNotNullOfOrNull { key ->
+                        (it[key] as? JsonArray)?.mapNotNull { number -> number.jsonPrimitive.content.toDoubleOrNull() }?.ifEmpty { null }
+                    }
+                    schedule(parameters, it["desiredRetention"]?.jsonPrimitive?.content?.toDoubleOrNull())
+                }
+            }
+        }
+
+        private fun schedule(parameters: List<Double>?, retention: Double?) = DeckSchedule(
+            parameters?.let(FsrsParameters::of),
+            retention?.takeIf { it > 0 }?.let { (it * 100).roundToInt() }?.takeIf { it != (Fsrs.DESIRED_RETENTION * 100).roundToInt() },
+        )
 
         private fun typesFromTables(): Map<Long, Pair<String, List<String>>> {
             val fields = HashMap<Long, MutableList<Pair<Long, String>>>()
@@ -246,11 +323,18 @@ class AnkiPackage private constructor(
 private class ProtoReader(private val bytes: ByteArray, private var at: Int, private val end: Int) {
     private val start = at
 
-    /** The number of the field just read, for a varint. */
+    /** The number of the field just read, for a varint; for four fixed bytes their bits ([float]). */
     var number = 0L
         private set
 
     fun text(): String = bytes.decodeToString(start, end)
+
+    fun float(): Double = Float.fromBits(number.toInt()).toDouble()
+
+    /** The content as a packed list of floats. */
+    fun floats(): List<Double> = (start until end - 3 step 4).map { Float.fromBits(fixed(it)).toDouble() }
+
+    private fun fixed(from: Int): Int = (0..3).fold(0) { bits, i -> bits or ((bytes[from + i].toInt() and 0xff) shl (8 * i)) }
 
     /** Every field: its number and, for a length-delimited one, its content (null: a [number]). */
     inline fun forEach(field: ProtoReader.(Int, ProtoReader?) -> Unit) {
@@ -269,7 +353,12 @@ private class ProtoReader(private val bytes: ByteArray, private var at: Int, pri
                     at += length
                     field((tag ushr 3).toInt(), content)
                 }
-                5 -> at += 4
+                5 -> {
+                    if (end - at < 4) throw IOException("Damaged list")
+                    number = fixed(at).toLong()
+                    at += 4
+                    field((tag ushr 3).toInt(), null)
+                }
                 else -> throw IOException("Damaged media list")
             }
         }

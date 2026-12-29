@@ -58,6 +58,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.honmani.reader.data.decks.DeckRole
 import app.honmani.reader.data.decks.DeckSample
+import app.honmani.reader.data.settings.ReviewSettings
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.platform.LocalPlatformActions
 import app.honmani.reader.sharedui.resources.Res
@@ -86,6 +87,9 @@ import app.honmani.reader.sharedui.resources.deck_play_sound_note
 import app.honmani.reader.sharedui.resources.deck_progress
 import app.honmani.reader.sharedui.resources.deck_progress_none
 import app.honmani.reader.sharedui.resources.deck_progress_note
+import app.honmani.reader.sharedui.resources.deck_schedule
+import app.honmani.reader.sharedui.resources.deck_schedule_fitted
+import app.honmani.reader.sharedui.resources.deck_schedule_share
 import app.honmani.reader.sharedui.resources.deck_reading_file
 import app.honmani.reader.sharedui.resources.deck_role_meaning
 import app.honmani.reader.sharedui.resources.deck_role_more_notes
@@ -302,6 +306,14 @@ private fun ColumnScope.Choose(step: DeckImportViewModel.Step.Choose, model: Dec
         SwitchRow(
             stringResource(Res.string.deck_progress), pluralStringResource(Res.plurals.deck_progress_note, step.studied, step.studied),
             step.withProgress, model::setWithProgress,
+        )
+    }
+    step.source.schedule?.let { schedule ->
+        val percent = schedule.retention ?: ReviewSettings.STANDARD_RETENTION
+        SwitchRow(
+            stringResource(Res.string.deck_schedule),
+            stringResource(if (schedule.parameters != null) Res.string.deck_schedule_fitted else Res.string.deck_schedule_share, percent),
+            step.withSchedule, model::setWithSchedule,
         )
     }
     if (model.offersSound(step)) SwitchRow(stringResource(Res.string.deck_play_sound), stringResource(Res.string.deck_play_sound_note), step.playSound, model::setPlaySound)

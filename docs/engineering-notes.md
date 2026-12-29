@@ -197,6 +197,9 @@ area, only if the code can't show it: the reason and what breaks otherwise, not 
   only voices the word's reading (太鼓 read だいこ) names no other word (`Furigana.unvoiced`); it used to put 大根 first.
 - **"The word alone"** hides the sentence on the front only; the answer shows it, its translation and its sound.
 - **One count of reviews:** the end of a review and Statistics both count the rows of the review log; a new word's first pass is in neither; the end of a review and the word's history say so. The list there is the day's forgotten words and is named so.
+- **How much to remember** (`ReviewSchedule`: 85, 90 or 93%, in Advanced any share, FSRS parameters and a longest gap) changes intervals from a card's next answer, never cards already waiting.
+  "Known" and retiring go by FSRS stability, so they don't move with it. An Anki deck shared with its options brings the reader's parameters and share (`AnkiPackage.schedule`), but only if it was
+  studied: a deck of others carries its author's. AnkiWeb allows no other clients to sync (its terms), so Anki on other devices is reached through AnkiDroid.
 - **Start stays in sight** on the Review page: it stands below the part that scrolls. A question added above it once pushed it off the screen, and a first-time user found no way to begin.
 - **A saved meaning is never replaced by a lookup** (`WordRepository.record`): it used to be, which undid the reader's own wording. A deck's word met in a
   book first takes the deck's meaning (`LookupRecorder`); its card shows the book's sentence, two dictionary senses in small text and the deck's own

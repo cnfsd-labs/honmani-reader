@@ -58,6 +58,8 @@ object AnkiPackage {
         val suspended: Boolean,
         val lastReview: Instant?,
         val reviews: List<Review>,
+        /** The share of words the reader wants to remember. */
+        val retention: Double = Fsrs.DESIRED_RETENTION,
     )
 
     /** An answer given [at] a time: 1 (Again) to 4 (Easy), Anki's buttons. */
@@ -217,7 +219,7 @@ object AnkiPackage {
     private fun memory(progress: CardProgress, lastReview: Instant) = buildJsonObject {
         put("s", Math.round(progress.stability * 10_000) / 10_000.0)
         put("d", Math.round(progress.difficulty.coerceIn(1.0, 10.0) * 1000) / 1000.0)
-        put("dr", Fsrs.DESIRED_RETENTION)
+        put("dr", progress.retention)
         put("lrt", lastReview.epochSecond)
     }.toString()
 

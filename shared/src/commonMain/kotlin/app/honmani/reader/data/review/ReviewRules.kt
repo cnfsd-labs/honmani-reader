@@ -19,7 +19,7 @@ import kotlin.random.Random
  * scheduler that are in review, not buried; reading needs one real passed review first.
  */
 object ReviewRules {
-    /** A card is "due-ish" for evidence once recall has fallen to this. */
+    /** A card is "due-ish" for evidence once recall has fallen to this, or to the share the reader wants to remember if that is higher. */
     const val DUE_ISH = 0.9
 
     const val DAY_MS = 86_400_000L
@@ -36,10 +36,10 @@ object ReviewRules {
     /** Shorter intervals are not spread ([spreadInterval]). */
     private const val SPREAD_FROM_DAYS = 3
 
-    fun retrievability(card: ReviewCardEntity, now: Long): Double {
+    fun retrievability(card: ReviewCardEntity, now: Long, schedule: ReviewSchedule = ReviewSchedule.STANDARD): Double {
         val last = card.lastReviewAt ?: return 1.0
         if (card.stability <= 0) return 1.0
-        return Fsrs.retrievability(card.stability, (now - last) / DAY_MS.toDouble())
+        return Fsrs.retrievability(card.stability, (now - last) / DAY_MS.toDouble(), schedule.weights)
     }
 
     /**
@@ -58,6 +58,7 @@ object ReviewRules {
         inSession: Boolean = false,
         startHour: Int = 0,
         spread: Boolean = false,
+        schedule: ReviewSchedule = ReviewSchedule.STANDARD,
     ): ReviewCardEntity {
         val reviewed = card.stability > 0 && card.lastReviewAt != null
         val memory = if (reviewed) {
@@ -65,16 +66,17 @@ object ReviewRules {
                 Memory(card.stability, card.difficulty),
                 grade,
                 (now - card.lastReviewAt!!) / DAY_MS.toDouble(),
+                schedule.weights,
             )
         } else {
-            Fsrs.first(grade)
+            Fsrs.first(grade, schedule.weights)
         }
         val due = if (grade == Grade.AGAIN) {
             val tomorrow = startOfDay(now, zone, 1, startHour)
             if (inSession) minOf(now + AGAIN_DELAY_MS, tomorrow - 1) else tomorrow
         } else {
-            val days = Fsrs.interval(memory.stability)
-            startOfDay(now, zone, if (spread) spreadInterval(days, card.wordId, card.reps) else days, startHour)
+            val days = schedule.interval(memory.stability)
+            startOfDay(now, zone, if (spread) spreadInterval(days, card.wordId, card.reps).coerceAtMost(schedule.longestDays) else days, startHour)
         }
         return card.copy(
             state = if (card.state == ReviewState.SUSPENDED) card.state else ReviewState.REVIEW,
@@ -107,23 +109,23 @@ object ReviewRules {
      * Reading [card]'s word in a book without a lookup: the card after a Hard, or null if it
      * doesn't count. [readToday]: a read was already counted for the word on this local day.
      */
-    fun onRead(card: ReviewCardEntity, scheduler: WordScheduler, now: Long, zone: ZoneId, readToday: Boolean, startHour: Int = 0): ReviewCardEntity? {
+    fun onRead(card: ReviewCardEntity, scheduler: WordScheduler, now: Long, zone: ZoneId, readToday: Boolean, startHour: Int = 0, schedule: ReviewSchedule = ReviewSchedule.STANDARD): ReviewCardEntity? {
         if (!active(card, scheduler, now)) return null
         if (card.passedReviews < 1 || readToday) return null
-        if (retrievability(card, now) > DUE_ISH) return null
-        return grade(card, Grade.HARD, now, zone, real = false, startHour = startHour)
+        if (retrievability(card, now, schedule) > maxOf(DUE_ISH, schedule.retention)) return null
+        return grade(card, Grade.HARD, now, zone, real = false, startHour = startHour, schedule = schedule)
     }
 
     /**
      * A lookup of [card]'s word: the card after an Again (due tomorrow), or null if it doesn't
      * count: not from the reader, not due-ish, added within a day, or already lapsed today.
      */
-    fun onLookup(card: ReviewCardEntity, scheduler: WordScheduler, origin: LookupOrigin, now: Long, zone: ZoneId, startHour: Int = 0): ReviewCardEntity? {
+    fun onLookup(card: ReviewCardEntity, scheduler: WordScheduler, origin: LookupOrigin, now: Long, zone: ZoneId, startHour: Int = 0, schedule: ReviewSchedule = ReviewSchedule.STANDARD): ReviewCardEntity? {
         if (origin != LookupOrigin.READER || !active(card, scheduler, now)) return null
         if (now - card.addedAt <= DAY_MS) return null
-        if (retrievability(card, now) > DUE_ISH) return null
+        if (retrievability(card, now, schedule) > maxOf(DUE_ISH, schedule.retention)) return null
         if (lapsedToday(card, now, zone, startHour)) return null
-        return grade(card, Grade.AGAIN, now, zone, real = false, startHour = startHour)
+        return grade(card, Grade.AGAIN, now, zone, real = false, startHour = startHour, schedule = schedule)
     }
 
     /** Whether a lookup already counted as a lapse today (the latest grading was an Again today). */

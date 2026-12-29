@@ -84,6 +84,8 @@ class ReviewRepository(
     private val newOrder: () -> NewOrder = { NewOrder.TURNS },
     /** Intervals vary a little ([ReviewRules.spreadInterval]). */
     private val spread: Boolean = false,
+    /** What the intervals are worked out from ([app.honmani.reader.data.settings.ReviewSettings.schedule]). */
+    private val schedule: () -> ReviewSchedule = { ReviewSchedule.STANDARD },
 ) {
     private val dao = database.reviewDao()
     private val words = database.wordDao()
@@ -431,7 +433,7 @@ class ReviewRepository(
 
     /** In how many days [card] comes back after a "Got it" now. */
     fun daysAfterPass(card: ReviewCardEntity): Int =
-        daysUntil(ReviewRules.grade(card, Grade.GOOD, now(), zone(), real = true, inSession = true, startHour = startHour(), spread = spread).due)
+        daysUntil(ReviewRules.grade(card, Grade.GOOD, now(), zone(), real = true, inSession = true, startHour = startHour(), spread = spread, schedule = schedule()).due)
 
     /** Puts a card back as it was (takes back a bury, a suspension or a change of memory). */
     suspend fun restore(card: ReviewCardEntity) {
@@ -484,7 +486,7 @@ class ReviewRepository(
     /** How the reviews of a word went so far. */
     suspend fun history(wordId: Long): ReviewHistory {
         val card = dao.find(wordId)?.takeIf { it.state != ReviewState.NEW && it.stability > 0 }
-        return ReviewHistory(dao.logsOf(wordId), card?.stability?.roundToInt()?.coerceAtLeast(1), card?.let { ReviewRules.retrievability(it, now()) })
+        return ReviewHistory(dao.logsOf(wordId), card?.stability?.roundToInt()?.coerceAtLeast(1), card?.let { ReviewRules.retrievability(it, now(), schedule()) })
     }
 
     /** How far [word] is, for a package Anki imports; null if it is new. One reviewed in Anki since is as it was when it went there. */
@@ -494,6 +496,7 @@ class ReviewRepository(
             due = Instant.ofEpochMilli(maxOf(card.due, card.buriedUntil ?: 0)).atZone(zone()).minusHours(startHour().toLong()).toLocalDate(),
             stability = card.stability,
             difficulty = card.difficulty,
+            retention = schedule().retention,
             reps = card.reps,
             lapses = card.lapses,
             suspended = card.state == ReviewState.SUSPENDED,
@@ -537,7 +540,7 @@ class ReviewRepository(
         val before = dao.find(wordId) ?: ReviewCardEntity(wordId = wordId, due = time, addedAt = time)
         if (before.state == ReviewState.SUSPENDED) return@inWriteTransaction null
         val graded = from?.takeIf { it.wordId == wordId } ?: before
-        val after = ReviewRules.grade(graded, grade, time, zone(), real = true, inSession = inSession, startHour = startHour(), spread = spread)
+        val after = ReviewRules.grade(graded, grade, time, zone(), real = true, inSession = inSession, startHour = startHour(), spread = spread, schedule = schedule())
         dao.upsert(after)
         val elapsed = graded.lastReviewAt?.let { (time - it) / ReviewRules.DAY_MS.toDouble() } ?: 0.0
         val logId = dao.insertLog(ReviewLogEntity(wordId = wordId, at = time, grade = grade.value, elapsedDays = elapsed))
@@ -609,7 +612,7 @@ class ReviewRepository(
                 state = ReviewState.REVIEW,
                 stability = stability,
                 difficulty = if (card.difficulty > 0) card.difficulty else 5.0,
-                due = ReviewRules.startOfDay(time, zone(), Fsrs.interval(stability), startHour()),
+                due = ReviewRules.startOfDay(time, zone(), schedule().interval(stability), startHour()),
                 passedReviews = maxOf(card.passedReviews, 1),
                 reviewStability = stability,
                 lastGrade = Grade.GOOD.value,
@@ -685,7 +688,7 @@ class ReviewRepository(
         wordIds.filter { id ->
             val card = dao.find(id) ?: return@filter false
             val word = words.find(id) ?: return@filter false
-            val after = ReviewRules.onRead(card, word.scheduler, time, zone(), readToday = dao.readsOn(id, day) > 0, startHour = startHour())
+            val after = ReviewRules.onRead(card, word.scheduler, time, zone(), readToday = dao.readsOn(id, day) > 0, startHour = startHour(), schedule = schedule())
             // The read is counted only when it moved a card, so a read before the card was due-ish
             // doesn't use up the day.
             if (after == null) return@filter false
@@ -726,7 +729,7 @@ class ReviewRepository(
     private suspend fun lapse(wordId: Long, origin: LookupOrigin): ReviewCardEntity? = database.inWriteTransaction {
         val card = dao.find(wordId) ?: return@inWriteTransaction null
         val word = words.find(wordId) ?: return@inWriteTransaction null
-        val after = ReviewRules.onLookup(card, word.scheduler, origin, now(), zone(), startHour()) ?: return@inWriteTransaction null
+        val after = ReviewRules.onLookup(card, word.scheduler, origin, now(), zone(), startHour(), schedule()) ?: return@inWriteTransaction null
         dao.upsert(after)
         card
     }

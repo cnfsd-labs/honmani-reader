@@ -1,16 +1,21 @@
 package app.honmani.reader.ui.settings
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
@@ -25,9 +30,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -35,6 +42,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.honmani.reader.data.review.FsrsParameters
 import app.honmani.reader.data.review.ReviewLimit
 import app.honmani.reader.data.settings.NewOrder
 import app.honmani.reader.data.settings.ReminderSettings
@@ -46,8 +54,12 @@ import app.honmani.reader.sharedui.platform.LocalPlatformActions
 import app.honmani.reader.sharedui.platform.hourText
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_cancel
+import app.honmani.reader.sharedui.resources.action_collapse
+import app.honmani.reader.sharedui.resources.action_expand
 import app.honmani.reader.sharedui.resources.action_ok
 import app.honmani.reader.sharedui.resources.review_reminder_off
+import app.honmani.reader.sharedui.resources.review_settings_advanced
+import app.honmani.reader.sharedui.resources.review_settings_advanced_details
 import app.honmani.reader.sharedui.resources.review_settings_auto_play_both
 import app.honmani.reader.sharedui.resources.review_settings_auto_play_content
 import app.honmani.reader.sharedui.resources.review_settings_auto_play_details
@@ -69,6 +81,16 @@ import app.honmani.reader.sharedui.resources.review_settings_new_order_turns
 import app.honmani.reader.sharedui.resources.review_settings_no_limit
 import app.honmani.reader.sharedui.resources.review_settings_other
 import app.honmani.reader.sharedui.resources.review_settings_other_range
+import app.honmani.reader.sharedui.resources.review_settings_other_range_from
+import app.honmani.reader.sharedui.resources.review_settings_parameters_hint
+import app.honmani.reader.sharedui.resources.review_settings_parameters_own
+import app.honmani.reader.sharedui.resources.review_settings_parameters_reset
+import app.honmani.reader.sharedui.resources.review_settings_parameters_standard
+import app.honmani.reader.sharedui.resources.review_settings_parameters_wrong
+import app.honmani.reader.sharedui.resources.review_settings_percent
+import app.honmani.reader.sharedui.resources.review_settings_remember_fewer
+import app.honmani.reader.sharedui.resources.review_settings_remember_more
+import app.honmani.reader.sharedui.resources.review_settings_remember_standard
 import app.honmani.reader.ui.rememberWithNotifications
 import org.jetbrains.compose.resources.stringResource
 
@@ -192,6 +214,19 @@ fun ReviewSettingsSection(inSheet: Boolean = false) {
         }
     }
     RowsHeading(Res.string.review_settings_heading_answers)
+    SettingsTextRow(SettingsEntry.REMEMBER, colors = itemColors)
+    Chips {
+        val retention by settings.retention.collectAsStateWithLifecycle()
+        val named = listOf(
+            ReviewSettings.FEWER_RETENTION to Res.string.review_settings_remember_fewer,
+            ReviewSettings.STANDARD_RETENTION to Res.string.review_settings_remember_standard,
+            ReviewSettings.MORE_RETENTION to Res.string.review_settings_remember_more,
+        )
+        for ((percent, label) in named) {
+            FilterChip(selected = retention == percent, onClick = { settings.setRetention(percent) }, label = { Text(stringResource(label)) })
+        }
+        if (named.none { it.first == retention }) FilterChip(selected = true, onClick = {}, label = { Text(stringResource(Res.string.review_settings_percent, retention)) })
+    }
     SettingsTextRow(SettingsEntry.KNOWN_AFTER, colors = itemColors)
     Chips {
         for (choice in ReviewSettings.KNOWN_AFTER_CHOICES) {
@@ -213,6 +248,79 @@ fun ReviewSettingsSection(inSheet: Boolean = false) {
         checked = swipeBeforeReveal,
         onCheckedChange = settings::setSwipeBeforeReveal,
         colors = itemColors,
+    )
+    AdvancedSchedule(settings, itemColors)
+}
+
+/** What Anki's deck options have and few want to see: folded away, open if a search in Settings was after one of them. */
+@Composable
+private fun AdvancedSchedule(settings: ReviewSettings, colors: ListItemColors) {
+    val sought = LocalSoughtSetting.current
+    var open by rememberSaveable { mutableStateOf(listOf(SettingsEntry.RETENTION, SettingsEntry.FSRS_PARAMETERS, SettingsEntry.LONGEST_GAP).any { it.title == sought }) }
+    ListItem(
+        headlineContent = { Text(stringResource(Res.string.review_settings_advanced)) },
+        supportingContent = { Text(stringResource(Res.string.review_settings_advanced_details)) },
+        trailingContent = { Icon(Icons.Default.KeyboardArrowDown, contentDescription = null, modifier = Modifier.rotate(if (open) 180f else 0f)) },
+        colors = colors,
+        modifier = Modifier.clickable(role = Role.Button, onClickLabel = stringResource(if (open) Res.string.action_collapse else Res.string.action_expand)) { open = !open },
+    )
+    if (!open) return
+    val retention by settings.retention.collectAsStateWithLifecycle()
+    val longest by settings.longestGap.collectAsStateWithLifecycle()
+    SettingsTextRow(SettingsEntry.RETENTION, colors = colors)
+    Chips {
+        FilterChip(selected = true, onClick = {}, label = { Text(stringResource(Res.string.review_settings_percent, retention)) })
+        OtherNumber(SettingsEntry.RETENTION, retention, ReviewSettings.MAX_RETENTION, settings::setRetention, min = ReviewSettings.MIN_RETENTION)
+    }
+    Parameters(settings, colors)
+    SettingsTextRow(SettingsEntry.LONGEST_GAP, colors = colors)
+    Chips {
+        FilterChip(selected = longest == 0, onClick = { settings.setLongestGap(0) }, label = { Text(stringResource(Res.string.review_settings_no_limit)) })
+        for (days in (ReviewSettings.LONGEST_GAP_CHOICES + longest).distinct().filter { it > 0 }.sorted()) {
+            FilterChip(selected = days == longest, onClick = { settings.setLongestGap(days) }, label = { Text(stringResource(Res.string.review_settings_days, days)) })
+        }
+        OtherNumber(SettingsEntry.LONGEST_GAP, longest.takeIf { it > 0 } ?: 365, MAX_REVIEWS_PER_DAY, settings::setLongestGap)
+    }
+}
+
+@Composable
+private fun Parameters(settings: ReviewSettings, colors: ListItemColors) {
+    val own by settings.parameters.collectAsStateWithLifecycle()
+    var editing by rememberSaveable { mutableStateOf(false) }
+    ListItem(
+        headlineContent = { Text(stringResource(SettingsEntry.FSRS_PARAMETERS.title)) },
+        supportingContent = { Text(stringResource(if (own.isEmpty()) Res.string.review_settings_parameters_standard else Res.string.review_settings_parameters_own)) },
+        colors = colors,
+        modifier = Modifier.clickable(role = Role.Button) { editing = true }.shownIfSought(SettingsEntry.FSRS_PARAMETERS.title),
+    )
+    if (!editing) return
+    var typed by rememberSaveable { mutableStateOf(own) }
+    val weights = FsrsParameters.parse(typed)
+    AlertDialog(
+        onDismissRequest = { editing = false },
+        title = { Text(stringResource(SettingsEntry.FSRS_PARAMETERS.title)) },
+        text = {
+            OutlinedTextField(
+                value = typed,
+                onValueChange = { typed = it },
+                isError = typed.isNotBlank() && weights == null,
+                supportingText = { Text(stringResource(if (typed.isBlank() || weights != null) Res.string.review_settings_parameters_hint else Res.string.review_settings_parameters_wrong)) },
+                maxLines = 6,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        confirmButton = {
+            TextButton(enabled = weights != null, onClick = {
+                settings.setParameters(weights)
+                editing = false
+            }) { Text(stringResource(Res.string.action_ok)) }
+        },
+        dismissButton = {
+            TextButton(onClick = {
+                if (own.isNotEmpty()) settings.setParameters(null)
+                editing = false
+            }) { Text(stringResource(if (own.isNotEmpty()) Res.string.review_settings_parameters_reset else Res.string.action_cancel)) }
+        },
     )
 }
 
@@ -238,7 +346,7 @@ private fun ReminderChoice(colors: ListItemColors) {
 
 /** "Other…": any number up to [max] for a daily limit. */
 @Composable
-private fun OtherNumber(entry: SettingsEntry, current: Int, max: Int, onSet: (Int) -> Unit) {
+private fun OtherNumber(entry: SettingsEntry, current: Int, max: Int, onSet: (Int) -> Unit, min: Int = 1) {
     var asking by rememberSaveable { mutableStateOf(false) }
     AssistChip(onClick = { asking = true }, label = { Text(stringResource(Res.string.review_settings_other)) })
     if (!asking) return
@@ -246,7 +354,7 @@ private fun OtherNumber(entry: SettingsEntry, current: Int, max: Int, onSet: (In
     var typed by remember { mutableStateOf(TextFieldValue(current.toString(), TextRange(0, current.toString().length))) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    val number = typed.text.toIntOrNull()?.takeIf { it in 1..max }
+    val number = typed.text.toIntOrNull()?.takeIf { it in min..max }
     fun done() {
         if (number == null) return
         onSet(number)
@@ -261,7 +369,7 @@ private fun OtherNumber(entry: SettingsEntry, current: Int, max: Int, onSet: (In
                 onValueChange = { new -> if (new.text.length <= 4 && new.text.all(Char::isDigit)) typed = new },
                 singleLine = true,
                 isError = typed.text.isNotEmpty() && number == null,
-                supportingText = { Text(stringResource(Res.string.review_settings_other_range, max)) },
+                supportingText = { Text(if (min == 1) stringResource(Res.string.review_settings_other_range, max) else stringResource(Res.string.review_settings_other_range_from, min, max)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { done() }),
                 modifier = Modifier.focusRequester(focus),

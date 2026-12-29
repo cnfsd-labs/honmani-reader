@@ -194,6 +194,18 @@ import app.honmani.reader.sharedui.resources.settings_count_lookup_time_details
 import app.honmani.reader.sharedui.resources.library_stacks
 import app.honmani.reader.sharedui.resources.library_stacks_details
 import app.honmani.reader.sharedui.resources.search_words_stacks
+import app.honmani.reader.sharedui.resources.review_settings_remember
+import app.honmani.reader.sharedui.resources.review_settings_remember_details
+import app.honmani.reader.sharedui.resources.search_words_remember
+import app.honmani.reader.sharedui.resources.review_settings_share
+import app.honmani.reader.sharedui.resources.review_settings_share_details
+import app.honmani.reader.sharedui.resources.search_words_share
+import app.honmani.reader.sharedui.resources.review_settings_parameters
+import app.honmani.reader.sharedui.resources.review_settings_parameters_standard
+import app.honmani.reader.sharedui.resources.search_words_parameters
+import app.honmani.reader.sharedui.resources.review_settings_longest
+import app.honmani.reader.sharedui.resources.review_settings_longest_details
+import app.honmani.reader.sharedui.resources.search_words_longest
 import app.honmani.reader.sharedui.resources.settings_cover_difficulty
 import app.honmani.reader.sharedui.resources.settings_cover_difficulty_details
 import app.honmani.reader.sharedui.resources.settings_daily_goal
@@ -559,6 +571,22 @@ enum class SettingsEntry(
     AUTO_PLAY(
         SettingsPage.FLASHCARDS, Res.string.review_settings_auto_play, Res.string.review_settings_auto_play_summary,
         SettingsRow.REVIEW,
+    ),
+    REMEMBER(
+        SettingsPage.FLASHCARDS, Res.string.review_settings_remember, Res.string.review_settings_remember_details,
+        SettingsRow.REVIEW, Res.string.search_words_remember,
+    ),
+    RETENTION(
+        SettingsPage.FLASHCARDS, Res.string.review_settings_share, Res.string.review_settings_share_details,
+        SettingsRow.REVIEW, Res.string.search_words_share,
+    ),
+    FSRS_PARAMETERS(
+        SettingsPage.FLASHCARDS, Res.string.review_settings_parameters, Res.string.review_settings_parameters_standard,
+        SettingsRow.REVIEW, Res.string.search_words_parameters,
+    ),
+    LONGEST_GAP(
+        SettingsPage.FLASHCARDS, Res.string.review_settings_longest, Res.string.review_settings_longest_details,
+        SettingsRow.REVIEW, Res.string.search_words_longest,
     ),
     KNOWN_AFTER(
         SettingsPage.FLASHCARDS, Res.string.review_settings_known_after, Res.string.review_settings_known_after_details,

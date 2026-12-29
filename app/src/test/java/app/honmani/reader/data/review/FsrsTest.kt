@@ -87,4 +87,26 @@ class FsrsTest {
         val memory = Memory(2.0, 5.0)
         assertTrue(Fsrs.next(memory, Grade.GOOD, 0.01).stability >= 2.0)
     }
+
+    @Test
+    fun lessToRememberMeansLongerGapsAndTheLongestGapHolds() {
+        val stability = 30.0
+        assertEquals("at 90% the gap is the stability", 30, ReviewSchedule().interval(stability))
+        assertTrue(ReviewSchedule(retention = 0.85).interval(stability) > 45)
+        assertTrue(ReviewSchedule(retention = 0.93).interval(stability) < 22)
+        assertEquals(20, ReviewSchedule(retention = 0.85, longestDays = 20).interval(stability))
+    }
+
+    @Test
+    fun parametersAreReadAsAnkiWritesThem() {
+        val standard = FsrsParameters.text(Fsrs.DEFAULT_WEIGHTS)
+        assertEquals(Fsrs.DEFAULT_WEIGHTS.toList(), FsrsParameters.parse(standard)!!.toList())
+        assertEquals(Fsrs.DEFAULT_WEIGHTS.toList(), FsrsParameters.parse("[" + standard.replace(", ", "\n") + "]")!!.toList())
+        // FSRS 5 had one fixed forgetting curve, 4.5 no same-day reviews either.
+        assertEquals(listOf(0.0, 0.5), FsrsParameters.of(List(19) { 0.2 })!!.takeLast(2))
+        assertEquals(listOf(0.0, 0.0, 0.0, 0.5), FsrsParameters.of(List(17) { 0.2 })!!.takeLast(4))
+        assertEquals(null, FsrsParameters.parse("1, 2, 3"))
+        assertEquals(null, FsrsParameters.parse(standard + " x"))
+        assertEquals(null, FsrsParameters.parse(""))
+    }
 }

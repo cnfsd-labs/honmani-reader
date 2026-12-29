@@ -483,6 +483,10 @@
     <string name="search_words_review_reminder">notification notify alarm habit</string>
     <string name="search_words_reviews_per_day">limit srs flashcards due vacation holiday break backlog</string>
     <string name="search_words_card_front">flashcard template layout sentence furigana srs</string>
+    <string name="search_words_remember">desired retention fsrs workload backlog</string>
+    <string name="search_words_share">desired retention fsrs percent</string>
+    <string name="search_words_parameters">weights optimize optimise algorithm anki srs</string>
+    <string name="search_words_longest">maximum interval fsrs anki</string>
     <string name="search_words_known_after">learned mature interval</string>
     <string name="search_words_dictionaries">yomitan yomichan jmdict import download</string>
     <string name="search_words_about">version licence license credits source</string>
@@ -490,7 +494,7 @@
     <string name="settings_leave_out_details">In a review, ⋮ has “Don’t review” (Anki’s suspend), “Skip until tomorrow” (bury), “Ask again on…” (set due date) and “Start over” (reset)</string>
     <string name="search_words_statistics">stats graph retention heatmap reviews history</string>
     <string name="settings_statistics_details">On the Progress tab</string>
-    <string name="search_words_how_it_works">help explained learning steps marks fsrs srs algorithm schedule leech retention ease interval undo parameters</string>
+    <string name="search_words_how_it_works">help explained learning steps marks fsrs srs algorithm schedule leech ease interval undo</string>
     <string name="action_mark_finished">Mark as finished</string>
     <string name="library_search_hint">Title or author</string>
     <string name="library_search_empty">No books match.</string>
@@ -1556,7 +1560,7 @@
     <string name="how_marks_title">Marks in the book</string>
     <string name="how_marks_body">In the reader settings, Mark words tints the words you are still learning, and optionally the ones that are new to you, right in the text. A word you know loses its mark.</string>
     <string name="how_review_title">Review and Known</string>
-    <string name="how_review_body">The Review page asks for the words in Learning like flashcards: a few new ones and the cards that are due each day. A card you get right comes back later and later; the schedule comes from FSRS, the method Anki uses today. When you can wait 21 days between reviews, the word counts as known. You can change the days and the daily limits under Review settings. Words you mark as known (the tick) are known at once. Particles such as は or から get no card unless you star them. A word you have forgotten 8 times (a “leech” in Anki) says so on its card and offers ways out: another meaning, a note, or no more reviews.</string>
+    <string name="how_review_body">The Review page asks for the words in Learning like flashcards: a few new ones and the cards that are due each day. A card you get right comes back later and later; the schedule comes from FSRS, the method Anki uses today. When you can wait 21 days between reviews, the word counts as known. You can change the days, the daily limits and how much you want to remember under Review settings. Words you mark as known (the tick) are known at once. Particles such as は or から get no card unless you star them. A word you have forgotten 8 times (a “leech” in Anki) says so on its card and offers ways out: another meaning, a note, or no more reviews.</string>
     <string name="how_starred_title">Starred words</string>
     <string name="how_starred_body">A star puts a word at the top of the list and lets you review just the starred words. Use it for words you really want to remember.</string>
     <string name="how_ignored_title">Ignored words</string>
@@ -1616,7 +1620,7 @@
     <string name="settings_deck_import">Study an Anki deck</string>
     <string name="settings_deck_import_details">Adds a deck file (.apkg) to your reviews, with its sound and pictures.</string>
     <string name="deck_add">Add an Anki deck…</string>
-    <string name="deck_settings_intro">Its words join your reviews with their sound and pictures. Your progress comes along if the file holds it: tick “Include scheduling information” when you export from Anki. From then on you review here.</string>
+    <string name="deck_settings_intro">Its words join your reviews with their sound and pictures. Your progress comes along if the file holds it: tick “Include scheduling information” when you export from Anki, and “Include deck presets” for your own schedule. From then on you review here.</string>
     <string name="deck_add_hint">A file ending in .apkg, for example from ankiweb.net/shared/decks</string>
     <string name="deck_about">About this deck: %1$s</string>
     <string name="deck_reading_file">Reading the deck…</string>
@@ -1647,6 +1651,9 @@
         <item quantity="one">%1$d card was already studied in Anki and goes on from there.</item>
         <item quantity="other">%1$d cards were already studied in Anki and go on from there.</item>
     </plurals>
+    <string name="deck_schedule">Take over my Anki schedule</string>
+    <string name="deck_schedule_fitted">Your fitted FSRS parameters, %1$d% to remember. Can be changed in Review settings.</string>
+    <string name="deck_schedule_share">%1$d% to remember. Can be changed in Review settings.</string>
     <string name="deck_play_sound">Play the word with the answer</string>
     <string name="deck_play_sound_note">Quiet while the phone is on silent. Can be changed in Settings → Flashcards.</string>
     <string name="deck_left_which">Which?</string>
@@ -1877,6 +1884,7 @@
     <string name="review_settings_new_per_day">New words per day</string>
     <string name="review_settings_new_per_day_details">New words each day, from your Learning list and your Anki decks together.</string>
     <string name="review_settings_other">Other…</string>
+    <string name="review_settings_other_range_from">%1$d to %2$d</string>
     <string name="review_settings_other_range">1 to %1$d</string>
     <string name="review_reminder">Daily reminder</string>
     <string name="review_reminder_details">A silent notification when cards are waiting, around this time.</string>
@@ -1923,6 +1931,24 @@
     <string name="picture_panel">Panel</string>
     <string name="picture_page">Whole page</string>
     <string name="picture_remove">No picture</string>
+    <string name="review_settings_remember">How much to remember</string>
+    <string name="review_settings_remember_details">Fewer reviews: words come back later, and you forget a few more. Counts from each word's next answer.</string>
+    <string name="review_settings_remember_fewer">Fewer reviews</string>
+    <string name="review_settings_remember_standard">Standard</string>
+    <string name="review_settings_remember_more">Remember more</string>
+    <string name="review_settings_percent">%1$d%</string>
+    <string name="review_settings_advanced">Advanced</string>
+    <string name="review_settings_advanced_details">For Anki users: exact share, FSRS parameters, longest gap</string>
+    <string name="review_settings_share">Exact share to remember</string>
+    <string name="review_settings_share_details">“Desired retention” in Anki. The standard is 90%; a higher share soon means far more reviews.</string>
+    <string name="review_settings_parameters">FSRS parameters</string>
+    <string name="review_settings_parameters_standard">Standard. Anki can fit them to your memory: copy them from its deck options.</string>
+    <string name="review_settings_parameters_own">Your own</string>
+    <string name="review_settings_parameters_hint">21 numbers from Anki’s deck options (19 or 17 from an older Anki)</string>
+    <string name="review_settings_parameters_wrong">These are not FSRS parameters: 17, 19 or 21 numbers are needed.</string>
+    <string name="review_settings_parameters_reset">Standard</string>
+    <string name="review_settings_longest">Longest gap between reviews</string>
+    <string name="review_settings_longest_details">No word waits longer than this. A word you have remembered for a year is not asked again.</string>
     <string name="review_settings_known_after">Known after</string>
     <string name="review_settings_known_after_details">A word is Known once its reviews are this far apart.</string>
     <string name="review_settings_in_panel">Review due words while reading</string>

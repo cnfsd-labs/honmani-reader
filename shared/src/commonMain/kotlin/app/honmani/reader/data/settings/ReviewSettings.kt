@@ -2,7 +2,10 @@ package app.honmani.reader.data.settings
 
 import app.honmani.reader.platform.KeyValueStore
 import app.honmani.reader.data.review.ReviewLimit
+import app.honmani.reader.data.review.Fsrs
+import app.honmani.reader.data.review.FsrsParameters
 import app.honmani.reader.data.review.ReviewRules
+import app.honmani.reader.data.review.ReviewSchedule
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -102,6 +105,32 @@ class ReviewSettings(private val preferences: KeyValueStore) {
     /** Memory stability in days from which a word counts as known: one of [KNOWN_AFTER_CHOICES]. */
     val knownAfterDays: StateFlow<Int> = _knownAfterDays.asStateFlow()
 
+    private val _retention = MutableStateFlow(storedRetention())
+
+    /** The share of words to remember, in percent (Anki's "desired retention"): more means shorter gaps and more reviews. */
+    val retention: StateFlow<Int> = _retention.asStateFlow()
+
+    private val _parameters = MutableStateFlow(preferences.getString(KEY_PARAMETERS, null).orEmpty())
+
+    /** The reader's own FSRS parameters as text ([FsrsParameters]); empty: the standard ones. */
+    val parameters: StateFlow<String> = _parameters.asStateFlow()
+
+    private val _longestGap = MutableStateFlow(storedLongestGap())
+
+    /** The most days between two reviews of a word; 0: no limit. */
+    val longestGap: StateFlow<Int> = _longestGap.asStateFlow()
+
+    /** The three above as the review uses them. */
+    @Volatile
+    var schedule: ReviewSchedule = scheduleOfSettings()
+        private set
+
+    private fun scheduleOfSettings() = ReviewSchedule(
+        retention = _retention.value / 100.0,
+        weights = _parameters.value.takeIf { it.isNotEmpty() }?.let(FsrsParameters::parse) ?: Fsrs.DEFAULT_WEIGHTS,
+        longestDays = _longestGap.value.takeIf { it > 0 } ?: Fsrs.MAX_INTERVAL_DAYS,
+    )
+
     private val _reviewInPanel = MutableStateFlow(preferences.getBoolean(KEY_REVIEW_IN_PANEL, true))
 
     /** A tap on a word due for review offers Forgot / Got it in the lookup panel. */
@@ -167,6 +196,25 @@ class ReviewSettings(private val preferences: KeyValueStore) {
         preferences.edit { putInt(KEY_KNOWN_AFTER, _knownAfterDays.value) }
     }
 
+    fun setRetention(percent: Int) {
+        _retention.value = percent.coerceIn(MIN_RETENTION, MAX_RETENTION)
+        preferences.edit { putInt(KEY_RETENTION, _retention.value) }
+        schedule = scheduleOfSettings()
+    }
+
+    /** [weights] null: the standard parameters. */
+    fun setParameters(weights: DoubleArray?) {
+        _parameters.value = weights?.let(FsrsParameters::text).orEmpty()
+        preferences.edit { putString(KEY_PARAMETERS, _parameters.value) }
+        schedule = scheduleOfSettings()
+    }
+
+    fun setLongestGap(days: Int) {
+        _longestGap.value = days.coerceAtLeast(0)
+        preferences.edit { putInt(KEY_LONGEST_GAP, _longestGap.value) }
+        schedule = scheduleOfSettings()
+    }
+
     fun setReviewInPanel(value: Boolean) {
         _reviewInPanel.value = value
         preferences.edit { putBoolean(KEY_REVIEW_IN_PANEL, value) }
@@ -190,6 +238,10 @@ class ReviewSettings(private val preferences: KeyValueStore) {
         _autoPlay.value = storedAutoPlay()
         _autoPlayContent.value = storedAutoPlayContent()
         _knownAfterDays.value = storedKnownAfter()
+        _retention.value = storedRetention()
+        _parameters.value = preferences.getString(KEY_PARAMETERS, null).orEmpty()
+        _longestGap.value = storedLongestGap()
+        schedule = scheduleOfSettings()
         _reviewInPanel.value = preferences.getBoolean(KEY_REVIEW_IN_PANEL, true)
         _swipeBeforeReveal.value = preferences.getBoolean(KEY_SWIPE_BEFORE_REVEAL, false)
     }
@@ -206,6 +258,10 @@ class ReviewSettings(private val preferences: KeyValueStore) {
     private fun storedNewPerDay() = preferences.getInt(KEY_NEW_PER_DAY, DEFAULT_NEW_PER_DAY).coerceIn(0, MAX_NEW_PER_DAY)
 
     private fun storedReviewsPerDay() = preferences.getInt(KEY_REVIEWS_PER_DAY, ReviewLimit.DEFAULT).coerceAtLeast(0)
+
+    private fun storedRetention() = preferences.getInt(KEY_RETENTION, STANDARD_RETENTION).coerceIn(MIN_RETENTION, MAX_RETENTION)
+
+    private fun storedLongestGap() = preferences.getInt(KEY_LONGEST_GAP, 0).coerceAtLeast(0)
 
     private fun storedKnownAfter() = preferences.getInt(KEY_KNOWN_AFTER, ReviewRules.DEFAULT_KNOWN_AFTER_DAYS)
         .takeIf { it in KNOWN_AFTER_CHOICES } ?: ReviewRules.DEFAULT_KNOWN_AFTER_DAYS
@@ -229,6 +285,15 @@ class ReviewSettings(private val preferences: KeyValueStore) {
         const val KEY_KNOWN_AFTER = "review_known_after_days"
         const val KEY_REVIEW_IN_PANEL = "review_in_panel"
         const val KEY_SWIPE_BEFORE_REVEAL = "review_swipe_before_reveal"
+        const val KEY_RETENTION = "review_retention"
+        const val KEY_PARAMETERS = "review_fsrs_parameters"
+        const val KEY_LONGEST_GAP = "review_longest_gap"
+        const val STANDARD_RETENTION = 90
+        const val FEWER_RETENTION = 85
+        const val MORE_RETENTION = 93
+        const val MIN_RETENTION = 70
+        const val MAX_RETENTION = 97
+        val LONGEST_GAP_CHOICES = listOf(60, 90, 180)
         const val DEFAULT_NEW_PER_DAY = 10
         const val MAX_NEW_PER_DAY = 200
         val NEW_PER_DAY_CHOICES = listOf(0, 5, 10, 20, 30, 50)

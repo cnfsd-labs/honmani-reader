@@ -56,6 +56,8 @@ class DeckImportViewModel(private val container: HonmaniContainer) : ViewModel()
             val type: Int,
             val roles: Map<DeckRole, Int>,
             val withProgress: Boolean = true,
+            /** Take over [AnkiPackage.schedule]. */
+            val withSchedule: Boolean = true,
             /** A deck of this name was added before: its words and media are replaced. */
             val again: Boolean = false,
             /** Reviews say the word when the answer shows; offered for a deck with recordings while nothing plays by itself. */
@@ -135,7 +137,7 @@ class DeckImportViewModel(private val container: HonmaniContainer) : ViewModel()
                     types.mapIndexed { i, (_, roles) -> Step.Choose(source, source.name.ifEmpty { fileName }, i, roles) }
                         .maxByOrNull { it.samples.size }?.takeIf { it.samples.isNotEmpty() }?.withExample()
                 }
-                if (chosen == null) finish(textOf(Res.string.deck_no_words)) else step = chosen.copy(again = container.deckStore.all().any { it.name == chosen.name })
+                if (chosen == null) finish(textOf(Res.string.deck_no_words)) else step = container.deckStore.all().any { it.name == chosen.name }.let { again -> chosen.copy(again = again, withSchedule = !again) }
             }
         }
     }
@@ -152,6 +154,10 @@ class DeckImportViewModel(private val container: HonmaniContainer) : ViewModel()
 
     fun setWithProgress(on: Boolean) {
         (step as? Step.Choose)?.let { step = it.copy(withProgress = on) }
+    }
+
+    fun setWithSchedule(on: Boolean) {
+        (step as? Step.Choose)?.let { step = it.copy(withSchedule = on) }
     }
 
     /** Whether to offer [Step.Choose.playSound]. */
@@ -213,6 +219,10 @@ class DeckImportViewModel(private val container: HonmaniContainer) : ViewModel()
                     // Whole percents: a deck has thousands of files.
                     val shown = (step as? Step.Copying)?.progress ?: return@import
                     if (progress - shown >= 0.01f || progress >= 1f) step = Step.Copying(choose.name, progress)
+                }
+                choose.source.schedule?.takeIf { choose.withSchedule }?.let { schedule ->
+                    schedule.parameters?.let(container.reviewSettings::setParameters)
+                    schedule.retention?.let(container.reviewSettings::setRetention)
                 }
                 if (choose.playSound && offersSound(choose)) container.reviewSettings.setAutoPlay(ReviewAutoPlay.ON_REVEAL)
                 val new = done.added
