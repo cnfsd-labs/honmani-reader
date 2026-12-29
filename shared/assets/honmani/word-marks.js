@@ -147,10 +147,10 @@
   const highlights = NAMES.map(() => new Highlight());
   const fresh = FRESH_NAMES.map(() => new Highlight());
   // Below the lookup mark.
-  for (const highlight of [...highlights, ...fresh]) highlight.priority = -1;
+  for (const highlight of [...highlights, ...fresh]) highlight.priority = -4;
   // A sentence's tint lies under the tints of its words.
-  highlights[SENTENCE].priority = -2;
-  fresh[SENTENCE].priority = -2;
+  highlights[SENTENCE].priority = -5;
+  fresh[SENTENCE].priority = -5;
   let rgb = null;
   /** The fade of the fresh marks: when it started, and its animation frame. */
   let fadeStart = 0;

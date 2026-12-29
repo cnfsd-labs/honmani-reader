@@ -157,7 +157,7 @@ internal fun FolderBar(
  * where someone looking at the folder would look for them.
  */
 @Composable
-internal fun ActiveFolderChip(name: String, onClear: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit) {
+internal fun ActiveFolderChip(name: String, onClear: () -> Unit, onRename: (() -> Unit)?, onDelete: (() -> Unit)?) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth().padding(start = 8.dp, top = 2.dp, bottom = 2.dp),
@@ -182,10 +182,10 @@ internal fun ActiveFolderChip(name: String, onClear: () -> Unit, onRename: () ->
             modifier = Modifier.weight(1f, fill = false),
         )
         Spacer(Modifier.weight(1f))
-        IconButton(onClick = onRename) {
+        if (onRename != null) IconButton(onClick = onRename) {
             Icon(Icons.Filled.Edit, contentDescription = stringResource(Res.string.folder_rename))
         }
-        IconButton(onClick = onDelete) {
+        if (onDelete != null) IconButton(onClick = onDelete) {
             Icon(Icons.Filled.Delete, contentDescription = stringResource(Res.string.folder_delete))
         }
     }

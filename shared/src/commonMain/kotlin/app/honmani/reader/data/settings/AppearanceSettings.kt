@@ -350,6 +350,26 @@ class AppearanceSettings(
         preferences.edit { putBoolean(KEY_SHELF_AS_LIST, list) }
     }
 
+    private val _shelfStacks = MutableStateFlow(stacksOf(preferences.getString(KEY_SHELF_STACKS, null)))
+
+    /** Which books stand on the shelf together as one stacked cover. */
+    val shelfStacks: StateFlow<ShelfStacks> = _shelfStacks.asStateFlow()
+
+    fun setShelfStacks(stacks: ShelfStacks) {
+        _shelfStacks.value = stacks
+        preferences.edit { putString(KEY_SHELF_STACKS, stacks.name) }
+    }
+
+    private val _seriesApart = MutableStateFlow(preferences.getStringSet(KEY_SERIES_APART, null).orEmpty())
+
+    /** Series the reader wants as single books (`SeriesTitle` keys). */
+    val seriesApart: StateFlow<Set<String>> = _seriesApart.asStateFlow()
+
+    fun setSeriesApart(keys: Set<String>) {
+        _seriesApart.value = keys
+        preferences.edit { putStringSet(KEY_SERIES_APART, keys) }
+    }
+
     fun setCoverSize(size: CoverSize) {
         _coverSize.value = size
         preferences.edit { putString(KEY_COVER_SIZE, size.name) }
@@ -442,6 +462,8 @@ class AppearanceSettings(
         _shelfAsList.value = preferences.getBoolean(KEY_SHELF_AS_LIST, false)
         _coverSize.value = coverSizeOf(preferences.getString(KEY_COVER_SIZE, null))
         _hideFinished.value = preferences.getBoolean(KEY_HIDE_FINISHED, false)
+        _shelfStacks.value = stacksOf(preferences.getString(KEY_SHELF_STACKS, null))
+        _seriesApart.value = preferences.getStringSet(KEY_SERIES_APART, null).orEmpty()
         _showPreviousSentence.value = preferences.getBoolean(KEY_SHOW_PREVIOUS_SENTENCE, false)
         _showWordFrequency.value = preferences.getBoolean(KEY_SHOW_WORD_FREQUENCY, true)
         _showExamples.value = preferences.getBoolean(KEY_SHOW_EXAMPLES, false)
@@ -472,6 +494,10 @@ class AppearanceSettings(
         const val KEY_LIBRARY_SORT = "library_sort"
         const val KEY_SHELF_AS_LIST = "library_as_list"
         const val KEY_COVER_SIZE = "library_cover_size"
+        const val KEY_SHELF_STACKS = "library_stacks"
+        const val KEY_SERIES_APART = "library_series_apart"
+
+        private fun stacksOf(name: String?) = ShelfStacks.entries.firstOrNull { it.name == name } ?: ShelfStacks.FOLDERS_AND_SERIES
 
         private fun coverSizeOf(name: String?) = CoverSize.entries.firstOrNull { it.name == name } ?: CoverSize.MEDIUM
         const val KEY_HIDE_FINISHED = "library_hide_finished"
@@ -500,3 +526,6 @@ class AppearanceSettings(
 
 /** How large the covers on the shelves are: about four, three or two side by side on a phone. */
 enum class CoverSize { SMALL, MEDIUM, LARGE }
+
+/** What the book shelf puts together as one stacked cover. */
+enum class ShelfStacks { OFF, FOLDERS, FOLDERS_AND_SERIES }

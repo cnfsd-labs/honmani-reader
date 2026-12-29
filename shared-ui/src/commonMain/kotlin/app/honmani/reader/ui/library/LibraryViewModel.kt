@@ -7,6 +7,8 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.async
+import app.honmani.reader.data.library.SeriesTitle
+import app.honmani.reader.data.settings.ShelfStacks
 import app.honmani.reader.data.opds.OpdsCheck
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
@@ -108,6 +110,7 @@ data class LibraryBook(
     /** The folder the book is in; null for none. */
     val folderId: Long? = null,
     val addedAt: Long = 0,
+    val lastOpenedAt: Long? = null,
 )
 
 /** A folder with the books in it (not counting hidden ones). */
@@ -116,6 +119,13 @@ data class LibraryFolder(val id: Long, val name: String, val count: Int)
 data class LibraryUiState(
     /** The books shown (after filter and search); null until the library has loaded. */
     val books: List<LibraryBook>? = null,
+    /** [books] as they stand on the shelf: some together as one stacked cover. */
+    val items: List<ShelfItem> = books.orEmpty().map(ShelfItem::Single),
+    /** The stack whose books are shown instead of the shelf. */
+    val openStack: ShelfItem.Stack? = null,
+    val stacks: ShelfStacks = ShelfStacks.OFF,
+    /** How many series the reader took apart. */
+    val seriesApart: Int = 0,
     /** All books in the library, before filter and search. */
     val totalBooks: Int = 0,
     /** The folders, by name; empty until the reader makes one, and then the library shows no folder UI. */
@@ -269,6 +279,7 @@ private data class Ordering(
     val sort: LibrarySort,
     val skill: Int?,
     val dismissedContinue: String?,
+    val series: Map<Long, SeriesTitle.Part>,
 )
 
 /** What a finished review offers next, from the library's state; null while it is still loading. */
@@ -295,9 +306,9 @@ interface ReaderStage {
 
 /** Which books the library shows: one folder and one reading status (or all), or the hidden ones. */
 /** What decides which books are shown, beside the search. */
-private data class ShelfView(val shelf: Shelf, val folders: List<FolderEntity>, val open: Boolean, val hideFinished: Boolean)
+private data class ShelfView(val shelf: Shelf, val folders: List<FolderEntity>, val open: Boolean, val hideFinished: Boolean, val stacking: Pair<ShelfStacks, Set<String>>)
 
-private data class Shelf(val status: ReadingStatus? = null, val hidden: Boolean = false, val folderId: Long? = null)
+private data class Shelf(val status: ReadingStatus? = null, val hidden: Boolean = false, val folderId: Long? = null, val stack: String? = null)
 
 class LibraryViewModel(
     private val dao: BookDao,
@@ -328,6 +339,11 @@ class LibraryViewModel(
     /** Whether finished books stay off the shelf, and where that is kept. */
     private val hideFinished: Flow<Boolean> = flowOf(false),
     private val saveHideFinished: (Boolean) -> Unit = {},
+    /** What stands together as one cover, the series the reader took apart, and where both are kept. */
+    private val stacks: Flow<ShelfStacks> = flowOf(ShelfStacks.OFF),
+    private val saveStacks: (ShelfStacks) -> Unit = {},
+    private val seriesApart: Flow<Set<String>> = flowOf(emptySet()),
+    private val saveSeriesApart: (Set<String>) -> Unit = {},
     /** The reader's skill (`Skill.estimate`), for [LibrarySort.BEST_FIT]. */
     private val skill: Flow<Int?> = flowOf(null),
     /** The "Continue reading" bubble swiped away ([continueKey]), and where that is kept. */
@@ -539,13 +555,13 @@ class LibraryViewModel(
                 val books = sort.apply(entities.map(::toLibraryBook), skill) { book ->
                     grades[book.contentHash]?.difficulty?.score?.takeIf { it > 0 }
                 }
-                Ordering(entities, books, sort, skill, dismissed)
+                Ordering(entities, books, sort, skill, dismissed, seriesOf(entities))
             }.filterNotNull().flowOn(Dispatchers.Default),
             combine(adding, shownBatch) { adding, batch -> adding to batch },
             opening,
-            combine(shelf, folderList, foldersOpen, hideFinished, ::ShelfView),
+            combine(shelf, folderList, foldersOpen, hideFinished, combine(stacks, seriesApart, ::Pair), ::ShelfView),
             searchTerms,
-        ) { (entities, books, sort, skill, dismissed), (adding, batch), opening, (shelf, folders, open, hideFinished), terms ->
+        ) { (entities, books, sort, skill, dismissed, series), (adding, batch), opening, (shelf, folders, open, hideFinished, stacking), terms ->
             val (query, readings) = terms
             val (hidden, shown) = books.partition { it.hidden }
             // A folder that is gone (deleted) shows all books again.
@@ -558,11 +574,29 @@ class LibraryViewModel(
                 shelf.status == null -> if (leaveOut) inFolder.filter { it.status != ReadingStatus.FINISHED } else inFolder
                 else -> inFolder.filter { it.status == shelf.status }
             }
+            // Stacks are for looking around; a filter or a search is after single books.
+            val (stacks, apart) = stacking
+            val browsing = !shelf.hidden && shelf.status == null && query.isBlank()
+            val shelves = if (!browsing) null else BookStacks.of(
+                inFolder, if (folderId == null) folders.associate { it.id to it.name } else emptyMap(), series, stacks, apart,
+            )
+            val openStack = shelf.stack?.let { key -> shelves?.firstNotNullOfOrNull { item -> (item as? ShelfItem.Stack)?.takeIf { it.key == key } } }
+            val items = when {
+                shelves == null -> onShelf.filter { LibrarySearch.matches(it, query, readings[it.id]) }.map(ShelfItem::Single)
+                openStack != null -> openStack.books.map(ShelfItem::Single)
+                // A series being read keeps its finished volumes; it goes once all are.
+                leaveOut -> shelves.filterNot { item -> item.books.all { it.status == ReadingStatus.FINISHED } }
+                else -> shelves
+            }
             val inFolders = shown.groupingBy { it.folderId }.eachCount()
             val last = entities.filter { !it.hidden && it.lastOpenedAt != null }.maxByOrNull { it.lastOpenedAt!! }
             val lastBook = last?.let(::toLibraryBook)?.takeIf { it.status != ReadingStatus.FINISHED }
             LibraryUiState(
-                books = onShelf.filter { LibrarySearch.matches(it, query, readings[it.id]) },
+                books = items.flatMap { it.books },
+                items = items,
+                openStack = openStack,
+                stacks = stacks,
+                seriesApart = apart.size,
                 totalBooks = books.size,
                 folders = folders.map { LibraryFolder(it.id, it.name, inFolders[it.id] ?: 0) },
                 folderId = folderId,
@@ -572,7 +606,7 @@ class LibraryViewModel(
                 showHidden = shelf.hidden,
                 hiddenCount = hidden.size,
                 hideFinished = hideFinished,
-                finishedLeftOut = if (leaveOut) inFolder.count { it.status == ReadingStatus.FINISHED } else 0,
+                finishedLeftOut = if (leaveOut && openStack == null) inFolder.size - items.sumOf { it.books.size } else 0,
                 lastBook = lastBook,
                 continueBook = lastBook?.takeIf { continueKey(last!!) != dismissed },
                 query = query,
@@ -1150,9 +1184,26 @@ class LibraryViewModel(
 
     /** Shows only the books in folder [id]; null shows all. */
     fun selectFolder(id: Long?) {
-        shelf.value = shelf.value.copy(folderId = id)
+        shelf.value = shelf.value.copy(folderId = id, stack = null)
         folderView?.chosen = id
     }
+
+    /** Shows the books of a stack ([ShelfItem.Stack.key]); null: the shelf again. */
+    fun openStack(key: String?) {
+        shelf.value = shelf.value.copy(stack = key)
+    }
+
+    fun setStacks(stacks: ShelfStacks) = saveStacks(stacks)
+
+    /** Shows the volumes of an open series as single books from now on. */
+    fun takeApart(stack: ShelfItem.Stack) {
+        val key = BookStacks.seriesKey(stack.key) ?: return
+        viewModelScope.launch { saveSeriesApart(seriesApart.first() + key) }
+        openStack(null)
+    }
+
+    /** Puts every series together again. */
+    fun stackAllSeries() = saveSeriesApart(emptySet())
 
     /** Opens or closes the row of folder chips. */
     fun setFoldersOpen(open: Boolean) {
@@ -1213,6 +1264,15 @@ class LibraryViewModel(
     /** Hides or unhides the selected books. */
     fun setHidden(ids: Collection<Long>, hidden: Boolean) {
         viewModelScope.launch { for (id in ids) dao.setHidden(id, hidden) }
+    }
+
+    private var seriesRead: Pair<List<SeriesTitle.Title>, Map<Long, SeriesTitle.Part>> = emptyList<SeriesTitle.Title>() to emptyMap()
+
+    /** Worked out again only when a title came or went, not at every page read. */
+    private fun seriesOf(books: List<BookEntity>): Map<Long, SeriesTitle.Part> {
+        val titles = books.filter { !it.hidden }.map { SeriesTitle.Title(it.id, it.title, it.author) }.sortedBy { it.id }
+        if (titles != seriesRead.first) seriesRead = titles to SeriesTitle.seriesOf(titles)
+        return seriesRead.second
     }
 
     fun setSort(sort: LibrarySort) = saveSort(sort.name)
@@ -1372,6 +1432,7 @@ class LibraryViewModel(
         format = book.format,
         folderId = book.folderId,
         addedAt = book.addedAt,
+        lastOpenedAt = book.lastOpenedAt,
     )
 
     companion object {
@@ -1434,6 +1495,10 @@ class LibraryViewModel(
                     saveSort = container.appearanceSettings::setLibrarySort,
                     hideFinished = container.appearanceSettings.hideFinished,
                     saveHideFinished = container.appearanceSettings::setHideFinished,
+                    stacks = container.appearanceSettings.shelfStacks,
+                    saveStacks = container.appearanceSettings::setShelfStacks,
+                    seriesApart = container.appearanceSettings.seriesApart,
+                    saveSeriesApart = container.appearanceSettings::setSeriesApart,
                     skill = container.skillTracker.estimate.map { it.current }.distinctUntilChanged(),
                     dismissedContinue = container.dismissedContinue,
                     saveDismissedContinue = container::dismissContinue,

@@ -8,6 +8,7 @@ import app.honmani.reader.platform.AndroidKeyValueStore
 import app.honmani.reader.data.HonmaniDatabase
 import app.honmani.reader.data.library.BookEntity
 import app.honmani.reader.data.library.BookFormat
+import app.honmani.reader.data.library.WayBack
 import app.honmani.reader.data.opds.CredentialCipher
 import app.honmani.reader.ui.reader.LibraryMessage
 import app.honmani.reader.ui.reader.PlaceJumper
@@ -144,7 +145,7 @@ class ProgressSyncTest {
             override fun load(path: String) = Unit
         })
         val snackbar = SnackbarHostState()
-        val jumper = PlaceJumper(ttu, sync, scope, snackbar)
+        val jumper = PlaceJumper(ttu, sync, scope, snackbar, WayBack(AndroidKeyValueStore(androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().getSharedPreferences("way-back-test", 0))))
 
         jumper.offerBack(5, before.characters, before.total, null, "Continued at 58% from Kindle", "Back to 23%")
         withTimeout(5_000) { while (snackbar.currentSnackbarData == null) delay(10) }

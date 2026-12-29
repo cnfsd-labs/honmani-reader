@@ -1,6 +1,7 @@
 package app.honmani.reader.ui.library
 
 import app.honmani.reader.ui.OwnedViewModels
+import app.honmani.reader.data.settings.ShelfStacks
 import app.honmani.reader.data.opds.OpdsCheck
 import androidx.lifecycle.SavedStateHandle
 import app.honmani.reader.data.library.BookDao
@@ -368,6 +369,36 @@ class LibraryViewModelTest {
         // Books in another order first would jump once the skill is there.
         val bestFit = libraryWaitingForSkill(LibrarySort.BEST_FIT)
         assertNull(withTimeoutOrNull(500) { bestFit.uiState.first { it.books != null } })
+    }
+
+    @Test
+    fun aSeriesIsOneStack_openedToItsVolumes_andSearchedAsSingleBooks() = runBlocking {
+        for (volume in 1..3) viewModel.add(listOf(pick("v$volume.epub", TestBooks.epub(title = "狼と香辛料 $volume"))))
+        viewModel.add(listOf(pick("neko.epub", TestBooks.epub(title = "吾輩は猫である"))))
+        eventually { dao.books.value.takeIf { it.size == 4 } }
+        val hide = MutableStateFlow(false)
+        val apart = MutableStateFlow(emptySet<String>())
+        val library = owned keep LibraryViewModel(
+            dao = dao, importer = importer, ttu = ttu, openFile = { null }, now = { 42L }, hideFinished = hide,
+            stacks = flowOf(ShelfStacks.FOLDERS_AND_SERIES), seriesApart = apart, saveSeriesApart = { apart.value = it },
+        )
+        suspend fun shown(ready: (LibraryUiState) -> Boolean) = withTimeout(5_000) { library.uiState.first { it.books != null && ready(it) } }
+        val stack = shown { it.items.size == 2 }.items.filterIsInstance<ShelfItem.Stack>().single()
+        library.openStack(stack.key)
+        assertEquals(listOf("狼と香辛料 1", "狼と香辛料 2", "狼と香辛料 3"), shown { it.openStack != null }.books!!.map { it.title })
+        library.search("香辛料")
+        assertEquals(3, shown { it.query.isNotEmpty() }.items.filterIsInstance<ShelfItem.Single>().size)
+        library.search("")
+        library.openStack(null)
+        // A finished volume leaves the shelf only with its whole series.
+        hide.value = true
+        dao.setFinished(stack.books.first().id, 5L)
+        assertEquals(0, shown { state -> state.items.any { it is ShelfItem.Stack && it.finished == 1 } }.finishedLeftOut)
+        for (book in stack.books) dao.setFinished(book.id, 5L)
+        assertEquals(1, shown { it.finishedLeftOut == 3 }.items.size)
+        hide.value = false
+        library.takeApart(stack)
+        assertEquals(1, shown { it.items.size == 4 }.seriesApart)
     }
 
     @Test

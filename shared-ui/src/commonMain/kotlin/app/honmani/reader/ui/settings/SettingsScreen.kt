@@ -571,6 +571,7 @@ private fun SettingsRowContent(
         SettingsRow.SOUNDS -> SoundsSection()
         SettingsRow.ANIMATIONS -> AnimationsSection()
         SettingsRow.COVER_DIFFICULTY -> CoverDifficultySection()
+        SettingsRow.SHELF_STACKS -> ShelfStacksSection()
         SettingsRow.WORD_FREQUENCY -> WordFrequencySection()
         SettingsRow.REVIEW -> ReviewSettingsSection()
         SettingsRow.ANKI -> AnkiSettingsRow(onClick = { onOpenPage(SettingsPage.ANKI) })

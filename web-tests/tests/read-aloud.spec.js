@@ -108,13 +108,13 @@ test('more continues where the last answer stopped, seek goes back to a sentence
   expect(lost.type).toBe('readAloud.lost');
 });
 
-test('the spoken sentence is marked in its own highlight, under the other marks, and stop clears it', async ({ page }) => {
+test('the spoken sentence is marked in its own highlight, over saved highlights, and stop clears it', async ({ page }) => {
   await openBook(page, '<p>一つ目の文。二つ目の文。</p>');
   await ask(page, 'begin');
   await page.evaluate((gen) => window.__listener({ data: JSON.stringify({ type: 'readAloud.mark', gen, index: 1 }) }), gen);
   const marked = async () => page.evaluate(() => [...(CSS.highlights.get('honmani-read-aloud') ?? [])].map((range) => range.toString()));
   await expect.poll(marked).toEqual(['二つ目の文。']);
-  expect(await page.evaluate(() => CSS.highlights.get('honmani-read-aloud').priority)).toBeLessThan(-3);
+  expect(await page.evaluate(() => CSS.highlights.get('honmani-read-aloud').priority)).toBe(-1);
   await page.evaluate(() => window.__listener({ data: JSON.stringify({ type: 'readAloud.stop' }) }));
   await expect.poll(marked).toEqual([]);
 });

@@ -34,6 +34,9 @@ internal class ReaderOverlays(bookmarkDraft: MutableState<BookmarkDraft?>) {
     /** ttu's table of contents also opens from its own bar, so the menu's Contents keeps its own mark. */
     var contentsFromMenu by mutableStateOf(false)
 
+    /** Where the reader was (and the book's length) when the contents opened: choosing a chapter there is a jump too. */
+    var contentsFrom: Pair<Long, Long>? = null
+
     /** The words of this reading session, from the reader's bottom menu. */
     var sessionShown by mutableStateOf(false)
 
@@ -89,6 +92,7 @@ internal class ReaderOverlays(bookmarkDraft: MutableState<BookmarkDraft?>) {
     fun closeBookOverlays() {
         openedFromMenu = false
         contentsFromMenu = false
+        contentsFrom = null
         sessionShown = false
         searchShown = false
         bookmarksShown = false

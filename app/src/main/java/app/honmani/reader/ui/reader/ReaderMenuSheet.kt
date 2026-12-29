@@ -95,6 +95,7 @@ import app.honmani.reader.sharedui.resources.reader_menu_settings
 import app.honmani.reader.sharedui.resources.reader_menu_slider
 import app.honmani.reader.sharedui.resources.reader_menu_slider_label
 import app.honmani.reader.sharedui.resources.reader_menu_sync_failed
+import app.honmani.reader.sharedui.resources.reader_menu_way_back
 import app.honmani.reader.sharedui.resources.session_open
 import app.honmani.reader.sharedui.resources.session_stats_characters
 import app.honmani.reader.sharedui.resources.session_stats_lookups
@@ -139,6 +140,9 @@ fun ReaderMenuSheet(
     session: MenuSessionStats? = null,
     /** The text at a place in the book (see [BookPlace.preview]), shown under the slider; null while the book is read. */
     textAt: ((Long) -> String?)? = null,
+    /** Where the reader was before the last jump, in percent, until they have read on; null: no way back to offer. */
+    wayBackPercent: Int? = null,
+    onWayBack: () -> Unit = {},
     /** The slider was let go at this many characters. */
     onJump: (Long) -> Unit = {},
     /** The name of the bookmark on this page, if it has one: the menu offers to remove it instead of adding one. */
@@ -179,6 +183,11 @@ fun ReaderMenuSheet(
                 }
             }
             PlaceSlider(place, textAt, onJump)
+            if (wayBackPercent != null) {
+                TextButton(onClick = onWayBack, modifier = Modifier.padding(horizontal = 4.dp)) {
+                    Text(stringResource(Res.string.reader_menu_way_back, wayBackPercent))
+                }
+            }
             session?.let { SessionStatsCard(it, onClick = if (it.lookups > 0) onSessionWords else null) }
             // What is wanted most often, within one reach of the thumb; the list below holds the rest.
             Row(

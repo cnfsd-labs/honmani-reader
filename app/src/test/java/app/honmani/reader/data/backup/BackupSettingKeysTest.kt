@@ -28,6 +28,8 @@ class BackupSettingKeysTest {
                 "library_hide_finished" to "boolean",
                 "library_as_list" to "boolean",
                 "library_cover_size" to "string",
+                "library_stacks" to "string",
+                "library_series_apart" to "stringSet",
                 "words_sort_learning" to "string",
                 "words_sort_known" to "string",
                 "show_previous_sentence" to "boolean",

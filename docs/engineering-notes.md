@@ -82,6 +82,10 @@ area, only if the code can't show it: the reason and what breaks otherwise, not 
 - **Patch 0008** splits a book into chapters without parsing it when their character counts are stored (localStorage
   `honmani-sec-counts-v1`, by id and `lastBookModified`). Raise that `v1` whenever counting or the import changes, or places shift.
   The page is measured at once, so before its layout is final: `measureAgainOnceSettled` must stay, or places are off by a paragraph.
+- **Way back after a jump** (`WayBack`): the snackbar is gone in seconds, so the reader menu (Windows: the bar) keeps it, also after closing the book, until the reader
+  has read `READ_ON` characters at the new place. A chapter chosen in ttu's contents is a jump too; ttu doesn't say so, `contentsFrom` compares the next saved place.
+- **Resize in continuous mode:** the text wraps anew while the scroll offset stays, so the page showed text thousands of characters away until ttu was done;
+  `keep-position.js` puts it back in the same frame (ResizeObserver).
 - **Chapters in the reader menu** are the book's documents (`BookText.chapters`), as ttu's table of contents often has no usable places; tiny ones
   (cover, title page) count to the next. **Highlight of the day** (`HighlightOfTheDay`, Progress) needs no stored state: the day picks it.
 - **Soft page turn** (`page-turn.js`, off by default) only animates `translate` and `opacity` after ttu has scrolled; the old page is not kept, so a turn is never late.
@@ -118,6 +122,9 @@ area, only if the code can't show it: the reason and what breaks otherwise, not 
   when the library opens, no background work; a book removed from it stays away (`removed_book`).
 - **Hide finished** (`library_hide_finished`, in the order menu of both shelves) is a lasting wish and so no fourth filter button: the three counters stay
   one tap each. A search and the finished counter still show those books, and a line after the last cover says how many are left out.
+- **Stacked covers** (`ShelfStacks`, on for folders and series): `BookStacks` turns the shelf's sorted books into stacks, a folder before a series. A series is read from the titles
+  (`SeriesTitle`: a number at the end or before a subtitle, same author, at least two different numbers) and never saved, so nothing has to be migrated and a wrong guess is taken apart with
+  "Show as single books" (`seriesApart`). The cover is the volume being read, else the first unread one. Search and the three counters show single books; hide finished drops a stack only once all of it is finished.
 - **Library pages:** Books and Manga are a pager over one tab bar (`PageTabRow`, the same as in Words and Progress); each page has its own toolbar and tells when its search hides the tabs.
   The bottom bar's Books/Manga follows the page being slid to (`MangaShelfSettings.named`), at once; `open` waits for the settled page, since the accent colour hangs on it.
 - ttu reads TXT as UTF-8 or Shift_JIS only and drops furigana: `TextEncoding` converts to UTF-8 and
@@ -160,6 +167,8 @@ area, only if the code can't show it: the reason and what breaks otherwise, not 
   deleted for age. Finished words are "Known" (they include words marked from lists or Anki, never looked up); the tick action is "Mark as known". Anki cards are suggested, never pushed.
   A due word tapped in a book offers Forgot / Got it in the panel (`PanelReview`): graded from the card as
   it was before the tap's lapse, outside a session (no 10-minute return).
+- **"New words: only starred"** also leaves words that were only looked up without a mark in books (`pickedWords`: starred or answered in review; a due card still shows).
+- **Drawing order in a page:** word marks (-5, -4), the page's own colour under highlights (-3, hides the marks: violet through yellow was brown), highlights (-2), read aloud (-1), lookup and search (0).
 - **Spelling variants** (`SpellingVariants`): kanji forms of 2+ characters listed together by one
   dictionary entry count as one word for marks, coverage and progress; single kanji excluded; the
   vocabulary estimate and grading keep exact forms.

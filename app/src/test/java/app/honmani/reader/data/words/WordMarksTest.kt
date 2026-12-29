@@ -39,6 +39,22 @@ class WordMarksTest {
     }
 
     @Test
+    fun onlyPickedWordsAreMarkedWhenTheReaderPicksThem() {
+        val two = WordKnowledge(
+            read = emptyMap(), progress = emptyMap(), learning = setOf("食べる", "猫"),
+            learningForms = setOf("ねこ"), learningFormKeys = mapOf("ねこ" to setOf("猫")),
+        )
+        fun marked(text: String, picked: Set<String>?, due: Set<String> = emptySet()) =
+            WordMarks.of(text, segmenter, two, WordMarksMode.LEARNING, due = due, picked = picked).map { text.substring(it.start, it.start + it.length) to it.kind }
+        assertEquals(listOf("猫", "食べる"), marked("猫を食べる", null).map { it.first })
+        assertEquals(listOf("食べる"), marked("猫を食べる", setOf("食べる")).map { it.first })
+        assertEquals(emptyList<Any>(), marked("ねこ", setOf("食べる")))
+        assertEquals(listOf("ねこ"), marked("ねこ", setOf("猫")).map { it.first })
+        // A card that is due shows itself all the same.
+        assertEquals(listOf("猫" to WordMark.Kind.DUE), marked("猫", emptySet(), due = setOf("猫")))
+    }
+
+    @Test
     fun aNearlyKnownWordIsMarkedFainter() {
         val nearly = WordKnowledge(read = emptyMap(), progress = emptyMap(), learning = setOf("食べる", "猫"), familiar = setOf("食べる"))
         assertEquals(

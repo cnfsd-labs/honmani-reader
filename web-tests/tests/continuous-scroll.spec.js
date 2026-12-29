@@ -319,3 +319,55 @@ test.describe('desktop-input.js', () => {
     });
   });
 });
+
+// Text wraps anew when the page is resized (read aloud's bar) while the scroll position stays: far away in a long chapter.
+// The place has to be back before that is painted, not only once the resize has settled.
+for (const writingMode of ['vertical-rl', 'horizontal-tb']) {
+  test(`a resize never shows another place of the book (continuous, ${writingMode})`, async ({ page }) => {
+    await loadScripts(page, ['text.js', 'keep-position.js']);
+    const text = Array.from({ length: 1500 }, (_, k) => `第${k}番目の文です。`).join('');
+    await page.route('http://localhost:9/b?id=1', (route) =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: `<!doctype html><html lang="ja"><head><meta charset="utf-8"><style>
+          body { margin: 0; font-family: "IPAGothic", serif; font-size: 24px; line-height: 2; }
+          .scroller { width: 100vw; height: 100vh; overflow: auto; overflow-anchor: none; }
+          .book-content { writing-mode: ${writingMode}; ${writingMode === 'vertical-rl' ? 'height: 100vh' : 'width: 100vw'}; }
+        </style></head><body><div class="scroller"><div class="book-content"><p style="margin:0">${text}</p></div></div></body></html>`,
+      }),
+    );
+    await page.addInitScript(() => localStorage.setItem('viewMode', 'continuous'));
+    await page.setViewportSize({ width: 412, height: 860 });
+    await page.goto('http://localhost:9/b?id=1');
+    await page.evaluate((vertical) => {
+      const scroller = document.querySelector('.scroller');
+      if (vertical) scroller.scrollLeft = scroller.scrollWidth * 0.3; // here the book ends at the left edge, 0
+      else scroller.scrollBy({ top: scroller.scrollHeight * 0.7 });
+    }, writingMode === 'vertical-rl');
+    await page.waitForTimeout(600); // the place is remembered
+    await page.evaluate(() => {
+      const place = () => window.honmaniText.firstCharOnScreen(document.querySelector('.book-content'), 'rt, rp', true).offset;
+      window.__before = place();
+      window.__seen = [];
+      // After each painted frame of the first moments, well before a resize counts as settled.
+      addEventListener('resize', () => {
+        const until = performance.now() + 400;
+        const look = () => {
+          const { port1, port2 } = new MessageChannel();
+          port1.onmessage = () => {
+            window.__seen.push(place());
+            if (performance.now() < until) requestAnimationFrame(look);
+            else window.__done = true;
+          };
+          port2.postMessage(0);
+        };
+        requestAnimationFrame(look);
+      }, { once: true });
+    });
+    await page.setViewportSize(writingMode === 'vertical-rl' ? { width: 412, height: 780 } : { width: 380, height: 860 });
+    await page.waitForFunction(() => window.__done);
+    const { before, seen } = await page.evaluate(() => ({ before: window.__before, seen: window.__seen }));
+    expect(before).toBeGreaterThan(5000);
+    expect(Math.max(...seen.map((at) => Math.abs(at - before)))).toBeLessThan(100);
+  });
+}

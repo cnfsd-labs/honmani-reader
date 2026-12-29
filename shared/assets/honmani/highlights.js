@@ -19,8 +19,9 @@
  * `rangeAt(start, end)` (the Range over those book positions if their section is in the page,
  * else which way the page must turn to reach it: `{ range }`, `{ direction: 1 | -1 }` or `{}`).
  *
- * Drawing priority is -3: below the word marks (-1, -2) and the lookup mark and search hits (0),
- * so those stay on top and show through the translucent colour. Under e-ink mode (reader-style.js)
+ * Drawing priority is -2: above the word marks (-4, -5), below the passage being read aloud (-1), the lookup mark
+ * and search hits (0). Under the translucent colours lies the page's own (-3): a word mark showing through turned
+ * yellow into brown. Under e-ink mode (reader-style.js)
  * the four colours are four solid greys.
  */
 (() => {
@@ -34,7 +35,9 @@
   const NAMES = Array.from({ length: COLORS }, (_, i) => `honmani-hl-${i}`);
   /** Yellow, green, blue, pink. */
   const RGB = ['255, 213, 0', '60, 200, 100', '70, 150, 255', '255, 90, 160'];
-  const PRIORITY = -3;
+  const PRIORITY = -2;
+  /** The page's colour under the highlights, over the word marks. */
+  const BASE_NAME = 'honmani-hl-base';
   const BOOK_ROOT_SELECTOR = '.book-content';
   const TEXT_MAX = 200;
   const REBUILD_DELAY_MS = 200;
@@ -51,6 +54,9 @@
     highlight.priority = PRIORITY;
     return highlight;
   });
+
+  const base = new Highlight();
+  base.priority = PRIORITY - 1;
 
   /** id -> start, from the app; null until it answers. */
   let bookId = null;
@@ -226,15 +232,16 @@
     return ranges.length > 0 ? ranges : [range];
   }
 
-  function darkPage() {
+  /** The page's background as [red, green, blue], or null. */
+  function pageColor() {
     for (const element of [document.body, document.documentElement]) {
       if (!element) continue;
       const parts = getComputedStyle(element).backgroundColor.replace(/^rgba?\(|\)$/g, '').split(',').map(Number);
       if (parts.length < 3 || parts.slice(0, 3).some((part) => !Number.isFinite(part))) continue;
       if (parts.length > 3 && parts[3] === 0) continue;
-      return 0.299 * parts[0] + 0.587 * parts[1] + 0.114 * parts[2] < 128;
+      return parts.slice(0, 3);
     }
-    return false;
+    return null;
   }
 
   /** The colours' tints: more on a dark page, where faint ones vanish at low brightness (AMOLED). */
@@ -248,8 +255,11 @@
       styleElement = style;
       parent.appendChild(style);
     }
-    const alpha = darkPage() ? 0.36 : 0.28;
-    const css = NAMES.map((name, i) => `::highlight(${name}) { background-color: rgba(${RGB[i]}, ${alpha}); }`).join('\n');
+    const page = pageColor();
+    const dark = page !== null && 0.299 * page[0] + 0.587 * page[1] + 0.114 * page[2] < 128;
+    const alpha = dark ? 0.36 : 0.28;
+    const under = page === null ? '' : `::highlight(${BASE_NAME}) { background-color: rgb(${page.join(', ')}); }\n`;
+    const css = under + NAMES.map((name, i) => `::highlight(${name}) { background-color: rgba(${RGB[i]}, ${alpha}); }`).join('\n');
     if (style.textContent !== css) style.textContent = css;
   }
 
@@ -281,7 +291,7 @@
 
   /** Draws the items that lie in the sections now in the page. */
   function rebuild() {
-    for (const highlight of highlights) highlight.clear();
+    for (const highlight of [...highlights, base]) highlight.clear();
     drawn = [];
     if (!root || !sections || items.length === 0) return;
     const roots = sectionRoots();
@@ -299,7 +309,10 @@
         if (!range) continue;
         const ranges = baseRanges(range);
         const highlight = highlights[Math.min(COLORS - 1, Math.max(0, item.color))];
-        for (const piece of ranges) highlight.add(piece);
+        for (const piece of ranges) {
+          highlight.add(piece);
+          base.add(piece);
+        }
         drawn.push({ id: item.id, ranges });
       }
     }
@@ -436,6 +449,7 @@
     bookId = id;
     root = content;
     for (let i = 0; i < COLORS; i++) CSS.highlights.set(NAMES[i], highlights[i]);
+    CSS.highlights.set(BASE_NAME, base);
     writeStyle();
     mutations = new MutationObserver(scheduleRebuild);
     mutations.observe(root, { childList: true, subtree: true });
@@ -449,7 +463,7 @@
     root = null;
     clearTimeout(rebuildTimer);
     indexes.clear();
-    for (const highlight of highlights) highlight.clear();
+    for (const highlight of [...highlights, base]) highlight.clear();
     drawn = [];
     requested = false;
     if (clearBook) {

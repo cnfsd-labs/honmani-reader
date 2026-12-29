@@ -81,6 +81,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.data.settings.CoverSize
+import app.honmani.reader.data.settings.ShelfStacks
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_add_book
 import app.honmani.reader.sharedui.resources.action_clear_selection
@@ -101,6 +102,7 @@ import app.honmani.reader.sharedui.resources.library_as_list
 import app.honmani.reader.sharedui.resources.library_cover_large
 import app.honmani.reader.sharedui.resources.library_cover_medium
 import app.honmani.reader.sharedui.resources.library_cover_size
+import app.honmani.reader.sharedui.resources.library_stack_again
 import app.honmani.reader.sharedui.resources.library_cover_small
 import app.honmani.reader.sharedui.resources.library_finished_left_out
 import app.honmani.reader.sharedui.resources.library_folders
@@ -244,6 +246,8 @@ internal fun LibraryToolbar(
     onAsList: (Boolean) -> Unit = {},
     coverSize: CoverSize = CoverSize.MEDIUM,
     onCoverSize: (CoverSize) -> Unit = {},
+    onStacks: (ShelfStacks) -> Unit = {},
+    onStackAllSeries: () -> Unit = {},
     onToggleFolders: () -> Unit = {},
 ) {
     Box {
@@ -310,7 +314,7 @@ internal fun LibraryToolbar(
                             }
                         }
                     }
-                    SortButton(uiState.sort, uiState.skill, onSort, uiState.hideFinished, onHideFinished, asList, onAsList, coverSize, onCoverSize)
+                    SortButton(uiState.sort, uiState.skill, onSort, uiState.hideFinished, onHideFinished, asList, onAsList, coverSize, onCoverSize, uiState.stacks, onStacks, uiState.seriesApart, onStackAllSeries)
                     ActionTooltip(stringResource(Res.string.action_search)) {
                         FilledTonalIconButton(onClick = onStartSearch) {
                             Icon(Icons.Filled.Search, contentDescription = stringResource(Res.string.action_search))
@@ -376,6 +380,11 @@ private fun SortButton(
     onAsList: (Boolean) -> Unit,
     coverSize: CoverSize,
     onCoverSize: (CoverSize) -> Unit,
+    stacks: ShelfStacks,
+    onStacks: (ShelfStacks) -> Unit,
+    /** How many series stand apart because the reader said so. */
+    seriesApart: Int,
+    onStackAllSeries: () -> Unit,
 ) {
     SortMenuButton(
         // Best fit needs a skill; until there is one it is left out.
@@ -392,6 +401,14 @@ private fun SortButton(
         onAsList = onAsList,
         coverSize = coverSize,
         onCoverSize = onCoverSize,
+        more = {
+            StackChoice(stacks, onStacks)
+            if (seriesApart > 0) {
+                TextButton(onClick = onStackAllSeries, modifier = Modifier.padding(horizontal = 12.dp)) {
+                    Text(pluralStringResource(Res.plurals.library_stack_again, seriesApart, seriesApart))
+                }
+            }
+        },
     )
 }
 
@@ -411,6 +428,8 @@ internal fun <T> SortMenuButton(
     coverSize: CoverSize,
     onCoverSize: (CoverSize) -> Unit,
     detail: @Composable (T) -> String? = { null },
+    /** More about the look of the shelf, at the end. */
+    more: @Composable () -> Unit = {},
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
@@ -491,6 +510,7 @@ internal fun <T> SortMenuButton(
             }
             // The menu stays open: the shelf behind it shows what a size does.
             if (!asList) CoverSizes(coverSize, onCoverSize)
+            more()
         }
     }
 }

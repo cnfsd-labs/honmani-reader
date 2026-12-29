@@ -367,20 +367,20 @@ test.describe('e-ink', () => {
     expect(colors).toEqual(['rgb(220, 220, 220)', 'rgb(200, 200, 200)', 'rgb(180, 180, 180)', 'rgb(160, 160, 160)']);
   });
 
-  test('on: a word mark over a highlight darkens it, so both still show', async ({ page }) => {
+  test('on: a word mark does not show through a highlight', async ({ page }) => {
     await openBook(page, '<div id="ttu-a"><p style="font-size: 60px; margin: 0; line-height: 1.5">吾輩は猫である。</p></div>', {
       storage: { honmaniEInk: '1' },
     });
     await send(page, [['ttu-a', 0]], [{ id: 1, start: 0, end: 4, color: 0 }]);
     await expect.poll(() => drawn(page, 0)).not.toEqual([]);
-    // A word mark as word-marks.js draws it (priority -1, above the highlights) over characters 2 to 5.
+    // A word mark as word-marks.js draws it (priority -4, below the highlights) over characters 2 to 5.
     await page.evaluate(() => {
       const node = document.querySelector('p').firstChild;
       const range = document.createRange();
       range.setStart(node, 2);
       range.setEnd(node, 6);
       const mark = new Highlight(range);
-      mark.priority = -1;
+      mark.priority = -4;
       CSS.highlights.set('honmani-learning', mark);
     });
     const shot = await page.screenshot();
@@ -408,11 +408,54 @@ test.describe('e-ink', () => {
     const highlightOnly = await pixelOf(0);
     const both = await pixelOf(3);
     const wordOnly = await pixelOf(5);
-    console.log('e-ink greys', { highlightOnly, both, wordOnly });
     expect(highlightOnly).toBe(220);
     expect(wordOnly).toBeLessThan(255);
-    expect(both).toBeLessThan(highlightOnly);
-    expect(both).toBeLessThan(wordOnly);
+    expect(both).toBe(highlightOnly);
+  });
+
+  test('off: nor through a coloured one', async ({ page }) => {
+    await openBook(page, '<div id="ttu-a"><p style="font-size: 60px; margin: 0; line-height: 1.5">吾輩は猫である。</p></div>');
+    await page.addStyleTag({ content: 'body { background: rgb(247, 246, 235); } ::highlight(honmani-learning) { background-color: rgba(140, 90, 250, 0.26); }' });
+    await send(page, [['ttu-a', 0]], [{ id: 1, start: 0, end: 4, color: 0 }]);
+    await expect.poll(() => drawn(page, 0)).not.toEqual([]);
+    // A word mark as word-marks.js draws it (priority -4, below the highlights) over characters 2 to 5.
+    await page.evaluate(() => {
+      const node = document.querySelector('p').firstChild;
+      const range = document.createRange();
+      range.setStart(node, 2);
+      range.setEnd(node, 6);
+      const mark = new Highlight(range);
+      mark.priority = -4;
+      CSS.highlights.set('honmani-learning', mark);
+    });
+    const shot = await page.screenshot();
+    const pixelOf = (index) =>
+      page.evaluate(
+        async ([data, index]) => {
+          const node = document.querySelector('p').firstChild;
+          const range = document.createRange();
+          range.setStart(node, index);
+          range.setEnd(node, index + 1);
+          const rect = range.getBoundingClientRect();
+          const image = new Image();
+          image.src = `data:image/png;base64,${data}`;
+          await image.decode();
+          const canvas = document.createElement('canvas');
+          canvas.width = image.width;
+          canvas.height = image.height;
+          const context = canvas.getContext('2d');
+          context.drawImage(image, 0, 0);
+          const scale = image.width / innerWidth;
+          return context.getImageData(Math.round((rect.left + 2) * scale), Math.round((rect.top + 3) * scale), 1, 1).data.slice(0, 3).join();
+        },
+        [shot.toString('base64'), index],
+      );
+    const highlightOnly = await pixelOf(0);
+    const both = await pixelOf(3);
+    const wordOnly = await pixelOf(5);
+    expect(wordOnly).not.toBe('247,246,235');
+    expect(highlightOnly).not.toBe('247,246,235');
+    expect(both).toBe(highlightOnly);
   });
 
   test('off: translucent colours, more opaque on a dark page', async ({ page }) => {

@@ -191,6 +191,9 @@ import app.honmani.reader.sharedui.resources.settings_auto_import
 import app.honmani.reader.sharedui.resources.settings_card_audio
 import app.honmani.reader.sharedui.resources.settings_count_lookup_time
 import app.honmani.reader.sharedui.resources.settings_count_lookup_time_details
+import app.honmani.reader.sharedui.resources.library_stacks
+import app.honmani.reader.sharedui.resources.library_stacks_details
+import app.honmani.reader.sharedui.resources.search_words_stacks
 import app.honmani.reader.sharedui.resources.settings_cover_difficulty
 import app.honmani.reader.sharedui.resources.settings_cover_difficulty_details
 import app.honmani.reader.sharedui.resources.settings_daily_goal
@@ -293,6 +296,7 @@ enum class SettingsRow(val page: SettingsPage) {
     SOUNDS(SettingsPage.APPEARANCE),
     ANIMATIONS(SettingsPage.APPEARANCE),
     COVER_DIFFICULTY(SettingsPage.APPEARANCE),
+    SHELF_STACKS(SettingsPage.APPEARANCE),
     WORD_FREQUENCY(SettingsPage.APPEARANCE),
 
     // Flashcards
@@ -508,6 +512,10 @@ enum class SettingsEntry(
     COVER_DIFFICULTY(
         SettingsPage.APPEARANCE, Res.string.settings_cover_difficulty, Res.string.settings_cover_difficulty_details,
         SettingsRow.COVER_DIFFICULTY,
+    ),
+    SHELF_STACKS(
+        SettingsPage.APPEARANCE, Res.string.library_stacks, Res.string.library_stacks_details,
+        SettingsRow.SHELF_STACKS, Res.string.search_words_stacks,
     ),
     WORD_FREQUENCY(
         SettingsPage.APPEARANCE, Res.string.settings_word_frequency, Res.string.settings_word_frequency_details,

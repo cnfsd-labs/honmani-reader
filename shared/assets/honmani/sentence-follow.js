@@ -11,7 +11,7 @@
  *                                            call supersedes one still turning pages
  *
  * The mark is a CSS Custom Highlight: ttu's DOM, character counts and layout are never touched.
- * It draws below the word marks and the user's highlights (priority -4; theirs are -3 and up) with
+ * It draws above the word marks and the user's highlights (priority -1; theirs are lower) with
  * a translucent tint, so those stay visible through it. Reader-style.js turns it grey in e-ink
  * mode; nothing here animates.
  *
@@ -47,7 +47,7 @@
   const HIGHLIGHT_NAME = 'honmani-read-aloud';
   const FOLLOW_END = 'honmani:follow.end';
   const BOOK_ROOT_SELECTOR = '.book-content';
-  const PRIORITY = -4;
+  const PRIORITY = -1;
   /** Pages turned at most for one passage: more means something is wrong, and the reader stays put. */
   const MAX_TURNS = 40;
   /** Continuous mode: how much of the screen's start edge is left free above the passage. */

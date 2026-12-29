@@ -73,6 +73,13 @@ interface WordDao : TombstoneWriter {
     )
     fun observeUnansweredKeys(): Flow<List<WordKey>>
 
+    /** Words the reader picked: starred, or answered in review. Those only looked up are left out. */
+    @Query(
+        "SELECT w.expression FROM word w WHERE w.starred = 1 " +
+            "OR EXISTS (SELECT 1 FROM review_card c WHERE c.word_id = w.id AND c.state != 'NEW')",
+    )
+    fun observePicked(): Flow<List<String>>
+
     /** Every word including the ignored ones, to work out [WordKnowledge]. */
     @Query("SELECT * FROM word")
     fun observeEvery(): Flow<List<WordEntity>>

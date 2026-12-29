@@ -53,6 +53,7 @@ import app.honmani.reader.data.library.BookEntity
 import app.honmani.reader.data.library.BookFormat
 import app.honmani.reader.data.library.BookImporter
 import app.honmani.reader.data.library.BookText
+import app.honmani.reader.data.library.WayBack
 import app.honmani.reader.data.library.BookmarkDao
 import app.honmani.reader.data.library.DocumentTree
 import app.honmani.reader.data.library.Folders
@@ -400,6 +401,7 @@ abstract class HonmaniContainer {
 
     val onboardingSettings: OnboardingSettings by lazy { OnboardingSettings(deviceStore) }
     val readerMenuHint: ReaderMenuHint by lazy { ReaderMenuHint(deviceStore) }
+    val wayBack: WayBack by lazy { WayBack(deviceStore) }
     val savedWordsHint: ReaderMenuHint by lazy { ReaderMenuHint(deviceStore, ReaderMenuHint.SAVED_WORDS) }
     val matchHint: ReaderMenuHint by lazy { ReaderMenuHint(deviceStore, ReaderMenuHint.MATCH) }
     val edgeTapsHint: EdgeTapsHint by lazy { EdgeTapsHint(deviceStore) }
@@ -922,6 +924,11 @@ abstract class HonmaniContainer {
             }
     }
 
+    /** The words the reader starred or has reviewed, if only starred words are to be learned: then only those are marked in books. Else null. */
+    val pickedWords: Flow<Set<String>?> by lazy {
+        combine(reviewSettings.newStarredOnly, wordDao.observePicked()) { only, words -> if (only) words.toSet() else null }.distinctUntilChanged()
+    }
+
     /** The words to mark in the reader (a reader setting). */
     val wordMarker: WordMarker by lazy {
         WordMarker(
@@ -929,6 +936,7 @@ abstract class HonmaniContainer {
             lexicon = { lexicon(it) },
             knowledge = { wordKnowledge.first() },
             due = { reviewRepository.dueExpressions(reviewSettings.reviewsPerDay.value) },
+            picked = { pickedWords.first() },
             sentenceEnds = { ankiSettings.sentenceEnds.value },
         )
     }

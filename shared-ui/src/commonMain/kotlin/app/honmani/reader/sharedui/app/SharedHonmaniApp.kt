@@ -56,6 +56,7 @@ import app.honmani.reader.data.ai.AiSentenceContext
 import app.honmani.reader.data.library.BookEntity
 import app.honmani.reader.data.library.BookFormat
 import app.honmani.reader.data.library.BookText
+import app.honmani.reader.data.library.WayBack
 import app.honmani.reader.data.review.NewWords
 import app.honmani.reader.data.review.ReviewWord
 import app.honmani.reader.data.sync.EpubPositions
@@ -144,7 +145,6 @@ import org.jetbrains.compose.resources.stringResource
 private const val TTU_LIBRARY_PATH = "/manage"
 
 /** Where the reader was in book [ttuId] before a jump. */
-private class JumpedFrom(val ttuId: Long, val characters: Long, val text: BookText)
 
 /** A page asking for something of book [ttuId]; each request is a new one, also for the same book. */
 private class PageRequest(val ttuId: Long)
@@ -286,7 +286,9 @@ private fun SharedHonmaniShell(
     // The page of bookmarks and highlights, with the place the reader was at (null: unknown) when it opened.
     var placesOpen by remember { mutableStateOf(false) }
     var placesHere by remember { mutableStateOf<Long?>(null) }
-    var jumpedFrom by remember { mutableStateOf<JumpedFrom?>(null) }
+    /** Where the page is, as ttu last saved it. */
+    var pageAt by remember { mutableStateOf<Pair<Long, Long>?>(null) }
+    val lastJump by container.wayBack.place.collectAsState()
     var evalJs by remember { mutableStateOf<(suspend (String) -> String?)?>(null) }
     var awaitReaderShown by remember { mutableStateOf<(suspend () -> Unit)?>(null) }
 
@@ -347,7 +349,7 @@ private fun SharedHonmaniShell(
     LaunchedEffect(openEpub != null) {
         if (openEpub == null) return@LaunchedEffect
         combine(
-            container.wordKnowledge.map { listOf(it.learning, it.learningForms, it.known, it.ignored, it.familiar) },
+            combine(container.wordKnowledge, container.pickedWords) { it, picked -> listOf(it.learning, it.learningForms, it.known, it.ignored, it.familiar, picked) },
             container.reviewRepository.observeDueToday(container.reviewSettings.reviewsPerDay).map { due -> due.mapTo(HashSet()) { it.expression } },
             container.ankiSettings.sentenceEnds,
         ) { words, due, ends -> Triple(words, due, ends) }
@@ -404,7 +406,8 @@ private fun SharedHonmaniShell(
         } ?: 0L
         container.progressSync.onJump(ttuId, characters)
         container.ttuLibrary.openHit(ttuId, characters, if (total > 0) characters.toDouble() / total else 0.0, before, match)
-        jumpedFrom = JumpedFrom(ttuId, from, text)
+        container.wayBack.jumped(ttuId, from, characters, total)
+        pageAt = ttuId to characters
     }
 
     /** Asks the page where the reader is before the bookmarks hide it. */
@@ -423,17 +426,17 @@ private fun SharedHonmaniShell(
         }
     }
 
-    fun jumpBack(place: JumpedFrom) {
-        jumpedFrom = null
+    fun jumpBack(place: WayBack.Place) {
         scope.launch {
-            val spot = place.text.aroundPageStart(place.characters.toInt())
-            val total = place.text.total
+            val spot = container.searchableBook(place.ttuId)?.aroundPageStart(place.characters.toInt())
             runCatching {
                 container.progressSync.onJump(place.ttuId, place.characters)
                 container.ttuLibrary.openHit(
-                    place.ttuId, place.characters, if (total > 0) place.characters.toDouble() / total else 0.0,
+                    place.ttuId, place.characters, if (place.total > 0) place.characters.toDouble() / place.total else 0.0,
                     spot?.hint.orEmpty(), spot?.match.orEmpty(),
                 )
+                pageAt = place.ttuId to place.characters
+                container.wayBack.clear()
             }
         }
     }
@@ -443,7 +446,7 @@ private fun SharedHonmaniShell(
         library.stage = object : ReaderStage {
             override fun show(book: BookEntity) {
                 openEpub = book
-                jumpedFrom = null
+                pageAt = null
                 activeLookup = null
                 inBookSearchOpen = false
                 placesOpen = false
@@ -578,6 +581,7 @@ private fun SharedHonmaniShell(
                 // Also saves the characters: written here as well, the page would be measured against itself.
                 container.readingTracker.onPage(message.id, message.characters, message.progress)
                 container.progressSync.onPosition(message.id, message.characters)
+                pageAt = message.id to message.characters
                 message.progress?.let { progress ->
                     scope.launch(Dispatchers.IO) { container.bookDao.setProgressByTtuId(message.id, progress) }
                 }
@@ -638,7 +642,7 @@ private fun SharedHonmaniShell(
                         }
                     },
                     actions = {
-                        jumpedFrom?.let { place ->
+                        lastJump?.let { pageAt?.let { (ttuId, here) -> container.wayBack.from(ttuId, here) } }?.let { place ->
                             TextButton(onClick = { jumpBack(place) }) { Text(stringResource(Res.string.reader_jump_back)) }
                         }
                         IconButton(

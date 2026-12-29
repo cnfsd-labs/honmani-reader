@@ -440,6 +440,7 @@
     <string name="search_words_accent">color theme purple blue green</string>
     <string name="search_words_manga_accent">accent color theme second two</string>
     <string name="search_words_random_accent">color theme daily</string>
+    <string name="search_words_stacks">stack group series volumes folder library shelf</string>
     <string name="search_words_animations">motion transitions reduce</string>
     <string name="search_words_sounds">audio volume mute silent</string>
     <string name="search_words_ambience">ambience ambient noise rain water stream river sea ocean waves beach relax focus white noise music</string>
@@ -528,6 +529,25 @@
     <string name="library_cover_small">Small</string>
     <string name="library_cover_medium">Medium</string>
     <string name="library_cover_large">Large</string>
+    <string name="library_stacks">Stack into one cover</string>
+    <string name="library_stacks_details">Volumes of a series are found by their titles; the cover is the one you are reading</string>
+    <string name="library_stacks_off">None</string>
+    <string name="library_stacks_folders">Folders</string>
+    <string name="library_stacks_all">Folders and series</string>
+    <plurals name="library_stack_books">
+        <item quantity="one">%1$d book</item>
+        <item quantity="other">%1$d books</item>
+    </plurals>
+    <string name="library_stack_finished">%1$d of %2$d finished</string>
+    <!-- %1$s: the volume as its title writes it, such as 5 or 下 -->
+    <string name="library_stack_volume">Volume %1$s</string>
+    <string name="library_stack_read_volume">Read volume %1$s</string>
+    <string name="library_stack_read">Read %1$s</string>
+    <string name="library_stack_apart">Show as single books</string>
+    <plurals name="library_stack_again">
+        <item quantity="one">Stack %1$d series again</item>
+        <item quantity="other">Stack %1$d series again</item>
+    </plurals>
     <string name="library_hide_finished">Hide finished</string>
     <plurals name="library_finished_left_out">
         <item quantity="one">%1$d finished · Show</item>
@@ -894,6 +914,7 @@
     <string name="book_places_bookmarks_empty">No bookmarks yet. "Add bookmark" saves the place you are at.</string>
     <string name="book_places_highlights_empty">No highlights yet. Select text in the book with the mouse, then pick a colour beside it.</string>
     <string name="jump_back_message">Jumped to %1$d%</string>
+    <string name="reader_menu_way_back">Back to where you were · %1$d%</string>
     <string name="jump_back_action">Back to where you were</string>
     <string name="reader_menu_close_book">Close book</string>
     <string name="reader_menu_progress">Show progress</string>
@@ -1705,7 +1726,7 @@
     </plurals>
     <string name="review_close">Leave the review</string>
     <string name="review_lookups_question">Which of the words you look up become flashcards?</string>
-    <string name="review_lookups_note">“Only starred”: the others stay in your word list and are not asked. Changeable in Review settings.</string>
+    <string name="review_lookups_note">“Only starred”: the others stay in your word list; they are not asked and not coloured in books. Changeable in Review settings.</string>
     <string name="review_lookups_starred">Only starred</string>
     <string name="review_lookups_all">All of them</string>
     <string name="review_left_new_again">%1$d left · %2$d new · %3$d again</string>
@@ -1861,7 +1882,7 @@
     <string name="review_settings_new_twice">Ask new words twice</string>
     <string name="review_settings_new_twice_details">A new word comes back a few cards later. The second answer decides when it is due; until then it stays new.</string>
     <string name="review_settings_new_starred_only">New words: only starred</string>
-    <string name="review_settings_new_starred_only_details">Words you only looked up stay in your list and are not asked. Anki decks are not affected.</string>
+    <string name="review_settings_new_starred_only_details">Words you only looked up stay in your list; they are not asked and not coloured in books. Anki decks are not affected.</string>
     <string name="review_settings_reviews_per_day">Reviews per day</string>
     <string name="review_settings_reviews_per_day_details">At most this many a day, the longest overdue first.</string>
     <string name="review_settings_no_limit">No limit</string>

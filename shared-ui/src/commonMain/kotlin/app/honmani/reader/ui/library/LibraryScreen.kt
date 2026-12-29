@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -79,6 +80,7 @@ import app.honmani.reader.data.library.FolderResult
 import app.honmani.reader.data.ocr.PdfOcrJobState
 import app.honmani.reader.data.opds.AutoImportStatus
 import app.honmani.reader.data.settings.CoverSize
+import app.honmani.reader.data.settings.ShelfStacks
 import app.honmani.reader.data.stats.Milestone
 import app.honmani.reader.readaloud.AudiobookExportResult
 import app.honmani.reader.sharedui.manga.MangaShelfScreen
@@ -115,6 +117,7 @@ import app.honmani.reader.sharedui.resources.library_shelf_books
 import app.honmani.reader.sharedui.resources.library_shelf_manga
 import app.honmani.reader.sharedui.resources.library_show_added
 import app.honmani.reader.sharedui.resources.library_show_all
+import app.honmani.reader.sharedui.resources.library_stack_books
 import app.honmani.reader.sharedui.resources.manga_scan_done
 import app.honmani.reader.sharedui.resources.manga_scan_failed
 import app.honmani.reader.sharedui.resources.manga_scan_unreadable
@@ -599,6 +602,10 @@ fun LibraryScreen(
             onAsList = container.appearanceSettings::setShelfAsList,
             coverSize = coverSize,
             onCoverSize = container.appearanceSettings::setCoverSize,
+            onStacks = viewModel::setStacks,
+            onStackAllSeries = viewModel::stackAllSeries,
+            onOpenStack = viewModel::openStack,
+            onTakeApart = viewModel::takeApart,
             onDismissContinue = viewModel::dismissContinue,
             highlightedBook = highlightedBook,
             onHighlightDone = { highlightedBook = null },
@@ -776,6 +783,11 @@ private fun LibraryContent(
     onAsList: (Boolean) -> Unit = {},
     coverSize: CoverSize = CoverSize.MEDIUM,
     onCoverSize: (CoverSize) -> Unit = {},
+    onStacks: (ShelfStacks) -> Unit = {},
+    onStackAllSeries: () -> Unit = {},
+    /** Shows the books of a stack; null: the shelf again. */
+    onOpenStack: (String?) -> Unit = {},
+    onTakeApart: (ShelfItem.Stack) -> Unit = {},
     onDismissContinue: () -> Unit = {},
     /** A book to scroll to and mark for a moment (after "Show" on an added book); null: none. */
     highlightedBook: Long? = null,
@@ -808,7 +820,10 @@ private fun LibraryContent(
         if (!shown.containsAll(selected)) selected = selected.filterTo(LinkedHashSet()) { it in shown }
     }
     val toggle: (Long) -> Unit = { id -> selected = if (id in selected) selected - id else selected + id }
-    val gridState = rememberLazyGridState()
+    val shelfState = rememberLazyGridState()
+    val openStack = uiState.openStack
+    // An opened stack starts at its top, and the shelf keeps its place behind it.
+    val gridState = if (openStack == null) shelfState else remember(openStack.key) { LazyGridState() }
     // A new order or filter starts at the top; coming back from a book keeps the place.
     var shownOrder by rememberSaveable { mutableStateOf(uiState.sort to uiState.filter) }
     val motion = LocalMotionEnabled.current
@@ -820,15 +835,15 @@ private fun LibraryContent(
         }
     }
     // At the top, the shelf stays at the top when another book comes first: the one just read, or a new one.
-    val firstBook = books?.firstOrNull()?.id
-    var shownFirst by remember { mutableStateOf(firstBook) }
+    val firstBook = uiState.items.firstOrNull()?.itemKey
+    var shownFirst by remember(gridState) { mutableStateOf(firstBook) }
     if (firstBook != shownFirst) {
         shownFirst = firstBook
         if (Snapshot.withoutReadObservation { gridState.firstVisibleItemIndex } == 0) gridState.requestScrollToItem(0)
     }
     // After the effect above, which scrolls to the top when "Show" leaves a filter: the later scroll wins.
     // The shelf may still be changing when the highlight is set: scroll once the book is in it.
-    val highlightIndex = if (highlightedBook == null) -1 else books.orEmpty().indexOfFirst { it.id == highlightedBook }
+    val highlightIndex = if (highlightedBook == null) -1 else uiState.items.indexOfFirst { item -> item.books.any { it.id == highlightedBook } }
     LaunchedEffect(highlightedBook, highlightIndex >= 0) {
         if (highlightedBook == null || highlightIndex < 0) return@LaunchedEffect
         if (motion) gridState.animateScrollToItem(highlightIndex) else gridState.scrollToItem(highlightIndex)
@@ -844,6 +859,7 @@ private fun LibraryContent(
     }
     // The hidden shelf is opened like a page (from the end of the library), so back leaves it.
     PlatformBackHandler(enabled = uiState.showHidden && !searching) { onShowHidden(false) }
+    PlatformBackHandler(enabled = openStack != null && !searching) { onOpenStack(null) }
     // Declared last, so it comes first: back ends the selection before anything else.
     PlatformBackHandler(enabled = selecting) { selected = emptySet() }
 
@@ -860,7 +876,7 @@ private fun LibraryContent(
         // Animate only this row (never the whole bottom bar) so the toolbar stays anchored below.
         val foldersShown = uiState.totalBooks > 0 && uiState.folders.isNotEmpty() && !uiState.showHidden && !selecting
         val activeFolder = uiState.folders.firstOrNull { it.id == uiState.folderId }
-        val folderRowVisible = foldersShown && (uiState.foldersOpen || activeFolder != null)
+        val folderRowVisible = foldersShown && openStack == null && (uiState.foldersOpen || activeFolder != null)
         val lastFolderBarOpen = remember { BooleanArray(1) }
         val lastActiveFolder = remember { arrayOfNulls<LibraryFolder>(1) }
         if (folderRowVisible) {
@@ -892,6 +908,17 @@ private fun LibraryContent(
                     )
                 }
             }
+        }
+    }
+    val stackChip: @Composable () -> Unit = {
+        if (openStack != null && !selecting && !searching) {
+            val folder = uiState.folders.firstOrNull { it.id == openStack.folderId }
+            ActiveFolderChip(
+                name = openStack.name,
+                onClear = { onOpenStack(null) },
+                onRename = folder?.let { { renamingFolder = it } },
+                onDelete = folder?.let { { deletingFolder = it } },
+            )
         }
     }
     val toolbar: @Composable () -> Unit = {
@@ -948,6 +975,8 @@ private fun LibraryContent(
                 onAsList = onAsList,
                 coverSize = coverSize,
                 onCoverSize = onCoverSize,
+                onStacks = onStacks,
+                onStackAllSeries = onStackAllSeries,
                 onToggleFolders = { onSetFoldersOpen(!uiState.foldersOpen) },
             )
         }
@@ -960,6 +989,7 @@ private fun LibraryContent(
                 Column {
                     toolbar()
                     folderRow()
+                    stackChip()
                 }
             }
         },
@@ -1007,6 +1037,7 @@ private fun LibraryContent(
                     }
                     if (!onTop) {
                         folderRow()
+                        stackChip()
                         toolbar()
                     }
                 }
@@ -1116,8 +1147,42 @@ private fun LibraryContent(
                                 }
                             }
                         }
-                        items(books, key = { it.id }) { book ->
+                        if (openStack != null) {
+                            item(key = "stack", span = { GridItemSpan(maxLineSpan) }) {
+                                StackHeader(
+                                    openStack,
+                                    onRead = { onOpen(openStack.current.id) },
+                                    onApart = if (openStack.folderId == null) ({ onTakeApart(openStack) }) else null,
+                                )
+                            }
+                        }
+                        items(uiState.items, key = { it.itemKey }) { item ->
                             val placed = if (LocalMotionEnabled.current) Modifier.animateItem() else Modifier
+                            if (item is ShelfItem.Stack) {
+                                val ids = item.books.map { it.id }
+                                val allSelected = selecting && selected.containsAll(ids)
+                                val pick = { selected = if (allSelected) selected - ids.toSet() else selected + ids }
+                                if (asList) {
+                                    ShelfRow(
+                                        title = item.name,
+                                        detail = item.detail() + " · " + pluralStringResource(Res.plurals.library_stack_books, ids.size, ids.size),
+                                        progress = item.current.progress.takeIf { it > 0f && item.current.status != ReadingStatus.FINISHED },
+                                        finished = item.finished == ids.size,
+                                        difficulty = null,
+                                        skill = null,
+                                        onOpen = { if (selecting) pick() else onOpenStack(item.key) },
+                                        onLongPress = pick,
+                                        modifier = placed,
+                                        selecting = selecting,
+                                        selected = allSelected,
+                                        highlighted = highlightedBook in ids,
+                                    ) { StackedCover(item, edge = 3.dp, corner = 5.dp) }
+                                } else {
+                                    StackCard(item, selecting, allSelected, onOpen = { onOpenStack(item.key) }, onSelect = pick, modifier = placed)
+                                }
+                                return@items
+                            }
+                            val book = (item as ShelfItem.Single).book
                             if (asList) {
                                 ShelfRow(
                                     title = book.title,
@@ -1390,6 +1455,13 @@ private fun LibraryContent(
         )
     }
 }
+
+/** What the grid knows an item by. */
+private val ShelfItem.itemKey: Any
+    get() = when (this) {
+        is ShelfItem.Single -> book.id
+        is ShelfItem.Stack -> key
+    }
 
 /** Saves the selected book ids across rotation. */
 private val SelectionSaver = Saver<Set<Long>, LongArray>(save = { it.toLongArray() }, restore = { it.toSet() })

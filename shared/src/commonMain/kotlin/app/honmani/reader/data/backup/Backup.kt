@@ -689,6 +689,8 @@ class Backup(
             AppearanceSettings.KEY_HIDE_FINISHED to BackupValue.BOOLEAN,
             AppearanceSettings.KEY_SHELF_AS_LIST to BackupValue.BOOLEAN,
             AppearanceSettings.KEY_COVER_SIZE to BackupValue.STRING,
+            AppearanceSettings.KEY_SHELF_STACKS to BackupValue.STRING,
+            AppearanceSettings.KEY_SERIES_APART to BackupValue.STRING_SET,
             AppearanceSettings.KEY_WORDS_SORT_LEARNING to BackupValue.STRING,
             AppearanceSettings.KEY_WORDS_SORT_KNOWN to BackupValue.STRING,
             AppearanceSettings.KEY_SHOW_PREVIOUS_SENTENCE to BackupValue.BOOLEAN,

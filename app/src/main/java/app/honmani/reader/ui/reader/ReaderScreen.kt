@@ -76,6 +76,7 @@ import app.honmani.reader.audio.UiSound
 import app.honmani.reader.data.ai.AiSentenceContext
 import app.honmani.reader.data.library.BookEntity
 import app.honmani.reader.data.library.BookText
+import app.honmani.reader.data.library.WayBack
 import app.honmani.reader.data.review.NewWords
 import app.honmani.reader.data.settings.ReaderSettings
 import app.honmani.reader.data.stats.ReadingStats
@@ -155,10 +156,12 @@ import app.honmani.reader.ui.theme.darkBarIcons
 import app.honmani.reader.ui.words.OpenablePlaces
 import app.honmani.reader.widget.HonmaniWidget
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
@@ -329,7 +332,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
     KeepPlayingEffect(container, audio, current.book?.title.orEmpty())
     // Bookmarks and jumps in the open book (reader menu): the list, a bookmark being named, "Back to where you were".
     val jumpSnackbar = remember { SnackbarHostState() }
-    val jumper = remember(viewModel) { PlaceJumper(viewModel.ttuLibrary, container.progressSync, scope, jumpSnackbar) }
+    val jumper = remember(viewModel) { PlaceJumper(viewModel.ttuLibrary, container.progressSync, scope, jumpSnackbar, container.wayBack) }
     // "Open in book" on a saved word: once its book is on screen, a jump to the lookup's place (with "Back to where you were").
     val jumpToLookup = { (bookId, position): Pair<Long, Long> ->
         val ttuId = current.ttuId
@@ -628,11 +631,10 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
 
     // While a book is open: the words being learned, how they were written, and the known and
     // ignored words, so marks follow lookups and "Mark as learned" (word-marks.js).
-    val learning by produceState<List<Set<String>>?>(null, atLibrary) {
+    val learning by produceState<List<Set<String>?>?>(null, atLibrary) {
         value = null
         if (!atLibrary) {
-            container.wordKnowledge
-                .map { listOf(it.learning, it.learningForms, it.known, it.ignored, it.familiar) }
+            combine(container.wordKnowledge, container.pickedWords) { it, picked -> listOf(it.learning, it.learningForms, it.known, it.ignored, it.familiar, picked) }
                 .distinctUntilChanged()
                 .collect { value = it }
         }
@@ -744,6 +746,10 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
                 onActivity = tracker::onActivity,
                 onPage = { ttuId, characters, progress ->
                     savedPosition = ttuId to characters
+                    overlays.contentsFrom?.let { (from, total) ->
+                        overlays.contentsFrom = null
+                        if (ttuId == current.ttuId && !atLibrary && abs(characters - from) >= WayBack.NEAR) container.wayBack.jumped(ttuId, from, characters, total)
+                    }
                     tracker.onPage(ttuId, characters, progress)
                     container.progressSync.onPosition(ttuId, characters)
                     // A late bookmark save from a page turned right before pressing Back arrives
@@ -759,6 +765,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
                 onContentsClosedByBack = {
                     if (overlays.contentsFromMenu) viewModel.openMenu()
                     overlays.contentsFromMenu = false
+                    overlays.contentsFrom = null
                 },
                 onImage = {
                     viewModel.dismiss()
@@ -1141,6 +1148,8 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
             val session = sessionSnapshot?.takeIf { it.seconds >= 60 }?.let {
                 MenuSessionStats(it.seconds, it.characters, it.charactersPerHour, sessionLookups)
             }
+            val lastJump by container.wayBack.place.collectAsStateWithLifecycle()
+            val wayBack = place?.let { here -> lastJump?.let { current.ttuId?.let { id -> container.wayBack.from(id, here.characters) } } }
             ReaderMenuSheet(
                 showProgress = appSettings.showProgress,
                 syncFailure = syncFailure?.let { syncFailureReason(it) },
@@ -1192,6 +1201,14 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
                     }
                 },
                 place = place,
+                wayBackPercent = wayBack?.let { BookPlace.percent(it.characters, it.total) },
+                onWayBack = {
+                    val text = bookText
+                    if (wayBack != null) {
+                        viewModel.closeMenu()
+                        jumper.back(wayBack, text)
+                    }
+                },
                 textAt = textAt,
                 session = session,
                 onJump = { characters ->
@@ -1255,6 +1272,18 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
                 onContents = {
                     viewModel.closeMenu()
                     overlays.contentsFromMenu = true
+                    overlays.contentsFrom = place?.let { it.characters to it.total.toLong() }
+                    // Tapped before the menu had read the place: asked for while the contents are open.
+                    val book = current.book
+                    if (place == null && book?.ttuId != null) scope.launch {
+                        val from = try {
+                            viewModel.ttuLibrary.bookmark(book.ttuId!!).first
+                        } catch (_: TtuLibraryException) {
+                            null
+                        }
+                        val total = container.sectionStarts(book)?.total
+                        if (from != null && total != null && overlays.contentsFromMenu && current.ttuId == book.ttuId) overlays.contentsFrom = from to total.toLong()
+                    }
                     viewModel.ttuLibrary.openContents()
                 },
                 onSearch = {

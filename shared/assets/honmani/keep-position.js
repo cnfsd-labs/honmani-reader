@@ -206,6 +206,23 @@
     return null;
   }
 
+  /**
+   * Scrolled text wraps anew when the page is resized while the scroll position stays: thousands of characters off in a
+   * long chapter, until ttu is done. The observer runs after each new layout and before it is painted, so the place is
+   * back before the wrong one is ever seen (and read aloud, whose bar resized the page, starts where the reader is).
+   */
+  let wrapping = null;
+  const keepWhileWrapping = () => {
+    if (resizing && !isPaginated()) restore();
+  };
+  function watchWrapping() {
+    const root = document.querySelector(BOOK_ROOT_SELECTOR);
+    if (!root || !window.ResizeObserver) return;
+    if (!wrapping) wrapping = new ResizeObserver(keepWhileWrapping);
+    wrapping.disconnect();
+    wrapping.observe(root);
+  }
+
   function onResize() {
     if (window.__honmaniParked || !document.querySelector(BOOK_ROOT_SELECTOR)) return;
     // Capture the visible page only when we have no valid anchor yet (e.g. opened a book without turning a page).
@@ -225,6 +242,7 @@
       resizing = false;
       restore();
     }, SETTLE_MS);
+    if (!isPaginated()) watchWrapping();
   }
 
   function scheduleQuickRestore() {
@@ -270,8 +288,10 @@
   document.addEventListener(PAGE_CHANGE, () => {
     // ttu dispatches page.change right after its synchronous resize scroll: bring the anchor back
     // right away instead of sitting on ttu's jumped position for SETTLE_MS.
-    if (resizing) scheduleQuickRestore();
-    else rememberLater();
+    if (resizing) {
+      keepWhileWrapping();
+      scheduleQuickRestore();
+    } else rememberLater();
   });
   for (const type of ['click', 'keyup', 'touchend', 'wheel', 'scroll']) {
     window.addEventListener(type, rememberLater, { capture: true, passive: true });

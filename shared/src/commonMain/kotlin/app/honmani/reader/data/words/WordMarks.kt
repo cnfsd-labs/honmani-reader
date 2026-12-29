@@ -64,6 +64,8 @@ object WordMarks {
         due: Set<String> = emptySet(),
         /** The characters that end a sentence for [sentences]. */
         sentenceEnds: String = Sentences.DEFAULT_ENDS,
+        /** Of the words being learned only these get a mark, in any spelling; null: all of them. */
+        picked: Set<String>? = null,
     ): List<WordMark> {
         val tint = mode != WordMarksMode.OFF
         if (!tint && !knownWords && !sentences && due.isEmpty()) return emptyList()
@@ -92,7 +94,7 @@ object WordMarks {
                 }
                 if (formDue) {
                     marks += WordMark(token.start, form.length, WordMark.Kind.DUE)
-                } else if (tint) {
+                } else if (tint && keys.ifEmpty { setOf(token.key, form) }.any { isPicked(it, picked, knowledge) }) {
                     val familiar = keys.ifEmpty { setOf(token.key) }.all(knowledge::isFamiliar) || (token.rank in 0..GRAMMAR_RANK_LIMIT && form.length == token.length)
                     marks += WordMark(token.start, form.length, if (familiar) WordMark.Kind.FAMILIAR else WordMark.Kind.LEARNING)
                 }
@@ -105,7 +107,7 @@ object WordMarks {
             if (knowledge.isIgnored(token.key)) continue
             val kind = when {
                 isDue(token.key, due, knowledge) -> WordMark.Kind.DUE
-                tint && knowledge.isLearning(token.key) ->
+                tint && knowledge.isLearning(token.key) && isPicked(token.key, picked, knowledge) ->
                     // The commonest words (私, 人) stand on every page: a full tint would cover it.
                     if (knowledge.isFamiliar(token.key) || token.rank <= GRAMMAR_RANK_LIMIT) WordMark.Kind.FAMILIAR else WordMark.Kind.LEARNING
                 tint && mode == WordMarksMode.NEW && knowledge.isNew(token.key) -> WordMark.Kind.NEW
@@ -117,6 +119,9 @@ object WordMarks {
         if (sentences) marks += oneUnknownSentences(text, tokens, knowledge, sentenceEnds)
         return marks
     }
+
+    private fun isPicked(key: String, picked: Set<String>?, knowledge: WordKnowledge): Boolean =
+        picked == null || key in picked || knowledge.variants.of(key).any { it in picked }
 
     private fun isDue(key: String, due: Set<String>, knowledge: WordKnowledge): Boolean =
         due.isNotEmpty() && (key in due || knowledge.variants.of(key).any { it in due })

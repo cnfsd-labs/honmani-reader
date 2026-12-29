@@ -271,7 +271,7 @@ internal fun Cover(title: String, file: File?, corner: Dp = 10.dp, elevation: Dp
     }
 }
 
-private const val COVER_ASPECT_RATIO = 2f / 3f
+internal const val COVER_ASPECT_RATIO = 2f / 3f
 
 /** 了: read to the end. */
 private val FINISHED_SEAL = listOf("了")

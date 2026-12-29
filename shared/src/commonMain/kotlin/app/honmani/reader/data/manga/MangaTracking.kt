@@ -264,8 +264,8 @@ class MangaTracking(
          * The app's numbers at AniList, public ones: the phone's app gets its answer at [RETURN_ADDRESS], the
          * computer's shows the token on a page to copy. Empty: not registered yet, and everything about it stays hidden.
          */
-        private const val PHONE_APP = ""
-        private const val COMPUTER_APP = ""
+        private const val PHONE_APP = "62177"
+        private const val COMPUTER_APP = "62178"
 
         /** The page where the reader signs in and allows Honmani; null while the app is not registered. */
         fun signInPage(isDesktop: Boolean): String? = (if (isDesktop) COMPUTER_APP else PHONE_APP).takeIf { it.isNotEmpty() }
