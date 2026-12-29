@@ -43,6 +43,28 @@ class SeriesTitleTest {
         assertEquals(listOf(1, 2), volumes("三体", "三体 2"))
     }
 
+    private fun byAuthors(vararg books: Pair<String, String?>) =
+        SeriesTitle.seriesOf(books.mapIndexed { i, (title, author) -> SeriesTitle.Title(i.toLong(), title, author) }).let { found -> books.indices.map { found[it.toLong()] } }
+
+    @Test
+    fun aVolumeWithAnotherAuthorInItsFileStaysInItsSeries() {
+        val name = "無職転生 〜異世界行ったら本気だす〜"
+        val volumes = byAuthors("$name 6" to "理不尽な孫の手", "無職転生~異世界行ったら本気だす~ 13" to "フジカワ ユカ", "$name 15" to "理不尽な孫の手")
+        assertEquals(listOf(6, 13, 15), volumes.map { it?.number })
+        assertEquals(1, volumes.map { it?.key }.toSet().size)
+        // The key is the one the series has without that volume: a series shown as single books stays so.
+        assertEquals(byAuthors("$name 6" to "理不尽な孫の手", "$name 15" to "理不尽な孫の手")[0]?.key, volumes[1]?.key)
+        assertEquals(listOf(1, 2), byAuthors("三体 1" to "劉慈欣", "三体 2" to null).map { it?.number })
+        assertEquals(listOf(1, 2), byAuthors("三体 1" to "劉慈欣", "三体 2" to "劉慈欣、立原透耶").map { it?.number })
+    }
+
+    @Test
+    fun aNovelAndItsMangaAreTwoSeries() {
+        val both = byAuthors("薬屋のひとりごと 1" to "日向夏", "薬屋のひとりごと 2" to "日向夏", "薬屋のひとりごと 1" to "ねこクラゲ", "薬屋のひとりごと 2" to "ねこクラゲ")
+        assertEquals(2, both.map { it?.key }.toSet().size)
+        assertEquals(both[0]?.key, both[1]?.key)
+    }
+
     @Test
     fun whatIsNoSeriesStaysApart() {
         assertEquals(listOf(null), volumes("ナンバー23"))

@@ -123,7 +123,7 @@ area, only if the code can't show it: the reason and what breaks otherwise, not 
 - **Hide finished** (`library_hide_finished`, in the order menu of both shelves) is a lasting wish and so no fourth filter button: the three counters stay
   one tap each. A search and the finished counter still show those books, and a line after the last cover says how many are left out.
 - **Stacked covers** (`ShelfStacks`, on for folders and series): `BookStacks` turns the shelf's sorted books into stacks, a folder before a series. A series is read from the titles
-  (`SeriesTitle`: a number at the end or before a subtitle, same author, at least two different numbers) and never saved, so nothing has to be migrated and a wrong guess is taken apart with
+  (`SeriesTitle`: a number at the end or before a subtitle, at least two different numbers, same author; another author in one file is forgiven unless the name is short or the volume is there twice) and never saved, so nothing has to be migrated and a wrong guess is taken apart with
   "Show as single books" (`seriesApart`). The cover is the volume being read, else the first unread one; a volume never leaves the
   stack by being read, only the Reading counter shows it alone. Closing a stack that reading moved to the front takes the shelf there. Search and the three counters show single books; hide finished drops a stack only once all of it is finished.
 - **Library pages:** Books and Manga are a pager over one tab bar (`PageTabRow`, the same as in Words and Progress); each page has its own toolbar and tells when its search hides the tabs.

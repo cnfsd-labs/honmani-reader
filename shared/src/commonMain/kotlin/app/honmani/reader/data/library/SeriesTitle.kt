@@ -13,12 +13,16 @@ object SeriesTitle {
     /**
      * The series of each book that shares one with another. A number at the end of a title proves little ("ナンバー23"): only two
      * books of one author whose titles differ in the number alone make a series. A first volume without a number ("薬屋のひとりごと")
-     * joins the numbered ones.
+     * joins the numbered ones. A volume whose file names another author, as the illustrator, still belongs to them ([joined]).
      */
     fun seriesOf(books: List<Title>): Map<Long, Part> {
         val readings = books.associate { it.id to readings(it.title) }
+        val written = LinkedHashMap<Named, MutableSet<Int>>()
+        for (book in books) for (reading in readings.getValue(book.id)) written.getOrPut(named(reading.name, book.author)) { HashSet() } += reading.number
+        val joined = joined(written)
+        fun key(name: String, author: String?): String = named(name, author).let { joined[it] ?: it }.key
         val numbers = HashMap<String, MutableSet<Int>>()
-        for (book in books) for (reading in readings.getValue(book.id)) numbers.getOrPut(key(reading.name, book.author)) { HashSet() } += reading.number
+        for ((name, its) in written) numbers.getOrPut((joined[name] ?: name).key) { HashSet() } += its
         // A title that is a numbered one without its number is volume 1; with a volume 1 already there it is something else.
         val firsts = books.filter { book -> numbers[key(book.title, book.author)]?.let { 1 !in it } == true }
         for (book in firsts) numbers.getValue(key(book.title, book.author)) += 1
@@ -31,6 +35,34 @@ object SeriesTitle {
         for (book in firsts) found[book.id] = Part(key(book.title, book.author), book.title.trim(), 1, null)
         val sizes = found.values.groupingBy { it.key }.eachCount()
         return found.filterValues { sizes.getValue(it.key) >= 2 }
+    }
+
+    private data class Named(val name: String, val author: String) {
+        val key get() = name + "\n" + author
+    }
+
+    private fun named(name: String, author: String?) = Named(squeeze(name), squeeze(author.orEmpty()))
+
+    /**
+     * Series of one name that are the same although their authors are written differently, each with the one it joins: the largest of them.
+     * Not when both have the same volume (a novel and its manga), nor when a short name ("短編集") may be any author's.
+     */
+    private fun joined(written: Map<Named, Set<Int>>): Map<Named, Named> {
+        val found = HashMap<Named, Named>()
+        for (same in written.keys.groupBy { it.name }.values) {
+            if (same.size < 2) continue
+            val bySize = same.sortedByDescending { written.getValue(it).size }
+            val main = bySize.first()
+            val taken = written.getValue(main).toHashSet()
+            for (other in bySize.drop(1)) {
+                val its = written.getValue(other)
+                val alike = other.name.length >= TELLING_NAME || other.author in main.author || main.author in other.author
+                if (!alike || its.any { it in taken }) continue
+                found[other] = main
+                taken += its
+            }
+        }
+        return found
     }
 
     /** Every way to read [title] as a series and a volume number. */
@@ -77,8 +109,6 @@ object SeriesTitle {
         return tens * 10 + (written.getOrNull(ten + 1)?.let { KANJI.indexOf(it) + 1 } ?: 0)
     }
 
-    private fun key(name: String, author: String?): String = squeeze(name) + "\n" + squeeze(author.orEmpty())
-
     private fun squeeze(text: String): String = fold(text).lowercase().filter { it.isLetterOrDigit() || it == 'ー' }
 
     /** Wide digits, letters and Roman numerals as plain ones, letter for letter, so places in it are places in the title. */
@@ -91,6 +121,9 @@ object SeriesTitle {
             },
         )
     }
+
+    /** Letters from which a name is hardly used by two authors. */
+    private const val TELLING_NAME = 6
 
     private const val KANJI = "一二三四五六七八九十"
     private val ROMAN = mapOf('I' to 1, 'V' to 5, 'X' to 10) + "ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ".mapIndexed { i, c -> c to i + 1 }
