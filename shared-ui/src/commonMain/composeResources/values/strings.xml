@@ -481,8 +481,8 @@
     <string name="search_words_known_after">learned mature interval</string>
     <string name="search_words_dictionaries">yomitan yomichan jmdict import download</string>
     <string name="search_words_about">version licence license credits source</string>
-    <string name="search_words_leave_out">suspend bury skip card exclude pause remove</string>
-    <string name="settings_leave_out_details">In a review, ⋮ has “Don’t review” (Anki’s suspend) and “Skip until tomorrow” (bury)</string>
+    <string name="search_words_leave_out">suspend bury skip card exclude pause remove due date interval reschedule reset forget start over</string>
+    <string name="settings_leave_out_details">In a review, ⋮ has “Don’t review” (Anki’s suspend), “Skip until tomorrow” (bury), “Ask again on…” (set due date) and “Start over” (reset)</string>
     <string name="search_words_statistics">stats graph retention heatmap reviews history</string>
     <string name="settings_statistics_details">On the Progress tab</string>
     <string name="search_words_how_it_works">help explained learning steps marks fsrs srs algorithm schedule leech retention ease interval</string>
@@ -939,6 +939,7 @@
     <string name="refold_nothing">No new reading to export.</string>
     <string name="export_package">Anki package</string>
     <string name="export_package_detail">Cards with sound, pictures and your review progress, for Anki on a computer (.apkg)</string>
+    <string name="export_package_detail_decks">Cards with sound, pictures and your review progress, for Anki on a computer (.apkg). A deck’s words come along once you have started them</string>
     <string name="export_own">Only words you looked up</string>
     <string name="export_own_detail">The same package without the words of the Anki decks you added</string>
     <string name="export_text">Text file</string>
@@ -1503,6 +1504,8 @@
     <string name="search_in_your_words">In your words</string>
     <string name="search_english_pending">Getting English search ready: a minute after a dictionary is installed. Searching in Japanese and romaji works already.</string>
     <string name="lookup_learn">+ Learn</string>
+    <!-- In a book: the word just tapped is in the word list now -->
+    <string name="lookup_saved">Saved in Words</string>
     <string name="lookup_in_words">In Words</string>
     <string name="lookup_in_words_options">Show options for this saved word</string>
     <!-- Review: flashcards from the words to learn -->
@@ -1762,6 +1765,21 @@
     <string name="review_continue_reading">Continue reading %1$s</string>
     <string name="review_go_to_library">Go to Books</string>
     <string name="review_bury">Skip until tomorrow</string>
+    <!-- Opens a calendar: the word is asked again on the day picked there -->
+    <string name="review_ask_on">Ask again on…</string>
+    <string name="review_ask_on_confirm">Ask then</string>
+    <string name="review_start_over">Start over</string>
+    <string name="review_start_over_note">Asked like a new word again</string>
+    <string name="review_put_off">%1$s comes back on the day you picked</string>
+    <string name="review_started_over">%1$s starts over as a new word</string>
+    <plurals name="words_put_off_many">
+        <item quantity="one">%1$d word comes back on the day you picked</item>
+        <item quantity="other">%1$d words come back on the day you picked</item>
+    </plurals>
+    <plurals name="words_started_over_many">
+        <item quantity="one">%1$d word starts over as a new one</item>
+        <item quantity="other">%1$d words start over as new ones</item>
+    </plurals>
     <string name="review_mark_known">Mark as known</string>
     <string name="review_mark_known_note">Counts as known, asked again much later</string>
     <string name="review_suspend">Don't review</string>
@@ -2065,6 +2083,22 @@
     <string name="progress_words_in_review">words in review</string>
     <string name="progress_review_coming">Coming up</string>
     <string name="progress_review_coming_note">Cards due per day if you do them all. Overdue ones count today; new words and later reviews come on top.</string>
+    <plurals name="progress_review_month">
+        <item quantity="one">The next %1$d day</item>
+        <item quantity="other">The next %1$d days</item>
+    </plurals>
+    <plurals name="progress_review_per_day">
+        <item quantity="one">About %1$d card a day</item>
+        <item quantity="other">About %1$d cards a day</item>
+    </plurals>
+    <string name="progress_review_remembered_title">Remembered, last 30 days</string>
+    <string name="progress_review_remembered_young">Asked after less than 3 weeks</string>
+    <string name="progress_review_remembered_firm">Asked after 3 weeks or more</string>
+    <plurals name="progress_review_remembered_of">
+        <item quantity="one">of %1$d review</item>
+        <item quantity="other">of %1$d reviews</item>
+    </plurals>
+    <string name="progress_review_remembered_nothing">No reviews yet</string>
     <plurals name="progress_review_day">
         <item quantity="one">%1$s: %2$d card</item>
         <item quantity="other">%1$s: %2$d cards</item>

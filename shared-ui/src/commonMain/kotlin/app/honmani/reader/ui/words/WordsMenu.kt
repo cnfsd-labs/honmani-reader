@@ -38,6 +38,7 @@ import app.honmani.reader.sharedui.resources.export_own
 import app.honmani.reader.sharedui.resources.export_own_detail
 import app.honmani.reader.sharedui.resources.export_package
 import app.honmani.reader.sharedui.resources.export_package_detail
+import app.honmani.reader.sharedui.resources.export_package_detail_decks
 import app.honmani.reader.sharedui.resources.export_text
 import app.honmani.reader.sharedui.resources.export_text_detail
 import app.honmani.reader.sharedui.resources.how_open
@@ -125,7 +126,7 @@ internal fun WordsMenu(
                 )
                 if (ankiEnabled) ExportItem(
                     title = Res.string.export_package,
-                    detail = Res.string.export_package_detail,
+                    detail = if (onExportOwnPackage != null) Res.string.export_package_detail_decks else Res.string.export_package_detail,
                     icon = Res.drawable.ic_add_card,
                     enabled = exportEnabled,
                     onClick = {

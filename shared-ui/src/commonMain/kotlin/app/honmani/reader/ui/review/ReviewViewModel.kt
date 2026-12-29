@@ -26,10 +26,13 @@ import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.review_asked_again
 import app.honmani.reader.sharedui.resources.review_buried
 import app.honmani.reader.sharedui.resources.review_known
+import app.honmani.reader.sharedui.resources.review_put_off
+import app.honmani.reader.sharedui.resources.review_started_over
 import app.honmani.reader.sharedui.resources.review_suspended
 import app.honmani.reader.sharedui.resources.word_deleted
 import app.honmani.reader.sharedui.resources.word_ignored
 import java.io.File
+import java.time.LocalDate
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -76,6 +79,10 @@ data class ReviewCardUi(
     val deckPitch: Int? = null,
     /** [gloss] is an Anki deck's: it stands alone, as the deck teaches it. */
     val deckMeaning: Boolean = false,
+    /** The deck's sentence and what it means, where the reader's own stands on the card. */
+    val deckSentence: ReviewSentence? = null,
+    val deckSentenceMeaning: String = "",
+    val deckName: String = "",
     /** The deck's recordings of the word and of the sentence shown. */
     val wordRecording: File? = null,
     val sentenceRecording: File? = null,
@@ -347,6 +354,10 @@ class ReviewViewModel(
 
     fun bury() = act(Res.string.review_buried) { it.bury() }
 
+    fun askOn(day: LocalDate) = act(Res.string.review_put_off) { it.askOn(day) }
+
+    fun startOver() = act(Res.string.review_started_over) { it.startOver() }
+
     fun suspend() = act(Res.string.review_suspended) { it.suspend() }
 
     fun markKnown() = act(Res.string.review_known) { it.markKnown() }
@@ -548,6 +559,9 @@ class ReviewViewModel(
                 sentenceMeaning = if (decksOwn) deck.card.sentenceMeaning else "",
                 deckPitch = deck?.card?.pitch,
                 deckMeaning = deck != null && it.word.gloss == deck.card.gloss.take(WordRepository.MAX_GLOSS_LENGTH),
+                deckSentence = ofDeck?.takeIf { own != null && !decksOwn },
+                deckSentenceMeaning = if (own != null && !decksOwn) deck?.card?.sentenceMeaning.orEmpty() else "",
+                deckName = deck?.deck.orEmpty(),
                 wordRecording = deck?.wordAudio,
                 sentenceRecording = if (decksOwn) deck.sentenceAudio else null,
             )

@@ -29,6 +29,7 @@ import app.honmani.reader.lookup.metaKey
 import app.honmani.reader.sharedui.platform.HonmaniContainer
 import app.honmani.reader.sharedui.platform.Messages
 import java.io.IOException
+import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CancellationException
@@ -181,6 +182,9 @@ sealed interface WordChange {
     /** Words of a selection taken out of the reviews. */
     data class NotReviewedMany(val ids: List<Long>) : WordChange
 
+    /** Words of a selection asked on a chosen day, or ([startedOver]) like new ones again; [cards]: as they were. */
+    data class Rescheduled(val cards: List<ReviewCardEntity>, val startedOver: Boolean) : WordChange
+
     data class StarredMany(val ids: List<Long>) : WordChange
 
     data class DeletedMany(val deleted: List<DeletedWord>) : WordChange
@@ -226,6 +230,9 @@ class WordsViewModel(
     private val reviewAgain: suspend (Long) -> Unit = {},
     /** Takes words out of the reviews; those it changed. */
     private val dontReview: suspend (Collection<Long>) -> List<Long> = { it.toList() },
+    /** Has words asked again on a day; null: they start over. The cards as they were. */
+    private val reschedule: suspend (Collection<Long>, LocalDate?) -> List<ReviewCardEntity> = { _, _ -> emptyList() },
+    private val restoreCard: suspend (ReviewCardEntity) -> Unit = {},
     /** Looks a word up in the dictionaries, as a tap in a book would. */
     private val lookUp: suspend (String) -> List<LookupGroup> = { emptyList() },
     /** Whether the list shows how common each word is (a setting). */
@@ -428,6 +435,10 @@ class WordsViewModel(
 
     /** Takes the picked words [ids] out of the reviews ("Don't review"). */
     fun dontReviewMany(ids: Collection<Long>) = bulk(ids) { list -> dontReview(list).takeIf { it.isNotEmpty() }?.let(WordChange::NotReviewedMany) }
+
+    /** Asks the words again on [day]; null: they start over as new ones. */
+    fun rescheduleMany(ids: Collection<Long>, day: LocalDate?) =
+        bulk(ids) { list -> reschedule(list, day).takeIf { it.isNotEmpty() }?.let { WordChange.Rescheduled(it, startedOver = day == null) } }
 
     fun starMany(ids: Collection<Long>) = bulk(ids) { list ->
         repository.together { list.forEach { repository.setStarred(it, true) } }
@@ -726,6 +737,7 @@ class WordsViewModel(
                 is WordChange.LearningMany -> repository.together { change.ids.forEach { repository.markLearned(it) } }
                 is WordChange.IgnoredMany -> repository.together { change.ids.forEach { repository.setIgnored(it, false) } }
                 is WordChange.NotReviewedMany -> repository.together { change.ids.forEach { reviewAgain(it) } }
+                is WordChange.Rescheduled -> repository.together { change.cards.forEach { restoreCard(it) } }
                 is WordChange.StarredMany -> repository.together { change.ids.forEach { repository.setStarred(it, false) } }
                 is WordChange.DeletedMany -> repository.together { change.deleted.forEach { repository.restore(it) } }
             }
@@ -768,6 +780,8 @@ class WordsViewModel(
                     cards = container.reviewRepository.observeCards(),
                     reviewAgain = container.reviewRepository::unsuspend,
                     dontReview = container.reviewRepository::suspendAll,
+                    reschedule = { ids, day -> container.reviewRepository.run { if (day == null) startOver(ids) else askOn(ids, day) } },
+                    restoreCard = container.reviewRepository::restore,
                     lookUp = { word -> LookupGroups.from(container.dictionaryLookup.lookup(word, emptyList())) },
                     showFrequency = container.appearanceSettings.showWordFrequency,
                     frequencyOf = { words -> container.dictionaryLookup.frequencies(words) },

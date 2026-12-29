@@ -25,6 +25,11 @@ data class ReviewSummary(
     val due: Int = 0,
     /** Cards due on each of the next [ReviewStats.FORECAST_DAYS] days, today (with everything overdue) first. */
     val forecast: List<Int> = emptyList(),
+    /** The same for [ReviewStats.MONTH_DAYS] days. */
+    val month: List<Int> = emptyList(),
+    /** [retention] with its number of reviews, of words asked after less than [ReviewStats.FIRM_DAYS] days and of the others. */
+    val retentionYoung: Pair<Double, Int>? = null,
+    val retentionFirm: Pair<Double, Int>? = null,
 )
 
 /** A forecast (cards due by day, today first) with the [new] words that wait today: "to review today" counts them, too. */
@@ -53,11 +58,12 @@ class ReviewHistory(val reviews: List<ReviewLogEntity>, val days: Int?, val chan
 object ReviewStats {
     const val RETENTION_DAYS = 30
     const val FORECAST_DAYS = 7
+    const val MONTH_DAYS = 30
 
     /** The longer look ahead of the statistics. */
     const val OUTLOOK_DAYS = 14
     private const val FRESH_DAYS = 7.0
-    private const val FIRM_DAYS = 21.0
+    const val FIRM_DAYS = 21.0
 
     /** So many reviews make a pace. */
     const val PACE_MIN_REVIEWS = 20
@@ -141,13 +147,17 @@ object ReviewStats {
 
     fun summary(logs: List<ReviewLogEntity>, cardsInReview: Int, anyCard: Boolean, newToday: Int, now: Long, zone: ZoneId, startHour: Int = 0): ReviewSummary {
         val dayStart = ReviewRules.startOfDay(now, zone, startHour = startHour)
-        val retention = retention(logs, now - RETENTION_DAYS * ReviewRules.DAY_MS, zone, startHour)
+        val from = now - RETENTION_DAYS * ReviewRules.DAY_MS
+        val retention = retention(logs, from, zone, startHour)
+        val (young, firm) = logs.partition { it.elapsedDays < FIRM_DAYS }
         return ReviewSummary(
             today = logs.count { it.at >= dayStart },
             newToday = newToday,
             todayMillis = timeSpent(logs, dayStart),
             retention = retention?.first,
             retentionReviews = retention?.second ?: 0,
+            retentionYoung = retention(young, from, zone, startHour),
+            retentionFirm = retention(firm, from, zone, startHour),
             inReview = cardsInReview,
             any = logs.isNotEmpty() || anyCard,
             millisPerCard = if (logs.size < PACE_MIN_REVIEWS) null else timeSpent(logs, Long.MIN_VALUE) / logs.size,

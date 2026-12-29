@@ -20,4 +20,10 @@ class FurtherMeaningsTest {
         assertEquals(emptyList<String>(), furtherMeanings("", senses))
         assertEquals(emptyList<String>(), furtherMeanings("readiness", emptyList()))
     }
+
+    @Test
+    fun besideADecksMeaningTheDictionarysFirstOnesStand() {
+        assertEquals(listOf("readiness; preparedness", "resolution"), furtherMeanings("being ready for it", senses, beside = true))
+        assertEquals(listOf("readiness; preparedness", "resignation"), furtherMeanings("Resolution", senses, beside = true))
+    }
 }

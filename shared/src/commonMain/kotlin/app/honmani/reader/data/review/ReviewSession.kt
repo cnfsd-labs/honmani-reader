@@ -4,6 +4,7 @@ import app.honmani.reader.data.words.DeletedWord
 import app.honmani.reader.data.words.WordEntity
 import app.honmani.reader.data.words.WordRepository
 import app.honmani.reader.data.words.WordStatus
+import java.time.LocalDate
 
 /**
  * One go at the review queue: the cards due today (as many as [reviewsPerDay] still allows), then up to [newPerDay] minus today's first
@@ -179,6 +180,15 @@ class ReviewSession(
             reviews.setKnown(it.word.id, knownAfterDays)
             words.markLearned(it.word.id)
         }
+    }
+
+    /** Asks the current word again on [day]. */
+    suspend fun askOn(day: LocalDate) = leave { reviews.askOn(listOf(it.word.id), day) }
+
+    /** The current card forgets what it knew and is a new one again. */
+    suspend fun startOver() = leave {
+        setPassedOnce(it.word.id, false)
+        reviews.startOver(listOf(it.word.id))
     }
 
     /** Asks the current card again later in this session, whatever its schedule. */

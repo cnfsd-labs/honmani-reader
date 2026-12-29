@@ -10,6 +10,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
@@ -26,6 +27,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
@@ -35,7 +38,6 @@ import androidx.compose.ui.unit.dp
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_clear_selection
 import app.honmani.reader.sharedui.resources.action_delete
-import app.honmani.reader.sharedui.resources.word_label_ignore
 import app.honmani.reader.sharedui.resources.action_mark_learned
 import app.honmani.reader.sharedui.resources.action_mark_learning
 import app.honmani.reader.sharedui.resources.action_more_options
@@ -44,10 +46,12 @@ import app.honmani.reader.sharedui.resources.ic_pause
 import app.honmani.reader.sharedui.resources.ic_select_all
 import app.honmani.reader.sharedui.resources.ic_star_border
 import app.honmani.reader.sharedui.resources.library_selected
+import app.honmani.reader.sharedui.resources.review_ask_on
+import app.honmani.reader.sharedui.resources.review_start_over
 import app.honmani.reader.sharedui.resources.review_suspend
+import app.honmani.reader.sharedui.resources.word_label_ignore
 import app.honmani.reader.sharedui.resources.words_select_all
 import app.honmani.reader.sharedui.resources.words_star_many
-import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
@@ -69,6 +73,8 @@ internal fun WordsSelectionBar(
     onIgnore: () -> Unit,
     /** Null for a list that is not reviewed. */
     onDontReview: (() -> Unit)?,
+    onAskOn: () -> Unit,
+    onStartOver: () -> Unit,
     onStar: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -122,18 +128,22 @@ internal fun WordsSelectionBar(
             IconButton(onClick = { more = true }) { Icon(Icons.Filled.MoreVert, contentDescription = stringResource(Res.string.action_more_options)) }
             DropdownMenu(expanded = more, onDismissRequest = { more = false }, shape = RoundedCornerShape(24.dp), containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
                 @Composable
-                fun Item(text: StringResource, icon: DrawableResource, onClick: () -> Unit) = DropdownMenuItem(
+                fun Item(text: StringResource, icon: Painter, onClick: () -> Unit) = DropdownMenuItem(
                     text = { Text(stringResource(text), style = MaterialTheme.typography.bodyLarge) },
-                    leadingIcon = { Icon(painterResource(icon), contentDescription = null) },
+                    leadingIcon = { Icon(icon, contentDescription = null) },
                     onClick = {
                         more = false
                         onClick()
                     },
                     modifier = Modifier.padding(horizontal = 8.dp),
                 )
-                if (onDontReview != null) Item(Res.string.review_suspend, Res.drawable.ic_pause, onDontReview)
-                Item(Res.string.words_star_many, Res.drawable.ic_star_border, onStar)
-                Item(Res.string.word_label_ignore, Res.drawable.ic_hidden, onIgnore)
+                if (onDontReview != null) {
+                    Item(Res.string.review_ask_on, rememberVectorPainter(Icons.Filled.DateRange), onAskOn)
+                    Item(Res.string.review_start_over, rememberVectorPainter(Icons.Filled.Refresh), onStartOver)
+                    Item(Res.string.review_suspend, painterResource(Res.drawable.ic_pause), onDontReview)
+                }
+                Item(Res.string.words_star_many, painterResource(Res.drawable.ic_star_border), onStar)
+                Item(Res.string.word_label_ignore, painterResource(Res.drawable.ic_hidden), onIgnore)
             }
         }
         // Last, where the menu stands until words are picked: a tap meant for that does no harm.

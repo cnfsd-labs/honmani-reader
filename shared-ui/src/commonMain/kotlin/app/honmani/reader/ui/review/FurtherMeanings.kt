@@ -13,23 +13,25 @@ import kotlinx.coroutines.withContext
 
 /**
  * A word's next meanings after the one a card shows ([gloss], the first of [senses]), as short lines.
- * Empty when [gloss] is something else: the reader's own wording or an Anki deck's stands alone.
+ * Empty when [gloss] is something else: the reader's own wording or an Anki deck's stands alone. A deck's over the sentence
+ * of a book ([beside]) is followed by the dictionary's first ones: the book may mean another.
  */
-fun furtherMeanings(gloss: String, senses: List<Sense>): List<String> {
+fun furtherMeanings(gloss: String, senses: List<Sense>, beside: Boolean = false): List<String> {
     val texts = senses.map { it.glosses.joinToString("; ") }
+    if (beside) return texts.filter { it.isNotBlank() && !it.equals(gloss, ignoreCase = true) }.take(FURTHER_MEANINGS)
     if (gloss.isBlank() || texts.firstOrNull()?.take(WordRepository.MAX_GLOSS_LENGTH) != gloss) return emptyList()
     return texts.drop(1).filter { it.isNotBlank() }.take(FURTHER_MEANINGS)
 }
 
 /** [furtherMeanings] of the word on a card, looked up here while its front is read. */
 @Composable
-internal fun rememberFurtherMeanings(expression: String, reading: String, gloss: String, wanted: Boolean = true): List<String> {
+internal fun rememberFurtherMeanings(expression: String, reading: String, gloss: String, wanted: Boolean = true, beside: Boolean = false): List<String> {
     val container = LocalHonmaniContainer.current
-    val found by produceState(emptyList<String>(), expression, reading, gloss, wanted) {
+    val found by produceState(emptyList<String>(), expression, reading, gloss, wanted, beside) {
         value = if (!wanted) emptyList() else withContext(Dispatchers.Default) {
             val group = LookupGroups.from(container.dictionaryLookup.lookup(expression))
                 .firstOrNull { it.expression == expression && it.reading == reading }
-            furtherMeanings(gloss, group?.sections?.firstOrNull()?.senses.orEmpty())
+            furtherMeanings(gloss, group?.sections?.firstOrNull()?.senses.orEmpty(), beside)
         }
     }
     return found

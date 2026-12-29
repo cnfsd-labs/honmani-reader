@@ -176,7 +176,9 @@ import app.honmani.reader.sharedui.resources.action_undo
 import app.honmani.reader.sharedui.resources.furigana_correct
 import app.honmani.reader.sharedui.resources.ic_listen
 import app.honmani.reader.sharedui.resources.ic_stop
+import app.honmani.reader.sharedui.resources.picture_change
 import app.honmani.reader.sharedui.resources.review_add_note
+import app.honmani.reader.sharedui.resources.review_ask_on
 import app.honmani.reader.sharedui.resources.review_bury
 import app.honmani.reader.sharedui.resources.review_card_back
 import app.honmani.reader.sharedui.resources.review_card_back_note
@@ -203,7 +205,6 @@ import app.honmani.reader.sharedui.resources.review_done_tomorrow
 import app.honmani.reader.sharedui.resources.review_edit_label
 import app.honmani.reader.sharedui.resources.review_edit_meaning
 import app.honmani.reader.sharedui.resources.review_edit_note
-import app.honmani.reader.sharedui.resources.picture_change
 import app.honmani.reader.sharedui.resources.review_edit_sentence
 import app.honmani.reader.sharedui.resources.review_edit_title
 import app.honmani.reader.sharedui.resources.review_forgot
@@ -246,6 +247,8 @@ import app.honmani.reader.sharedui.resources.review_speak_word
 import app.honmani.reader.sharedui.resources.review_speaker_sentence
 import app.honmani.reader.sharedui.resources.review_speaker_stop
 import app.honmani.reader.sharedui.resources.review_speaker_word
+import app.honmani.reader.sharedui.resources.review_start_over
+import app.honmani.reader.sharedui.resources.review_start_over_note
 import app.honmani.reader.sharedui.resources.review_stop_audio
 import app.honmani.reader.sharedui.resources.review_suspend
 import app.honmani.reader.sharedui.resources.review_suspend_note
@@ -254,8 +257,8 @@ import app.honmani.reader.sharedui.resources.review_title
 import app.honmani.reader.sharedui.resources.word_history
 import app.honmani.reader.ui.ProgressBar
 import app.honmani.reader.ui.SwipeableSnackbarHost
-import app.honmani.reader.ui.anki.rememberCardAccess
 import app.honmani.reader.ui.anki.rememberAnkiEnabled
+import app.honmani.reader.ui.anki.rememberCardAccess
 import app.honmani.reader.ui.anki.showAnkiResult
 import app.honmani.reader.ui.anki.showVoiceProblem
 import app.honmani.reader.ui.keepTaps
@@ -658,6 +661,7 @@ private fun ReviewTopBar(
     var editing by rememberSaveable { mutableStateOf(false) }
     var showingHistory by rememberSaveable { mutableStateOf(false) }
     var editingSentence by rememberSaveable { mutableStateOf(false) }
+    var choosingDay by rememberSaveable { mutableStateOf(false) }
     var editingPicture by rememberSaveable { mutableStateOf(false) }
     val showsPictures by LocalHonmaniContainer.current.reviewSettings.mangaPicture.collectAsStateWithLifecycle()
     var editingFurigana by rememberSaveable { mutableStateOf(false) }
@@ -700,6 +704,8 @@ private fun ReviewTopBar(
                         val close = { menuOpen = false }
                         MenuItem(Res.string.review_now, close, action = viewModel::reviewNow)
                         MenuItem(Res.string.review_bury, close, action = viewModel::bury)
+                        MenuItem(Res.string.review_ask_on, close) { choosingDay = true }
+                        if (!card.isNew) MenuItem(Res.string.review_start_over, close, Res.string.review_start_over_note, action = viewModel::startOver)
                         MenuItem(Res.string.review_mark_known, close, Res.string.review_mark_known_note, action = viewModel::markKnown)
                         MenuItem(Res.string.review_suspend, close, Res.string.review_suspend_note, action = viewModel::suspend)
                         HorizontalDivider()
@@ -738,6 +744,15 @@ private fun ReviewTopBar(
       }
     }
     if (editingPicture) card?.sentence?.let { MangaPictureEditor(it) { editingPicture = false } }
+    if (choosingDay && card != null) {
+        AskOnDialog(
+            onPick = {
+                choosingDay = false
+                viewModel.askOn(it)
+            },
+            onDismiss = { choosingDay = false },
+        )
+    }
     if (editing && card != null) {
         MeaningDialog(
             expression = card.expression,
@@ -930,7 +945,7 @@ private fun CardFace(
         val roomHeight = maxHeight - CARD_PADDING * 2
         // Asked for while the front is read, so the back comes whole.
         val pitch = rememberPitch(card.expression, card.reading, card.deckPitch)
-        val further = rememberFurtherMeanings(card.expression, card.reading, card.gloss, wanted = !card.deckMeaning)
+        val further = rememberFurtherMeanings(card.expression, card.reading, card.gloss, wanted = !card.deckMeaning || card.sentenceIsOwn, beside = card.deckMeaning)
         val changes = pictures?.changes?.collectAsStateWithLifecycle()?.value
         val picture by produceState(pictures?.loaded(card.sentence), card.sentence, pictures, changes) {
             value = card.sentence?.takeIf { it.manga != null }?.let { pictures?.load(it) }
@@ -1138,6 +1153,24 @@ private fun CardFace(
                             style = MaterialTheme.typography.labelMedium.ja(),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
+                        )
+                    }
+                    card.deckSentence?.let { theirs ->
+                        // What the deck teaches the word with stays, below the reader's own sentence.
+                        Spacer(Modifier.height(16.dp))
+                        Text(
+                            stringResource(Res.string.review_from_book, card.deckName),
+                            style = MaterialTheme.typography.labelMedium.ja(),
+                            color = MaterialTheme.colorScheme.primary,
+                            textAlign = TextAlign.Center,
+                        )
+                        Text(marked(theirs, null), style = MaterialTheme.typography.bodyLarge.ja(), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
+                        if (card.deckSentenceMeaning.isNotEmpty()) Text(
+                            card.deckSentenceMeaning,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontStyle = FontStyle.Italic),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(top = 4.dp),
                         )
                     }
                   }

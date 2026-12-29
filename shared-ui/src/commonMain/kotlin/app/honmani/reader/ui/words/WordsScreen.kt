@@ -56,8 +56,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -137,6 +137,7 @@ import app.honmani.reader.sharedui.resources.words_moved_to_learned_many
 import app.honmani.reader.sharedui.resources.words_moved_to_learning_many
 import app.honmani.reader.sharedui.resources.words_not_reviewed_many
 import app.honmani.reader.sharedui.resources.words_pick_book
+import app.honmani.reader.sharedui.resources.words_put_off_many
 import app.honmani.reader.sharedui.resources.words_reviewed_here
 import app.honmani.reader.sharedui.resources.words_search_close
 import app.honmani.reader.sharedui.resources.words_search_deck
@@ -144,6 +145,7 @@ import app.honmani.reader.sharedui.resources.words_search_empty
 import app.honmani.reader.sharedui.resources.words_search_hint
 import app.honmani.reader.sharedui.resources.words_search_open
 import app.honmani.reader.sharedui.resources.words_starred_many
+import app.honmani.reader.sharedui.resources.words_started_over_many
 import app.honmani.reader.sharedui.resources.words_tab_dictionary
 import app.honmani.reader.sharedui.resources.words_tab_list
 import app.honmani.reader.sharedui.resources.words_tab_review_due
@@ -173,6 +175,7 @@ import app.honmani.reader.ui.nextPageInCycle
 import app.honmani.reader.ui.reader.LookupPanel
 import app.honmani.reader.ui.reader.PanelUndo
 import app.honmani.reader.ui.reader.ReaderViewModel
+import app.honmani.reader.ui.review.AskOnDialog
 import app.honmani.reader.ui.review.ReadNext
 import app.honmani.reader.ui.review.ReviewScopeChoice
 import app.honmani.reader.ui.search.SearchViewModel
@@ -186,6 +189,7 @@ import app.honmani.reader.ui.theme.ja
 import app.honmani.reader.ui.theme.motionScrollToPage
 import app.honmani.reader.ui.theme.motionSpatial
 import app.honmani.reader.ui.theme.motionSpring
+import java.time.LocalDate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -262,6 +266,7 @@ fun WordsScreen(
             is WordChange.LearningMany -> pluralStringResource(Res.plurals.words_moved_to_learning_many, it.ids.size, it.ids.size)
             is WordChange.IgnoredMany -> pluralStringResource(Res.plurals.words_ignored_many, it.ids.size, it.ids.size)
             is WordChange.NotReviewedMany -> pluralStringResource(Res.plurals.words_not_reviewed_many, it.ids.size, it.ids.size)
+            is WordChange.Rescheduled -> pluralStringResource(if (it.startedOver) Res.plurals.words_started_over_many else Res.plurals.words_put_off_many, it.cards.size, it.cards.size)
             is WordChange.StarredMany -> pluralStringResource(Res.plurals.words_starred_many, it.ids.size, it.ids.size)
             is WordChange.DeletedMany -> pluralStringResource(Res.plurals.words_deleted_many, it.deleted.size, it.deleted.size)
         }
@@ -313,7 +318,10 @@ fun WordsScreen(
     }
     LaunchedEffect(current) {
         if (current != null && message != null) {
-            val result = snackbarHostState.showSnackbar(message, undoLabel, duration = SnackbarDuration.Short)
+            // What changed many words, or a schedule, leaves more time to think again.
+            val many = current is WordChange.Rescheduled || current is WordChange.LearnedMany || current is WordChange.IgnoredMany ||
+                current is WordChange.NotReviewedMany || current is WordChange.DeletedMany
+            val result = snackbarHostState.showSnackbar(message, undoLabel, duration = if (many) SnackbarDuration.Long else SnackbarDuration.Short)
             if (result == SnackbarResult.ActionPerformed) viewModel.undo(current)
             viewModel.shownChange = null
             change = null
@@ -454,6 +462,7 @@ fun WordsScreen(
                     onMarkLearningMany = viewModel::markLearningMany,
                     onIgnoreMany = viewModel::ignoreMany,
                     onDontReviewMany = viewModel::dontReviewMany,
+                    onRescheduleMany = viewModel::rescheduleMany,
                     onStarMany = viewModel::starMany,
                     onAddDeck = { scope.launch { platform.pickBookFile(listOf("apkg"))?.let(deckImport::open) } },
                     onDeleteMany = viewModel::deleteMany,
@@ -619,6 +628,7 @@ private fun WordsContent(
     onMarkLearningMany: (ids: Collection<Long>) -> Unit = {},
     onIgnoreMany: (ids: Collection<Long>) -> Unit = {},
     onDontReviewMany: (ids: Collection<Long>) -> Unit = {},
+    onRescheduleMany: (ids: Collection<Long>, day: LocalDate?) -> Unit = { _, _ -> },
     onStarMany: (ids: Collection<Long>) -> Unit = {},
     onAddDeck: (() -> Unit)? = null,
     onDeleteMany: (ids: Collection<Long>) -> Unit = {},
@@ -682,6 +692,14 @@ private fun WordsContent(
         val selecting = selectedWords.isNotEmpty()
         // Declared after the search's, so Back ends the picking first.
         PlatformBackHandler(enabled = selecting, onBack = onClearSelection)
+        var choosingDay by rememberSaveable { mutableStateOf(false) }
+        if (choosingDay && selecting) AskOnDialog(
+            onPick = { day ->
+                choosingDay = false
+                onRescheduleMany(selectedWords.map { it.id }, day)
+            },
+            onDismiss = { choosingDay = false },
+        )
         var confirmDelete by rememberSaveable { mutableStateOf(false) }
         if (confirmDelete && selecting) {
             val ids = selectedWords.map { it.id }
@@ -713,6 +731,8 @@ private fun WordsContent(
                 onMarkLearning = { onMarkLearningMany(selectedWords.filter { it.status == WordStatus.LEARNED }.map { it.id }) },
                 onIgnore = { onIgnoreMany(selectedWords.map { it.id }) },
                 onDontReview = { onDontReviewMany(selectedWords.map { it.id }) }.takeIf { filter == WordFilter.LEARNING },
+                onAskOn = { choosingDay = true },
+                onStartOver = { onRescheduleMany(selectedWords.map { it.id }, null) },
                 onStar = { onStarMany(selectedWords.filter { !it.starred }.map { it.id }) },
                 onDelete = { if (selectedWords.size > 1) confirmDelete = true else onDeleteMany(selectedWords.map { it.id }) },
             )

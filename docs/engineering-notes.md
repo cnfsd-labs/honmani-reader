@@ -189,6 +189,10 @@ area, only if the code can't show it: the reason and what breaks otherwise, not 
 - **"The word alone"** hides the sentence on the front only; the answer shows it, its translation and its sound.
 - **One count of reviews:** the end of a review and Statistics both count the rows of the review log; a new word's first pass is in neither, and the word's history says so.
 - **Start stays in sight** on the Review page: it stands below the part that scrolls. A question added above it once pushed it off the screen, and a first-time user found no way to begin.
+- **A saved meaning is never replaced by a lookup** (`WordRepository.record`): it used to be, which undid the reader's own wording. A deck's word met in a
+  book first takes the deck's meaning (`LookupRecorder`); its card shows the book's sentence, two dictionary senses in small text and the deck's own
+  sentence below.
+- **"Ask again on…" and "Start over"** (`ReviewRepository.askOn`, `startOver`; also for a selection in Words) change the card, never the review log; a word not asked yet waits by `buriedUntil`.
 - **A look into the card's book** (`ReviewViewModel.waitForBook`): back within ten minutes the same card is there; later, or if the word was answered in the book, a new session starts.
 - **Half a pair of quote marks** (`Sentences.withoutHalfQuotes`) is left out when a card is shown or exported, not when it is saved: the audiobook clip is found by the sentence as saved.
 - **A forgotten card stays in the day** (`ReviewRules.grade`): "in 10 minutes" is capped before the day's end, else a card forgotten at 23:55 left the

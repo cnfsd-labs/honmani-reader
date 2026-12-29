@@ -521,4 +521,47 @@ class ReviewRepositoryTest {
         assertEquals(4, dao.firstReviewsSince(0))
         assertEquals(0, dao.carriedReviewCountSince(0))
     }
+
+    @Test
+    fun aWordIsAskedAgainOnTheDayPickedAndTheUndoPutsItBack() = runTest {
+        val seen = word("猫")
+        val fresh = word("犬")
+        repository.introduce(seen)
+        repository.record(seen, Grade.GOOD)
+        val before = repository.card(seen)!!
+        val picked = java.time.LocalDate.of(2026, 5, 20)
+        val changed = repository.askOn(listOf(seen, fresh), picked)
+        assertEquals(picked.atStartOfDay(zone).toInstant().toEpochMilli(), repository.card(seen)!!.due)
+        assertEquals("what it remembers stays", before.stability, repository.card(seen)!!.stability, 0.0)
+        assertTrue("a new one waits, too", repository.introduceNew(5).isEmpty())
+        now = picked.atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
+        assertEquals(listOf("猫"), repository.dueCards(9).map { it.word.expression })
+        assertEquals(listOf("犬"), repository.introduceNew(5).map { it.word.expression })
+        changed.forEach { repository.restore(it) }
+        assertEquals(before.due, repository.card(seen)!!.due)
+    }
+
+    @Test
+    fun aDayInThePastMeansTomorrow() = runTest {
+        val cat = word("猫")
+        repository.introduce(cat)
+        repository.record(cat, Grade.GOOD)
+        repository.askOn(listOf(cat), java.time.LocalDate.of(2020, 1, 1))
+        assertEquals(ReviewRules.startOfDay(now, zone, 1), repository.card(cat)!!.due)
+    }
+
+    @Test
+    fun aWordThatStartsOverIsNewAndCanBePutBack() = runTest {
+        val cat = word("猫")
+        val dog = word("犬")
+        repository.introduce(cat)
+        repository.introduce(dog)
+        repository.record(cat, Grade.GOOD)
+        val before = repository.card(cat)!!
+        val changed = repository.startOver(listOf(cat, dog))
+        assertEquals("a word never asked has nothing to forget", listOf(cat), changed.map { it.wordId })
+        assertEquals(ReviewState.NEW to 0, repository.card(cat)!!.let { it.state to it.reps })
+        repository.restore(changed.single())
+        assertEquals(before.stability to before.due, repository.card(cat)!!.let { it.stability to it.due })
+    }
 }

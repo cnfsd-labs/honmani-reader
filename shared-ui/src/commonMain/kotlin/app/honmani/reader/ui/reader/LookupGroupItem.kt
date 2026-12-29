@@ -1,7 +1,5 @@
 package app.honmani.reader.ui.reader
 
-import androidx.compose.runtime.collectAsState
-import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.expandVertically
@@ -37,6 +35,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -63,6 +62,7 @@ import app.honmani.reader.lookup.KanjiInfo
 import app.honmani.reader.lookup.LookupGroup
 import app.honmani.reader.lookup.LookupGroups
 import app.honmani.reader.lookup.Sense
+import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_add_to_anki
 import app.honmani.reader.sharedui.resources.action_listen
@@ -74,6 +74,7 @@ import app.honmani.reader.sharedui.resources.ic_add_card
 import app.honmani.reader.sharedui.resources.ic_in_anki
 import app.honmani.reader.sharedui.resources.ic_listen
 import app.honmani.reader.sharedui.resources.ic_star_border
+import app.honmani.reader.sharedui.resources.lookup_always_all
 import app.honmani.reader.sharedui.resources.lookup_book_count
 import app.honmani.reader.sharedui.resources.lookup_book_count_forms
 import app.honmani.reader.sharedui.resources.lookup_book_count_search
@@ -85,7 +86,7 @@ import app.honmani.reader.sharedui.resources.lookup_in_words
 import app.honmani.reader.sharedui.resources.lookup_in_words_options
 import app.honmani.reader.sharedui.resources.lookup_learn
 import app.honmani.reader.sharedui.resources.lookup_more_meanings
-import app.honmani.reader.sharedui.resources.lookup_always_all
+import app.honmani.reader.sharedui.resources.lookup_saved
 import app.honmani.reader.sharedui.resources.lookup_show_less
 import app.honmani.reader.sharedui.resources.lookup_show_more
 import app.honmani.reader.sharedui.resources.panel_review_due
@@ -192,6 +193,12 @@ internal fun LookupGroupItem(
                     ) {
                         group.frequencies.firstOrNull()?.let { FrequencyBadge(it, quiet = true) }
                         BookCount(group)
+                        // Without a button that saves, the word says itself that it was.
+                        if (saved && onLearn == null) Text(
+                            stringResource(Res.string.lookup_saved),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
                 IconButton(onClick = onListen) {

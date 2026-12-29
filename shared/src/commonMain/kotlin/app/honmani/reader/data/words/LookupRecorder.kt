@@ -31,12 +31,17 @@ class LookupRecorder(
     private val reviews: ReviewRepository,
     private val progress: WordProgressStore,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    /** What an added Anki deck says a word means; null: no deck has it. */
+    private val meaningInDecks: suspend (expression: String, reading: String) -> String? = { _, _ -> null },
 ) {
     /** Records [word]; the result describes what changed, null if nothing did. */
     suspend fun record(word: LookedUpWord): LookupUndo? {
         // The step is read before the lookup: the tracker works out the cost of it afterwards.
-        val step = words.find(word.expression, word.reading)?.let { saved -> withContext(io) { progress.load()[saved.id] } }
-        val saved = words.record(word)
+        val existing = words.find(word.expression, word.reading)
+        val step = existing?.let { saved -> withContext(io) { progress.load()[saved.id] } }
+        // A deck teaches its word in its own words, also when a book gets there first.
+        val taught = if (existing == null) meaningInDecks(word.expression, word.reading)?.takeIf { it.isNotBlank() } else null
+        val saved = words.record(if (taught != null) word.copy(gloss = taught) else word)
         // A lookup in a book is a lapse of a word in review (search and review lookups aren't).
         val card = reviews.lapse(word.expression, word.reading, word.origin)
         if (saved == null && card == null) return null

@@ -6,6 +6,7 @@ import app.honmani.reader.data.decks.DeckCard
 import app.honmani.reader.data.decks.DeckStore
 import app.honmani.reader.data.decks.StudyDeck
 import app.honmani.reader.data.settings.NewOrder
+import app.honmani.reader.data.time.DayClock
 import app.honmani.reader.data.words.LookupOrigin
 import app.honmani.reader.data.words.WordEntity
 import app.honmani.reader.data.words.WordKey
@@ -16,6 +17,7 @@ import app.honmani.reader.data.words.WordScore
 import app.honmani.reader.data.words.WordStatus
 import app.honmani.reader.platform.inWriteTransaction
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.math.roundToInt
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -457,10 +459,13 @@ class ReviewRepository(
             dao.observeCardCount(),
             dao.observeCardsInReviewCount(),
             dao.observeFirstReviewsSince(dayStart),
-            dao.observeDueTimes(ReviewRules.startOfDay(dayStart, zone(), ReviewStats.FORECAST_DAYS, startHour())),
+            dao.observeDueTimes(ReviewRules.startOfDay(dayStart, zone(), ReviewStats.MONTH_DAYS, startHour())),
         ) { logs, cards, inReview, firstReviews, due ->
             ReviewStats.summary(logs, inReview, cards > 0, firstReviews, now(), zone(), startHour())
-                .copy(forecast = ReviewStats.forecast(due, now(), zone(), startHour()))
+                .let {
+                    val month = ReviewStats.forecast(due, now(), zone(), startHour(), ReviewStats.MONTH_DAYS)
+                    it.copy(forecast = month.take(ReviewStats.FORECAST_DAYS), month = month)
+                }
         }
     }
 
@@ -634,6 +639,37 @@ class ReviewRepository(
     suspend fun reset(wordId: Long) = change(wordId) {
         val time = now()
         ReviewCardEntity(wordId = wordId, due = time, addedAt = time)
+    }
+
+    /**
+     * The words are asked again on [day] (tomorrow at the earliest), whatever the schedule says; one that never was in
+     * review waits for that day as a new one. What they remember stays. The cards as they were, for [restore].
+     */
+    suspend fun askOn(wordIds: Collection<Long>, day: LocalDate): List<ReviewCardEntity> = changeAll(wordIds, introduce = true) { card, now ->
+        val start = maxOf(DayClock.start(day, zone(), startHour()), ReviewRules.startOfDay(now, zone(), 1, startHour()))
+        val state = if (card.reps > 0) ReviewState.REVIEW else ReviewState.NEW
+        card.copy(state = state, due = if (state == ReviewState.REVIEW) start else card.due, buriedUntil = start.takeIf { state == ReviewState.NEW })
+    }
+
+    /** [reset] for several words; those never asked have nothing to forget. The cards as they were, for [restore]. */
+    suspend fun startOver(wordIds: Collection<Long>): List<ReviewCardEntity> = changeAll(wordIds, introduce = false) { card, now ->
+        if (card.reps == 0) card else ReviewCardEntity(wordId = card.wordId, due = now, addedAt = now)
+    }
+
+    private suspend fun changeAll(
+        wordIds: Collection<Long>,
+        introduce: Boolean,
+        transform: (ReviewCardEntity, now: Long) -> ReviewCardEntity,
+    ): List<ReviewCardEntity> = database.inWriteTransaction {
+        val now = now()
+        wordIds.mapNotNull { id ->
+            if (introduce) introduce(id)
+            val before = dao.find(id) ?: return@mapNotNull null
+            val after = transform(before, now)
+            if (after == before) return@mapNotNull null
+            dao.upsert(after)
+            before
+        }
     }
 
     /** Takes a word out of review for good (its card goes; the log stays). */

@@ -165,4 +165,18 @@ class LookupRecorderTest {
         assertEquals(before, words.latestLookups(id).map { it.sentence })
         assertEquals(WordRepository.KEPT_LOOKUPS, words.find(id)!!.lookupCount)
     }
+
+    @Test
+    fun aDecksWordKeepsTheDecksMeaningAndAnEditedOneTheReaders() = runTest {
+        val taught = LookupRecorder(words, ReviewRepository(database), store, meaningInDecks = { expression, _ -> "to stand".takeIf { expression == "立つ" } })
+        taught.record(lookup("立つ"))
+        taught.record(lookup("猫"))
+        assertEquals("to stand", words.find("立つ", "よみ")!!.gloss)
+        assertEquals("g", words.find("猫", "よみ")!!.gloss)
+        val id = words.find("猫", "よみ")!!.id
+        words.setGloss(id, "my cat")
+        now += 2 * 60 * 60 * 1000
+        taught.record(lookup("猫", "猫がいる。"))
+        assertEquals("my cat", words.find(id)!!.gloss)
+    }
 }

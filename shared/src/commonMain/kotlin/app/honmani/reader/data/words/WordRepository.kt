@@ -223,7 +223,8 @@ class WordRepository(
                     existing.copy(
                         // Looked up again: being forgotten, so learned no longer (see WordProgress).
                         status = WordStatus.LEARNING,
-                        gloss = gloss.ifEmpty { existing.gloss },
+                        // The meaning kept for the word stands: the reader may have written it, or a deck brought it.
+                        gloss = existing.gloss.ifEmpty { gloss },
                         lookupCount = existing.lookupCount + 1,
                         // A word marked Known or prepared without a lookup has no first lookup yet.
                         firstLookedUpAt = if (existing.firstLookedUpAt == 0L || existing.lookupCount == 0) time else existing.firstLookedUpAt,

@@ -30,17 +30,27 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.data.review.ReviewSummary
 import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.progress_retention_value
 import app.honmani.reader.sharedui.resources.progress_review_coming
 import app.honmani.reader.sharedui.resources.progress_review_coming_note
 import app.honmani.reader.sharedui.resources.progress_review_day
 import app.honmani.reader.sharedui.resources.progress_review_in_review_note
+import app.honmani.reader.sharedui.resources.progress_review_month
+import app.honmani.reader.sharedui.resources.progress_review_per_day
+import app.honmani.reader.sharedui.resources.progress_review_remembered_firm
 import app.honmani.reader.sharedui.resources.progress_review_remembered_note
+import app.honmani.reader.sharedui.resources.progress_review_remembered_nothing
+import app.honmani.reader.sharedui.resources.progress_review_remembered_of
+import app.honmani.reader.sharedui.resources.progress_review_remembered_title
+import app.honmani.reader.sharedui.resources.progress_review_remembered_young
 import app.honmani.reader.sharedui.resources.progress_reviews
 import app.honmani.reader.sharedui.resources.review_start
 import app.honmani.reader.sharedui.resources.stats_today
 import app.honmani.reader.ui.PullDownSheet
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import kotlin.math.roundToInt
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -64,12 +74,58 @@ internal fun ReviewDetails(reviews: ReviewSummary, onReview: () -> Unit, onDismi
                 Forecast(reviews.forecast)
                 Note(stringResource(Res.string.progress_review_coming_note))
             }
+            // Beyond the week only once something waits there.
+            if (reviews.month.drop(reviews.forecast.size).any { it > 0 }) {
+                Text(pluralStringResource(Res.plurals.progress_review_month, reviews.month.size, reviews.month.size), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                Month(reviews.month)
+            }
+            if (reviews.retention != null) {
+                Text(stringResource(Res.string.progress_review_remembered_title), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                Remembered(stringResource(Res.string.progress_review_remembered_young), reviews.retentionYoung)
+                Remembered(stringResource(Res.string.progress_review_remembered_firm), reviews.retentionFirm)
+            }
             if (reviews.retention != null) Note(pluralStringResource(Res.plurals.progress_review_remembered_note, reviews.retentionReviews, reviews.retentionReviews))
             Note(stringResource(Res.string.progress_review_in_review_note))
             if (reviews.due > 0) {
                 Button(onClick = onReview, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(stringResource(Res.string.review_start)) }
             }
         }
+    }
+}
+
+/** The share remembered of one group of words, with how many reviews it rests on. */
+@Composable
+private fun Remembered(label: String, share: Pair<Double, Int>?) = Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+    Column(Modifier.weight(1f)) {
+        Text(label, style = MaterialTheme.typography.bodyMedium)
+        Note(share?.let { pluralStringResource(Res.plurals.progress_review_remembered_of, it.second, it.second) } ?: stringResource(Res.string.progress_review_remembered_nothing))
+    }
+    if (share != null) Text(stringResource(Res.string.progress_retention_value, (share.first * 100).roundToInt()), style = MaterialTheme.typography.titleLarge)
+}
+
+/** A thin bar per day, with the days at both ends named and how many cards that makes a day. */
+@Composable
+private fun Month(days: List<Int>) {
+    val locale = LocalLocale.current.platformLocale
+    val date = remember(locale) { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale) }
+    val last = remember(days.size) { LocalDate.now().plusDays(days.size - 1L) }
+    val most = days.max().coerceAtLeast(1)
+    val perDay = (days.sum().toDouble() / days.size).roundToInt()
+    val spoken = pluralStringResource(Res.plurals.progress_review_per_day, perDay, perDay)
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.Bottom, modifier = Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = spoken }) {
+            for (cards in days) Box(
+                Modifier
+                    .weight(1f)
+                    .height((BARS_HEIGHT * 0.6f * (cards.toFloat() / most)).coerceAtLeast(2.dp))
+                    .background(if (cards > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(2.dp)),
+            )
+        }
+        Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(Res.string.stats_today), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(last.format(date), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Note(spoken)
     }
 }
 

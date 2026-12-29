@@ -140,4 +140,16 @@ class ReviewStatsTest {
         assertEquals(listOf(5, 0, 2), listOf(1, 0, 2).withNewToday(4))
         assertEquals(emptyList<Int>(), emptyList<Int>().withNewToday(4))
     }
+
+    @Test
+    fun whatIsRememberedIsToldApartByHowLongAgoItWasAsked() {
+        val logs = listOf(
+            log(dayStart, elapsed = 3.0), log(dayStart + 1, Grade.AGAIN, elapsed = 20.0),
+            log(dayStart + 2, elapsed = 21.0), log(dayStart + 3, elapsed = 60.0),
+        )
+        val summary = ReviewStats.summary(logs, 4, true, 0, now, zone)
+        assertEquals(0.5 to 2, summary.retentionYoung)
+        assertEquals(1.0 to 2, summary.retentionFirm)
+        assertNull(ReviewStats.summary(logs.take(2), 4, true, 0, now, zone).retentionFirm)
+    }
 }

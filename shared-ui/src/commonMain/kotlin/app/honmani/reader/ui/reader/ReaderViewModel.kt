@@ -449,7 +449,7 @@ class ReaderViewModel(
                     learned = learned,
                     furigana = furigana,
                     kanji = kanji,
-                    saved = saved,
+                    saved = if (recordsTaps) it.saved else saved,
                 )
             }
             if (learningHighlight != null) _highlight.value = learningHighlight
@@ -680,7 +680,7 @@ class ReaderViewModel(
         val saved = savedWords(groups)
         val furigana = furiganaOf(groups)
         val kanji = kanjiOf(groups)
-        updateResults(tap) { it.copy(inAnki = inAnki, starred = starred, ignored = ignored, learned = learned, saved = saved, furigana = furigana, kanji = kanji) }
+        updateResults(tap) { it.copy(inAnki = inAnki, starred = starred, ignored = ignored, learned = learned, saved = if (recordsTaps) it.saved else saved, furigana = furigana, kanji = kanji) }
     }
 
     /** "+ Learn" in a search or on a review card, where a lookup saves nothing by itself: saves [group] to the word list. */
@@ -960,6 +960,18 @@ class ReaderViewModel(
         val (recordedTap, key, recording) = tapRecording?.takeIf { it.first == tap } ?: return
         val group = rootResults(recordedTap)?.groups?.firstOrNull() ?: return
         if (WordRepository.key(group.expression, group.reading) != key) return
+        recording.await()
+        // Also when this tap was a repeat and changed nothing. Names are kept, but not to be learned.
+        if (recordsTaps && !group.isName) {
+            val saved = try {
+                savedAmong(listOf(group.expression to group.reading))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                emptySet()
+            }
+            if (key in saved) updateRootResults(tap) { it.copy(saved = it.saved + key) }
+        }
         val due = try {
             dueInReview(group.expression, group.reading, recording.await())
         } catch (e: CancellationException) {
