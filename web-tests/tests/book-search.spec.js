@@ -137,6 +137,16 @@ test('a hit that never shows leaves the reader on the page ttu opened, not pages
   await expect(page.getByText('第2章40段落')).toBeInViewport();
 });
 
+test('a place past the end of the book, as another reader may count it, opens the last page', async ({ page }) => {
+  await setUp(page, { viewMode: 'paginated', writingMode: 'vertical-rl' });
+  await page.goto(`${server.url}/manage`);
+  const book = await call(page, 'ensure', { ttuId: null, ttuTitle: null, url: '/honmani-books/search.epub', fileName: 'search.epub' });
+  await call(page, 'setBookmark', { ttuId: book.id, characters: TOTAL * 2, progress: 1 });
+  await page.goto(`${server.url}/b?id=${book.id}`);
+  await expect(page.locator('div.fixed.inset-0.text-7xl')).toHaveCount(0, { timeout: 10_000 });
+  await expect(page.getByText('第3章120段落')).toBeInViewport({ timeout: 10_000 });
+});
+
 test('a jump without text just reloads at the bookmark, with nothing marked and no pages turned', async ({ page }) => {
   await setUp(page, { viewMode: 'paginated', writingMode: 'horizontal-tb' });
   await page.goto(`${server.url}/manage`);

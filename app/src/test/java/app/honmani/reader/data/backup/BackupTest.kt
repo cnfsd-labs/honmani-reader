@@ -1324,4 +1324,50 @@ class BackupTest {
         assertEquals(listOf("first"), new.database.backupDao().bookmarks().map { it.name })
         assertEquals(listOf(1), new.database.backupDao().highlights().map { it.color })
     }
+
+    /** What an export of ッツ or Hoshi Reader makes: books by their title. */
+    private fun history(characters: Long = 9_000) = BackupFile(
+        exportedAt = 5,
+        books = listOf(
+            BackupBook("ttu:bookhash-a", BackupBookDetails(title = "Book hash-a", format = "EPUB", source = "LOCAL", addedAt = 1, lastOpenedAt = 3, progress = 0.5f, characters = characters)),
+            BackupBook("ttu:bookhash-b", BackupBookDetails(title = "Book hash-b", format = "EPUB", source = "LOCAL", addedAt = 1, lastOpenedAt = 3, progress = 0.1f, characters = 700)),
+        ),
+        readingDays = listOf(
+            BackupReadingDay("ttu:bookhash-a", "2026-01-01", 600, 9_000, device = TtuHistory.DEVICE),
+            BackupReadingDay("ttu:bookhash-b", "2026-01-02", 60, 700, device = TtuHistory.DEVICE),
+        ),
+        history = true,
+    )
+
+    @Test
+    fun anotherReadersHistoryFindsItsBooksByTitle() = runTest {
+        val phone = Phone("new")
+        val here = phone.addBook("hash-a")
+        phone.read(here.id, "2026-01-01", 100, 1_000)
+
+        val summary = phone.backup.restore(history())
+        phone.backup.restore(history())
+
+        assertEquals(1, summary.booksInLibrary)
+        assertEquals(1, summary.booksWaiting)
+        assertEquals(9_000L, phone.database.bookDao().find(here.id)?.characters)
+        assertEquals("beside what was read here, and once", 10_000L, phone.days().filter { it.bookId == here.id }.sumOf { it.characters })
+        assertEquals(0L, phone.days().filter { it.bookId == here.id && it.deviceId.isEmpty() }.sumOf { it.characters } - 1_000)
+
+        // Other phones get it with the book, not under a name that changes.
+        val synced = phone.backup.export(readerSettings = null, sync = SyncIdentity("device-new", "New"))
+        assertTrue(synced.books.none { TtuHistory.isKey(it.key) })
+        assertEquals(setOf("hash-a"), synced.readingDays.map { it.book }.toSet())
+
+        val later = phone.addBook("hash-b")
+        val joined = phone.backup.onBookAdded(later)
+        assertEquals(700L, joined.characters)
+        assertEquals(700L, phone.days().single { it.bookId == later.id }.characters)
+        assertEquals(RestoredPosition(700, 0.1f, savedAt = 3), phone.restored.takePosition("hash-b"))
+        assertTrue(phone.restored.waiting().isEmpty())
+        // Imported once more, it meets the book under its file.
+        phone.backup.restore(history())
+        assertEquals(700L, phone.days().filter { it.bookId == later.id }.sumOf { it.characters })
+        assertTrue(phone.restored.waiting().isEmpty())
+    }
 }

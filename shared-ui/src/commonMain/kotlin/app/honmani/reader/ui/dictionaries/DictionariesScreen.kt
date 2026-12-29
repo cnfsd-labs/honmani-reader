@@ -74,6 +74,7 @@ import app.honmani.reader.sharedui.resources.action_dismiss
 import app.honmani.reader.sharedui.resources.action_download
 import app.honmani.reader.sharedui.resources.action_import_dictionary
 import app.honmani.reader.sharedui.resources.action_move_down
+import app.honmani.reader.sharedui.resources.action_move_top
 import app.honmani.reader.sharedui.resources.action_move_up
 import app.honmani.reader.sharedui.resources.action_update
 import app.honmani.reader.sharedui.resources.catalog_details
@@ -174,6 +175,7 @@ fun DictionariesScreen(
         onSetEnabled = viewModel::setEnabled,
         onDelete = viewModel::delete,
         onMove = viewModel::move,
+        onMoveToTop = viewModel::moveToTop,
         onUpdate = { update -> withNotifications { viewModel.update(update) } },
         onCheckUpdates = viewModel::checkForUpdates,
     )
@@ -190,6 +192,7 @@ private fun DictionariesContent(
     onSetEnabled: (id: Long, enabled: Boolean) -> Unit,
     onDelete: (id: Long) -> Unit,
     onMove: (id: Long, up: Boolean) -> Unit,
+    onMoveToTop: (id: Long) -> Unit,
     onUpdate: (DictionaryUpdate) -> Unit,
     onCheckUpdates: () -> Unit,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
@@ -271,6 +274,7 @@ private fun DictionariesContent(
                             canMoveUp = i > 0,
                             canMoveDown = i < group.lastIndex,
                             onMove = { up -> onMove(dictionary.id, up) },
+                            onMoveToTop = { onMoveToTop(dictionary.id) },
                             deleting = dictionary.id in uiState.deleting,
                             update = uiState.updates[dictionary.id],
                             updating = dictionary.id in uiState.updating,
@@ -550,6 +554,7 @@ private fun DictionaryRow(
     canMoveUp: Boolean,
     canMoveDown: Boolean,
     onMove: (up: Boolean) -> Unit,
+    onMoveToTop: () -> Unit,
     deleting: Boolean,
     update: DictionaryUpdate?,
     updating: Boolean,
@@ -613,7 +618,7 @@ private fun DictionaryRow(
                             // Read out with the dictionary's name, not just "switch".
                             modifier = Modifier.semantics { contentDescription = name },
                         )
-                        DictionaryMenu(name, canMoveUp, canMoveDown, onMove, onDelete)
+                        DictionaryMenu(name, canMoveUp, canMoveDown, onMove, onMoveToTop, onDelete)
                     }
                 }
                 if (update != null && !deleting) {
@@ -640,6 +645,7 @@ private fun DictionaryMenu(
     canMoveUp: Boolean,
     canMoveDown: Boolean,
     onMove: (up: Boolean) -> Unit,
+    onMoveToTop: () -> Unit,
     onDelete: () -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
@@ -649,6 +655,13 @@ private fun DictionaryMenu(
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             if (canMoveUp) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(Res.string.action_move_top)) },
+                    onClick = {
+                        open = false
+                        onMoveToTop()
+                    },
+                )
                 DropdownMenuItem(
                     text = { Text(stringResource(Res.string.action_move_up)) },
                     onClick = {

@@ -121,6 +121,8 @@
     <string name="settings_lookup_text_size_details">Scales the text in the lookup panel; 100% is the usual size</string>
     <string name="settings_show_pitch">Show pitch accent</string>
     <string name="settings_show_pitch_details">Pitch accent over the reading. Anki cards get it either way.</string>
+    <string name="settings_full_meanings">All meanings at once</string>
+    <string name="settings_full_meanings_details">The lookup panel opens with every meaning, example and dictionary of the word instead of the first three meanings</string>
     <string name="settings_show_book_count">Show uses in your books</string>
     <string name="settings_show_book_count_details">How often the word occurs in the open book, with all its forms; a tap searches the book. Under “Examples”, sentences with the word from what you have already read. Once a book is graded.</string>
     <string name="settings_previous_sentence_details">Shows the sentence before the tapped one, dimmed, in the lookup panel</string>
@@ -1252,6 +1254,7 @@
     <string name="dictionary_update_available">New version: %1$s</string>
     <string name="dictionary_updating">Updating…</string>
     <string name="dictionary_menu">Options for %1$s</string>
+    <string name="action_move_top">Move to top</string>
     <string name="action_move_up">Move up</string>
     <string name="action_move_down">Move down</string>
     <string name="dictionaries_order_hint">A word’s meanings are shown in this order. Move a dictionary from its menu.</string>
@@ -1384,6 +1387,10 @@
     <string name="lookup_pitch_title">Pitch accent</string>
     <string name="lookup_pitch_explained">The line shows where the voice is high; where it steps down, the voice drops. A word can have several accents: all of them are right, the first is the usual one. You can turn this off in Settings → Reading.</string>
     <string name="lookup_match_hint">Wrong word? Shorter or longer</string>
+    <plurals name="lookup_more_meanings">
+        <item quantity="one">%1$d more meaning</item>
+        <item quantity="other">%1$d more meanings</item>
+    </plurals>
     <string name="lookup_show_more">More details</string>
     <string name="lookup_show_less">Fewer details</string>
     <string name="lookup_frequency_explained">Frequency rank in %1$s: number %2$s among the most common Japanese words. The lower the number, the more often you will meet the word.</string>
@@ -2518,6 +2525,22 @@
         <item quantity="one">%1$d book server added: enter its password again if it has one.</item>
         <item quantity="other">%1$d book servers added: enter their passwords again if they have one.</item>
     </plurals>
+    <string name="history_import_title">Bring your reading history</string>
+    <string name="history_import_summary">Time, characters and your place in each book, from ッツ Ebook Reader or Hoshi Reader</string>
+    <string name="history_import_hoshi">Hoshi Reader: Settings → Backup → ッツ Backup → Export.</string>
+    <string name="history_import_ttu">ッツ Ebook Reader: in the library, select your books, tap the export icon and choose Zip File, with Bookmark and Statistics ticked.</string>
+    <string name="history_import_drive">Synced with Google Drive? Download the folder ttu-reader-data there as a zip file.</string>
+    <string name="history_import_what">Honmani finds the books by their title. The book files don’t come along: add them too, before or after.</string>
+    <string name="history_import_choose">Choose the zip…</string>
+    <string name="history_confirm_title">Add this reading history?</string>
+    <string name="history_confirm_add">Add</string>
+    <string name="history_restored_title">Your history is here</string>
+    <string name="history_restored">What you read before now counts in your statistics and your level.</string>
+    <plurals name="history_restored_waiting">
+        <item quantity="one">%1$d book is not in the library yet. Add it and it goes on where you were.</item>
+        <item quantity="other">%1$d books are not in the library yet. Add them and they go on where you were.</item>
+    </plurals>
+    <string name="search_words_history_import">ttu hoshi import statistics progress move switch transfer characters read</string>
     <string name="backup_confirm_title">Restore this backup?</string>
     <string name="backup_confirm_intro">The file contains:</string>
     <plurals name="backup_confirm_books">

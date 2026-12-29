@@ -45,6 +45,13 @@ fun LookupPitchSection() {
     SwitchSection(SettingsEntry.PITCH, settings.showPitch, settings::setShowPitch)
 }
 
+/** Settings → Reading: the lookup panel opens with everything the dictionaries say (off by default). */
+@Composable
+fun FullMeaningsSection() {
+    val settings = LocalHonmaniContainer.current.appearanceSettings
+    SwitchSection(SettingsEntry.FULL_MEANINGS, settings.fullMeanings, settings::setFullMeanings)
+}
+
 /** Settings → Reading: the count of a word's uses in the open book in the lookup panel (on by default). */
 @Composable
 fun LookupBookCountSection() {

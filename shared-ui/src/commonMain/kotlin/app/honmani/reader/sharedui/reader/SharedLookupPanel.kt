@@ -279,7 +279,8 @@ fun SharedLookupPanel(
     var rereading by remember(request) { mutableStateOf(false) }
     // As over a book: the best match open, the others a line each.
     val details = remember(currentQuery) { mutableStateMapOf<Int, Detail>() }
-    fun detailOf(index: Int): Detail = details[index] ?: if (index == 0) Detail.BRIEF else Detail.FOLDED
+    val fullMeanings by container.appearanceSettings.fullMeanings.collectAsState()
+    fun detailOf(index: Int): Detail = details[index] ?: if (index == 0) (if (fullMeanings) Detail.FULL else Detail.BRIEF) else Detail.FOLDED
 
     fun pushNested(query: String) {
         val trimmed = query.trim()

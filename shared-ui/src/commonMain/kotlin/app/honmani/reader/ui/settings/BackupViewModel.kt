@@ -13,6 +13,7 @@ import app.honmani.reader.data.backup.FolderBackupState
 import app.honmani.reader.data.backup.FoundBackup
 import app.honmani.reader.data.backup.ReaderSettingsCheck
 import app.honmani.reader.data.backup.RestoreSummary
+import app.honmani.reader.data.backup.TtuHistory
 import app.honmani.reader.data.backup.contents
 import app.honmani.reader.data.backup.withoutCatalogs
 import app.honmani.reader.data.dictionary.FailureReason
@@ -27,6 +28,7 @@ import java.io.File
 import java.io.IOException
 import java.io.OutputStream
 import java.time.LocalDate
+import java.util.zip.ZipException
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -49,7 +51,8 @@ sealed interface BackupState {
      */
     data class Confirm(val backup: BackupFile, val contents: BackupContents, val found: FoundBackup? = null) : BackupState
 
-    data class Restored(val summary: RestoreSummary) : BackupState
+    /** [history]: what came over was another reader's history. */
+    data class Restored(val summary: RestoreSummary, val history: Boolean = false) : BackupState
 
     data object NotABackup : BackupState
 
@@ -102,9 +105,27 @@ class BackupViewModel(
     fun restore(handle: String) = launchWork {
         val backup = withContext(Dispatchers.IO) {
             val input = container.openPicked(handle)?.input ?: throw IOException("Cannot read $handle")
-            input.use { BackupCodec.read(it.buffered()) }
+            try {
+                input.use { BackupCodec.read(it.buffered()) }
+            } catch (e: BackupFormatException) {
+                readHistory(handle) ?: throw e
+            } catch (e: ZipException) {
+                readHistory(handle) ?: throw e
+            }
         }
         BackupState.Confirm(backup, backup.contents())
+    }
+
+    /** The history an export of ッツ or Hoshi Reader holds; read from a copy, as its zip needs a file. */
+    private fun readHistory(handle: String): BackupFile? {
+        val copy = File(container.cacheDir, "history-import.zip")
+        try {
+            val input = container.openPicked(handle)?.input ?: throw IOException("Cannot read $handle")
+            input.use { from -> copy.outputStream().use(from::copyTo) }
+            return TtuHistory.read(copy, System.currentTimeMillis())
+        } finally {
+            copy.delete()
+        }
     }
 
     /** Offers the backup found in a newly chosen backup folder, once: it is dismissed as it is read. */
@@ -176,7 +197,7 @@ class BackupViewModel(
         }
         // The automatic backup (and the folder's copy) should hold what was just restored.
         container.saveAutoBackup(force = true)
-        BackupState.Restored(summary)
+        BackupState.Restored(summary, backup.history)
     }
 
     private fun reloadSettings() {

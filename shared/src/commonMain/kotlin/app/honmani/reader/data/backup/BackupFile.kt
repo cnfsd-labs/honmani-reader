@@ -15,6 +15,7 @@ import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.Transient
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.decodeFromStream
@@ -89,6 +90,8 @@ data class BackupFile(
     val mangaProgress: List<BackupMangaSeries> = emptyList(),
     /** Anki decks added, without their sound and pictures. */
     val decks: List<DeckBackup> = emptyList(),
+    /** Not a backup but another reader's history, see [TtuHistory]. */
+    @Transient val history: Boolean = false,
 ) {
     companion object {
         const val FORMAT = "honmani-backup"

@@ -321,12 +321,28 @@
     });
   }
 
+  /** The last place ttu opens a page at: before the last paragraph's text. Within it, it scrolls past the end. */
+  function lastPlace(book) {
+    const blocks = String(book.elementHtml || '').slice(-50000).replace(/<rt\b[\s\S]*?<\/rt>/g, '').split(/<\/?(?:p|div|h[1-6]|li|br)\b[^>]*>/);
+    for (let i = blocks.length - 1; i >= 0; i--) {
+      const letters = (blocks[i].replace(/<[^>]*>|&[^;]+;/g, '').match(/[\p{L}\p{N}]/gu) || []).length;
+      if (letters > 0) return Math.max(0, book.characters - letters - 1);
+    }
+    return Math.max(0, book.characters - 1);
+  }
+
   function setBookmark({ requestId, ttuId, characters, progress, modified }) {
     enqueue(async () => {
       try {
         await withDb(async (db) => {
           // A position that is not a number would make ttu open the book nowhere: keep the old one.
           if (!Number.isFinite(characters) || !db.objectStoreNames.contains('bookmark')) return;
+          // Another reader or edition may count more characters than this book has: past its end ttu shows an
+          // empty page that no page turn leaves. Read only near the end, as the record holds the whole book.
+          if (progress > 0.9 && db.objectStoreNames.contains('data')) {
+            const book = await done(db.transaction('data').objectStore('data').get(ttuId));
+            if (book && book.characters > 0) characters = Math.min(characters, lastPlace(book));
+          }
           const transaction = db.transaction('bookmark', 'readwrite');
           // Bridge writes come from sync pulls, jumps, or restores, not the reader turning a page.
           window.__honmaniIgnoreBookmarkSaves = (window.__honmaniIgnoreBookmarkSaves || 0) + 1;

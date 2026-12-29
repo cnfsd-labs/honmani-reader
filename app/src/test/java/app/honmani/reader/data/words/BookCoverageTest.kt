@@ -84,6 +84,12 @@ class BookCoverageTest {
     }
 
     @Test
+    fun particlesAreCountedButNotListed() {
+        val words = BookWords(keys = listOf("が\u0000が", "先生\u0000せんせい"), ranks = intArrayOf(1, 2), positions = listOf(shortArrayOf(1, 2, 3), shortArrayOf(1)))
+        assertEquals(UnknownWords(listOf(UnknownWord("先生\u0000せんせい", 1)), 2), UnknownWords.of(words, WordKnowledge.EMPTY))
+    }
+
+    @Test
     fun unknownWordsLeaveOutKnownAndLearningWords_asTheCoverageCountsThem() {
         val state = knowledge(known = setOf("猫"), learning = setOf("行く"))
 

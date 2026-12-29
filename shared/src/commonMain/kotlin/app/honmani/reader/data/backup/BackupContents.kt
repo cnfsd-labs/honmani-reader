@@ -21,6 +21,8 @@ data class BackupContents(
     val decks: List<String>,
     val catalogs: List<BackupCatalogInfo>,
     val hasReaderSettings: Boolean,
+    /** Another reader's history ([TtuHistory]) instead of a backup. */
+    val history: Boolean = false,
 )
 
 fun BackupFile.contents() = BackupContents(
@@ -31,6 +33,7 @@ fun BackupFile.contents() = BackupContents(
     decks = decks.map { it.content.name },
     catalogs = catalogs.map { BackupCatalogInfo(it.title, hostOf(it.url)) },
     hasReaderSettings = !readerSettings.isNullOrEmpty(),
+    history = history,
 )
 
 /** This backup without its book servers: nothing in them is added, so nothing is fetched. */

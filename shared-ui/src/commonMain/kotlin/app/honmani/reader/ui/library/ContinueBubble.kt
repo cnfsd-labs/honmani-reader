@@ -57,7 +57,7 @@ internal fun ContinueBubble(book: LibraryBook, listening: Boolean, onOpen: () ->
         cover = { Cover(book, corner = 4.dp) },
         label = stringResource(if (listening) Res.string.library_continue_listening else Res.string.library_continue_reading),
         title = book.title,
-        detail = stringResource(Res.string.library_progress, BookPlace.percent(book.progress)),
+        detail = stringResource(Res.string.library_progress, BookPlace.percent(book.progress).let { if (book.progress > 0f) it.coerceIn(1, 99) else it }),
         listening = listening,
         onOpen = onOpen,
         onDismiss = onDismiss,
@@ -151,6 +151,9 @@ private const val DISMISS_FRACTION = 0.4f
 
 /** How long a milestone or level banner stays. */
 internal const val BANNER_MS = 5_000L
+
+/** After this long a banner has been read, also when the library is left while it shows. */
+internal const val BANNER_READ_MS = 1_500L
 
 /** Pixels per second; a quick flick to the right dismisses from any distance. */
 private const val FLING_VELOCITY = 1_500f

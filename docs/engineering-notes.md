@@ -117,6 +117,9 @@ area, only if the code can't show it: the reason and what breaks otherwise, not 
   The bottom bar's Books/Manga follows the page being slid to (`MangaShelfSettings.named`), at once; `open` waits for the settled page, since the accent colour hangs on it.
 - ttu reads TXT as UTF-8 or Shift_JIS only and drops furigana: `TextEncoding` converts to UTF-8 and
   Aozora texts become EPUBs (`AozoraText`, `AozoraEpub`); the hash stays the original file's.
+- **History of ッツ and Hoshi Reader** (`TtuHistory`): their zip export becomes a `BackupFile`, so the restore merges it and a second import adds nothing. It names books by title only: the key
+  is `ttu:` + the title without spaces and widths, found in the library or waiting until a book of that title is added. Its days carry the device `ttu`: they add to what was read here on the same day
+  and never go to Refold. A sync file leaves out what still waits (its key would change with the book and count twice). Hoshi's other backup (`.hoshi`) is not read.
 - Restored files get a 1970 modified date: read dates from file contents (`exportedAt`). Try backup with
   `bmgr` (`docs/device-testing.md`).
 
@@ -134,6 +137,8 @@ area, only if the code can't show it: the reason and what breaks otherwise, not 
 - **Spaces are word borders** (`ParticlePlace`): children's books in kana put them between the parts of a sentence. By rank alone は + な beats はな, so the splitter
   charges a one-letter particle extra after a space or where a sentence starts, and `SentenceContext` prefers the longest word there. Check changes on real
   sentences with every dictionary, not only on the unit tests: a rule for one sentence easily breaks another.
+- **Short view:** three meanings, then "2 more meanings" (`LookupGroups.brief`, `leftOut`); before な the meanings as a な-adjective come first, with the dictionary's own numbers (`beforeNa`), also on
+  cards. "All meanings at once" opens everything.
 - **Correcting a match** (the arrows of the lookup panel) replaces the saved lookup of the match before it, or parts of words land in the review.
 
 ## Word marks, saved words, highlights

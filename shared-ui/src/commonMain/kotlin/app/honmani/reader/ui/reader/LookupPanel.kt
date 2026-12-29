@@ -232,8 +232,9 @@ fun LookupPanel(
     val groups = (state as? LookupPanelState.Results)?.groups
     // How much of each result is shown, by position; reset for every new word.
     val details = remember(groups) { mutableStateMapOf<Int, Detail>() }
+    val fullMeanings by LocalHonmaniContainer.current.appearanceSettings.fullMeanings.collectAsStateWithLifecycle()
     // The best match opens with its first meanings; the others are folded to a line each until tapped.
-    val detailOf = { i: Int -> details[i] ?: if (i == 0) Detail.BRIEF else Detail.FOLDED }
+    val detailOf = { i: Int -> details[i] ?: if (i == 0) (if (fullMeanings) Detail.FULL else Detail.BRIEF) else Detail.FOLDED }
     // The entry opened last: the panel menu's word actions act on it while it stays open.
     var lastOpened by remember(groups) { mutableStateOf<Int?>(null) }
     // The word whose furigana is being corrected.

@@ -82,6 +82,7 @@ import app.honmani.reader.sharedui.resources.lookup_fold
 import app.honmani.reader.sharedui.resources.lookup_in_words
 import app.honmani.reader.sharedui.resources.lookup_in_words_options
 import app.honmani.reader.sharedui.resources.lookup_learn
+import app.honmani.reader.sharedui.resources.lookup_more_meanings
 import app.honmani.reader.sharedui.resources.lookup_show_less
 import app.honmani.reader.sharedui.resources.lookup_show_more
 import app.honmani.reader.sharedui.resources.panel_review_due
@@ -259,12 +260,14 @@ internal fun LookupGroupItem(
         InflectionLabels(group)
         val sections = if (brief) group.sections.take(1) else group.sections
         var hidden = brief && group.sections.size > 1
+        var moreMeanings = 0
         sections.forEach { section ->
             val lines = if (detail == Detail.BRIEF) LookupGroups.brief(section.lines) else section.lines
             val senses = if (detail == Detail.BRIEF) section.senses.take(LookupGroups.BRIEF_SENSES) else section.senses
             // Lines are drawn when there are any; plain senses otherwise.
             val cut = if (section.lines.isNotEmpty()) lines.size < section.lines.size else senses.size < section.senses.size
             if (cut) hidden = true
+            if (brief) moreMeanings += if (section.lines.isNotEmpty()) LookupGroups.leftOut(section.lines) else section.senses.size - senses.size
             DictionarySectionItem(
                 title = section.dictionaryTitle.takeUnless { brief },
                 lines = lines,
@@ -275,7 +278,10 @@ internal fun LookupGroupItem(
         }
         if (!brief) KanjiOfWord(group.expression, kanji, onShowKanji)
         when {
-            brief && hidden -> DetailLink(stringResource(Res.string.lookup_show_more)) { onDetail(Detail.FULL) }
+            // Says so when the meaning looked for may be among the hidden ones.
+            brief && hidden -> DetailLink(
+                if (moreMeanings > 0) pluralStringResource(Res.plurals.lookup_more_meanings, moreMeanings, moreMeanings) else stringResource(Res.string.lookup_show_more),
+            ) { onDetail(Detail.FULL) }
             detail == Detail.FULL -> DetailLink(stringResource(Res.string.lookup_show_less)) { onDetail(Detail.BRIEF) }
         }
         underMeanings?.invoke()

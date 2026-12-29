@@ -88,7 +88,7 @@ object SentenceContext {
         val first = ordered.entries.first()
         val note = note(first, before, rest.drop(first.source.length), rest)
         // って and そう stand for themselves then, also where a longer entry was found.
-        return ordered.copy(note = note)
+        return ordered.copy(note = note, beforeNa = isBeforeNa(rest.drop(first.source.length)))
     }
 
     /** はが いたい: 痛い, no いる. */
@@ -239,6 +239,10 @@ object SentenceContext {
         }
     }
 
+    /** 恰好な宿; not 猫なの, 猫なら, 猫など. */
+    private fun isBeforeNa(after: String): Boolean =
+        after.startsWith("な") && after.length > 1 && after[1] !in SENTENCE_ENDS && after[1] !in NOT_AFTER_NA
+
     private fun needs(before: String): SentenceNote? = when {
         AFTER_MUST.any(before::endsWith) -> SentenceNote.MUST
         AFTER_MUST_NOT.any(before::endsWith) -> SentenceNote.MUST_NOT
@@ -255,6 +259,9 @@ object SentenceContext {
 
     private fun isCopula(text: String): Boolean =
         listOf("だ", "です", "でしょ", "じゃ", "ではな", "でな", "だろ").any(text::startsWith)
+
+    /** なの, なん, なら, など, なく, なし, ない, なる, なり, なって, なか, なが, なお, なけ, なさ, なっ, なれ, なに. */
+    private const val NOT_AFTER_NA = "のんらどくしいるりっかがおけされにぁあー"
 
     private val STEM = listOf(Inflection.STEM)
     private val SHORT_MUST = listOf("なきゃ", "なくちゃ", "なけりゃ")

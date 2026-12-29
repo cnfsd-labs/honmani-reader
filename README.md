@@ -96,6 +96,7 @@ conjugated: 食べさせられなかった leads straight to 食べる.
   (Komga keeps the chapter), with the last sync and error shown in Settings
 - Back up settings, progress, statistics, saved words and flashcard reviews to one file, for a new
   phone; Android's own backup takes them along too, and a new install offers to restore them
+- Coming from ッツ Ebook Reader or Hoshi Reader? Bring your reading history along: time, characters and your place in each book
 - No account, no ads, no tracking ([privacy policy](docs/privacy-policy.md))
 
 ## Status
@@ -167,6 +168,8 @@ complete bundled reader, and no Play-restricted permissions.
   allowed for these home servers only; the public services Honmani downloads from need https with a
   public certificate (`res/xml/network_security_config.xml`).
 - **Statistics.** Reading time and characters per book and day (`data/stats/`).
+- **Reading history from elsewhere.** Settings → Backup → Bring your reading history takes the zip export of ッツ Ebook Reader or Hoshi Reader
+  (`TtuHistory`): time and characters per day and the place in each book, matched by title.
 - **Backups.** One zip of JSON through the system file picker (`data/backup/`): everything but the
   books, which are named by content hash (review cards, logs and read days ride on their word, matched
   by spelling and reading); a restore merges and keeps what books not in the library had until the same

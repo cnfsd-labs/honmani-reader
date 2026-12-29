@@ -47,6 +47,14 @@ class SentenceContextTest {
     }
 
     @Test
+    fun beforeNaTheAdjectiveIsMeant() {
+        fun before(sentence: String, word: String) = at(sentence, entry(word, word, word)).beforeNa
+        assertEquals(true, before("|恰好な宿を探す", "恰好"))
+        assertEquals(true, before("|好きなところ", "好き"))
+        for (other in listOf("|猫なの？", "|猫なんだ", "|猫なら", "|猫などが", "|猫な。", "|猫が", "|猫なのに")) assertEquals(other, false, before(other, "猫"))
+    }
+
+    @Test
     fun aCryIsItsOwnWord() {
         val cry = arrayOf(entry("あっ", "あ", "あ"), entry("あっ", "あっ", "あっ"))
         assertEquals("あっ", at("|あっ、猫だ", *cry).readings().first())

@@ -184,6 +184,10 @@ class DictionariesViewModel(
     }
 
     /** Moves dictionary [id] one place up or down; the first one's definitions show first. */
+    fun moveToTop(id: Long) {
+        viewModelScope.launch { repository.move(id, -1, toTop = true) }
+    }
+
     fun move(id: Long, up: Boolean) {
         viewModelScope.launch { repository.move(id, if (up) -1 else 1) }
     }

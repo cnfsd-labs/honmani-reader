@@ -559,6 +559,7 @@ private fun SettingsRowContent(
         SettingsRow.LOOKUP_TEXT_SIZE -> LookupTextSizeSection()
         SettingsRow.LOOKUP_ANIMATION -> LookupAnimationSection()
         SettingsRow.PITCH -> LookupPitchSection()
+        SettingsRow.FULL_MEANINGS -> FullMeaningsSection()
         SettingsRow.BOOK_COUNT -> LookupBookCountSection()
         SettingsRow.EXAMPLES -> ExampleSentencesSection()
         SettingsRow.AI_EXPLAIN -> AiExplainSettingsRow(onClick = { onOpenPage(SettingsPage.AI_EXPLAIN) })

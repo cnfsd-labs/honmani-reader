@@ -77,6 +77,7 @@ class DictionariesViewModelTest {
     fun movingADictionaryChangesTheOrder_andStopsAtTheEnds() = runTest {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         fun order() = (viewModel.uiState.value as DictionariesUiState.Loaded).dictionaries.map { it.title }
+        fun installedId(title: String) = (viewModel.uiState.value as DictionariesUiState.Loaded).dictionaries.single { it.title == title }.id
         dao.insert(dictionary("Jitendex"))
         dao.insert(dictionary("JMdict"))
         val wiktionary = dao.insert(dictionary("wty-ja-ja"))
@@ -91,6 +92,10 @@ class DictionariesViewModelTest {
         viewModel.move(wiktionary, up = false)
 
         assertEquals(listOf("JMdict", "wty-ja-ja", "Jitendex"), order())
+
+        viewModel.moveToTop(installedId("Jitendex"))
+
+        assertEquals(listOf("Jitendex", "JMdict", "wty-ja-ja"), order())
     }
 
     @Test

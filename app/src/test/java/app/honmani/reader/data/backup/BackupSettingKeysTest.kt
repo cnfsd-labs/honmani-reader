@@ -34,6 +34,7 @@ class BackupSettingKeysTest {
                 "show_examples" to "boolean",
                 "show_pitch_accent" to "boolean",
                 "show_book_count" to "boolean",
+                "lookup_full_meanings" to "boolean",
                 "lookup_text_percent" to "int",
                 "ui_sounds" to "boolean",
                 "ui_animations" to "boolean",

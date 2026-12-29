@@ -31,6 +31,8 @@ import app.honmani.reader.sharedui.resources.google_key
 import app.honmani.reader.sharedui.resources.google_key_summary
 import app.honmani.reader.sharedui.resources.how_title
 import app.honmani.reader.sharedui.resources.known_card_details
+import app.honmani.reader.sharedui.resources.history_import_summary
+import app.honmani.reader.sharedui.resources.history_import_title
 import app.honmani.reader.sharedui.resources.known_title
 import app.honmani.reader.sharedui.resources.library_export
 import app.honmani.reader.sharedui.resources.library_export_backup_details
@@ -126,6 +128,7 @@ import app.honmani.reader.sharedui.resources.search_words_examples
 import app.honmani.reader.sharedui.resources.search_words_font
 import app.honmani.reader.sharedui.resources.search_words_furigana
 import app.honmani.reader.sharedui.resources.search_words_google_key
+import app.honmani.reader.sharedui.resources.search_words_history_import
 import app.honmani.reader.sharedui.resources.search_words_how_it_works
 import app.honmani.reader.sharedui.resources.search_words_immersive
 import app.honmani.reader.sharedui.resources.search_words_keep_playing
@@ -231,6 +234,8 @@ import app.honmani.reader.sharedui.resources.settings_reader
 import app.honmani.reader.sharedui.resources.settings_reader_details
 import app.honmani.reader.sharedui.resources.settings_sample_books
 import app.honmani.reader.sharedui.resources.settings_sample_books_details
+import app.honmani.reader.sharedui.resources.settings_full_meanings
+import app.honmani.reader.sharedui.resources.settings_full_meanings_details
 import app.honmani.reader.sharedui.resources.settings_show_book_count
 import app.honmani.reader.sharedui.resources.settings_show_book_count_details
 import app.honmani.reader.sharedui.resources.settings_show_pitch
@@ -267,6 +272,7 @@ enum class SettingsRow(val page: SettingsPage) {
     LOOKUP_TEXT_SIZE(SettingsPage.READING),
     LOOKUP_ANIMATION(SettingsPage.READING),
     PITCH(SettingsPage.READING),
+    FULL_MEANINGS(SettingsPage.READING),
     BOOK_COUNT(SettingsPage.READING),
     EXAMPLES(SettingsPage.READING),
     AI_EXPLAIN(SettingsPage.READING),
@@ -375,6 +381,9 @@ enum class SettingsEntry(
     PITCH(
         SettingsPage.READING, Res.string.settings_show_pitch, Res.string.settings_show_pitch_details,
         SettingsRow.PITCH, Res.string.search_words_pitch,
+    ),
+    FULL_MEANINGS(
+        SettingsPage.READING, Res.string.settings_full_meanings, Res.string.settings_full_meanings_details, SettingsRow.FULL_MEANINGS,
     ),
     BOOK_COUNT(
         SettingsPage.READING, Res.string.settings_show_book_count, Res.string.settings_show_book_count_details,
@@ -643,6 +652,10 @@ enum class SettingsEntry(
     BACKUP(
         SettingsPage.BACKUP, Res.string.backup_title, Res.string.backup_details,
         SettingsRow.BACKUP, Res.string.search_words_backup,
+    ),
+    HISTORY_IMPORT(
+        SettingsPage.BACKUP, Res.string.history_import_title, Res.string.history_import_summary,
+        SettingsRow.BACKUP, Res.string.search_words_history_import,
     ),
     BACKUP_FOLDER(
         SettingsPage.BACKUP, Res.string.backup_folder_title, Res.string.backup_folder_summary, SettingsRow.BACKUP,

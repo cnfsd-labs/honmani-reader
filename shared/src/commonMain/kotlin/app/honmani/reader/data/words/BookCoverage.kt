@@ -72,6 +72,13 @@ data class UnknownWords(
         /** A list this long is read before a book; more only slows the sheet down. */
         const val LIMIT = 200
 
+        /** The words that hold sentences together: at the top of every list, and nobody learns them from a card. */
+        private val GRAMMAR = setOf(
+            "は", "が", "を", "に", "で", "と", "も", "の", "へ", "から", "まで", "より", "ほど", "だけ", "しか", "ばかり", "くらい", "ぐらい", "など", "や", "か",
+            "ね", "よ", "な", "ぞ", "ぜ", "さ", "わ", "て", "ば", "し", "けど", "けれど", "けれども", "のに", "ので", "には", "では", "とは", "でも", "ても",
+            "だ", "です", "ます", "た", "ない", "ん", "のだ", "んだ", "だろう", "でしょう", "という", "って", "ながら", "たり", "ず", "ぬ", "う", "よう",
+        )
+
         fun of(words: BookWords, knowledge: WordKnowledge, limit: Int = LIMIT, range: IntRange? = null): UnknownWords {
             val unknown = ArrayList<Int>()
             val uses = IntArray(words.size)
@@ -88,6 +95,7 @@ data class UnknownWords(
             }
             // Most used first; of equally used words the more common one (a lower rank) first.
             val top = unknown
+                .filter { words.keys[it].substringBefore('\u0000') !in GRAMMAR }
                 .sortedWith(
                     compareByDescending<Int> { uses[it] }
                         .thenBy { words.ranks[it] }

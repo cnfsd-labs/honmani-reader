@@ -83,6 +83,8 @@ data class LookupResult(
     val englishPending: Boolean = false,
     /** What the best entry does in the sentence it was tapped in ([SentenceContext]). */
     val note: SentenceNote? = null,
+    /** The best entry stands before な (恰好な宿): its meaning as an adjective is meant. */
+    val beforeNa: Boolean = false,
 ) {
     fun metaOf(expression: String, reading: String): WordMeta = meta[metaKey(expression, reading)] ?: WordMeta.NONE
 

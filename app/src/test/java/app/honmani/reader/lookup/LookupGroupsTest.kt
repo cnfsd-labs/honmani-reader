@@ -55,6 +55,19 @@ class LookupGroupsTest {
     }
 
     @Test
+    fun beforeNaTheMeaningsAsAnAdjectiveComeFirst() {
+        fun tagged(gloss: String, tags: String) = entry(jmdict, "恰好", "かっこう", gloss).let { it.copy(term = it.term.copy(definitionTags = tags)) }
+        val entries = listOf(tagged("shape", "1 n"), tagged("appearance", "2 n"), tagged("suitable", "3 adj-na adj-no"), tagged("about", "4 suf"))
+
+        val asNoun = LookupGroups.from(LookupResult(entries)).single().sections.single()
+        assertEquals(listOf("shape", "appearance", "suitable", "about"), asNoun.senses.map { it.glosses.single() })
+
+        val asAdjective = LookupGroups.from(LookupResult(entries, beforeNa = true)).single().sections.single()
+        assertEquals(listOf("suitable", "shape", "appearance", "about"), asAdjective.senses.map { it.glosses.single() })
+        assertEquals("with the dictionary's number", listOf("3.", "1.", "2.", "4."), asAdjective.lines.mapNotNull { it.marker })
+    }
+
+    @Test
     fun aReadingTheDefinitionItselfCorrectsIsNotShown() {
         val groups = LookupGroups.from(
             LookupResult(
@@ -227,6 +240,8 @@ class LookupGroupsTest {
         val tag = GlossLine(listOf(GlossItem.Tag("particle")), GlossStyle.GLOSS, 1, null)
         val withTag = listOf(tag) + lines.take(7) + tag + lines.drop(7)
         assertEquals(listOf(true) + List(5) { false }, LookupGroups.brief(withTag).map { it.items.single() is GlossItem.Tag })
+        assertEquals("the fourth", 1, LookupGroups.leftOut(withTag))
+        assertEquals(0, LookupGroups.leftOut(lines.take(7)))
         // Without markers, everything but the examples is the one meaning.
         assertEquals(1, LookupGroups.brief(listOf(line("a"), line("ex", style = GlossStyle.EXAMPLE))).size)
     }

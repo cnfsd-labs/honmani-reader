@@ -176,8 +176,14 @@ class Backup(
             keys[book.id] = book.contentHash
             books += BackupBook(book.contentHash, details(book, grades[book.contentHash]?.difficulty?.score ?: 0, book.folderId?.let(tables.folders::get), if (sync != null) book.updatedAt else 0))
         }
+        // Another reader's history of a book not added here yet: other phones get it with the book, under the key it has then.
+        val untitled = HashSet<Long>()
         for (waiting in restored.waiting()) {
             if (waiting.id in keys) continue
+            if (sync != null && TtuHistory.isKey(waiting.key)) {
+                untitled += waiting.id
+                continue
+            }
             keys[waiting.id] = waiting.key
             books += BackupBook(waiting.key, waiting.details)
         }
@@ -185,7 +191,7 @@ class Backup(
         fun keyOf(id: Long): String = keys.getOrPut(id) {
             "book:${installationId()}:$id".also { books += BackupBook(it) }
         }
-        val readingDays = tables.days.map { BackupReadingDay(keyOf(it.bookId), it.day, it.seconds, it.characters, it.listenSeconds, it.refoldSeconds, it.refoldListenSeconds, if (sync != null && it.deviceId.isEmpty()) sync.deviceId else it.deviceId) }
+        val readingDays = tables.days.filter { it.bookId !in untitled }.map { BackupReadingDay(keyOf(it.bookId), it.day, it.seconds, it.characters, it.listenSeconds, it.refoldSeconds, it.refoldListenSeconds, if (sync != null && it.deviceId.isEmpty()) sync.deviceId else it.deviceId) }
         val lookupEvents = tables.events.map { BackupLookupEvent(it.lookedUpAt, it.bookId?.let(::keyOf)) }
         val progress = wordProgress.load()
         val lookups = tables.lookups.groupBy { it.wordId }
@@ -300,13 +306,15 @@ class Backup(
             val ids = HashMap<String, Long>()
             for (name in backup.folders) folderId(name)
             val ownPrefix = "book:${installationId()}:"
+            val byTitle by lazy { library.values.associateBy { TtuHistory.keyOf(it.title) } }
+            fun bookOf(key: String): BookEntity? = library[key] ?: if (TtuHistory.isKey(key)) byTitle[key] else null
             fun idOf(key: String): Long = ids.getOrPut(key) {
-                library[key]?.id ?: waitingBefore[key]?.id
+                bookOf(key)?.id ?: waitingBefore[key]?.id
                     ?: statsIdOf(key, ownPrefix)
                     ?: (nextId--).also { newWaiting += WaitingBook(key, it) }
             }
             for (entry in backup.books) {
-                val book = library[entry.key]
+                val book = bookOf(entry.key)
                 val details = entry.book
                 if (book != null) {
                     ids[entry.key] = book.id
@@ -557,11 +565,16 @@ class Backup(
 
     /**
      * A book was added to the library: if a restored one was waiting for it, its progress and
-     * statistics move to it. Returns the book as it is now.
+     * statistics move to it; the history of another reader waits by the title ([TtuHistory]).
+     * Returns the book as it is now.
      */
     suspend fun onBookAdded(book: BookEntity): BookEntity = restoring.withLock {
         // One at a time with a sync, which may have changed the book and what waits for it meanwhile.
-        val waiting = restored.waiting().firstOrNull { it.key == book.contentHash } ?: return@withLock book
+        val title = TtuHistory.keyOf(book.title)
+        restored.waiting().filter { it.key == book.contentHash || it.key == title }.fold(book) { current, waiting -> join(current, waiting) }
+    }
+
+    private suspend fun join(book: BookEntity, waiting: WaitingBook): BookEntity {
         val details = waiting.details
         var before = book
         val merged = database.inWriteTransaction {
@@ -579,7 +592,7 @@ class Backup(
         if (details != null && merged.characters > before.characters) {
             restored.setPosition(book.contentHash, position(merged, details.lastOpenedAt ?: details.addedAt))
         }
-        merged
+        return merged
     }
 
     /** The reading days of book [from] become [to]'s; a day both have keeps the larger numbers, as in a merge. */
@@ -682,6 +695,7 @@ class Backup(
             AppearanceSettings.KEY_SHOW_EXAMPLES to BackupValue.BOOLEAN,
             AppearanceSettings.KEY_SHOW_PITCH to BackupValue.BOOLEAN,
             AppearanceSettings.KEY_SHOW_BOOK_COUNT to BackupValue.BOOLEAN,
+            AppearanceSettings.KEY_FULL_MEANINGS to BackupValue.BOOLEAN,
             AppearanceSettings.KEY_LOOKUP_TEXT_PERCENT to BackupValue.INT,
             AppearanceSettings.KEY_SOUNDS to BackupValue.BOOLEAN,
             AppearanceSettings.KEY_ANIMATIONS to BackupValue.BOOLEAN,

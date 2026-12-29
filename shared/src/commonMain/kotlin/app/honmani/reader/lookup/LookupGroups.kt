@@ -124,7 +124,9 @@ object LookupGroups {
                     wordClasses = entries.fold(0) { classes, entry -> classes or WordClass.fromRules(entry.term.rules) },
                 )
             }
-        val merged = mergeReadings(groups).mapIndexed { index, group -> if (index == 0) group.copy(note = result.note) else group }
+        val merged = mergeReadings(groups).mapIndexed { index, group ->
+            if (index == 0) group.copy(note = result.note, sections = if (result.beforeNa) group.sections.map(::adjectiveFirst) else group.sections) else group
+        }
         // Materialize what the panel draws on its first frame off the main thread: the top entry's
         // first dictionary (lines + senses) and the one-line folded meanings of the next few entries.
         merged.firstOrNull()?.sections?.firstOrNull()?.let {
@@ -136,6 +138,36 @@ object LookupGroups {
         }
         return merged
     }
+
+    /** [section] with the meanings of the word as a な-adjective before the others, if it has any that are not first already. */
+    private fun adjectiveFirst(section: DictionarySection): DictionarySection {
+        val lines = section.lines
+        val outer = lines.filter { it.marker != null }.minOfOrNull { it.depth } ?: return section
+        fun tags(line: GlossLine) = line.items.filterIsInstance<GlossItem.Tag>().map { it.text }
+        fun isLabel(line: GlossLine) = line.marker == null && line.items.isNotEmpty() && line.items.all { it is GlossItem.Tag }
+        // Jitendex writes the word class on a line above its meanings, JMdict beside each.
+        val labelled = lines.any(::isLabel)
+        val starts = lines.indices.filter { i -> if (labelled) isLabel(lines[i]) else lines[i].marker != null && lines[i].depth == outer && tags(lines[i]).isNotEmpty() }
+        if (starts.size < 2) return section
+        val blocks = starts.mapIndexed { n, start -> start until (starts.getOrNull(n + 1) ?: lines.size) }
+        val meant = blocks.indexOfFirst { block -> tags(lines[block.first]).any { it in NA_ADJECTIVE } }
+        if (meant <= 0) return section
+        val order = listOf(meant) + (blocks.indices - meant)
+        // The plain meanings follow, where there is one for each numbered line.
+        val senses = section.senses
+        fun numbered(range: IntRange) = range.count { lines[it].marker != null && lines[it].depth == outer }
+        val before = numbered(0 until starts.first())
+        val counts = blocks.map(::numbered)
+        val sorted = if (before + counts.sum() != senses.size) {
+            senses
+        } else {
+            val from = counts.runningFold(before, Int::plus)
+            senses.take(before) + order.flatMap { senses.subList(from[it], from[it] + counts[it]) }
+        }
+        return section.copy(senses = sorted, lines = lines.take(starts.first()) + order.flatMap { lines.slice(blocks[it]) })
+    }
+
+    private val NA_ADJECTIVE = setOf("na-adj", "adj-na", "adjectival noun", "形容動詞")
 
     /** The reading [term] gives; none if a dictionary only repeats the kanji there (Wiktionary: 正面衝突 "read" 正面衝突). */
     private fun ownReading(term: TermEntity): String =
@@ -231,6 +263,12 @@ object LookupGroups {
             if (line.style != GlossStyle.EXAMPLE && line.style != GlossStyle.TRANSLATION) kept += line
         }
         return kept
+    }
+
+    /** How many meanings of [lines] the short view ([brief]) leaves out. */
+    fun leftOut(lines: List<GlossLine>, maxSenses: Int = BRIEF_SENSES): Int {
+        val outer = lines.filter { it.marker != null }.minOfOrNull { it.depth } ?: return 0
+        return (lines.count { it.marker != null && it.depth == outer } - maxSenses).coerceAtLeast(0)
     }
 
     const val BRIEF_SENSES = 3

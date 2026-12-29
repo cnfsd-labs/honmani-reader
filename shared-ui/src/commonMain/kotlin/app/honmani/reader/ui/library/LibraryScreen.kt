@@ -154,6 +154,7 @@ import app.honmani.reader.ui.theme.motionEffects
 import app.honmani.reader.ui.theme.motionScrollToPage
 import app.honmani.reader.ui.theme.motionSpatial
 import app.honmani.reader.ui.theme.rememberHaptics
+import kotlin.time.TimeSource
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -438,7 +439,7 @@ fun LibraryScreen(
         )
     }
     // The banner shown now (null: none) and what became of it: a tap opens Progress, a swipe or the
-    // timeout only hides it. Either way it counts as seen, but leaving the library first keeps it for next time.
+    // timeout only hides it. Either way it counts as seen, but leaving the library before anyone can have read it keeps it for next time.
     var banner by remember { mutableStateOf<String?>(null) }
     var bannerMilestone by remember { mutableStateOf<Milestone?>(null) }
     var bannerOpened by remember { mutableStateOf<Boolean?>(null) }
@@ -456,7 +457,12 @@ fun LibraryScreen(
             bannerOpened = null
             bannerMilestone = showingMilestones.maxByOrNull { it.goal }
             banner = milestoneText
-            val opened = withTimeoutOrNull(BANNER_MS) { snapshotFlow { bannerOpened }.first { it != null } }
+            val since = TimeSource.Monotonic.markNow()
+            val opened = try {
+                withTimeoutOrNull(BANNER_MS) { snapshotFlow { bannerOpened }.first { it != null } }
+            } finally {
+                if (since.elapsedNow().inWholeMilliseconds >= BANNER_READ_MS) progress.shown(showingMilestones)
+            }
             banner = null
             progress.shown(showingMilestones)
             if (opened == true) onShowProgress()

@@ -98,6 +98,18 @@ import app.honmani.reader.sharedui.resources.backup_title
 import app.honmani.reader.sharedui.resources.backup_too_large
 import app.honmani.reader.sharedui.resources.backup_too_large_folder
 import app.honmani.reader.sharedui.resources.backup_working
+import app.honmani.reader.sharedui.resources.history_confirm_add
+import app.honmani.reader.sharedui.resources.history_confirm_title
+import app.honmani.reader.sharedui.resources.history_import_choose
+import app.honmani.reader.sharedui.resources.history_import_drive
+import app.honmani.reader.sharedui.resources.history_import_hoshi
+import app.honmani.reader.sharedui.resources.history_import_summary
+import app.honmani.reader.sharedui.resources.history_import_title
+import app.honmani.reader.sharedui.resources.history_import_ttu
+import app.honmani.reader.sharedui.resources.history_import_what
+import app.honmani.reader.sharedui.resources.history_restored
+import app.honmani.reader.sharedui.resources.history_restored_title
+import app.honmani.reader.sharedui.resources.history_restored_waiting
 import app.honmani.reader.sharedui.resources.library_export
 import app.honmani.reader.sharedui.resources.library_export_backup_details
 import app.honmani.reader.sharedui.resources.library_exporting
@@ -184,6 +196,7 @@ fun BackupSection(viewModel: BackupViewModel = viewModel(factory = BackupViewMod
             },
         )
     }
+    HistoryRow(open)
     BackupStateDialog(
         state,
         onDismiss = viewModel::dismiss,
@@ -198,6 +211,38 @@ fun BackupSection(viewModel: BackupViewModel = viewModel(factory = BackupViewMod
     LaunchedEffect(found, state) {
         val current = found
         if (current != null && state == BackupState.Idle) viewModel.offerFound(current)
+    }
+}
+
+/** Settings → Backup → Bring your reading history: what an export of ッツ or Hoshi Reader knows, and how to make one. */
+@Composable
+private fun HistoryRow(open: () -> Unit) {
+    var explaining by rememberSaveable { mutableStateOf(false) }
+    ListItem(
+        headlineContent = { Text(stringResource(Res.string.history_import_title)) },
+        supportingContent = { Text(stringResource(Res.string.history_import_summary)) },
+        modifier = Modifier.clickable { explaining = true },
+    )
+    if (explaining) {
+        AlertDialog(
+            onDismissRequest = { explaining = false },
+            title = { Text(stringResource(Res.string.history_import_title)) },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(Res.string.history_import_hoshi))
+                    Text(stringResource(Res.string.history_import_ttu))
+                    Text(stringResource(Res.string.history_import_drive))
+                    Text(stringResource(Res.string.history_import_what))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    explaining = false
+                    open()
+                }) { Text(stringResource(Res.string.history_import_choose)) }
+            },
+            dismissButton = { TextButton(onClick = { explaining = false }) { Text(stringResource(Res.string.action_cancel)) } },
+        )
     }
 }
 
@@ -375,7 +420,7 @@ fun BackupStateDialog(
                     stringResource(
                         when (current) {
                             BackupState.Saved -> Res.string.backup_saved_title
-                            is BackupState.Restored -> Res.string.backup_restored_title
+                            is BackupState.Restored -> if (current.history) Res.string.history_restored_title else Res.string.backup_restored_title
                             else -> Res.string.backup_failed_title
                         },
                     ),
@@ -385,7 +430,7 @@ fun BackupStateDialog(
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     when (current) {
                         BackupState.Saved -> Text(stringResource(Res.string.backup_saved))
-                        is BackupState.Restored -> RestoredText(current.summary)
+                        is BackupState.Restored -> RestoredText(current.summary, current.history)
                         BackupState.NotABackup -> Text(stringResource(Res.string.backup_not_a_backup))
                         is BackupState.Failed -> Text(
                             stringResource(if (current.noSpace) Res.string.backup_failed_no_space else Res.string.backup_failed),
@@ -458,7 +503,17 @@ private fun RestoreConfirmDialog(state: BackupState.Confirm, onConfirm: (BackupS
     var withCatalogs by rememberSaveable { mutableStateOf(true) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(if (state.found != null) Res.string.backup_found_title else Res.string.backup_confirm_title)) },
+        title = {
+            Text(
+                stringResource(
+                    when {
+                        contents.history -> Res.string.history_confirm_title
+                        state.found != null -> Res.string.backup_found_title
+                        else -> Res.string.backup_confirm_title
+                    },
+                ),
+            )
+        },
         text = {
             Column(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -477,7 +532,7 @@ private fun RestoreConfirmDialog(state: BackupState.Confirm, onConfirm: (BackupS
                 if (contents.mangaSeries > 0) {
                     Text(pluralStringResource(Res.plurals.backup_confirm_manga, contents.mangaSeries, contents.mangaSeries))
                 }
-                Text(pluralStringResource(Res.plurals.backup_confirm_words, contents.words, contents.words))
+                if (!contents.history) Text(pluralStringResource(Res.plurals.backup_confirm_words, contents.words, contents.words))
                 if (contents.decks.isNotEmpty()) Text(stringResource(Res.string.backup_confirm_decks, contents.decks.joinToString()))
                 Text(pluralStringResource(Res.plurals.backup_confirm_days, contents.readingDays, contents.readingDays))
                 if (contents.hasReaderSettings) Text(stringResource(Res.string.backup_confirm_reader_settings))
@@ -504,7 +559,7 @@ private fun RestoreConfirmDialog(state: BackupState.Confirm, onConfirm: (BackupS
         },
         confirmButton = {
             TextButton(onClick = { onConfirm(state, withCatalogs || contents.catalogs.isEmpty()) }) {
-                Text(stringResource(Res.string.backup_confirm_restore))
+                Text(stringResource(if (contents.history) Res.string.history_confirm_add else Res.string.backup_confirm_restore))
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
@@ -512,9 +567,9 @@ private fun RestoreConfirmDialog(state: BackupState.Confirm, onConfirm: (BackupS
 }
 
 @Composable
-private fun RestoredText(summary: RestoreSummary) {
+private fun RestoredText(summary: RestoreSummary, history: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(Res.string.backup_restored))
+        Text(stringResource(if (history) Res.string.history_restored else Res.string.backup_restored))
         if (summary.booksInLibrary > 0) {
             Text(pluralStringResource(Res.plurals.backup_restored_books, summary.booksInLibrary, summary.booksInLibrary))
         }
@@ -522,12 +577,13 @@ private fun RestoredText(summary: RestoreSummary) {
             Text(pluralStringResource(Res.plurals.backup_restored_words, summary.wordsAdded, summary.wordsAdded))
         }
         if (summary.booksWaiting > 0) {
-            Text(pluralStringResource(Res.plurals.backup_restored_waiting, summary.booksWaiting, summary.booksWaiting))
+            val waiting = if (history) Res.plurals.history_restored_waiting else Res.plurals.backup_restored_waiting
+            Text(pluralStringResource(waiting, summary.booksWaiting, summary.booksWaiting))
         }
         if (summary.catalogsAdded > 0) {
             Text(pluralStringResource(Res.plurals.backup_restored_catalogs, summary.catalogsAdded, summary.catalogsAdded))
         }
-        Text(stringResource(Res.string.backup_restored_not_included))
+        if (!history) Text(stringResource(Res.string.backup_restored_not_included))
     }
 }
 
