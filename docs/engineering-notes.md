@@ -60,6 +60,7 @@ area, only if the code can't show it: the reason and what breaks otherwise, not 
   lines of Kotlin unpack it the same on both platforms. Computed sounds were tried for a whole evening and always sounded synthetic; a fire was left out, as its snaps startle.
   `AmbiencePlayer` plays only while a book or manga is on screen and the app in front, fades, and gets softer under read aloud.
   A new recording must be CC0 at its source, free of voices and sudden noises, and pass `AmbienceRecordingsTest` (loudness).
+- **Settings search** sits below the list on a phone (reach) and above it in wide windows; tapping the open Settings tab again starts it.
 
 ## ttu and the book page
 
@@ -285,6 +286,11 @@ area, only if the code can't show it: the reason and what breaks otherwise, not 
 - **Online covers** (`MangaCoverFinder`, off by default): AniList allows 30 requests a minute, forbids collecting in bulk and may hold adult entries, so
   one title at a time, only for manga on the device, `isAdult: false`, and only on an exact title. The dialog before switching on is the
   "prominent disclosure" the Play data safety answers rest on: keep it. The file name (`.chosen-`, `.online-`) tells where a cover is from.
+- **AniList list** (`MangaTracking`): one way, and only ever forward; there is no queue, what is still to be sent is the shelf minus `Notes.told`. Signing
+  in sends nothing by itself: a whole shelf set on a public list at once could not be taken back. Only a single exact title is linked by itself; otherwise the reader chooses.
+  Implicit grant (AniList has no scopes, refresh tokens or PKCE; a token lasts a year): the phone gets it at `honmani://anilist`, accepted only within 30 minutes of the reader's
+  own tap, as any page could open such an address; the computer has no address, so a second registration shows the token to paste. The API's 403 means "switched off
+  for a while", not a refused sign-in. Without the numbers in `MangaTracking` the setting is hidden.
 - **Manga as PDF** (`MangaArchive.PdfChapterSource`): pages are drawn when wanted, 2000 pixels high, by the renderer the PDF books use; nothing is converted.
   In a chosen folder PDFs count only inside a series' folder, or where there are no folders: next to folders they are more likely papers.
 

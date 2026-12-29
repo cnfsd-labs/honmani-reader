@@ -14,6 +14,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
+import app.honmani.reader.data.manga.MangaTracking
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.platform.LocalPlatformActions
 import app.honmani.reader.ui.HonmaniApp
@@ -63,6 +64,7 @@ class MainActivity : ComponentActivity() {
                 container.applicationScope.launch {
                     container.opdsAutoImport.start()
                     container.mangaServers.check()
+                    container.mangaTracking.start()
                     container.dictionaryUpdateChecker.start()
                     container.startGrading()
                     container.startGlossIndex()
@@ -73,7 +75,7 @@ class MainActivity : ComponentActivity() {
         }
         // The launch intent and shortcuts only on a new start: a recreated activity got its intent already.
         if (savedInstanceState == null) {
-            container.openedBooks.receive(intent)
+            if (!backFromAniList(intent)) container.openedBooks.receive(intent)
             container.searchRequests.receive(intent)
             // Calls into the system's shortcut service: after the first frame draws and off the main thread.
             val app = applicationContext
@@ -161,11 +163,19 @@ class MainActivity : ComponentActivity() {
         else -> null
     }
 
+    /** The browser, after the reader allowed Honmani on AniList; true if it was that. */
+    private fun backFromAniList(intent: Intent?): Boolean {
+        val address = intent?.takeIf { it.action == Intent.ACTION_VIEW }?.dataString ?: return false
+        if (!address.startsWith(MangaTracking.RETURN_ADDRESS)) return false
+        (application as HonmaniApplication).container.mangaTracking.returned(address)
+        return true
+    }
+
     /** Another app opened or shared a book while Honmani was running (one task: `singleTask`). */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         val container = (application as HonmaniApplication).container
-        container.openedBooks.receive(intent)
+        if (!backFromAniList(intent)) container.openedBooks.receive(intent)
         container.searchRequests.receive(intent)
     }
 }

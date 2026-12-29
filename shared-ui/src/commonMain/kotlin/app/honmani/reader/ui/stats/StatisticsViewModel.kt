@@ -16,6 +16,7 @@ import app.honmani.reader.data.library.BookEntity
 import app.honmani.reader.data.manga.mangaStatsBookId
 import app.honmani.reader.data.review.ReviewOutlook
 import app.honmani.reader.data.review.ReviewTotals
+import app.honmani.reader.data.review.withNewToday
 import app.honmani.reader.data.stats.BookReading
 import app.honmani.reader.data.stats.DayTotal
 import app.honmani.reader.data.stats.FinishedBook
@@ -337,7 +338,10 @@ class StatisticsViewModel(
                     bookLookups = container.wordRepository::bookLookupCount,
                     lookupTimes = container.wordRepository::lookupTimes,
                     reviews = container.reviewRepository::observeTotals,
-                    outlook = container.reviewRepository.observeOutlook(),
+                    outlook = combine(
+                        container.reviewRepository.observeOutlook(),
+                        container.reviewRepository.observeNewAvailable(container.reviewSettings.newPerDay),
+                    ) { outlook, new -> outlook.copy(perDay = outlook.perDay.withNewToday(new)) },
                     words = container.wordRepository.counts,
                     grades = container.difficultyStore.grades,
                     grading = container.bookGrader.state,

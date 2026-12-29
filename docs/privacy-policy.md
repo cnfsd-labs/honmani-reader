@@ -1,6 +1,6 @@
 # Privacy policy for Honmani
 
-*Last updated: 2026-12-28.*
+*Last updated: 2026-12-29.*
 
 Honmani is a free reader for Japanese books and manga for Android and Windows, published by CNFSD Labs. It has no
 account, no ads, no analytics and no tracking. CNFSD Labs does not receive any data from the app.
@@ -175,6 +175,14 @@ not your device's model or operating system version (progress sync sends the nam
   not found. AniList sees the title, your IP address and the app's name; no account, no identifier, no
   chapters and nothing about your reading. Switching it off deletes the covers it brought.
   AniList's own [terms and privacy policy](https://anilist.co/terms) apply.
+- **Your list on AniList, only if you sign in there** (Settings → Books, manga and sync → "Keep your AniList up to date"; off by
+  default): when you finish a manga chapter, Honmani looks the manga up on AniList (graphql.anilist.co) by its title, reads what
+  your list there says about it, and sets the chapter or volume number and whether you are reading or have finished it, over an encrypted
+  connection. AniList sees this with your account, your IP address and the app's name. You sign in on AniList's own page in the
+  browser; Honmani never sees your password. It keeps AniList's sign-in token encrypted on the device, uses it for nothing else, and
+  never backs it up; it also keeps your user name there and which manga belongs to which entry. Nothing about books or words is sent.
+  You can leave single manga out. "Sign out" deletes all of this from the device; your list stays with AniList, where you can delete it and
+  take back Honmani's access. AniList's own [terms and privacy policy](https://anilist.co/terms) apply.
 - **WaniKani, only when you start it** (Settings or Words → Tell Honmani what you already know → WaniKani):
   Honmani sends the read-only API token you pasted to WaniKani (api.wanikani.com), over an encrypted connection, and
   reads back which vocabulary words (and, if you ask, kanji) you have at Guru (stage 5) or above, to mark them as known. The token

@@ -215,6 +215,7 @@ the folder -> the settings row says "Cannot read ...", no error in the library.
 - A newer Mihon `.tachibk`, refresh -> a notice; Update never goes backwards, Skip never asks again for that file.
 - "Read text in advance" -> next chapters of started series first; "OCR" on another goes first; Cancel in the notification ends it.
 - "Get missing covers online" asks first; Network activity lists graphql.anilist.co and s4.anilist.co.
+- "Keep your AniList up to date": sign in through the browser and back into the app; finish a chapter -> the list there and the line on the manga's page move; airplane mode -> sent after the next start.
 
 ## Manga: viewer
 

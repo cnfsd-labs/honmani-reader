@@ -356,8 +356,6 @@ private fun Browser(
 @Composable
 private fun subtitle(work: AozoraWork): String {
     val parts = listOfNotNull(
-        // What the number beside it means.
-        work.difficulty?.let { difficultyLevel(it) },
         // Short, so the author fits beside it; the details have the characters too.
         work.characters?.let { shortLength(it) },
         work.author.takeIf { it.isNotEmpty() },
@@ -386,7 +384,7 @@ private fun WorkDetails(work: AozoraWork, download: AozoraDownload?, onAdd: () -
         )
         work.difficulty?.let { difficulty ->
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
-                DifficultyBadge(difficulty, description = stringResource(Res.string.aozora_difficulty, difficulty))
+                DifficultyBadge(difficulty, description = stringResource(Res.string.aozora_difficulty, difficulty), exact = true)
                 Text(
                     stringResource(Res.string.aozora_difficulty_details, difficultyBand(difficulty)),
                     style = MaterialTheme.typography.bodyMedium,

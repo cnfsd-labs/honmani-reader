@@ -82,10 +82,11 @@ import app.honmani.reader.sharedui.ai.AiSettingsSection
 import app.honmani.reader.sharedui.manga.MangaDisplaySheet
 import app.honmani.reader.sharedui.manga.MangaFolderRow
 import app.honmani.reader.sharedui.manga.MangaOnlineCoversSwitch
+import app.honmani.reader.sharedui.manga.MangaTrackingRow
 import app.honmani.reader.sharedui.manga.rememberMangaFolderAdder
 import app.honmani.reader.sharedui.ocr.OcrModelsCard
-import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.platform.LayoutMode
+import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.platform.LocalLayoutMode
 import app.honmani.reader.sharedui.platform.LocalPlatformActions
 import app.honmani.reader.sharedui.platform.PlatformBackHandler
@@ -597,6 +598,7 @@ private fun SettingsRowContent(
         SettingsRow.MANGA_FOLDERS -> MangaFoldersSettingsSection()
         SettingsRow.MIHON_AUTO_SYNC -> MihonAutoSyncSection()
         SettingsRow.MANGA_ONLINE_COVERS -> MangaOnlineCoversSwitch()
+        SettingsRow.MANGA_TRACKING -> MangaTrackingRow()
         SettingsRow.MANGA_SERVER_PLACES -> {
             val settings = LocalHonmaniContainer.current.mangaShelfSettings
             val on by settings.serverPlaces.collectAsStateWithLifecycle()

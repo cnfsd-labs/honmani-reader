@@ -61,19 +61,21 @@ import app.honmani.reader.data.library.LibraryExporter
 import app.honmani.reader.data.library.PronunciationDao
 import app.honmani.reader.data.library.WatchedFolder
 import app.honmani.reader.data.manga.AniListCovers
+import app.honmani.reader.data.manga.AniListTracker
 import app.honmani.reader.data.manga.MangaCoverFinder
 import app.honmani.reader.data.manga.MangaGrader
 import app.honmani.reader.data.manga.MangaLibraryStore
-import app.honmani.reader.data.manga.MangaPositions
-import app.honmani.reader.data.manga.MangaServerNotes
 import app.honmani.reader.data.manga.MangaOcrCache
 import app.honmani.reader.data.manga.MangaOcrModelStore
 import app.honmani.reader.data.manga.MangaOcrScheduler
 import app.honmani.reader.data.manga.MangaPageOcrService
 import app.honmani.reader.data.manga.MangaPictureStore
+import app.honmani.reader.data.manga.MangaPositions
 import app.honmani.reader.data.manga.MangaReadAhead
+import app.honmani.reader.data.manga.MangaServerNotes
 import app.honmani.reader.data.manga.MangaShelf
 import app.honmani.reader.data.manga.MangaShelfSettings
+import app.honmani.reader.data.manga.MangaTracking
 import app.honmani.reader.data.manga.TachibkSync
 import app.honmani.reader.data.net.LoginGate
 import app.honmani.reader.data.ocr.OcrModelCatalog
@@ -173,8 +175,8 @@ import app.honmani.reader.platform.KeyValueStore
 import app.honmani.reader.platform.inWriteTransaction
 import app.honmani.reader.readaloud.LibraryAudiobooks
 import app.honmani.reader.sharedui.manga.MangaFolders
-import app.honmani.reader.sharedui.manga.MangaServers
 import app.honmani.reader.sharedui.manga.MangaPictures
+import app.honmani.reader.sharedui.manga.MangaServers
 import app.honmani.reader.sharedui.manga.deleteOnlineCovers
 import app.honmani.reader.sharedui.manga.startChapterOcr
 import app.honmani.reader.sharedui.manga.writeOnlineCover
@@ -1328,6 +1330,10 @@ abstract class HonmaniContainer {
             write = { seriesId, bytes -> writeOnlineCover(filesDir, seriesId, bytes) },
             deleteAll = { deleteOnlineCovers(filesDir) },
         )
+    }
+
+    val mangaTracking: MangaTracking by lazy {
+        MangaTracking(applicationScope, { mangaLibraryStore.state }, deviceStore, credentialCipher, AniListTracker(), File(noBackupDir, "manga-tracking.json"))
     }
 
     fun setMangaOnlineCovers(on: Boolean) {

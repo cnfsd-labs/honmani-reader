@@ -83,7 +83,9 @@ class BookGrader(
                 logWarning("Honmani.difficulty", "Grading \"${book.title}\" ran out of memory; kept as score 0", e)
                 null
             }
+            // A file that is gone or unreadable by now keeps the grade it got when it was there.
             val difficulty = measured?.difficulty
+                ?: store.grades.value[book.contentHash]?.difficulty
                 ?: BookDifficulty(Difficulty.VERSION, score = 0, r95 = 0, kanjiShare = 0f, sentenceLength = 0f, words = 0, distinctWords = 0, unknownShare = 0f)
             store.save(book.contentHash, StoredDifficulty(difficulty, signature))
             graded++

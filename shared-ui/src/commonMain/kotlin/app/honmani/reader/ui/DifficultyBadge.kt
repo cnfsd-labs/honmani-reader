@@ -19,8 +19,9 @@ import app.honmani.reader.ui.theme.LocalEInk
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * A book's difficulty (1–100) as a small rounded label, for a cover corner or a list row.
- * [description] is what a screen reader says instead of the bare number.
+ * How hard a book is, as a small rounded label for a cover corner or a list row: the JLPT level it is about, "≈ N3",
+ * which says something to a beginner; the exact number (1–100) with [exact], where words beside it explain it.
+ * [description] is what a screen reader says instead.
  */
 @Composable
 fun DifficultyBadge(
@@ -29,6 +30,7 @@ fun DifficultyBadge(
     description: String = stringResource(Res.string.book_difficulty, difficulty),
     /** The reader's skill: a book that fits it stands out, in the colours of the book sheet's "Fits you". */
     skill: Int? = null,
+    exact: Boolean = false,
 ) {
     val fits = skill != null && BookFit.of(difficulty, skill) == BookFit.FITS
     val spoken = if (fits) "$description, ${stringResource(Res.string.book_fit_fits)}" else description
@@ -46,7 +48,8 @@ fun DifficultyBadge(
         modifier = modifier,
     ) {
         Text(
-            text = "$difficulty",
+            text = if (exact) "$difficulty" else difficultyShort(difficulty),
+            maxLines = 1,
             style = MaterialTheme.typography.labelMedium,
             modifier = Modifier
                 .padding(horizontal = 6.dp, vertical = 2.dp)

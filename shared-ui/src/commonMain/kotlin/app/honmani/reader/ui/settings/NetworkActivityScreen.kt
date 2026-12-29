@@ -37,6 +37,7 @@ import app.honmani.reader.sharedui.resources.network_purpose_free_books_book
 import app.honmani.reader.sharedui.resources.network_purpose_free_books_list
 import app.honmani.reader.sharedui.resources.network_purpose_manga_covers
 import app.honmani.reader.sharedui.resources.network_purpose_manga_ocr_models
+import app.honmani.reader.sharedui.resources.network_purpose_manga_tracking
 import app.honmani.reader.sharedui.resources.network_purpose_ocr_models
 import app.honmani.reader.sharedui.resources.network_purpose_sync
 import app.honmani.reader.sharedui.resources.network_purpose_voice
@@ -70,6 +71,7 @@ private fun NetworkPurpose.title(): StringResource = when (this) {
     NetworkPurpose.OCR_MODELS -> Res.string.network_purpose_ocr_models
     NetworkPurpose.MANGA_OCR_MODELS -> Res.string.network_purpose_manga_ocr_models
     NetworkPurpose.MANGA_COVERS -> Res.string.network_purpose_manga_covers
+    NetworkPurpose.MANGA_TRACKING -> Res.string.network_purpose_manga_tracking
     NetworkPurpose.AI_EXPLAIN -> Res.string.network_purpose_ai_explain
 }
 

@@ -83,7 +83,7 @@ class MangaCoverFinderTest {
         trouble = IOException("offline")
         finder.wake().join()
         assertNull(cover("A"))
-        trouble = CoverServerBusyException(1)
+        trouble = ServerBusyException(1)
         finder.wake().join()
         assertEquals(listOf("A", "A", "A"), asked)
         assertEquals("a", File(cover("A")!!).readText())

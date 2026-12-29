@@ -125,6 +125,20 @@ class BookGraderTest {
     }
 
     @Test
+    fun aBookWhoseFileIsGoneKeepsItsGrade() = runBlocking {
+        val store = DifficultyStore(folder.root)
+        library = listOf(book("a"))
+        grader(store).gradeAll()
+        val score = store.grades.value.getValue("a").difficulty.score
+
+        broken += "a"
+        sources = LexiconSources(listOf(jitendex), jiten.copy(revision = "2"))
+        assertEquals(1, grader(store).gradeAll())
+        assertEquals(score, store.grades.value.getValue("a").difficulty.score)
+        assertEquals(0, grader(store).gradeAll())
+    }
+
+    @Test
     fun withoutDictionariesNothingIsGraded() = runBlocking {
         sources = null
         val store = DifficultyStore(folder.root)

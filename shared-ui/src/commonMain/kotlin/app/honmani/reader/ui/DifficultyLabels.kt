@@ -12,6 +12,8 @@ import app.honmani.reader.sharedui.resources.difficulty_n2
 import app.honmani.reader.sharedui.resources.difficulty_n3
 import app.honmani.reader.sharedui.resources.difficulty_n4
 import app.honmani.reader.sharedui.resources.difficulty_n5
+import app.honmani.reader.sharedui.resources.difficulty_short
+import app.honmani.reader.sharedui.resources.difficulty_short_beyond
 import org.jetbrains.compose.resources.stringResource
 
 /** "Upper intermediate · ≈ JLPT N2", for a score on the 1–100 difficulty scale (books and skill). */
@@ -29,6 +31,13 @@ fun difficultyBand(score: Int): String {
         },
     )
     return stringResource(Res.string.difficulty_band, name, difficultyLevel(score))
+}
+
+/** "≈ N2", for the same score, where there is little room. */
+@Composable
+fun difficultyShort(score: Int): String {
+    val band = DifficultyBand.of(score)
+    return if (band == DifficultyBand.BEYOND_N1) stringResource(Res.string.difficulty_short_beyond) else stringResource(Res.string.difficulty_short, band.name)
 }
 
 /** "≈ JLPT N2", for the same score. */

@@ -95,6 +95,13 @@
                 <data android:mimeType="application/vnd.comicbook+zip" />
                 <data android:mimeType="application/x-cbz" />
             </intent-filter>
+            <!-- Back from AniList's sign-in page in the browser; taken only if the reader asked for it (MangaTracking.returned). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="honmani" android:host="anilist" />
+            </intent-filter>
             <!-- "Share" of EPUB files (shared text is handled separately below as a book or by LookupActivity). -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />

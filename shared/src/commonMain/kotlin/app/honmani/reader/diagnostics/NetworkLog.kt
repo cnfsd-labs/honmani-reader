@@ -23,6 +23,7 @@ enum class NetworkPurpose {
     OCR_MODELS,
     MANGA_OCR_MODELS,
     MANGA_COVERS,
+    MANGA_TRACKING,
     AI_EXPLAIN,
 }
 

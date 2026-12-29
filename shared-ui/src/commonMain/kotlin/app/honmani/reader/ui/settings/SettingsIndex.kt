@@ -1,5 +1,6 @@
 package app.honmani.reader.ui.settings
 
+import app.honmani.reader.data.manga.MangaTracking
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.about_title
 import app.honmani.reader.sharedui.resources.action_mark_known_from_anki
@@ -37,9 +38,6 @@ import app.honmani.reader.sharedui.resources.manga_display_title
 import app.honmani.reader.sharedui.resources.network_activity_summary
 import app.honmani.reader.sharedui.resources.network_activity_title
 import app.honmani.reader.sharedui.resources.reader_settings_all
-import app.honmani.reader.sharedui.resources.recordings_pack_details
-import app.honmani.reader.sharedui.resources.recordings_title
-import app.honmani.reader.sharedui.resources.search_words_recordings
 import app.honmani.reader.sharedui.resources.reader_settings_all_details
 import app.honmani.reader.sharedui.resources.reader_settings_book_gothic
 import app.honmani.reader.sharedui.resources.reader_settings_book_gothic_details
@@ -77,6 +75,8 @@ import app.honmani.reader.sharedui.resources.reader_settings_vertical_page_snap_
 import app.honmani.reader.sharedui.resources.reader_settings_volume_keys
 import app.honmani.reader.sharedui.resources.reader_settings_volume_keys_details
 import app.honmani.reader.sharedui.resources.reader_settings_word_marks
+import app.honmani.reader.sharedui.resources.recordings_pack_details
+import app.honmani.reader.sharedui.resources.recordings_title
 import app.honmani.reader.sharedui.resources.review_reminder
 import app.honmani.reader.sharedui.resources.review_reminder_details
 import app.honmani.reader.sharedui.resources.review_settings_auto_play
@@ -134,13 +134,15 @@ import app.honmani.reader.sharedui.resources.search_words_known_after
 import app.honmani.reader.sharedui.resources.search_words_known_words
 import app.honmani.reader.sharedui.resources.search_words_leave_out
 import app.honmani.reader.sharedui.resources.search_words_line_spacing
-import app.honmani.reader.sharedui.resources.search_words_margins
 import app.honmani.reader.sharedui.resources.search_words_manga_accent
 import app.honmani.reader.sharedui.resources.search_words_manga_display
 import app.honmani.reader.sharedui.resources.search_words_manga_folders
 import app.honmani.reader.sharedui.resources.search_words_manga_ocr_models
 import app.honmani.reader.sharedui.resources.search_words_manga_online_covers
 import app.honmani.reader.sharedui.resources.search_words_manga_read_ahead
+import app.honmani.reader.sharedui.resources.search_words_manga_server_places
+import app.honmani.reader.sharedui.resources.search_words_manga_tracking
+import app.honmani.reader.sharedui.resources.search_words_margins
 import app.honmani.reader.sharedui.resources.search_words_mihon_auto_sync
 import app.honmani.reader.sharedui.resources.search_words_network
 import app.honmani.reader.sharedui.resources.search_words_new_order
@@ -153,6 +155,7 @@ import app.honmani.reader.sharedui.resources.search_words_progress_sync
 import app.honmani.reader.sharedui.resources.search_words_random_accent
 import app.honmani.reader.sharedui.resources.search_words_reader
 import app.honmani.reader.sharedui.resources.search_words_reading_time
+import app.honmani.reader.sharedui.resources.search_words_recordings
 import app.honmani.reader.sharedui.resources.search_words_review_reminder
 import app.honmani.reader.sharedui.resources.search_words_reviews_per_day
 import app.honmani.reader.sharedui.resources.search_words_sounds
@@ -212,11 +215,12 @@ import app.honmani.reader.sharedui.resources.settings_manga_ocr_models_summary
 import app.honmani.reader.sharedui.resources.settings_manga_ocr_models_title
 import app.honmani.reader.sharedui.resources.settings_manga_online_covers_summary
 import app.honmani.reader.sharedui.resources.settings_manga_online_covers_title
-import app.honmani.reader.sharedui.resources.search_words_manga_server_places
-import app.honmani.reader.sharedui.resources.settings_manga_server_places_summary
-import app.honmani.reader.sharedui.resources.settings_manga_server_places_title
 import app.honmani.reader.sharedui.resources.settings_manga_read_ahead_summary
 import app.honmani.reader.sharedui.resources.settings_manga_read_ahead_title
+import app.honmani.reader.sharedui.resources.settings_manga_server_places_summary
+import app.honmani.reader.sharedui.resources.settings_manga_server_places_title
+import app.honmani.reader.sharedui.resources.settings_manga_tracking_summary
+import app.honmani.reader.sharedui.resources.settings_manga_tracking_title
 import app.honmani.reader.sharedui.resources.settings_mihon_auto_sync_summary
 import app.honmani.reader.sharedui.resources.settings_mihon_auto_sync_title
 import app.honmani.reader.sharedui.resources.settings_ocr_models_summary
@@ -301,6 +305,7 @@ enum class SettingsRow(val page: SettingsPage) {
     MANGA_DISPLAY(SettingsPage.BOOKS),
     MANGA_READ_AHEAD(SettingsPage.BOOKS),
     MANGA_ONLINE_COVERS(SettingsPage.BOOKS),
+    MANGA_TRACKING(SettingsPage.BOOKS),
     MANGA_SERVER_PLACES(SettingsPage.BOOKS),
     PROGRESS_SYNC(SettingsPage.BOOKS),
 
@@ -319,6 +324,7 @@ enum class SettingsRow(val page: SettingsPage) {
         AUTO_IMPORT -> hasCatalogs
         MOBILE_DATA -> hasCatalogs && !isDesktop
         KEEP_PLAYING, WIDGET, DIAGNOSTICS -> !isDesktop
+        MANGA_TRACKING -> MangaTracking.signInPage(isDesktop) != null
         else -> true
     }
 }
@@ -619,6 +625,10 @@ enum class SettingsEntry(
     MANGA_ONLINE_COVERS(
         SettingsPage.BOOKS, Res.string.settings_manga_online_covers_title, Res.string.settings_manga_online_covers_summary,
         SettingsRow.MANGA_ONLINE_COVERS, Res.string.search_words_manga_online_covers,
+    ),
+    MANGA_TRACKING(
+        SettingsPage.BOOKS, Res.string.settings_manga_tracking_title, Res.string.settings_manga_tracking_summary,
+        SettingsRow.MANGA_TRACKING, Res.string.search_words_manga_tracking,
     ),
     MANGA_SERVER_PLACES(
         SettingsPage.BOOKS, Res.string.settings_manga_server_places_title, Res.string.settings_manga_server_places_summary,

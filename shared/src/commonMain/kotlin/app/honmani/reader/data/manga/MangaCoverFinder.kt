@@ -63,7 +63,7 @@ class MangaCoverFinder(
     private suspend fun <T> asking(request: suspend () -> T): T {
         val answer = try {
             request()
-        } catch (e: CoverServerBusyException) {
+        } catch (e: ServerBusyException) {
             if (e.seconds > MAX_WAIT_S) throw e
             delay(e.seconds.coerceAtLeast(1) * 1000)
             if (!enabled()) throw e

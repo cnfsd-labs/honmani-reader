@@ -27,6 +27,9 @@ data class ReviewSummary(
     val forecast: List<Int> = emptyList(),
 )
 
+/** A forecast (cards due by day, today first) with the [new] words that wait today: "to review today" counts them, too. */
+fun List<Int>.withNewToday(new: Int): List<Int> = if (isEmpty()) this else listOf(first() + new) + drop(1)
+
 /**
  * Real reviews of a period and the estimated time on them ([ReviewStats.timeSpent]), milliseconds; the share of words
  * remembered ([ReviewStats.retention], null without any) and the reviews of each day that had some.

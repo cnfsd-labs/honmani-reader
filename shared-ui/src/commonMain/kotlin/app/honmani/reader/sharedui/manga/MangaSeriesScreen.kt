@@ -422,6 +422,8 @@ fun MangaSeriesScreen(
                 )
             }
 
+            item(key = "tracking") { MangaTrackingLine(series) }
+
             if (ocrJob.status == MangaOcrJobStatus.FAILED && ocrJob.seriesId == seriesId) {
                 item(key = "ocr-error") {
                     Surface(

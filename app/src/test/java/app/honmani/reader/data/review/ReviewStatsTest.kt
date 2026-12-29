@@ -134,4 +134,10 @@ class ReviewStatsTest {
         assertEquals(ReviewStats.OUTLOOK_DAYS, outlook.perDay.size)
         assertEquals(listOf(1, 1), listOf(outlook.perDay.first(), outlook.perDay.last()))
     }
+
+    @Test
+    fun newWordsOfTodayCountInTheForecast() {
+        assertEquals(listOf(5, 0, 2), listOf(1, 0, 2).withNewToday(4))
+        assertEquals(emptyList<Int>(), emptyList<Int>().withNewToday(4))
+    }
 }

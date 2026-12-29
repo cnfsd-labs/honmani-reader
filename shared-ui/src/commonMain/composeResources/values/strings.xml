@@ -131,7 +131,7 @@
     <string name="settings_sounds">Sounds</string>
     <string name="settings_sounds_details">Soft sounds for bookmarks, saved words, reviews, and milestones, at media volume.</string>
     <string name="settings_cover_difficulty">Difficulty on covers</string>
-    <string name="settings_cover_difficulty_details">Each book's difficulty (1–100) in a corner of its cover, in colour when the book fits your skill</string>
+    <string name="settings_cover_difficulty_details">About which JLPT level each book needs, in a corner of its cover, in colour when the book fits your skill</string>
     <string name="settings_reader">Reader settings</string>
     <string name="settings_reader_details">Font, size, colours, vertical or horizontal text, page turning</string>
     <string name="settings_diagnostics_details">Prepares the reader's log and the last crash for you to share, for reporting a problem</string>
@@ -250,8 +250,8 @@
     <string name="aozora_search">Search by title or author</string>
     <string name="aozora_include_old">Include old spelling (旧仮名・旧字)</string>
     <plurals name="aozora_count">
-        <item quantity="one">%1$s work (%2$s) · number: difficulty 1–100</item>
-        <item quantity="other">%1$s works (%2$s) · number: difficulty 1–100</item>
+        <item quantity="one">%1$s work (%2$s) · with their JLPT level</item>
+        <item quantity="other">%1$s works (%2$s) · with their JLPT level</item>
     </plurals>
     <string name="aozora_level_beyond">N1+</string>
     <string name="aozora_no_results">No works match.</string>
@@ -635,7 +635,7 @@
     <string name="action_unignore_word">Stop ignoring</string>
     <string name="ignored_words_open">Ignored and not reviewed</string>
     <string name="ignored_words_title">Ignored words</string>
-    <string name="ignored_words_hint">Ignored words get no marks in books and are left out of counts and review. Lookups still work.</string>
+    <string name="ignored_words_hint">Ignored words are not highlighted in books and are left out of counts and review. Lookups still work.</string>
     <string name="ignored_words_empty">No ignored words. Ignore a name or a wrong split from the lookup panel (\u22EE) or a word in this list.</string>
     <string name="paused_words_title">Not reviewed</string>
     <string name="paused_words_hint">Words you took out of your reviews. They keep their place and their progress.</string>
@@ -727,12 +727,13 @@
     <string name="network_purpose_ocr_models">OCR model download</string>
     <string name="network_purpose_manga_ocr_models">Manga OCR model download</string>
     <string name="network_purpose_manga_covers">Manga covers</string>
+    <string name="network_purpose_manga_tracking">AniList list</string>
     <string name="network_purpose_ai_explain">AI explanation</string>
     <string name="reader_menu_contents">Contents</string>
     <!-- Over the first book ever opened, until the first page is turned -->
-    <string name="reader_turn_hint_vertical">Swipe right for the next page: this book reads from right to left. Tap a word to look it up.</string>
-    <string name="reader_turn_hint_horizontal">Swipe left for the next page. Tap a word to look it up.</string>
-    <string name="reader_turn_hint_scroll">Swipe to read on. Tap a word to look it up.</string>
+    <string name="reader_turn_hint_vertical">Swipe right for the next page: this book reads from right to left. Tap a word to look it up, or the bottom edge for the menu.</string>
+    <string name="reader_turn_hint_horizontal">Swipe left for the next page. Tap a word to look it up, or the bottom edge for the menu.</string>
+    <string name="reader_turn_hint_scroll">Swipe to read on. Tap a word to look it up, or the bottom edge for the menu.</string>
     <!-- Once, after the first lookup in a book -->
     <string name="reader_saved_hint">Words you look up are saved in Words, for review, and stay marked in the book while you learn them. Particles and names are left out.</string>
     <string name="reader_menu_hint">Swipe up or tap the bottom edge for the reader menu</string>
@@ -815,7 +816,7 @@
         <item quantity="other">%1$d matches</item>
     </plurals>
     <string name="reader_menu_slider">Go to a place in the book</string>
-    <string name="reader_menu_slider_label">%1$s / %2$s</string>
+    <string name="reader_menu_slider_label">%1$s / %2$s characters</string>
     <string name="reader_menu_chapter_left">%1$s left in this chapter</string>
     <string name="reader_menu_book_left">%1$s in the book</string>
     <string name="reader_menu_add_bookmark">Add bookmark</string>
@@ -1430,7 +1431,7 @@
     <string name="lookup_dont_count">Don't save this lookup</string>
     <string name="lookup_dont_count_note">Takes back this one lookup</string>
     <string name="lookup_star_note">Review starred words on their own, find them in one list</string>
-    <string name="lookup_mark_known_note">No more marks in books</string>
+    <string name="lookup_mark_known_note">No longer highlighted in books</string>
     <string name="lookup_not_counted">Lookup of %1$s not saved</string>
     <string name="lookup_copy_word">Copy word</string>
     <string name="lookup_copy_sentence">Copy sentence</string>
@@ -1489,7 +1490,7 @@
     <string name="how_starred_title">Starred words</string>
     <string name="how_starred_body">A star puts a word at the top of the list and lets you review just the starred words. Use it for words you really want to remember.</string>
     <string name="how_ignored_title">Ignored words</string>
-    <string name="how_ignored_body">Ignore a name or a wrong split and it gets no marks in books and is left out of counts and review. Lookups still work. You can bring an ignored word back from the menu, under Ignored and not reviewed. The words you took out of the reviews are there too.</string>
+    <string name="how_ignored_body">Ignore a name or a wrong split and it is no longer highlighted in books and is left out of counts and review. Lookups still work. You can bring an ignored word back from the menu, under Ignored and not reviewed. The words you took out of the reviews are there too.</string>
     <plurals name="review_page_cards">
         <item quantity="one">card today</item>
         <item quantity="other">cards today</item>
@@ -1658,8 +1659,8 @@
     <string name="review_lookups_note">“Only starred”: the others stay in your word list and are not asked. Changeable in Review settings.</string>
     <string name="review_lookups_starred">Only starred</string>
     <string name="review_lookups_all">All of them</string>
-    <string name="review_left_new_again">%1$d left · %2$d new · %3$d again</string>
-    <string name="review_left_again">%1$d left · %2$d again</string>
+    <string name="review_left_new_again">%1$d left · %2$d new · %3$d once more</string>
+    <string name="review_left_again">%1$d left · %2$d once more</string>
     <string name="review_left_new">%1$d left · %2$d new</string>
     <string name="review_left">%1$d left</string>
     <string name="review_show_answer">Show answer</string>
@@ -1772,7 +1773,7 @@
     <string name="review_open_in_book">Open in book</string>
     <string name="review_open_in_manga">Open in manga</string>
     <string name="review_not_a_word">Not a word</string>
-    <string name="review_not_a_word_note">No marks in books, no reviews</string>
+    <string name="review_not_a_word_note">Not highlighted in books, no reviews</string>
     <string name="review_remove">Remove</string>
     <string name="review_edit_title">Meaning of %1$s</string>
     <string name="review_edit_senses">Or choose from the dictionary</string>
@@ -2288,6 +2289,10 @@
     <string name="difficulty_n2">Upper intermediate</string>
     <string name="difficulty_n1">Advanced</string>
     <string name="difficulty_beyond_n1">Native-level</string>
+    <!-- On covers, very little room: about JLPT N3 -->
+    <string name="difficulty_short">≈ %1$s</string>
+    <!-- On covers: harder than JLPT N1 -->
+    <string name="difficulty_short_beyond">N1+</string>
     <string name="difficulty_jlpt">≈ JLPT %1$s</string>
     <string name="difficulty_jlpt_beyond">beyond JLPT N1</string>
     <string name="difficulty_band">%1$s · %2$s</string>
@@ -2869,6 +2874,34 @@
     <string name="settings_manga_online_covers_title">Get missing covers online</string>
     <string name="settings_manga_online_covers_summary">Finds covers on AniList for manga that would show their first page. Sends their titles to AniList.</string>
     <string name="search_words_manga_online_covers">manga cover picture image anilist online internet download</string>
+    <string name="settings_manga_tracking_title">Keep your AniList up to date</string>
+    <string name="settings_manga_tracking_summary">Honmani tells your manga list on AniList which chapter you finished.</string>
+    <string name="search_words_manga_tracking">manga anilist track tracking tracker list progress chapter myanimelist account sign in login</string>
+    <string name="manga_tracking_signed_in">Signed in as %1$s</string>
+    <string name="manga_tracking_ended">Your AniList sign-in has ended. Sign in again in Settings.</string>
+    <string name="manga_tracking_ask">With an AniList account you can keep your list there up to date: when you finish a chapter, Honmani sends the manga and the chapter number to AniList (anilist.co). It finds the manga by its title; you can choose another one on the manga’s page.\n\nNothing is sent about chapters you read before signing in, about books or about words. Your password goes to AniList only, on its own page.</string>
+    <string name="manga_tracking_how">From the next chapter you finish, your list moves along, and only ever forward. On each manga’s page you can see what was sent, choose another entry, or leave the manga out.</string>
+    <string name="manga_tracking_open">Open AniList and copy the code</string>
+    <string name="manga_tracking_token">Code from AniList</string>
+    <string name="manga_tracking_sign_in">Sign in</string>
+    <string name="manga_tracking_sign_out">Sign out</string>
+    <string name="manga_tracking_checking">Asking AniList…</string>
+    <string name="manga_tracking_refused">AniList didn’t accept the sign-in. Try it once more.</string>
+    <string name="manga_tracking_no_connection">AniList can’t be reached right now. Check your connection and try again.</string>
+    <string name="manga_tracking_not_saved">This device could not keep the sign-in safely, so you are not signed in.</string>
+    <string name="manga_tracking_next">AniList: from the next chapter you finish</string>
+    <string name="manga_tracking_waiting">AniList: not sent yet</string>
+    <string name="manga_tracking_chapter">AniList knows you read chapter %1$d</string>
+    <string name="manga_tracking_volume">AniList knows you read volume %1$d</string>
+    <string name="manga_tracking_not_found">Not found on AniList for certain · Choose it</string>
+    <string name="manga_tracking_skipped">Not sent to AniList</string>
+    <string name="manga_tracking_choose">Which manga is it on AniList?</string>
+    <string name="manga_tracking_now">Now: %1$s</string>
+    <string name="manga_tracking_search">Title</string>
+    <string name="manga_tracking_none">AniList knows no manga of that name.</string>
+    <string name="manga_tracking_chapters">%1$d chapters</string>
+    <string name="manga_tracking_chosen">Chosen</string>
+    <string name="manga_tracking_skip">Don’t send this manga</string>
     <string name="settings_manga_server_places_title">Keep your page on your manga server</string>
     <string name="settings_manga_server_places_summary">Chapters from your own Komga or Kavita open where you left them on another device, and the server learns what you read here.</string>
     <string name="search_words_manga_server_places">manga komga kavita opds server sync progress page position other device tablet</string>
