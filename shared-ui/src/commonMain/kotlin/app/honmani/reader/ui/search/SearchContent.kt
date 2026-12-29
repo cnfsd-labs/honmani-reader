@@ -1,5 +1,6 @@
 package app.honmani.reader.ui.search
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,12 +32,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
@@ -67,6 +70,7 @@ import app.honmani.reader.sharedui.resources.search_in_your_words
 import app.honmani.reader.sharedui.resources.search_nothing_found
 import app.honmani.reader.sharedui.resources.search_recent_words
 import app.honmani.reader.sharedui.resources.words_search_clear
+import app.honmani.reader.ui.ClearFocusWithKeyboard
 import app.honmani.reader.ui.onboarding.noDictionariesText
 import app.honmani.reader.ui.text.rememberTypedText
 import app.honmani.reader.ui.theme.ja
@@ -90,10 +94,14 @@ fun SearchField(
         typed.type(value)?.let(onQuery)
     }
     var picking by rememberSaveable { mutableStateOf(false) }
+    var focused by remember { mutableStateOf(false) }
+    ClearFocusWithKeyboard()
     // A thin pill: the page puts it at the bottom, within the thumb's reach.
     Surface(
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        // As the app's other search fields have it.
+        border = if (focused) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 48.dp).padding(start = 16.dp)) {
@@ -122,6 +130,7 @@ fun SearchField(
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRequester(focusRequester)
+                        .onFocusChanged { focused = it.isFocused }
                         .semantics { contentDescription = hint },
                 )
             }

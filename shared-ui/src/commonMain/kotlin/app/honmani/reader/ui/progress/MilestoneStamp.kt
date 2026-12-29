@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
@@ -133,8 +134,8 @@ internal fun SealStamp(
                 scaleY = scaleX
                 alpha = (press.value * 2.5f).coerceIn(0f, 1f)
             }
-            .drawBehind { if (paper != null) drawPath(outline(round), paper) }
-            .padding(if (paper != null) 2.5.dp else 0.dp),
+            // Within the ink, seen where that is cut out: a rim around it made a sticker of the seal.
+            .drawBehind { if (paper != null) scale(0.96f, 0.96f) { drawPath(outline(round), paper) } },
     ) {
         // The seal is cut out of the ink, so it needs a layer of its own.
         Canvas(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
@@ -143,7 +144,8 @@ internal fun SealStamp(
             // A fine line inside the edge, as carved.
             withTransform({ scale(0.90f, 0.90f) }) { drawPath(edge, cut.first, style = Stroke(1.1.dp.toPx()), blendMode = cut.second) }
             characters(columns, round, measurer, style, cut.first, cut.second)
-            if (!eInk) wear(Random(seed))
+            // On a cover it is so small that worn ink looks like dirt.
+            if (!eInk && paper == null) wear(Random(seed))
         }
     }
 }

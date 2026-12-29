@@ -191,6 +191,7 @@ import app.honmani.reader.ui.library.ContinueBubble
 import app.honmani.reader.ui.library.CoverColumns
 import app.honmani.reader.ui.library.COVER_LEVEL_BOTTOM
 import app.honmani.reader.ui.library.CoverProgress
+import app.honmani.reader.ui.library.FinishedSeal
 import app.honmani.reader.ui.library.quietText
 import app.honmani.reader.ui.library.FinishedLink
 import app.honmani.reader.ui.library.ListColumns
@@ -933,14 +934,7 @@ private fun MangaCard(
             }
             if (inProgress) CoverProgress(entry.progress, Modifier.align(Alignment.BottomCenter))
             if (selected == true) SelectedCover()
-            if (entry.status == MangaSeriesStatus.FINISHED) {
-                Icon(
-                    imageVector = Icons.Filled.CheckCircle,
-                    contentDescription = stringResource(Res.string.library_filter_finished),
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).background(MaterialTheme.colorScheme.surface, CircleShape),
-                )
-            }
+            if (entry.status == MangaSeriesStatus.FINISHED) FinishedSeal(entry.series.seriesId.hashCode(), Modifier.align(Alignment.TopEnd))
         }
         BookTitle(
             entry.series.title,

@@ -158,20 +158,7 @@ internal fun BookCard(
                 )
             }
             if (book.status == ReadingStatus.FINISHED) {
-                // The seal it got when it was finished.
-                val finished = stringResource(Res.string.library_filter_finished)
-                SealStamp(
-                    columns = FINISHED_SEAL,
-                    round = true,
-                    seed = book.id.hashCode(),
-                    fresh = false,
-                    paper = SEAL_PAPER,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(4.dp)
-                        .size(30.dp)
-                        .clearAndSetSemantics { contentDescription = finished },
-                )
+                FinishedSeal(book.id.hashCode(), Modifier.align(Alignment.TopEnd))
             }
             if (opening) {
                 MotionSpinner(modifier = Modifier.align(Alignment.Center))
@@ -215,6 +202,23 @@ internal fun BookCard(
             }
         }
     }
+}
+
+/** The seal a book or series got when it was finished, for the upper right corner of its cover. */
+@Composable
+internal fun FinishedSeal(seed: Int, modifier: Modifier = Modifier) {
+    val finished = stringResource(Res.string.library_filter_finished)
+    SealStamp(
+        columns = FINISHED_SEAL,
+        round = true,
+        seed = seed,
+        fresh = false,
+        paper = SEAL_PAPER,
+        modifier = modifier
+            .padding(5.dp)
+            .size(28.dp)
+            .clearAndSetSemantics { contentDescription = finished },
+    )
 }
 
 /** For the line under a title: in some colour themes [androidx.compose.material3.ColorScheme.onSurfaceVariant] is nearly the title's colour. */

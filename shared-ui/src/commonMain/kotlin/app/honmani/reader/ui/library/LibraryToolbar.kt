@@ -66,6 +66,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -121,7 +122,7 @@ import app.honmani.reader.sharedui.resources.sort_easiest
 import app.honmani.reader.sharedui.resources.sort_hardest
 import app.honmani.reader.sharedui.resources.sort_recent
 import app.honmani.reader.sharedui.resources.sort_title
-import app.honmani.reader.ui.ClearFocusWithKeyboard
+import app.honmani.reader.ui.OnKeyboardAway
 import app.honmani.reader.ui.text.rememberTypedText
 import app.honmani.reader.ui.theme.ja
 import org.jetbrains.compose.resources.StringResource
@@ -339,7 +340,9 @@ internal fun ToolbarSearchField(query: String, hint: String, onSearch: (String) 
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
     LaunchedEffect(Unit) { focus.requestFocus() }
-    ClearFocusWithKeyboard()
+    // One Back for the keyboard and the search. The keyboard's own search key takes the focus first: the results stay.
+    var focused by remember { mutableStateOf(false) }
+    OnKeyboardAway { if (focused) onEndSearch() }
     val typed = rememberTypedText(query)
     OutlinedTextField(
         value = typed.field,
@@ -366,7 +369,8 @@ internal fun ToolbarSearchField(query: String, hint: String, onSearch: (String) 
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 6.dp)
-            .focusRequester(focus),
+            .focusRequester(focus)
+            .onFocusChanged { focused = it.isFocused },
     )
 }
 
