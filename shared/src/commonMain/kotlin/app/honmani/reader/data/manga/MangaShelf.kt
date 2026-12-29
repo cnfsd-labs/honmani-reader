@@ -203,6 +203,12 @@ data class MangaPageLook(val dim: Float = 0f, val warm: Float = 0f, val inverted
     }
 }
 
+/** How large a page is shown before the reader zooms: all of it, or as wide or as high as the screen. */
+enum class MangaPageFit { WHOLE, WIDTH, HEIGHT }
+
+/** What becomes of a page wider than high, usually two pages scanned as one, on an upright screen. */
+enum class MangaWidePages { WHOLE, HALVES }
+
 /** How the library's manga side was left, and whether text is read in advance; for this device only. */
 class MangaShelfSettings(private val store: KeyValueStore) {
     private val _open = MutableStateFlow(store.getBoolean(KEY_OPEN, false))
@@ -243,6 +249,16 @@ class MangaShelfSettings(private val store: KeyValueStore) {
 
     /** A page is read one panel after the other, each as large as the screen allows. */
     val panelByPanel: StateFlow<Boolean> = _panels.asStateFlow()
+
+    private val _pageFit = MutableStateFlow(
+        MangaPageFit.entries.firstOrNull { it.name == store.getString(KEY_PAGE_FIT, null) } ?: MangaPageFit.WHOLE,
+    )
+    val pageFit: StateFlow<MangaPageFit> = _pageFit.asStateFlow()
+
+    private val _widePages = MutableStateFlow(
+        MangaWidePages.entries.firstOrNull { it.name == store.getString(KEY_WIDE_PAGES, null) } ?: MangaWidePages.WHOLE,
+    )
+    val widePages: StateFlow<MangaWidePages> = _widePages.asStateFlow()
 
     // "milliseconds per page/pages counted"
     private val _pace = MutableStateFlow(
@@ -398,6 +414,16 @@ class MangaShelfSettings(private val store: KeyValueStore) {
         _panels.value = on
     }
 
+    fun setPageFit(fit: MangaPageFit) {
+        store.edit { putString(KEY_PAGE_FIT, fit.name) }
+        _pageFit.value = fit
+    }
+
+    fun setWidePages(pages: MangaWidePages) {
+        store.edit { putString(KEY_WIDE_PAGES, pages.name) }
+        _widePages.value = pages
+    }
+
     fun setPairSideways(on: Boolean) {
         store.edit { putBoolean(KEY_PAIR_SIDEWAYS, on) }
         _pairSideways.value = on
@@ -429,6 +455,8 @@ class MangaShelfSettings(private val store: KeyValueStore) {
         const val KEY_READ_AHEAD = "manga_read_ahead"
         const val KEY_CROP = "manga_crop_margins"
         const val KEY_PANELS = "manga_panel_by_panel"
+        const val KEY_PAGE_FIT = "manga_page_fit"
+        const val KEY_WIDE_PAGES = "manga_wide_pages"
         const val KEY_PACE = "manga_page_pace"
         const val PACE_PAGES = 5L
         const val PACE_MEMORY = 30L

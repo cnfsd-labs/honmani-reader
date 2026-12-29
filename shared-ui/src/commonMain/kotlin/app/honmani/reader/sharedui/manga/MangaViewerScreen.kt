@@ -142,9 +142,11 @@ import app.honmani.reader.data.manga.MangaEdgeTaps
 import app.honmani.reader.data.manga.MangaLibraryStore
 import app.honmani.reader.data.manga.MangaOcrModelCatalog
 import app.honmani.reader.data.manga.MangaOcrSource
+import app.honmani.reader.data.manga.MangaPageFit
 import app.honmani.reader.data.manga.MangaPageOcr
 import app.honmani.reader.data.manga.MangaReadingMode
 import app.honmani.reader.data.manga.MangaRotation
+import app.honmani.reader.data.manga.MangaWidePages
 import app.honmani.reader.data.ocr.PlatformImages
 import app.honmani.reader.data.stats.ReadingDayEntity
 import app.honmani.reader.lookup.LookupGroups
@@ -327,6 +329,10 @@ fun MangaViewerScreen(
     val readingMode = MangaViewerState.shownMode(chosenMode, pairOnlyWide, pairSideways && !panelByPanel, wide = window.width > window.height)
     // The cover stands alone, unless the pairs of this series only fit together the other way round.
     val coverSingle = series?.pairedFromCover != true
+    // Double pages found so far: next to another one they would have half of the screen. Known when a page is loaded.
+    var wide by remember(seriesId, chapterKey) { mutableStateOf(emptySet<Int>()) }
+    val pageFit by container.mangaShelfSettings.pageFit.collectAsState()
+    val widePages by container.mangaShelfSettings.widePages.collectAsState()
     val seriesTitle = series?.title.orEmpty()
     val chapterTitle = chapter?.title ?: chapterKey
     var hudVisible by remember { mutableStateOf(true) }
@@ -443,6 +449,11 @@ fun MangaViewerScreen(
     val cropAll by container.mangaShelfSettings.cropMargins.collectAsState()
     val cropMargins = series?.cropMargins ?: cropAll
     val byPanel = panelByPanel && (readingMode == MangaReadingMode.RTL_PAGED || readingMode == MangaReadingMode.LTR_PAGED || readingMode == MangaReadingMode.VERTICAL_SNAP)
+    val splitWide = widePages == MangaWidePages.HALVES && !MangaViewerState.isContinuousOrPair(readingMode) &&
+        MangaGestureMath.isUpright(window.width.toFloat() / window.height.coerceAtLeast(1))
+    // Pages are gone through in parts: their panels, or the halves of a double page.
+    val inSteps = byPanel || splitWide
+    val fit = if (byPanel) MangaPageFit.WHOLE else pageFit
     var drawBoxMode by remember { mutableStateOf(false) }
     var showModeMenu by remember { mutableStateOf(false) }
     var showEndOverlay by remember(seriesId, chapterKey) { mutableStateOf(false) }
@@ -475,12 +486,12 @@ fun MangaViewerScreen(
     var tappedBubbleId by remember(seriesId, chapterKey) { mutableStateOf<String?>(null) }
     var findingWord by remember(seriesId, chapterKey) { mutableStateOf<Job?>(null) }
 
-    var currentStepIndex by remember(seriesId, chapterKey, readingMode, coverSingle) {
-        mutableIntStateOf(MangaViewerState.stepIndexForPage(readingMode, currentPageIndex, pageCount, coverSingle))
+    var currentStepIndex by remember(seriesId, chapterKey, readingMode, coverSingle, wide) {
+        mutableIntStateOf(MangaViewerState.stepIndexForPage(readingMode, currentPageIndex, pageCount, coverSingle, wide))
     }
 
     // Each page keeps its own controller: a page's gesture handlers hold on to the one they started with.
-    val zoomControllers = remember(seriesId, chapterKey, readingMode, coverSingle) { HashMap<Int, MangaZoomController>() }
+    val zoomControllers = remember(seriesId, chapterKey, readingMode, coverSingle, wide) { HashMap<Int, MangaZoomController>() }
     fun zoomControllerOf(step: Int): MangaZoomController = zoomControllers.getOrPut(step) { MangaZoomController() }
 
     /** The magnification while the pages are one below the other. */
@@ -588,12 +599,12 @@ fun MangaViewerScreen(
     LaunchedEffect(currentPageIndex, pageCount, readingMode) {
         if (pageCount <= 0) return@LaunchedEffect
         markActivity()
-        stats.show(MangaViewerState.pagesShownWith(readingMode, currentPageIndex, pageCount, coverSingle), System.currentTimeMillis())
+        stats.show(MangaViewerState.pagesShownWith(readingMode, currentPageIndex, pageCount, coverSingle, wide), System.currentTimeMillis())
 
         if (!turned && currentPageIndex == atPage) return@LaunchedEffect
         val reachedEnd = when (readingMode) {
             MangaReadingMode.DOUBLE_SPREAD -> {
-                val spreads = MangaGestureMath.buildSpreads(pageCount, coverSingle = coverSingle)
+                val spreads = MangaGestureMath.buildSpreads(pageCount, coverSingle = coverSingle, wide = wide)
                 val spread = spreads.getOrNull(MangaGestureMath.spreadIndexForPage(spreads, currentPageIndex))
                 spread != null && (spread.rightPageIndex >= pageCount - 1 || (spread.leftPageIndex ?: -1) >= pageCount - 1)
             }
@@ -625,13 +636,13 @@ fun MangaViewerScreen(
 
     // Load OCR for visible pages (Mokuro -> cache -> on-device Manga OCR) and prefetch lookahead.
     var continuousPages by remember(seriesId, chapterKey, readingMode) { mutableStateOf(emptyList<Int>()) }
-    val visiblePageIndices = remember(currentPageIndex, pageCount, readingMode, coverSingle, continuousPages) {
-        continuousPages.ifEmpty { MangaViewerState.pagesShownWith(readingMode, currentPageIndex, pageCount, coverSingle) }
+    val visiblePageIndices = remember(currentPageIndex, pageCount, readingMode, coverSingle, wide, continuousPages) {
+        continuousPages.ifEmpty { MangaViewerState.pagesShownWith(readingMode, currentPageIndex, pageCount, coverSingle, wide) }
     }
 
     // A pair counts as both its pages; a strip only as the page it is at.
-    val pagesTogether = remember(currentPageIndex, pageCount, readingMode, coverSingle) {
-        MangaViewerState.pagesShownWith(readingMode, currentPageIndex, pageCount, coverSingle)
+    val pagesTogether = remember(currentPageIndex, pageCount, readingMode, coverSingle, wide) {
+        MangaViewerState.pagesShownWith(readingMode, currentPageIndex, pageCount, coverSingle, wide)
     }
 
     LaunchedEffect(openedChapter, visiblePageIndices, mangaOcrInstalled, readingMode) {
@@ -912,7 +923,7 @@ fun MangaViewerScreen(
             showStartCard -> showStartCard = false
             activeLookup != null -> activeLookup = null
             drawBoxMode -> drawBoxMode = false
-            activeZoomController.isZoomed && !activeZoomController.onPanel -> activeZoomController.reset()
+            activeZoomController.isMagnified && !activeZoomController.onPanel -> activeZoomController.reset()
             readingMode == MangaReadingMode.CONTINUOUS_VERTICAL && stripZoom.isZoomed -> stripZoom.reset()
             else -> onBack()
         }
@@ -942,7 +953,7 @@ fun MangaViewerScreen(
 
     // Read on elsewhere: there, unless pages were turned here before the server answered.
     val stepOfPage by rememberUpdatedState { page: Int ->
-        if (pageCount == 0) null else MangaViewerState.stepIndexForPage(readingMode, page.coerceAtMost(pageCount - 1), pageCount, coverSingle)
+        if (pageCount == 0) null else MangaViewerState.stepIndexForPage(readingMode, page.coerceAtMost(pageCount - 1), pageCount, coverSingle, wide)
     }
     LaunchedEffect(seriesId, chapterKey) {
         if (atPage != null || fromEnd) return@LaunchedEffect
@@ -986,7 +997,11 @@ fun MangaViewerScreen(
     }
 
     // Where the last turn leads and when it began: a quick second one goes on from there, not from the page still leaving.
-    val turningTo = remember(seriesId, chapterKey, readingMode, coverSingle) { longArrayOf(-1L, 0L) }
+    val turningTo = remember(seriesId, chapterKey, readingMode, coverSingle, wide) { longArrayOf(-1L, 0L) }
+
+    /** The page a turn starts from: the one being turned to, right after another turn. */
+    fun stepNow(): Int =
+        if (turningTo[0] >= 0 && System.currentTimeMillis() - turningTo[1] < TURN_MS * 2) turningTo[0].toInt() else currentStepIndex
 
     fun turnPage(direction: PageTurnDirection) {
         markActivity()
@@ -1001,8 +1016,8 @@ fun MangaViewerScreen(
             return
         }
         val now = System.currentTimeMillis()
-        val from = if (turningTo[0] >= 0 && now - turningTo[1] < TURN_MS * 2) turningTo[0].toInt() else currentStepIndex
-        if (byPanel && zoomControllerOf(from).stepPanel(forward = direction == PageTurnDirection.NEXT)) {
+        val from = stepNow()
+        if (inSteps && zoomControllerOf(from).stepPanel(forward = direction == PageTurnDirection.NEXT)) {
             // The next panel is what counts now, as after a page turned by hand.
             hudVisible = false
             return
@@ -1013,13 +1028,14 @@ fun MangaViewerScreen(
             direction = direction,
             pageCount = pageCount,
             coverSingle = coverSingle,
+            wide = wide,
         )
         if (target == null) {
             if (direction == PageTurnDirection.NEXT) showEnd() else showStart()
         } else {
             turningTo[0] = target.toLong()
             turningTo[1] = now
-            if (byPanel) {
+            if (inSteps) {
                 zoomControllerOf(target).showPanel(if (direction == PageTurnDirection.NEXT) 0 else LAST_PANEL)
             } else {
                 activeZoomController.reset()
@@ -1028,11 +1044,20 @@ fun MangaViewerScreen(
         }
     }
 
+    fun cardShown() = showEndOverlay || showStartCard
+
+    /** Moves a page larger than the window on, if there is more of it that way. */
+    fun panOn(step: Int, direction: PageTurnDirection): Boolean {
+        if (cardShown() || zoomControllerOf(step).panOn?.invoke(direction == PageTurnDirection.NEXT) != true) return false
+        hudVisible = false
+        return true
+    }
+
     /** Keys: a page, or in continuous mode part of a window (a strip there can be many windows long). */
     fun turnByKey(direction: PageTurnDirection, windowShare: Float = 0.85f) {
         val scroll = scrollByWindow
         if (scroll == null) {
-            turnPage(direction)
+            if (panOn(stepNow(), direction)) markActivity() else turnPage(direction)
         } else {
             markActivity()
             scroll(if (direction == PageTurnDirection.NEXT) windowShare else -windowShare)
@@ -1049,16 +1074,62 @@ fun MangaViewerScreen(
         onDispose { actions.setVolumePageTurn(null) }
     }
 
-    fun handleTapZone(normalizedX: Float, spot: PageSpot? = null) {
+    /** The page the last tap on an edge turned away from; -1: it did not turn one. */
+    val turnedFrom = remember(zoomControllers) { intArrayOf(-1) }
+    val edgeRhythm = remember(zoomControllers) { MangaEdgeRhythm() }
+
+    /** Back to the page left by the first of two quick taps, zoomed where they were. */
+    fun zoomLeftPage(step: Int, at: Offset) {
+        turningTo[0] = step.toLong()
+        turningTo[1] = System.currentTimeMillis()
+        navigateStepCallback(step)
+        val controller = zoomControllerOf(step)
+        scope.launch {
+            withTimeoutOrNull(TURN_MS * 2L) {
+                // Out of sight already, the page has to be there again and know its size.
+                if (controller.doubleTap == null) {
+                    while (controller.doubleTap == null) withFrameNanos { }
+                    repeat(2) { withFrameNanos { } }
+                }
+                val size = controller.containerSize
+                controller.doubleTap?.invoke(Offset(at.x * size.width, at.y * size.height))
+            }
+        }
+    }
+
+    fun tapEdge(direction: PageTurnDirection, at: Offset) {
+        val from = turnedFrom[0]
+        // Read in parts, taps on the edge go from one to the next.
+        val whole = from >= 0 && zoomControllerOf(from).panels.size < 2
+        when (edgeRhythm.tap(System.currentTimeMillis(), at.x, at.y)) {
+            EdgeTap.ZOOM -> if (whole) return zoomLeftPage(from, at)
+            EdgeTap.LEAF_ON -> if (whole) {
+                zoomControllerOf(from).reset()
+                turningTo[0] = from.toLong()
+                turningTo[1] = System.currentTimeMillis()
+                turnedFrom[0] = -1
+                repeat(3) { turnPage(direction) }
+                return
+            }
+            EdgeTap.TURN -> Unit
+        }
+        val step = stepNow()
+        turnedFrom[0] = -1
+        if (panOn(step, direction)) return
+        turnPage(direction)
+        if (!cardShown() && stepNow() != step) turnedFrom[0] = step
+    }
+
+    fun handleTapZone(at: Offset, spot: PageSpot? = null) {
         markActivity()
         takeFocus()
         if (closePanel()) return
-        val direction = MangaViewerState.edgeTurn(edgeTaps, readingMode, normalizedX)
+        val direction = MangaViewerState.edgeTurn(edgeTaps, readingMode, at.x)
         if (direction == null) {
             hudVisible = !hudVisible
             readSpot(spot)
         } else {
-            turnPage(direction)
+            tapEdge(direction, at)
         }
     }
 
@@ -1222,22 +1293,27 @@ fun MangaViewerScreen(
                 val pageLoader = remember(opened, cropMargins, findPanels) {
                     MangaPageLoader(bitmapCache, if (cropMargins) PageMargins::contentOf else null, findPanels) { page -> opened.source.readPageBytes(page)?.let(::decodeImageBitmap) }
                 }
-                LaunchedEffect(zoomControllers, byPanel) {
+                LaunchedEffect(zoomControllers, inSteps) {
                     // By the page: the step is still that of an empty chapter.
-                    if (byPanel) zoomControllerOf(currentPageIndex).showPanel(if (fromEnd) LAST_PANEL else 0)
+                    if (inSteps) zoomControllerOf(currentPageIndex).showPanel(if (fromEnd) LAST_PANEL else 0)
                 }
                 // Pages beside this one come in on the panel next to it.
-                LaunchedEffect(currentStepIndex, byPanel) {
-                    if (!byPanel) return@LaunchedEffect
+                LaunchedEffect(currentStepIndex, inSteps) {
+                    if (!inSteps) return@LaunchedEffect
                     zoomControllerOf(currentStepIndex + 1).showPanel(0)
                     zoomControllerOf(currentStepIndex - 1).showPanel(LAST_PANEL)
                 }
                 // The next pages are ready before they are turned to.
                 LaunchedEffect(pageLoader, visiblePageIndices) {
                     withContext(Dispatchers.IO) { pageLoader.loadAround(visiblePageIndices, pageCount) }
+                    if (readingMode != MangaReadingMode.DOUBLE_SPREAD) return@LaunchedEffect
+                    val found = wide + (0 until pageCount).filter { page -> pageLoader.loaded(page)?.let { MangaGestureMath.isWidePage(it.width, it.height) } == true }
+                    // Pairs change only while no page is on its way.
+                    while (System.currentTimeMillis() - turningTo[1] < TURN_MS * 2) delay(TURN_MS.toLong())
+                    wide = found
                 }
                 CompositionLocalProvider(LocalMangaPageColors provides pageColors) {
-                key(seriesId, chapterKey, readingMode, coverSingle) {
+                key(seriesId, chapterKey, readingMode, coverSingle, wide) {
                     when (readingMode) {
                     MangaReadingMode.RTL_PAGED,
                     MangaReadingMode.LTR_PAGED,
@@ -1260,10 +1336,10 @@ fun MangaViewerScreen(
                             state = pagerState,
                             reverseLayout = isRtl,
                             userScrollEnabled = !activeZoomController.isZoomed && !activeZoomController.onPanel && !drawBoxMode,
-                            modifier = Modifier.fillMaxSize().onDoubleTapWhileMoving(pagerState, moving = { pagerState.isScrollInProgress && !drawBoxMode }, onEdgeTap = { x, _ -> handleTapZone(x) }, edges = edgesTurn) { at -> zoomMovingPage(pagerState, at) }.onSwipePastEnd(pagerState, Offset(if (isRtl) 1f else -1f, 0f), onBefore = ::showStart, onPast = ::showEnd),
+                            modifier = Modifier.fillMaxSize().onDoubleTapWhileMoving(pagerState, moving = { pagerState.isScrollInProgress && !drawBoxMode }, onEdgeTap = { x, y -> handleTapZone(Offset(x, y)) }, edges = edgesTurn, tapOpen = { edgeRhythm.isOpen(System.currentTimeMillis()) }) { at -> zoomMovingPage(pagerState, at) }.onSwipePastEnd(pagerState, Offset(if (isRtl) 1f else -1f, 0f), onBefore = ::showStart, onPast = ::showEnd),
                         ) { pageIdx ->
                             val page = rememberPageBitmap(pageLoader, pageIdx)
-                            ShowPanels(pageLoader, pageIdx, zoomControllerOf(pageIdx), fromRight)
+                            ShowPanels(pageLoader, pageIdx, zoomControllerOf(pageIdx), fromRight, halves = splitWide)
                             MangaGestureCanvas(
                                 rightPage = MangaRenderedPage(pageIdx, page.bitmap, ocrByPage[pageIdx], page.failed, page.content),
                                 controller = zoomControllerOf(pageIdx),
@@ -1275,9 +1351,10 @@ fun MangaViewerScreen(
                                 isVerticalPaging = false,
                                 invertHorizontalTurn = isRtl,
                                 edgesTurn = edgesTurn,
+                                fit = fit,
                                 onBubbleTap = { page, bubble, character -> onBubbleTap(page, bubble, character) },
                                 onRegionSelected = { page, box -> scanBoxRegion(page, box) },
-                                onTapZone = { zone, spot -> handleTapZone(zone, spot) },
+                                onTapZone = { at, spot -> handleTapZone(at, spot) },
                                 onTurnPage = { step -> turnPage(step) },
                                 onHoldPage = { heldPage = it },
                             )
@@ -1286,7 +1363,7 @@ fun MangaViewerScreen(
 
                     MangaReadingMode.DOUBLE_SPREAD -> {
                         val spreads = remember(pageCount) {
-                            MangaGestureMath.buildSpreads(pageCount, coverSingle = coverSingle)
+                            MangaGestureMath.buildSpreads(pageCount, coverSingle = coverSingle, wide = wide)
                         }
                         val initialSpread = remember(pageCount) {
                             MangaGestureMath.spreadIndexForPage(spreads, currentPageIndex)
@@ -1308,7 +1385,7 @@ fun MangaViewerScreen(
                             state = pagerState,
                             reverseLayout = true,
                             userScrollEnabled = !activeZoomController.isZoomed && !activeZoomController.onPanel && !drawBoxMode,
-                            modifier = Modifier.fillMaxSize().onDoubleTapWhileMoving(pagerState, moving = { pagerState.isScrollInProgress && !drawBoxMode }, onEdgeTap = { x, _ -> handleTapZone(x) }, edges = edgesTurn) { at -> zoomMovingPage(pagerState, at) }.onSwipePastEnd(pagerState, Offset(1f, 0f), onBefore = ::showStart, onPast = ::showEnd),
+                            modifier = Modifier.fillMaxSize().onDoubleTapWhileMoving(pagerState, moving = { pagerState.isScrollInProgress && !drawBoxMode }, onEdgeTap = { x, y -> handleTapZone(Offset(x, y)) }, edges = edgesTurn, tapOpen = { edgeRhythm.isOpen(System.currentTimeMillis()) }) { at -> zoomMovingPage(pagerState, at) }.onSwipePastEnd(pagerState, Offset(1f, 0f), onBefore = ::showStart, onPast = ::showEnd),
                         ) { spreadIdx ->
                             val spread = spreads[spreadIdx]
                             val rightImage = rememberPageBitmap(pageLoader, spread.rightPageIndex)
@@ -1341,9 +1418,10 @@ fun MangaViewerScreen(
                                 isVerticalPaging = false,
                                 invertHorizontalTurn = true,
                                 edgesTurn = edgesTurn,
+                                fit = fit,
                                 onBubbleTap = { page, bubble, character -> onBubbleTap(page, bubble, character) },
                                 onRegionSelected = { page, box -> scanBoxRegion(page, box) },
-                                onTapZone = { zone, spot -> handleTapZone(zone, spot) },
+                                onTapZone = { at, spot -> handleTapZone(at, spot) },
                                 onTurnPage = { step -> turnPage(step) },
                                 onHoldPage = { heldPage = it },
                             )
@@ -1370,7 +1448,7 @@ fun MangaViewerScreen(
                             modifier = Modifier.fillMaxSize().onDoubleTapWhileMoving(pagerState, moving = { pagerState.isScrollInProgress && !drawBoxMode }) { at -> zoomMovingPage(pagerState, at) }.onSwipePastEnd(pagerState, Offset(0f, -1f), onBefore = ::showStart, onPast = ::showEnd),
                         ) { pageIdx ->
                             val page = rememberPageBitmap(pageLoader, pageIdx)
-                            ShowPanels(pageLoader, pageIdx, zoomControllerOf(pageIdx), fromRight)
+                            ShowPanels(pageLoader, pageIdx, zoomControllerOf(pageIdx), fromRight, halves = splitWide)
                             MangaGestureCanvas(
                                 rightPage = MangaRenderedPage(pageIdx, page.bitmap, ocrByPage[pageIdx], page.failed, page.content),
                                 controller = zoomControllerOf(pageIdx),
@@ -1380,6 +1458,7 @@ fun MangaViewerScreen(
                                 selectedCharacters = activeLookup?.word,
                                 shiftHeld = shiftHeld,
                                 isVerticalPaging = true,
+                                fit = fit,
                                 invertHorizontalTurn = false,
                                 onBubbleTap = { page, bubble, character -> onBubbleTap(page, bubble, character) },
                                 onRegionSelected = { page, box -> scanBoxRegion(page, box) },
@@ -1829,7 +1908,7 @@ fun MangaViewerScreen(
 
         // Bottom HUD scrubber bar
         if (hudVisible && pageCount > 0 && activeLookup == null && !showEndOverlay && !showStartCard) {
-            val stepTotal = MangaViewerState.stepCount(readingMode, pageCount, coverSingle = coverSingle)
+            val stepTotal = MangaViewerState.stepCount(readingMode, pageCount, coverSingle = coverSingle, wide = wide)
             val isRtlSlider = MangaViewerState.isRtlHorizontal(readingMode)
             Surface(
                 color = MaterialTheme.colorScheme.surface.copy(alpha = if (eInk) 1f else 0.92f),
@@ -1892,7 +1971,7 @@ fun MangaViewerScreen(
                                         sliding = true
                                         if (step != (slid ?: currentStepIndex)) {
                                             haptics.perform(Haptic.Tick)
-                                            if (byPanel) zoomControllerOf(step).showPanel(0)
+                                            if (inSteps) zoomControllerOf(step).showPanel(0)
                                             navigateStepCallback(step)
                                         }
                                         slid = step
@@ -2065,8 +2144,8 @@ fun MangaViewerScreen(
             pageCount = pageCount,
             onOpen = { page ->
                 showFind = false
-                if (byPanel) zoomControllerOf(page).showPanel(0)
-                navigateStepCallback(MangaViewerState.stepIndexForPage(readingMode, page, pageCount, coverSingle))
+                if (inSteps) zoomControllerOf(page).showPanel(0)
+                navigateStepCallback(MangaViewerState.stepIndexForPage(readingMode, page, pageCount, coverSingle, wide))
             },
             onDismiss = { showFind = false },
         )
@@ -2177,13 +2256,13 @@ private fun rememberPageBitmap(loader: MangaPageLoader, pageIndex: Int): PageBit
 
 /** Hands the page's panels to its [controller] once they are found. */
 @Composable
-private fun ShowPanels(loader: MangaPageLoader, pageIndex: Int, controller: MangaZoomController, rightToLeft: Boolean) {
+private fun ShowPanels(loader: MangaPageLoader, pageIndex: Int, controller: MangaZoomController, rightToLeft: Boolean, halves: Boolean) {
     val window = LocalWindowInfo.current.containerSize
     val viewAspect = window.width.toFloat() / window.height.coerceAtLeast(1)
-    LaunchedEffect(loader, pageIndex, controller, viewAspect) {
+    LaunchedEffect(loader, pageIndex, controller, viewAspect, halves) {
         val panels = loader.foundPanels(pageIndex) ?: withContext(Dispatchers.IO) { loader.panels(pageIndex) }
-        val page = loader.loaded(pageIndex)
-        controller.panels = if (page == null) panels else MangaGestureMath.panelSteps(panels, page.width.toFloat() / page.height, viewAspect, rightToLeft)
+        val page = loader.loaded(pageIndex) ?: if (halves) withContext(Dispatchers.IO) { loader.load(pageIndex) } else null
+        controller.panels = if (page == null) panels else if (halves && panels.size < 2 && MangaGestureMath.isWidePage(page.width, page.height)) MangaGestureMath.halves(rightToLeft) else MangaGestureMath.panelSteps(panels, page.width.toFloat() / page.height, viewAspect, rightToLeft)
     }
 }
 

@@ -49,6 +49,9 @@ data class MangaSeries(
     val title: String,
     val altTitles: List<String> = emptyList(),
     val sourceName: String? = null,
+    /** As its files tell (ComicInfo.xml, which Mihon writes too). */
+    val author: String? = null,
+    val description: String? = null,
     val coverThumbPath: String? = null,
     /** Its folder holds a cover picture. */
     val hasOwnCover: Boolean = false,
@@ -265,6 +268,8 @@ class MangaLibraryStore(
             )).copy(
                 altTitles = mergedAlts,
                 sourceName = scannedSeries.sourceName ?: matchedSeries?.sourceName,
+                author = scannedSeries.author ?: matchedSeries?.author,
+                description = scannedSeries.description ?: matchedSeries?.description,
                 coverThumbPath = thumbPath,
                 hasOwnCover = hasOwnCover,
                 watchedFolderId = scan.watchedFolderId,

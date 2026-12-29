@@ -8,6 +8,7 @@
  */
 package app.honmani.reader.sharedui.manga
 
+import app.honmani.reader.data.manga.MangaPageFit
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import app.honmani.reader.data.manga.MangaBox
@@ -350,5 +351,50 @@ class MangaGestureMathTest {
         val high = MangaBox(0.05f, 0.05f, 0.9f, 0.6f)
         assertEquals("too high to be small", listOf(high, small), MangaGestureMath.panelSteps(listOf(high, small), 0.7f, 0.46f, rightToLeft = true))
         assertEquals("the page is one picture", listOf(wide), MangaGestureMath.panelSteps(listOf(wide), 0.7f, 0.46f, rightToLeft = true))
+    }
+
+    @Test
+    fun aDoublePageStandsAloneAndThePairsGoOnAfterIt() {
+        val spreads = MangaGestureMath.buildSpreads(pageCount = 8, coverSingle = true, wide = setOf(4))
+        assertEquals(listOf(listOf(0), listOf(1, 2), listOf(3), listOf(4), listOf(5, 6), listOf(7)), spreads.map { it.pageIndices })
+    }
+
+    @Test
+    fun aPageAsWideAsTheScreenComesInAtItsTopAndIsReadDownByTaps() {
+        val window = Size(2000f, 1000f)
+        val content = Size(700f, 1000f)
+        val rest = MangaGestureMath.restTarget(MangaPageFit.WIDTH, window, content, startRight = true)
+        assertEquals(2000f / 700f, rest.scale, 1e-3f)
+        val max = MangaGestureMath.maxPanOffset(rest.scale, window, content)
+        assertEquals(max.y, rest.panOffset.y, 1e-3f)
+
+        fun step(forward: Boolean, pan: Offset) = MangaGestureMath.panStep(forward, rightToLeft = true, alsoDown = true, rest.scale, pan, window, content)
+        assertEquals(null, step(forward = false, rest.panOffset))
+        var pan = rest.panOffset
+        var steps = 0
+        while (true) pan = step(forward = true, pan)?.also { steps++ } ?: break
+        assertEquals(-max.y, pan.y, 1e-3f)
+        assertEquals(3, steps)
+    }
+
+    @Test
+    fun aPageAsHighAsTheScreenIsReadFromItsRight() {
+        val window = Size(1000f, 2000f)
+        val content = Size(1000f, 1400f)
+        val rest = MangaGestureMath.restTarget(MangaPageFit.HEIGHT, window, content, startRight = true)
+        assertTrue(rest.panOffset.x < 0f)
+        val on = MangaGestureMath.panStep(true, rightToLeft = true, alsoDown = false, rest.scale, rest.panOffset, window, content)!!
+        assertEquals(-rest.panOffset.x, on.x, 1e-3f)
+        assertEquals(null, MangaGestureMath.panStep(true, rightToLeft = true, alsoDown = false, rest.scale, on, window, content))
+        assertEquals(1f, MangaGestureMath.restTarget(MangaPageFit.WIDTH, window, content, startRight = true).scale, 0f)
+    }
+
+    @Test
+    fun zoomingOutGoesBackToHowThePageCameIn() {
+        val rest = ZoomTarget(1.5f, Offset(-10f, 0f))
+        val page = Size(1000f, 1400f)
+        val window = Size(1000f, 2000f)
+        assertEquals(rest, MangaGestureMath.doubleTapTarget(Offset(10f, 10f), 2.5f, Offset.Zero, window, page, rest = rest))
+        assertTrue(MangaGestureMath.doubleTapTarget(Offset(10f, 10f), 1.5f, rest.panOffset, window, page, defaultZoom = 2.4f, rest = rest).scale > 2f)
     }
 }

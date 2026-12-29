@@ -54,6 +54,7 @@ class StatisticsViewModelTest {
         recorded: List<FinishedBookEntity> = emptyList(),
         markRefoldExported: suspend (List<RefoldExport.Mark>) -> Unit = {},
         mangaTitles: Map<Long, String> = emptyMap(),
+        chaptersRead: List<Long> = emptyList(),
     ) = StatisticsViewModel(
         days = flowOf(days),
         bookDays = { flowOf(emptyList()) },
@@ -67,10 +68,26 @@ class StatisticsViewModelTest {
         now = { clock },
         markRefoldExported = markRefoldExported,
         mangaTitles = flowOf(mangaTitles),
+        chaptersRead = flowOf(chaptersRead),
         work = EmptyCoroutineContext,
     )
 
     private fun millis(date: LocalDate, hour: Int) = date.atTime(hour, 0).atZone(zone).toInstant().toEpochMilli()
+
+    @Test
+    fun finishedChaptersCountOnTheDayTheyWereRead_notThoseOnlyMarked() = runTest {
+        val viewModel = viewModel(chaptersRead = listOf(millis(today, 9), millis(today.minusDays(2), 9), millis(today.minusDays(40), 9), 0L))
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+
+        suspend fun finished(period: StatsPeriod): Int {
+            viewModel.setPeriod(period)
+            return viewModel.uiState.filterNotNull().first { it.summary.period == period }.chaptersFinished
+        }
+
+        assertEquals(3, finished(StatsPeriod.ALL))
+        assertEquals(2, finished(StatsPeriod.WEEK))
+        assertEquals(1, finished(StatsPeriod.TODAY))
+    }
 
     @Test
     fun booksFinishedCountsRemovedBooksToo_butNotTwice() = runTest {

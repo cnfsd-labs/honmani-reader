@@ -14,4 +14,10 @@ class SoundEffectTest {
     fun wordsAreNone() {
         for (word in listOf("ドキドキ", "いいえ", "すすす手", "はは", "そーーーっと", "ここここまで来い", "", "！！！")) assertFalse(word, SoundEffect.isSound(word))
     }
+
+    @Test
+    fun katakanaCutShortMayBeASound() {
+        for (sound in listOf("ポタッ", "ガシャーンッ", "バンッ！")) assertTrue(sound, SoundEffect.mayBeSound(sound))
+        for (word in listOf("ポスト", "きっと", "ッ", "田中ッ", "")) assertFalse(word, SoundEffect.mayBeSound(word))
+    }
 }

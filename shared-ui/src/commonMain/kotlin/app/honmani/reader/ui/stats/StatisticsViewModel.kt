@@ -13,6 +13,7 @@ import app.honmani.reader.data.difficulty.StoredDifficulty
 import app.honmani.reader.data.export.CsvExports
 import app.honmani.reader.data.export.RefoldExport
 import app.honmani.reader.data.library.BookEntity
+import app.honmani.reader.data.manga.MangaReadStatus
 import app.honmani.reader.data.manga.mangaStatsBookId
 import app.honmani.reader.data.review.ReviewOutlook
 import app.honmani.reader.data.review.ReviewTotals
@@ -65,6 +66,7 @@ data class StatisticsUiState(
     val today: LocalDate,
     /** Books finished in the period. */
     val booksFinished: Int = 0,
+    val chaptersFinished: Int = 0,
     /** Lookups in the period. */
     val lookups: Int = 0,
     /** All time only: how often words are looked up, per week ([ReadingStats.lookupTrend]). */
@@ -141,6 +143,8 @@ class StatisticsViewModel(
     private val recordedFinished: Flow<List<FinishedBookEntity>> = flowOf(emptyList()),
     /** Titles of the manga series, by the id their reading is counted under. */
     private val mangaTitles: Flow<Map<Long, String>> = flowOf(emptyMap()),
+    /** When the finished manga chapters were last read; 0 for those only marked as read. */
+    private val chaptersRead: Flow<List<Long>> = flowOf(emptyList()),
     /** The covers of books and, by the id their reading is counted under, of manga series. */
     private val bookCover: (BookEntity) -> File? = { null },
     private val mangaCovers: Flow<Map<Long, File>> = flowOf(emptyMap()),
@@ -189,7 +193,7 @@ class StatisticsViewModel(
         combine(books, recordedFinished) { books, recorded -> books to FinishedBooks.merge(books, recorded) }
 
     val uiState: StateFlow<StatisticsUiState?> =
-        combine(days, libraryBooks, periodLookups, words, combine(mangaTitles, mangaCovers, ::Pair)) { days, (books, finished), counted, words, (manga, mangaCovers) ->
+        combine(days, libraryBooks, periodLookups, words, combine(mangaTitles, mangaCovers, chaptersRead, ::Triple)) { days, (books, finished), counted, words, (manga, mangaCovers, chapters) ->
             val period = counted.period
             val today = counted.today
             val from = firstDay(period, today)
@@ -201,6 +205,7 @@ class StatisticsViewModel(
                     val finishedAt = book.finishedAt
                     if (finishedAt != null) inPeriod(finishedAt) else from == null
                 },
+                chaptersFinished = chapters.count { it > 0L && inPeriod(it) },
                 lookups = counted.count,
                 lookupTrend = if (period == StatsPeriod.ALL) ReadingStats.lookupTrend(days, counted.days, today) else emptyList(),
                 reviews = counted.reviews,
@@ -355,6 +360,7 @@ class StatisticsViewModel(
                     markRefoldExported = container.readingDao::markRefoldExported,
                     recordedFinished = container.finishedBookDao.observeAll(),
                     mangaTitles = container.mangaLibraryStore.state.map { manga -> manga.series.associate { mangaStatsBookId(it.seriesId) to it.title } },
+                    chaptersRead = container.mangaLibraryStore.state.map { manga -> manga.chapters.filter { it.status == MangaReadStatus.COMPLETED }.map { it.readAt } },
                     bookCover = container.bookImporter::coverFile,
                     mangaCovers = container.mangaLibraryStore.let { store ->
                         val folder = store.storeFile.parentFile ?: File(".")

@@ -77,6 +77,10 @@ object MangaViewerState {
     fun isVertical(mode: MangaReadingMode): Boolean =
         mode == MangaReadingMode.CONTINUOUS_VERTICAL || mode == MangaReadingMode.VERTICAL_SNAP
 
+    /** Neither has single pages to go through in parts. */
+    fun isContinuousOrPair(mode: MangaReadingMode): Boolean =
+        mode == MangaReadingMode.CONTINUOUS_VERTICAL || mode == MangaReadingMode.DOUBLE_SPREAD
+
     /** The button that opens [next]: nothing to continue in a series not begun yet. */
     fun continueLabel(summary: MangaSeriesSummary, next: MangaChapter): StringResource =
         if (summary.readCount == 0 && next.status == MangaReadStatus.UNREAD) Res.string.manga_start_reading else Res.string.manga_continue
@@ -153,10 +157,11 @@ object MangaViewerState {
         mode: MangaReadingMode,
         pageCount: Int,
         coverSingle: Boolean = true,
+        wide: Set<Int> = emptySet(),
     ): Int {
         if (pageCount <= 0) return 0
         return when (mode) {
-            MangaReadingMode.DOUBLE_SPREAD -> MangaGestureMath.buildSpreads(pageCount, coverSingle).size
+            MangaReadingMode.DOUBLE_SPREAD -> MangaGestureMath.buildSpreads(pageCount, coverSingle, wide).size
             else -> pageCount
         }
     }
@@ -167,12 +172,13 @@ object MangaViewerState {
         pageIndex: Int,
         pageCount: Int,
         coverSingle: Boolean = true,
+        wide: Set<Int> = emptySet(),
     ): Int {
         if (pageCount <= 0) return 0
         val clampedPage = pageIndex.coerceIn(0, pageCount - 1)
         return when (mode) {
             MangaReadingMode.DOUBLE_SPREAD -> {
-                val spreads = MangaGestureMath.buildSpreads(pageCount, coverSingle)
+                val spreads = MangaGestureMath.buildSpreads(pageCount, coverSingle, wide)
                 MangaGestureMath.spreadIndexForPage(spreads, clampedPage)
             }
             else -> clampedPage
@@ -180,11 +186,11 @@ object MangaViewerState {
     }
 
     /** The pages on screen together with [pageIndex] in [mode]. */
-    fun pagesShownWith(mode: MangaReadingMode, pageIndex: Int, pageCount: Int, coverSingle: Boolean = true): List<Int> {
+    fun pagesShownWith(mode: MangaReadingMode, pageIndex: Int, pageCount: Int, coverSingle: Boolean = true, wide: Set<Int> = emptySet()): List<Int> {
         if (pageCount <= 0) return emptyList()
         val page = pageIndex.coerceIn(0, pageCount - 1)
         if (mode != MangaReadingMode.DOUBLE_SPREAD) return listOf(page)
-        val spreads = MangaGestureMath.buildSpreads(pageCount, coverSingle)
+        val spreads = MangaGestureMath.buildSpreads(pageCount, coverSingle, wide)
         return spreads.getOrNull(MangaGestureMath.spreadIndexForPage(spreads, page))?.pageIndices ?: listOf(page)
     }
 
@@ -203,11 +209,12 @@ object MangaViewerState {
         stepIndex: Int,
         pageCount: Int,
         coverSingle: Boolean = true,
+        wide: Set<Int> = emptySet(),
     ): Int {
         if (pageCount <= 0) return 0
         return when (mode) {
             MangaReadingMode.DOUBLE_SPREAD -> {
-                val spreads = MangaGestureMath.buildSpreads(pageCount, coverSingle)
+                val spreads = MangaGestureMath.buildSpreads(pageCount, coverSingle, wide)
                 MangaGestureMath.pageIndexForSpread(spreads, stepIndex)
             }
             else -> stepIndex.coerceIn(0, pageCount - 1)
@@ -233,8 +240,9 @@ object MangaViewerState {
         direction: PageTurnDirection,
         pageCount: Int,
         coverSingle: Boolean = true,
+        wide: Set<Int> = emptySet(),
     ): Int? {
-        val total = stepCount(mode, pageCount, coverSingle)
+        val total = stepCount(mode, pageCount, coverSingle, wide)
         if (total <= 0) return null
         return when (direction) {
             PageTurnDirection.NEXT -> {

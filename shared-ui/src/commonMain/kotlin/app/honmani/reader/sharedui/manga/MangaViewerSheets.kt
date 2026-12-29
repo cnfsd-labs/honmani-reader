@@ -38,11 +38,13 @@ import androidx.compose.ui.unit.dp
 import app.honmani.reader.data.manga.MangaBackground
 import app.honmani.reader.data.manga.MangaChapter
 import app.honmani.reader.data.manga.MangaEdgeTaps
+import app.honmani.reader.data.manga.MangaPageFit
 import app.honmani.reader.data.manga.MangaPageLook
 import app.honmani.reader.data.manga.MangaReadStatus
 import app.honmani.reader.data.manga.MangaReadingMode
 import app.honmani.reader.data.manga.MangaRotation
 import app.honmani.reader.data.manga.MangaSeries
+import app.honmani.reader.data.manga.MangaWidePages
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.platform.LocalPlatformActions
 import app.honmani.reader.sharedui.resources.Res
@@ -77,6 +79,11 @@ import app.honmani.reader.sharedui.resources.manga_display_taps
 import app.honmani.reader.sharedui.resources.manga_display_warm
 import app.honmani.reader.sharedui.resources.manga_page
 import app.honmani.reader.sharedui.resources.manga_page_as_cover
+import app.honmani.reader.sharedui.resources.manga_page_fit
+import app.honmani.reader.sharedui.resources.manga_page_fit_details
+import app.honmani.reader.sharedui.resources.manga_page_fit_height
+import app.honmani.reader.sharedui.resources.manga_page_fit_whole
+import app.honmani.reader.sharedui.resources.manga_page_fit_width
 import app.honmani.reader.sharedui.resources.manga_page_read
 import app.honmani.reader.sharedui.resources.manga_page_save
 import app.honmani.reader.sharedui.resources.manga_page_send
@@ -90,6 +97,9 @@ import app.honmani.reader.sharedui.resources.manga_taps_off
 import app.honmani.reader.sharedui.resources.manga_taps_onward
 import app.honmani.reader.sharedui.resources.manga_taps_sides
 import app.honmani.reader.sharedui.resources.manga_taps_strip
+import app.honmani.reader.sharedui.resources.manga_wide_pages
+import app.honmani.reader.sharedui.resources.manga_wide_pages_halves
+import app.honmani.reader.sharedui.resources.manga_wide_pages_whole
 import app.honmani.reader.sharedui.resources.reader_settings_volume_keys
 import app.honmani.reader.ui.PlainSlider
 import app.honmani.reader.ui.PullDownSheet
@@ -129,6 +139,8 @@ fun MangaDisplaySheet(
     val cropMargins = series?.cropMargins ?: cropAll
     val panels by settings.panelByPanel.collectAsState()
     val pairSideways by settings.pairSideways.collectAsState()
+    val pageFit by settings.pageFit.collectAsState()
+    val widePages by settings.widePages.collectAsState()
     val colors = ListItemDefaults.colors(containerColor = Color.Transparent)
     // In a manga these two are chosen for it alone; back at what holds for all, it follows that again.
     fun setLook(rotation: MangaRotation = series?.rotation ?: rotationOfAll, crop: Boolean = series?.cropMargins ?: cropAll) {
@@ -169,26 +181,19 @@ fun MangaDisplaySheet(
                     summary = Res.string.manga_panels_details, colors = colors,
                 )
             }
-            LookSlider(Res.string.manga_display_dim, look.dim) { settings.setLook(look.copy(dim = it)) }
-            LookSlider(Res.string.manga_display_warm, look.warm) { settings.setLook(look.copy(warm = it)) }
-            SettingsSwitchRow(Res.string.manga_display_invert, look.inverted, { settings.setLook(look.copy(inverted = it)) }, colors = colors)
-            SettingsSwitchRow(Res.string.manga_display_grey, look.grey, { settings.setLook(look.copy(grey = it)) }, colors = colors)
-            // On paper-like screens the background is always the page's.
-            if (!LocalEInk.current) ChoiceRow(Res.string.manga_display_background, MangaBackground.entries, background, ::backgroundName, settings::setBackground)
-            if (!actions.isDesktop) ChoiceRow(Res.string.manga_display_rotation, MangaRotation.entries, rotation, ::rotationName, { setLook(rotation = it) })
-            // Single pages below one another are swiped, never tapped on.
-            if (series == null || series.readingMode != MangaReadingMode.VERTICAL_SNAP) {
-                ChoiceRow(
-                    Res.string.manga_display_taps, MangaEdgeTaps.entries, edgeTaps,
-                    { if (it == MangaEdgeTaps.SIDES && series?.readingMode == MangaReadingMode.CONTINUOUS_VERTICAL) Res.string.manga_taps_strip else edgeTapsName(it) },
-                    settings::setEdgeTaps,
-                )
+            if (series?.readingMode != MangaReadingMode.CONTINUOUS_VERTICAL) {
+                ChoiceRow(Res.string.manga_page_fit, MangaPageFit.entries, pageFit, ::pageFitName, settings::setPageFit)
+                if (pageFit != MangaPageFit.WHOLE) {
+                    Text(
+                        stringResource(Res.string.manga_page_fit_details),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                }
+                ChoiceRow(Res.string.manga_wide_pages, MangaWidePages.entries, widePages, ::widePagesName, settings::setWidePages)
             }
-            if (volumeKeys != null) SettingsSwitchRow(Res.string.reader_settings_volume_keys, volumeKeys, settings::setVolumeKeys, colors = colors)
-            SettingsSwitchRow(
-                Res.string.manga_display_page_number, pageNumber, settings::setPageNumber,
-                summary = Res.string.manga_display_page_number_details, colors = colors,
-            )
+            if (!actions.isDesktop) ChoiceRow(Res.string.manga_display_rotation, MangaRotation.entries, rotation, ::rotationName, { setLook(rotation = it) })
             SettingsSwitchRow(Res.string.manga_crop_margins, cropMargins, { setLook(crop = it) }, colors = colors)
             if (series != null && (series.rotation != null || series.cropMargins != null)) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 16.dp, end = 8.dp)) {
@@ -207,6 +212,25 @@ fun MangaDisplaySheet(
                     ) { Text(stringResource(Res.string.manga_display_for_all)) }
                 }
             }
+            LookSlider(Res.string.manga_display_dim, look.dim) { settings.setLook(look.copy(dim = it)) }
+            LookSlider(Res.string.manga_display_warm, look.warm) { settings.setLook(look.copy(warm = it)) }
+            SettingsSwitchRow(Res.string.manga_display_invert, look.inverted, { settings.setLook(look.copy(inverted = it)) }, colors = colors)
+            SettingsSwitchRow(Res.string.manga_display_grey, look.grey, { settings.setLook(look.copy(grey = it)) }, colors = colors)
+            // On paper-like screens the background is always the page's.
+            if (!LocalEInk.current) ChoiceRow(Res.string.manga_display_background, MangaBackground.entries, background, ::backgroundName, settings::setBackground)
+            // Single pages below one another are swiped, never tapped on.
+            if (series == null || series.readingMode != MangaReadingMode.VERTICAL_SNAP) {
+                ChoiceRow(
+                    Res.string.manga_display_taps, MangaEdgeTaps.entries, edgeTaps,
+                    { if (it == MangaEdgeTaps.SIDES && series?.readingMode == MangaReadingMode.CONTINUOUS_VERTICAL) Res.string.manga_taps_strip else edgeTapsName(it) },
+                    settings::setEdgeTaps,
+                )
+            }
+            if (volumeKeys != null) SettingsSwitchRow(Res.string.reader_settings_volume_keys, volumeKeys, settings::setVolumeKeys, colors = colors)
+            SettingsSwitchRow(
+                Res.string.manga_display_page_number, pageNumber, settings::setPageNumber,
+                summary = Res.string.manga_display_page_number_details, colors = colors,
+            )
             if (series == null || series.readingMode == MangaReadingMode.DOUBLE_SPREAD) {
                 SettingsSwitchRow(
                     Res.string.manga_display_pair_wide, pairOnlyWide, settings::setPairOnlyWide,
@@ -256,6 +280,17 @@ private fun edgeTapsName(taps: MangaEdgeTaps): StringResource = when (taps) {
     MangaEdgeTaps.SIDES -> Res.string.manga_taps_sides
     MangaEdgeTaps.ONWARD -> Res.string.manga_taps_onward
     MangaEdgeTaps.OFF -> Res.string.manga_taps_off
+}
+
+private fun pageFitName(fit: MangaPageFit): StringResource = when (fit) {
+    MangaPageFit.WHOLE -> Res.string.manga_page_fit_whole
+    MangaPageFit.WIDTH -> Res.string.manga_page_fit_width
+    MangaPageFit.HEIGHT -> Res.string.manga_page_fit_height
+}
+
+private fun widePagesName(pages: MangaWidePages): StringResource = when (pages) {
+    MangaWidePages.WHOLE -> Res.string.manga_wide_pages_whole
+    MangaWidePages.HALVES -> Res.string.manga_wide_pages_halves
 }
 
 private fun backgroundName(background: MangaBackground): StringResource = when (background) {

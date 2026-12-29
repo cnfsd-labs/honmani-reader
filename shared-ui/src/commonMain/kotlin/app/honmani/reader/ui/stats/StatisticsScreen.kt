@@ -107,12 +107,14 @@ import app.honmani.reader.sharedui.resources.refold_last
 import app.honmani.reader.sharedui.resources.refold_never
 import app.honmani.reader.sharedui.resources.refold_new
 import app.honmani.reader.sharedui.resources.refold_nothing
+import app.honmani.reader.sharedui.resources.stats_and_chapters
 import app.honmani.reader.sharedui.resources.stats_best_streak
 import app.honmani.reader.sharedui.resources.stats_best_streak_now
 import app.honmani.reader.sharedui.resources.stats_books_finished
 import app.honmani.reader.sharedui.resources.stats_books_read
 import app.honmani.reader.sharedui.resources.stats_books_today
 import app.honmani.reader.sharedui.resources.stats_cards
+import app.honmani.reader.sharedui.resources.stats_chapters_finished
 import app.honmani.reader.sharedui.resources.stats_characters
 import app.honmani.reader.sharedui.resources.stats_chart_description
 import app.honmani.reader.sharedui.resources.stats_chart_highest
@@ -610,9 +612,13 @@ private fun Tiles(state: StatisticsUiState) {
             mark = "調",
             modifier = Modifier.weight(1f).fillMaxHeight(),
         )
+        // Who only reads manga is not told of no books.
+        val onlyChapters = state.booksFinished == 0 && state.chaptersFinished > 0
         StatTile(
-            label = stringResource(Res.string.stats_books_finished),
-            value = number(state.booksFinished.toLong()),
+            label = stringResource(if (onlyChapters) Res.string.stats_chapters_finished else Res.string.stats_books_finished),
+            value = number((if (onlyChapters) state.chaptersFinished else state.booksFinished).toLong()),
+            detail = if (onlyChapters || state.chaptersFinished == 0) null
+            else pluralStringResource(Res.plurals.stats_and_chapters, state.chaptersFinished, number(state.chaptersFinished.toLong())),
             mark = "了",
             modifier = Modifier.weight(1f).fillMaxHeight(),
         )

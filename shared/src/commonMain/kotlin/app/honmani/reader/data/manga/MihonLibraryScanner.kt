@@ -135,8 +135,13 @@ data class ScannedMangaSeries(
     val coverHandle: String? = null,
     /** Changes when the cover file does; null if the folder doesn't say its size and date. */
     val coverStamp: String? = null,
+    val author: String? = null,
+    val description: String? = null,
     val chapters: List<ScannedMangaChapter>,
 )
+
+private const val MAX_AUTHOR = 200
+private const val MAX_DESCRIPTION = 3_000
 
 /** What a chapter archive held when it had this [size] and date: enough to list it again without opening it. */
 @Serializable
@@ -557,11 +562,17 @@ object MihonLibraryScanner {
             sourceName = sourceName,
             folderId = seriesFolderId,
             coverEntryId = coverEntry?.id,
+            author = about(seriesComicInfo, sortedChapters) { it.writer }?.take(MAX_AUTHOR),
+            description = about(seriesComicInfo, sortedChapters) { it.summary }?.take(MAX_DESCRIPTION),
             coverHandle = coverEntry?.let { tree.handleOf(it.id) },
             coverStamp = coverEntry?.takeIf { it.size >= 0 && it.modified > 0 }?.let { "${it.id}|${it.size}|${it.modified}" },
             chapters = sortedChapters,
         )
     }
+
+    /** What the series' own file says, else the first of its chapters that says it: Mihon writes the same into each. */
+    private fun about(series: ComicInfo?, chapters: List<ScannedMangaChapter>, part: (ComicInfo) -> String?): String? =
+        (sequenceOf(series) + chapters.asSequence().map { it.comicInfo }).firstNotNullOfOrNull { info -> info?.let(part)?.trim()?.ifEmpty { null } }
 
     /**
      * Numbers that start again in each volume ("Vol.1 Ch.1", "Vol.2 Ch.1") would give two chapters one key, and

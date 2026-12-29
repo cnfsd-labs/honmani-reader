@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import app.honmani.reader.data.manga.MangaBox
 import app.honmani.reader.data.manga.MangaBubble
+import app.honmani.reader.data.manga.MangaPageFit
 import app.honmani.reader.data.manga.MangaPageLook
 import app.honmani.reader.data.manga.MangaPageOcr
 import app.honmani.reader.data.manga.bubbleAt
@@ -129,8 +130,11 @@ internal fun Modifier.onDoubleTapWhileMoving(
     /** Takes the first tap at once, if it is on an edge that turns the page: turning on must not wait for the pages. */
     onEdgeTap: (normalizedX: Float, normalizedY: Float) -> Unit = { _, _ -> },
     edges: Boolean = false,
+    /** Whether the last tap on an edge may still become a double one: the next is taken here, whatever lies below it by then. */
+    tapOpen: () -> Boolean = { false },
     onDoubleTap: (at: Offset) -> Unit,
 ): Modifier = composed {
+    val latestTapOpen by rememberUpdatedState(tapOpen)
     val latestEdgeTap by rememberUpdatedState(onEdgeTap)
     val latestEdges by rememberUpdatedState(edges)
     val latest by rememberUpdatedState(onDoubleTap)
@@ -148,10 +152,13 @@ internal fun Modifier.onDoubleTapWhileMoving(
         }
         awaitEachGesture {
             val first = awaitFirstDown(requireUnconsumed = false, pass = pass)
-            if (!latestMoving()) return@awaitEachGesture
+            val x = first.position.x / size.width.coerceAtLeast(1)
+            if (!latestMoving()) {
+                if (!latestEdges || !latestTapOpen() || !MangaGestureMath.isEdge(x)) return@awaitEachGesture
+                first.consume()
+            }
             val timing = viewConfiguration
             withTimeoutOrNull(timing.longPressTimeoutMillis) { tapEnds(first) } ?: return@awaitEachGesture
-            val x = first.position.x / size.width.coerceAtLeast(1)
             if (latestEdges && MangaGestureMath.isEdge(x)) {
                 latestEdgeTap(x, first.position.y / size.height.coerceAtLeast(1))
                 return@awaitEachGesture
@@ -208,11 +215,32 @@ internal class MangaZoomController {
     var doubleTap: ((Offset) -> Unit)? = null
         internal set
 
+    /** Moves a page larger than the window on; false when it has nothing more to show that way. */
+    var panOn: ((forward: Boolean) -> Boolean)? = null
+        internal set
+
+    /** How the page comes in, and what zooming out goes back to: whole, or filling the width or height. */
+    var rest by mutableStateOf(ZoomTarget(MangaGestureMath.MIN_SCALE, Offset.Zero))
+        private set
+
+    fun changeRest(target: ZoomTarget) {
+        if (target == rest) return
+        val rests = !isMagnified && !onPanel
+        rest = target
+        if (rests) {
+            scale = target.scale
+            panOffset = target.panOffset
+        }
+    }
+
+    /** Larger than it came in. */
+    val isMagnified: Boolean by derivedStateOf { scale > rest.scale * MangaGestureMath.ZOOMED_THRESHOLD }
+
     // Derived, so the screen around the page is drawn again when these change, not at every step of a pinch.
     val isZoomed: Boolean by derivedStateOf { scale > MangaGestureMath.ZOOMED_THRESHOLD }
 
     /** Zoomed in far enough to offer "Scan visible area". */
-    val showsPart: Boolean by derivedStateOf { scale > 1.25f }
+    val showsPart: Boolean by derivedStateOf { scale > rest.scale * 1.25f }
 
     fun updateTransform(newScale: Float, newPan: Offset) {
         val clampedScale = newScale.coerceIn(MangaGestureMath.MIN_SCALE, MangaGestureMath.MAX_SCALE)
@@ -240,8 +268,8 @@ internal class MangaZoomController {
     }
 
     fun reset() {
-        scale = MangaGestureMath.MIN_SCALE
-        panOffset = Offset.Zero
+        scale = rest.scale
+        panOffset = rest.panOffset
         showsPanel = false
     }
 
@@ -326,12 +354,14 @@ internal fun MangaGestureCanvas(
     invertHorizontalTurn: Boolean = true,
     /** A tap on an edge turns the page. */
     edgesTurn: Boolean = true,
+    /** How large the page comes in. */
+    fit: MangaPageFit = MangaPageFit.WHOLE,
     /** The characters of the word looked up in the selected bubble. */
     selectedCharacters: IntRange? = null,
     onBubbleTap: (pageIndex: Int, bubble: MangaBubble, character: Int?) -> Unit = { _, _, _ -> },
     onRegionSelected: (pageIndex: Int, box: MangaBox) -> Unit = { _, _ -> },
-    /** A tap beside the text: where in the window, and where on the page (null: beside the page). */
-    onTapZone: (normalizedX: Float, spot: PageSpot?) -> Unit = { _, _ -> },
+    /** A tap beside the text: where in the window (shares of it), and where on the page (null: beside the page). */
+    onTapZone: (at: Offset, spot: PageSpot?) -> Unit = { _, _ -> },
     onTurnPage: (PageTurnDirection) -> Unit = {},
     /** A page held without drawing a box. */
     onHoldPage: (spot: PageSpot) -> Unit = {},
@@ -425,9 +455,13 @@ internal fun MangaGestureCanvas(
     val latestLayouts by rememberUpdatedState(pageLayouts)
     val latestContentBaseSize by rememberUpdatedState(contentBaseSize)
 
-    LaunchedEffect(containerSize, contentBaseSize, pageLayouts, rightPage.pageIndex) {
+    val inParts = controller.panels.size > 1
+    LaunchedEffect(containerSize, contentBaseSize, pageLayouts, rightPage.pageIndex, fit, inParts) {
         controller.containerSize = containerSize
         controller.contentBaseSize = contentBaseSize
+        // From the right even when the pages go down: these are Japanese ones.
+        val fromRight = isVerticalPaging || invertHorizontalTurn
+        controller.changeRest(MangaGestureMath.restTarget(if (inParts) MangaPageFit.WHOLE else fit, containerSize, contentBaseSize, fromRight))
         controller.primaryPageIndex = rightPage.pageIndex
         controller.primaryBaseRect = pageLayouts.firstOrNull { it.page.pageIndex == rightPage.pageIndex }?.baseRect
             ?: Rect.Zero
@@ -548,14 +582,15 @@ internal fun MangaGestureCanvas(
         }
     }
 
-    // The panel being read, with the bubbles that reach out of it. The rest of the page steps back behind it.
+    // The panel being read, with the bubbles that reach out of it. The rest of the page steps back behind it, unless it is
+    // half of a double page.
     val focus = remember(controller.shownPanel, rightPage.ocr) {
         controller.shownPanel?.let { panel -> MangaGestureMath.withItsBubbles(panel, rightPage.ocr?.bubbles.orEmpty().map { it.box }) }
     }
     var lastFocus by remember { mutableStateOf(Rect(0f, 0f, 1f, 1f)) }
     if (focus != null) lastFocus = Rect(focus.x, focus.y, focus.right, focus.bottom)
     val lit = animateRectAsState(lastFocus, if (motionEnabled) tween(PANEL_MS) else snap(), label = "panel")
-    val shade = animateFloatAsState(if (focus != null) 1f else 0f, if (motionEnabled) tween(PANEL_MS) else snap(), label = "shade")
+    val shade = animateFloatAsState(if (focus != null && focus.height < 1f) 1f else 0f, if (motionEnabled) tween(PANEL_MS) else snap(), label = "shade")
     val shadeColor = if (eInk) Color.White.copy(alpha = 0.8f) else Color.Black.copy(alpha = 0.6f)
 
     // A page read panel by panel comes in on its first panel, and moves from one to the next.
@@ -566,7 +601,7 @@ internal fun MangaGestureCanvas(
         if (layout == null || (panel == null && !panelShown)) return@LaunchedEffect
         if (panel == null) {
             // Switched off, or not found in another reading of the page.
-            if (controller.panels.isEmpty()) controller.updateTransform(MangaGestureMath.MIN_SCALE, Offset.Zero)
+            if (controller.panels.isEmpty()) controller.updateTransform(controller.rest.scale, controller.rest.panOffset)
             panelShown = false
             return@LaunchedEffect
         }
@@ -598,10 +633,12 @@ internal fun MangaGestureCanvas(
                 return
             }
         }
+        // Further in than the page came in, too.
+        val zoomIn = maxOf(MangaGestureMath.DEFAULT_DOUBLE_TAP_ZOOM, controller.rest.scale * 1.6f)
         val hit = findHitBubble(tap)
         val primaryBmp = latestRightPage.bitmap
-        val target = if (controller.isZoomed) {
-            ZoomTarget(MangaGestureMath.MIN_SCALE, Offset.Zero)
+        val target = if (controller.isMagnified) {
+            controller.rest
         } else if (latestLeftPage == null && primaryBmp != null) {
             MangaGestureMath.doubleTapTarget(
                 tapPoint = tap,
@@ -611,15 +648,14 @@ internal fun MangaGestureCanvas(
                 imageSize = Size(primaryBmp.width.toFloat(), primaryBmp.height.toFloat()),
                 tappedBubble = hit?.bubble?.box,
                 content = latestRightPage.content,
+                defaultZoom = zoomIn,
+                rest = controller.rest,
             )
         } else {
             // Double-spread zoom centered around the tapped viewport location.
-            val targetScale = MangaGestureMath.DEFAULT_DOUBLE_TAP_ZOOM
+            val targetScale = zoomIn
             val center = Offset(containerSize.width / 2f, containerSize.height / 2f)
-            val desiredPan = Offset(
-                x = -(tap.x - center.x) * targetScale,
-                y = -(tap.y - center.y) * targetScale,
-            )
+            val desiredPan = (center + controller.panOffset - tap) * (targetScale / controller.scale)
             ZoomTarget(
                 scale = targetScale,
                 panOffset = MangaGestureMath.clampOffsetForContent(
@@ -633,9 +669,33 @@ internal fun MangaGestureCanvas(
         animateOrSnapZoom(target)
     }
     val latestZoomAt by rememberUpdatedState { tap: Offset -> zoomAt(tap) }
+    // Where the page is moving to: a quick second tap goes on from there.
+    var panGoal by remember(controller) { mutableStateOf<Offset?>(null) }
+    fun panOn(forward: Boolean): Boolean {
+        if (controller.onPanel || !controller.isZoomed) return false
+        val from = panGoal?.takeIf { zoomAnimJob?.isActive == true } ?: controller.panOffset
+        val to = MangaGestureMath.panStep(
+            forward = forward,
+            rightToLeft = latestIsVertical || latestInvertHorizontal,
+            // A page as wide as the screen is read down; zoomed into by hand, an edge only looks that way.
+            alsoDown = !controller.isMagnified,
+            scale = controller.scale,
+            pan = from,
+            containerSize = containerSize,
+            content = latestContentBaseSize,
+        ) ?: return false
+        panGoal = to
+        animateOrSnapZoom(ZoomTarget(controller.scale, to))
+        return true
+    }
+    val latestPanOn by rememberUpdatedState { forward: Boolean -> panOn(forward) }
     DisposableEffect(controller) {
         controller.doubleTap = { latestZoomAt(it) }
-        onDispose { controller.doubleTap = null }
+        controller.panOn = { latestPanOn(it) }
+        onDispose {
+            controller.doubleTap = null
+            controller.panOn = null
+        }
     }
 
     val bubbleStrokeColor = if (eInk) {
@@ -835,8 +895,9 @@ internal fun MangaGestureCanvas(
             // Tap bubble / HUD zones & bubble-aware double-tap zoom
             .pointerInput(Unit) {
                 /** An edge turns the page as soon as the finger is up; everywhere else a second tap may follow. */
-                fun turnsAtOnce(tap: Offset) = latestEdgesTurn && !latestIsVertical && (!controller.isZoomed || controller.onPanel) && containerSize.width > 0f &&
+                fun turnsAtOnce(tap: Offset) = latestEdgesTurn && !latestIsVertical && (!controller.isMagnified || controller.onPanel) && containerSize.width > 0f &&
                     MangaGestureMath.isEdge(tap.x / containerSize.width) && findHitBubble(tap) == null
+                fun shareOf(at: Offset) = Offset((at.x / containerSize.width).coerceIn(0f, 1f), (at.y / containerSize.height).coerceIn(0f, 1f))
                 var turnedAt: Offset? = null
                 detectTapGestures(
                     onPress = { at ->
@@ -844,7 +905,7 @@ internal fun MangaGestureCanvas(
                         val atOnce = turnsAtOnce(at)
                         turnedAt = at.takeIf { atOnce }
                         val held = { (System.nanoTime() - pressed) / 1_000_000 >= viewConfiguration.longPressTimeoutMillis }
-                        if (atOnce && tryAwaitRelease() && !held()) latestOnTapZone((at.x / containerSize.width).coerceIn(0f, 1f), null)
+                        if (atOnce && tryAwaitRelease() && !held()) latestOnTapZone(shareOf(at), null)
                     },
                     onTap = onTap@{ tap ->
                         if (turnedAt != null) return@onTap
@@ -852,7 +913,7 @@ internal fun MangaGestureCanvas(
                         if (hit != null) {
                             latestOnBubbleTap(hit.layout.page.pageIndex, hit.bubble, hit.character)
                         } else if (containerSize.width > 0f) {
-                            latestOnTapZone((tap.x / containerSize.width).coerceIn(0f, 1f), spotAt(tap))
+                            latestOnTapZone(shareOf(tap), spotAt(tap))
                         }
                     },
                     onDoubleTap = { tap -> if (turnedAt == null) zoomAt(tap) },

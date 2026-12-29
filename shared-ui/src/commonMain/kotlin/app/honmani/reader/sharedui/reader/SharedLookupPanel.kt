@@ -581,7 +581,7 @@ fun SharedLookupPanel(
                     item(key = "no_results") {
                         Column {
                             Text(
-                                text = if (isSound) stringResource(Res.string.lookup_probably_sound, currentQuery.text) else nothingFoundMessage(currentQuery.text, currentQuery.text),
+                                text = if (isSound || (request.manga != null && SoundEffect.mayBeSound(currentQuery.text))) stringResource(Res.string.lookup_probably_sound, currentQuery.text) else nothingFoundMessage(currentQuery.text, currentQuery.text),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

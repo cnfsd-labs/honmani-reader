@@ -42,9 +42,9 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -77,6 +77,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -99,6 +100,7 @@ import app.honmani.reader.sharedui.resources.action_back
 import app.honmani.reader.sharedui.resources.action_cancel
 import app.honmani.reader.sharedui.resources.action_close_hidden
 import app.honmani.reader.sharedui.resources.action_collapse
+import app.honmani.reader.sharedui.resources.action_delete
 import app.honmani.reader.sharedui.resources.action_dismiss
 import app.honmani.reader.sharedui.resources.action_expand
 import app.honmani.reader.sharedui.resources.action_sort
@@ -108,10 +110,11 @@ import app.honmani.reader.sharedui.resources.ic_bookmark_remove
 import app.honmani.reader.sharedui.resources.ic_circle
 import app.honmani.reader.sharedui.resources.ic_select_all
 import app.honmani.reader.sharedui.resources.ic_sort
+import app.honmani.reader.sharedui.resources.manga_about_less
+import app.honmani.reader.sharedui.resources.manga_about_more
 import app.honmani.reader.sharedui.resources.manga_bookmark
 import app.honmani.reader.sharedui.resources.manga_bookmark_remove
 import app.honmani.reader.sharedui.resources.manga_chapters_selected
-import app.honmani.reader.sharedui.resources.action_delete
 import app.honmani.reader.sharedui.resources.manga_delete_message
 import app.honmani.reader.sharedui.resources.manga_delete_message_some
 import app.honmani.reader.sharedui.resources.manga_delete_title
@@ -146,12 +149,15 @@ import app.honmani.reader.sharedui.resources.manga_source_mokuro
 import app.honmani.reader.sharedui.resources.manga_status_read
 import app.honmani.reader.sharedui.resources.manga_status_unread
 import app.honmani.reader.ui.library.ActionTooltip
+import app.honmani.reader.ui.mediumDateFormat
 import app.honmani.reader.ui.onSecondaryClick
 import app.honmani.reader.ui.settings.OcrModelsSettingsScreen
 import app.honmani.reader.ui.theme.Haptic
 import app.honmani.reader.ui.theme.LocalEInk
 import app.honmani.reader.ui.theme.rememberHaptics
 import java.io.File
+import java.time.Instant
+import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -620,65 +626,101 @@ private fun MangaSeriesHeaderCard(
         ),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalAlignment = Alignment.Top,
-        ) {
-            MangaCoverThumbnail(
-                series = series,
-                dataDir = dataDir,
+        Column {
+            Row(
                 modifier = Modifier
-                    .width(96.dp)
-                    .aspectRatio(0.7f)
-                    .clip(RoundedCornerShape(10.dp)),
-            )
-
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                    .fillMaxWidth()
+                    .padding(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalAlignment = Alignment.Top,
             ) {
-                Text(
-                    text = series.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
+                MangaCoverThumbnail(
+                    series = series,
+                    dataDir = dataDir,
+                    modifier = Modifier
+                        .width(96.dp)
+                        .aspectRatio(0.7f)
+                        .clip(RoundedCornerShape(10.dp)),
                 )
-                series.sourceName?.takeIf { it.isNotBlank() }?.let { source -> SmallBadge(text = source) }
-                Text(
-                    text = stringResource(Res.string.manga_read_and_downloaded, summary.readCount, summary.downloadedCount),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(2.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (continueChapter != null) {
-                        Button(
-                            onClick = { onContinue(continueChapter) },
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.PlayArrow,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            Text(stringResource(MangaViewerState.continueLabel(summary, continueChapter)))
-                        }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = series.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    series.author?.let { author ->
+                        Text(author, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
-                    if (showOpenMihon) {
-                        OutlinedButton(
-                            onClick = onOpenMihon,
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                        ) {
-                            Text(stringResource(Res.string.manga_open_mihon))
+                    series.sourceName?.takeIf { it.isNotBlank() }?.let { source -> SmallBadge(text = source) }
+                    Text(
+                        text = stringResource(Res.string.manga_read_and_downloaded, summary.readCount, summary.downloadedCount),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (continueChapter != null) {
+                            Button(
+                                onClick = { onContinue(continueChapter) },
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.PlayArrow,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(stringResource(MangaViewerState.continueLabel(summary, continueChapter)))
+                            }
+                        }
+                        if (showOpenMihon) {
+                            OutlinedButton(
+                                onClick = onOpenMihon,
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                            ) {
+                                Text(stringResource(Res.string.manga_open_mihon))
+                            }
                         }
                     }
                 }
             }
+            series.description?.let { SeriesDescription(it) }
+        }
+    }
+}
+
+/** Three lines of what the series is about; a tap shows the rest. */
+@Composable
+private fun SeriesDescription(text: String) {
+    var whole by rememberSaveable { mutableStateOf(false) }
+    var cut by remember { mutableStateOf(false) }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (cut || whole) Modifier.clickable(role = Role.Button) { whole = !whole } else Modifier)
+            .padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+    ) {
+        Text(
+            text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = if (whole) Int.MAX_VALUE else 3,
+            overflow = TextOverflow.Ellipsis,
+            onTextLayout = { if (!whole) cut = it.hasVisualOverflow },
+        )
+        if (cut || whole) {
+            Text(
+                stringResource(if (whole) Res.string.manga_about_less else Res.string.manga_about_more),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(top = 4.dp),
+            )
         }
     }
 }
@@ -739,9 +781,9 @@ private fun DownloadedChapterRow(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Spacer(Modifier.height(2.dp))
-                    Row(
+                    FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                        itemVerticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (chapter.bookmarked) {
                             Icon(
@@ -760,6 +802,13 @@ private fun DownloadedChapterRow(
                                 MangaReadStatus.UNREAD -> MaterialTheme.colorScheme.secondary
                             },
                         )
+                        if (chapter.addedAt > 0L) {
+                            Text(
+                                text = chapterDate(chapter.addedAt),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                         if (chapter.mokuroHandle != null) {
                             SmallBadge(text = stringResource(Res.string.manga_source_mokuro))
                         } else if (cachedPages > 0 && !isOcrRunningThis) {
@@ -950,6 +999,11 @@ private fun SmallBadge(text: String) {
         )
     }
 }
+
+/** When a chapter's file came to this device. */
+@Composable
+private fun chapterDate(at: Long): String =
+    remember(at) { Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDate().format(mediumDateFormat()) }
 
 @Composable
 internal fun formatChapterStatus(chapter: MangaChapter): String = when (chapter.status) {

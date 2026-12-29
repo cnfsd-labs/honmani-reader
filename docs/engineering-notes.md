@@ -303,12 +303,16 @@ area, only if the code can't show it: the reason and what breaks otherwise, not 
 
 - **Double tap in a manga while the pages settle:** the pager takes the first touch to stop them, so the page never sees it.
   `onDoubleTapWhileMoving` listens on the pager itself in the initial pass and zooms the page coming to rest.
-- **A tap on a page's edge turns at once**, without waiting for a second one: double tap zooms only between the edges (and on a bubble, or to zoom
-  out). While pages still slide, the pager swallows the touch, so `onDoubleTapWhileMoving` takes edge taps itself, and `turningTo` counts on from the
+- **A tap on a page's edge turns at once**, without waiting for a second one. If a second one follows quickly at the same place, the page comes back
+  and is zoomed there (`MangaEdgeRhythm`); a third means leafing, and all three turn. Between the edges a double tap is waited for as usual. While pages still slide, the pager swallows the touch, so `onDoubleTapWhileMoving` takes edge taps itself, and `turningTo` counts on from the
   page being turned to. Waiting cost a Mihon user three of four quick taps.
 - **Taps on a page's edge** (`MangaEdgeTaps`, asked through `MangaViewerState.edgeTurn` everywhere): sides, always on, or off. In a strip
   (`stripTurn`) an edge scrolls 80 % of the window on, its top third back; a magnified strip only shows and hides the bars. The volume buttons follow
   the book setting until something is chosen for manga (`MangaShelfSettings.volumeKeys` is null): the book setting lives in the web view.
+- **Page size and zoom** (`MangaPageFit`): "full width" and "full height" are a zoom the page comes in with (`MangaZoomController.rest`), so ask
+  `isMagnified` for "zoomed by the reader" and `isZoomed` only for "larger than the window". An edge tap first moves such a page on (`panStep`).
+- **Double pages** (one picture, wider than high): in halves they are two panels of `MangaZoomController`; next to other pages they stand alone.
+  Which ones are double is only known once they are loaded (`wide`), so the pairs are laid out anew when one is found and no page is turning.
 - **How manga pages look** (`MangaPageLook`): one colour matrix in the page's own draw call, not a blend over it: Difference and Multiply need Android 10.
 - **Between manga chapters:** after the last page and before the first one a card says what comes next or came before, and one more turn goes there;
   turning back opens the chapter before at its end (`backInto`), its arrow at its start. In a strip there is no card in the way: scrolling on 96 dp past

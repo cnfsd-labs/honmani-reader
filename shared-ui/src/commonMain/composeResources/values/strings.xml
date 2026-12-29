@@ -2233,6 +2233,11 @@
     <string name="stats_outlook_longer">longer</string>
     <string name="stats_outlook_note">How long you will likely remember each word you review.</string>
     <string name="stats_books_finished">Books finished</string>
+    <string name="stats_chapters_finished">Manga chapters finished</string>
+    <plurals name="stats_and_chapters">
+        <item quantity="one">and %1$s manga chapter</item>
+        <item quantity="other">and %1$s manga chapters</item>
+    </plurals>
     <string name="stats_lookups">Lookups</string>
     <string name="stats_lookups_reading">Lookups while reading</string>
     <string name="stats_how">Time counts while a book is on screen; after 5 minutes without a page turn or tap it stops. Time with an audiobook or Read aloud playing is also counted as time with audio. Characters count for pages on screen for at least 5 seconds; pages flicked past and jumps through the table of contents don't.</string>
@@ -2756,6 +2761,17 @@
     <string name="manga_panels">Panel by panel</string>
     <string name="manga_panels_details">Each tap or swipe shows the next panel, as large as it fits. A double tap shows the whole page, and another one the panel you tap.</string>
     <string name="manga_crop_margins">Cut empty page margins</string>
+    <string name="manga_page_fit">Page size</string>
+    <string name="manga_page_fit_whole">Whole page</string>
+    <string name="manga_page_fit_width">Full width</string>
+    <string name="manga_page_fit_height">Full height</string>
+    <string name="manga_page_fit_details">Where the page is larger than the screen, a tap on the edge first moves it on, then turns.</string>
+    <!-- Two pages of a manga scanned as one picture -->
+    <string name="manga_wide_pages">Double pages held upright</string>
+    <string name="manga_wide_pages_whole">Whole</string>
+    <string name="manga_wide_pages_halves">One half after the other</string>
+    <string name="manga_about_more">More</string>
+    <string name="manga_about_less">Less</string>
     <string name="manga_bubble_frames">Frames around speech bubbles</string>
     <!-- The viewer's sheet for how pages look and turn -->
     <string name="manga_display">Brightness and display</string>
@@ -2827,7 +2843,7 @@
     <string name="manga_none_bookmarked">No bookmarked chapters. Hold a chapter to bookmark it.</string>
     <string name="manga_none_unread">Everything here is read.</string>
     <string name="settings_manga_display_summary">Darker, warmer or grey pages, background, taps, rotation, page number, two pages</string>
-    <string name="search_words_manga_display">manga webtoon strip continuous reading mode direction zoom gray grey grayscale greyscale background tap zones edges brightness dim dark night warm blue light filter colour color invert rotation rotate orientation lock landscape portrait page number crop border margins spread double panel panels guided view frame</string>
+    <string name="search_words_manga_display">manga webtoon strip continuous reading mode direction zoom fit scale size width height wide landscape double page split halves gray grey grayscale greyscale background tap zones edges brightness dim dark night warm blue light filter colour color invert rotation rotate orientation lock landscape portrait page number crop border margins spread double panel panels guided view frame</string>
     <string name="manga_add">Add manga</string>
     <string name="manga_add_folder">Add manga folder</string>
     <string name="manga_add_folder_details">Mihon: choose the folder “Mihon” itself, not “downloads” inside it. Then the chapters you read there are marked as read here too.</string>

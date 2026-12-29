@@ -12,6 +12,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import app.honmani.reader.data.manga.MangaBox
+import app.honmani.reader.data.manga.MangaPageFit
 import kotlin.math.abs
 
 /** Direction of a page-turn handoff emitted when dragging unzoomed or pinned at an image edge. */
@@ -61,6 +62,18 @@ object MangaGestureMath {
     private const val WIDE_PANEL = 0.75f
     private const val WIDE_PANEL_ASPECT = 1.4f
     private const val HALF_PANEL = 0.56f
+
+    /** From this width by height on, a page is two pages scanned as one. */
+    private const val WIDE_PAGE = 1.15f
+
+    /** A page is not made larger than this to fill the width or the height. */
+    private const val MAX_FIT = 3f
+
+    /** How much of the window a tap moves a page that is larger than it. */
+    private const val PAN_SHARE = 0.85f
+
+    /** Less than this is not worth a tap of its own. */
+    private const val PAN_LEAST = 0.03f
 
     /** Up to this width by height the screen is held upright. */
     private const val UPRIGHT = 0.8f
@@ -362,6 +375,49 @@ object MangaGestureMath {
         }
     }
 
+    fun isWidePage(width: Int, height: Int): Boolean = height > 0 && width >= height * WIDE_PAGE
+
+    fun isUpright(viewAspect: Float): Boolean = viewAspect <= UPRIGHT
+
+    /** The two pages of a double one, in reading order. */
+    fun halves(rightToLeft: Boolean): List<MangaBox> {
+        val left = MangaBox(0f, 0f, 0.5f, 1f)
+        val right = MangaBox(0.5f, 0f, 0.5f, 1f)
+        return if (rightToLeft) listOf(right, left) else listOf(left, right)
+    }
+
+    /** How a page of [content] size (as it is when shown whole) comes in with [fit]: at its top, on the side it is read from. */
+    fun restTarget(fit: MangaPageFit, containerSize: Size, content: Size, startRight: Boolean): ZoomTarget {
+        val whole = ZoomTarget(MIN_SCALE, Offset.Zero)
+        if (fit == MangaPageFit.WHOLE || containerSize.width <= 0f || content.width <= 0f || content.height <= 0f) return whole
+        val filling = if (fit == MangaPageFit.WIDTH) containerSize.width / content.width else containerSize.height / content.height
+        val scale = filling.coerceIn(MIN_SCALE, MAX_FIT)
+        if (scale <= ZOOMED_THRESHOLD) return whole
+        val max = maxPanOffset(scale, containerSize, content)
+        return ZoomTarget(scale, Offset(if (startRight) -max.x else max.x, max.y))
+    }
+
+    /**
+     * Where a tap moves a page larger than the window: on towards its unseen side, with [alsoDown] below that. Null: there
+     * is nothing more to see that way, so the page turns.
+     */
+    fun panStep(
+        forward: Boolean,
+        rightToLeft: Boolean,
+        alsoDown: Boolean,
+        scale: Float,
+        pan: Offset,
+        containerSize: Size,
+        content: Size,
+    ): Offset? {
+        val max = maxPanOffset(scale, containerSize, content)
+        val x = (pan.x + (if (forward == rightToLeft) 1 else -1) * PAN_SHARE * containerSize.width).coerceIn(-max.x, max.x)
+        if (abs(x - pan.x) > containerSize.width * PAN_LEAST) return Offset(x, pan.y)
+        if (!alsoDown) return null
+        val y = (pan.y + (if (forward) -1 else 1) * PAN_SHARE * containerSize.height).coerceIn(-max.y, max.y)
+        return if (abs(y - pan.y) > containerSize.height * PAN_LEAST) Offset(pan.x, y) else null
+    }
+
     /** The panel, with the speech bubbles in it that reach out of it. */
     fun withItsBubbles(panel: MangaBox, bubbles: List<MangaBox>): MangaBox {
         val its = bubbles.filter { it.x + it.width / 2 in panel.x..panel.right && it.y + it.height / 2 in panel.y..panel.bottom }
@@ -398,7 +454,7 @@ object MangaGestureMath {
 
     /**
      * Computes the zoom target for a double-tap gesture:
-     * - If already zoomed (`currentScale > 1.05f`), zooms back to `1f` at `Offset.Zero`.
+     * - If already zoomed further than the page comes in ([rest]), goes back to that.
      * - Otherwise zooms to [defaultZoom] (or fits [tappedBubble] nicely up to [maxBubbleZoom]),
      *   centered on the tap point (or bubble center) and clamped cleanly to bounds.
      */
@@ -412,10 +468,9 @@ object MangaGestureMath {
         content: MangaBox? = null,
         defaultZoom: Float = DEFAULT_DOUBLE_TAP_ZOOM,
         maxBubbleZoom: Float = MAX_BUBBLE_ZOOM,
+        rest: ZoomTarget = ZoomTarget(MIN_SCALE, Offset.Zero),
     ): ZoomTarget {
-        if (currentScale > ZOOMED_THRESHOLD) {
-            return ZoomTarget(scale = MIN_SCALE, panOffset = Offset.Zero)
-        }
+        if (currentScale > rest.scale * ZOOMED_THRESHOLD) return rest
         val shown = if (content == null) imageSize else Size(imageSize.width * content.width, imageSize.height * content.height)
         val contentRect = fitImageRect(containerSize, shown)
         val base = wholePage(contentRect, content)
@@ -431,7 +486,7 @@ object MangaGestureMath {
                 (containerSize.width * 0.7f) / bubbleW,
                 (containerSize.height * 0.7f) / bubbleH,
             )
-            val clampedScale = fitBubbleScale.coerceIn(defaultZoom, maxBubbleZoom)
+            val clampedScale = fitBubbleScale.coerceIn(defaultZoom, maxOf(defaultZoom, maxBubbleZoom))
             val bubbleCenter = Offset(
                 x = (tappedBubble.x + tappedBubble.width / 2f).coerceIn(0f, 1f),
                 y = (tappedBubble.y + tappedBubble.height / 2f).coerceIn(0f, 1f),
@@ -500,9 +555,10 @@ object MangaGestureMath {
      * Pairs pages into RTL spreads for `DOUBLE_SPREAD` mode:
      * - When [coverSingle] is `true`, page `0` stands alone on the right and subsequent pages pair
      *   as `(right=1, left=2)`, `(right=3, left=4)`, etc.
+     * - A page in [wide] is a double page already and stands alone.
      * - When [coverSingle] is `false`, pages pair from `(right=0, left=1)`, `(right=2, left=3)`.
      */
-    fun buildSpreads(pageCount: Int, coverSingle: Boolean = true): List<MangaSpread> {
+    fun buildSpreads(pageCount: Int, coverSingle: Boolean = true, wide: Set<Int> = emptySet()): List<MangaSpread> {
         if (pageCount <= 0) return emptyList()
         val spreads = ArrayList<MangaSpread>((pageCount / 2) + 1)
         var index = 0
@@ -511,9 +567,9 @@ object MangaGestureMath {
             index = 1
         }
         while (index < pageCount) {
-            val left = (index + 1).takeIf { it < pageCount }
+            val left = (index + 1).takeIf { it < pageCount && it !in wide && index !in wide }
             spreads.add(MangaSpread(rightPageIndex = index, leftPageIndex = left))
-            index += 2
+            index += if (left == null) 1 else 2
         }
         return spreads
     }

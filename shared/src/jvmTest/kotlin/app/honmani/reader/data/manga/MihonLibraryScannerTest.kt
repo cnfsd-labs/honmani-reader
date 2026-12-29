@@ -65,6 +65,16 @@ class MihonLibraryScannerTest {
     }
 
     @Test
+    fun theAuthorAndTheDescriptionComeFromTheFirstChapterThatTellsThem() = runTest {
+        val root = tempFolder.newFolder("About")
+        val info = "<ComicInfo><Number>2</Number><Writer>佐藤秀峰</Writer><Summary> 研修医の話。 </Summary></ComicInfo>".toByteArray()
+        writeCbz(File(root, "Series/a 1.cbz"), mapOf("1.png" to tinyPngBytes()))
+        writeCbz(File(root, "Series/a 2.cbz"), mapOf("1.png" to tinyPngBytes(), "ComicInfo.xml" to info))
+        val series = MihonLibraryScanner.scan(FileDocumentTree(root), "wf").series.single()
+        assertEquals("佐藤秀峰" to "研修医の話。", series.author to series.description)
+    }
+
+    @Test
     fun aSecondScanOpensOnlyNewAndChangedArchives() = runTest {
         val root = tempFolder.newFolder("Again")
         val info = "<ComicInfo><Title>First</Title><Number>1</Number></ComicInfo>".toByteArray()

@@ -5,6 +5,12 @@ package app.honmani.reader.lookup
  * still finds a word in them (縷々 in るるる), which only misleads. ドキドキ is a word and stays one.
  */
 object SoundEffect {
+    /** Katakana cut short at the end (ポタッ, ガシャンッ): most likely a sound too, if no dictionary knows it. */
+    fun mayBeSound(text: String): Boolean {
+        val letters = text.filter { it.isLetter() || it == 'ー' }
+        return letters.length in 2..8 && letters.last() == 'ッ' && letters.all { it in 'ァ'..'ヶ' || it == 'ー' }
+    }
+
     fun isSound(text: String): Boolean {
         val letters = text.filter { it.isLetter() || it == 'ー' }
         if (letters.length < 3 || !letters.all(JapaneseText::isKana)) return false
