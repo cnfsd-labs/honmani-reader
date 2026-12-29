@@ -1379,6 +1379,10 @@ abstract class HonmaniContainer {
         )
     }
 
+    /** How many pages of a chapter a level still needs, by series and chapter. */
+    @Volatile
+    private var samplePages: Map<Pair<String, String>, Int> = emptyMap()
+
     val mangaReadAhead: MangaReadAhead by lazy {
         MangaReadAhead(
             scope = applicationScope,
@@ -1388,15 +1392,18 @@ abstract class HonmaniContainer {
             candidates = {
                 val library = mangaLibraryStore.state.value
                 fun kept(chapter: MangaChapter) = mangaOcrCache.cachedPageCount(chapter.seriesId, chapter.canonicalChapterKey)
-                val wanted = if (mangaShelfSettings.readAhead.value) {
+                val ahead = if (mangaShelfSettings.readAhead.value) {
                     MangaShelf.toReadAhead(library).filter { kept(it) == 0 || kept(it) < it.pageCount }
                 } else {
-                    MangaShelf.toSample(library) { kept(it) > 0 }
+                    emptyList()
                 }
-                wanted.filter { it.mokuroHandle == null }
+                val samples = if (appearanceSettings.showDifficulty.value) MangaShelf.toSample(library, ::kept) else emptyList()
+                samplePages = samples.associate { (it.chapter.seriesId to it.chapter.canonicalChapterKey) to it.pages }
+                (ahead + samples.map { it.chapter }).filter { it.mokuroHandle == null }
             },
             start = {
-                startChapterOcr(this, it, inAdvance = true, pages = if (mangaShelfSettings.readAhead.value) Int.MAX_VALUE else MangaReadAhead.SAMPLE_PAGES)
+                val pages = if (mangaShelfSettings.readAhead.value) Int.MAX_VALUE else samplePages[it.seriesId to it.canonicalChapterKey] ?: MangaShelf.SAMPLE_PAGES
+                startChapterOcr(this, it, inAdvance = true, pages = pages)
             },
             onDone = {
                 try {

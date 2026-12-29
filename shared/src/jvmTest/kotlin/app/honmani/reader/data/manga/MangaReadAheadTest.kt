@@ -80,6 +80,30 @@ class MangaReadAheadTest {
     }
 
     @Test
+    fun manyChaptersAreGradedOnTheWay() {
+        runBlocking {
+            left += listOf("c", "d")
+            var graded = 0
+            val ahead = MangaReadAhead(
+                scope, { true }, scheduler, { left.map { MangaChapter("s", it, it) } },
+                start = { scheduler.set(MangaOcrJobStatus.RUNNING, it.canonicalChapterKey); true },
+                onDone = { graded++ },
+            )
+            val job = ahead.wake()
+            for (chapter in listOf("a", "b", "c")) {
+                ahead.reading(chapter)
+                assertEquals(0, graded)
+                finish(chapter)
+            }
+            ahead.reading("d")
+            assertEquals(1, graded)
+            finish("d")
+            withTimeout(5_000) { job.join() }
+            assertEquals(2, graded)
+        }
+    }
+
+    @Test
     fun aChapterAskedForGoesFirstAndTheOtherIsTakenUpAgain() {
         runBlocking {
             val ahead = ahead()

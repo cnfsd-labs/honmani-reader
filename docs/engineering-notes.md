@@ -400,8 +400,8 @@ area, only if the code can't show it: the reason and what breaks otherwise, not 
   - Keep `Backup.SETTING_TYPES` aligned with persisted/restored setting keys and types (`BackupSettingKeysTest`).
 - **An open chapter is read ahead to its end**, then the pages before, stopped when the chapter is left: it is read anyway, and "Find in this chapter" needs it.
 - **Reading ahead** (`MangaReadAhead`, off by default) runs through the same scheduler as a chapter asked for, which replaces it; a cancel keeps it
-  quiet until it is switched on or asked for again. Switched off, it still reads `SAMPLE_PAGES` of a series without any text, unannounced, for the
-  level on the cover (not with levels hidden or the battery low). `MangaGrader` grades from the cached text, per device, apart from the books' grades.
+  quiet until it is switched on or asked for again. Switched off, it still reads up to `SAMPLE_PAGES` of each series, over several short chapters if need be, unannounced, for the
+  level on the cover (`Difficulty` needs 500 words) (not with levels hidden or the battery low). `MangaGrader` grades from the cached text, per device, apart from the books' grades.
 - **Two bubbles in one box, small numbers, large signs** (`MangaTextColumns`, `ComicTextDetector`): the columns of one bubble begin at the same height,
   so a box is cut where a column begins more than 1.2 characters off or stands more than 3.2 away. Numbers standing upright in a column are read once
   more from a larger cut-out, taken only if that gives more digits. Boxes between 0.2 and 0.4 count where nothing surer is. All three measured on 39

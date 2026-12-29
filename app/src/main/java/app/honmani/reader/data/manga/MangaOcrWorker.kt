@@ -57,9 +57,9 @@ class MangaOcrWorker(
         val opened = openChapterInPlace(chapter, snapshot.watchedFolders)
             ?: return failure(seriesId, chapterKey, chapterTitle, applicationContext.getString(R.string.manga_ocr_chapter_missing))
 
-        // Fewer than the chapter has: a sample for the level on the cover, which nobody asked for and is not announced.
         val totalPages = inputData.getInt(KEY_PAGE_COUNT, 0).takeIf { it in 1 until opened.source.pageCount } ?: opened.source.pageCount
-        val quiet = totalPages < opened.source.pageCount
+        // Only for the level on the cover: nobody asked for it, so it is not announced.
+        val quiet = WorkManagerMangaOcrScheduler.IN_ADVANCE_TAG in tags && !container.mangaShelfSettings.readAhead.value
         val manager = applicationContext.getSystemService(NotificationManager::class.java)
         val notificationId = notificationIdFor(seriesId, chapterKey)
         var lastPostedMs = 0L

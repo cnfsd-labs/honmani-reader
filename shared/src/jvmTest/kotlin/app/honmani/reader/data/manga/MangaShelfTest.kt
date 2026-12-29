@@ -151,17 +151,20 @@ class MangaShelfTest {
     }
 
     @Test
-    fun aSeriesWithoutAnyTextYetIsSampledOnce() {
+    fun aSeriesIsSampledUntilThereIsEnoughTextForItsLevel() {
         val library = MangaLibrarySnapshot(
             series = listOf(series("new"), series("begun", lastRead = 5, highest = 1f)),
-            chapters = listOf(chapter("new", 2), chapter("new", 1), chapter("begun", 1, MangaReadStatus.COMPLETED), chapter("begun", 2), chapter("begun", 3)),
+            chapters = listOf(chapter("new", 2), chapter("new", 1), chapter("begun", 1, MangaReadStatus.COMPLETED), chapter("begun", 2), chapter("begun", 3))
+                .map { it.copy(pageCount = 18) },
         )
-        fun sampled(vararg withText: String) =
-            MangaShelf.toSample(library) { "${it.seriesId} ${it.canonicalChapterKey}" in withText }.map { it.seriesId to it.canonicalChapterKey }
-        assertEquals(listOf("begun" to "ch:2", "new" to "ch:1"), sampled())
-        // Any chapter's text will do.
-        assertEquals(listOf("new" to "ch:1"), sampled("begun ch:1"))
-        assertEquals(emptyList<Pair<String, String>>(), sampled("begun ch:1", "new ch:2"))
+        fun sampled(vararg kept: Pair<String, Int>) =
+            MangaShelf.toSample(library) { kept.toMap()["${it.seriesId} ${it.canonicalChapterKey}"] ?: 0 }.map { "${it.chapter.seriesId} ${it.chapter.canonicalChapterKey}" to it.pages }
+        assertEquals(listOf("begun ch:2" to 40, "begun ch:3" to 40, "new ch:1" to 40, "new ch:2" to 40), sampled())
+        // Every chapter's text counts, and a short chapter is followed by the next.
+        assertEquals(listOf("new ch:2" to 22), sampled("begun ch:1" to 18, "begun ch:2" to 22, "new ch:1" to 18))
+        // A chapter begun is read on where it stopped.
+        assertEquals("new ch:1" to 40, sampled("begun ch:1" to 40, "new ch:1" to 5).first())
+        assertEquals(emptyList<Pair<String, Int>>(), sampled("begun ch:1" to 40, "new ch:1" to 18, "new ch:2" to 18, "begun ch:2" to 18))
     }
 
     @Test

@@ -25,7 +25,7 @@ class MangaReadAhead(
     private val candidates: () -> List<MangaChapter>,
     /** Hands a chapter to the [scheduler]; false if it can't be opened. */
     private val start: suspend (MangaChapter) -> Boolean,
-    /** After the last chapter, or when stopped. */
+    /** After every third chapter, after the last, or when stopped. */
     private val onDone: suspend () -> Unit = {},
 ) {
     private val lock = Any()
@@ -84,6 +84,7 @@ class MangaReadAhead(
     }
 
     private suspend fun readAll() {
+        var finished = 0
         while (enabled() && !cancelled) {
             val askedBefore = asked
             scheduler.state.first { it.status != MangaOcrJobStatus.RUNNING }
@@ -112,6 +113,7 @@ class MangaReadAhead(
                     // Another chapter took its place: this one's turn comes again.
                     (end.seriesId to end.chapterKey) != id && end.status == MangaOcrJobStatus.RUNNING -> tried -= id
                     end.status == MangaOcrJobStatus.CANCELLED -> if (asked == askedBefore) cancelled = true
+                    ++finished % DONE_EVERY == 0 -> onDone()
                 }
             } finally {
                 _running.value = null
@@ -120,7 +122,7 @@ class MangaReadAhead(
     }
 
     companion object {
-        /** So many pages of a new series are read to tell how difficult it is; the first few are often pictures. */
-        const val SAMPLE_PAGES = 20
+        /** With many new manga, the first levels show long before the last chapter is read. */
+        private const val DONE_EVERY = 3
     }
 }

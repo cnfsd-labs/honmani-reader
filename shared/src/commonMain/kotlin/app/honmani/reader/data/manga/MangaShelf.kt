@@ -103,19 +103,37 @@ object MangaShelf {
         return wanted.isEmpty() || (series.altTitles + series.title).any { wanted in normalize(it) }
     }
 
-    /** A chapter of each series nothing was read of yet ([hasText]): a few of its pages tell how difficult the series is. */
-    fun toSample(library: MangaLibrarySnapshot, hasText: (MangaChapter) -> Boolean): List<MangaChapter> {
-        val known = library.chapters.filter { it.isDownloaded && hasText(it) }.mapTo(HashSet()) { it.seriesId }
-        return toReadAhead(library).distinctBy { it.seriesId }.filter { it.seriesId !in known }
+    /** A chapter to read pages of, from its start until [pages] of it are read. */
+    data class Sample(val chapter: MangaChapter, val pages: Int)
+
+    /**
+     * The next chapters of each series with too little text to tell how difficult it is: fewer than [SAMPLE_PAGES]
+     * pages, of which [kept] says how many a chapter has.
+     */
+    fun toSample(library: MangaLibrarySnapshot, kept: (MangaChapter) -> Int): List<Sample> {
+        val pages = library.chapters.filter { it.isDownloaded }.associateWith(kept)
+        val ofSeries = pages.entries.groupBy({ it.key.seriesId }, { it.value }).mapValues { it.value.sum() }
+        return unreadNext(library).flatMap { (_, next) ->
+            val missing = SAMPLE_PAGES - (next.firstOrNull()?.let { ofSeries[it.seriesId] } ?: 0)
+            if (missing <= 0) return@flatMap emptyList()
+            next.filter { val has = pages[it] ?: 0; has == 0 || has < it.pageCount }.take(AHEAD).map { Sample(it, (pages[it] ?: 0) + missing) }
+        }
     }
+
+    /** So many pages hold the 500 words a level needs, unless a manga says very little. */
+    const val SAMPLE_PAGES = 40
 
     /**
      * The chapters to read the text of in advance: the next [AHEAD] unread ones of each series being read, the last
      * read first, then one of each series not started, which is enough to grade it.
      */
-    fun toReadAhead(library: MangaLibrarySnapshot): List<MangaChapter> {
+    fun toReadAhead(library: MangaLibrarySnapshot): List<MangaChapter> =
+        unreadNext(library).flatMap { (started, next) -> next.take(if (started) AHEAD else 1) }
+
+    /** The unread chapters of each series on the device in reading order, and whether it is begun: those first, the last read before the others. */
+    private fun unreadNext(library: MangaLibrarySnapshot): List<Pair<Boolean, List<MangaChapter>>> {
         val chapters = library.chapters.groupBy { it.seriesId }
-        return entries(library).filter { it.onDevice }.sortedByDescending { it.series.lastReadAt }.flatMap { entry ->
+        return entries(library).filter { it.onDevice }.sortedByDescending { it.series.lastReadAt }.map { entry ->
             val started = entry.status != MangaSeriesStatus.NOT_STARTED
             val unread = chapters[entry.series.seriesId].orEmpty()
                 .filter { it.isDownloaded && it.status != MangaReadStatus.COMPLETED }
@@ -123,8 +141,8 @@ object MangaShelf {
             // Chapters skipped long ago don't hold up the ones after the furthest read.
             val furthest = entry.series.highestChapterRead
             val next = unread.filter { it.status == MangaReadStatus.IN_PROGRESS || furthest == null || (it.chapterNumber ?: Float.MAX_VALUE) > furthest }
-            next.ifEmpty { unread }.take(if (started) AHEAD else 1).map { started to it }
-        }.sortedByDescending { it.first }.map { it.second }
+            started to next.ifEmpty { unread }
+        }.sortedByDescending { it.first }
     }
 
     /**

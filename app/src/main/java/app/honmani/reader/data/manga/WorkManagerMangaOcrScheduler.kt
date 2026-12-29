@@ -219,7 +219,7 @@ class WorkManagerMangaOcrScheduler(
 
     companion object {
         const val TAG = "manga-ocr"
-        private const val IN_ADVANCE_TAG = "manga-ocr-in-advance"
+        internal const val IN_ADVANCE_TAG = "manga-ocr-in-advance"
         private const val SERIES_TAG = "manga-ocr-series:"
         private const val CHAPTER_TAG = "manga-ocr-chapter:"
         private const val UNIQUE_WORK_NAME = "manga-ocr-chapter"
