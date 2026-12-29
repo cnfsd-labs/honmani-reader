@@ -60,6 +60,9 @@ data class ProgressionData(
 object Progression {
     const val SPEED_DAYS = 14
 
+    /** So much has to be read in them. */
+    private const val SPEED_SECONDS = 3_600L
+
     private const val LEVEL_STEP = 2_000L
 
     val TIERS: Map<MilestoneKind, List<Long>> = mapOf(
@@ -166,7 +169,8 @@ object Progression {
                 seconds -= it.seconds
                 characters -= it.characters
             }
-            ReadingStats.speed(seconds, characters)?.let { result += day to it }
+            // A first good quarter of an hour is no speed "over 2 weeks".
+            if (seconds >= SPEED_SECONDS) ReadingStats.speed(seconds, characters)?.let { result += day to it }
             day = day.plusDays(1)
         }
         return result

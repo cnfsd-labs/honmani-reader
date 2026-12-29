@@ -88,6 +88,7 @@ import app.honmani.reader.ui.HomeNavigationBar
 import app.honmani.reader.ui.HomeNavigationRail
 import app.honmani.reader.ui.HomeTab
 import app.honmani.reader.ui.anki.AnkiProblemDialog
+import app.honmani.reader.ui.anki.RecordingsOffer
 import app.honmani.reader.ui.library.LibraryScreen
 import app.honmani.reader.ui.library.LibraryViewModel
 import app.honmani.reader.ui.library.ReaderStage
@@ -945,6 +946,8 @@ private fun SharedHonmaniShell(
         }
 
         SyncQuestionDialog(library)
+
+        RecordingsOffer()
 
         AnkiProblemDialog(onOpenCardSettings = {
             dictionaryRequest.value = null

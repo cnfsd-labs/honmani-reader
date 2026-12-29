@@ -204,6 +204,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
@@ -1443,7 +1444,19 @@ abstract class HonmaniContainer {
     suspend fun sayWord(expression: String, reading: String): VoiceProblem? {
         val recording = wordRecordings.find(expression, reading, online = true)
         if (recording != null && wordAudio.playFile(recording, "recording") == null) return null
+        if (!wordRecordings.isInstalled.value && ankiSettings.recordingsAddress.value == null && !ankiSettings.recordingsOffered) _offerRecordings.value = true
         return wordAudio.play(reading.ifBlank { expression }.trim())
+    }
+
+    private val _offerRecordings = MutableStateFlow(false)
+
+    /** Whether to ask now if people's recordings should replace the device's voice: once, at the first word it says. */
+    val offerRecordings: StateFlow<Boolean> = _offerRecordings.asStateFlow()
+
+    fun answerRecordings(download: Boolean) {
+        _offerRecordings.value = false
+        ankiSettings.recordingsOffered = true
+        if (download) wordRecordingsDownload.start()
     }
 
     val wordRecordings: WordRecordings by lazy {

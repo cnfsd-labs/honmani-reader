@@ -98,15 +98,15 @@ class ProgressionTest {
     }
 
     @Test
-    fun speedCountsTwoWeeksAndNeedsTenMinutes() {
+    fun speedCountsTwoWeeksAndNeedsAnHour() {
         val start = today.minusDays(30)
         val days = listOf(
-            // 5 minutes at 12,000 characters/hour: too little to tell on its own.
-            DayTotal(start, 300, 1_000),
-            // Over the 14 days ending here: 1,800 s and 5,000 characters, 10,000 per hour.
-            DayTotal(start.plusDays(10), 1_500, 4_000),
-            // Both earlier days have left the window: 900 s and 4,000 characters, 16,000 per hour.
-            DayTotal(start.plusDays(25), 900, 4_000),
+            // Half an hour at 12,000 characters/hour: too little to tell on its own.
+            DayTotal(start, 1_800, 6_000),
+            // Over the 14 days ending here: 5,400 s and 15,000 characters, 10,000 per hour.
+            DayTotal(start.plusDays(10), 3_600, 9_000),
+            // Both earlier days have left the window: an hour and 16,000 characters.
+            DayTotal(start.plusDays(25), 3_600, 16_000),
         )
 
         val milestones = Progression.milestones(data(days), emptyMap(), today)

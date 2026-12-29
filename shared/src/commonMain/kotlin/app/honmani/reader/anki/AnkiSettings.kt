@@ -74,6 +74,11 @@ class AnkiSettings(
         preferences.edit { putString(KEY_RECORDINGS_ADDRESS, clean) }
     }
 
+    /** Whether the recordings of words were offered once, at the first tap on a speaker button; for this device only. */
+    var recordingsOffered: Boolean
+        get() = preferences.getBoolean(KEY_RECORDINGS_OFFERED, false)
+        set(value) = preferences.edit { putBoolean(KEY_RECORDINGS_OFFERED, value) }
+
     private val _enabledChoice = MutableStateFlow(readEnabledChoice())
 
     /**
@@ -333,6 +338,7 @@ class AnkiSettings(
         const val KEY_GOOGLE_KEY = "anki_google_key"
         const val KEY_GOOGLE_VOICE = "anki_google_voice"
         const val KEY_SENTENCE_SPEED = "anki_sentence_speed"
+        const val KEY_RECORDINGS_OFFERED = "recordings_offered"
         const val KEY_RECORDINGS_ADDRESS = "word_recordings_address"
         // On this phone only: it is about this phone's AnkiDroid.
         const val KEY_KNOWN_OFFERED = "anki_known_offered"

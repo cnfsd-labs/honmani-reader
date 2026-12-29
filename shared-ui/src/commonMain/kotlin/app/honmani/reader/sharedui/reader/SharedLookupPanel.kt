@@ -1,6 +1,5 @@
 package app.honmani.reader.sharedui.reader
 
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -21,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -91,6 +91,7 @@ import app.honmani.reader.lookup.RubySpan
 import app.honmani.reader.lookup.SentenceContext
 import app.honmani.reader.lookup.SoundEffect
 import app.honmani.reader.lookup.UnknownName
+import app.honmani.reader.lookup.WordAtTap
 import app.honmani.reader.platform.HonmaniLog
 import app.honmani.reader.platform.KeyValueStore
 import app.honmani.reader.sharedui.ai.AiExplainSection
@@ -348,6 +349,18 @@ fun SharedLookupPanel(
             return@LaunchedEffect
         }
         val grouped = LookupGroups.from(lookupResult)
+        // 修 of 研修医 is in no dictionary by itself: the word around it is meant.
+        if (grouped.isEmpty() && stack.size == 1 && !request.bySelection) {
+            val start = withContext(Dispatchers.IO) {
+                WordAtTap.start(request.sentence, sentenceOffset) { text ->
+                    container.dictionaryLookup.lookup(text).entries.firstOrNull()?.source?.length ?: 0
+                }
+            }
+            if (start < sentenceOffset) {
+                lookUpInSentence(start)
+                return@LaunchedEffect
+            }
+        }
         // 藤 of 斉藤 is no word of this sentence.
         maybeName = if (stack.size == 1 && !request.bySelection && (grouped.firstOrNull()?.source?.length ?: 0) <= 1) {
             withContext(Dispatchers.IO) {
@@ -988,6 +1001,7 @@ private fun WordEntry(
     onUndoDue: (PanelReviewUndo) -> Unit,
     onLookupJapanese: (String) -> Unit,
 ) {
+    val picksWords by LocalHonmaniContainer.current.reviewSettings.newStarredOnly.collectAsState()
     Column {
         LookupGroupItem(
             group = group,
@@ -999,14 +1013,16 @@ private fun WordEntry(
             starred = isStarred,
             onLookupWord = onLookupJapanese,
             onListen = onSpeak,
+            // Who picks the words to learn has the star at hand, as over a book.
+            onSetStarred = if (picksWords) ({ onToggleStar() }) else null,
             due = isDue,
             onReview = onGradeDue,
             metIn = metIn,
             underMeanings = underMeanings,
             menu = {
                 WordMenu(
-                    listOf(
-                        WordToggle(if (isStarred) Res.string.action_unstar_word else Res.string.action_star_word, false, onToggleStar),
+                    listOfNotNull(
+                        if (picksWords) null else WordToggle(if (isStarred) Res.string.action_unstar_word else Res.string.action_star_word, false, onToggleStar),
                         WordToggle(if (isLearned) Res.string.lookup_known else Res.string.lookup_mark_known, isLearned, onToggleLearned),
                         WordToggle(if (isIgnored) Res.string.action_unignore_word else Res.string.action_ignore_word, false, onToggleIgnored),
                     ),

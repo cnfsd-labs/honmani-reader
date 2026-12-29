@@ -133,7 +133,7 @@ object MangaShelf {
     fun isMihons(folder: MangaWatchedFolder, newestBackup: Long = 0L): Boolean {
         if (newestBackup > 0L) return true
         val names = (WatchedFolder.pathOf(folder.treeHandle) ?: folder.displayName).replace('\\', '/').trimEnd('/').split('/')
-        return names.last().equals("downloads", ignoreCase = true) || names.any { it.contains("mihon", ignoreCase = true) }
+        return names.last().equals("downloads", ignoreCase = true) || names.any { name -> MIHONS.any { name.contains(it, ignoreCase = true) } }
     }
 
     /** Whether [folder] lies somewhere in [other]. */
@@ -172,6 +172,9 @@ object MangaShelf {
         JapaneseText.toHiragana(MangaSeriesId.normalizeTitle(text)).filterNot { it.isWhitespace() }
 
     const val AHEAD = 3
+
+    /** Mihon, what it was before, and an app built on it that keeps its folders the same way. */
+    private val MIHONS = listOf("mihon", "tachiyomi", "chimahon")
     private const val HISTORY = 200
 }
 

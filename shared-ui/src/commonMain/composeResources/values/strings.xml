@@ -452,6 +452,10 @@
     <string name="search_words_google_key">cloud tts text to speech api voice</string>
     <string name="search_words_card_audio">tts speech voice google cloud</string>
     <string name="search_words_recordings">audio native speaker pronunciation recorded word sound yomitan forvo kanji alive</string>
+    <string name="recordings_offer_title">Hear people instead?</string>
+    <string name="recordings_offer_text">That was your device’s voice. 8,500 common words are also there as recordings by native speakers. Once downloaded they are played by themselves, and other words keep the device’s voice.\n\nYou find this later in the settings under “Words spoken by people”.</string>
+    <string name="recordings_offer_download">Download (%1$d MB)</string>
+    <string name="recordings_offer_keep">Not now</string>
     <string name="recordings_title">Words spoken by people</string>
     <string name="recordings_pack_title">8,500 common words</string>
     <string name="recordings_pack_details">Recorded by native speakers for Kanji alive. Wherever a word is spoken, and on your cards, they go before the voice above.</string>
@@ -2785,8 +2789,8 @@
     <string name="search_words_ai_explain">gemini ai grammar explain sentence vision byok</string>
     <string name="search_words_ocr_models">pdf ocr ndl ndlocr scan models epub</string>
     <string name="search_words_manga_ocr_models">manga ocr bubbles comic detector models cache</string>
-    <string name="search_words_manga_folders">manga mihon tachiyomi cbz pdf folder library</string>
-    <string name="search_words_mihon_auto_sync">mihon tachiyomi tachibk manga progress</string>
+    <string name="search_words_manga_folders">manga mihon tachiyomi chimahon switch import cbz pdf folder library</string>
+    <string name="search_words_mihon_auto_sync">mihon tachiyomi chimahon tachibk manga progress</string>
     <string name="library_shelf_books">Books</string>
     <string name="library_shelf_manga">Manga</string>
     <string name="library_manga_imported">Added “%1$s” to Manga</string>
@@ -2916,7 +2920,7 @@
     <string name="manga_folder_remove_title">Remove “%1$s”?</string>
     <string name="manga_folder_remove_message">Its manga leave the library, and the text recognised in them is deleted. Your reading progress and the files themselves stay.</string>
     <string name="manga_folder_choose_title">Which folder?</string>
-    <string name="manga_folder_choose_message">Choose the folder “Mihon” itself, the one that contains “downloads” and “autobackup”.\n\nThe chapters are in downloads. What you read is only in Mihon’s backups (autobackup), so with downloads alone every chapter stays unread here.\n\nNot from Mihon? Any other folder with manga works as well.</string>
+    <string name="manga_folder_choose_message">Choose the folder “Mihon” itself, the one that contains “downloads” and “autobackup”.\n\nThe chapters are in downloads. What you read is only in Mihon’s backups (autobackup), so with downloads alone every chapter stays unread here.\n\nChimahon keeps its folder the same way: choose the one you gave it.\n\nFrom neither? Any other folder with manga works as well.</string>
     <string name="manga_folder_choose">Choose folder</string>
     <string name="manga_backup_hint">Chapters read in Mihon can’t be marked here: Honmani only sees “downloads”. Choose the folder “Mihon” that contains it.</string>
     <string name="manga_scanning">Looking through the folders…</string>

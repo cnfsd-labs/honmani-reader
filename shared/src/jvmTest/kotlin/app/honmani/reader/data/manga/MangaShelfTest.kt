@@ -95,6 +95,7 @@ class MangaShelfTest {
     @Test
     fun knowsTheFolderMihonDownloadsInto() {
         assertTrue(MangaShelf.isMihons(picked("Mihon")))
+        assertTrue(MangaShelf.isMihons(picked("Download/Chimahon")))
         assertTrue(MangaShelf.isMihons(picked("Comics/downloads")))
         assertTrue("any name, if its backups are there", MangaShelf.isMihons(picked("Comics"), newestBackup = 1L))
         // Android's own folder for files from the web.

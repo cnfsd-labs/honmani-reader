@@ -294,6 +294,7 @@ area, only if the code can't show it: the reason and what breaks otherwise, not 
 - **Chapter bookmarks** are in `manga-library.json` and the backup; the newer change wins, unlike "read", which never goes back in a merge.
 - **Manga chapters whose numbers start again in each volume** ("Vol.2 Ch.1") count as different chapters; the same number from two translators
   is one chapter.
+- **Chimahon** keeps Mihon's folders and backup format; a real backup of 2.6.1 was read with titles, read marks and pages (`MangaShelf.isMihons` knows its name).
 - **Search in Mihon** (while searching the shelf, only if Mihon is installed): action `eu.kanade.tachiyomi.SEARCH` with the extra `query`, sent to that
   package only; it opens Mihon's search over all sources (checked with 0.21.3). The app itself knows no sources.
 - **What Mihon read** is only in its backups (`Mihon/autobackup/*.tachibk`), beside `downloads`; Android lets the app look into the picked folder
