@@ -17,6 +17,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.honmani.reader.sharedui.resources.Res
+import app.honmani.reader.sharedui.resources.words_kind_all
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -49,6 +51,35 @@ internal fun WordSortMenu(filter: WordFilter, current: WordSort, expanded: Boole
                         .padding(horizontal = 8.dp)
                         .clip(RoundedCornerShape(16.dp))
                         .semantics { selected = sort == current },
+                )
+            }
+        }
+    }
+}
+
+/** The menu "Show only…": one kind of words ([WordKind]), or all again. */
+@Composable
+internal fun WordKindMenu(current: WordKind?, expanded: Boolean, onDismiss: () -> Unit, onSelect: (WordKind?) -> Unit) {
+    Box {
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = onDismiss,
+            shape = RoundedCornerShape(24.dp),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ) {
+            for (kind in listOf(null) + WordKind.entries) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(kind?.label ?: Res.string.words_kind_all), style = MaterialTheme.typography.bodyLarge) },
+                    trailingIcon = if (kind == current) ({ Icon(Icons.Filled.Check, contentDescription = null) }) else null,
+                    colors = MenuDefaults.itemColors(trailingIconColor = MaterialTheme.colorScheme.primary),
+                    onClick = {
+                        onDismiss()
+                        onSelect(kind)
+                    },
+                    modifier = Modifier
+                        .padding(horizontal = 8.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .semantics { selected = kind == current },
                 )
             }
         }

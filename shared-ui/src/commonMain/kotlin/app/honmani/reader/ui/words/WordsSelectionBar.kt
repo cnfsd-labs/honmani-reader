@@ -1,15 +1,20 @@
 package app.honmani.reader.ui.words
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -30,13 +35,20 @@ import androidx.compose.ui.unit.dp
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_clear_selection
 import app.honmani.reader.sharedui.resources.action_delete
-import app.honmani.reader.sharedui.resources.action_ignore_word
+import app.honmani.reader.sharedui.resources.word_label_ignore
 import app.honmani.reader.sharedui.resources.action_mark_learned
 import app.honmani.reader.sharedui.resources.action_mark_learning
+import app.honmani.reader.sharedui.resources.action_more_options
 import app.honmani.reader.sharedui.resources.ic_hidden
+import app.honmani.reader.sharedui.resources.ic_pause
 import app.honmani.reader.sharedui.resources.ic_select_all
+import app.honmani.reader.sharedui.resources.ic_star_border
 import app.honmani.reader.sharedui.resources.library_selected
+import app.honmani.reader.sharedui.resources.review_suspend
 import app.honmani.reader.sharedui.resources.words_select_all
+import app.honmani.reader.sharedui.resources.words_star_many
+import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -55,6 +67,9 @@ internal fun WordsSelectionBar(
     onMarkLearned: () -> Unit,
     onMarkLearning: () -> Unit,
     onIgnore: () -> Unit,
+    /** Null for a list that is not reviewed. */
+    onDontReview: (() -> Unit)?,
+    onStar: () -> Unit,
     onDelete: () -> Unit,
 ) {
     Row(
@@ -95,15 +110,31 @@ internal fun WordsSelectionBar(
                 Icon(Icons.Filled.Refresh, contentDescription = stringResource(Res.string.action_mark_learning))
             }
         }
-        IconButton(onClick = onIgnore) {
-            Icon(painterResource(Res.drawable.ic_hidden), contentDescription = stringResource(Res.string.action_ignore_word))
-        }
         IconButton(onClick = onDelete) {
             Icon(
                 Icons.Filled.Delete,
                 contentDescription = stringResource(Res.string.action_delete),
                 tint = MaterialTheme.colorScheme.error,
             )
+        }
+        var more by remember { mutableStateOf(false) }
+        Box {
+            IconButton(onClick = { more = true }) { Icon(Icons.Filled.MoreVert, contentDescription = stringResource(Res.string.action_more_options)) }
+            DropdownMenu(expanded = more, onDismissRequest = { more = false }, shape = RoundedCornerShape(24.dp), containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                @Composable
+                fun Item(text: StringResource, icon: DrawableResource, onClick: () -> Unit) = DropdownMenuItem(
+                    text = { Text(stringResource(text), style = MaterialTheme.typography.bodyLarge) },
+                    leadingIcon = { Icon(painterResource(icon), contentDescription = null) },
+                    onClick = {
+                        more = false
+                        onClick()
+                    },
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                )
+                if (onDontReview != null) Item(Res.string.review_suspend, Res.drawable.ic_pause, onDontReview)
+                Item(Res.string.words_star_many, Res.drawable.ic_star_border, onStar)
+                Item(Res.string.word_label_ignore, Res.drawable.ic_hidden, onIgnore)
+            }
         }
         // Last, where the menu stands until words are picked: a tap meant for that does no harm.
         IconButton(onClick = onSelectAll) {

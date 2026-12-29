@@ -228,7 +228,7 @@ internal class KnownFromAnkiViewModel(container: HonmaniContainer) : ViewModel()
 
 @Composable
 fun rememberKnownFromAnki(key: String = "default"): KnownFromAnki {
-    val access = rememberAnkiAccess()
+    val access = rememberAnkiAccess(reads = true)
     val viewModel: KnownFromAnkiViewModel = viewModel(key = "known-from-anki-$key", factory = KnownFromAnkiViewModel.factory(LocalHonmaniContainer.current))
     DisposableEffect(viewModel, access) {
         viewModel.state.access = access

@@ -139,6 +139,7 @@ fun DeckImportRow() {
                 onAdd = { scope.launch { platform.pickBookFile(listOf("apkg"))?.let(model::open) } },
                 onRemove = { deck -> container.applicationScope.launch { container.deckStore.remove(deck.id) } },
                 onPause = { deck, paused -> container.applicationScope.launch { container.deckStore.setPaused(deck.id, paused) } },
+                onNewPerDay = { deck, count -> container.applicationScope.launch { container.deckStore.setNewPerDay(deck.id, count) } },
                 words = container.reviewRepository::observeDeckWords,
                 onKnow = { deck, card -> container.applicationScope.launch { container.reviewRepository.knowDeckWord(deck, card) } },
             ),

@@ -1,5 +1,7 @@
 package app.honmani.reader.data.backup
 
+import app.honmani.reader.data.decks.DeckBackup
+import app.honmani.reader.data.decks.DeckContent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -28,6 +30,7 @@ class BackupContentsTest {
             BackupCatalog("Odd", "not a url"),
         ),
         mangaProgress = listOf(BackupMangaSeries("m", "Manga")),
+        decks = listOf(DeckBackup(DeckContent("Core", 1, emptyList()))),
     )
 
     @Test
@@ -37,6 +40,7 @@ class BackupContentsTest {
         assertEquals(2, contents.words)
         assertEquals(2, contents.readingDays)
         assertEquals(1, contents.mangaSeries)
+        assertEquals(listOf("Core"), contents.decks)
         assertTrue(contents.hasReaderSettings)
         assertEquals(listOf(BackupCatalogInfo("Home", "nas.local"), BackupCatalogInfo("Odd", "not a url")), contents.catalogs)
     }

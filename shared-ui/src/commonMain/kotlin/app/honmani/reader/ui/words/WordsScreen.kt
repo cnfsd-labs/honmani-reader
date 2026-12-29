@@ -56,6 +56,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -131,8 +132,11 @@ import app.honmani.reader.sharedui.resources.words_empty_learning
 import app.honmani.reader.sharedui.resources.words_filter_known
 import app.honmani.reader.sharedui.resources.words_filter_learning
 import app.honmani.reader.sharedui.resources.words_ignored_many
+import app.honmani.reader.sharedui.resources.words_kind_all
+import app.honmani.reader.sharedui.resources.words_kind_empty
 import app.honmani.reader.sharedui.resources.words_moved_to_learned_many
 import app.honmani.reader.sharedui.resources.words_moved_to_learning_many
+import app.honmani.reader.sharedui.resources.words_not_reviewed_many
 import app.honmani.reader.sharedui.resources.words_pick_book
 import app.honmani.reader.sharedui.resources.words_reviewed_here
 import app.honmani.reader.sharedui.resources.words_search_close
@@ -140,6 +144,7 @@ import app.honmani.reader.sharedui.resources.words_search_deck
 import app.honmani.reader.sharedui.resources.words_search_empty
 import app.honmani.reader.sharedui.resources.words_search_hint
 import app.honmani.reader.sharedui.resources.words_search_open
+import app.honmani.reader.sharedui.resources.words_starred_many
 import app.honmani.reader.sharedui.resources.words_tab_dictionary
 import app.honmani.reader.sharedui.resources.words_tab_review_due
 import app.honmani.reader.ui.PageTabRow
@@ -171,6 +176,7 @@ import app.honmani.reader.ui.reader.ReaderViewModel
 import app.honmani.reader.ui.review.ReadNext
 import app.honmani.reader.ui.review.ReviewScopeChoice
 import app.honmani.reader.ui.search.SearchViewModel
+import app.honmani.reader.ui.stats.number
 import app.honmani.reader.ui.text.rememberTypedText
 import app.honmani.reader.ui.theme.CollectHaptics
 import app.honmani.reader.ui.theme.CollectSounds
@@ -255,6 +261,8 @@ fun WordsScreen(
             is WordChange.LearnedMany -> pluralStringResource(Res.plurals.words_moved_to_learned_many, it.ids.size, it.ids.size)
             is WordChange.LearningMany -> pluralStringResource(Res.plurals.words_moved_to_learning_many, it.ids.size, it.ids.size)
             is WordChange.IgnoredMany -> pluralStringResource(Res.plurals.words_ignored_many, it.ids.size, it.ids.size)
+            is WordChange.NotReviewedMany -> pluralStringResource(Res.plurals.words_not_reviewed_many, it.ids.size, it.ids.size)
+            is WordChange.StarredMany -> pluralStringResource(Res.plurals.words_starred_many, it.ids.size, it.ids.size)
             is WordChange.DeletedMany -> pluralStringResource(Res.plurals.words_deleted_many, it.deleted.size, it.deleted.size)
         }
     }
@@ -445,6 +453,9 @@ fun WordsScreen(
                     onMarkLearnedMany = viewModel::markLearnedMany,
                     onMarkLearningMany = viewModel::markLearningMany,
                     onIgnoreMany = viewModel::ignoreMany,
+                    onDontReviewMany = viewModel::dontReviewMany,
+                    onStarMany = viewModel::starMany,
+                    onAddDeck = { scope.launch { platform.pickBookFile(listOf("apkg"))?.let(deckImport::open) } },
                     onDeleteMany = viewModel::deleteMany,
                     onShowIgnored = { showIgnored = true },
                     onAddToAnki = { word, lookup -> anki.whenReady { viewModel.addToAnki(word, lookup) } },
@@ -490,6 +501,7 @@ fun WordsScreen(
                         standing = container.reviewRepository::observeDeckProgress,
                         onAdd = { scope.launch { platform.pickBookFile(listOf("apkg"))?.let(deckImport::open) } },
                         onPause = { deck, paused -> container.applicationScope.launch { container.deckStore.setPaused(deck.id, paused) } },
+                        onNewPerDay = { deck, count -> container.applicationScope.launch { container.deckStore.setNewPerDay(deck.id, count) } },
                         words = container.reviewRepository::observeDeckWords,
                         onKnow = { deck, card -> container.applicationScope.launch { container.reviewRepository.knowDeckWord(deck, card) } },
                         onRemove = { deck ->
@@ -606,6 +618,9 @@ private fun WordsContent(
     onMarkLearnedMany: (ids: Collection<Long>) -> Unit = {},
     onMarkLearningMany: (ids: Collection<Long>) -> Unit = {},
     onIgnoreMany: (ids: Collection<Long>) -> Unit = {},
+    onDontReviewMany: (ids: Collection<Long>) -> Unit = {},
+    onStarMany: (ids: Collection<Long>) -> Unit = {},
+    onAddDeck: (() -> Unit)? = null,
     onDeleteMany: (ids: Collection<Long>) -> Unit = {},
     onAddToAnki: (WordEntity, WordLookupEntity?) -> Unit,
     onAddAllToAnki: () -> Unit,
@@ -645,14 +660,17 @@ private fun WordsContent(
         var pickBook by rememberSaveable { mutableStateOf(false) }
         val filter = uiState.filter
         val sort = uiState.sortOf(filter)
-        // The list as shown: searched, narrowed to a book and in the chosen order.
-        val shownWords = remember(filter, uiState.learning, uiState.known, uiState.query, uiState.bookWords, sort) {
+        var kind by rememberSaveable { mutableStateOf<WordKind?>(null) }
+        var pickKind by remember { mutableStateOf(false) }
+        // The list as shown: searched, narrowed to a book or a kind and in the chosen order.
+        val shownWords = remember(filter, uiState.learning, uiState.known, uiState.query, uiState.bookWords, sort, kind, uiState.cards.takeIf { kind != null }, dueIds.takeIf { kind != null }) {
             (if (filter == WordFilter.LEARNING) uiState.learning else uiState.known)
+                ?.let { list -> kind?.let { wanted -> list.filter { wanted.has(it, uiState.cards[it.id], it.id in dueIds) } } ?: list }
                 ?.let { sortWords(filterByBook(filterWords(it, uiState.query), uiState.bookWords), sort) { uiState.cards.nextReview(it) } }
         }
         val listStates = WordFilter.entries.map { rememberLazyListState() }
-        val activeListState = if (uiState.query.isNotEmpty() || uiState.book != null) {
-            remember(filter, uiState.query, uiState.book?.id) { LazyListState() }
+        val activeListState = if (uiState.query.isNotEmpty() || uiState.book != null || kind != null) {
+            remember(filter, uiState.query, uiState.book?.id, kind) { LazyListState() }
         } else {
             listStates[filter.ordinal]
         }
@@ -694,6 +712,8 @@ private fun WordsContent(
                 // Words known from review or reading alone have no mark to take back.
                 onMarkLearning = { onMarkLearningMany(selectedWords.filter { it.status == WordStatus.LEARNED }.map { it.id }) },
                 onIgnore = { onIgnoreMany(selectedWords.map { it.id }) },
+                onDontReview = { onDontReviewMany(selectedWords.map { it.id }) }.takeIf { filter == WordFilter.LEARNING },
+                onStar = { onStarMany(selectedWords.filter { !it.starred }.map { it.id }) },
                 onDelete = { if (selectedWords.size > 1) confirmDelete = true else onDeleteMany(selectedWords.map { it.id }) },
             )
         } else Row(
@@ -766,8 +786,11 @@ private fun WordsContent(
                 // The new order starts at the top.
                 scope.launch { activeListState.scrollToItem(0) }
             })
+            WordKindMenu(kind, expanded = pickKind, onDismiss = { pickKind = false }, onSelect = { kind = it })
             WordsMenu(
                 onSort = { sortOpen = true },
+                onPickKind = { pickKind = true },
+                onAddDeck = onAddDeck,
                 onShowHelp = onShowHelp,
                 onShowSession = onShowSession,
                 onShowIgnored = onShowIgnored,
@@ -786,6 +809,14 @@ private fun WordsContent(
                 onOpenDictionaries = onOpenDictionaries,
                 exportEnabled = !shown.isNullOrEmpty() && uiState.ankiProgress == null,
             )
+        }
+        kind?.let { wanted ->
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 16.dp, end = 4.dp)) {
+                InputChip(selected = true, onClick = { pickKind = true }, label = { Text("${stringResource(wanted.label)} · ${number(shownWords.orEmpty().size.toLong())}", maxLines = 1) })
+                IconButton(onClick = { kind = null }) {
+                    Icon(Icons.Filled.Close, contentDescription = stringResource(Res.string.words_kind_all), modifier = Modifier.size(18.dp))
+                }
+            }
         }
         // The book the lists are narrowed to: a tap picks another, the cross shows all books.
         val book = uiState.book
@@ -844,11 +875,12 @@ private fun WordsContent(
             filter = filter,
             listState = activeListState,
             words = shownWords,
+            narrowed = kind != null,
             selecting = selecting,
             selected = uiState.selected,
             onToggleSelected = onToggleSelected,
             // Known from reading alone: never looked up, so in no book.
-            knownByReading = if (filter == WordFilter.KNOWN && uiState.book == null) filterReadWords(uiState.knownByReading, uiState.query) else emptyList(),
+            knownByReading = if (filter == WordFilter.KNOWN && uiState.book == null && kind == null) filterReadWords(uiState.knownByReading, uiState.query) else emptyList(),
             uiState = uiState,
             now = now,
             dueIds = dueIds,
@@ -902,6 +934,8 @@ private fun WordList(
     filter: WordFilter,
     listState: LazyListState,
     words: List<WordEntity>?,
+    /** Only one kind of words is shown. */
+    narrowed: Boolean,
     selecting: Boolean,
     selected: Set<Long>,
     onToggleSelected: (id: Long) -> Unit,
@@ -930,6 +964,12 @@ private fun WordList(
     // The empty Known list offers the way to fill it without reading: tell Honmani what is known already.
     var showKnown by rememberSaveable { mutableStateOf(false) }
     if (showKnown) KnownWordsSheet(onDismiss = { showKnown = false }, onOpenDictionaries = onOpenDictionaries)
+    // A changed list stays where it is: by itself it would follow the first row on screen to its new place.
+    val order = words?.map { it.id }
+    remember(listState, order) {
+        Snapshot.withoutReadObservation { listState.requestScrollToItem(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset) }
+        order
+    }
     ShowOpened(listState, uiState.expanded)
     // A search finds the words of Anki decks that have not come up yet as well.
     val container = LocalHonmaniContainer.current
@@ -987,7 +1027,7 @@ private fun WordList(
                 }
             }
             // One request at a time.
-            if (filter == WordFilter.LEARNING && uiState.query.isBlank() && uiState.book == null && !asksLookups) {
+            if (filter == WordFilter.LEARNING && uiState.query.isBlank() && uiState.book == null && !narrowed && !asksLookups) {
                 item(key = "knownCard") { KnownWordsCard(onOpenDictionaries) }
             }
             if (isEmpty) {
@@ -1001,7 +1041,9 @@ private fun WordList(
                             .padding(32.dp),
                     ) {
                         Text(
-                            text = if (uiState.book != null) {
+                            text = if (narrowed) {
+                                stringResource(Res.string.words_kind_empty)
+                            } else if (uiState.book != null) {
                                 stringResource(Res.string.words_book_empty, uiState.book.title)
                             } else {
                                 stringResource(emptyText(filter))
@@ -1009,7 +1051,7 @@ private fun WordList(
                             style = MaterialTheme.typography.bodyMedium,
                             textAlign = TextAlign.Center,
                         )
-                        val offerKnownSheet = filter == WordFilter.KNOWN && uiState.book == null
+                        val offerKnownSheet = filter == WordFilter.KNOWN && uiState.book == null && !narrowed
                         if (offerKnownSheet) {
                             Button(onClick = { showKnown = true }) { Text(stringResource(Res.string.known_title)) }
                             TextButton(onClick = onOpenLibrary) { Text(stringResource(Res.string.stats_open_library)) }

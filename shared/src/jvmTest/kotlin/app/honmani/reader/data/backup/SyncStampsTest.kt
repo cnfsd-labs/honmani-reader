@@ -74,7 +74,7 @@ class SyncStampsTest {
         val history = setOf(
             "removedBooks.removedAt", "bookmarks.createdAt", "highlights.createdAt", "pronunciations.createdAt",
             "lookupEvents.at", "words.firstLookedUpAt", "words.card.lastReviewAt", "words.lookups.at",
-            "words.reviews.at", "words.learnedAt", "knownBatches.createdAt",
+            "words.reviews.at", "words.learnedAt", "knownBatches.createdAt", "decks.content.addedAt",
         )
         val found = HashSet<String>()
         longs(BackupFile.serializer().descriptor, "", found)

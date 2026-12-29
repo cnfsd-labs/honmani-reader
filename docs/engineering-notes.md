@@ -204,8 +204,8 @@ area, only if the code can't show it: the reason and what breaks otherwise, not 
 - **Added Anki decks** (`data/decks`, `ui/decks`): `AnkiPackage` reads .apkg files itself (three formats; the newest is Zstandard, hence zstd-jni).
   A deck is files under `filesDir/decks`, no table: its words are not the reader's until a review starts them (`ReviewRepository.introduceNew`), or
   1,500 of them would flood the word list, the book's marks, every count and the backup. `started.json` keeps a deleted word from coming back. Own
-  words and each deck take turns (`NewOrder` changes that, a file `paused` stops a deck); a deck keeps its order. Started words are ordinary ones and are backed up; the deck itself is not (add the file
-  again, it finds its words by their key). A deck's accent field (`DeckText.downstep` reads
+  words and each deck take turns (`NewOrder` changes that; `options.json` holds a deck's pause and its own number of new words a day, which "Learn more now" lifts); a deck keeps its order. Started words are ordinary ones and are backed up; the deck goes into backups as text (0.4 MB for
+  1,500 cards), not into sync files, and without media (add the file again, it finds its words by their key). A deck's accent field (`DeckText.downstep` reads
   the drawing) goes before the dictionaries', which have none for most kana words. Kana words keep the deck's spelling, others become the dictionary's, so a deck's word and one looked up
   in a book are the same. Anki's collation `unicase` does not exist here: never sort or compare names in SQL.
   Real files: `HONMANI_TEST_DECK=<file.apkg> ./gradlew :shared:jvmTest --tests '*AnkiPackageTest*' --info`.

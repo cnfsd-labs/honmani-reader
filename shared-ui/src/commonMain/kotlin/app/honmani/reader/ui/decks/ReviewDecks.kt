@@ -1,6 +1,8 @@
 package app.honmani.reader.ui.decks
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -9,6 +11,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
@@ -33,6 +37,9 @@ import app.honmani.reader.data.words.WordStatus
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_cancel
 import app.honmani.reader.sharedui.resources.action_close
+import app.honmani.reader.sharedui.resources.deck_new_per_day
+import app.honmani.reader.sharedui.resources.deck_new_per_day_any
+import app.honmani.reader.sharedui.resources.deck_new_per_day_note
 import app.honmani.reader.sharedui.resources.deck_new_words
 import app.honmani.reader.sharedui.resources.deck_new_words_note
 import app.honmani.reader.sharedui.resources.deck_remove
@@ -58,6 +65,8 @@ class ReviewDecks(
     val onRemove: (StudyDeck) -> Unit = {},
     /** Stops or takes new words from a deck. */
     val onPause: (StudyDeck, Boolean) -> Unit = { _, _ -> },
+    /** Sets how many new words a day come from a deck at most; null: no number of its own. */
+    val onNewPerDay: (StudyDeck, Int?) -> Unit = { _, _ -> },
     /** What became of each word of a deck, by its key ([app.honmani.reader.data.review.ReviewRepository.observeDeckWords]). */
     val words: (StudyDeck) -> Flow<Map<String, WordStatus>>? = { null },
     /** The reader knows a word of the deck already. */
@@ -113,12 +122,47 @@ internal fun DeckDialog(deck: StudyDeck, decks: ReviewDecks, onDismiss: () -> Un
                     }
                     Switch(checked = !deck.paused, onCheckedChange = null)
                 }
+                if (!deck.paused) NewPerDayRow(deck.options.newPerDay) { decks.onNewPerDay(deck, it) }
                 OutlinedButton(onClick = { listing = true }, modifier = Modifier.padding(top = 8.dp)) { Text(stringResource(Res.string.deck_words_show)) }
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_close)) } },
         dismissButton = { TextButton(onClick = { removing = true }, colors = removeColors()) { Text(stringResource(Res.string.deck_remove)) } },
     )
+}
+
+/** At most so many new words a day from this deck. */
+@Composable
+private fun NewPerDayRow(count: Int?, onChange: (Int?) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { open = true }.heightIn(min = 56.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(Res.string.deck_new_per_day), style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(Res.string.deck_new_per_day_note), style = MaterialTheme.typography.bodySmall)
+        }
+        Box {
+            Text(
+                count?.toString() ?: stringResource(Res.string.deck_new_per_day_any),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                for (choice in listOf(null, 1, 2, 3, 5, 8, 10, 15, 20, 30, 50)) {
+                    DropdownMenuItem(
+                        text = { Text(choice?.toString() ?: stringResource(Res.string.deck_new_per_day_any)) },
+                        onClick = {
+                            open = false
+                            onChange(choice)
+                        },
+                    )
+                }
+            }
+        }
+    }
 }
 
 /** Red: it takes something away. */

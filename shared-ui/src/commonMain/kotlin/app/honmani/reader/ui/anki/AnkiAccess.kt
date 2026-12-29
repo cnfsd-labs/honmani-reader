@@ -85,8 +85,9 @@ fun interface AnkiAccess {
     fun whenReady(action: () -> Unit)
 }
 
+/** [reads]: for reading decks, not for making cards; only the words of the question differ. */
 @Composable
-expect fun rememberAnkiAccess(): AnkiAccess
+expect fun rememberAnkiAccess(reads: Boolean = false): AnkiAccess
 
 /**
  * [rememberAnkiAccess] for actions that make a card. Before the very first card, a reader who already

@@ -26,6 +26,8 @@ import app.honmani.reader.sharedui.platform.textOf
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_cancel
 import app.honmani.reader.sharedui.resources.anki_explain_continue
+import app.honmani.reader.sharedui.resources.anki_explain_read_text
+import app.honmani.reader.sharedui.resources.anki_explain_read_title
 import app.honmani.reader.sharedui.resources.anki_explain_text
 import app.honmani.reader.sharedui.resources.anki_explain_title
 import app.honmani.reader.sharedui.resources.anki_no_permission
@@ -40,7 +42,7 @@ const val ANKIDROID_PERMISSION = "com.ichi2.anki.permission.READ_WRITE_DATABASE"
 const val ANKIDROID_STORE_URL = "https://play.google.com/store/apps/details?id=com.ichi2.anki"
 
 @Composable
-actual fun rememberAnkiAccess(): AnkiAccess {
+actual fun rememberAnkiAccess(reads: Boolean): AnkiAccess {
     val context = LocalContext.current
     val messages = rememberMessages()
     val container = LocalHonmaniContainer.current
@@ -73,8 +75,8 @@ actual fun rememberAnkiAccess(): AnkiAccess {
     if (explaining) {
         AlertDialog(
             onDismissRequest = { explaining = false },
-            title = { Text(stringResource(Res.string.anki_explain_title)) },
-            text = { Text(stringResource(Res.string.anki_explain_text)) },
+            title = { Text(stringResource(if (reads) Res.string.anki_explain_read_title else Res.string.anki_explain_title)) },
+            text = { Text(stringResource(if (reads) Res.string.anki_explain_read_text else Res.string.anki_explain_text)) },
             confirmButton = {
                 TextButton(
                     onClick = {

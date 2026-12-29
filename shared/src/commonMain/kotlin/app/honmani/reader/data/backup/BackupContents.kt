@@ -17,6 +17,8 @@ data class BackupContents(
     val readingDays: Int,
     /** Manga series with a reading place. */
     val mangaSeries: Int,
+    /** The names of the Anki decks added for studying. */
+    val decks: List<String>,
     val catalogs: List<BackupCatalogInfo>,
     val hasReaderSettings: Boolean,
 )
@@ -26,6 +28,7 @@ fun BackupFile.contents() = BackupContents(
     words = words.size,
     readingDays = readingDays.map { it.day }.distinct().size,
     mangaSeries = mangaProgress.size,
+    decks = decks.map { it.content.name },
     catalogs = catalogs.map { BackupCatalogInfo(it.title, hostOf(it.url)) },
     hasReaderSettings = !readerSettings.isNullOrEmpty(),
 )

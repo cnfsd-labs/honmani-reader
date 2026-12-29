@@ -28,7 +28,8 @@ class DaySettings(private val preferences: KeyValueStore) {
 
     companion object {
         const val KEY_START_HOUR = "day_start_hour"
-        const val DEFAULT_START_HOUR = 0
+        /** As in Anki: what is read or reviewed after midnight belongs to the evening. */
+        const val DEFAULT_START_HOUR = 4
         val CHOICES = (0..DayClock.MAX_START_HOUR).toList()
     }
 }

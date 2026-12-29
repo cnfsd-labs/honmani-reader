@@ -205,7 +205,9 @@ class ReviewRepository(
         if (!withNew) return due
         val time = now()
         val left = newLeftToday(newPerDay)
-        return due + minOf(left, dao.observeNewCardCount(time).first() + dao.observeUnintroducedCount(starredOnly.value).first() + waiting().sumOf { it.cards.size })
+        val dayStart = ReviewRules.startOfDay(time, zone(), startHour = startHour())
+        val decks = deckRoom(waiting(), words.observeUnansweredKeys().first(), dao.observeFirstReviewedSince(dayStart).first(), raised.value.first == dayStart)
+        return due + minOf(left, dao.observeNewCardCount(time).first() + dao.observeUnintroducedCount(starredOnly.value).first() + decks.open)
     }
 
     /** The cards of [deck] that wait to be started, in its order. */
@@ -225,11 +227,35 @@ class ReviewRepository(
         return decks.map { deck -> Waiting(deck, deck.cards.filter { it.key !in deck.started && taken.add(it.key) }) }
     }
 
+    /** The decks' words that wait ([all]) and how many of them may still come today ([open]; less than none if words already taken are too many). */
+    private data class DeckRoom(val all: Int, val open: Int)
+
+    /** How many new words [deck] still gives today by its own number, after the [done] ones; asking for more today lifts it. */
+    private fun leftOf(deck: StudyDeck, done: List<DeckWordKey>, lifted: Boolean): Int {
+        val limit = deck.options.newPerDay?.takeUnless { lifted } ?: return Int.MAX_VALUE
+        return maxOf(limit - done.count { WordRepository.key(it.expression, it.reading) in deck.started }, 0)
+    }
+
+    private fun deckRoom(waiting: List<Waiting>, unanswered: List<WordKey>, done: List<DeckWordKey>, lifted: Boolean) = DeckRoom(
+        all = waiting.sumOf { it.cards.size },
+        open = waiting.sumOf { group ->
+            val left = leftOf(group.deck, done, lifted)
+            // Words taken in a session that ended before they came up wait among the new cards.
+            if (left == Int.MAX_VALUE) group.cards.size else minOf(group.cards.size, left - unanswered.count { WordRepository.key(it.expression, it.reading) in group.deck.started })
+        },
+    )
+
     @OptIn(ExperimentalCoroutinesApi::class)
-    private fun observeWaitingCount(): Flow<Int> = decks?.decks?.flatMapLatest { every ->
+    private fun observeDeckRoom(dayStart: Long, lifted: Boolean): Flow<DeckRoom> = decks?.decks?.flatMapLatest { every ->
         val all = every.filter { !it.paused }
-        if (all.isEmpty()) flowOf(0) else words.observeWordKeys().map { saved -> waiting(all, saved).sumOf { it.cards.size } }
-    }?.distinctUntilChanged() ?: flowOf(0)
+        if (all.isEmpty()) {
+            flowOf(DeckRoom(0, 0))
+        } else {
+            combine(words.observeWordKeys(), words.observeUnansweredKeys(), dao.observeFirstReviewedSince(dayStart)) { saved, unanswered, done ->
+                deckRoom(waiting(all, saved), unanswered, done, lifted)
+            }
+        }
+    }?.distinctUntilChanged() ?: flowOf(DeckRoom(0, 0))
 
     /**
      * How many of [deck]'s words are in the reader's own by how well they are known, again after each change. A word
@@ -279,16 +305,16 @@ class ReviewRepository(
     /** [observeNewAvailable] with the new words the limit keeps for the next days. */
     @OptIn(ExperimentalCoroutinesApi::class)
     fun observeNew(newPerDay: Flow<Int>): Flow<NewWords> = combine(newPerDay, dayStarts(), raised) { perDay, dayStart, raised ->
-        limitOn(dayStart, perDay, raised) to dayStart
-    }.flatMapLatest { (limit, dayStart) ->
+        Triple(limitOn(dayStart, perDay, raised), dayStart, raised.first == dayStart)
+    }.flatMapLatest { (limit, dayStart, lifted) ->
         combine(
             dao.observeNewCardCount(now()),
             starredOnly.flatMapLatest { dao.observeUnintroducedCount(it) },
-            observeWaitingCount(),
+            observeDeckRoom(dayStart, lifted),
             dao.observeFirstReviewsSince(dayStart),
         ) { existing, fresh, waiting, done ->
-            val all = existing + fresh + waiting
-            val available = minOf(maxOf(limit - done, 0), all)
+            val all = existing + fresh + waiting.all
+            val available = minOf(maxOf(limit - done, 0), existing + fresh + waiting.open).coerceAtLeast(0)
             // Who wants no new words is not told of those waiting.
             NewWords(available, if (limit == 0) 0 else all - available)
         }
@@ -328,6 +354,9 @@ class ReviewRepository(
 
     private suspend fun introduceWithDecks(limit: Int, filter: ReviewFilter?, score: ((String) -> Double)?, waiting: List<Waiting>): List<CardWithWord> {
         val started = ArrayList<DeckWord>()
+        val dayStart = ReviewRules.startOfDay(now(), zone(), startHour = startHour())
+        val done = dao.observeFirstReviewedSince(dayStart).first()
+        val lifted = raised.value.first == dayStart
         val cards = database.inWriteTransaction {
             val own = (dao.newCards(now(), Int.MAX_VALUE).map { NewCandidate(it.word.id, it.word.expression, it) } +
                 dao.unintroducedWords(starredOnly.value).filter { filter == null || filter.accepts(it) }.map { NewCandidate(it.id, it.expression, null) })
@@ -341,7 +370,7 @@ class ReviewRepository(
                 // A word taken from a deck and not reviewed yet is still that deck's turn.
                 val ofDeck = own.groupBy { candidate -> waiting.indexOfFirst { candidate.card?.word?.let { word -> it.deck.card(WordRepository.key(word.expression, word.reading)) } != null } }
                 val mine = ofDeck[-1].orEmpty().let { if (score == null) it else orderNew(it, score) }
-                val theirs = waiting.mapIndexed { i, group -> ofDeck[i].orEmpty() + group.cards.map { DeckWord(group.deck, it) } }
+                val theirs = waiting.mapIndexed { i, group -> (ofDeck[i].orEmpty() + group.cards.map { DeckWord(group.deck, it) }).take(leftOf(group.deck, done, lifted)) }
                 when (newOrder()) {
                     NewOrder.TURNS -> takeTurns(listOf<List<Any>>(mine) + theirs)
                     NewOrder.OWN_FIRST -> mine + takeTurns(theirs)
@@ -543,6 +572,15 @@ class ReviewRepository(
 
     /** "Don't review": the card keeps its memory but leaves the queue and ignores reading. */
     suspend fun suspend(wordId: Long) = change(wordId) { it.copy(state = ReviewState.SUSPENDED) }
+
+    /** [suspend] for several words, also those without a card yet; the ones it changed. Anki's words are not Honmani's to ask. */
+    suspend fun suspendAll(wordIds: Collection<Long>): List<Long> = database.inWriteTransaction {
+        wordIds.filter { id ->
+            introduce(id)
+            val card = dao.find(id)
+            (card != null && card.state != ReviewState.SUSPENDED).also { if (it) suspend(id) }
+        }
+    }
 
     suspend fun unsuspend(wordId: Long) = change(wordId) {
         if (it.state == ReviewState.SUSPENDED) it.copy(state = if (it.reps > 0) ReviewState.REVIEW else ReviewState.NEW) else it

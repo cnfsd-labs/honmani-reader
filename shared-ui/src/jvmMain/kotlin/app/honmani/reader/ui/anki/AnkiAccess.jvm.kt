@@ -13,7 +13,7 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.StringResource
 
 @Composable
-actual fun rememberAnkiAccess(): AnkiAccess {
+actual fun rememberAnkiAccess(reads: Boolean): AnkiAccess {
     val container = LocalHonmaniContainer.current
     val scope = rememberCoroutineScope()
     return remember(container) {

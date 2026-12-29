@@ -75,8 +75,8 @@ conjugated: 食べさせられなかった leads straight to 食べる.
   device, after a one-time download (Android)
 - "You can read this now": sentences you once needed several lookups for, shown again when you know all their words (Progress)
 - Reading statistics (time, characters, speed), a reading level with titles, milestones as red seals in a stamp book, a map of all
-  everyday kanji that fills as you read, optional soft sounds, rain, stream or sea in the background (with a timer for reading in bed), a day that can start
-  later than midnight (Settings → Goal and time); reading time per day and book (time with an audiobook or Read aloud playing is counted
+  everyday kanji that fills as you read, optional soft sounds, rain, stream or sea in the background (with a timer for reading in bed), a day that starts
+  at 04:00, or when you choose (Settings → Goal and time); reading time per day and book (time with an audiobook or Read aloud playing is counted
   separately) can be exported as a CSV for the Refold app (Progress, Statistics)
 - A reading summary of any past or current month or year (Progress → Overview → Reading summary): time,
   characters, books finished, new words, words learned, most looked-up word, best streak, level change, busiest day;

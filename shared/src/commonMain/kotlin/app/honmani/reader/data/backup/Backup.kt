@@ -6,6 +6,7 @@ import app.honmani.reader.anki.CardStyle
 import app.honmani.reader.anki.SentenceSpeed
 import app.honmani.reader.audio.AmbienceScene
 import app.honmani.reader.data.HonmaniDatabase
+import app.honmani.reader.data.decks.DeckStore
 import app.honmani.reader.data.difficulty.StoredDifficulty
 import app.honmani.reader.data.library.BOOKMARK_NAME_MAX
 import app.honmani.reader.data.library.BookEntity
@@ -65,6 +66,7 @@ import app.honmani.reader.platform.HonmaniLog
 import app.honmani.reader.platform.KeyValueStore
 import app.honmani.reader.platform.inWriteTransaction
 import java.time.LocalDate
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -119,6 +121,8 @@ class Backup(
     private val deviceName: () -> String? = { null },
     /** Optional decoupled manga progress store; null keeps callers backward-compatible. */
     private val mangaLibrary: MangaLibraryStore? = null,
+    /** The Anki decks added; null: none are kept. */
+    private val decks: DeckStore? = null,
 ) {
     private val dao = database.backupDao()
     private val wordDao = database.wordDao()
@@ -265,6 +269,7 @@ class Backup(
             tombstones = tables.tombstones.map { BackupTombstone(it.kind, it.key, it.deletedAt) },
             folderTimes = tables.folderTimes,
             mangaProgress = mangaLibrary?.exportProgress().orEmpty(),
+            decks = if (sync != null) emptyList() else decks?.backup().orEmpty(),
         )
     }
 
@@ -504,9 +509,11 @@ class Backup(
         // One step failing (a file that can't be written) must not skip the others: the first
         // failure is thrown at the end, and a second restore of the same backup repeats what is missing.
         var failure: Exception? = null
-        fun step(name: String, block: () -> Unit) {
+        suspend fun step(name: String, block: suspend () -> Unit) {
             try {
                 block()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 HonmaniLog.w("Honmani.backup", "Restore step $name failed", e)
                 failure?.addSuppressed(e) ?: run { failure = e }
@@ -526,6 +533,7 @@ class Backup(
         step("manga progress") {
             if (backup.mangaProgress.isNotEmpty()) mangaLibrary?.mergeProgress(backup.mangaProgress)
         }
+        step("decks") { decks?.restore(backup.decks) }
         failure?.let { throw it }
         return RestoreSummary(
             booksInLibrary = booksInLibrary,

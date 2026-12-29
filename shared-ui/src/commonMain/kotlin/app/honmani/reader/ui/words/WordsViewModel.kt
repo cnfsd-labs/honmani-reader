@@ -178,6 +178,11 @@ sealed interface WordChange {
 
     data class IgnoredMany(val ids: List<Long>) : WordChange
 
+    /** Words of a selection taken out of the reviews. */
+    data class NotReviewedMany(val ids: List<Long>) : WordChange
+
+    data class StarredMany(val ids: List<Long>) : WordChange
+
     data class DeletedMany(val deleted: List<DeletedWord>) : WordChange
 }
 
@@ -219,6 +224,8 @@ class WordsViewModel(
     cards: Flow<List<ReviewCardEntity>> = flowOf(emptyList()),
     /** Takes a word back into the reviews ("Don't review" undone). */
     private val reviewAgain: suspend (Long) -> Unit = {},
+    /** Takes words out of the reviews; those it changed. */
+    private val dontReview: suspend (Collection<Long>) -> List<Long> = { it.toList() },
     /** Looks a word up in the dictionaries, as a tap in a book would. */
     private val lookUp: suspend (String) -> List<LookupGroup> = { emptyList() },
     /** Whether the list shows how common each word is (a setting). */
@@ -417,6 +424,14 @@ class WordsViewModel(
     fun ignoreMany(ids: Collection<Long>) = bulk(ids) { list ->
         repository.together { list.forEach { repository.setIgnored(it, true) } }
         WordChange.IgnoredMany(list)
+    }
+
+    /** Takes the picked words [ids] out of the reviews ("Don't review"). */
+    fun dontReviewMany(ids: Collection<Long>) = bulk(ids) { list -> dontReview(list).takeIf { it.isNotEmpty() }?.let(WordChange::NotReviewedMany) }
+
+    fun starMany(ids: Collection<Long>) = bulk(ids) { list ->
+        repository.together { list.forEach { repository.setStarred(it, true) } }
+        WordChange.StarredMany(list)
     }
 
     fun deleteMany(ids: Collection<Long>) = bulk(ids) { list ->
@@ -710,6 +725,8 @@ class WordsViewModel(
                 }
                 is WordChange.LearningMany -> repository.together { change.ids.forEach { repository.markLearned(it) } }
                 is WordChange.IgnoredMany -> repository.together { change.ids.forEach { repository.setIgnored(it, false) } }
+                is WordChange.NotReviewedMany -> repository.together { change.ids.forEach { reviewAgain(it) } }
+                is WordChange.StarredMany -> repository.together { change.ids.forEach { repository.setStarred(it, false) } }
                 is WordChange.DeletedMany -> repository.together { change.deleted.forEach { repository.restore(it) } }
             }
         }
@@ -750,6 +767,7 @@ class WordsViewModel(
                     },
                     cards = container.reviewRepository.observeCards(),
                     reviewAgain = container.reviewRepository::unsuspend,
+                    dontReview = container.reviewRepository::suspendAll,
                     lookUp = { word -> LookupGroups.from(container.dictionaryLookup.lookup(word, emptyList())) },
                     showFrequency = container.appearanceSettings.showWordFrequency,
                     frequencyOf = { words -> container.dictionaryLookup.frequencies(words) },

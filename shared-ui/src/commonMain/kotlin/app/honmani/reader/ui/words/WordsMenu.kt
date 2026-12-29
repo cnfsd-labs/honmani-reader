@@ -31,6 +31,7 @@ import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_add_all_to_anki
 import app.honmani.reader.sharedui.resources.action_check_against_anki
 import app.honmani.reader.sharedui.resources.action_more_options
+import app.honmani.reader.sharedui.resources.deck_add
 import app.honmani.reader.sharedui.resources.export_csv
 import app.honmani.reader.sharedui.resources.export_csv_detail
 import app.honmani.reader.sharedui.resources.export_own
@@ -45,11 +46,13 @@ import app.honmani.reader.sharedui.resources.ic_book_file
 import app.honmani.reader.sharedui.resources.ic_export
 import app.honmani.reader.sharedui.resources.ic_hidden
 import app.honmani.reader.sharedui.resources.ic_sort
+import app.honmani.reader.sharedui.resources.ic_tune
 import app.honmani.reader.sharedui.resources.ignored_words_open
 import app.honmani.reader.sharedui.resources.known_title
 import app.honmani.reader.sharedui.resources.session_open
 import app.honmani.reader.sharedui.resources.words_export
 import app.honmani.reader.sharedui.resources.words_export_open
+import app.honmani.reader.sharedui.resources.words_kind_open
 import app.honmani.reader.sharedui.resources.words_pick_book_open
 import app.honmani.reader.sharedui.resources.words_review_here
 import app.honmani.reader.sharedui.resources.words_sort
@@ -90,6 +93,10 @@ internal fun WordsMenu(
     onOpenDictionaries: (() -> Unit)? = null,
     /** Opens the list's order menu. */
     onSort: (() -> Unit)? = null,
+    /** Opens the choice of one kind of words. */
+    onPickKind: (() -> Unit)? = null,
+    /** Asks for the file of an Anki deck to study here. */
+    onAddDeck: (() -> Unit)? = null,
 ) {
     var open by remember { mutableStateOf(false) }
     /** The menu shows the exports. */
@@ -173,6 +180,18 @@ internal fun WordsMenu(
                         .clip(RoundedCornerShape(16.dp)),
                 )
             }
+            if (onPickKind != null) DropdownMenuItem(
+                text = { Text(stringResource(Res.string.words_kind_open), style = MaterialTheme.typography.bodyLarge) },
+                leadingIcon = { Icon(painterResource(Res.drawable.ic_tune), contentDescription = null) },
+                colors = MenuDefaults.itemColors(leadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant),
+                onClick = {
+                    open = false
+                    onPickKind()
+                },
+                modifier = Modifier
+                    .padding(horizontal = 8.dp)
+                    .clip(RoundedCornerShape(16.dp)),
+            )
             DropdownMenuItem(
                 text = { Text(stringResource(Res.string.how_open), style = MaterialTheme.typography.bodyLarge) },
                 leadingIcon = { Icon(Icons.Filled.Info, contentDescription = null) },
@@ -216,6 +235,18 @@ internal fun WordsMenu(
                 onClick = {
                     open = false
                     onPickBook()
+                },
+                modifier = Modifier
+                    .padding(horizontal = 8.dp)
+                    .clip(RoundedCornerShape(16.dp)),
+            )
+            if (onAddDeck != null) DropdownMenuItem(
+                text = { Text(stringResource(Res.string.deck_add), style = MaterialTheme.typography.bodyLarge) },
+                leadingIcon = { Icon(painterResource(Res.drawable.ic_add_card), contentDescription = null) },
+                colors = MenuDefaults.itemColors(leadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant),
+                onClick = {
+                    open = false
+                    onAddDeck()
                 },
                 modifier = Modifier
                     .padding(horizontal = 8.dp)

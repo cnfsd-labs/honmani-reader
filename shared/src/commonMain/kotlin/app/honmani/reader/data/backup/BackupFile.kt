@@ -2,6 +2,7 @@ package app.honmani.reader.data.backup
 
 import app.honmani.reader.data.BoundedInputStream
 import app.honmani.reader.data.TooLargeException
+import app.honmani.reader.data.decks.DeckBackup
 import app.honmani.reader.data.words.MangaPlace
 import java.io.IOException
 import java.io.InputStream
@@ -86,6 +87,8 @@ data class BackupFile(
     val syncSettings: Map<String, BackupSyncSetting> = emptyMap(),
     /** Manga series and chapter reading progress (metadata only; no images, OCR cache, or local URIs). */
     val mangaProgress: List<BackupMangaSeries> = emptyList(),
+    /** Anki decks added, without their sound and pictures. */
+    val decks: List<DeckBackup> = emptyList(),
 ) {
     companion object {
         const val FORMAT = "honmani-backup"

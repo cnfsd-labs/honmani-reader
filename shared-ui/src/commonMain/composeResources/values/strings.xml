@@ -566,6 +566,23 @@
         <item quantity="one">%1$d word moved back to Learning</item>
         <item quantity="other">%1$d words moved back to Learning</item>
     </plurals>
+    <plurals name="words_not_reviewed_many">
+        <item quantity="one">%1$d word is no longer reviewed</item>
+        <item quantity="other">%1$d words are no longer reviewed</item>
+    </plurals>
+    <plurals name="words_starred_many">
+        <item quantity="one">%1$d word starred</item>
+        <item quantity="other">%1$d words starred</item>
+    </plurals>
+    <string name="words_star_many">Star</string>
+    <string name="words_kind_open">Show only…</string>
+    <string name="words_kind_all">All words</string>
+    <string name="words_kind_due">Due today</string>
+    <string name="words_kind_forgotten">Often forgotten</string>
+    <string name="words_kind_new">Not reviewed yet</string>
+    <string name="words_kind_starred">Starred</string>
+    <string name="words_kind_paused">Taken out of review</string>
+    <string name="words_kind_empty">None in this list.</string>
     <plurals name="words_ignored_many">
         <item quantity="one">%1$d word ignored</item>
         <item quantity="other">%1$d words ignored</item>
@@ -982,6 +999,8 @@
     <string name="anki_not_installed">Adding cards needs AnkiDroid. Install it from Google Play, open it once, then try again.</string>
     <string name="anki_explain_title">Send words to AnkiDroid?</string>
     <string name="anki_explain_text">AnkiDroid is a separate flashcard app on this device. Android asks next whether Honmani may add cards there. You don’t need it: words you look up are already saved in Honmani, with its own review.</string>
+    <string name="anki_explain_read_title">Read your decks from AnkiDroid?</string>
+    <string name="anki_explain_read_text">Android asks next whether Honmani may see your AnkiDroid cards. Honmani takes from them which words you know already; nothing in Anki changes. To review a whole deck in Honmani instead, add its file: Words → ⋮ → Add an Anki deck.</string>
     <string name="anki_explain_continue">Continue</string>
     <string name="anki_no_permission">Honmani needs permission to add cards to AnkiDroid.</string>
     <string name="anki_no_permission_settings">Honmani needs permission to add cards to AnkiDroid. Allow it under Permissions in Honmani's app settings.</string>
@@ -1617,6 +1636,9 @@
     <string name="deck_standing_learning">In your reviews</string>
     <string name="deck_standing_waiting">Still to come</string>
     <string name="deck_new_words">New words from this deck</string>
+    <string name="deck_new_per_day">New words a day</string>
+    <string name="deck_new_per_day_note">At most from this deck. Your limit for all new words counts as well.</string>
+    <string name="deck_new_per_day_any">No own limit</string>
     <string name="deck_new_words_note">Off: a break. Words already in your reviews go on.</string>
     <string name="deck_words_show">Show the words</string>
     <string name="deck_words_hint">In the order they come up. Tick the words you know already.</string>
@@ -2472,7 +2494,7 @@
     <string name="sync_question_go">Go to %1$d%</string>
     <string name="backup_title">Back up and restore</string>
     <string name="backup_details">Settings, progress, statistics, words and reviews in one file</string>
-    <string name="backup_message">A backup keeps your settings, book titles, reading progress, bookmarks, highlights, statistics, skill, saved words, review cards, milestones and book server addresses with user names (no passwords) in one file, saved where you choose (nothing is sent anywhere). Books are not in it: after a restore, add them again (from your book server, or the same files) and their progress comes back with them. An Anki deck you added is not in it either: the words you started are, so add the deck file again and it goes on where you were.\n\nRestoring adds to what is on this device; it never deletes anything. Review cards in the file replace the same word's card here.</string>
+    <string name="backup_message">A backup keeps your settings, book titles, reading progress, bookmarks, highlights, statistics, skill, saved words, review cards, milestones and book server addresses with user names (no passwords) in one file, saved where you choose (nothing is sent anywhere). Books are not in it: after a restore, add them again (from your book server, or the same files) and their progress comes back with them. Anki decks you added are in it, but without their sound and pictures: add the deck’s file again for those, and it goes on where you were.\n\nRestoring adds to what is on this device; it never deletes anything. Review cards in the file replace the same word's card here.</string>
     <string name="backup_save">Back up…</string>
     <string name="backup_restore">Restore…</string>
     <string name="backup_working">One moment…</string>
@@ -2506,6 +2528,8 @@
         <item quantity="one">Progress in %1$d manga series</item>
         <item quantity="other">Progress in %1$d manga series</item>
     </plurals>
+    <!-- The names of the decks -->
+    <string name="backup_confirm_decks">Anki decks (without sound and pictures): %1$s</string>
     <plurals name="backup_confirm_words">
         <item quantity="one">%1$d saved word</item>
         <item quantity="other">%1$d saved words</item>

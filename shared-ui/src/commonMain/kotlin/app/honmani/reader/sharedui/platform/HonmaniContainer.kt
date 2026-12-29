@@ -990,6 +990,7 @@ abstract class HonmaniContainer {
             deviceName = ::deviceName,
             restoring = restoreLock,
             mangaLibrary = mangaLibraryStore,
+            decks = deckStore,
         )
     }
 

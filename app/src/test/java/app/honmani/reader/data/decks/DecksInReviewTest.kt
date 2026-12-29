@@ -219,6 +219,64 @@ class DecksInReviewTest {
     }
 
     @Test
+    fun aDeckGivesNoMoreThanItsOwnNumberADay() = runTest {
+        val core = deck("Core", "一", "二", "三", "四")
+        deck("Other", "猫", "犬")
+        store.setNewPerDay(core.id, 2)
+        assertEquals(NewWords(4, 2), reviews.observeNew(flowOf(10)).first())
+        assertEquals(4, reviews.sessionSize(10, 10, withNew = true))
+        val session = session(10).also { it.start() }
+        // Taken but not answered: the same words again, not more.
+        assertEquals(NewWords(4, 2), reviews.observeNew(flowOf(10)).first())
+        assertEquals(listOf("一", "猫", "二", "犬"), session.rest())
+        assertEquals("the day's limit has room, the deck's has none", NewWords(0, 2), reviews.observeNew(flowOf(10)).first())
+        assertEquals("kept in the files", 2, DeckStore(File(temp.root, "decks")).all().first { it.name == "Core" }.options.newPerDay)
+
+        reviews.learnMoreToday(4, 2)
+        assertEquals("asked for more today", listOf("三", "四"), session(4).also { it.start() }.rest().filter { it in listOf("三", "四") })
+        now += ReviewRules.DAY_MS
+        store.setNewPerDay(core.id, null)
+        assertEquals(null, store.all().first { it.name == "Core" }.options.newPerDay)
+    }
+
+    @Test
+    fun aBackupBringsTheDecksBackWhereTheyWere() = runTest {
+        val core = deck("Core", "一", "二", "三")
+        store.setNewPerDay(core.id, 1)
+        session(1).also { it.start() }.rest()
+        val saved = store.backup()
+        val other = DeckStore(File(temp.root, "elsewhere"), now = { now })
+        other.restore(saved + saved.map { it.copy(content = it.content.copy(name = "Second")) })
+        other.restore(saved)
+        val back = DeckStore(File(temp.root, "elsewhere")).all()
+        assertEquals(setOf("Core", "Second"), back.map { it.name }.toSet())
+        val again = back.first { it.name == "Core" }
+        assertEquals(listOf("一", "二", "三"), again.cards.map { it.expression })
+        assertEquals(1, again.started.size)
+        assertEquals(1, again.options.newPerDay)
+    }
+
+    @Test
+    fun aDeckPausedByAnEarlierVersionStaysPaused() = runTest {
+        val core = deck("Core", "一")
+        File(core.dir, "options.json").delete()
+        File(core.dir, "paused").createNewFile()
+        assertTrue(DeckStore(File(temp.root, "decks")).all().single().paused)
+        store.setPaused(core.id, false)
+        assertFalse(DeckStore(File(temp.root, "decks")).all().single().paused)
+    }
+
+    @Test
+    fun severalWordsLeaveTheReviewsAtOnce() = runTest {
+        own("犬", 1.0)
+        own("猫", 2.0)
+        val ids = listOf("犬", "猫").map { words.find(it, "よみ")!!.id }
+        reviews.suspend(ids[0].also { reviews.introduce(it) })
+        assertEquals("the other was out already", listOf(ids[1]), reviews.suspendAll(ids))
+        assertEquals(emptyList<String>(), session(5).also { it.start() }.rest())
+    }
+
+    @Test
     fun ownWordsOrDecksCanComeFirst() = runTest {
         deck("Core", "一", "二")
         own("本", 1.0)

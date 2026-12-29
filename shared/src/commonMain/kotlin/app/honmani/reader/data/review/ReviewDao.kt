@@ -26,6 +26,9 @@ data class ReviewWord(val id: Long, val expression: String)
 /** A word reviewed today; [carried]: its first review was before today (a new card is not [carried]). */
 data class ReviewedToday(val wordId: Long, val carried: Boolean)
 
+/** How a word is written and read. */
+data class DeckWordKey(val expression: String, val reading: String)
+
 @Dao
 interface ReviewDao : TombstoneWriter {
     /** Words in review under Honmani's own scheduler, the only ones reading can move. */
@@ -185,6 +188,10 @@ interface ReviewDao : TombstoneWriter {
             "AND (c.buried_until IS NULL OR c.buried_until <= :now)",
     )
     fun observeNewCardCount(now: Long): Flow<Int>
+
+    /** The words of [firstReviewsSince]. */
+    @Query("SELECT DISTINCT w.expression, w.reading FROM review_log l JOIN word w ON w.id = l.word_id WHERE l.at >= :from AND NOT $REVIEWED_BEFORE")
+    fun observeFirstReviewedSince(from: Long): Flow<List<DeckWordKey>>
 
     @Query("SELECT COUNT(DISTINCT l.word_id) FROM review_log l WHERE l.at >= :from AND NOT $REVIEWED_BEFORE")
     fun observeFirstReviewsSince(from: Long): Flow<Int>
