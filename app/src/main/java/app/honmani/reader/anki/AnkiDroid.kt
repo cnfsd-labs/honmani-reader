@@ -9,6 +9,7 @@ import android.database.Cursor
 import android.net.Uri
 import android.os.Process
 import androidx.core.content.FileProvider
+import app.honmani.reader.data.review.Grade
 import app.honmani.reader.diagnostics.logWarning
 import java.io.File
 
@@ -18,7 +19,7 @@ import java.io.File
  * column names below are needed. Every call needs AnkiDroid installed and [PERMISSION] granted,
  * and runs off the main thread (they are database calls in another app).
  */
-class AnkiDroid(context: Context) : AnkiApi {
+class AnkiDroid(context: Context) : AnkiApi, AnkiReviews {
     private val context = context.applicationContext
     private val resolver: ContentResolver = this.context.contentResolver
 
@@ -250,6 +251,21 @@ class AnkiDroid(context: Context) : AnkiApi {
             buildSet { while (cursor.moveToNext()) cursor.long(ID)?.let(::add) }
         }.orEmpty()
 
+    // Without hits there is no cursor, as above.
+    override fun search(search: String): List<AnkiNote> = readNotes(NOTES, search).orEmpty()
+
+    override fun answer(note: Long, grade: Grade): Boolean = resolver.update(
+        SCHEDULE,
+        ContentValues().apply {
+            put(REVIEW_NOTE, note)
+            put(CARD_ORD, 0)
+            put(REVIEW_EASE, grade.value)
+            put(REVIEW_TIME, ANSWER_MS)
+        },
+        null,
+        null,
+    ) > 0
+
     private fun inDeck(deck: String): String {
         val quoted = deck.replace("\\", "\\\\").replace("\"", "\\\"").replace("*", "\\*").replace("_", "\\_")
         return "deck:\"$quoted\""
@@ -291,6 +307,13 @@ class AnkiDroid(context: Context) : AnkiApi {
         private val DECKS: Uri = Uri.withAppendedPath(ROOT, "decks")
         private val MEDIA: Uri = Uri.withAppendedPath(ROOT, "media")
 
+        private val SCHEDULE: Uri = Uri.withAppendedPath(ROOT, "schedule/")
+
+        /** Honmani doesn't time answers, and Anki's statistics need a time. */
+        private const val ANSWER_MS = 5_000L
+        private const val REVIEW_NOTE = "note_id"
+        private const val REVIEW_EASE = "answer_ease"
+        private const val REVIEW_TIME = "time_taken"
         private const val NOTE_CHUNK = 100
         private const val SEPARATOR = "\u001f"
         private const val ID = "_id"

@@ -34,6 +34,8 @@ data class DeckCard(
     val note: String = "",
     /** The word's accent as its downstep. */
     val pitch: Int? = null,
+    /** The number of its note in Anki; null for decks added before it was kept. */
+    val ankiNote: Long? = null,
 ) {
     val key: String get() = WordRepository.key(expression, reading)
 }

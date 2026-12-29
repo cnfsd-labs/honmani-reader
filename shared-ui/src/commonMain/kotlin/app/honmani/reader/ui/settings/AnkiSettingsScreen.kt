@@ -239,6 +239,7 @@ private fun AnkiSettingsContent() {
             modifier = Modifier.clickable(role = Role.Button, onClick = knownFromAnki::start),
         )
         KnownFromAnkiDialogs(knownFromAnki)
+        AnkiAnswersSection()
         if (container.audiobooks != null) {
             SettingsSwitchRow(
                 SettingsEntry.ANKI_AUDIOBOOK_SENTENCES,

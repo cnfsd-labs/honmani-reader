@@ -86,6 +86,8 @@ class ReviewRepository(
     private val spread: Boolean = false,
     /** What the intervals are worked out from ([app.honmani.reader.data.settings.ReviewSettings.schedule]). */
     private val schedule: () -> ReviewSchedule = { ReviewSchedule.STANDARD },
+    /** Called after each answer ([record]). */
+    private val onAnswer: () -> Unit = {},
 ) {
     private val dao = database.reviewDao()
     private val words = database.wordDao()
@@ -545,7 +547,7 @@ class ReviewRepository(
         val elapsed = graded.lastReviewAt?.let { (time - it) / ReviewRules.DAY_MS.toDouble() } ?: 0.0
         val logId = dao.insertLog(ReviewLogEntity(wordId = wordId, at = time, grade = grade.value, elapsedDays = elapsed))
         ReviewUndo(before, logId)
-    }
+    }?.also { onAnswer() }
 
     /**
      * Whether [word] with [card] (which may differ from the stored card: as it was before a lookup

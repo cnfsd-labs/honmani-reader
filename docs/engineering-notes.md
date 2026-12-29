@@ -226,6 +226,9 @@ area, only if the code can't show it: the reason and what breaks otherwise, not 
   Anki's search, so the notes are asked for in ranges (`prop:ivl`, `prop:due`). Words known by Honmani's own line become Known, those being learned
   come with their interval, new ones stay out. A one-time copy into an undoable batch, nothing is ever written to the deck; reviews stay in Anki
   unless the reader moves them. A batch word with `created` and status Learning is one still being learned.
+- **Answers go to AnkiDroid** (`AnkiAnswers`, off by default): its provider answers any card (update on `schedule/`), swallows its own errors and has no undo, hence the wait of
+  ten minutes and the search `rated:1` first (a card answered in Anki that day is left alone). Cards are found by the note id of the deck's file, checked against the word. One way only: reading answers back would need
+  a search per card. AnkiWeb itself allows only approved clients.
 - **Package with progress** (`anki/AnkiPackage.kt`): reviewed words go out as review cards (`due` in days from `crt`, `ivl` reaching back to the last review, FSRS memory in `cards.data`, answers in `revlog`, `schedVer` 2: without it Anki turns first "Good" answers into "Easy"),
   so Anki goes on where Honmani was; Anki asks before importing it ("Import any learning progress"). Words Anki reviews itself go out without. A deck's own recordings, picture and sentence come before a made voice,
   and a saved meaning that is no dictionary's first sense was chosen and stands alone. Check against the real program: `uv pip install anki`, `Collection.import_anki_package` with `with_scheduling=True`.

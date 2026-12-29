@@ -230,6 +230,10 @@ interface ReviewDao : TombstoneWriter {
     @Query("SELECT * FROM review_log WHERE at >= :from ORDER BY at, id")
     fun observeLogsSince(from: Long): Flow<List<ReviewLogEntity>>
 
+    /** The reviews after [after] up to [until], in order. */
+    @Query("SELECT * FROM review_log WHERE at > :after AND at <= :until ORDER BY at, id")
+    suspend fun logsBetween(after: Long, until: Long): List<ReviewLogEntity>
+
     @Query("SELECT COUNT(*) FROM review_log WHERE at >= :from")
     suspend fun reviewsSince(from: Long): Int
 

@@ -1031,6 +1031,15 @@
     <string name="anki_tags_details">Your own tags, with spaces between them. Every card also gets “honmani”.</string>
     <string name="anki_book_tag">Tag with the book’s title</string>
     <string name="anki_book_tag_details">So you can find the cards of one book in Anki.</string>
+    <string name="anki_answers">Pass reviews on to AnkiDroid</string>
+    <string name="anki_answers_details">For words from an Anki deck you added: what you answer here also counts in AnkiDroid, about ten minutes later. Your next AnkiWeb sync takes it to your other devices. Reviews done in Anki do not come back here.</string>
+    <string name="anki_answers_no_deck">Add an Anki deck to Honmani first: Settings → Flashcards.</string>
+    <string name="anki_answers_add_again">Add the file of %1$s once more, so Honmani can find its cards in AnkiDroid. Your progress stays.</string>
+    <plurals name="anki_answers_last">
+        <item quantity="one">Last time: %1$d answer passed on</item>
+        <item quantity="other">Last time: %1$d answers passed on</item>
+    </plurals>
+    <string name="search_words_anki_answers">ankiweb sync synchronize synchronise schedule answers send</string>
     <string name="search_words_anki_tags">tag label duplicate duplicates</string>
     <string name="sentence_ends">Sentence ends</string>
     <string name="sentence_ends_details">Characters that end a sentence; a line break always does.</string>

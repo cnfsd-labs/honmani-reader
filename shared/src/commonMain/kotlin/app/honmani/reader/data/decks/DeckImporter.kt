@@ -89,7 +89,7 @@ class DeckImporter(
                 continue
             }
             cards[card.key] = card.copy(
-                sentence = sample.sentence.text, start = sample.sentence.start, end = sample.sentence.end, sentenceMeaning = sample.sentenceMeaning, note = sample.note, pitch = sample.pitch,
+                sentence = sample.sentence.text, start = sample.sentence.start, end = sample.sentence.end, sentenceMeaning = sample.sentenceMeaning, note = sample.note, pitch = sample.pitch, ankiNote = note.id,
                 picture = file(sample.picture), wordAudio = file(sample.wordAudio), sentenceAudio = file(sample.sentenceAudio),
             )
             note.progress?.let { progress[card.key] = it }

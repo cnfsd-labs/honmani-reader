@@ -9,8 +9,10 @@ import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.core.content.ContextCompat
+import app.honmani.reader.anki.AnkiAnswersWorker
 import app.honmani.reader.anki.AnkiApi
 import app.honmani.reader.anki.AnkiDroid
+import app.honmani.reader.anki.AnkiReviews
 import app.honmani.reader.anki.DuckingFocus
 import app.honmani.reader.anki.PhoneVoice
 import app.honmani.reader.anki.WordAudio
@@ -152,7 +154,11 @@ class AppContainer(context: Context) : HonmaniContainer() {
     /** The reader's voice as the media notification shows it (PlaybackService). */
     val playback = PlaybackHub()
 
-    override val ankiApi: AnkiApi by lazy { AnkiDroid(appContext) }
+    private val ankiDroid by lazy { AnkiDroid(appContext) }
+    override val ankiApi: AnkiApi get() = ankiDroid
+    override val ankiReviews: AnkiReviews get() = ankiDroid
+
+    override fun planAnkiAnswers() = AnkiAnswersWorker.plan(appContext)
 
     /**
      * Over plain http, logins wait for the server to ask, per network, and never go on a

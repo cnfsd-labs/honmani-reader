@@ -1,7 +1,10 @@
 package app.honmani.reader.sharedui.platform
 
+import app.honmani.reader.anki.AnkiAnswerSettings
+import app.honmani.reader.anki.AnkiAnswers
 import app.honmani.reader.anki.AnkiApi
 import app.honmani.reader.anki.AnkiExporter
+import app.honmani.reader.anki.AnkiReviews
 import app.honmani.reader.anki.AnkiSettings
 import app.honmani.reader.anki.AnkiSync
 import app.honmani.reader.anki.CardVoice
@@ -310,6 +313,15 @@ abstract class HonmaniContainer {
 
     abstract val ankiApi: AnkiApi
 
+    /** An Anki that takes answers from outside; null: none here. */
+    protected open val ankiReviews: AnkiReviews? = null
+
+    /** Passes answers on to Anki; null without an [ankiReviews]. */
+    val ankiAnswers: AnkiAnswers? by lazy { ankiReviews?.let { AnkiAnswers(database, deckStore, it, ankiAnswerSettings) } }
+
+    /** An answer was given that Anki may want ([ankiAnswers]). */
+    protected open fun planAnkiAnswers() = Unit
+
     /** The device's own voice. */
     abstract val deviceVoice: CardVoice
     abstract val wordAudio: WordAudioPlayer
@@ -408,6 +420,7 @@ abstract class HonmaniContainer {
 
     /** The home-screen widget's, where there is one. */
     val widgetSettings: WidgetSettings by lazy { WidgetSettings(deviceStore) }
+    val ankiAnswerSettings: AnkiAnswerSettings by lazy { AnkiAnswerSettings(deviceStore) }
     val reminderSettings: ReminderSettings by lazy { ReminderSettings(deviceStore) }
     val reviewSwipeHint: ReviewSwipeHint by lazy { ReviewSwipeHint(deviceStore) }
     val searchHistory: SearchHistory by lazy { SearchHistory(deviceStore) }
@@ -456,7 +469,7 @@ abstract class HonmaniContainer {
 
     val wordRepository: WordRepository by lazy { WordRepository(database) }
 
-    val reviewRepository: ReviewRepository by lazy { ReviewRepository(database, startHour = { daySettings.startHour.value }, relevance = ::openBookRelevance, decks = deckStore, starredOnly = reviewSettings.newStarredOnly, keptRaise = RaisedLimit({ reviewSettings.raisedNew }, { reviewSettings.raisedNew = it }), keptPasses = KeptPasses({ reviewSettings.passedOnce }, { reviewSettings.passedOnce = it }), newOrder = { reviewSettings.newOrder.value }, spread = true, schedule = { reviewSettings.schedule }) }
+    val reviewRepository: ReviewRepository by lazy { ReviewRepository(database, startHour = { daySettings.startHour.value }, relevance = ::openBookRelevance, decks = deckStore, starredOnly = reviewSettings.newStarredOnly, keptRaise = RaisedLimit({ reviewSettings.raisedNew }, { reviewSettings.raisedNew = it }), keptPasses = KeptPasses({ reviewSettings.passedOnce }, { reviewSettings.passedOnce = it }), newOrder = { reviewSettings.newOrder.value }, spread = true, schedule = { reviewSettings.schedule }, onAnswer = { if (ankiAnswerSettings.on.value) planAnkiAnswers() }) }
 
     /** Anki decks added to the review. */
     val deckStore: DeckStore by lazy { DeckStore(File(filesDir, "decks")) }

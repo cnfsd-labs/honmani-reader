@@ -337,6 +337,7 @@ class DecksInReviewTest {
         // Studied ones first, the second 猫 is the same word, the welcome holds none.
         assertEquals(listOf("犬", "鳥", "猫"), result.deck.cards.map { it.expression })
         assertEquals(1, result.skipped)
+        assertEquals("their notes in Anki", listOf(2L, 3L, 1L), result.deck.cards.map { it.ankiNote })
         assertEquals(1 to 1, result.known to result.learning)
         assertEquals(WordStatus.LEARNED, words.find("鳥", "とり")?.status)
         // What the second one says is not lost.

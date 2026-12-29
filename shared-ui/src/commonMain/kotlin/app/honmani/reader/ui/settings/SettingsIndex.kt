@@ -9,6 +9,8 @@ import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.about_title
 import app.honmani.reader.sharedui.resources.action_mark_known_from_anki
 import app.honmani.reader.sharedui.resources.action_share_diagnostics
+import app.honmani.reader.sharedui.resources.anki_answers
+import app.honmani.reader.sharedui.resources.anki_answers_details
 import app.honmani.reader.sharedui.resources.anki_audiobook_sentences
 import app.honmani.reader.sharedui.resources.anki_audiobook_sentences_details
 import app.honmani.reader.sharedui.resources.anki_book_tag
@@ -114,6 +116,7 @@ import app.honmani.reader.sharedui.resources.search_words_accent
 import app.honmani.reader.sharedui.resources.search_words_ai_explain
 import app.honmani.reader.sharedui.resources.search_words_ambience
 import app.honmani.reader.sharedui.resources.search_words_animations
+import app.honmani.reader.sharedui.resources.search_words_anki_answers
 import app.honmani.reader.sharedui.resources.search_words_anki_cards
 import app.honmani.reader.sharedui.resources.search_words_anki_tags
 import app.honmani.reader.sharedui.resources.search_words_auto_import
@@ -614,6 +617,7 @@ enum class SettingsEntry(
     ANKI_BOOK_TAG(SettingsPage.ANKI, Res.string.anki_book_tag, Res.string.anki_book_tag_details),
     ANKI_SENTENCE_ENDS(SettingsPage.ANKI, Res.string.sentence_ends),
     ANKI_KNOWN_FROM_ANKI(SettingsPage.ANKI, Res.string.action_mark_known_from_anki, Res.string.anki_known_summary),
+    ANKI_ANSWERS(SettingsPage.ANKI, Res.string.anki_answers, Res.string.anki_answers_details, keywords = Res.string.search_words_anki_answers),
     ANKI_AUDIOBOOK_SENTENCES(
         SettingsPage.ANKI, Res.string.anki_audiobook_sentences, Res.string.anki_audiobook_sentences_details,
     ),
@@ -747,7 +751,7 @@ enum class SettingsEntry(
 
     /** Whether the setting is on screen: the book-server ones only once a server is added, and what the platform has. */
     fun isShown(hasCatalogs: Boolean, isDesktop: Boolean): Boolean = when (this) {
-        READER_KEEP_SCREEN_ON, READER_VOLUME_KEYS, READER_IMMERSIVE, READER_ALL, ANKI_AUDIOBOOK_SENTENCES, REVIEW_REMINDER -> !isDesktop
+        READER_KEEP_SCREEN_ON, READER_VOLUME_KEYS, READER_IMMERSIVE, READER_ALL, ANKI_AUDIOBOOK_SENTENCES, ANKI_ANSWERS, REVIEW_REMINDER -> !isDesktop
         ANKI_CONNECT -> isDesktop
         else -> row?.isShown(hasCatalogs, isDesktop) ?: true
     }
