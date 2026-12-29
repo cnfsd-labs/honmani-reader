@@ -60,7 +60,9 @@ object BookStacks {
     }
 
     private fun stack(key: String, group: List<LibraryBook>, folders: Map<Long, String>, series: Map<Long, SeriesTitle.Part>): ShelfItem.Stack {
-        val inOrder = group.sortedWith(compareBy({ series[it.id]?.name ?: it.title }, { series[it.id]?.number ?: 0 }, { it.title }))
+        // By the series, not by how each volume writes its name ("~" in one, "〜" in the others), which would come before the number.
+        val names = group.mapNotNull { series[it.id] }.groupBy({ it.key }, { it.name }).mapValues { (_, written) -> written.min() }
+        val inOrder = group.sortedWith(compareBy({ series[it.id]?.let { part -> names.getValue(part.key) } ?: it.title }, { series[it.id]?.number ?: 0 }, { it.title }))
         val current = currentOf(inOrder)
         val folderId = if (key.startsWith(FOLDER)) group.first().folderId else null
         val first = inOrder.firstNotNullOfOrNull { series[it.id] }
@@ -75,10 +77,16 @@ object BookStacks {
         )
     }
 
-    /** The book opened last, or the next unread one after it once it is finished; the first unread one if none was opened. */
+    /**
+     * The book to go on with: the last one read, or the next unfinished one after it once it is finished; without any, the first.
+     * One that was only opened and left on its first page does not count, nor does it matter if a book's progress came from another device.
+     */
     fun currentOf(inOrder: List<LibraryBook>): LibraryBook {
-        val last = inOrder.filter { it.lastOpenedAt != null }.maxByOrNull { it.lastOpenedAt!! }
-        if (last != null && last.status != ReadingStatus.FINISHED) return last
+        val begun = inOrder.filter { it.status != ReadingStatus.NOT_STARTED }
+        val last = begun.filter { it.lastOpenedAt != null }.maxByOrNull { it.lastOpenedAt!! }
+            ?: begun.firstOrNull { it.status == ReadingStatus.READING }
+            ?: begun.lastOrNull()
+        if (last?.status == ReadingStatus.READING) return last
         val after = inOrder.drop(inOrder.indexOf(last) + 1)
         return after.firstOrNull { it.status != ReadingStatus.FINISHED }
             ?: inOrder.firstOrNull { it.status != ReadingStatus.FINISHED }

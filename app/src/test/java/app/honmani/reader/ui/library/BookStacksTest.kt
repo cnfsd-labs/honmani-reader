@@ -58,6 +58,24 @@ class BookStacksTest {
     }
 
     @Test
+    fun aTitleWrittenDifferentlyKeepsItsPlaceByNumber() {
+        val volumes = listOf(book(6, "無職転生 ~異世界行ったら本気だす~ 6"), book(2, "無職転生 〜異世界行ったら本気だす〜 2"), book(1, "無職転生 〜異世界行ったら本気だす〜 1"))
+        val stack = shelf(volumes).single() as ShelfItem.Stack
+        assertEquals(listOf(1L, 2L, 6L), stack.books.map { it.id })
+        assertEquals("1", stack.volume)
+    }
+
+    @Test
+    fun aVolumeOnlyLookedIntoIsNotTheOneToGoOnWith() {
+        val lookedInto = book(6, "6").copy(lastOpenedAt = 99)
+        assertEquals(1L, BookStacks.currentOf(listOf(book(1, "1", opened = 5), book(2, "2"), lookedInto)).id)
+        assertEquals(1L, BookStacks.currentOf(listOf(book(1, "1"), book(2, "2"), lookedInto)).id)
+        // Progress from another device, never opened here.
+        val synced = book(2, "2", opened = 1).copy(lastOpenedAt = null)
+        assertEquals(2L, BookStacks.currentOf(listOf(book(1, "1"), synced, book(3, "3"))).id)
+    }
+
+    @Test
     fun aFolderKeepsAVolumeOutOfItsSeries() {
         val apart = shelf(listOf(book(1, "三体 1", folder = 9), book(2, "三体 2"), book(3, "点と線", folder = 9)))
         assertEquals(listOf(2, 1), apart.map { it.books.size })

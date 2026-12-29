@@ -189,6 +189,7 @@ import app.honmani.reader.ui.library.ActionTooltip
 import app.honmani.reader.ui.library.BookTitle
 import app.honmani.reader.ui.library.ContinueBubble
 import app.honmani.reader.ui.library.CoverColumns
+import app.honmani.reader.ui.library.COVER_LEVEL_BOTTOM
 import app.honmani.reader.ui.library.CoverProgress
 import app.honmani.reader.ui.library.FinishedLink
 import app.honmani.reader.ui.library.ListColumns
@@ -922,11 +923,11 @@ private fun MangaCard(
             MangaCover(entry.series, dataDir, shadow = true)
             val inProgress = entry.underWay
             if (difficulty != null) {
-                // In the same corner as on a book, above the progress bar.
+                // In the same place as on a book.
                 DifficultyBadge(
                     difficulty,
                     skill = skill,
-                    modifier = Modifier.align(Alignment.BottomStart).padding(start = 5.dp, bottom = if (inProgress) 18.dp else 5.dp),
+                    modifier = Modifier.align(Alignment.BottomStart).padding(start = 6.dp, bottom = COVER_LEVEL_BOTTOM),
                 )
             }
             if (inProgress) CoverProgress(entry.progress, Modifier.align(Alignment.BottomCenter))

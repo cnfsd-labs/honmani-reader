@@ -146,11 +146,11 @@ internal fun BookCard(
                 SelectedCover()
             }
             if (difficulty != null) {
-                // In the corner that holds neither a cover's seal nor the finished one, above the progress bar.
+                // In the corner that holds neither a cover's seal nor the finished one, at the same height with a progress bar below it as without.
                 DifficultyBadge(
                     difficulty,
                     skill = skill,
-                    modifier = Modifier.align(Alignment.BottomStart).padding(start = 5.dp, bottom = if (inProgressPercent != null) 18.dp else 5.dp),
+                    modifier = Modifier.align(Alignment.BottomStart).padding(start = 6.dp, bottom = COVER_LEVEL_BOTTOM),
                 )
             }
             if (book.status == ReadingStatus.FINISHED) {
@@ -219,7 +219,7 @@ internal fun CoverProgress(progress: Float, modifier: Modifier = Modifier) {
     val eInk = LocalEInk.current
     Box(
         modifier = modifier
-            .padding(7.dp)
+            .padding(start = 7.dp, end = 7.dp, bottom = 4.dp)
             .fillMaxWidth()
             .height(7.dp)
             .clip(CircleShape)
@@ -270,6 +270,9 @@ internal fun Cover(title: String, file: File?, corner: Dp = 10.dp, elevation: Dp
         PlaceholderCover(title, modifier)
     }
 }
+
+/** Where a cover's level stands: clear of [CoverProgress], whether there is one or not. */
+internal val COVER_LEVEL_BOTTOM = 14.dp
 
 internal const val COVER_ASPECT_RATIO = 2f / 3f
 
