@@ -249,10 +249,11 @@ class ReviewViewModel(
 
     /** Starts a session when none is active; a rotation keeps the current card, undo stack and counts. */
     fun startIfNeeded() {
+        // Taken at once, not when the lock is free: a later visit to the book sets its own.
+        val waited = waitsSince?.let { System.currentTimeMillis() - it }
+        waitsSince = null
         viewModelScope.launch {
             lock.withLock {
-                val waited = waitsSince?.let { System.currentTimeMillis() - it }
-                waitsSince = null
                 val active = session
                 // The word may have been answered in the book meanwhile.
                 val stands = waited == null || waited < WAIT_FOR_BOOK_MS && active?.current?.let { reviews.card(it.word.id) == it.card } == true
