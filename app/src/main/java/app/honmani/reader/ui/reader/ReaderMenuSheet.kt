@@ -164,7 +164,7 @@ fun ReaderMenuSheet(
 ) {
     var choosingAmbience by rememberSaveable { mutableStateOf(false) }
     if (choosingAmbience) AmbienceDialog(onDismiss = { choosingAmbience = false })
-    PullDownSheet(onDismiss = onDismiss) {
+    PullDownSheet(onDismiss = onDismiss, maxFraction = MENU_HEIGHT_FRACTION) {
         val colors = ListItemDefaults.colors(containerColor = Color.Transparent)
         Column(modifier = Modifier.navigationBarsPadding().verticalScroll(rememberScrollState(), overscrollEffect = null).padding(bottom = 8.dp)) {
             syncFailure?.let {
@@ -490,3 +490,6 @@ private fun Modifier.chapterNotches(place: MenuPlace?, thumb: Float, background:
 }
 
 private const val DISABLED_ALPHA = 0.38f
+
+/** The page stays in sight above the menu, and a tap there closes it without meeting the slider. */
+private const val MENU_HEIGHT_FRACTION = 0.8f

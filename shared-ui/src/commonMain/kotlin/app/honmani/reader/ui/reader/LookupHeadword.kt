@@ -64,7 +64,9 @@ import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.lookup_frequency_badge
 import app.honmani.reader.sharedui.resources.lookup_frequency_count_explained
 import app.honmani.reader.sharedui.resources.lookup_frequency_explained
+import app.honmani.reader.sharedui.resources.lookup_frequency_rank
 import app.honmani.reader.sharedui.resources.lookup_pitch_explained
+import app.honmani.reader.sharedui.resources.lookup_pitch_or
 import app.honmani.reader.sharedui.resources.lookup_pitch_title
 import app.honmani.reader.sharedui.resources.lookup_show_kanji
 import app.honmani.reader.sharedui.resources.word_starred
@@ -283,6 +285,15 @@ internal fun HeadwordWithPitch(
             var explaining by remember(group) { mutableStateOf(false) }
             patterns.forEachIndexed { i, pattern ->
                 if (i == 0 && pitchOnHeadword) return@forEachIndexed
+                // The same kana twice would look like a misprint.
+                if (i > 0) {
+                    Text(
+                        stringResource(Res.string.lookup_pitch_or),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 4.dp).clearAndSetSemantics {},
+                    )
+                }
                 PitchReading(
                     pattern,
                     Modifier
@@ -314,7 +325,7 @@ private fun characters(text: String): List<String> =
     text.codePoints().toArray().map { String(Character.toChars(it)) }
 
 /**
- * How common the word is ("#727"), from the first frequency dictionary. Tapping it explains
+ * How common the word is ("Rank 727"), from the first frequency dictionary. Tapping it explains
  * the number. [quiet] is plain small text, for under a headword with buttons beside it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -323,10 +334,11 @@ internal fun FrequencyBadge(frequency: Frequency, quiet: Boolean = false) {
     // Only instantiate TooltipBox once tapped, avoiding tooltip state/position setup on every lookup.
     var tooltipRequested by remember(frequency) { mutableStateOf(false) }
     val description = stringResource(Res.string.lookup_frequency_badge, frequency.badge)
+    val label = if (frequency.rank != null) stringResource(Res.string.lookup_frequency_rank, frequency.plainDisplay) else frequency.badge
     val badge: @Composable (onClick: () -> Unit) -> Unit = { onClick ->
         if (quiet) {
             Text(
-                text = frequency.badge,
+                text = label,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
@@ -344,7 +356,7 @@ internal fun FrequencyBadge(frequency: Frequency, quiet: Boolean = false) {
                 color = MaterialTheme.colorScheme.secondaryContainer,
             ) {
                 Text(
-                    text = frequency.badge,
+                    text = label,
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSecondaryContainer,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),

@@ -7,6 +7,7 @@
     <string name="action_share_diagnostics">Share diagnostics</string>
 
     <string name="nav_words">Words</string>
+    <string name="words_tab_list">Word list</string>
     <string name="nav_progress">Progress</string>
     <string name="nav_settings">Settings</string>
     <string name="settings_accent">Accent colour</string>
@@ -267,7 +268,7 @@
     <string name="aozora_difficulty_details">Approximate difficulty (1–100): %1$s</string>
     <string name="aozora_length">Length: about %1$s</string>
     <!-- 1: the length in characters, 2: "3 pages" -->
-    <string name="aozora_length_pages">%1$s (%2$s)</string>
+    <string name="aozora_length_pages">%1$s (%2$s in print)</string>
     <plurals name="aozora_pages">
         <item quantity="one">%1$d page</item>
         <item quantity="other">%1$d pages</item>
@@ -1401,6 +1402,10 @@
     <string name="lookup_frequency_count_explained">Frequency in %1$s: %2$s. This list counts how often the word occurs, so a higher number means a more common word.</string>
     <string name="lookup_expand">Show this word</string>
     <string name="lookup_fold">Fold this word</string>
+    <!-- How common a word is: 1 is the most common -->
+    <string name="lookup_frequency_rank">Rank %1$s</string>
+    <!-- Between two ways to stress the same word -->
+    <string name="lookup_pitch_or">or</string>
     <string name="lookup_frequency_badge">Frequency %1$s</string>
     <string name="lookup_show_kanji">Show kanji</string>
     <string name="catalog_kind_pitch">Pitch accent</string>
@@ -1664,7 +1669,7 @@
     <string name="deck_remove_text">Its sound, pictures and the words you have not started go. Words you already review stay with their progress.</string>
     <!-- Under the answer buttons: when the card comes back -->
     <string name="review_next_at_once">again now</string>
-    <string name="review_next_once_more">once more</string>
+    <string name="review_next_once_more">once more today</string>
     <string name="review_second_label">New · second time</string>
     <string name="review_next_forgot">in a few cards</string>
     <plurals name="review_next_got_it">
@@ -1692,8 +1697,8 @@
     <string name="review_lookups_note">“Only starred”: the others stay in your word list and are not asked. Changeable in Review settings.</string>
     <string name="review_lookups_starred">Only starred</string>
     <string name="review_lookups_all">All of them</string>
-    <string name="review_left_new_again">%1$d left · %2$d new · %3$d once more</string>
-    <string name="review_left_again">%1$d left · %2$d once more</string>
+    <string name="review_left_new_again">%1$d left · %2$d new · %3$d again</string>
+    <string name="review_left_again">%1$d left · %2$d again</string>
     <string name="review_left_new">%1$d left · %2$d new</string>
     <string name="review_left">%1$d left</string>
     <string name="review_show_answer">Show answer</string>
@@ -2381,7 +2386,7 @@
     <string name="library_dictionaries_failed">The dictionaries were not downloaded. %1$s</string>
     <string name="onboarding_retry">Try again</string>
     <string name="onboarding_book_title">Open a book</string>
-    <string name="onboarding_book_message">Start with 去年の木 by Niimi Nankichi, a simple story of two pages. Free books from very easy to hard are in Aozora Bunko’s classics, or add your own EPUB or text file.</string>
+    <string name="onboarding_book_message">Start with 去年の木 by Niimi Nankichi, a very short, simple story. Free books from very easy to hard are in Aozora Bunko’s classics, or add your own EPUB or text file.</string>
     <string name="onboarding_sample">Read a short, easy story</string>
     <string name="onboarding_sample_longer">A longer story: 手袋を買いに, about JLPT N3</string>
     <string name="onboarding_add_book">Add a book from this device</string>

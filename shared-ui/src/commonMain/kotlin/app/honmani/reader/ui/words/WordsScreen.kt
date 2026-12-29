@@ -113,7 +113,6 @@ import app.honmani.reader.sharedui.resources.anki_package_progress
 import app.honmani.reader.sharedui.resources.csv_words_exported
 import app.honmani.reader.sharedui.resources.csv_words_file_name
 import app.honmani.reader.sharedui.resources.known_title
-import app.honmani.reader.sharedui.resources.nav_words
 import app.honmani.reader.sharedui.resources.review_title
 import app.honmani.reader.sharedui.resources.search_history_cleared
 import app.honmani.reader.sharedui.resources.stats_open_library
@@ -146,6 +145,7 @@ import app.honmani.reader.sharedui.resources.words_search_hint
 import app.honmani.reader.sharedui.resources.words_search_open
 import app.honmani.reader.sharedui.resources.words_starred_many
 import app.honmani.reader.sharedui.resources.words_tab_dictionary
+import app.honmani.reader.sharedui.resources.words_tab_list
 import app.honmani.reader.sharedui.resources.words_tab_review_due
 import app.honmani.reader.ui.PageTabRow
 import app.honmani.reader.ui.ProgressBar
@@ -588,7 +588,7 @@ fun WordsScreen(
 /** The pages of Words, in tab order. */
 private enum class WordsPage(val label: StringResource) {
     REVIEW(Res.string.review_title),
-    WORDS(Res.string.nav_words),
+    WORDS(Res.string.words_tab_list),
     DICTIONARY(Res.string.words_tab_dictionary),
 }
 

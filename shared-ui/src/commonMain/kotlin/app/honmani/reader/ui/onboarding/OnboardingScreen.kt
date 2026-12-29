@@ -360,8 +360,9 @@ private fun OnboardingContent(
                     painter = painterResource(Res.drawable.ic_launcher_art),
                     contentDescription = null,
                     modifier = Modifier
-                        .size(84.dp)
-                        .clip(RoundedCornerShape(22.dp))
+                        // Smaller on the second step, whose choices need the room.
+                        .size(if (page == OnboardingPage.BOOK) 56.dp else 84.dp)
+                        .clip(RoundedCornerShape(if (page == OnboardingPage.BOOK) 15.dp else 22.dp))
                         .graphicsLayer {
                             scaleX = ADAPTIVE_ICON_ZOOM
                             scaleY = ADAPTIVE_ICON_ZOOM
@@ -372,12 +373,14 @@ private fun OnboardingContent(
                     style = MaterialTheme.typography.headlineMedium,
                     textAlign = TextAlign.Center,
                 )
-                Text(
-                    stringResource(Res.string.onboarding_message),
-                    style = MaterialTheme.typography.bodyLarge,
-                    textAlign = TextAlign.Center,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                if (page != OnboardingPage.BOOK) {
+                    Text(
+                        stringResource(Res.string.onboarding_message),
+                        style = MaterialTheme.typography.bodyLarge,
+                        textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 val motion = LocalMotionEnabled.current
                 val slideSpec = motionSpatial<IntOffset>()
                 val fadeSpec = motionEffects<Float>()

@@ -60,6 +60,8 @@ fun PullDownSheet(
     scrimColor: Color = BottomSheetDefaults.ScrimColor,
     /** Null when the content draws its own handle. */
     dragHandle: @Composable (() -> Unit)? = { BottomSheetDefaults.DragHandle() },
+    /** How much of an upright window it takes at most. A long list that opens over a page leaves more to tap beside it. */
+    maxFraction: Float = MAX_HEIGHT_FRACTION,
     content: @Composable () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -68,10 +70,12 @@ fun PullDownSheet(
     // The sheet adds the navigation bar's height under its content: leave room for both bars, or a long
     // sheet (a large font, a long folder name) grows past the screen and its last button hides behind them.
     val screenHeight = with(density) { LocalWindowInfo.current.containerSize.height.toDp() }
+    val upright = LocalWindowInfo.current.containerSize.let { it.height > it.width }
+    val fraction = if (upright) maxFraction else MAX_HEIGHT_FRACTION
     val bars = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() +
         WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val handleHeight = if (dragHandle != null) HANDLE_HEIGHT else 0.dp
-    val maxHeight = (minOf(screenHeight * MAX_HEIGHT_FRACTION, screenHeight - bars) - handleHeight).coerceAtLeast(0.dp)
+    val maxHeight = (minOf(screenHeight * fraction, screenHeight - bars) - handleHeight).coerceAtLeast(0.dp)
     val closeDistance = with(density) { CLOSE_DISTANCE.toPx() }
     val snapSpec = motionSpatial<Float>()
     val motion = LocalMotionEnabled.current
