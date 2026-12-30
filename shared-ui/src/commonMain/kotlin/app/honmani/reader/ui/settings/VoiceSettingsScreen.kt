@@ -186,7 +186,7 @@ private fun VoiceSettingsContent() {
         Text(
             text = stringResource(Res.string.settings_card_audio),
             style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
+            modifier = Modifier.shownIfSought(Res.string.settings_card_audio).padding(start = 16.dp, end = 16.dp, top = 12.dp),
         )
         for (option in CardAudio.entries) {
             ListItem(
@@ -234,7 +234,7 @@ private fun VoiceSettingsContent() {
                             onClick = saveKey,
                         ) { Text(stringResource(Res.string.action_save)) }
                     },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.shownIfSought(Res.string.google_key).fillMaxWidth(),
                 )
                 val status = when (val current = check) {
                     null -> if (hasKey) stringResource(Res.string.google_key_saved) else null
@@ -350,7 +350,7 @@ private fun RecordingsSection() {
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
-        Text(stringResource(Res.string.recordings_title), style = MaterialTheme.typography.bodyLarge)
+        Text(stringResource(Res.string.recordings_title), modifier = Modifier.shownIfSought(Res.string.recordings_title), style = MaterialTheme.typography.bodyLarge)
         OcrBundleRow(
             title = stringResource(Res.string.recordings_pack_title),
             description = stringResource(Res.string.recordings_pack_details),
@@ -398,7 +398,7 @@ private fun RecordingsSection() {
 @Composable
 private fun SentenceSpeedPicker(selected: SentenceSpeed, onSelect: (SentenceSpeed) -> Unit) {
     Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
-        Text(stringResource(Res.string.sentence_speed), style = MaterialTheme.typography.bodyLarge)
+        Text(stringResource(Res.string.sentence_speed), modifier = Modifier.shownIfSought(Res.string.sentence_speed), style = MaterialTheme.typography.bodyLarge)
         Text(
             text = stringResource(Res.string.sentence_speed_details),
             style = MaterialTheme.typography.bodySmall,

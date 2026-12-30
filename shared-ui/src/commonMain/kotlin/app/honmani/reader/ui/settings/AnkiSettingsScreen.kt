@@ -218,7 +218,7 @@ private fun AnkiSettingsContent() {
                             ?: stringResource(Res.string.custom_note_type_none_chosen),
                     )
                 },
-                modifier = Modifier.clickable(role = Role.Button, onClick = ::openCustomNoteType),
+                modifier = Modifier.shownIfSought(Res.string.custom_note_type).clickable(role = Role.Button, onClick = ::openCustomNoteType),
             )
         }
         customTypes?.let { types ->
@@ -236,7 +236,7 @@ private fun AnkiSettingsContent() {
         ListItem(
             headlineContent = { Text(stringResource(Res.string.action_mark_known_from_anki)) },
             supportingContent = { Text(stringResource(Res.string.anki_known_summary)) },
-            modifier = Modifier.clickable(role = Role.Button, onClick = knownFromAnki::start),
+            modifier = Modifier.shownIfSought(Res.string.action_mark_known_from_anki).clickable(role = Role.Button, onClick = knownFromAnki::start),
         )
         KnownFromAnkiDialogs(knownFromAnki)
         AnkiAnswersSection()
@@ -258,6 +258,7 @@ private fun AnkiConnectTest() {
     var testing by remember { mutableStateOf(false) }
     var connected by remember { mutableStateOf<Boolean?>(null) }
     ListItem(
+        modifier = Modifier.shownIfSought(SettingsEntry.ANKI_CONNECT.title),
         headlineContent = { Text(stringResource(SettingsEntry.ANKI_CONNECT.title)) },
         supportingContent = {
             Column {
@@ -300,6 +301,7 @@ private fun DeckPicker(
 ) {
     var decks by remember { mutableStateOf<List<String>?>(null) }
     ListItem(
+        modifier = Modifier.shownIfSought(Res.string.anki_deck),
         headlineContent = { Text(stringResource(Res.string.anki_deck)) },
         // The deck sits under the text: a long name ("Japanese::Core2k::Vocab") beside it squeezes
         // the text at large font sizes.
@@ -334,7 +336,7 @@ private fun DeckPicker(
 @Composable
 private fun CardStylePicker(selected: CardStyle, onSelect: (CardStyle) -> Unit) {
     Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.shownIfSought(Res.string.card_style)) {
             Text(stringResource(Res.string.card_style), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
             InfoAction(stringResource(Res.string.card_style), stringResource(Res.string.card_style_details))
         }
@@ -371,7 +373,7 @@ private fun TextRow(title: StringResource, details: StringResource, value: Strin
     ListItem(
         headlineContent = { Text(stringResource(title)) },
         supportingContent = { Text(shown) },
-        modifier = Modifier.clickable(role = Role.Button) { open = true },
+        modifier = Modifier.shownIfSought(title).clickable(role = Role.Button) { open = true },
     )
     if (open) {
         var draft by rememberSaveable { mutableStateOf(value) }

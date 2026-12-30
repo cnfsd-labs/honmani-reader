@@ -136,7 +136,7 @@ fun SettingsActionRow(entry: SettingsEntry, onClick: () -> Unit, modifier: Modif
         } else {
             null
         },
-        modifier = modifier.clickable(role = Role.Button, onClick = onClick),
+        modifier = modifier.shownIfSought(entry.title).clickable(role = Role.Button, onClick = onClick),
     )
 }
 

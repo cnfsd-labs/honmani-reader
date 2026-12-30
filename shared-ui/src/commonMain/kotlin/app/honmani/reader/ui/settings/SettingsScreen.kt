@@ -249,19 +249,19 @@ fun SettingsScreen(
             return
         }
         SettingsPage.ANKI -> {
-            AnkiSettingsScreen(onBack = back)
+            CompositionLocalProvider(LocalSoughtSetting provides sought) { AnkiSettingsScreen(onBack = back) }
             return
         }
         SettingsPage.VOICE -> {
-            VoiceSettingsScreen(onBack = back)
+            CompositionLocalProvider(LocalSoughtSetting provides sought) { VoiceSettingsScreen(onBack = back) }
             return
         }
         SettingsPage.OCR_MODELS -> {
-            OcrModelsSettingsScreen(onBack = back)
+            CompositionLocalProvider(LocalSoughtSetting provides sought) { OcrModelsSettingsScreen(onBack = back) }
             return
         }
         SettingsPage.AI_EXPLAIN -> {
-            AiSettingsSubScreen(onBack = back)
+            CompositionLocalProvider(LocalSoughtSetting provides sought) { AiSettingsSubScreen(onBack = back) }
             return
         }
         else -> Unit
