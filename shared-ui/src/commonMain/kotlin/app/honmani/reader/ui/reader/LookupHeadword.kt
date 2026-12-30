@@ -55,6 +55,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.honmani.reader.lookup.Commonness
 import app.honmani.reader.lookup.Frequency
 import app.honmani.reader.lookup.Furigana
+import app.honmani.reader.lookup.FuriganaOverride
 import app.honmani.reader.lookup.LookupGroup
 import app.honmani.reader.lookup.LookupGroups
 import app.honmani.reader.lookup.PitchAccent
@@ -254,7 +255,9 @@ internal fun HeadwordWithPitch(
         return
     }
     val reading = group.reading.ifEmpty { group.expression }
-    val patterns = if (plain) {
+    // The reader's own furigana stays in sight, and an accent of another reading is none of it.
+    val corrected = remember(group.expression, furigana) { FuriganaOverride.parse(furigana, group.expression) != null }
+    val patterns = if (plain || corrected && segments.joinToString("") { it.ruby ?: it.text } != reading) {
         emptyList()
     } else {
         remember(reading, group.pitches) {
@@ -272,7 +275,7 @@ internal fun HeadwordWithPitch(
         if (pitchOnHeadword) {
             PitchHeadword(group.expression, patterns.first())
         } else {
-            Headword(segments, tappableKanji, onKanji, showRuby = !LocalShowPitch.current || patterns.isEmpty())
+            Headword(segments, tappableKanji, onKanji, showRuby = corrected || !LocalShowPitch.current || patterns.isEmpty())
         }
         if (starred) {
             Icon(

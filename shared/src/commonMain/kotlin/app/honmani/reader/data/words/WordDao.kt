@@ -73,6 +73,13 @@ interface WordDao : TombstoneWriter {
     )
     fun observeUnansweredKeys(): Flow<List<WordKey>>
 
+    /** Of those, the words with a new card that a session at [now] would ask. */
+    @Query(
+        "SELECT w.expression, w.reading, w.status FROM review_card c JOIN word w ON w.id = c.word_id " +
+            "WHERE c.state = 'NEW' AND w.status = 'LEARNING' AND w.scheduler = 'HONMANI' AND w.ignored = 0 AND (c.buried_until IS NULL OR c.buried_until <= :now)",
+    )
+    fun observeNewCardKeys(now: Long): Flow<List<WordKey>>
+
     /** Words the reader picked: starred, or answered in review. Those only looked up are left out. */
     @Query(
         "SELECT w.expression FROM word w WHERE w.starred = 1 " +

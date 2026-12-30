@@ -68,6 +68,8 @@ class WordUndo(
 /** Saved words: every lookup is recorded, words are ranked by [WordScore]. */
 class WordRepository(
     private val database: HonmaniDatabase,
+    /** The reader called the word known (true) or takes that back: its review card has to follow ([app.honmani.reader.data.review.ReviewRepository.calledKnown]). */
+    private val onCalledKnown: suspend (id: Long, known: Boolean) -> Unit = { _, _ -> },
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     private val dao = database.wordDao()
@@ -420,9 +422,15 @@ class WordRepository(
 
     suspend fun markLearned(id: Long) = dao.markLearned(id)
 
-    /** Moves a saved word to Known by its written form and reading; nothing if it isn't saved. */
-    suspend fun markLearned(expression: String, reading: String) {
-        dao.find(expression, reading)?.let { dao.markLearned(it.id) }
+    /** Moves the word to Known because the reader says so, not after a review: it isn't asked again soon. */
+    suspend fun markKnown(id: Long): Unit = database.inWriteTransaction {
+        dao.markLearned(id)
+        onCalledKnown(id, true)
+    }
+
+    /** [markKnown] of a saved word by its written form and reading; nothing if it isn't saved. */
+    suspend fun markKnown(expression: String, reading: String) {
+        dao.find(expression, reading)?.let { markKnown(it.id) }
     }
 
     /** Which of these words (expression, reading) are known, as [key]s. */
@@ -431,11 +439,14 @@ class WordRepository(
             .map { (expression, reading) -> key(expression, reading) }
             .toSet()
 
-    suspend fun markLearning(id: Long) = dao.markLearning(id)
+    suspend fun markLearning(id: Long): Unit = database.inWriteTransaction {
+        dao.markLearning(id)
+        onCalledKnown(id, false)
+    }
 
     /** Moves a saved word back to Learning by its written form and reading; nothing if it isn't saved. */
     suspend fun markLearning(expression: String, reading: String) {
-        dao.find(expression, reading)?.let { dao.markLearning(it.id) }
+        dao.find(expression, reading)?.let { markLearning(it.id) }
     }
 
     /**
@@ -482,14 +493,15 @@ class WordRepository(
             return@inWriteTransaction true
         }
         val word = old.word
-        dao.insert(
+        // Under a number of its own: what was answered stays with the old one.
+        val new = dao.insert(
             word.copy(
-                expression = expression, reading = reading, gloss = gloss.take(MAX_GLOSS_LENGTH), furigana = "", status = WordStatus.LEARNING, learnedAt = null,
+                id = 0, expression = expression, reading = reading, gloss = gloss.take(MAX_GLOSS_LENGTH), furigana = "", status = WordStatus.LEARNING, learnedAt = null,
                 ankiNoteId = null, scheduler = WordScheduler.HONMANI, lastSurfaceEnd = end(word.lastSurfaceStart, word.lastSentence),
             ),
             byReader = true,
         )
-        dao.insertLookups(lookups)
+        dao.insertLookups(lookups.map { it.copy(id = 0, wordId = new) })
         true
     }
 

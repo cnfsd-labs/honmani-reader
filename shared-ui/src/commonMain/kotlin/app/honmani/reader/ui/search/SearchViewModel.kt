@@ -145,7 +145,7 @@ class SearchViewModel(
                     clearHistory = history::clear,
                     restoreHistory = history::restore,
                     indexBuilding = container.glossIndex.building,
-                    dictionariesAvailable = container.dictionaryRepository.dictionaries.map { it.isNotEmpty() },
+                    dictionariesAvailable = container.dictionaryRepository.dictionaries.map { all -> all.any { it.enabled && it.termCount > 0 } },
                 )
             }
         }

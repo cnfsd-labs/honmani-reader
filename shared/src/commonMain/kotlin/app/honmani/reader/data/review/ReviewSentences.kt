@@ -37,7 +37,10 @@ object ReviewSentences {
         ReviewSentence(lookup.sentence, lookup.surfaceStart, lookup.surfaceEnd, lookup.bookId, lookup.bookTitle, lookup.position, lookup.manga)
 
     /** The sentence of [lookup] as a card shows it; null when it has none to show. */
-    fun shown(lookup: WordLookupEntity): ReviewSentence? = of(lookup).takeIf(::usable)?.let(::tidied)
+    fun shown(lookup: WordLookupEntity): ReviewSentence? = shown(of(lookup))
+
+    /** [sentence] as it is shown; null if there is nothing to show. */
+    fun shown(sentence: ReviewSentence): ReviewSentence? = sentence.takeIf(::usable)?.let(::tidied)
 
     /**
      * [old] with its text changed to [text] by the reader, the word found again in it; null when the

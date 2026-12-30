@@ -1,5 +1,6 @@
 package app.honmani.reader.ui.decks
 
+import app.honmani.reader.data.review.ReviewScope
 import kotlinx.coroutines.ensureActive
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +40,7 @@ import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -232,6 +234,8 @@ class DeckImportViewModel(private val container: HonmaniContainer) : ViewModel()
                     val shown = (step as? Step.Copying)?.progress ?: return@import
                     if (progress - shown >= 0.01f || progress >= 1f) step = Step.Copying(choose.name, progress)
                 }
+                // A deck added again has a new id; chosen for the reviews, it stays that.
+                container.reviewScope.update { if (it is ReviewScope.Deck && it.name == done.deck.name) ReviewScope.Deck(done.deck.id, done.deck.name) else it }
                 choose.source.schedule?.takeIf { choose.withSchedule }?.let { schedule ->
                     schedule.parameters?.let(container.reviewSettings::setParameters)
                     schedule.retention?.let(container.reviewSettings::setRetention)

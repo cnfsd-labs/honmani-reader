@@ -1,6 +1,11 @@
 package app.honmani.reader.sharedui.reader
 
+import app.honmani.reader.anki.VoiceProblem
+import app.honmani.reader.sharedui.resources.listen_failed
 import app.honmani.reader.sharedui.resources.lookup_choose_meaning
+import app.honmani.reader.ui.anki.label
+import app.honmani.reader.ui.anki.rememberAnkiEnabled
+import app.honmani.reader.ui.reader.LocalShowPitch
 import app.honmani.reader.ui.review.PanelMeaningDialog
 import app.honmani.reader.anki.firstMeaning
 import androidx.compose.runtime.MutableState
@@ -335,8 +340,22 @@ fun SharedLookupPanel(
     var rereading by remember(request) { mutableStateOf(false) }
     // As over a book: the best match open, the others a line each.
     val details = place.details
+    val showPitch by container.appearanceSettings.showPitch.collectAsState()
     val fullMeanings by container.appearanceSettings.fullMeanings.collectAsState()
     fun detailOf(index: Int): Detail = details[index] ?: if (index == 0) (if (fullMeanings) Detail.FULL else Detail.BRIEF) else Detail.FOLDED
+
+    // What was started here is not heard on after the panel is gone.
+    var spoke by remember { mutableStateOf(false) }
+    DisposableEffect(Unit) { onDispose { if (spoke) container.wordAudio.stop() } }
+
+    fun say(play: suspend () -> VoiceProblem?) {
+        spoke = true
+        scope.launch {
+            val problem = play() ?: return@launch
+            statusUndo = null
+            statusMessage = getString(Res.string.listen_failed, getString(problem.label()))
+        }
+    }
 
     fun pushNested(query: String) {
         val trimmed = query.trim()
@@ -373,11 +392,12 @@ fun SharedLookupPanel(
             loading = false
             return@LaunchedEffect
         }
-        val lookupResult = try {
+        val (lookupResult, grouped) = try {
             withContext(Dispatchers.IO) {
                 val direct = container.dictionaryLookup.lookup(currentQuery.text, currentQuery.ruby)
                 val found = if (stack.size == 1 && request.manga != null) drawnTwice(container, currentQuery.text, request.sentence, direct) else direct
-                if (stack.size == 1) SentenceContext.apply(found, request.sentence, sentenceOffset) else found
+                val inSentence = if (stack.size == 1) SentenceContext.apply(found, request.sentence, sentenceOffset) else found
+                inSentence to LookupGroups.from(inSentence)
             }
         } catch (e: CancellationException) {
             throw e
@@ -388,7 +408,6 @@ fun SharedLookupPanel(
             loading = false
             return@LaunchedEffect
         }
-        val grouped = LookupGroups.from(lookupResult)
         // 修 of 研修医 is in no dictionary by itself: the word around it is meant.
         if (grouped.isEmpty() && stack.size == 1 && !request.bySelection) {
             val start = withContext(Dispatchers.IO) {
@@ -476,7 +495,7 @@ fun SharedLookupPanel(
     val density = LocalDensity.current
     val textDensity = remember(density, textPercent) { Density(density.density, density.fontScale * textPercent / 100f) }
     val panelBody: @Composable () -> Unit = {
-        CompositionLocalProvider(LocalDensity provides textDensity) { Column(modifier = Modifier.fillMaxWidth()) {
+        CompositionLocalProvider(LocalDensity provides textDensity, LocalShowPitch provides showPitch) { Column(modifier = Modifier.fillMaxWidth()) {
             // Top bar: Back (nested), query title, optional reread, Close. The title is left out while it would only
             // repeat the sentence below it, and the whole bar where nothing else is in it.
             val titleShown = titleAddsToSentence(currentQuery.text, request.sentence, nested = stack.size > 1)
@@ -498,7 +517,7 @@ fun SharedLookupPanel(
                         highlightLength = if (loading) 0 else groups.firstOrNull()?.source?.length ?: 0,
                         // Not ::lookUpInSentence: the one of a newer request counts as equal, and the old one would stay.
                         onTapSentence = { offset -> lookUpInSentence(offset) },
-                        onSpeakSentence = { container.speakSentence(request.sentence) },
+                        onSpeakSentence = { say { container.wordAudio.playSentence(request.sentence) } },
                     )
                     if (wordsHint) {
                         Text(
@@ -712,7 +731,7 @@ fun SharedLookupPanel(
                             isInAnki = wordKey in inAnkiKeys,
                             isDue = wordKey in dueKeys && wordKey !in gradedKeys,
                             reviewUndo = gradedKeys[wordKey],
-                            onSpeak = { container.speakWord(group.expression, group.reading) },
+                            onSpeak = { say { container.sayWord(group.expression, group.reading) } },
                             saved = savedInstead && wordKey == savedKey,
                             insteadOfSaved = savedKey != null,
                             onSaveThis = if (index > 0 && stack.size == 1 && request.origin == LookupOrigin.READER && !request.bySelection && wordKey != savedKey) {
@@ -753,7 +772,7 @@ fun SharedLookupPanel(
                                     val next = !isLearned
                                     withContext(Dispatchers.IO) {
                                         if (next) {
-                                            container.wordRepository.markLearned(group.expression, group.reading)
+                                            container.wordRepository.markKnown(group.expression, group.reading)
                                         } else {
                                             container.wordRepository.markLearning(group.expression, group.reading)
                                         }
@@ -1120,6 +1139,8 @@ private fun WordEntry(
     onLookupJapanese: (String) -> Unit,
 ) {
     val picksWords by LocalHonmaniContainer.current.reviewSettings.newStarredOnly.collectAsState()
+    val showAnki = rememberAnkiEnabled()
+    val starBeside = picksWords || !showAnki
     Column {
         LookupGroupItem(
             group = group,
@@ -1131,8 +1152,9 @@ private fun WordEntry(
             starred = isStarred,
             onLookupWord = onLookupJapanese,
             onListen = onSpeak,
+            showAnki = showAnki,
             // Who picks the words to learn has the star at hand, as over a book.
-            onSetStarred = if (picksWords) ({ onToggleStar() }) else null,
+            onSetStarred = if (starBeside) ({ onToggleStar() }) else null,
             due = isDue,
             saved = saved,
             onSaveThis = onSaveThis,
@@ -1144,7 +1166,7 @@ private fun WordEntry(
             menu = {
                 WordMenu(
                     listOfNotNull(
-                        if (picksWords) null else WordToggle(if (isStarred) Res.string.action_unstar_word else Res.string.action_star_word, false, onToggleStar),
+                        if (starBeside) null else WordToggle(if (isStarred) Res.string.action_unstar_word else Res.string.action_star_word, false, onToggleStar),
                         WordToggle(if (isLearned) Res.string.lookup_known else Res.string.lookup_mark_known, isLearned, onToggleLearned),
                         onChooseMeaning?.let { WordToggle(Res.string.lookup_choose_meaning, false, it) },
                         WordToggle(if (isIgnored) Res.string.action_unignore_word else Res.string.action_ignore_word, false, onToggleIgnored),

@@ -19,6 +19,7 @@ import app.honmani.reader.platform.inWriteTransaction
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.roundToInt
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -32,6 +33,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 
 /** A new card, or a Learning word that could become one ([card] null). */
 class NewCandidate(val wordId: Long, val expression: String, val card: CardWithWord?)
@@ -215,8 +217,8 @@ class ReviewRepository(
         val time = now()
         val left = newLeftToday(newPerDay)
         val dayStart = ReviewRules.startOfDay(time, zone(), startHour = startHour())
-        val decks = deckRoom(waiting(), words.observeUnansweredKeys().first(), dao.observeFirstReviewedSince(dayStart).first(), raised.value.first == dayStart)
-        return due + minOf(left, dao.observeNewCardCount(time).first() + dao.observeUnintroducedCount(starredOnly.value).first() + decks.open)
+        val decks = deckRoom(waiting(), words.observeNewCardKeys(time).first(), dao.observeFirstReviewedSince(dayStart).first(), raised.value.first == dayStart)
+        return due + minOf(left, dao.observeNewCardCount(time).first() + dao.observeUnintroducedCount(starredOnly.value).first() + decks.open).coerceAtLeast(0)
     }
 
     /** The cards of [deck] that wait to be started, in its order. */
@@ -224,10 +226,10 @@ class ReviewRepository(
 
     /**
      * The words of the decks that are neither saved nor were ever started from their deck; a word of two decks waits in
-     * the first. Those of a paused deck wait only for who chooses the deck itself ([paused]).
+     * the first, or in the one chosen ([only]). Those of a paused deck wait only for who chooses the deck itself ([paused]).
      */
-    private suspend fun waiting(paused: Boolean = false): List<Waiting> {
-        val all = decks?.all().orEmpty().filter { paused || !it.paused }
+    private suspend fun waiting(paused: Boolean = false, only: String? = null): List<Waiting> {
+        val all = decks?.all().orEmpty().filter { (paused || !it.paused) && (only == null || it.id == only) }
         return if (all.isEmpty()) emptyList() else waiting(all, words.wordKeys())
     }
 
@@ -260,7 +262,7 @@ class ReviewRepository(
         if (all.isEmpty()) {
             flowOf(DeckRoom(0, 0))
         } else {
-            combine(words.observeWordKeys(), words.observeUnansweredKeys(), dao.observeFirstReviewedSince(dayStart)) { saved, unanswered, done ->
+            combine(words.observeWordKeys(), words.observeNewCardKeys(now()), dao.observeFirstReviewedSince(dayStart)) { saved, unanswered, done ->
                 deckRoom(waiting(all, saved), unanswered, done, lifted)
             }
         }
@@ -285,11 +287,12 @@ class ReviewRepository(
     }.distinctUntilChanged()
 
     /** The reader knows a word of [deck] already: it goes to Known without a review. Not counted as learned on a day. */
-    suspend fun knowDeckWord(deck: StudyDeck, card: DeckCard) {
+    suspend fun knowDeckWord(deck: StudyDeck, card: DeckCard, knownAfterDays: Int = ReviewRules.DEFAULT_KNOWN_AFTER_DAYS) {
         database.inWriteTransaction {
             val saved = words.find(card.expression, card.reading)
             if (saved != null) {
                 words.markLearned(saved.id)
+                calledKnown(saved.id, knownAfterDays)
             } else {
                 val time = now()
                 words.insert(
@@ -350,7 +353,7 @@ class ReviewRepository(
     suspend fun introduceNew(limit: Int, filter: ReviewFilter? = null): List<CardWithWord> {
         if (limit <= 0) return emptyList()
         val score = filter?.score ?: relevance()
-        val waiting = waiting(paused = filter != null)
+        val waiting = waiting(paused = filter != null, only = filter?.deck)
         if (waiting.isNotEmpty()) return introduceWithDecks(limit, filter, score, waiting)
         return database.inWriteTransaction {
             if (score == null && filter == null) {
@@ -527,6 +530,9 @@ class ReviewRepository(
     /** Every card, again after each change. */
     fun observeCards(): Flow<List<ReviewCardEntity>> = dao.observeAll()
 
+    /** Something that changes what a session would hold: an answer, a card put off, more new words for today. */
+    val changes: Flow<Any> = merge(dao.observeAll(), raised)
+
     /**
      * Whether [word] is reviewed in Anki. A word that only came from a backup as Anki's, without a card there
      * that is known here, becomes Honmani's when the reader asks to review it.
@@ -680,6 +686,23 @@ class ReviewRepository(
             ),
         )
         true
+    }
+
+    /** What [calledKnown] changed since the app started: the card as it was, and as it became. */
+    private val calledKnown = ConcurrentHashMap<Long, Pair<ReviewCardEntity, ReviewCardEntity>>()
+
+    /** The reader called a word known outside of a review: a card that would still be asked is put off as by [setKnown]. */
+    suspend fun calledKnown(wordId: Long, knownAfterDays: Int): Unit = database.inWriteTransaction {
+        val before = dao.find(wordId) ?: return@inWriteTransaction
+        // A new card without a review is not asked for a known word anyway; one started over is.
+        val asked = before.state == ReviewState.REVIEW || before.state == ReviewState.NEW && dao.logsOf(wordId).isNotEmpty()
+        if (asked && setKnown(wordId, knownAfterDays)) dao.find(wordId)?.let { calledKnown[wordId] = before to it }
+    }
+
+    /** Takes [calledKnown] back, unless the card went on since. */
+    suspend fun calledLearning(wordId: Long) {
+        val (before, after) = calledKnown.remove(wordId) ?: return
+        if (dao.find(wordId) == after) dao.restoreBefore(before)
     }
 
     /**

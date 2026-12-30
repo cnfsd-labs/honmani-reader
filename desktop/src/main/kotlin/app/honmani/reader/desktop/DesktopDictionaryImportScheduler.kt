@@ -118,6 +118,12 @@ class DesktopDictionaryImportScheduler(
 
     private fun submit(task: Task) {
         synchronized(lock) {
+            // Asked for twice, it comes once.
+            val onItsWay = statuses.values.any {
+                it !is ImportStatus.Failed &&
+                    (task.dictionaryId != null && it.dictionaryId == task.dictionaryId || task.replaces != null && it.replaces == task.replaces)
+            }
+            if (onItsWay) return
             pending.addLast(task)
             statuses[task.id] = ImportStatus.Queued(
                 id = task.id,

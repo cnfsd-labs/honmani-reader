@@ -57,5 +57,7 @@ class ReviewFilter(
     val decks: Boolean = false,
     /** Learning words not due yet are reviewed early. */
     val early: Boolean = true,
+    /** The id of the one deck whose waiting words are started; null: of any. */
+    val deck: String? = null,
     val accepts: (WordEntity) -> Boolean,
 )

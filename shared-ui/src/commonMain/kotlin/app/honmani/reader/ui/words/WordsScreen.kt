@@ -500,6 +500,7 @@ fun WordsScreen(
                     againWords = reviewAgain,
                     forgotten = reviewForgotten,
                     onLearnMore = onLearnMore,
+                    cardChanges = container.reviewRepository.changes,
                     starredLearning = uiState.learning.orEmpty().count { it.starred },
                     onStart = onStartReview,
                     choice = reviewChoice,
@@ -518,9 +519,9 @@ fun WordsScreen(
                         onPause = { deck, paused -> container.applicationScope.launch { container.deckStore.setPaused(deck.id, paused) } },
                         onNewPerDay = { deck, count -> container.applicationScope.launch { container.deckStore.setNewPerDay(deck.id, count) } },
                         words = container.reviewRepository::observeDeckWords,
-                        onKnow = { deck, card -> container.applicationScope.launch { container.reviewRepository.knowDeckWord(deck, card) } },
+                        onKnow = { deck, card -> container.applicationScope.launch { container.reviewRepository.knowDeckWord(deck, card, container.reviewSettings.knownAfterDays.value) } },
                         onRemove = { deck ->
-                            if (reviewChoice.scope == ReviewScope.Deck(deck.id, deck.name)) reviewChoice.onChange(ReviewScope.Due)
+                            if ((reviewChoice.scope as? ReviewScope.Deck)?.let { it.id == deck.id || it.name == deck.name } == true) reviewChoice.onChange(ReviewScope.Due)
                             container.applicationScope.launch { container.deckStore.remove(deck.id) }
                         },
                     ),
@@ -1148,7 +1149,7 @@ private fun WordList(
                     )
                 }
                 items(cards, key = { "deck:" + deck.id + ":" + it.key }) { card ->
-                    DeckWordRow(deck, card, status = null) { container.applicationScope.launch { container.reviewRepository.knowDeckWord(deck, card) } }
+                    DeckWordRow(deck, card, status = null) { container.applicationScope.launch { container.reviewRepository.knowDeckWord(deck, card, container.reviewSettings.knownAfterDays.value) } }
                 }
             }
         }

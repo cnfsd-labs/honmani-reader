@@ -546,11 +546,11 @@ class ReviewViewModel(
         val card = item?.let {
             val lookups = words.latestLookups(it.word.id)
             val deck = extras(it.word.expression, it.word.reading)
-            val ofDeck = deck?.card?.takeIf { card -> card.end > card.start }?.let { card -> ReviewSentence(card.sentence, card.start, card.end, null, deck.deck) }
+            val ofDeck = deck?.card?.let { card -> ReviewSentences.shown(ReviewSentence(card.sentence, card.start, card.end, null, deck.deck)) }
             // The reader's own sentence first; the deck's when there is none.
             val own = ReviewSentences.pick(it.word, lookups, it.card.reps)
             val sentence = own ?: ofDeck
-            val decksOwn = deck != null && sentence?.text == deck.card.sentence
+            val decksOwn = deck != null && ofDeck != null && sentence?.text == ofDeck.text
             ReviewCardUi(
                 wordId = it.word.id,
                 expression = it.word.expression,

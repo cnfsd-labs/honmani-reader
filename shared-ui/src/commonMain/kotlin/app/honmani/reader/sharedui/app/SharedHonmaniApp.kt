@@ -542,7 +542,11 @@ private fun SharedHonmaniShell(
                 wordJob?.cancel()
                 wordJob = scope.launch {
                     val tap = try {
-                        withContext(Dispatchers.Default) { wholeWord.of(message.tap) }?.first ?: message.tap
+                        withContext(Dispatchers.Default) {
+                            // As on Android: the whole word under one reading, then the word around the tap.
+                            message.tap.fromRubyBase()?.takeIf { it.foundWholeRubyBase(container.dictionaryLookup.lookup(it.text, it.ruby)) }
+                                ?: wholeWord.of(message.tap)?.first
+                        } ?: message.tap
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {

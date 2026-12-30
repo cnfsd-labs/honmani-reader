@@ -1,5 +1,6 @@
 package app.honmani.reader.ui.decks
 
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.update
 import app.honmani.reader.data.review.ReviewScope
 import androidx.compose.foundation.BorderStroke
@@ -117,6 +118,7 @@ import app.honmani.reader.ui.theme.LocalEInk
 import app.honmani.reader.ui.theme.MotionSpinner
 import app.honmani.reader.ui.theme.ja
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -145,13 +147,13 @@ fun DeckImportRow() {
                 onAdd = { scope.launch { platform.pickBookFile(listOf("apkg"))?.let(model::open) } },
                 onRemove = { deck ->
                     // The next session would draw from a deck that is gone.
-                    container.reviewScope.update { if (it is ReviewScope.Deck && it.id == deck.id) ReviewScope.Due else it }
+                    container.reviewScope.update { if (it is ReviewScope.Deck && (it.id == deck.id || it.name == deck.name)) ReviewScope.Due else it }
                     container.applicationScope.launch { container.deckStore.remove(deck.id) }
                 },
                 onPause = { deck, paused -> container.applicationScope.launch { container.deckStore.setPaused(deck.id, paused) } },
                 onNewPerDay = { deck, count -> container.applicationScope.launch { container.deckStore.setNewPerDay(deck.id, count) } },
                 words = container.reviewRepository::observeDeckWords,
-                onKnow = { deck, card -> container.applicationScope.launch { container.reviewRepository.knowDeckWord(deck, card) } },
+                onKnow = { deck, card -> container.applicationScope.launch { container.reviewRepository.knowDeckWord(deck, card, container.reviewSettings.knownAfterDays.value) } },
             ),
             onDismiss = { shown = false },
         )
@@ -258,7 +260,9 @@ private fun ColumnScope.Choose(step: DeckImportViewModel.Step.Choose, model: Dec
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (which) {
-                    val (repeated, none) = step.leftOut
+                    // Every note of the deck is read for it.
+                    val leftOut by produceState<Pair<List<String>, List<String>>?>(null, step) { value = withContext(Dispatchers.Default) { step.leftOut } }
+                    val (repeated, none) = leftOut ?: return@Column
                     @Composable
                     fun Words(label: StringResource, words: List<String>) {
                         if (words.isEmpty()) return

@@ -173,7 +173,7 @@ area, only if the code can't show it: the reason and what breaks otherwise, not 
 - **Saved words:** recorded on every tap lookup except of a grammar word (の, です: `LookupGroups.isGrammarWord`,
   as Anki "Add all" uses; the panel still shows it) (a long press records nothing until a panel action saves
   the word), and of a word only the names dictionary has as an ignored one (`LookupGroup.isName`: no review card, no mark; a star takes it back), ranked by a decayed score (half-life 14 days), never
-  deleted for age. Finished words are "Known" (they include words marked from lists or Anki, never looked up); the tick action is "Mark as known". Anki cards are suggested, never pushed.
+  deleted for age. Finished words are "Known" (they include words marked from lists or Anki, never looked up); the tick action is "Mark as known". Said by hand (`WordRepository.markKnown`), a card still in review is put off as well (`calledKnown`), and undo brings it back; a bulk import of known words leaves the cards alone. Anki cards are suggested, never pushed.
   A due word tapped in a book offers Forgot / Got it in the panel (`PanelReview`): graded from the card as
   it was before the tap's lapse, outside a session (no 10-minute return).
 - **"New words: only starred"** also leaves words that were only looked up without a mark in books (`pickedWords`: starred or answered in review; a due card still shows).

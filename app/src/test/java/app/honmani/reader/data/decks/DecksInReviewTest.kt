@@ -103,6 +103,47 @@ class DecksInReviewTest {
     }
 
     @Test
+    fun aWordTwoDecksHaveComesFromTheChosenOne() = runTest {
+        deck("Core", "一")
+        val second = store.add("Novel") { listOf(card("一").copy(gloss = "the novel's meaning")) }
+        val filter = ReviewFilter(decks = true, early = false, deck = second.id) { it.expression == "一" }
+        assertEquals("the novel's meaning", reviews.introduceNew(5, filter).single().word.gloss)
+        assertEquals(listOf(emptySet<String>(), setOf(card("一").key)), listOf("Core", "Novel").map { name -> store.all().first { it.name == name }.started })
+    }
+
+    @Test
+    fun anIgnoredOrBuriedNewCardLeavesItsDecksPlace() = runTest {
+        val core = deck("Core", "一", "二", "三", "四")
+        store.setNewPerDay(core.id, 1)
+        val first = session(5).also { it.start() }.current!!.word
+        assertEquals("一", first.expression)
+        assertEquals(1, reviews.observeNewAvailable(flowOf(5)).first())
+        words.setIgnored(first.id, true)
+        assertEquals(1, reviews.observeNewAvailable(flowOf(5)).first())
+        assertEquals(1, reviews.sessionSize(ReviewLimit.NO_LIMIT, 5, true))
+        val second = session(5).also { it.start() }.current!!.word
+        assertEquals("二", second.expression)
+        reviews.bury(second.id)
+        assertEquals(1, reviews.sessionSize(ReviewLimit.NO_LIMIT, 5, true))
+    }
+
+    @Test
+    fun aWordCalledKnownIsNotAskedAgainSoon_andUndoBringsItsReviewBack() = runTest {
+        val id = own("猫", 1.0)
+        val session = session(5).also { it.start() }
+        session.answer(Grade.GOOD)
+        now += 40 * 86_400_000L
+        assertEquals(1, reviews.dueCount())
+        val before = database.reviewDao().find(id)!!
+        val byHand = WordRepository(database, onCalledKnown = { word, known -> if (known) reviews.calledKnown(word, 21) else reviews.calledLearning(word) }, now = { now })
+        byHand.markKnown(id)
+        assertEquals(0, reviews.dueCount())
+        byHand.markLearning(id)
+        assertEquals(1, reviews.dueCount())
+        assertEquals(before.stability, database.reviewDao().find(id)!!.stability, 0.0)
+    }
+
+    @Test
     fun aDeckWordComesWithItsSentenceAndIsNoLookup() = runTest {
         deck("Core", "一")
         val session = session(5).also { it.start() }

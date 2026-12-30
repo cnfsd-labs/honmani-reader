@@ -487,7 +487,12 @@ abstract class HonmaniContainer {
         BookImporter(bookDao, booksDir, File(filesDir, "covers"), restore = { backup.onBookAdded(it) })
     }
 
-    val wordRepository: WordRepository by lazy { WordRepository(database) }
+    val wordRepository: WordRepository by lazy {
+        WordRepository(
+            database,
+            onCalledKnown = { id, known -> if (known) reviewRepository.calledKnown(id, reviewSettings.knownAfterDays.value) else reviewRepository.calledLearning(id) },
+        )
+    }
 
     val reviewRepository: ReviewRepository by lazy { ReviewRepository(database, startHour = { daySettings.startHour.value }, relevance = ::openBookRelevance, decks = deckStore, starredOnly = reviewSettings.newStarredOnly, keptRaise = RaisedLimit({ reviewSettings.raisedNew }, { reviewSettings.raisedNew = it }), keptPasses = KeptPasses({ reviewSettings.passedOnce }, { reviewSettings.passedOnce = it }), newOrder = { reviewSettings.newOrder.value }, spread = true, schedule = { reviewSettings.schedule }, onAnswer = { if (ankiAnswerSettings.on.value) planAnkiAnswers() }) }
 
@@ -556,7 +561,7 @@ abstract class HonmaniContainer {
         ReviewScope.ThisBook -> openBook()?.let { bookFilter(it) } ?: ReviewFilter { false }
         is ReviewScope.Book -> bookDao.find(scope.id)?.let { bookFilter(it) } ?: ReviewFilter { false }
         is ReviewScope.Deck -> deckStore.all().let { decks -> decks.firstOrNull { it.id == scope.id } ?: decks.firstOrNull { it.name == scope.name } }?.let { deck ->
-            ReviewFilter(score = { word -> deck.place(word)?.let { -it.toDouble() } ?: Double.NEGATIVE_INFINITY }, decks = true, early = false) {
+            ReviewFilter(score = { word -> deck.place(word)?.let { -it.toDouble() } ?: Double.NEGATIVE_INFINITY }, decks = true, early = false, deck = deck.id) {
                 deck.card(WordRepository.key(it.expression, it.reading)) != null
             }
         } ?: ReviewFilter { false }
@@ -1490,11 +1495,6 @@ abstract class HonmaniContainer {
             is AiResult.Failure -> Result.failure(AiVisionException(result.error))
         }
 
-    /** Says a word with the voice chosen for cards. */
-    fun speakWord(expression: String, reading: String) {
-        if (expression.isNotBlank() || reading.isNotBlank()) applicationScope.launch { sayWord(expression, reading) }
-    }
-
     /** Says a word: a person's recording if there is one, else the voice; why it couldn't, or null once it plays. */
     suspend fun sayWord(expression: String, reading: String): VoiceProblem? {
         val recording = wordRecordings.find(expression, reading, online = true)
@@ -1524,11 +1524,6 @@ abstract class HonmaniContainer {
         )
     }
     val wordRecordingsDownload: ModelDownload by lazy { ModelDownload(applicationScope) { onFraction -> wordRecordings.download(onFraction) } }
-
-    /** Reads a sentence with the device's own voice. */
-    fun speakSentence(sentence: String) {
-        if (sentence.isNotBlank()) applicationScope.launch { wordAudio.playSentence(sentence) }
-    }
 
     val networkLog: NetworkLog get() = NetworkLog.shared
 

@@ -93,7 +93,8 @@ object LookupGroups {
             .map { (word, entries) ->
                 val (expression, reading) = word
                 val best = entries.first()
-                val meta = result.metaOf(expression, reading)
+                // Stored under the word itself where its dictionary gives no reading.
+                val meta = result.metaOf(expression, reading.ifEmpty { best.term.reading })
                 LookupGroup(
                     expression = expression,
                     reading = reading,
@@ -118,7 +119,8 @@ object LookupGroups {
                             )
                         },
                     frequencies = meta.frequencies,
-                    pitches = meta.pitches,
+                    // An accent stands over kana.
+                    pitches = if (reading.isEmpty()) emptyList() else meta.pitches,
                     usuallyKana = entries.any { it.term.isUsuallyKana() } ||
                         meta.frequencies.any { it.display.trimEnd().endsWith(KANA_RANK_MARK) },
                     wordClasses = entries.fold(0) { classes, entry -> classes or WordClass.fromRules(entry.term.rules) },

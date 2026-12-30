@@ -418,7 +418,7 @@ class WordsViewModel(
     /** Moves the picked words [ids] to Known. */
     fun markLearnedMany(ids: Collection<Long>) = bulk(ids) { list ->
         val before = progressOf(list)
-        repository.together { list.forEach { repository.markLearned(it) } }
+        repository.together { list.forEach { repository.markKnown(it) } }
         _sounds.tryEmit(UiSound.CONFIRM)
         WordChange.LearnedMany(list, before)
     }
@@ -516,7 +516,7 @@ class WordsViewModel(
     fun markLearned(word: WordEntity) {
         viewModelScope.launch {
             val before = progressOf(listOf(word.id))[word.id]
-            repository.markLearned(word.id)
+            repository.markKnown(word.id)
             _sounds.tryEmit(UiSound.CONFIRM)
             _changes.send(WordChange.Learned(word.id, word.expression, before))
         }
@@ -735,7 +735,7 @@ class WordsViewModel(
                     repository.together { change.ids.forEach { repository.markLearning(it) } }
                     revertProgress(change.ids.associateWith { change.progress[it] })
                 }
-                is WordChange.LearningMany -> repository.together { change.ids.forEach { repository.markLearned(it) } }
+                is WordChange.LearningMany -> repository.together { change.ids.forEach { repository.markKnown(it) } }
                 is WordChange.IgnoredMany -> repository.together { change.ids.forEach { repository.setIgnored(it, false) } }
                 is WordChange.NotReviewedMany -> repository.together { change.ids.forEach { reviewAgain(it) } }
                 is WordChange.Rescheduled -> repository.together { change.cards.forEach { restoreCard(it) } }

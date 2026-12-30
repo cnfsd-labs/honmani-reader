@@ -157,6 +157,15 @@ class LookupGroupsTest {
     }
 
     @Test
+    fun aWordWithoutAReadingKeepsItsRank() {
+        val meta = WordMeta(frequencies = listOf(Frequency("Jiten", "7", 7.0)), pitches = listOf(1))
+        val groups = LookupGroups.from(LookupResult(listOf(entry(jmdict, "正面衝突", "正面衝突", "正面からぶつかること")), meta = mapOf(metaKey("正面衝突", "正面衝突") to meta)))
+
+        assertEquals("" to meta.frequencies, groups.single().let { it.reading to it.frequencies })
+        assertEquals(emptyList<Int>(), groups.single().pitches)
+    }
+
+    @Test
     fun splitSensesAreNumbered_theSpellingListIsLeftOut_andWordClassesBecomeTags() {
         fun term(tags: String, glossary: String) = TermEntity(
             id = nextId++, dictionaryId = 1, expression = "あっさり", reading = "あっさり", definitionTags = tags,

@@ -1491,7 +1491,7 @@ class ReaderViewModel(
                         container.wordRepository.setIgnored(expression, reading, ignored)
                     },
                     learnedAmong = { container.wordRepository.learnedAmong(it) },
-                    saveLearned = { expression, reading -> container.wordRepository.markLearned(expression, reading) },
+                    saveLearned = { expression, reading -> container.wordRepository.markKnown(expression, reading) },
                     saveLearning = { expression, reading -> container.wordRepository.markLearning(expression, reading) },
                     dueInReview = { expression, reading, lookup -> container.panelReview.isDue(expression, reading, lookup) },
                     gradeReview = { expression, reading, gotIt, lookup -> container.panelReview.grade(expression, reading, gotIt, lookup) },

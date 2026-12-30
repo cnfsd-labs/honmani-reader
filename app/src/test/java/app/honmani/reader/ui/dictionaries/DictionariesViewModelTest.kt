@@ -259,6 +259,12 @@ class DictionariesViewModelTest {
         assertEquals(listOf(update), scheduler.updates)
         assertEquals(setOf(id), state().updating)
 
+        // Cancelled, it can be asked for again.
+        scheduler.imports.value = listOf(ImportStatus.Failed("u", ImportError.CANCELLED, null, replaces = id))
+        assertEquals(emptySet<Long>(), state().updating)
+        viewModel.update(update)
+        assertEquals(listOf(update, update), scheduler.updates)
+
         // The import puts the new version in place of the old one.
         dao.delete(id)
         dao.insert(dictionary("JMdict [2026-10-16]").copy(revision = "2"))

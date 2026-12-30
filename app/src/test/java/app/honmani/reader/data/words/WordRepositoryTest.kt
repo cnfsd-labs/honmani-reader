@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -350,6 +351,7 @@ class WordRepositoryTest {
         assertEquals(listOf("太鼓の音"), repository.lookups(drum.id).first().map { it.surface })
         // The reviews asked for another word.
         assertEquals(null, database.reviewDao().find(drum.id))
+        assertNotEquals(radish.id, drum.id)
 
         // A word that is in the list already gets the sentence too.
         repository.record(lookup("音", sentence = "音だ。"))
@@ -496,9 +498,9 @@ class WordRepositoryTest {
         repository.record(lookup("猫"))
         repository.record(lookup("犬"))
 
-        repository.markLearned("猫", "よみ")
+        repository.markKnown("猫", "よみ")
         // Only a saved word can be marked by its text.
-        repository.markLearned("鼬", "よみ")
+        repository.markKnown("鼬", "よみ")
 
         assertEquals(WordStatus.LEARNED, repository.find("猫", "よみ")!!.status)
         assertEquals(null, repository.find("鼬", "よみ"))

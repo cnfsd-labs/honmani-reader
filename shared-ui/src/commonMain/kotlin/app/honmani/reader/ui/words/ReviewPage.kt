@@ -50,6 +50,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -140,6 +141,11 @@ import app.honmani.reader.ui.theme.LocalEInk
 import app.honmani.reader.ui.theme.LocalMotionEnabled
 import app.honmani.reader.ui.theme.motionEffects
 import app.honmani.reader.ui.theme.motionSpatial
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.emptyFlow
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -216,6 +222,8 @@ fun ReviewPage(
     /** Of the [due] ones, those already asked and forgotten today. */
     forgotten: Int = 0,
     onLearnMore: () -> Unit = {},
+    /** Emits when a session would hold other cards: the scope's are counted again. */
+    cardChanges: Flow<Any> = emptyFlow(),
     /** Asks once which of the words looked up become cards; [onLookupsAnswered] gets true for only the starred ones. */
     askLookups: Boolean = false,
     onLookupsAnswered: (onlyStarred: Boolean) -> Unit = {},
@@ -229,7 +237,15 @@ fun ReviewPage(
     /** The deck whose dialog is open. */
     var about by rememberSaveable { mutableStateOf<String?>(null) }
     val counts = remember { mutableStateMapOf<ReviewScope, ScopeCount>() }
-    LaunchedEffect(choice.scope, choosing, due, newWords, heldWords, starredLearning, decks.decks) {
+    var changes by remember { mutableIntStateOf(0) }
+    LaunchedEffect(cardChanges) {
+        // Not after each of a row of changes: the count reads all cards.
+        cardChanges.drop(1).collectLatest {
+            delay(COUNT_AGAIN_MS)
+            changes++
+        }
+    }
+    LaunchedEffect(choice.scope, choosing, due, newWords, heldWords, starredLearning, decks.decks, changes) {
         if (state.mode == ReviewPageMode.NoWords) return@LaunchedEffect
         val chosen = listOfNotNull(choice.scope.takeIf { it != ReviewScope.Due && it != ReviewScope.DueOnly })
         // The books one after another: each has its word list to read.
@@ -503,6 +519,8 @@ private fun scopeCountText(count: ScopeCount): String =
 @Composable
 private fun deckCountText(count: ScopeCount): String =
     if (count.more + count.later == 0) stringResource(Res.string.review_scope_deck_done, count.due) else stringResource(Res.string.review_scope_deck_count, number(count.due.toLong()), number(count.more.toLong()), number(count.later.toLong()))
+
+private const val COUNT_AGAIN_MS = 300L
 
 /**
  * Every group of words a review can take, with its cards: today's, the starred ones, and each book like a deck

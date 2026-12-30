@@ -255,8 +255,9 @@ class AnkiDroid(context: Context) : AnkiApi, AnkiReviews {
             buildSet { while (cursor.moveToNext()) cursor.long(ID)?.let(::add) }
         }.orEmpty()
 
-    // Without hits there is no cursor, as above.
-    override fun search(search: String): List<AnkiNote> = readNotes(NOTES, search).orEmpty()
+    // Without hits there is no cursor, as above, and none if AnkiDroid can't answer: that must not count as "nothing found".
+    override fun search(search: String): List<AnkiNote> =
+        readNotes(NOTES, search) ?: if (deckNames().isEmpty()) throw IllegalStateException("AnkiDroid did not answer") else emptyList()
 
     override fun answer(note: Long, grade: Grade): Boolean = resolver.update(
         SCHEDULE,

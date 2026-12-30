@@ -140,7 +140,9 @@ class DictionariesViewModel(
     /** Downloads [update] and puts it in place of the installed version; repeated taps are ignored. */
     fun update(update: DictionaryUpdate) {
         val updating = (uiState.value as? DictionariesUiState.Loaded)?.updating.orEmpty()
-        if (update.dictionaryId in requestedUpdates.value || update.dictionaryId in updating) return
+        // One that failed or was cancelled may be asked for again.
+        val ended = latestImports.any { it is ImportStatus.Failed && it.replaces == update.dictionaryId }
+        if (!ended && update.dictionaryId in requestedUpdates.value || update.dictionaryId in updating) return
         requestedUpdates.update { it + update.dictionaryId }
         importScheduler.update(update)
     }
