@@ -460,6 +460,12 @@ class ReviewRepository(
     }
 
     /** Reviews done since the start of today, and new words among them. */
+    /** When the local day of the reviews began, epoch milliseconds. */
+    fun startOfToday(): Long = ReviewRules.startOfDay(now(), zone(), startHour = startHour())
+
+    /** The estimated time on today's reviews, milliseconds. */
+    suspend fun millisToday(): Long = observeSummary().first().todayMillis
+
     suspend fun reviewsToday(): Int = dao.reviewsSince(ReviewRules.startOfDay(now(), zone(), startHour = startHour()))
 
     /** Words answered at least once since the start of today. */

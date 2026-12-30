@@ -1,5 +1,6 @@
 package app.honmani.reader.ui.review
 
+import app.honmani.reader.sharedui.resources.review_done_remembered_today
 import app.honmani.reader.ui.reader.PanelUndo
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.text.TextAutoSize
@@ -207,7 +208,6 @@ import app.honmani.reader.sharedui.resources.review_done_remembered
 import app.honmani.reader.sharedui.resources.review_done_still_today
 import app.honmani.reader.sharedui.resources.review_done_time
 import app.honmani.reader.sharedui.resources.review_done_title
-import app.honmani.reader.sharedui.resources.review_done_today
 import app.honmani.reader.sharedui.resources.review_done_tomorrow
 import app.honmani.reader.sharedui.resources.review_edit_label
 import app.honmani.reader.sharedui.resources.review_edit_meaning
@@ -1578,11 +1578,14 @@ private fun Finished(
         Text(
             if (answered > 0) {
                 // The positive first; a part that is zero is left out.
-                val remembered = pluralStringResource(Res.plurals.review_done_remembered, state.remembered, state.remembered)
-                val again = pluralStringResource(Res.plurals.review_done_again, state.wordsForgotten, state.wordsForgotten)
+                // Done in two goes: the day's words, as the list of those forgotten today has them.
+                val words = if (state.today > 0) state.today else state.remembered
+                val missed = if (state.today > 0) state.missed.size else state.wordsForgotten
+                val remembered = pluralStringResource(Res.plurals.review_done_remembered_today.takeIf { state.today > 0 } ?: Res.plurals.review_done_remembered, words, words)
+                val again = pluralStringResource(Res.plurals.review_done_again, missed, missed)
                 when {
-                    state.forgotten == 0 -> remembered
-                    state.remembered == 0 -> again
+                    missed == 0 -> remembered
+                    words == 0 -> again
                     else -> stringResource(Res.string.review_done_counts, remembered, again)
                 }
             } else if (state.heldBack > 0) {
@@ -1663,7 +1666,6 @@ private fun SessionFigures(state: ReviewUiState) {
         Figure(statsDuration(state.millis / 1000), stringResource(Res.string.review_done_time))
         val known = state.newlyKnown.size
         if (known > 0) Figure(known.toString(), pluralStringResource(Res.plurals.review_done_now_known, known))
-        if (state.today > 0) Figure(state.today.toString(), stringResource(Res.string.review_done_today))
         state.tomorrow?.let { Figure(it.toString(), stringResource(Res.string.review_done_tomorrow)) }
     }
 }

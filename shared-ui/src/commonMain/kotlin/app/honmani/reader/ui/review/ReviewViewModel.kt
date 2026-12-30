@@ -606,7 +606,8 @@ class ReviewViewModel(
                 missed = missed.map { word ->
                     MissedWord(word.expression, FuriganaOverride.reading(word.expression, word.reading, word.furigana), word.gloss)
                 },
-                millis = active.millis,
+                // With the words of the whole day goes their time.
+                millis = if (today > 0) maxOf(active.millis, reviews.millisToday()) else active.millis,
                 heldBack = heldBack,
                 dueToday = dueToday,
                 tomorrow = tomorrow,

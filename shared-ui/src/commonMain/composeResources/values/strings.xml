@@ -1810,6 +1810,10 @@
         <item quantity="one">%1$d word done</item>
         <item quantity="other">%1$d words done</item>
     </plurals>
+    <plurals name="review_done_remembered_today">
+        <item quantity="one">%1$d word done today</item>
+        <item quantity="other">%1$d words done today</item>
+    </plurals>
     <plurals name="review_done_again">
         <item quantity="one">%1$d needed another try</item>
         <item quantity="other">%1$d needed another try</item>
@@ -1822,7 +1826,6 @@
         <item quantity="one">word now Known</item>
         <item quantity="other">words now Known</item>
     </plurals>
-    <string name="review_done_today">words today</string>
     <string name="review_done_tomorrow">due tomorrow</string>
     <string name="review_done_known_words">Now Known: %1$s</string>
     <string name="review_done_known_words_more">Now Known: %1$s and %2$d more</string>

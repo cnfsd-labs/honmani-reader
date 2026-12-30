@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -51,11 +52,11 @@ class ReviewSessionTest {
     }
 
     /** Higher [rank] is learned first. */
-    private suspend fun word(expression: String, rank: Double = 1.0): Long =
+    private suspend fun word(expression: String, rank: Double = 1.0, sentence: String = ""): Long =
         database.wordDao().insert(
             WordEntity(
                 expression = expression, reading = "よみ", gloss = "g", lookupCount = 1, firstLookedUpAt = now,
-                lastLookedUpAt = now, rankKey = rank, lastSentence = "", lastSurfaceStart = 0, lastSurfaceEnd = 0,
+                lastLookedUpAt = now, rankKey = rank, lastSentence = sentence, lastSurfaceStart = 0, lastSurfaceEnd = 0,
             ),
         )
 
@@ -322,6 +323,35 @@ class ReviewSessionTest {
         assertEquals(listOf(0L, 2L, 3L, 4L, 1L), order("a", "a", "b", "c", "d"))
         assertEquals("no other left", listOf(0L, 2L, 1L), order("a", "a", "b"))
         assertEquals("without a sentence nothing is given away", listOf(0L, 1L, 2L), order("", "", ""))
+    }
+
+    @Test
+    fun aWordOfTheSentenceJustReadWaitsForAnother() = runTest {
+        listOf("s", "x", "y", "s").forEachIndexed { i, sentence -> word("字$i", rank = i.toDouble(), sentence = sentence) }
+        val session = ReviewSession(reviews, words, newPerDay = 10).also { it.start() }
+        fun sentence() = session.current!!.word.lastSentence
+        assertEquals("s", sentence())
+        session.answer(Grade.AGAIN)
+        session.answer(Grade.GOOD)
+        session.answer(Grade.AGAIN)
+        assertEquals("s", sentence())
+        session.answer(Grade.GOOD)
+        // The forgotten word of that very sentence would be next; the other forgotten one goes first.
+        assertNotEquals("s", sentence())
+        session.answer(Grade.GOOD)
+        assertEquals("s", sentence())
+        assertEquals(1, session.remaining)
+    }
+
+    @Test
+    fun aWordForgottenInAnEarlierSessionOfTheDayIsToRepeat() = runTest {
+        repeat(3) { word("字$it") }
+        val left = ReviewSession(reviews, words, newPerDay = 10).also { it.start() }
+        left.answer(Grade.AGAIN)
+        val next = ReviewSession(reviews, words, newPerDay = 10).also { it.start() }
+        assertEquals(1, next.remainingAgain)
+        assertEquals(2, next.remainingNew)
+        assertEquals(3, next.remaining)
     }
 
     @Test

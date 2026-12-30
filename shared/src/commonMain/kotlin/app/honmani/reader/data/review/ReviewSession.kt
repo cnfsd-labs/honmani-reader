@@ -74,11 +74,11 @@ class ReviewSession(
     /** New words among the [remaining] that were not passed yet: goes down with each answer, though the word comes once more. */
     val remainingNew: Int get() = queue.count { it.card.state == ReviewState.NEW && it.word.id !in passedOnce }
 
-    /** Cards of the [remaining] that were asked before: new words passed once, and forgotten ones. */
+    /** Cards of the [remaining] that were asked before today: new words passed once, and forgotten ones, also in a session before this one. */
     val remainingAgain: Int
         get() {
             val asked = all.filter { it.requeued }.mapTo(HashSet()) { it.item.word.id }
-            return queue.count { it.word.id in asked || it.card.state == ReviewState.NEW && it.word.id in passedOnce }
+            return queue.count { it.word.id in asked || (it.card.lastReviewAt ?: 0L) >= dayStart || it.card.state == ReviewState.NEW && it.word.id in passedOnce }
         }
 
     /** A pass of the current card brings it back in this session instead of on another day; not for the last card, which would come back at once. */
@@ -110,6 +110,7 @@ class ReviewSession(
     val missed: List<WordEntity> get() = all.filter { it.grade == Grade.AGAIN }.map { it.item.word }.distinctBy { it.id }
 
     private var startedAt = now()
+    private var dayStart = reviews.startOfToday()
 
     /** The estimated time on this session's answers that stand ([ReviewStats.sessionTime]), milliseconds. */
     val millis: Long get() = ReviewStats.sessionTime(startedAt, all.filter { it.grade != null || it.first }.map { it.at })
@@ -127,6 +128,7 @@ class ReviewSession(
         passedOnce.clear()
         if (newTwice) passedOnce += reviews.passedOnce()
         startedAt = now()
+        dayStart = reviews.startOfToday()
         // A chip other than Due is a choice of words: the daily limit does not apply to it.
         val due = (if (filter == null) reviews.dueCardsToday(reviewsPerDay) else reviews.dueCards(Int.MAX_VALUE))
             .filter { filter == null || filter.accepts(it.word) }
@@ -157,6 +159,7 @@ class ReviewSession(
         carried.clear()
         passedOnce.clear()
         startedAt = now()
+        dayStart = reviews.startOfToday()
         queue.addAll(reviews.dueCards(count))
     }
 
@@ -168,6 +171,7 @@ class ReviewSession(
             queue.add(minOf(RETRY_AFTER, queue.size), item)
             setPassedOnce(item.word.id, true)
             actions.addLast(Action(item, item.card, requeued = true, first = true))
+            keepSentenceApart(item)
             return true
         }
         val undo = reviews.record(item.word.id, grade) ?: return false
@@ -180,7 +184,16 @@ class ReviewSession(
             ReviewRules.becameKnown(undo.before, after, knownAfterDays)
         if (becameKnown) words.markLearned(item.word.id)
         actions.addLast(Action(item, undo.before, after, review = undo, requeued = requeue, wasLearning = becameKnown, grade = grade))
+        keepSentenceApart(item)
         return true
+    }
+
+    /** Cards that came back stand where they fell: another card goes first when the next one has the sentence just read with [asked]. */
+    private fun keepSentenceApart(asked: CardWithWord) {
+        val sentence = asked.word.lastSentence.ifBlank { return }
+        if (queue.firstOrNull()?.word?.lastSentence != sentence) return
+        val other = (1..minOf(SENTENCE_GAP, queue.lastIndex)).firstOrNull { queue[it].word.lastSentence != sentence } ?: return
+        queue.addFirst(queue.removeAt(other))
     }
 
     /** Hides the current card until tomorrow. */
