@@ -1,5 +1,10 @@
 package app.honmani.reader.ui.settings
 
+import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.honmani.reader.sharedui.resources.custom_source_dictionary
+import app.honmani.reader.data.dictionary.DictionaryCatalog
+import app.honmani.reader.lookup.LookupGroups
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -93,6 +98,13 @@ fun CustomNoteTypeDialog(noteTypes: List<AnkiNoteTypeInfo>, settings: AnkiSettin
             }
         }
     }
+    val chosenDictionaries = remember(selected?.id) {
+        mutableStateMapOf<String, String>().apply { if (selected != null) putAll(settings.fieldMapping(selected.name).restrictedTo(selected.fields).dictionaries) }
+    }
+    val container = LocalHonmaniContainer.current
+    val installed by remember { container.dictionaryRepository.dictionaries }.collectAsStateWithLifecycle(emptyList())
+    // One no longer here stays choosable while a field names it.
+    val dictionaries = (installed.filter { it.termCount > 0 && !DictionaryCatalog.isNames(it.title) }.map { LookupGroups.shortTitle(it.title) } + chosenDictionaries.values).distinct()
     val guess = selected?.let { MappingPresets.detect(it.fields) }
     val hasWord = selected != null && edits.values.any { it == CardSource.WORD }
 
@@ -138,16 +150,26 @@ fun CustomNoteTypeDialog(noteTypes: List<AnkiNoteTypeInfo>, settings: AnkiSettin
                             modifier = Modifier.padding(top = 12.dp),
                         )
                         val emptyLabel = stringResource(Res.string.custom_source_empty)
-                        val sources = CardSource.entries
+                        // Each dictionary after "every dictionary".
+                        val sources = CardSource.entries.flatMap { source ->
+                            if (source == CardSource.DICTIONARY) dictionaries.map { source to it } else listOf(source to null)
+                        }
                         for (field in selected.fields) {
-                            val current = edits[field]?.let { stringResource(it.label()) } ?: emptyLabel
+                            val current = edits[field]?.let { stringResource(it.label(), chosenDictionaries[field].orEmpty()) } ?: emptyLabel
                             Choice(
                                 label = field,
                                 current = current,
                                 description = stringResource(Res.string.custom_field_row, field, current),
-                                options = listOf(emptyLabel) + sources.map { stringResource(it.label()) },
+                                options = listOf(emptyLabel) + sources.map { (source, dictionary) -> stringResource(source.label(), dictionary.orEmpty()) },
                                 onSelect = { index ->
-                                    if (index == 0) edits.remove(field) else edits[field] = sources[index - 1]
+                                    chosenDictionaries.remove(field)
+                                    if (index == 0) {
+                                        edits.remove(field)
+                                    } else {
+                                        val (source, dictionary) = sources[index - 1]
+                                        if (dictionary != null) chosenDictionaries[field] = dictionary
+                                        edits[field] = source
+                                    }
                                 },
                             )
                         }
@@ -168,7 +190,7 @@ fun CustomNoteTypeDialog(noteTypes: List<AnkiNoteTypeInfo>, settings: AnkiSettin
                 enabled = hasWord,
                 onClick = {
                     if (selected != null) {
-                        settings.setCustomNoteType(selected.name, selected.id, FieldMapping(edits.toMap()))
+                        settings.setCustomNoteType(selected.name, selected.id, FieldMapping(edits.toMap(), chosenDictionaries.toMap()))
                     }
                     onDismiss()
                 },
@@ -213,6 +235,7 @@ private fun CardSource.label(): StringResource = when (this) {
     CardSource.FURIGANA_PLAIN -> Res.string.custom_source_furigana_plain
     CardSource.MEANING -> Res.string.custom_source_meaning
     CardSource.GLOSSARY -> Res.string.custom_source_glossary
+    CardSource.DICTIONARY -> Res.string.custom_source_dictionary
     CardSource.SENTENCE_MARKED -> Res.string.custom_source_sentence_marked
     CardSource.SENTENCE_PLAIN -> Res.string.custom_source_sentence_plain
     CardSource.SENTENCE_FURIGANA -> Res.string.custom_source_sentence_furigana

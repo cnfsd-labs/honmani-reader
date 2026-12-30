@@ -59,6 +59,21 @@ class WholeWordTest {
     }
 
     @Test
+    fun aTapOnANumberWithItsCounterTakesBoth_orTheCounterAlone() = runBlocking {
+        fun entry(source: String, word: String) = LookupEntry(
+            TermEntity(dictionaryId = 1, expression = word, reading = "", definitionTags = null, rules = "", score = 0.0, glossary = Glossary.plain("[]"), sequence = null, termTags = null),
+            DictionaryEntity(title = "d", revision = "1", formatVersion = 3, importedAt = 0), source = source, inflections = emptyList(), matchedExpression = true,
+        )
+        val known = listOf("20歳" to "二十歳", "歳" to "歳")
+        val words = WholeWord(wordStart = { _, _ -> null }, lookup = { text, _ -> LookupResult(known.filter { text.startsWith(it.first) }.map { entry(it.first, it.second) }) })
+        suspend fun shown(sentence: String, index: Int) = words.of(TapLookup(sentence.substring(index), sentence, index))?.let { (tap, result) -> tap.sentenceOffset to result.entries.first().term.expression }
+        for (index in 1..3) assertEquals("$index", 1 to "二十歳", shown("は20歳だ", index))
+        assertEquals("a digit of a number no dictionary has", 3 to "歳", shown("は37歳だ", 2))
+        assertEquals("its counter is looked up as it was tapped", null, shown("は37歳だ", 3))
+        assertEquals("no counter", null, shown("は37の", 1))
+    }
+
+    @Test
     fun aTapInsideANameIsTheNameAndNoWordThatSoundsLikeItsEnd() {
         assertEquals("トムさんは", shown("トムさんは", 1, 0, "ム", "蒸す"))
         assertEquals("a katakana word of its own stays", null, shown("トムバスは", 2, 0, "バス", "バス"))

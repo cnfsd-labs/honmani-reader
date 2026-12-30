@@ -168,6 +168,15 @@ class AozoraSearchTest {
     }
 
     @Test
+    fun latinLettersFindTheReading() {
+        assertEquals(listOf("3"), ids("rashoumon"))
+        assertEquals(listOf("3"), ids("Rashomon"))
+        assertEquals(listOf("4"), ids("kumo no ito"))
+        assertEquals(listOf("5"), ids("abc"))
+        assertEquals(emptyList<String>(), ids("gongitsune"))
+    }
+
+    @Test
     fun hiraganaAndKatakanaAreTheSame() {
         assertEquals(listOf("1"), ids("ネコ"))
         assertEquals(listOf("1"), ids("ねこ"))

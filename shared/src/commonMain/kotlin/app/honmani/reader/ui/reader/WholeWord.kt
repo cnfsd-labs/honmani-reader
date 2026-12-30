@@ -5,6 +5,7 @@ import app.honmani.reader.lookup.JapaneseText
 import app.honmani.reader.lookup.LookupResult
 import app.honmani.reader.lookup.MixedSpelling
 import app.honmani.reader.lookup.RubySpan
+import app.honmani.reader.lookup.NumberWords
 import app.honmani.reader.lookup.SentenceContext
 
 /**
@@ -20,6 +21,7 @@ class WholeWord(
     /** [tap] from the start of its word and what was found there; null: the tapped character is looked up as it is. */
     suspend fun of(tap: TapLookup): Pair<TapLookup, LookupResult>? {
         if (tap.bySelection) return null
+        number(tap)?.let { return it }
         // The ー of カッコいー means the word it draws out, not the sign.
         val leansOn = JapaneseText.letterBeforeMark(tap.sentence, tap.sentenceOffset)
         val start = wordStart(tap.sentence, leansOn ?: tap.sentenceOffset) ?: leansOn
@@ -35,6 +37,21 @@ class WholeWord(
         // The dictionary's word has to reach the tapped character.
         if (found.entries.isEmpty() || found.matchedLength <= word.back) return null
         return if (endsAPhrase(tap, word.back, found.matchedLength)) null else word to found
+    }
+
+    /** 20歳 for a tap on any of it; the counter alone where the dictionary has no such number (37歳), if a digit was tapped. */
+    private suspend fun number(tap: TapLookup): Pair<TapLookup, LookupResult>? {
+        val at = tap.sentenceOffset
+        val onDigit = tap.sentence.getOrNull(at)?.let(NumberWords::isDigit) ?: return null
+        if (!onDigit && (at == 0 || !NumberWords.isDigit(tap.sentence[at - 1]))) return null
+        val start = at - tap.sentence.take(at).takeLastWhile(NumberWords::isDigit).length
+        val digits = NumberWords.digits(tap.sentence.substring(start))
+        suspend fun found(word: TapLookup) = word to SentenceContext.apply(lookup(word.text, word.ruby), word.sentence, word.sentenceOffset)
+        (if (start == at) tap else tap.fromWordStart(start))?.let { found(it) }?.takeIf { (_, result) -> result.matchedLength > digits }?.let { return it }
+        if (!onDigit) return null
+        val counter = tap.after(start + digits - at) ?: return null
+        if (JapaneseText.isHiragana(counter.text[0])) return null
+        return found(counter).takeIf { (_, result) -> result.entries.isNotEmpty() }
     }
 
     /** 小鳥 for a tap on its 鳥, though the split takes the two for words of their own. */

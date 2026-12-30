@@ -36,7 +36,7 @@ fun PanelUndo(viewModel: ReaderViewModel, hostState: SnackbarHostState) {
                     textOf(Res.string.panel_review_next_in_days, change.expression, change.undo.nextInDays)
                 }
             }
-            val result = hostState.showSnackbar(message, textOf(Res.string.action_undo), duration = SnackbarDuration.Short)
+            val result = hostState.showSnackbar(message, textOf(Res.string.action_undo), duration = if (change is PanelChange.SentToAnki) SnackbarDuration.Long else SnackbarDuration.Short)
             if (result == SnackbarResult.ActionPerformed) viewModel.undo(change)
         }
     }

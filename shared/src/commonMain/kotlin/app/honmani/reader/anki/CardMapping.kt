@@ -1,5 +1,6 @@
 package app.honmani.reader.anki
 
+import app.honmani.reader.lookup.LookupGroups
 import app.honmani.reader.lookup.PitchAccent
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -34,6 +35,9 @@ enum class CardSource {
 
     /** The meanings of every dictionary, each under its title. */
     GLOSSARY,
+
+    /** The meanings of one dictionary the reader chose ([FieldMapping.dictionaries]); empty if it does not have the word. */
+    DICTIONARY,
 
     /** The sentence with the looked-up text in `<b>`. */
     SENTENCE_MARKED,
@@ -92,6 +96,8 @@ enum class CardSource {
                 FURIGANA to honmani.getValue("Furigana"),
                 FURIGANA_PLAIN to honmani.getValue(AnkiCard.PLAIN_FURIGANA),
                 MEANING to honmani.getValue("Meaning"),
+                // Which one is the field's to say.
+                DICTIONARY to "",
                 GLOSSARY to AnkiCard.glossary(content.glossary, content.senses),
                 SENTENCE_MARKED to honmani.getValue("Sentence"),
                 SENTENCE_PLAIN to SentenceCard.sentence(content),
@@ -124,8 +130,9 @@ enum class CardSource {
 /**
  * Which [CardSource] fills which field of the reader's note type: field name to source. A field
  * has at most one source, a source may fill several fields, and fields left out stay empty.
+ * [dictionaries]: the dictionary of each field with [CardSource.DICTIONARY], by its [LookupGroups.shortTitle].
  */
-data class FieldMapping(val sources: Map<String, CardSource>) {
+data class FieldMapping(val sources: Map<String, CardSource>, val dictionaries: Map<String, String> = emptyMap()) {
     /** The first of [fieldNames] that [source] fills. */
     fun fieldFor(source: CardSource, fieldNames: List<String>): String? =
         fieldNames.firstOrNull { sources[it] == source }
@@ -133,7 +140,7 @@ data class FieldMapping(val sources: Map<String, CardSource>) {
     fun uses(source: CardSource, fieldNames: List<String>): Boolean = fieldFor(source, fieldNames) != null
 
     /** The same mapping without fields that [fieldNames] doesn't have (a note type that changed). */
-    fun restrictedTo(fieldNames: List<String>): FieldMapping = FieldMapping(sources.filterKeys { it in fieldNames })
+    fun restrictedTo(fieldNames: List<String>): FieldMapping = FieldMapping(sources.filterKeys { it in fieldNames }, dictionaries.filterKeys { it in fieldNames })
 
     /** The field values for [fieldNames], in their order; unmapped fields are empty. */
     fun fill(
@@ -144,16 +151,22 @@ data class FieldMapping(val sources: Map<String, CardSource>) {
         picture: String = "",
     ): List<String> {
         val rendered = CardSource.renderAll(content, wordAudio, sentenceAudio, picture)
-        return fieldNames.map { name -> sources[name]?.let(rendered::getValue).orEmpty() }
+        return fieldNames.map { name ->
+            if (sources[name] == CardSource.DICTIONARY) {
+                content.glossary.firstOrNull { LookupGroups.shortTitle(it.dictionary) == dictionaries[name] }?.let { AnkiCard.meaning(it.senses) }.orEmpty()
+            } else {
+                sources[name]?.let(rendered::getValue).orEmpty()
+            }
+        }
     }
 
     companion object {
         val EMPTY = FieldMapping(emptyMap())
 
-        /** The mappings of several note types as stored in the settings: `{"Note type":{"Field":"SOURCE"}}`. */
+        /** The mappings of several note types as stored in the settings: `{"Note type":{"Field":"SOURCE"}}`, with `DICTIONARY:title`. */
         fun toJson(byNoteType: Map<String, FieldMapping>): String = JsonObject(
             byNoteType.mapValues { (_, mapping) ->
-                JsonObject(mapping.sources.mapValues { JsonPrimitive(it.value.name) })
+                JsonObject(mapping.sources.mapValues { (field, source) -> JsonPrimitive(source.name + mapping.dictionaries[field]?.let { ":$it" }.orEmpty()) })
             },
         ).toString()
 
@@ -169,10 +182,10 @@ data class FieldMapping(val sources: Map<String, CardSource>) {
                 null
             } ?: return emptyMap() // Not JSON or not the shape we wrote (a damaged backup).
             return root.mapNotNull { (noteType, fields) ->
-                val sources = (fields as? JsonObject)?.mapNotNull { (field, source) ->
-                    CardSource.fromName((source as? JsonPrimitive)?.contentOrNull)?.let { field to it }
-                } ?: return@mapNotNull null
-                noteType to FieldMapping(sources.toMap())
+                val stored = (fields as? JsonObject)?.mapNotNull { (field, source) -> (source as? JsonPrimitive)?.contentOrNull?.let { field to it } }
+                    ?: return@mapNotNull null
+                val dictionaries = stored.filter { ':' in it.second }.associate { (field, text) -> field to text.substringAfter(':') }
+                noteType to FieldMapping(stored.mapNotNull { (field, text) -> CardSource.fromName(text.substringBefore(':'))?.let { field to it } }.toMap(), dictionaries)
             }.toMap()
         }
     }

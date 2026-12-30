@@ -1013,6 +1013,7 @@
     <string name="custom_source_furigana_plain">Word with furigana (Anki brackets)</string>
     <string name="custom_source_meaning">Meanings</string>
     <string name="custom_source_glossary">Meanings of every dictionary</string>
+    <string name="custom_source_dictionary">Meanings of %1$s</string>
     <string name="custom_source_sentence_marked">Sentence, word in bold</string>
     <string name="custom_source_sentence_plain">Sentence, no mark</string>
     <string name="custom_source_sentence_furigana">Sentence with furigana (Anki brackets)</string>

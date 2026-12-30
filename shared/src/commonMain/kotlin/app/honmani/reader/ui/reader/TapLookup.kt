@@ -421,6 +421,16 @@ data class TapLookup(
         )
     }
 
+    /** The same tap [count] characters further on; null at the end of the text. */
+    fun after(count: Int): TapLookup? = if (count >= text.length) null else copy(
+        text = text.substring(count),
+        sentenceOffset = sentenceOffset + count,
+        ruby = ruby.map { it.copy(start = it.start - count, end = it.end - count) }.filter { it.start >= 0 },
+        position = position?.let { it + count },
+        rubyBase = null,
+        rubyBefore = emptyList(),
+    )
+
     /** The same tap looked up from [start] of the sentence, where the word it is inside begins; null if that is no place before the tap. */
     fun fromWordStart(start: Int): TapLookup? {
         val shift = sentenceOffset - start

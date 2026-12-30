@@ -2,6 +2,7 @@ package app.honmani.reader.data.aozora
 
 import app.honmani.reader.data.stats.Skill
 import app.honmani.reader.lookup.JapaneseText
+import app.honmani.reader.lookup.Romaji
 import java.io.InputStream
 import java.util.Locale
 import kotlin.math.abs
@@ -43,6 +44,9 @@ class AozoraWork(
     /** What a search is compared with: title, author and both readings, in plain hiragana. */
     internal val searchKey: String = AozoraSearch.normalize(title) + "\n" + AozoraSearch.normalize(titleReading) + "\n" +
         AozoraSearch.normalize(author) + "\n" + AozoraSearch.normalize(authorReading)
+
+    /** The readings for a search typed in Latin letters, worked out when the first such search comes. */
+    internal val romajiKey: String by lazy { Romaji.loose(Romaji.fromKana(titleReading)) + "\n" + Romaji.loose(Romaji.fromKana(authorReading)) }
 
     /** What alphabetical order compares: the title in kana (the title itself if there is no reading). */
     internal val sortKey: String = AozoraSearch.normalize(titleReading.ifEmpty { title })
@@ -156,9 +160,10 @@ enum class AozoraSort {
 
 /** Search in the work list. */
 object AozoraSearch {
-    /** Case, white space and the hiragana/katakana difference do not matter. */
+    /** Case, white space, wide letters (ＡＢＣ) and the hiragana/katakana difference do not matter. */
     fun normalize(text: String): String =
-        JapaneseText.toHiragana(text).lowercase(Locale.ROOT).filterNot { it.isWhitespace() }
+        JapaneseText.toHiragana(text).filterNot { it.isWhitespace() }.map { if (it in '！'..'～') it - ('！' - '!') else it }
+            .joinToString("").lowercase(Locale.ROOT)
 
     /**
      * The works whose title, author or their readings contain every word of [query] (words are
@@ -174,7 +179,7 @@ object AozoraSearch {
     ): List<AozoraWork> {
         val words = query.split(' ', '　', '\t', '\n').map(::normalize).filter { it.isNotEmpty() }
         val found = works.filter { work ->
-            (includeOld || !work.oldKana) && words.all { work.searchKey.contains(it) }
+            (includeOld || !work.oldKana) && words.all { work.searchKey.contains(it) || Romaji.isRomaji(it) && Romaji.loose(it).let { typed -> typed.length > 1 && work.romajiKey.contains(typed) } }
         }
         return sort?.apply(found, skill) ?: found
     }

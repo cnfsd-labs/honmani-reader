@@ -6,6 +6,17 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CardMappingTest {
+    @Test
+    fun aFieldCanTakeOneDictionarysMeanings() {
+        val mapping = FieldMapping(mapOf("W" to CardSource.WORD, "Mono" to CardSource.DICTIONARY, "Other" to CardSource.DICTIONARY), mapOf("Mono" to "大辞泉", "Other" to "明鏡"))
+        assertEquals("kept in the settings", mapOf("T" to mapping), FieldMapping.fromJson(FieldMapping.toJson(mapOf("T" to mapping))))
+        val content = CardContent(
+            "猫", "ねこ", listOf(listOf("cat")), "", 0, 0,
+            glossary = listOf(DictionaryMeaning("Jitendex", listOf(listOf("cat"))), DictionaryMeaning("大辞泉", listOf(listOf("ネコ科の動物")))),
+        )
+        assertEquals(listOf("猫", "ネコ科の動物", ""), mapping.fill(listOf("W", "Mono", "Other"), content, "", ""))
+    }
+
     private val content = CardContent(
         expression = "取り扱う",
         reading = "とりあつかう",

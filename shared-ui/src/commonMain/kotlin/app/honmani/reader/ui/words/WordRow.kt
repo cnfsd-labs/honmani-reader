@@ -1,5 +1,6 @@
 package app.honmani.reader.ui.words
 
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -579,7 +580,16 @@ private fun LookupPicture(lookup: WordLookupEntity) {
     var changing by remember { mutableStateOf(false) }
     val change = stringResource(Res.string.picture_change)
     picture?.let {
-        MangaPictureView(it, Modifier.padding(vertical = 8.dp).widthIn(max = 420.dp).heightIn(max = 260.dp).clickable(onClickLabel = change) { changing = true })
+        Box(Modifier.padding(vertical = 8.dp).clickable(onClickLabel = change) { changing = true }) {
+            MangaPictureView(it, Modifier.widthIn(max = 420.dp).heightIn(max = 260.dp))
+            // Says that a tap does something.
+            Icon(
+                Icons.Filled.Edit,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp).background(MaterialTheme.colorScheme.surface.copy(alpha = 0.8f), CircleShape).padding(6.dp).size(16.dp),
+            )
+        }
     }
     if (changing) MangaPictureEditor(sentence) { changing = false }
 }

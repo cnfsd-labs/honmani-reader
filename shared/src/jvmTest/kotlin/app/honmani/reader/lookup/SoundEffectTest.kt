@@ -28,4 +28,10 @@ class SoundEffectTest {
         assertEquals("ゴシゴシ", SoundEffect.doubled("ゴシ"))
         for (other in listOf("ごし", "ガガ", "ゴ", "ドキドキ", "越し")) assertNull(other, SoundEffect.doubled(other))
     }
+
+    @Test
+    fun katakanaThatRepeatsItselfIsASoundAndNoName() {
+        for (sound in listOf("ルルル", "プルルル", "ガタガタ", "ドドドッ", "ゴゴゴォ")) assertTrue(sound, SoundEffect.repeats(sound))
+        for (name in listOf("トム", "ミミ", "メアリー", "バーバラ", "ジョン・スミス")) assertFalse(name, SoundEffect.repeats(name))
+    }
 }

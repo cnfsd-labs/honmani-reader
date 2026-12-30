@@ -948,7 +948,8 @@ class DictionaryLookup(
             val looked = if (drop == null) written else String(codePoints, 0, drop) + String(codePoints, drop + 1, end - drop - 1)
             // A clipped word (痛っ) ends the text or comes before punctuation, never before more kana.
             val clipped = end == codePoints.size || !isWordCharacter(codePoints[end])
-            val variants = buildSet {
+            val number = NumberWords.written(looked)
+            val variants = if (number != null) setOf(number) else buildSet {
                 val normalized = JapaneseText.normalize(looked)
                 add(looked)
                 add(normalized)

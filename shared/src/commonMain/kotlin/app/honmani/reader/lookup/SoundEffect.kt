@@ -15,6 +15,9 @@ object SoundEffect {
     fun doubled(text: String): String? =
         text.takeIf { it.length in 2..3 && it.all { c -> c in 'ァ'..'ヶ' || c == 'ー' } && it.toSet().size > 1 }?.let { it + it }
 
+    /** ルルル, プルルル, ガタガタ, ドドドッ: katakana no dictionary knows that repeats itself as drawn sounds do, and names don't. */
+    fun repeats(katakana: String): Boolean = REPEATED.containsMatchIn(katakana.trimEnd('ッ', 'ー', 'ァ', 'ィ', 'ゥ', 'ェ', 'ォ'))
+
     fun isSound(text: String): Boolean {
         val letters = text.filter { it.isLetter() || it == 'ー' }
         if (letters.length < 3 || !letters.all(JapaneseText::isKana)) return false
@@ -28,5 +31,6 @@ object SoundEffect {
         return SMALL[hiragana] ?: hiragana
     }
 
+    private val REPEATED = Regex("(.)\\1\\1$|(..)\\2$")
     private val SMALL = "ぁあぃいぅうぇえぉおゃやゅゆょよっつゎわ".chunked(2).associate { it[0] to it[1] }
 }
