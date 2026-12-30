@@ -38,6 +38,14 @@ import androidx.compose.ui.unit.dp
 import app.honmani.reader.data.manga.MangaBackground
 import app.honmani.reader.data.manga.MangaChapter
 import app.honmani.reader.data.manga.MangaEdgeTaps
+import app.honmani.reader.data.manga.MangaStripRoom
+import app.honmani.reader.sharedui.resources.manga_edges_over_text
+import app.honmani.reader.sharedui.resources.manga_edges_over_text_details
+import app.honmani.reader.sharedui.resources.manga_strip_room
+import app.honmani.reader.sharedui.resources.manga_strip_room_none
+import app.honmani.reader.sharedui.resources.manga_strip_room_some
+import app.honmani.reader.sharedui.resources.manga_strip_room_more
+import app.honmani.reader.sharedui.resources.manga_strip_gaps
 import app.honmani.reader.data.manga.MangaPageFit
 import app.honmani.reader.data.manga.MangaPageLook
 import app.honmani.reader.data.manga.MangaReadStatus
@@ -139,25 +147,30 @@ fun MangaDisplaySheet(
     val pairOnlyWide by settings.pairOnlyWide.collectAsState()
     val cropAll by settings.cropMargins.collectAsState()
     val cropMargins = series?.cropMargins ?: cropAll
-    val panels by settings.panelByPanel.collectAsState()
+    val panelsOfAll by settings.panelByPanel.collectAsState()
+    val panels = series?.panelByPanel ?: panelsOfAll
+    val edgesOverText by settings.edgesOverText.collectAsState()
+    val stripRoom by settings.stripRoom.collectAsState()
+    val stripGaps by settings.stripGaps.collectAsState()
     val wholePageFirst by settings.wholePageFirst.collectAsState()
     val pairSideways by settings.pairSideways.collectAsState()
     val pageFit by settings.pageFit.collectAsState()
     val widePages by settings.widePages.collectAsState()
     val colors = ListItemDefaults.colors(containerColor = Color.Transparent)
-    // In a manga these two are chosen for it alone; back at what holds for all, it follows that again.
-    fun setLook(rotation: MangaRotation = series?.rotation ?: rotationOfAll, crop: Boolean = series?.cropMargins ?: cropAll) {
+    // In a manga these three are chosen for it alone; back at what holds for all, it follows that again.
+    fun setLook(rotation: MangaRotation = series?.rotation ?: rotationOfAll, crop: Boolean = series?.cropMargins ?: cropAll, byPanel: Boolean = panels) {
         if (series == null) {
             settings.setRotation(rotation)
             settings.setCropMargins(crop)
+            settings.setPanelByPanel(byPanel)
         } else {
             container.applicationScope.launch(Dispatchers.IO) {
-                container.mangaLibraryStore.setOwnLook(series.seriesId, rotation.takeIf { it != rotationOfAll }, crop.takeIf { it != cropAll })
+                container.mangaLibraryStore.setOwnLook(series.seriesId, rotation.takeIf { it != rotationOfAll }, crop.takeIf { it != cropAll }, byPanel.takeIf { it != panelsOfAll })
             }
         }
     }
-    // No shade over the page: how dark it gets is what is being set.
-    PullDownSheet(onDismiss = onDismiss, scrimColor = Color.Transparent) {
+    // No shade over the page, and half of it in sight: how dark it gets is what is being set.
+    PullDownSheet(onDismiss = onDismiss, scrimColor = Color.Transparent, maxFraction = if (series != null) HALF_HEIGHT else FULL_HEIGHT) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -177,10 +190,14 @@ fun MangaDisplaySheet(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 )
             }
+            LookSlider(Res.string.manga_display_dim, look.dim) { settings.setLook(look.copy(dim = it)) }
+            LookSlider(Res.string.manga_display_warm, look.warm) { settings.setLook(look.copy(warm = it)) }
+            SettingsSwitchRow(Res.string.manga_display_invert, look.inverted, { settings.setLook(look.copy(inverted = it)) }, colors = colors)
+            SettingsSwitchRow(Res.string.manga_display_grey, look.grey, { settings.setLook(look.copy(grey = it)) }, colors = colors)
             // One page at a time: two pages side by side or a strip have no panel to stay on.
             if (series == null || series.readingMode != MangaReadingMode.DOUBLE_SPREAD && series.readingMode != MangaReadingMode.CONTINUOUS_VERTICAL) {
                 SettingsSwitchRow(
-                    Res.string.manga_panels, panels, settings::setPanelByPanel,
+                    Res.string.manga_panels, panels, { setLook(byPanel = it) },
                     summary = Res.string.manga_panels_details, colors = colors,
                 )
                 if (panels) {
@@ -204,7 +221,7 @@ fun MangaDisplaySheet(
             }
             if (!actions.isDesktop) ChoiceRow(Res.string.manga_display_rotation, MangaRotation.entries, rotation, ::rotationName, { setLook(rotation = it) })
             SettingsSwitchRow(Res.string.manga_crop_margins, cropMargins, { setLook(crop = it) }, colors = colors)
-            if (series != null && (series.rotation != null || series.cropMargins != null)) {
+            if (series != null && (series.rotation != null || series.cropMargins != null || series.panelByPanel != null)) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 16.dp, end = 8.dp)) {
                     Text(
                         stringResource(if (actions.isDesktop) Res.string.manga_display_own_margins else Res.string.manga_display_own),
@@ -216,15 +233,12 @@ fun MangaDisplaySheet(
                         onClick = {
                             settings.setRotation(rotation)
                             settings.setCropMargins(cropMargins)
-                            container.applicationScope.launch(Dispatchers.IO) { container.mangaLibraryStore.setOwnLook(series.seriesId, null, null) }
+                            settings.setPanelByPanel(panels)
+                            container.applicationScope.launch(Dispatchers.IO) { container.mangaLibraryStore.setOwnLook(series.seriesId, null, null, null) }
                         },
                     ) { Text(stringResource(Res.string.manga_display_for_all)) }
                 }
             }
-            LookSlider(Res.string.manga_display_dim, look.dim) { settings.setLook(look.copy(dim = it)) }
-            LookSlider(Res.string.manga_display_warm, look.warm) { settings.setLook(look.copy(warm = it)) }
-            SettingsSwitchRow(Res.string.manga_display_invert, look.inverted, { settings.setLook(look.copy(inverted = it)) }, colors = colors)
-            SettingsSwitchRow(Res.string.manga_display_grey, look.grey, { settings.setLook(look.copy(grey = it)) }, colors = colors)
             // On paper-like screens the background is always the page's.
             if (!LocalEInk.current) ChoiceRow(Res.string.manga_display_background, MangaBackground.entries, background, ::backgroundName, settings::setBackground)
             // Single pages below one another are swiped, never tapped on.
@@ -234,6 +248,16 @@ fun MangaDisplaySheet(
                     { if (it == MangaEdgeTaps.SIDES && series?.readingMode == MangaReadingMode.CONTINUOUS_VERTICAL) Res.string.manga_taps_strip else edgeTapsName(it) },
                     settings::setEdgeTaps,
                 )
+                if (edgeTaps != MangaEdgeTaps.OFF) {
+                    SettingsSwitchRow(
+                        Res.string.manga_edges_over_text, edgesOverText, settings::setEdgesOverText,
+                        summary = Res.string.manga_edges_over_text_details, colors = colors,
+                    )
+                }
+            }
+            if (series == null || series.readingMode == MangaReadingMode.CONTINUOUS_VERTICAL) {
+                ChoiceRow(Res.string.manga_strip_room, MangaStripRoom.entries, stripRoom, ::stripRoomName, settings::setStripRoom)
+                SettingsSwitchRow(Res.string.manga_strip_gaps, stripGaps, settings::setStripGaps, colors = colors)
             }
             if (volumeKeys != null) SettingsSwitchRow(Res.string.reader_settings_volume_keys, volumeKeys, settings::setVolumeKeys, colors = colors)
             SettingsSwitchRow(
@@ -283,6 +307,15 @@ private fun <T> ChoiceRow(label: StringResource, choices: List<T>, chosen: T, na
     ) {
         for (choice in choices) FilterChip(selected = choice == chosen, onClick = { onChoose(choice) }, label = { Text(stringResource(name(choice))) })
     }
+}
+
+private const val HALF_HEIGHT = 0.5f
+private const val FULL_HEIGHT = 0.92f
+
+private fun stripRoomName(room: MangaStripRoom): StringResource = when (room) {
+    MangaStripRoom.NONE -> Res.string.manga_strip_room_none
+    MangaStripRoom.SOME -> Res.string.manga_strip_room_some
+    MangaStripRoom.MORE -> Res.string.manga_strip_room_more
 }
 
 private fun edgeTapsName(taps: MangaEdgeTaps): StringResource = when (taps) {

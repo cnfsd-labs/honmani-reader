@@ -100,6 +100,19 @@ class EpubPositionsTest {
     }
 
     @Test
+    fun aPlainTextIsCutIntoTtusSections() {
+        val line = "あ".repeat(99) + "。"
+        // 100 lines are 10,000 characters: the next one takes the section over that.
+        val sections = EpubPositions.plainTextSections((1..150).joinToString("\r\n\r\n") { "　$line" })
+        assertEquals(mapOf("section-1" to 0, "section-2" to 101 * 99), sections.starts)
+        assertEquals(150 * 99, sections.total)
+        // One line for the whole book: cut after its punctuation, runs of it staying together.
+        val long = EpubPositions.plainTextSections((1..150).joinToString("") { "あ".repeat(98) + "！？" })
+        assertEquals(mapOf("section-1" to 0, "section-2" to 101 * 98), long.starts)
+        assertEquals("a line without an end", 400, EpubPositions.plainTextSections("い".repeat(400)).total)
+    }
+
+    @Test
     fun aGaijiPictureIsOneCharacterInASectionStart_andHiddenTextIsNone() {
         val file = folder.newFile("gaiji.epub")
         java.util.zip.ZipOutputStream(file.outputStream()).use { zip ->

@@ -138,6 +138,13 @@ class ReadingStatsTest {
     }
 
     @Test
+    fun aDayAfterTodayFromAnotherDeviceIsInNoPeriodsBooks() {
+        val ahead = listOf(row(1, 0, 30, 5_000), row(2, -1, 20, 3_000))
+        assertEquals(listOf(1L), ReadingStats.period(ahead, today, StatsPeriod.TODAY).books.map { it.first })
+        assertEquals(listOf(1L, 2L), ReadingStats.period(ahead, today, StatsPeriod.ALL).books.map { it.first })
+    }
+
+    @Test
     fun oneBook() {
         val reading = ReadingStats.book(listOf(row(1, 3, 40, 8_000), row(1, 1, 20, 4_000)))
 

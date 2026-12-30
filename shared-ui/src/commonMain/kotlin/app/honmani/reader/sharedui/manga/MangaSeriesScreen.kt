@@ -147,6 +147,7 @@ import app.honmani.reader.sharedui.resources.manga_select_all
 import app.honmani.reader.sharedui.resources.manga_series_missing
 import app.honmani.reader.sharedui.resources.manga_source_mokuro
 import app.honmani.reader.sharedui.resources.manga_status_read
+import app.honmani.reader.sharedui.resources.manga_status_read_again
 import app.honmani.reader.sharedui.resources.manga_status_unread
 import app.honmani.reader.ui.library.ActionTooltip
 import app.honmani.reader.ui.mediumDateFormat
@@ -804,7 +805,7 @@ private fun DownloadedChapterRow(
                             style = MaterialTheme.typography.labelMedium,
                             color = when (chapter.status) {
                                 MangaReadStatus.IN_PROGRESS -> MaterialTheme.colorScheme.primary
-                                MangaReadStatus.COMPLETED -> MaterialTheme.colorScheme.onSurfaceVariant
+                                MangaReadStatus.COMPLETED -> if (chapter.readAgain) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                                 MangaReadStatus.UNREAD -> MaterialTheme.colorScheme.secondary
                             },
                         )
@@ -1022,7 +1023,8 @@ internal fun formatChapterStatus(chapter: MangaChapter): String = when (chapter.
             stringResource(Res.string.manga_page, current)
         }
     }
-    MangaReadStatus.COMPLETED -> stringResource(Res.string.manga_status_read)
+    MangaReadStatus.COMPLETED ->
+        if (chapter.readAgain) stringResource(Res.string.manga_status_read_again, chapter.lastPage + 1, chapter.pageCount) else stringResource(Res.string.manga_status_read)
 }
 
 /** [selected] with [key] and all of [listed] between it and the nearest one selected; without [key] if it was selected. */

@@ -24,6 +24,7 @@
   if (window.honmaniAudiobook) return;
 
   /** Section changes tried at most for one passage; each can take many page turns, so this is generous. */
+  const SECTIONS_WAIT_MS = 5000;
   const MAX_SECTION_TURNS = 60;
   /** Max time to wait for ttu to load and render the next section after a turn at a section edge. */
   const SECTION_WAIT_MS = 500;
@@ -129,6 +130,12 @@
 
   async function mark(message) {
     const token = bumpLatest();
+    // A page just opened: where its sections begin is still on the way.
+    const since = Date.now();
+    while (!window.honmaniHighlights.ready() && Date.now() - since < SECTIONS_WAIT_MS) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      if (token !== latest) return;
+    }
     const follow = window.honmaniFollow;
     // The reader took control: the mark moves with the audio, but no page is turned for it.
     // A passage already in the page needs no turn, so it does not count as our own scrolling.

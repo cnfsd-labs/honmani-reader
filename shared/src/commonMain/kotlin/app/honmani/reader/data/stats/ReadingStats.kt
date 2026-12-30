@@ -200,16 +200,16 @@ object ReadingStats {
                 StatsPeriod.ALL -> trend.map { week -> DayTotal(week.first().day, week.sumOf { it.seconds }, week.sumOf { it.characters }) }
             },
             speedTrend = trend.map { week -> WeekValue(week.first().day, speedOf(week)) },
-            books = booksIn(rows, if (period == StatsPeriod.ALL) null else inPeriod.first().day),
+            books = if (period == StatsPeriod.ALL) booksIn(rows) else booksIn(rows, inPeriod.first().day, today),
             anyReading = rows.any { it.seconds > 0 || it.characters > 0 },
             yesterday = if (period == StatsPeriod.TODAY) total(today.minusDays(1)) else null,
         )
     }
 
-    /** The reading of each book since [from] (null: ever), most time first. */
-    private fun booksIn(rows: List<ReadingDayEntity>, from: LocalDate?): List<Pair<Long, DayTotal>> =
+    /** The reading of each book from [from] to [until] (null: ever), most time first. A day after today can come from another device. */
+    private fun booksIn(rows: List<ReadingDayEntity>, from: LocalDate? = null, until: LocalDate? = null): List<Pair<Long, DayTotal>> =
         // The days are written so that they sort as text: no parsing of every row.
-        rows.filter { (from == null || it.day >= from.toString()) && (it.seconds > 0 || it.characters > 0) }
+        rows.filter { (from == null || it.day >= from.toString()) && (until == null || it.day <= until.toString()) && (it.seconds > 0 || it.characters > 0) }
             .groupBy { it.bookId }
             .map { (book, list) -> book to DayTotal(LocalDate.parse(list.maxOf { it.day }), list.sumOf { it.seconds }, list.sumOf { it.characters }) }
             .sortedByDescending { it.second.seconds }

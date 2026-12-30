@@ -91,6 +91,10 @@ internal fun ContinuousVerticalPageItem(
     onTap: (at: Offset, pageWidth: Float, spot: PageSpot) -> Unit,
     /** Whether a tap there scrolls, so that it does not wait for a second one. */
     turnsAt: (at: Offset, pageWidth: Float) -> Boolean = { _, _ -> false },
+    /** The edges scroll even over a bubble, which a held finger opens there. */
+    edgesOverText: Boolean = false,
+    /** How much of the window's width stays free at each side. */
+    room: Float = 0f,
     /** The part of the page to show, without its empty margins; null: all of it. */
     content: MangaBox? = null,
     onDoubleTap: (at: Offset, pageWidth: Float) -> Unit = { _, _ -> },
@@ -117,6 +121,7 @@ internal fun ContinuousVerticalPageItem(
     val latestDrawBoxMode by rememberUpdatedState(drawBoxMode)
     val latestOnTap by rememberUpdatedState(onTap)
     val latestTurnsAt by rememberUpdatedState(turnsAt)
+    val latestEdgesOverText by rememberUpdatedState(edgesOverText)
     val latestOnHoldPage by rememberUpdatedState(onHoldPage)
     val pageColors = LocalMangaPageColors.current
 
@@ -225,14 +230,14 @@ internal fun ContinuousVerticalPageItem(
                 detectTapGestures(
                     onPress = { at ->
                         val pressed = System.nanoTime()
-                        turned = latestTurnsAt(at, boxSize.width) && bubbleAt(at) == null
+                        turned = latestTurnsAt(at, boxSize.width) && (latestEdgesOverText || bubbleAt(at) == null)
                         if (turned && tryAwaitRelease() && (System.nanoTime() - pressed) / 1_000_000 < viewConfiguration.longPressTimeoutMillis) {
                             latestOnTap(at, boxSize.width, shareOf(at).let { PageSpot(pageIndex, it.x, it.y) })
                         }
                     },
                     onDoubleTap = { if (!turned) latestOnDoubleTap(it, boxSize.width) },
                     onTap = { tap ->
-                        val hit = bubbleAt(tap)
+                        val hit = if (turned) null else bubbleAt(tap)
                         if (hit != null) {
                             val share = shareOf(tap)
                             latestOnBubbleTap(pageIndex, hit, hit.characterAt(share.x, share.y))
@@ -259,7 +264,14 @@ internal fun ContinuousVerticalPageItem(
                         dragStart = null
                         dragEnd = null
                         if (s != null && e != null) {
-                            if ((e - s).getDistance() < viewConfiguration.touchSlop) latestOnHoldPage(PageSpot(pageIndex, (s.x - latestPageRect.left) / latestPageRect.width, (s.y - latestPageRect.top) / latestPageRect.height)) else completeBox(s, e)
+                            val x = (s.x - latestPageRect.left) / latestPageRect.width
+                            val y = (s.y - latestPageRect.top) / latestPageRect.height
+                            val covered = if (latestEdgesOverText && latestTurnsAt(s, boxSize.width)) latestOcr?.bubbleAt(x, y, NEAR_TEXT) else null
+                            when {
+                                (e - s).getDistance() >= viewConfiguration.touchSlop -> completeBox(s, e)
+                                covered != null -> latestOnBubbleTap(pageIndex, covered, covered.characterAt(x, y))
+                                else -> latestOnHoldPage(PageSpot(pageIndex, x, y))
+                            }
                         }
                     },
                     onDragCancel = {
@@ -275,7 +287,7 @@ internal fun ContinuousVerticalPageItem(
             .fillMaxWidth()
             .wrapContentWidth()
             .widthIn(max = CONTINUOUS_PAGE_MAX_WIDTH)
-            .fillMaxWidth()
+            .fillMaxWidth(1f - 2 * room)
             .aspectRatio(aspect)
             .clipToBounds()
             .onSizeChanged { boxSize = it.toSize() }

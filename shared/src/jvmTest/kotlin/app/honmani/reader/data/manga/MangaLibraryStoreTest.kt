@@ -58,13 +58,32 @@ class MangaLibraryStoreTest {
     fun aSeriesKeepsItsOwnScreenAndMargins_untilItFollowsAllAgain() {
         val dir = tempFolder.newFolder("look")
         val (store, id) = storeWithChapters(dir) { 1_000L }
-        store.setOwnLook(id, MangaRotation.LANDSCAPE, cropMargins = false)
+        store.setOwnLook(id, MangaRotation.LANDSCAPE, cropMargins = false, panelByPanel = true)
         val reopened = MangaLibraryStore(dir).seriesById(id)!!
         assertEquals(MangaRotation.LANDSCAPE, reopened.rotation)
         assertEquals(false, reopened.cropMargins)
+        assertEquals(true, reopened.panelByPanel)
 
-        store.setOwnLook(id, null, null)
+        store.setOwnLook(id, null, null, null)
         assertNull(MangaLibraryStore(dir).seriesById(id)!!.rotation)
+    }
+
+    @Test
+    fun aReadChapterOpenedAgainIsReadAgain_andGoesOnOnceAllAreRead() {
+        var time = 1_000L
+        val (store, id) = storeWithChapters(tempFolder.newFolder("again")) { time++ }
+        fun chapter() = store.state.value.chapters.first { it.canonicalChapterKey == "ch:2" }
+        store.recordProgress(id, "ch:2", pageIndex = 19, pageCount = 20)
+        assertFalse("just finished", chapter().readAgain)
+        store.recordProgress(id, "ch:2", pageIndex = 4, pageCount = 20)
+        assertTrue(chapter().readAgain)
+        assertEquals("an unread one comes first", "ch:3", store.nextChapterToContinue(id)?.canonicalChapterKey)
+        store.markChapters(id, (1..6).filter { it != 2 }.map { "ch:$it" }, MangaReadStatus.COMPLETED)
+        assertEquals("ch:2", store.nextChapterToContinue(id)?.canonicalChapterKey)
+        store.markChapters(id, listOf("ch:2"), MangaReadStatus.UNREAD)
+        store.markChapters(id, listOf("ch:2"), MangaReadStatus.COMPLETED)
+        assertFalse("only marked", chapter().readAgain)
+        assertNull(store.nextChapterToContinue(id))
     }
 
     @Test

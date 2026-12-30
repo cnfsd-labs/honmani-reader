@@ -225,6 +225,9 @@ enum class MangaRotation { AUTO, PORTRAIT, LANDSCAPE }
 /** What a tap on the left or right edge of a page does: turns to that side, always goes on, or nothing of its own. */
 enum class MangaEdgeTaps { SIDES, ONWARD, OFF }
 
+/** How much of the window's width a strip of pages leaves free at each side. */
+enum class MangaStripRoom(val share: Float) { NONE(0f), SOME(0.08f), MORE(0.16f) }
+
 /** How the pages look on screen: [dim] and [warm] from 0 (as drawn) to 1. */
 data class MangaPageLook(val dim: Float = 0f, val warm: Float = 0f, val inverted: Boolean = false, val grey: Boolean = false) {
     val plain: Boolean get() = dim <= 0f && warm <= 0f && !inverted && !grey
@@ -453,6 +456,36 @@ class MangaShelfSettings(private val store: KeyValueStore) {
         _edgeTaps.value = taps
     }
 
+    private val _edgesOverText = MutableStateFlow(store.getBoolean(KEY_EDGES_OVER_TEXT, false))
+
+    /** An edge turns the page even where a speech bubble lies; its words are looked up by holding a finger on them. */
+    val edgesOverText: StateFlow<Boolean> = _edgesOverText.asStateFlow()
+
+    fun setEdgesOverText(on: Boolean) {
+        store.edit { putBoolean(KEY_EDGES_OVER_TEXT, on) }
+        _edgesOverText.value = on
+    }
+
+    private val _stripRoom = MutableStateFlow(
+        MangaStripRoom.entries.firstOrNull { it.name == store.getString(KEY_STRIP_ROOM, null) } ?: MangaStripRoom.NONE,
+    )
+    val stripRoom: StateFlow<MangaStripRoom> = _stripRoom.asStateFlow()
+
+    fun setStripRoom(room: MangaStripRoom) {
+        store.edit { putString(KEY_STRIP_ROOM, room.name) }
+        _stripRoom.value = room
+    }
+
+    private val _stripGaps = MutableStateFlow(store.getBoolean(KEY_STRIP_GAPS, false))
+
+    /** The pages of a strip do not touch each other. */
+    val stripGaps: StateFlow<Boolean> = _stripGaps.asStateFlow()
+
+    fun setStripGaps(on: Boolean) {
+        store.edit { putBoolean(KEY_STRIP_GAPS, on) }
+        _stripGaps.value = on
+    }
+
     fun setVolumeKeys(on: Boolean) {
         store.edit { putString(KEY_VOLUME_KEYS, on.toString()) }
         _volumeKeys.value = on
@@ -582,6 +615,9 @@ class MangaShelfSettings(private val store: KeyValueStore) {
         const val KEY_BACKGROUND = "manga_background"
         const val KEY_ROTATION = "manga_rotation"
         const val KEY_EDGE_TAPS = "manga_edge_taps"
+        const val KEY_EDGES_OVER_TEXT = "manga_edges_over_text"
+        const val KEY_STRIP_ROOM = "manga_strip_room"
+        const val KEY_STRIP_GAPS = "manga_strip_gaps"
         const val KEY_VOLUME_KEYS = "manga_volume_keys"
         const val KEY_PAGE_NUMBER = "manga_page_number"
         const val KEY_PAIR_WIDE = "manga_pair_only_wide"

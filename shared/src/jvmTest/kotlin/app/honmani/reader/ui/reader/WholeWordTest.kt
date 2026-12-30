@@ -64,13 +64,16 @@ class WholeWordTest {
             TermEntity(dictionaryId = 1, expression = word, reading = "", definitionTags = null, rules = "", score = 0.0, glossary = Glossary.plain("[]"), sequence = null, termTags = null),
             DictionaryEntity(title = "d", revision = "1", formatVersion = 3, importedAt = 0), source = source, inflections = emptyList(), matchedExpression = true,
         )
-        val known = listOf("20歳" to "二十歳", "歳" to "歳")
+        val known = listOf("20歳" to "二十歳", "歳" to "歳", "時間" to "時間", "3時" to "三時", "1週間" to "一週間", "週間" to "週間", "時" to "時")
         val words = WholeWord(wordStart = { _, _ -> null }, lookup = { text, _ -> LookupResult(known.filter { text.startsWith(it.first) }.map { entry(it.first, it.second) }) })
         suspend fun shown(sentence: String, index: Int) = words.of(TapLookup(sentence.substring(index), sentence, index))?.let { (tap, result) -> tap.sentenceOffset to result.entries.first().term.expression }
         for (index in 1..3) assertEquals("$index", 1 to "二十歳", shown("は20歳だ", index))
         assertEquals("a digit of a number no dictionary has", 3 to "歳", shown("は37歳だ", 2))
         assertEquals("its counter is looked up as it was tapped", null, shown("は37歳だ", 3))
         assertEquals("no counter", null, shown("は37の", 1))
+        for (index in 1..3) assertEquals("no 三時 with a gap: $index", 2 to "時間", shown("は3時間だ", index))
+        assertEquals("a word with its number stays whole", 1 to "一週間", shown("は1週間だ", 3))
+        assertEquals("three o'clock", 1 to "三時", shown("は3時に", 1))
     }
 
     @Test

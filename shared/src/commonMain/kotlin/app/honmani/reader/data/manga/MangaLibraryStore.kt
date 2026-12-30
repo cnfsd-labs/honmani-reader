@@ -63,9 +63,10 @@ data class MangaSeries(
     val readingMode: MangaReadingMode = MangaReadingMode.RTL_PAGED,
     /** Two pages side by side are paired from the first page on, instead of leaving the cover alone. */
     val pairedFromCover: Boolean = false,
-    /** How the screen turns and whether empty margins are cut in this series; null: as for all manga. */
+    /** How the screen turns, whether empty margins are cut and whether it is read panel by panel in this series; null: as for all manga. */
     val rotation: MangaRotation? = null,
     val cropMargins: Boolean? = null,
+    val panelByPanel: Boolean? = null,
     /** The reader's own shelves it is on; null as long as nothing was chosen, here or in Mihon. */
     val categories: List<String>? = null,
     /** When its first chapter was found on this device; 0: before this was kept. */
@@ -116,6 +117,10 @@ data class MangaChapter(
         lastPage > 0 || lastReadAt != updatedAt -> lastReadAt
         else -> 0L
     }
+
+    /** Read, and opened again since: at a page in the middle. Marking it as read alone does not make it so. */
+    val readAgain: Boolean get() =
+        status == MangaReadStatus.COMPLETED && openedAt > 0L && openedAt == updatedAt && lastPage in 1..pageCount - 3
 }
 
 /** Per-series aggregate counts for shelf cards and headers. */
@@ -618,11 +623,11 @@ class MangaLibraryStore(
     }
 
     /** What this series has of its own instead of the settings for all manga; null: nothing. */
-    fun setOwnLook(seriesId: String, rotation: MangaRotation?, cropMargins: Boolean?) {
+    fun setOwnLook(seriesId: String, rotation: MangaRotation?, cropMargins: Boolean?, panelByPanel: Boolean?) {
         synchronized(lock) {
             val series = seriesMap[seriesId] ?: return
-            if (series.rotation == rotation && series.cropMargins == cropMargins) return
-            seriesMap[seriesId] = series.copy(rotation = rotation, cropMargins = cropMargins)
+            if (series.rotation == rotation && series.cropMargins == cropMargins && series.panelByPanel == panelByPanel) return
+            seriesMap[seriesId] = series.copy(rotation = rotation, cropMargins = cropMargins, panelByPanel = panelByPanel)
             persistAndPublishLocked()
         }
     }
@@ -789,7 +794,8 @@ class MangaLibraryStore(
      * Picks the best downloaded chapter to resume for [seriesId]:
      * 1. Most recently read `IN_PROGRESS` downloaded chapter
      * 2. First `UNREAD` downloaded chapter after `highestChapterRead` (or earliest `UNREAD`)
-     * 3. Null if no unfinished downloaded chapters remain.
+     * 3. The one being read again, if all are read
+     * 4. Null if no unfinished downloaded chapters remain.
      */
     fun nextChapterToContinue(seriesId: String): MangaChapter? = synchronized(lock) {
         val downloaded = chaptersMap.values
@@ -806,7 +812,7 @@ class MangaLibraryStore(
         }
 
         val unread = downloaded.filter { it.status == MangaReadStatus.UNREAD }
-        if (unread.isEmpty()) return null
+        if (unread.isEmpty()) return downloaded.filter { it.readAgain }.maxByOrNull { it.openedAt }
 
         val highest = seriesMap[seriesId]?.highestChapterRead
         if (highest != null) {

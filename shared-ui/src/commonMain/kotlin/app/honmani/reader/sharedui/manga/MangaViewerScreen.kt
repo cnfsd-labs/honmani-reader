@@ -333,10 +333,14 @@ fun MangaViewerScreen(
     val chosenMode = series?.readingMode ?: MangaReadingMode.RTL_PAGED
     val pairOnlyWide by container.mangaShelfSettings.pairOnlyWide.collectAsState()
     val pairSideways by container.mangaShelfSettings.pairSideways.collectAsState()
-    val panelByPanel by container.mangaShelfSettings.panelByPanel.collectAsState()
+    val panelsForAll by container.mangaShelfSettings.panelByPanel.collectAsState()
+    val panelByPanel = series?.panelByPanel ?: panelsForAll
     val wholePageFirst by container.mangaShelfSettings.wholePageFirst.collectAsState()
     val edgeTaps by container.mangaShelfSettings.edgeTaps.collectAsState()
     val edgesTurn = edgeTaps != MangaEdgeTaps.OFF
+    val edgesOverText by container.mangaShelfSettings.edgesOverText.collectAsState()
+    val stripRoom by container.mangaShelfSettings.stripRoom.collectAsState()
+    val stripGaps by container.mangaShelfSettings.stripGaps.collectAsState()
     val ownVolumeKeys by container.mangaShelfSettings.volumeKeys.collectAsState()
     val window = LocalWindowInfo.current.containerSize
     // A phone held sideways, too: from below, the panel would cover all of the page.
@@ -1372,6 +1376,7 @@ fun MangaViewerScreen(
                                 isVerticalPaging = false,
                                 invertHorizontalTurn = isRtl,
                                 edgesTurn = edgesTurn,
+                                edgesOverText = edgesOverText,
                                 fit = fit,
                                 onBubbleTap = { page, bubble, character -> onBubbleTap(page, bubble, character) },
                                 onRegionSelected = { page, box -> scanBoxRegion(page, box) },
@@ -1439,6 +1444,7 @@ fun MangaViewerScreen(
                                 isVerticalPaging = false,
                                 invertHorizontalTurn = true,
                                 edgesTurn = edgesTurn,
+                                edgesOverText = edgesOverText,
                                 fit = fit,
                                 onBubbleTap = { page, bubble, character -> onBubbleTap(page, bubble, character) },
                                 onRegionSelected = { page, box -> scanBoxRegion(page, box) },
@@ -1562,6 +1568,7 @@ fun MangaViewerScreen(
                         LazyColumn(
                             state = listState,
                             userScrollEnabled = !drawBoxMode,
+                            verticalArrangement = Arrangement.spacedBy(if (stripGaps) 12.dp else 0.dp),
                             modifier = stripModifier,
                         ) {
                             items(count = pageCount, key = { it }) { pageIdx ->
@@ -1583,6 +1590,8 @@ fun MangaViewerScreen(
                                     onDoubleTap = { at, width -> stripZoom.doubleTap(stripZoom.inWindow(pageIdx, at, width), scope, motionEnabled) },
                                     onHoldPage = { heldPage = it },
                                     content = page.content,
+                                    edgesOverText = edgesOverText,
+                                    room = stripRoom.share,
                                     onTap = { at, width, onPage ->
                                         val spot = stripZoom.inWindow(pageIdx, at, width)
                                         tapStrip(spot.x / viewSize.width.coerceAtLeast(1), spot.y / viewSize.height.coerceAtLeast(1), onPage)
@@ -1769,7 +1778,9 @@ fun MangaViewerScreen(
                                     modifier = Modifier.semantics { selected = panelByPanel },
                                     onClick = {
                                         showModeMenu = false
-                                        container.mangaShelfSettings.setPanelByPanel(!panelByPanel)
+                                        container.applicationScope.launch(Dispatchers.IO) {
+                                            store.setOwnLook(seriesId, series?.rotation, series?.cropMargins, (!panelByPanel).takeIf { it != panelsForAll })
+                                        }
                                     },
                                 )
                             }
@@ -2071,7 +2082,7 @@ fun MangaViewerScreen(
                         fun setLook(rotation: MangaRotation, crop: Boolean) {
                             markActivity()
                             container.applicationScope.launch(Dispatchers.IO) {
-                                store.setOwnLook(seriesId, rotation.takeIf { it != rotationOfAll }, crop.takeIf { it != cropAll })
+                                store.setOwnLook(seriesId, rotation.takeIf { it != rotationOfAll }, crop.takeIf { it != cropAll }, series?.panelByPanel)
                             }
                         }
                         IconToggleButton(checked = cropMargins, onCheckedChange = { setLook(rotation, it) }, modifier = Modifier.size(40.dp)) {

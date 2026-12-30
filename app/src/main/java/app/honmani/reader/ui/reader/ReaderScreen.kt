@@ -430,9 +430,9 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
                 scope.launch {
                     val text = container.searchableBook(id)
                     val total = text?.total ?: container.bookDao.findByTtuId(id)?.let { container.sectionStarts(it)?.total } ?: return@launch
-                    val spot = text?.aroundPageStart(span.start)
+                    // No text to look for: the page marks the passage being heard itself, and turns to it.
                     jumper.jump(
-                        id, span.start.toLong(), total.toLong(), spot?.hint.orEmpty(), spot?.match.orEmpty(), text,
+                        id, span.start.toLong(), total.toLong(), "", "", text,
                         textOf(Res.string.jump_back_message, BookPlace.percent(span.start.toLong(), total.toLong())),
                         textOf(Res.string.jump_back_action),
                     )
@@ -478,6 +478,13 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
     LaunchedEffect(library) {
         container.openedBooks.received.collect { uris ->
             container.onboardingSettings.finish()
+            // An open book keeps its page: nothing can be added there.
+            if (!atLibrary) {
+                viewModel.closeBook()
+                withTimeoutOrNull(5_000) { snapshotFlow { atLibrary }.first { it } }
+            }
+            overlays.readerSettings = false
+            overlays.closeReview()
             mangaSeriesId = null
             mangaViewerSeriesId = null
             mangaViewerChapterKey = null
@@ -489,6 +496,12 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
     LaunchedEffect(library) {
         container.openedBooks.receivedText.collect { shared ->
             container.onboardingSettings.finish()
+            if (!atLibrary) {
+                viewModel.closeBook()
+                withTimeoutOrNull(5_000) { snapshotFlow { atLibrary }.first { it } }
+            }
+            overlays.readerSettings = false
+            overlays.closeReview()
             mangaSeriesId = null
             mangaViewerSeriesId = null
             mangaViewerChapterKey = null

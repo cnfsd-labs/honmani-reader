@@ -363,6 +363,8 @@ internal fun MangaGestureCanvas(
     onRegionSelected: (pageIndex: Int, box: MangaBox) -> Unit = { _, _ -> },
     /** A tap beside the text: where in the window (shares of it), and where on the page (null: beside the page). */
     onTapZone: (at: Offset, spot: PageSpot?) -> Unit = { _, _ -> },
+    /** The edges turn even over a bubble, which a held finger opens there. */
+    edgesOverText: Boolean = false,
     onTurnPage: (PageTurnDirection) -> Unit = {},
     /** A page held without drawing a box. */
     onHoldPage: (spot: PageSpot) -> Unit = {},
@@ -389,6 +391,7 @@ internal fun MangaGestureCanvas(
     val latestOnBubbleTap by rememberUpdatedState(onBubbleTap)
     val latestOnRegionSelected by rememberUpdatedState(onRegionSelected)
     val latestOnTapZone by rememberUpdatedState(onTapZone)
+    val latestEdgesOverText by rememberUpdatedState(edgesOverText)
     val latestOnTurnPage by rememberUpdatedState(onTurnPage)
     val latestOnHoldPage by rememberUpdatedState(onHoldPage)
     val latestIsVertical by rememberUpdatedState(isVerticalPaging)
@@ -899,7 +902,7 @@ internal fun MangaGestureCanvas(
             .pointerInput(Unit) {
                 /** An edge turns the page as soon as the finger is up; everywhere else a second tap may follow. */
                 fun turnsAtOnce(tap: Offset) = latestEdgesTurn && !latestIsVertical && (!controller.isMagnified || controller.onPanel) && containerSize.width > 0f &&
-                    MangaGestureMath.isEdge(tap.x / containerSize.width) && findHitBubble(tap) == null
+                    MangaGestureMath.isEdge(tap.x / containerSize.width) && (latestEdgesOverText || findHitBubble(tap) == null)
                 fun shareOf(at: Offset) = Offset((at.x / containerSize.width).coerceIn(0f, 1f), (at.y / containerSize.height).coerceIn(0f, 1f))
                 var turnedAt: Offset? = null
                 detectTapGestures(
@@ -942,7 +945,8 @@ internal fun MangaGestureCanvas(
                         if (s != null && e != null) {
                             if ((e - s).getDistance() < viewConfiguration.touchSlop) {
                                 val left = latestLeftPage?.takeIf { s.x < containerSize.width / 2f }
-                                latestOnHoldPage(spotAt(s) ?: PageSpot((left ?: latestRightPage).pageIndex, -1f, -1f))
+                                val covered = findHitBubble(s)?.takeIf { latestEdgesOverText && latestEdgesTurn && !latestIsVertical && MangaGestureMath.isEdge(s.x / containerSize.width) }
+                                if (covered != null) latestOnBubbleTap(covered.layout.page.pageIndex, covered.bubble, covered.character) else latestOnHoldPage(spotAt(s) ?: PageSpot((left ?: latestRightPage).pageIndex, -1f, -1f))
                             } else {
                                 finishSelectionBox(s, e)
                             }

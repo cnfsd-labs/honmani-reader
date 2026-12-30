@@ -846,15 +846,15 @@ abstract class HonmaniContainer {
     }
 
     /**
-     * Where each document of an EPUB begins in the book's characters, for drawing and saving
+     * Where each document of an EPUB, or section of a plain text, begins in the book's characters, for drawing and saving
      * highlights (see [SectionStarts]). Worked out once per book (it reads the whole file);
-     * null for a book that is not an EPUB or whose file can't be read.
+     * null for a book whose file can't be read.
      */
     suspend fun sectionStarts(book: BookEntity): SectionStarts? = withContext(Dispatchers.IO) {
-        if (book.format != BookFormat.EPUB) return@withContext null
         synchronized(sectionTables) { sectionTables[book.contentHash] }?.let { return@withContext it }
         val file = bookImporter.bookFile(book).takeIf { it.isFile } ?: return@withContext null
-        EpubPositions.sectionStarts(file)?.also { synchronized(sectionTables) { sectionTables[book.contentHash] = it } }
+        val sections = if (book.format == BookFormat.EPUB) EpubPositions.sectionStarts(file) else EpubPositions.plainTextSections(file)
+        sections?.also { synchronized(sectionTables) { sectionTables[book.contentHash] = it } }
     }
 
     /** For each of [keys] the sentence of [book] where it comes up next from [step] on; null for a book not graded. */

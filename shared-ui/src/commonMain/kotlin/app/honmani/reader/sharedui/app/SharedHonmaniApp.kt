@@ -56,12 +56,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.honmani.reader.audio.UiSound
 import app.honmani.reader.data.ai.AiSentenceContext
 import app.honmani.reader.data.library.BookEntity
-import app.honmani.reader.data.library.BookFormat
 import app.honmani.reader.data.library.BookText
 import app.honmani.reader.data.library.WayBack
 import app.honmani.reader.data.review.NewWords
 import app.honmani.reader.data.review.ReviewWord
-import app.honmani.reader.data.sync.EpubPositions
 import app.honmani.reader.data.words.LookupOrigin
 import app.honmani.reader.data.words.MangaPlace
 import app.honmani.reader.platform.HonmaniLog
@@ -344,8 +342,8 @@ private fun SharedHonmaniShell(
         highlights.page = null
         val ttuId = highlightsRequest?.ttuId ?: return@LaunchedEffect
         val (book, sections) = withContext(Dispatchers.IO) {
-            val book = container.bookDao.findByTtuId(ttuId)?.takeIf { it.format == BookFormat.EPUB }
-            book to book?.let { EpubPositions.sectionStarts(container.bookImporter.bookFile(it)) }
+            val book = container.bookDao.findByTtuId(ttuId)
+            book to book?.let { container.sectionStarts(it) }
         }
         if (book == null || sections == null) return@LaunchedEffect
         container.highlightDao.observe(book.contentHash).collect { saved ->

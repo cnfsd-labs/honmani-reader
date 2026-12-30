@@ -140,6 +140,7 @@ import app.honmani.reader.sharedui.resources.manga_add_folder
 import app.honmani.reader.sharedui.resources.manga_add_folder_details
 import app.honmani.reader.sharedui.resources.manga_ahead_accept
 import app.honmani.reader.sharedui.resources.manga_ahead_always
+import app.honmani.reader.sharedui.resources.manga_ahead_backup
 import app.honmani.reader.sharedui.resources.manga_ahead_begun
 import app.honmani.reader.sharedui.resources.manga_ahead_read
 import app.honmani.reader.sharedui.resources.manga_ahead_title
@@ -585,6 +586,7 @@ fun MangaShelfScreen(
                     message = listOfNotNull(
                         aheadRead.takeIf { it > 0 }?.let { pluralStringResource(Res.plurals.manga_ahead_read, it, it) },
                         aheadBegun.takeIf { it > 0 }?.let { pluralStringResource(Res.plurals.manga_ahead_begun, it, it) },
+                        ahead?.file?.modified?.takeIf { it > 0 }?.let { stringResource(Res.string.manga_ahead_backup, dateAndTime(it)) },
                     ).joinToString(" "),
                     action = stringResource(Res.string.manga_ahead_accept),
                     onAction = folders::acceptAhead,

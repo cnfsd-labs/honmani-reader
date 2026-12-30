@@ -1081,15 +1081,14 @@ private fun SentenceContextCard(
     }
 }
 
-/** ゴシ alone in a drawing: ゴシゴシ, if the dictionary has no katakana word ゴシ but that one ([SoundEffect.doubled]). */
+/** ゴシ alone in a drawing: ゴシゴシ, if the dictionary has that ([SoundEffect.doubled]). A katakana word of its own (ガチ, "serious") follows it. */
 private suspend fun drawnTwice(container: app.honmani.reader.sharedui.platform.HonmaniContainer, text: String, sentence: String, direct: LookupResult): LookupResult {
     val doubled = SoundEffect.doubled(text)?.takeIf { text == sentence.trim() } ?: return direct
-    if (direct.entries.any { it.source == text && it.term.expression == text }) return direct
     val twice = container.dictionaryLookup.lookup(doubled)
     val found = twice.entries.filter { it.source == doubled }
     if (found.isEmpty()) return direct
     // The page shows it once.
-    return twice.copy(entries = found.map { it.copy(source = text) })
+    return twice.copy(entries = found.map { it.copy(source = text) } + direct.entries.filter { it.source == text && it.term.expression == text })
 }
 
 /** One result, drawn as over a book ([LookupGroupItem]), with what can be done with the word in its menu. */

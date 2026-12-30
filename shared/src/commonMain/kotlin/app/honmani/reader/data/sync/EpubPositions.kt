@@ -23,7 +23,7 @@ class SpeechPiece(val text: String, val reading: String? = null) {
     }
 }
 
-/** Where each of ttu's sections (`ttu-<idref>`) begins in the book, and the characters in all of it. */
+/** Where each of ttu's sections (`ttu-<idref>`, `section-<n>` in a plain text) begins in the book, and the characters in all of it. */
 class SectionStarts(val starts: Map<String, Int>, val total: Int)
 
 /**
@@ -372,6 +372,55 @@ class EpubPositions private constructor(
         } catch (_: IOException) {
             null
         }
+
+        /** Where each section begins that ttu cuts a plain UTF-8 text book into; null if it can't be read. */
+        fun plainTextSections(file: File): SectionStarts? = try {
+            if (file.isFile) plainTextSections(file.readText()) else null
+        } catch (_: IOException) {
+            null
+        }
+
+        /**
+         * As ttu's `generate-txt-html.ts`: a line is a paragraph, one of 350 characters or more is cut after its
+         * punctuation (what follows the last of it goes on in the next line), and a section ends with the paragraph that
+         * takes it over 10,000 characters.
+         */
+        fun plainTextSections(text: String): SectionStarts {
+            val starts = linkedMapOf("section-1" to 0)
+            var total = 0
+            var length = 0
+            val paragraph = StringBuilder()
+            fun endParagraph() {
+                length += paragraph.length
+                total += paragraph.codePoints().filter(::isCounted).count().toInt()
+                paragraph.clear()
+                if (length > SECTION_LENGTH) {
+                    starts["section-${starts.size + 1}"] = total
+                    length = 0
+                }
+            }
+            for (line in text.split(LINE_END)) {
+                val trimmed = line.trim { it.isWhitespace() || it == '\uFEFF' }
+                if (trimmed.isEmpty()) {
+                    if (paragraph.isNotEmpty()) endParagraph()
+                } else if (trimmed.codePointCount(0, trimmed.length) < LONG_LINE) {
+                    paragraph.append(trimmed)
+                    endParagraph()
+                } else {
+                    trimmed.forEachIndexed { i, char ->
+                        paragraph.append(char)
+                        if (char in SENTENCE_ENDS && trimmed.getOrNull(i + 1)?.let { it in SENTENCE_ENDS } != true) endParagraph()
+                    }
+                }
+            }
+            if (paragraph.isNotEmpty()) total += paragraph.codePoints().filter(::isCounted).count().toInt()
+            return SectionStarts(starts, total)
+        }
+
+        private val LINE_END = Regex("\\r?\\n")
+        private const val SENTENCE_ENDS = "。.）」？！!?"
+        private const val LONG_LINE = 350
+        private const val SECTION_LENGTH = 10_000
 
         /** Single-document [SpeechPiece] list for a plain UTF-8 text book, or null if unreadable. */
         fun plainTextSpeechPieces(file: File): List<List<SpeechPiece>>? = try {

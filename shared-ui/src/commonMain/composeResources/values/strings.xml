@@ -2947,12 +2947,20 @@
     <string name="manga_taps_sides">Turns that way</string>
     <!-- In a strip of pages, instead of "Turns that way" -->
     <string name="manga_taps_strip">Scrolls on, back at the top</string>
-    <!-- Below "Screen" and "Cut empty page margins" once they differ from the choice for all manga -->
-    <string name="manga_display_own">Screen and margins are kept for this manga.</string>
-    <string name="manga_display_own_margins">The margins are kept for this manga.</string>
+    <!-- Below "Screen", "Cut empty page margins" and "Panel by panel" once they differ from the choice for all manga -->
+    <string name="manga_display_own">Screen, margins and “Panel by panel” are kept for this manga.</string>
+    <string name="manga_display_own_margins">Margins and “Panel by panel” are kept for this manga.</string>
     <string name="manga_display_for_all">Use for all</string>
     <string name="manga_taps_onward">Always goes on</string>
     <string name="manga_taps_off">Does not turn</string>
+    <string name="manga_edges_over_text">Also where text is</string>
+    <string name="manga_edges_over_text_details">A speech bubble at the edge does not stop the page turning. Hold a finger on a word there to look it up.</string>
+    <!-- Free space left and right of a long strip of pages; answers: None, Some, More -->
+    <string name="manga_strip_room">Space beside a strip</string>
+    <string name="manga_strip_room_none">None</string>
+    <string name="manga_strip_room_some">Some</string>
+    <string name="manga_strip_room_more">More</string>
+    <string name="manga_strip_gaps">Gaps between the pages of a strip</string>
     <string name="manga_display_page_number">Page number</string>
     <string name="manga_display_page_number_details">Small, at the bottom of the page</string>
     <string name="manga_display_pair_sideways">Two pages when held sideways</string>
@@ -2996,7 +3004,7 @@
     <string name="manga_none_bookmarked">No bookmarked chapters. Hold a chapter to bookmark it.</string>
     <string name="manga_none_unread">Everything here is read.</string>
     <string name="settings_manga_display_summary">Darker, warmer or grey pages, background, taps, rotation, page number, two pages</string>
-    <string name="search_words_manga_display">manga webtoon strip continuous reading mode direction zoom fit scale size width height wide landscape double page split halves gray grey grayscale greyscale background tap zones edges brightness dim dark night warm blue light filter colour color invert rotation rotate orientation lock landscape portrait page number crop border margins spread double panel panels guided view frame</string>
+    <string name="search_words_manga_display">manga webtoon strip continuous reading mode direction zoom fit scale size width height wide landscape double page split halves gray grey grayscale greyscale background tap zones edges bubble text brightness dim dark night warm blue light filter colour color invert rotation rotate orientation lock landscape portrait page number crop border margins padding gap spread double panel panels guided view frame</string>
     <string name="manga_add">Add manga</string>
     <string name="manga_add_folder">Add manga folder</string>
     <string name="manga_add_folder_details">Mihon: choose the folder “Mihon” itself, not “downloads” inside it. Then the chapters you read there are marked as read here too.</string>
@@ -3040,6 +3048,8 @@
     <string name="manga_to_mihon_nothing">Mihon’s backup of %1$s already has everything you read here.</string>
     <string name="manga_to_mihon_unreadable">Mihon’s backup could not be read.</string>
     <string name="manga_ahead_title">Mihon is further ahead</string>
+    <!-- %1$s: date and time -->
+    <string name="manga_ahead_backup">As of its backup of %1$s. Read more since? Make a new backup in Mihon, then refresh here.</string>
     <plurals name="manga_ahead_read">
         <item quantity="one">%1$d chapter you read there is not marked here yet.</item>
         <item quantity="other">%1$d chapters you read there are not marked here yet.</item>
@@ -3175,6 +3185,8 @@
     <string name="manga_mark_read">Mark as read</string>
     <string name="manga_mark_unread">Mark as unread</string>
     <string name="manga_status_read">Read</string>
+    <!-- %1$d: page; a chapter that was finished before -->
+    <string name="manga_status_read_again">Reading again, page %1$d of %2$d</string>
     <string name="manga_status_unread">Unread</string>
     <string name="manga_page">Page %1$d</string>
     <string name="manga_pages_of">Pages %1$s of %2$d</string>

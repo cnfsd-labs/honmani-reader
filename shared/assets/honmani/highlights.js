@@ -32,6 +32,8 @@
   if (!(window.CSS && CSS.highlights && window.Highlight)) return;
 
   const COLORS = 4;
+  /** What ttu names the sections of an EPUB and of a plain text. */
+  const SECTION_SELECTOR = '[id^="ttu-"], [id^="section-"]';
   const NAMES = Array.from({ length: COLORS }, (_, i) => `honmani-hl-${i}`);
   /** Yellow, green, blue, pink. */
   const RGB = ['255, 213, 0', '60, 200, 100', '70, 150, 255', '255, 90, 160'];
@@ -115,8 +117,8 @@
   function sectionRoots() {
     if (!root || !sections) return [];
     const found = [];
-    const candidates = root.matches('[id^="ttu-"]') ? [root] : [];
-    for (const element of [...candidates, ...root.querySelectorAll('[id^="ttu-"]')]) {
+    const candidates = root.matches(SECTION_SELECTOR) ? [root] : [];
+    for (const element of [...candidates, ...root.querySelectorAll(SECTION_SELECTOR)]) {
       if (sections.has(element.id)) found.push({ element, start: sections.get(element.id) });
     }
     return found;
@@ -500,7 +502,7 @@
     }
   }
 
-  window.honmaniHighlights = { measure, idAt, count, rangeAt };
+  window.honmaniHighlights = { measure, idAt, count, rangeAt, ready: () => sections !== null };
 
   listen();
   const check = () => {

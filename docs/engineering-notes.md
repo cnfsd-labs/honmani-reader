@@ -131,6 +131,7 @@ area, only if the code can't show it: the reason and what breaks otherwise, not 
   its fade, whose picture would stand still over the slide. `open` waits for the settled page.
 - ttu reads TXT as UTF-8 or Shift_JIS only and drops furigana: `TextEncoding` converts to UTF-8 and
   Aozora texts become EPUBs (`AozoraText`, `AozoraEpub`); the hash stays the original file's.
+  A plain text's sections (`section-N`, for highlights and read-along) are worked out by `EpubPositions.plainTextSections`, a copy of ttu's `generate-txt-html.ts`: change both together.
 - **History of ッツ and Hoshi Reader** (`TtuHistory`): their zip export becomes a `BackupFile`, so the restore merges it and a second import adds nothing. It names books by title only: the key
   is `ttu:` + the title without spaces and widths, found in the library or waiting until a book of that title is added. Its days carry the device `ttu`: they add to what was read here on the same day
   and never go to Refold. A sync file leaves out what still waits (its key would change with the book and count twice). Hoshi's other backup (`.hoshi`) is not read.

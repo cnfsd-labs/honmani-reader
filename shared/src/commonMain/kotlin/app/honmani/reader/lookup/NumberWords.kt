@@ -21,6 +21,14 @@ internal object NumberWords {
         return if (value == 0) null else kanji(value) + rest
     }
 
+    /** The length of the counter of several characters [text] begins with: 3時間 is no 三時 with 間 after it. 0: none. */
+    fun longCounter(text: String): Int = LONG_COUNTERS.filter(text::startsWith).maxOfOrNull { it.length } ?: 0
+
+    private val LONG_COUNTERS = listOf(
+        "時間", "分間", "秒間", "日間", "週間", "ヶ月", "か月", "カ月", "ヵ月", "ケ月", "箇月", "ヶ月間", "か月間", "カ月間", "ヵ月間", "年間", "年生", "年目", "年前", "年後",
+        "日目", "回目", "番目", "度目", "人目", "人前", "人分", "人組", "分前", "分後", "時間目", "時間前", "時間後", "日前", "日後", "週間前", "週間後", "周年", "号室", "番線",
+    )
+
     private fun kanji(value: Int): String = buildString {
         var left = value
         for ((size, sign) in listOf(1000 to '千', 100 to '百', 10 to '十')) {

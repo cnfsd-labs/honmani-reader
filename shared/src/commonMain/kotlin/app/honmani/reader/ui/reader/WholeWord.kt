@@ -43,11 +43,19 @@ class WholeWord(
     private suspend fun number(tap: TapLookup): Pair<TapLookup, LookupResult>? {
         val at = tap.sentenceOffset
         val onDigit = tap.sentence.getOrNull(at)?.let(NumberWords::isDigit) ?: return null
-        if (!onDigit && (at == 0 || !NumberWords.isDigit(tap.sentence[at - 1]))) return null
-        val start = at - tap.sentence.take(at).takeLastWhile(NumberWords::isDigit).length
+        // Where the digits before the tap end: right before it, or before the longer counter it is inside (間 of 3時間).
+        val end = if (onDigit) at else (at downTo maxOf(1, at - 3)).firstOrNull {
+            NumberWords.isDigit(tap.sentence[it - 1]) && (it == at || it + NumberWords.longCounter(tap.sentence.substring(it)) > at)
+        } ?: return null
+        val start = end - tap.sentence.take(end).takeLastWhile(NumberWords::isDigit).length
         val digits = NumberWords.digits(tap.sentence.substring(start))
+        val long = NumberWords.longCounter(tap.sentence.substring(start + digits))
         suspend fun found(word: TapLookup) = word to SentenceContext.apply(lookup(word.text, word.ruby), word.sentence, word.sentenceOffset)
-        (if (start == at) tap else tap.fromWordStart(start))?.let { found(it) }?.takeIf { (_, result) -> result.matchedLength > digits }?.let { return it }
+        (if (start == at) tap else tap.fromWordStart(start))?.let { found(it) }?.takeIf { (_, result) -> result.matchedLength > digits && result.matchedLength >= digits + long }?.let { return it }
+        if (long > 0) {
+            val whole = if (onDigit) tap.after(start + digits - at) else if (at == start + digits) tap else tap.fromWordStart(start + digits)
+            whole?.let { found(it) }?.takeIf { (_, result) -> result.matchedLength >= 2 }?.let { return it }
+        }
         if (!onDigit) return null
         val counter = tap.after(start + digits - at) ?: return null
         if (JapaneseText.isHiragana(counter.text[0])) return null

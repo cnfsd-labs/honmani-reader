@@ -126,6 +126,9 @@ class MangaShelfTest {
             assertEquals(null, volumeKeys.value)
             setVolumeKeys(false)
             setEdgeTaps(MangaEdgeTaps.ONWARD)
+            setEdgesOverText(true)
+            setStripRoom(MangaStripRoom.SOME)
+            setStripGaps(true)
         }
         val again = MangaShelfSettings(FileKeyValueStore(file))
         assertTrue(again.open.value)
@@ -133,6 +136,9 @@ class MangaShelfTest {
         assertEquals(MangaSort.UNREAD, again.sort.value)
         assertEquals(false, again.volumeKeys.value)
         assertEquals(MangaEdgeTaps.ONWARD, again.edgeTaps.value)
+        assertTrue(again.edgesOverText.value)
+        assertEquals(MangaStripRoom.SOME, again.stripRoom.value)
+        assertTrue(again.stripGaps.value)
     }
 
     @Test

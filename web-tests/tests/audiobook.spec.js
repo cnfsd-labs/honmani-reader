@@ -58,6 +58,15 @@ test('a passage in the second section is found when both are in the page (contin
   await expect.poll(() => marked(page)).toEqual(['で生']);
 });
 
+test('a passage waits for the sections of a page just opened, and is found in a plain text', async ({ page }) => {
+  await openBook(page, '<div id="section-1"><p>吾輩は猫である。</p></div>');
+  await send(page, { type: 'audiobook.mark', gen: 1, start: 0, end: 3 });
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => window.__messages.some((m) => m.type === 'audiobook.lost'))).toBe(false);
+  await sections(page, [['section-1', 0]]);
+  await expect.poll(() => marked(page)).toEqual(['吾輩は']);
+});
+
 test('clear removes the mark', async ({ page }) => {
   await openBook(page, TWO_SECTIONS);
   await sections(page, A_B);
