@@ -1902,7 +1902,7 @@
     <string name="review_remove">Remove</string>
     <!-- In the menu of the lookup panel: which meaning the word's cards show -->
     <string name="lookup_choose_meaning">Choose the meaning</string>
-    <!-- Under a word's meanings, after one was chosen for its cards -->
+    <!-- Over a word’s meanings, after one was chosen for its cards -->
     <string name="lookup_card_meaning">On your cards: %1$s</string>
     <string name="review_edit_title">Meaning of %1$s</string>
     <string name="review_edit_senses">Or choose from the dictionary</string>

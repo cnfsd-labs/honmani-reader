@@ -148,7 +148,7 @@ internal fun LookupGroupItem(
     onShowKanji: (String) -> Unit = {},
     /** The reader's furigana correction of this word (see [FuriganaOverride]); empty if none. */
     furigana: String = "",
-    /** The meaning just chosen for the word's cards, shown under its meanings; null: none. */
+    /** The meaning just chosen for the word's cards, shown over its meanings; null: none. */
     cardMeaning: String? = null,
     /** The sentence the word was tapped in, for "met before" ([MetBefore]); null shows none. */
     metIn: String? = null,
@@ -278,6 +278,13 @@ internal fun LookupGroupItem(
         val brief = detail == Detail.BRIEF
         // Grammar ("te-form · teiru") is often why a word was tapped, so it always shows.
         InflectionLabels(group)
+        if (!cardMeaning.isNullOrBlank()) {
+            Text(
+                stringResource(Res.string.lookup_card_meaning, cardMeaning),
+                style = MaterialTheme.typography.bodySmall.ja(),
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
         val sections = if (brief) group.sections.take(1) else group.sections
         var hidden = brief && group.sections.size > 1
         var moreMeanings = 0
@@ -309,13 +316,6 @@ internal fun LookupGroupItem(
             }
         }
         if (onSaveThis != null) DetailLink(stringResource(if (insteadOfSaved) Res.string.lookup_save_instead else Res.string.lookup_save_this), onSaveThis)
-        if (!cardMeaning.isNullOrBlank()) {
-            Text(
-                stringResource(Res.string.lookup_card_meaning, cardMeaning),
-                style = MaterialTheme.typography.bodySmall.ja(),
-                color = MaterialTheme.colorScheme.primary,
-            )
-        }
         underMeanings?.invoke()
         if (metIn != null) MetBefore(group.expression, group.reading, metIn)
         ExamplesRow(group.expression, group.reading, group.usuallyKana, onLookupWord)
