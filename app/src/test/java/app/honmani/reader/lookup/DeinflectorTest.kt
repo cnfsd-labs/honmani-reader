@@ -2,6 +2,7 @@ package app.honmani.reader.lookup
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class DeinflectorTest {
@@ -16,6 +17,15 @@ class DeinflectorTest {
                 val (inflected, base, wordClass) = line.split('\t')
                 Case(inflected, base, wordClass)
             }
+
+    @Test
+    fun understandingAndBeingHaveNoPotential() {
+        val texts = Deinflector.deinflect("わかれて")
+        assertTrue(texts.any { it.text == "わかれる" })
+        assertFalse(texts.any { it.text == "わかる" })
+        assertTrue(Deinflector.deinflect("わかって").any { it.text == "わかる" })
+        assertTrue(Deinflector.deinflect("よめて").any { it.text == "よむ" })
+    }
 
     @Test
     fun corpusIsLargeEnough() {

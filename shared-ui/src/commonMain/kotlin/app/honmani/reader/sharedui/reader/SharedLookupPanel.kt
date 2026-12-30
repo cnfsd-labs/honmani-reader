@@ -311,6 +311,9 @@ fun SharedLookupPanel(
     var ignoredKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
     var inAnkiKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
     var primaryUndo by remember(request) { mutableStateOf<LookupUndo?>(null) }
+    /** The word of this tap that was saved: the first result, or the one the reader chose instead ([savedInstead]). */
+    var savedKey by remember(request) { mutableStateOf<String?>(null) }
+    var savedInstead by remember(request) { mutableStateOf(false) }
     var dueKeys by remember(currentQuery) { mutableStateOf<Set<String>>(emptySet()) }
     var gradedKeys by remember(currentQuery) { mutableStateOf<Map<String, PanelReviewUndo>>(emptyMap()) }
     var statusMessage by remember(currentQuery) { mutableStateOf<String?>(null) }
@@ -356,7 +359,8 @@ fun SharedLookupPanel(
         }
         val lookupResult = try {
             withContext(Dispatchers.IO) {
-                val found = container.dictionaryLookup.lookup(currentQuery.text, currentQuery.ruby)
+                val direct = container.dictionaryLookup.lookup(currentQuery.text, currentQuery.ruby)
+                val found = if (stack.size == 1 && request.manga != null) drawnTwice(container, currentQuery.text, request.sentence, direct) else direct
                 if (stack.size == 1) SentenceContext.apply(found, request.sentence, sentenceOffset) else found
             }
         } catch (e: CancellationException) {
@@ -410,27 +414,12 @@ fun SharedLookupPanel(
             val top = grouped.first()
             // Coming back to it is no second lookup.
             if (!again && stack.size == 1 && request.origin == LookupOrigin.READER && !request.bySelection && maybeName == null) {
-                val firstGloss = top.sections.firstOrNull()?.senses?.firstOrNull()?.glosses?.joinToString("; ").orEmpty()
                 // Also when the next word is tapped meanwhile: half a record could not be taken back.
                 val recorded = withContext(Dispatchers.IO + NonCancellable) {
-                    container.lookupRecorder.recordTap(
-                        LookedUpWord(
-                            expression = top.expression,
-                            reading = top.reading,
-                            gloss = firstGloss,
-                            surface = top.source,
-                            sentence = request.sentence,
-                            surfaceStart = sentenceOffset,
-                            bookId = request.bookId,
-                            bookTitle = request.bookTitle,
-                            origin = request.origin,
-                            position = request.position,
-                            manga = request.manga,
-                            isName = top.isName,
-                        ),
-                    )
+                    container.lookupRecorder.recordTap(lookedUp(top, request, sentenceOffset).copy(isName = top.isName))
                 }
                 primaryUndo = recorded
+                savedKey = WordRepository.key(top.expression, top.reading)
                 container.keepPicture(request, sentenceOffset, top.source)
             }
             val (starred, learned, ignored, inAnki, due) = withContext(Dispatchers.IO) {
@@ -700,6 +689,27 @@ fun SharedLookupPanel(
                             isDue = wordKey in dueKeys && wordKey !in gradedKeys,
                             reviewUndo = gradedKeys[wordKey],
                             onSpeak = { container.speakWord(group.expression, group.reading) },
+                            saved = savedInstead && wordKey == savedKey,
+                            insteadOfSaved = savedKey != null,
+                            onSaveThis = if (index > 0 && stack.size == 1 && request.origin == LookupOrigin.READER && !request.bySelection && wordKey != savedKey) {
+                                {
+                                    val before = primaryUndo
+                                    // A word that was starred, sent to Anki or answered was meant, too.
+                                    val meant = savedKey?.let { it in starredKeys || it in inAnkiKeys || it in gradedKeys } == true
+                                    savedKey = wordKey
+                                    savedInstead = true
+                                    scope.launch {
+                                        primaryUndo = withContext(Dispatchers.IO + NonCancellable) {
+                                            container.lookupRecorder.keepLast()
+                                            if (before != null && !meant) container.lookupRecorder.undo(before)
+                                            container.lookupRecorder.record(lookedUp(group, request, sentenceOffset).copy(isName = group.isName))
+                                        }
+                                        container.keepPicture(request, sentenceOffset, group.source)
+                                    }
+                                }
+                            } else {
+                                null
+                            },
                             onToggleStar = {
                                 scope.launch {
                                     ensureWordSaved(container, group, request, sentenceOffset)
@@ -1009,6 +1019,17 @@ private fun SentenceContextCard(
     }
 }
 
+/** ゴシ alone in a drawing: ゴシゴシ, if the dictionary has no katakana word ゴシ but that one ([SoundEffect.doubled]). */
+private suspend fun drawnTwice(container: app.honmani.reader.sharedui.platform.HonmaniContainer, text: String, sentence: String, direct: LookupResult): LookupResult {
+    val doubled = SoundEffect.doubled(text)?.takeIf { text == sentence.trim() } ?: return direct
+    if (direct.entries.any { it.source == text && it.term.expression == text }) return direct
+    val twice = container.dictionaryLookup.lookup(doubled)
+    val found = twice.entries.filter { it.source == doubled }
+    if (found.isEmpty()) return direct
+    // The page shows it once.
+    return twice.copy(entries = found.map { it.copy(source = text) })
+}
+
 /** One result, drawn as over a book ([LookupGroupItem]), with what can be done with the word in its menu. */
 @Composable
 private fun WordEntry(
@@ -1024,6 +1045,9 @@ private fun WordEntry(
     isDue: Boolean,
     reviewUndo: PanelReviewUndo?,
     onSpeak: () -> Unit,
+    saved: Boolean,
+    insteadOfSaved: Boolean,
+    onSaveThis: (() -> Unit)?,
     onToggleStar: () -> Unit,
     onToggleLearned: () -> Unit,
     onToggleIgnored: () -> Unit,
@@ -1047,6 +1071,9 @@ private fun WordEntry(
             // Who picks the words to learn has the star at hand, as over a book.
             onSetStarred = if (picksWords) ({ onToggleStar() }) else null,
             due = isDue,
+            saved = saved,
+            onSaveThis = onSaveThis,
+            insteadOfSaved = insteadOfSaved,
             onReview = onGradeDue,
             metIn = metIn,
             underMeanings = underMeanings,
@@ -1159,6 +1186,20 @@ private fun RereadButton(reread: BubbleReread) {
     }
 }
 
+private fun lookedUp(group: LookupGroup, request: LookupRequest, sentenceOffset: Int) = LookedUpWord(
+    expression = group.expression,
+    reading = group.reading,
+    gloss = group.sections.firstOrNull()?.senses?.firstOrNull()?.glosses?.joinToString("; ").orEmpty(),
+    surface = group.source,
+    sentence = request.sentence,
+    surfaceStart = sentenceOffset,
+    bookId = request.bookId,
+    bookTitle = request.bookTitle,
+    origin = request.origin,
+    position = request.position,
+    manga = request.manga,
+)
+
 private suspend fun ensureWordSaved(
     container: app.honmani.reader.sharedui.platform.HonmaniContainer,
     group: LookupGroup,
@@ -1168,22 +1209,7 @@ private suspend fun ensureWordSaved(
     withContext(Dispatchers.IO) {
         container.lookupRecorder.keepLast()
         if (container.wordRepository.find(group.expression, group.reading) == null) {
-            val firstGloss = group.sections.firstOrNull()?.senses?.firstOrNull()?.glosses?.joinToString("; ").orEmpty()
-            container.wordRepository.record(
-                LookedUpWord(
-                    expression = group.expression,
-                    reading = group.reading,
-                    gloss = firstGloss,
-                    surface = group.source,
-                    sentence = request.sentence,
-                    surfaceStart = sentenceOffset,
-                    bookId = request.bookId,
-                    bookTitle = request.bookTitle,
-                    origin = request.origin,
-                    position = request.position,
-                    manga = request.manga,
-                ),
-            )
+            container.wordRepository.record(lookedUp(group, request, sentenceOffset))
             container.keepPicture(request, sentenceOffset, group.source)
         }
     }

@@ -52,6 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.honmani.reader.lookup.Commonness
 import app.honmani.reader.lookup.Frequency
 import app.honmani.reader.lookup.Furigana
 import app.honmani.reader.lookup.LookupGroup
@@ -60,11 +61,13 @@ import app.honmani.reader.lookup.PitchAccent
 import app.honmani.reader.lookup.PitchMora
 import app.honmani.reader.lookup.RubySegment
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
+import app.honmani.reader.sharedui.resources.lookup_frequency_rare
+import app.honmani.reader.sharedui.resources.lookup_frequency_less_common
+import app.honmani.reader.sharedui.resources.lookup_frequency_common
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.lookup_frequency_badge
 import app.honmani.reader.sharedui.resources.lookup_frequency_count_explained
 import app.honmani.reader.sharedui.resources.lookup_frequency_explained
-import app.honmani.reader.sharedui.resources.lookup_frequency_rank
 import app.honmani.reader.sharedui.resources.lookup_pitch_explained
 import app.honmani.reader.sharedui.resources.lookup_pitch_or
 import app.honmani.reader.sharedui.resources.lookup_pitch_title
@@ -334,7 +337,12 @@ internal fun FrequencyBadge(frequency: Frequency, quiet: Boolean = false) {
     // Only instantiate TooltipBox once tapped, avoiding tooltip state/position setup on every lookup.
     var tooltipRequested by remember(frequency) { mutableStateOf(false) }
     val description = stringResource(Res.string.lookup_frequency_badge, frequency.badge)
-    val label = if (frequency.rank != null) stringResource(Res.string.lookup_frequency_rank, frequency.plainDisplay) else frequency.badge
+    val label = when (frequency.commonness) {
+        null -> frequency.badge
+        Commonness.COMMON -> stringResource(Res.string.lookup_frequency_common, frequency.plainDisplay)
+        Commonness.LESS_COMMON -> stringResource(Res.string.lookup_frequency_less_common, frequency.plainDisplay)
+        Commonness.RARE -> stringResource(Res.string.lookup_frequency_rare, frequency.plainDisplay)
+    }
     val badge: @Composable (onClick: () -> Unit) -> Unit = { onClick ->
         if (quiet) {
             Text(

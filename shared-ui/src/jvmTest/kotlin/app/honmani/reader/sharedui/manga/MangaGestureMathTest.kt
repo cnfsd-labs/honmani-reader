@@ -148,7 +148,7 @@ class MangaGestureMathTest {
             tappedBubble = bubble,
         )
         assertTrue(
-            "Expected bubble zoom in [2.2, 3.5], got ${zoomed.scale}",
+            "Expected a gentle zoom, got ${zoomed.scale}",
             zoomed.scale in MangaGestureMath.DEFAULT_DOUBLE_TAP_ZOOM..MangaGestureMath.MAX_BUBBLE_ZOOM,
         )
         // Bubble center should map right onto the viewport center (500, 800).

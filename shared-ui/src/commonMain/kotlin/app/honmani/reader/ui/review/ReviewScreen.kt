@@ -168,6 +168,7 @@ import app.honmani.reader.sharedui.platform.PlatformBackHandler
 import app.honmani.reader.sharedui.platform.decodePictureWithin
 import app.honmani.reader.sharedui.platform.rememberMessages
 import app.honmani.reader.sharedui.platform.textOf
+import app.honmani.reader.sharedui.resources.review_left_due
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_cancel
 import app.honmani.reader.sharedui.resources.action_lookup_word
@@ -190,7 +191,6 @@ import app.honmani.reader.sharedui.resources.review_done_again
 import app.honmani.reader.sharedui.resources.review_done_close
 import app.honmani.reader.sharedui.resources.review_done_counts
 import app.honmani.reader.sharedui.resources.review_done_empty
-import app.honmani.reader.sharedui.resources.review_done_first_looks
 import app.honmani.reader.sharedui.resources.review_done_held_back
 import app.honmani.reader.sharedui.resources.review_done_known_words
 import app.honmani.reader.sharedui.resources.review_done_known_words_more
@@ -213,10 +213,8 @@ import app.honmani.reader.sharedui.resources.review_forgot
 import app.honmani.reader.sharedui.resources.review_from_book
 import app.honmani.reader.sharedui.resources.review_go_on_today
 import app.honmani.reader.sharedui.resources.review_got_it
-import app.honmani.reader.sharedui.resources.review_left
 import app.honmani.reader.sharedui.resources.review_left_again
 import app.honmani.reader.sharedui.resources.review_left_new
-import app.honmani.reader.sharedui.resources.review_left_new_again
 import app.honmani.reader.sharedui.resources.review_mark_known
 import app.honmani.reader.sharedui.resources.review_mark_known_note
 import app.honmani.reader.sharedui.resources.review_more
@@ -684,10 +682,12 @@ private fun ReviewTopBar(
             Text(
                 text = when {
                     card == null -> stringResource(Res.string.review_title)
-                    state.remainingNew > 0 && state.remainingAgain > 0 -> stringResource(Res.string.review_left_new_again, state.remaining, state.remainingNew, state.remainingAgain)
-                    state.remainingNew > 0 -> stringResource(Res.string.review_left_new, state.remaining, state.remainingNew)
-                    state.remainingAgain > 0 -> stringResource(Res.string.review_left_again, state.remaining, state.remainingAgain)
-                    else -> stringResource(Res.string.review_left, state.remaining)
+                    // No total: it stands still while new words are asked once more.
+                    else -> listOfNotNull(
+                        state.remainingDue.takeIf { it > 0 }?.let { stringResource(Res.string.review_left_due, it) },
+                        state.remainingNew.takeIf { it > 0 }?.let { stringResource(Res.string.review_left_new, it) },
+                        state.remainingAgain.takeIf { it > 0 }?.let { stringResource(Res.string.review_left_again, it) },
+                    ).joinToString(" · ")
                 },
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.weight(1f),
@@ -1577,15 +1577,6 @@ private fun Finished(
         if (answered > 0) {
             Spacer(Modifier.height(20.dp))
             SessionFigures(state)
-            if (state.firstLooks > 0) {
-                Text(
-                    pluralStringResource(Res.plurals.review_done_first_looks, state.firstLooks, state.firstLooks),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-            }
         }
         if (state.newlyKnown.isNotEmpty()) {
             Spacer(Modifier.height(16.dp))

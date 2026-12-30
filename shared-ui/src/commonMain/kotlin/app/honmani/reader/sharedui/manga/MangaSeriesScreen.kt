@@ -244,6 +244,12 @@ fun MangaSeriesScreen(
         selected = if (chapter.canonicalChapterKey in selected) selected - chapter.canonicalChapterKey else selected + chapter.canonicalChapterKey
     }
 
+    /** A long press on a second chapter takes those in between as well, as in Mihon. */
+    fun selectTo(chapter: MangaChapter) {
+        haptics.perform(if (selected.isEmpty()) Haptic.LongPress else Haptic.Tick)
+        selected = selectedUpTo(listed.map { it.canonicalChapterKey }, selected, chapter.canonicalChapterKey)
+    }
+
     /** Does something with the chosen chapters, which ends the choosing. Writes the whole library file. */
     fun withSelected(keys: Collection<String> = selected, action: (Collection<String>) -> Unit) {
         val chosen = keys.toList()
@@ -530,7 +536,7 @@ fun MangaSeriesScreen(
                         selected = chapter.canonicalChapterKey in selected,
                         choosing = selected.isNotEmpty(),
                         onOpen = { if (selected.isEmpty()) onOpenChapter(seriesId, chapter.canonicalChapterKey) else toggle(chapter) },
-                        onSelect = { toggle(chapter) },
+                        onSelect = { selectTo(chapter) },
                         onToggleRead = {
                             val next = if (chapter.status == MangaReadStatus.COMPLETED) {
                                 MangaReadStatus.UNREAD
@@ -1017,4 +1023,13 @@ internal fun formatChapterStatus(chapter: MangaChapter): String = when (chapter.
         }
     }
     MangaReadStatus.COMPLETED -> stringResource(Res.string.manga_status_read)
+}
+
+/** [selected] with [key] and all of [listed] between it and the nearest one selected; without [key] if it was selected. */
+internal fun selectedUpTo(listed: List<String>, selected: Set<String>, key: String): Set<String> {
+    if (key in selected) return selected - key
+    val at = listed.indexOf(key)
+    val nearest = listed.indices.filter { listed[it] in selected }.minByOrNull { kotlin.math.abs(it - at) }
+    if (at < 0 || nearest == null) return selected + key
+    return selected + listed.subList(minOf(at, nearest), maxOf(at, nearest) + 1)
 }

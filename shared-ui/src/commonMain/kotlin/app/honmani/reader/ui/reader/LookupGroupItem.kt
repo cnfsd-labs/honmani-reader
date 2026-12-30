@@ -63,6 +63,8 @@ import app.honmani.reader.lookup.LookupGroup
 import app.honmani.reader.lookup.LookupGroups
 import app.honmani.reader.lookup.Sense
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
+import app.honmani.reader.sharedui.resources.lookup_save_this
+import app.honmani.reader.sharedui.resources.lookup_save_instead
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_add_to_anki
 import app.honmani.reader.sharedui.resources.action_listen
@@ -135,6 +137,9 @@ internal fun LookupGroupItem(
     /** Removes the saved word from Words; offered from the "In Words" label. */
     onRemove: (() -> Unit)? = null,
     saved: Boolean = false,
+    /** Saves this word in place of the one the tap saved ([insteadOfSaved]) or, where it saved none, by itself; null: not offered. */
+    onSaveThis: (() -> Unit)? = null,
+    insteadOfSaved: Boolean = false,
     /** The word is due for review: Forgot / Got it under its header ([onReview] with true for Got it). */
     due: Boolean = false,
     onReview: (Boolean) -> Unit = {},
@@ -300,6 +305,7 @@ internal fun LookupGroupItem(
                 if (!allMeanings) DetailLink(stringResource(Res.string.lookup_always_all)) { appearance.setFullMeanings(true) }
             }
         }
+        if (onSaveThis != null) DetailLink(stringResource(if (insteadOfSaved) Res.string.lookup_save_instead else Res.string.lookup_save_this), onSaveThis)
         underMeanings?.invoke()
         if (metIn != null) MetBefore(group.expression, group.reading, metIn)
         ExamplesRow(group.expression, group.reading, group.usuallyKana, onLookupWord)

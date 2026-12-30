@@ -457,6 +457,35 @@ class ReaderViewModelTest {
     }
 
     @Test
+    fun anotherResultCanBeSavedInsteadOfTheFirst() {
+        val undone = mutableListOf<String?>()
+        val words = mutableSetOf<String>()
+        val model = ReaderViewModel(
+            lookup = { _, _ -> LookupResult(listOf(entry("歯", "は"), entry("葉", "は"))) },
+            compute = Dispatchers.Unconfined,
+            recordLookup = {
+                val key = WordRepository.key(it.expression, it.reading)
+                words += key
+                LookupUndo(WordUndo(words.size.toLong(), key, null, 1, 1, emptyList()), null, null)
+            },
+            undoLookup = { undone += it.key; it.key?.let(words::remove) },
+            savedAmong = { asked -> asked.map { WordRepository.key(it.first, it.second) }.filterTo(HashSet()) { it in words } },
+        )
+        model.onTap(tap("はがおちる。"))
+        val first = model.panel.value as LookupPanelState.Results
+        val (tooth, leaf) = first.groups.map { WordRepository.key(it.expression, it.reading) }
+        assertEquals(setOf(tooth), first.saved)
+
+        model.saveInstead(first.groups[1])
+
+        assertEquals(listOf<String?>(tooth), undone)
+        assertEquals(setOf(leaf), (model.panel.value as LookupPanelState.Results).saved)
+        // "Don't save this lookup" takes the chosen word back.
+        model.dontCount()
+        assertEquals(emptySet<String>(), words)
+    }
+
+    @Test
     fun starringAWordShowsAtOnceAndSavesTheWordFirst() {
         val stars = mutableListOf<Triple<String, String, Boolean>>()
         val saved = mutableSetOf<String>()

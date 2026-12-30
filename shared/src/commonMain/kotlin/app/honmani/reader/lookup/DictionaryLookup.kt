@@ -47,9 +47,19 @@ data class Frequency(
     /** [display] without Jiten's mark for a word written in kana, which reads like a misprint. */
     val plainDisplay: String get() = display.trimEnd('㋕', ' ')
 
+    /** What [rank] means for a learner; null without one. */
+    val commonness: Commonness? get() = when {
+        rank == null -> null
+        rank <= 5_000 -> Commonness.COMMON
+        rank <= 15_000 -> Commonness.LESS_COMMON
+        else -> Commonness.RARE
+    }
+
     /** "Jiten #395", as on cards; "Corpus 4242" for a count. */
     val label: String get() = "$dictionaryTitle $badge"
 }
+
+enum class Commonness { COMMON, LESS_COMMON, RARE }
 
 /** Frequency and pitch accent of one word (written form and reading). */
 data class WordMeta(

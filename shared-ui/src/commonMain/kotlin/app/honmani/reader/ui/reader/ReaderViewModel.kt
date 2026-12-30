@@ -613,6 +613,33 @@ class ReaderViewModel(
     }
 
     /**
+     * The reader says that [group], another result of the tap, is the word meant: saved in place of the one the
+     * tap saved ([replaceMatch]), or 歯 is reviewed for the は of 竹のは.
+     */
+    fun saveInstead(group: LookupGroup) {
+        val state = _panel.value as? LookupPanelState.Results ?: return
+        if (state.previous != null) return
+        val tap = state.tap
+        val key = WordRepository.key(group.expression, group.reading)
+        val first = state.groups.first()
+        viewModelScope.launch {
+            replaceMatch(tap, key)
+            if (_countedTap.value == null && tap != discarded) _countedTap.value = tap
+            val recording = recordTap(tap, group)
+            tapRecording = recording
+            recording.third.await()
+            val saved = try {
+                savedAmong(listOf(first, group).map { it.expression to it.reading })
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                emptySet()
+            }
+            updateResults(tap) { it.copy(saved = saved + key, due = null) }
+        }
+    }
+
+    /**
      * Shows [group], a result of a dictionary search, in the panel: nothing is saved until
      * [learn] (or a star or an Anki card).
      */

@@ -127,8 +127,6 @@ data class ReviewUiState(
     val wordsForgotten: Int = 0,
     /** Words forgotten at least once today, in order; known at the end of the session. */
     val missed: List<MissedWord> = emptyList(),
-    /** New words answered for the first time today: not in the review log, so named beside the count of reviews. */
-    val firstLooks: Int = 0,
     /** Estimated time on this session's answers, milliseconds. */
     val millis: Long = 0,
     /** Once finished: due cards the daily limit keeps for later (0 under a chip or without a limit). */
@@ -145,6 +143,9 @@ data class ReviewUiState(
     /** How far the session is, 0..1: the steps taken over those plus the cards left (an Again adds one). */
     val progress: Float
         get() = sessionProgress(done, remaining)
+
+    /** Reviews not asked yet in this session. */
+    val remainingDue: Int get() = (remaining - remainingNew - remainingAgain).coerceAtLeast(0)
 }
 
 /** A word forgotten today, for its end ("Worth another look"). */
@@ -603,7 +604,6 @@ class ReviewViewModel(
                 dueToday = dueToday,
                 tomorrow = tomorrow,
                 today = today,
-                firstLooks = if (card == null) reviews.passedOnce().size else 0,
             )
         }
         // The sound is asked for before the card shows, so whoever sees the card knows the sound is on its way.

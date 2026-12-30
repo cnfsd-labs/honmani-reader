@@ -27,8 +27,12 @@ fun SwipeableSnackbarHost(
                 state = state,
                 backgroundContent = {},
             ) {
-                Snackbar(snackbarData = data)
+                // Beside a long text the button leaves it a column of three words.
+                Snackbar(snackbarData = data, actionOnNewLine = data.visuals.actionLabel != null && data.visuals.message.length > LONG_TEXT)
             }
         }
     }
 }
+
+/** About two lines on a phone. */
+private const val LONG_TEXT = 80

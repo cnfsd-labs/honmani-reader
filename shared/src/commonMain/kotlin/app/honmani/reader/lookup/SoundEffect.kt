@@ -11,6 +11,10 @@ object SoundEffect {
         return letters.length in 2..8 && letters.last() == 'ッ' && letters.all { it in 'ァ'..'ヶ' || it == 'ー' }
     }
 
+    /** ゴシ beside something being scrubbed is half of ゴシゴシ, which dictionaries have; null if [text] is no such half. */
+    fun doubled(text: String): String? =
+        text.takeIf { it.length in 2..3 && it.all { c -> c in 'ァ'..'ヶ' || c == 'ー' } && it.toSet().size > 1 }?.let { it + it }
+
     fun isSound(text: String): Boolean {
         val letters = text.filter { it.isLetter() || it == 'ー' }
         if (letters.length < 3 || !letters.all(JapaneseText::isKana)) return false

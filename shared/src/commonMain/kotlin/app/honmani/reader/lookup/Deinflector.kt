@@ -91,6 +91,9 @@ private data class Rule(
 object Deinflector {
     private const val MAX_STEPS = 12
 
+    /** Understanding and being are no matter of being able to: わかれて is 別れる or 分かれる, あれる 荒れる. */
+    private val NO_POTENTIAL = setOf("わかる", "分かる", "分る", "解る", "判る", "ある", "有る", "在る")
+
     fun deinflect(text: String): List<Deinflection> {
         val results = ArrayList<Deinflection>()
         results += Deinflection(text, WordClass.ANY, emptyList())
@@ -115,6 +118,7 @@ object Deinflector {
                     rule.base.isEmpty() -> currentText.substring(0, keep)
                     else -> StringBuilder(keep + rule.base.length).append(currentText, 0, keep).append(rule.base).toString()
                 }
+                if (rule.inflections.last() == Inflection.POTENTIAL && base in NO_POTENTIAL) continue
                 val inflections = if (current.inflections.isEmpty()) rule.inflections else rule.inflections + current.inflections
                 results += Deinflection(base, rule.conditionsOut, inflections)
             }

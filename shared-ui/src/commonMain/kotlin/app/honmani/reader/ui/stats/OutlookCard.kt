@@ -47,6 +47,8 @@ internal fun OutlookCard(outlook: ReviewOutlook) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Heading(stringResource(Res.string.stats_outlook))
             Forecast(outlook.perDay)
+            // One full bar and two zeros tell nothing: it waits until there is something to compare.
+            if (outlook.settling + outlook.firm == 0) return@Column
             Spacer(Modifier.height(4.dp))
             Heading(stringResource(Res.string.stats_outlook_firm))
             Row(horizontalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.fillMaxWidth()) {

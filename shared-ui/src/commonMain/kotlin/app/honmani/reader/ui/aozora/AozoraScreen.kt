@@ -383,15 +383,12 @@ private fun WorkDetails(work: AozoraWork, download: AozoraDownload?, onAdd: () -
             stringResource(Res.string.aozora_old_kanji_details).takeIf { work.oldKanji },
         )
         work.difficulty?.let { difficulty ->
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
-                DifficultyBadge(difficulty, description = stringResource(Res.string.aozora_difficulty, difficulty), exact = true)
-                Text(
-                    stringResource(Res.string.aozora_difficulty_details, difficultyBand(difficulty)),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 8.dp),
-                )
-            }
+            Text(
+                stringResource(Res.string.aozora_difficulty_details, difficultyBand(difficulty)),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 6.dp),
+            )
         }
         for (line in details) {
             Text(

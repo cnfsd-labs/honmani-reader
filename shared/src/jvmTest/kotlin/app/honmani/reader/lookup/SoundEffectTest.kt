@@ -1,5 +1,7 @@
 package app.honmani.reader.lookup
 
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -19,5 +21,11 @@ class SoundEffectTest {
     fun katakanaCutShortMayBeASound() {
         for (sound in listOf("ポタッ", "ガシャーンッ", "バンッ！")) assertTrue(sound, SoundEffect.mayBeSound(sound))
         for (word in listOf("ポスト", "きっと", "ッ", "田中ッ", "")) assertFalse(word, SoundEffect.mayBeSound(word))
+    }
+
+    @Test
+    fun halfOfADoubledSound() {
+        assertEquals("ゴシゴシ", SoundEffect.doubled("ゴシ"))
+        for (other in listOf("ごし", "ガガ", "ゴ", "ドキドキ", "越し")) assertNull(other, SoundEffect.doubled(other))
     }
 }

@@ -164,6 +164,7 @@ import app.honmani.reader.sharedui.platform.LocalPlatformActions
 import app.honmani.reader.sharedui.platform.MangaLookupRequest
 import app.honmani.reader.sharedui.platform.PlatformBackHandler
 import app.honmani.reader.sharedui.platform.decodeImageBitmap
+import app.honmani.reader.sharedui.resources.manga_draw_box_short
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_back
 import app.honmani.reader.sharedui.resources.action_dismiss
@@ -1874,6 +1875,14 @@ fun MangaViewerScreen(
                             // Leaves room for the button on a narrow screen.
                             modifier = Modifier.weight(1f, fill = false),
                         )
+                        // Drawn letters are read once their place is known.
+                        if (msg == Res.string.manga_region_empty) TextButton(
+                            onClick = {
+                                statusBanner = null
+                                drawBoxMode = true
+                                hudVisible = false
+                            },
+                        ) { Text(stringResource(Res.string.manga_draw_box_short)) }
                         IconButton(
                             onClick = { statusBanner = null },
                             modifier = Modifier.size(28.dp),

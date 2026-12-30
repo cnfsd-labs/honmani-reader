@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.honmani.reader.data.review.ReviewSummary
+import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.progress_retention_value
 import app.honmani.reader.sharedui.resources.progress_review_coming
@@ -47,7 +48,6 @@ import app.honmani.reader.sharedui.resources.progress_reviews
 import app.honmani.reader.sharedui.resources.review_start
 import app.honmani.reader.sharedui.resources.stats_today
 import app.honmani.reader.ui.PullDownSheet
-import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import kotlin.math.roundToInt
@@ -108,7 +108,8 @@ private fun Remembered(label: String, share: Pair<Double, Int>?) = Row(verticalA
 private fun Month(days: List<Int>) {
     val locale = LocalLocale.current.platformLocale
     val date = remember(locale) { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale) }
-    val last = remember(days.size) { LocalDate.now().plusDays(days.size - 1L) }
+    val clock = LocalHonmaniContainer.current.dayClock
+    val last = remember(days.size) { clock.today().plusDays(days.size - 1L) }
     val most = days.max().coerceAtLeast(1)
     val perDay = (days.sum().toDouble() / days.size).roundToInt()
     val spoken = pluralStringResource(Res.plurals.progress_review_per_day, perDay, perDay)
@@ -139,7 +140,8 @@ internal fun Forecast(days: List<Int>) {
     // Two weeks: one letter a day.
     val narrow = days.size > 7
     val weekday = remember(locale, narrow) { DateTimeFormatter.ofPattern(if (narrow) "EEEEE" else "EEE", locale) }
-    val today = remember { LocalDate.now() }
+    // Until the hour the day starts at, "today" is still the evening before.
+    val today = LocalHonmaniContainer.current.dayClock.today()
     val most = days.max().coerceAtLeast(1)
     Row(horizontalArrangement = Arrangement.spacedBy(if (narrow) 4.dp else 8.dp), verticalAlignment = Alignment.Bottom, modifier = Modifier.fillMaxWidth()) {
         days.forEachIndexed { index, cards ->

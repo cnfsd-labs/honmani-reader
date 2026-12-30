@@ -53,7 +53,7 @@ object MangaGestureMath {
     const val MAX_SCALE: Float = 5f
     const val ZOOMED_THRESHOLD: Float = 1.05f
     const val DEFAULT_DOUBLE_TAP_ZOOM: Float = 2.2f
-    const val MAX_BUBBLE_ZOOM: Float = 3.5f
+    const val MAX_BUBBLE_ZOOM: Float = 2.6f
 
     /** A small panel is not blown up further, and one has this much of the view around it. */
     const val MAX_PANEL_ZOOM: Float = 3f

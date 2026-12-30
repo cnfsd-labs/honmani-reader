@@ -900,6 +900,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
                         onAddToAnki = { group -> anki.whenReady { viewModel.addToAnki(group) } },
                         showAnki = ankiEnabled,
                         onSetStarred = viewModel::setStarred,
+                        onSaveInstead = viewModel::saveInstead,
                         onSetIgnored = viewModel::setIgnored,
                         onMarkLearned = viewModel::markLearned,
                         onReview = viewModel::reviewWord,
@@ -1525,6 +1526,8 @@ private fun FirstBookHints(
             if (turnShown) return@LaunchedEffect
             turnShown = true
             snackbar.showSnackbar(turn, withDismissAction = true, duration = SnackbarDuration.Indefinite)
+            // Turning the page ends this effect; whoever comes here closed it by hand, and it names the menu as well.
+            onTurnHintDone()
             return@LaunchedEffect
         }
         // The banner lies over the edge it speaks of.

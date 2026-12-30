@@ -169,6 +169,8 @@ fun LookupPanel(
     onReadAloudHere: (() -> Unit)? = null,
     /** "+ Learn" of a word found by a search: save it to Words; null (a tap in a book, which saves by itself) shows none. */
     onLearn: ((LookupGroup) -> Unit)? = null,
+    /** Saves another result than the one the tap saved ([ReaderViewModel.saveInstead]); null: the panel saves nothing by itself. */
+    onSaveInstead: ((LookupGroup) -> Unit)? = null,
     /** "Remove from Words" of a saved word found by a search, from its "In Words" label; null offers none. */
     onRemove: ((LookupGroup) -> Unit)? = null,
     /** Forgot (false) or Got it (true) for the tapped word due for review ([LookupPanelState.Results.due]); null offers none. */
@@ -641,6 +643,14 @@ fun LookupPanel(
                                         null
                                     },
                                     saved = WordRepository.key(group.expression, group.reading) in state.saved,
+                                    onSaveThis = if (onSaveInstead != null && i > 0 && state.previous == null && !state.tap.bySelection &&
+                                        WordRepository.key(group.expression, group.reading) !in state.saved
+                                    ) {
+                                        { onSaveInstead(group) }
+                                    } else {
+                                        null
+                                    },
+                                    insteadOfSaved = state.saved.isNotEmpty(),
                                     due = onReview != null && i == 0 && state.previous == null &&
                                         state.due == WordRepository.key(group.expression, group.reading),
                                     onReview = { gotIt -> onReview?.invoke(group, gotIt) },
