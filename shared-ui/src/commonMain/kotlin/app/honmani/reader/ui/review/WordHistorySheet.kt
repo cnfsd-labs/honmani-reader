@@ -36,6 +36,7 @@ import app.honmani.reader.sharedui.resources.word_history_lasts_days
 import app.honmani.reader.sharedui.resources.word_history_none
 import app.honmani.reader.sharedui.resources.word_history_once
 import app.honmani.reader.sharedui.resources.word_history_reviews
+import app.honmani.reader.sharedui.resources.word_history_spread
 import app.honmani.reader.sharedui.resources.word_history_title
 import app.honmani.reader.sharedui.resources.word_history_twice
 import app.honmani.reader.ui.PullDownSheet
@@ -77,6 +78,9 @@ internal fun WordHistorySheet(wordId: Long, expression: String, onDismiss: () ->
                         Figure(stringResource(Res.string.word_history_forgotten), shown.forgotten.toString())
                     }
                     shown.days?.let { Figure(stringResource(Res.string.word_history_lasts), pluralStringResource(Res.plurals.word_history_lasts_days, it, it)) }
+                    if (shown.days != null) {
+                        Text(stringResource(Res.string.word_history_spread), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     shown.chance?.let { Figure(stringResource(Res.string.word_history_chance), "${(it * 100).roundToInt()}%") }
                 }
             }

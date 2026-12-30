@@ -137,6 +137,13 @@ class ReviewSession(
             val taken = queue.mapTo(HashSet()) { it.word.id }
             queue.addAll(reviews.notDueLearningCards().filter { it.word.id !in taken && filter.accepts(it.word) })
         }
+        val apart = sentencesApart(queue)
+        // Asked a moment ago in a session just left: first others, as within a session.
+        val (fresh, others) = apart.partition { item ->
+            if (item.card.state == ReviewState.NEW) item.word.id in passedOnce else startedAt - (item.card.lastReviewAt ?: 0L) < ReviewRules.AGAIN_DELAY_MS
+        }
+        queue.clear()
+        queue.addAll(others.take(RETRY_AFTER) + fresh + others.drop(RETRY_AFTER))
     }
 
     /**
@@ -331,6 +338,24 @@ class ReviewSession(
     companion object {
         /** So many cards later a forgotten one is asked again: no longer on the tongue, not yet gone. */
         const val RETRY_AFTER = 6
+
+        /** Cards between two words of one sentence, where there are others: the first would give the second away. */
+        private const val SENTENCE_GAP = 3
+
+        /** How far ahead another sentence is looked for; the order stays nearly as it was. */
+        private const val SENTENCE_REACH = 20
+
+        /** [cards] in their order, but without words of the same sentence close to each other. */
+        fun sentencesApart(cards: List<CardWithWord>): List<CardWithWord> {
+            val left = ArrayDeque(cards)
+            val placed = ArrayList<CardWithWord>(cards.size)
+            while (left.isNotEmpty()) {
+                val near = placed.takeLast(SENTENCE_GAP).mapNotNullTo(HashSet()) { it.word.lastSentence.takeIf(String::isNotBlank) }
+                val next = (0 until minOf(left.size, SENTENCE_REACH)).firstOrNull { left[it].word.lastSentence !in near } ?: 0
+                placed += left.removeAt(next)
+            }
+            return placed
+        }
 
         private var lastId = 0L
     }

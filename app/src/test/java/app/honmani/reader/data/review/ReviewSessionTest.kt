@@ -289,6 +289,42 @@ class ReviewSessionTest {
     }
 
     @Test
+    fun whatWasJustAnsweredIsNotTheFirstAfterComingBack() = runTest {
+        repeat(9) { word("字$it") }
+        fun session() = ReviewSession(reviews, words, newPerDay = 20, now = { now }, newTwice = true)
+        val left = session().also { it.start() }
+        val passed = left.current!!.word.id
+        left.answer(Grade.GOOD)
+        val forgotten = left.current!!.word.id
+        left.answer(Grade.AGAIN)
+        now += 10_000
+        val next = session().also { it.start(); it.follow(left, goOn = true) }
+        val order = buildList {
+            while (next.current != null) {
+                add(next.current!!.word.id)
+                next.bury()
+            }
+        }
+        assertEquals(9, order.size)
+        assertEquals(setOf(6, 7), setOf(order.indexOf(passed), order.indexOf(forgotten)))
+    }
+
+    @Test
+    fun wordsOfOneSentenceAreKeptApart() {
+        fun card(id: Long, sentence: String) = CardWithWord(
+            ReviewCardEntity(wordId = id, due = 0, addedAt = 0),
+            WordEntity(
+                id = id, expression = "字$id", reading = "", gloss = "", lookupCount = 1, firstLookedUpAt = 0,
+                lastLookedUpAt = 0, rankKey = 1.0, lastSentence = sentence, lastSurfaceStart = 0, lastSurfaceEnd = 0,
+            ),
+        )
+        fun order(vararg sentences: String) = ReviewSession.sentencesApart(sentences.mapIndexed { i, s -> card(i.toLong(), s) }).map { it.word.id }
+        assertEquals(listOf(0L, 2L, 3L, 4L, 1L), order("a", "a", "b", "c", "d"))
+        assertEquals("no other left", listOf(0L, 2L, 1L), order("a", "a", "b"))
+        assertEquals("without a sentence nothing is given away", listOf(0L, 1L, 2L), order("", "", ""))
+    }
+
+    @Test
     fun theRestOfASessionLeftHalfwayGoesOnWithItsCounts() = runTest {
         repeat(5) { word("字$it") }
         fun session() = ReviewSession(reviews, words, newPerDay = 10, newTwice = true)

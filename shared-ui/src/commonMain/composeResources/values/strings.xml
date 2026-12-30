@@ -1892,6 +1892,7 @@
         <item quantity="one">%1$d day</item>
         <item quantity="other">%1$d days</item>
     </plurals>
+    <string name="word_history_spread">The next review can be a day or so earlier or later, so that reviews don’t pile up.</string>
     <string name="word_history_chance">Chance that you know it now</string>
     <string name="word_history_twice">This word was new today and asked twice. Only the second answer counts as a review.</string>
     <string name="word_history_first">First time</string>
