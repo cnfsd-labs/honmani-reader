@@ -102,7 +102,8 @@ area, only if the code can't show it: the reason and what breaks otherwise, not 
   books (paragraphs longer than a screen, mobile emulation, DPR 4). `Range.getClientRects()` gives
   inline boxes, not lines. WebView paints no `text-decoration` or `-webkit-text-stroke` in CSS
   `::highlight()` (background, colour, `text-shadow` work); desktop Chromium does, so check marks on
-  the phone.
+  the phone. It also cuts characters that stand alone in their piece of text (one kanji under furigana) once a mark lies on
+  them, in vertical text; an invisible `text-shadow` on the book text prevents it (`WHOLE_CHARACTERS`).
 - History steps go through `history.go` in the page, not `WebView.goBackOrForward` (Chromium's back
   skips entries added without a tap).
 - ttu cancels clicks on `<ruby>`: the tap bridge listens in the capture phase.

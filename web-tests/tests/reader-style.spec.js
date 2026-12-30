@@ -86,6 +86,15 @@ test.describe('e-ink mode', () => {
     expect(await style(page, 'body', 'backgroundColor')).toBe('rgb(0, 0, 0)');
   });
 
+  test('an invisible shadow keeps marked characters whole in the WebView, on or off', async ({ page }) => {
+    await setUp(page, { theme: 'black-theme' });
+    await openBook(page);
+    const shadow = await style(page, '.book-content p', 'textShadow');
+    expect(shadow.match(/rgba\(0, 0, 0, 0\)/g)).toHaveLength(4);
+    await reloadWith(page, { honmaniEInk: '1' });
+    expect((await style(page, '.book-content p', 'textShadow')).match(/rgba\(0, 0, 0, 0\)/g)).toHaveLength(4);
+  });
+
   test('on: black on white, no motion, no shadows; the stored theme is untouched, and off again restores it', async ({ page }) => {
     await setUp(page, { theme: 'black-theme' });
     await openBook(page);
@@ -108,7 +117,7 @@ test.describe('e-ink mode', () => {
       await page.evaluate(() =>
         [...document.querySelectorAll('body, body *')]
           .map((e) => getComputedStyle(e))
-          .filter((s) => s.transitionDuration.split(',').some((d) => d.trim() !== '0s') || s.animationName !== 'none' || s.textShadow !== 'none' || s.boxShadow !== 'none')
+          .filter((s) => s.transitionDuration.split(',').some((d) => d.trim() !== '0s') || s.animationName !== 'none' || /rgba?\((?!0, 0, 0, 0\))/.test(s.textShadow) || s.boxShadow !== 'none')
           .length,
       ),
     ).toBe(0);

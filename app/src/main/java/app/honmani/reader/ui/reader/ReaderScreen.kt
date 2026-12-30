@@ -70,6 +70,9 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import app.honmani.reader.sharedui.resources.reader_only_starred
+import app.honmani.reader.sharedui.resources.review_lookups_starred
+import app.honmani.reader.ui.theme.LocalEInk
 import app.honmani.reader.ui.theme.PageTheme
 import app.honmani.reader.HonmaniApplication
 import app.honmani.reader.audio.UiSound
@@ -692,7 +695,9 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
         picture != null -> Color.Black
         else -> bookBackground
     }
-    BarIcons(background = frame)
+    // The search fills the screen in the page's light or dark, except on e-ink (PageTheme).
+    val pageSearch = overlays.searchShown && !atLibrary && !LocalEInk.current
+    BarIcons(background = if (pageSearch) bookBackground else frame)
     ImmersiveBars(hidden = appSettings.hidesBars(atLibrary, appOverlay))
     val looksUp by viewModel.countedTap.collectAsStateWithLifecycle()
     FirstBookHints(
@@ -1165,6 +1170,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
             }
             val lastJump by container.wayBack.place.collectAsStateWithLifecycle()
             val wayBack = place?.let { here -> lastJump?.let { current.ttuId?.let { id -> container.wayBack.from(id, here.characters) } } }
+            PageTheme(container, bookBackground) {
             ReaderMenuSheet(
                 showProgress = appSettings.showProgress,
                 syncFailure = syncFailure?.let { syncFailureReason(it) },
@@ -1345,9 +1351,12 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
                 },
                 onDismiss = viewModel::closeMenu,
             )
+            }
         }
-        ReaderAudiobookDialogs(setup, audio, current, overlays, container, scope, jumpSnackbar, atLibrary, backToMenu)
-        ReaderBookSheets(overlays, current, container, scope, jumpSnackbar, jumper, bookText, atLibrary, backToMenu, viewModel::openMenu)
+        PageTheme(container, bookBackground.takeUnless { atLibrary }) {
+            ReaderAudiobookDialogs(setup, audio, current, overlays, container, scope, jumpSnackbar, atLibrary, backToMenu)
+            ReaderBookSheets(overlays, current, container, scope, jumpSnackbar, jumper, bookText, atLibrary, backToMenu, viewModel::openMenu)
+        }
         if (overlays.reviewShown) {
             val libraryState by library.uiState.collectAsStateWithLifecycle()
             ReviewScreen(
@@ -1523,13 +1532,21 @@ private fun FirstBookHints(
     val menu = stringResource(Res.string.reader_menu_hint)
     val openMenu = stringResource(Res.string.reader_menu_hint_open)
     val saved = stringResource(Res.string.reader_saved_hint)
+    val onlyStarred = stringResource(Res.string.review_lookups_starred)
+    val starredNow = stringResource(Res.string.reader_only_starred)
     var lookedUp by rememberSaveable { mutableStateOf(false) }
     var turnShown by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(wordSaved) { if (wordSaved) lookedUp = true }
     LaunchedEffect(inBook, turnHint, pageTurned) {
         if (!inBook) return@LaunchedEffect
         if (lookedUp && container.savedWordsHint.take()) {
-            untilNextPage(saved)
+            // Who wants to pick the words says so here, before the book fills with colour.
+            val reviews = container.reviewSettings
+            val asks = !reviews.askedLookups.value && !reviews.newStarredOnly.value
+            if (untilNextPage(saved, onlyStarred.takeIf { asks }) == SnackbarResult.ActionPerformed) {
+                reviews.answerLookups(onlyStarred = true)
+                untilNextPage(starredNow)
+            }
         }
         if (!turnHint) return@LaunchedEffect
         if (!pageTurned) {

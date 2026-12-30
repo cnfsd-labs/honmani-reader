@@ -1,11 +1,12 @@
 /*
- * Honmani's reader looks that go beyond ttu's settings, injected at document start. Both are
+ * Honmani's reader looks that go beyond ttu's settings, injected at document start: always a rule that
+ * keeps marked characters whole (WHOLE_CHARACTERS), and two settings. Both are
  * read from localStorage when the page loads (Honmani's reader settings reload the page when
  * their screen closes), and each writes one <style> element, or none while it is off:
  *
  * "honmaniEInk" = "1" (off by default): for e-ink screens. On a book page (the rules apply while
  * the page has `.book-content`, so the library keeps its colours) there are no CSS transitions or
- * animations, no text or box shadows, plain black text on white (ttu's theme in
+ * animations, no visible text or box shadows, plain black text on white (ttu's theme in
  * localStorage is not touched, so turning the mode off brings the theme back as it was), and the
  * marks in the text (word marks, the lookup mark, search hits) are greys instead of colours. The
  * lookup mark and search hits are solid; the word marks are black at 8 to 39 percent, so over a
@@ -38,6 +39,14 @@
   const EINK_STYLE_ID = 'honmani-eink-style';
   const CUSTOM_STYLE_ID = 'honmani-custom-css';
 
+  /**
+   * Invisible. The WebView (seen in 159, upright text only) cuts the left side off a character that stands alone in its
+   * piece of text, such as a kanji under furigana, once a ::highlight() lies on it: it clips to the character's measured
+   * edges, turned the wrong way. A shadow widens these on every side; without blur it costs nothing.
+   */
+  const WHOLE_CHARACTERS = 'text-shadow: 0 .6em transparent, 0 -.6em transparent, .6em 0 transparent, -.6em 0 transparent';
+  const BASE_STYLE_ID = 'honmani-base-style';
+
   const H = 'html:has(.book-content)';
   const EINK_CSS = `
     ${H} { --background-color: #ffffff !important; --font-color: #000000 !important; color-scheme: light; }
@@ -45,7 +54,7 @@
     ${H} body [style^="color:"], ${H} ${BOOK_ROOT_SELECTOR}, ${H} ${BOOK_ROOT_SELECTOR} * { color: #000000 !important; }
     ${H} *, ${H} *::before, ${H} *::after {
       transition: none !important; animation: none !important; scroll-behavior: auto !important;
-      text-shadow: none !important; box-shadow: none !important;
+      ${WHOLE_CHARACTERS} !important; box-shadow: none !important;
     }
     ${H} ::highlight(honmani-learning), ${H} ::highlight(honmani-learning-fresh) { background-color: rgba(0, 0, 0, 0.25) !important; }
     ${H} ::highlight(honmani-new), ${H} ::highlight(honmani-new-fresh) { background-color: rgba(0, 0, 0, 0.12) !important; }
@@ -95,6 +104,7 @@
   }
 
   function start() {
+    addStyle(BASE_STYLE_ID, `${BOOK_ROOT_SELECTOR} { ${WHOLE_CHARACTERS}; }`);
     if (read(EINK_KEY) === '1') addStyle(EINK_STYLE_ID, EINK_CSS);
 
     const css = scopedCss(read(CSS_KEY));

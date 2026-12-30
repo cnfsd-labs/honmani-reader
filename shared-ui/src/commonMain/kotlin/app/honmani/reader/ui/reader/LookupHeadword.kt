@@ -73,6 +73,7 @@ import app.honmani.reader.sharedui.resources.lookup_pitch_explained
 import app.honmani.reader.sharedui.resources.lookup_pitch_or
 import app.honmani.reader.sharedui.resources.lookup_pitch_title
 import app.honmani.reader.sharedui.resources.lookup_show_kanji
+import app.honmani.reader.sharedui.resources.lookup_written
 import app.honmani.reader.sharedui.resources.word_starred
 import app.honmani.reader.ui.InfoDialog
 import app.honmani.reader.ui.theme.ja
@@ -404,6 +405,14 @@ internal fun FrequencyBadge(frequency: Frequency, quiet: Boolean = false) {
 /** What was undone from the tapped form to the word ("te-form · teiru") and what the word does in the sentence. */
 @Composable
 internal fun InflectionLabels(group: LookupGroup) {
+    // 勧まない with すす over it opens 進む, which no dictionary writes with 勧: said, or it looks like a wrong word.
+    if (LookupGroups.otherKanji(group)) {
+        Text(
+            text = stringResource(Res.string.lookup_written, group.source),
+            style = MaterialTheme.typography.bodySmall.ja(),
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+    }
     group.note?.let {
         Text(text = stringResource(it.labelRes()), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
     }

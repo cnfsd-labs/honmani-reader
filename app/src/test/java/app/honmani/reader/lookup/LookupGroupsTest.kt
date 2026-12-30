@@ -157,6 +157,13 @@ class LookupGroupsTest {
     }
 
     @Test
+    fun aWordFoundByItsFuriganaUnderOtherKanjiIsToldFromItsOwnSpelling() {
+        fun of(expression: String, source: String) = LookupGroups.from(LookupResult(listOf(entry(jmdict, expression, "すすむ", "to advance").copy(source = source)))).single()
+        assertEquals(true, LookupGroups.otherKanji(of("進む", "勧まない")))
+        assertEquals(listOf(false, false), listOf("進まない", "すすまない").map { LookupGroups.otherKanji(of("進む", it)) })
+    }
+
+    @Test
     fun aWordWithoutAReadingKeepsItsRank() {
         val meta = WordMeta(frequencies = listOf(Frequency("Jiten", "7", 7.0)), pitches = listOf(1))
         val groups = LookupGroups.from(LookupResult(listOf(entry(jmdict, "正面衝突", "正面衝突", "正面からぶつかること")), meta = mapOf(metaKey("正面衝突", "正面衝突") to meta)))

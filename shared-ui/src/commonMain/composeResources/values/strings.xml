@@ -799,6 +799,7 @@
     <string name="reader_turn_hint_horizontal">Swipe left for the next page. Tap a word to look it up, or the bottom edge for the menu.</string>
     <string name="reader_turn_hint_scroll">Swipe to read on. Tap a word to look it up, or the bottom edge for the menu.</string>
     <!-- Once, after the first lookup in a book -->
+    <string name="reader_only_starred">Only words you star become flashcards and are coloured now. The star is beside each word you look up; this can be changed in Review settings.</string>
     <string name="reader_saved_hint">Words you look up are saved in Words, for review, and stay marked in the book while you learn them. Particles and names are left out.</string>
     <string name="reader_menu_hint">Swipe up or tap the bottom edge for the reader menu</string>
     <string name="reader_menu_hint_open">Open it</string>
@@ -1763,6 +1764,7 @@
         <item quantity="other">%1$d words due for review</item>
     </plurals>
     <string name="review_close">Leave the review</string>
+    <string name="lookup_written">Written %1$s in the text</string>
     <string name="review_lookups_question">Which of the words you look up become flashcards?</string>
     <string name="review_lookups_note">Now it is all of them. With “Only starred” the others stay in your word list, but are not asked and not coloured in books. Changeable in Review settings.</string>
     <string name="review_lookups_starred">Only starred</string>

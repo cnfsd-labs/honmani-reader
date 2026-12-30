@@ -171,6 +171,9 @@ object LookupGroups {
 
     private val NA_ADJECTIVE = setOf("na-adj", "adj-na", "adjectival noun", "形容動詞")
 
+    /** Whether the text writes the word with a kanji the dictionary's spelling does not have. */
+    fun otherKanji(group: LookupGroup): Boolean = JapaneseText.kanjiIn(group.source).any { it !in group.expression }
+
     /** The reading [term] gives; none if a dictionary only repeats the kanji there (Wiktionary: 正面衝突 "read" 正面衝突). */
     private fun ownReading(term: TermEntity): String =
         term.reading.takeUnless { it == term.expression && JapaneseText.kanjiIn(it).isNotEmpty() }.orEmpty()
