@@ -811,7 +811,19 @@ fun MangaViewerScreen(
             return
         }
         tappedBubbleId = bubble.id
+        if (activeLookup?.bubbleId == bubble.id) container.mangaShelfSettings.wordsHintDone()
         findingWord = scope.launch {
+            val misread = bubble.engine == MangaOcrSource.LOCAL_MANGA_OCR && withContext(Dispatchers.IO) {
+                SpotText.isMisread(bubble.text, bubble.box.width * bubble.box.height) { text ->
+                    container.dictionaryLookup.lookup(text).entries.firstOrNull()?.source?.length ?: 0
+                }
+            }
+            if (misread) {
+                // As a tap on the art beside it.
+                tappedBubbleId = null
+                if (activeLookup != null) activeLookup = null else hudVisible = !hudVisible
+                return@launch
+            }
             val start = withContext(Dispatchers.IO) {
                 WordAtTap.start(bubble.text, character) { text ->
                     LookupGroups.from(container.dictionaryLookup.lookup(text)).firstOrNull()?.source?.length ?: 0

@@ -303,7 +303,8 @@ fun OnboardingScreen(
     val withNotifications = rememberWithNotifications()
     val container = LocalHonmaniContainer.current
     val spoken by container.wordRecordings.isInstalled.collectAsStateWithLifecycle()
-    var recordings by rememberSaveable { mutableStateOf(true) }
+    // Larger than the dictionaries: the reader's choice.
+    var recordings by rememberSaveable { mutableStateOf(false) }
     val download = {
         dictionaries.dismissFailures()
         // Marked started and advanced only when the downloads are queued: the permission question

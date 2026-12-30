@@ -478,9 +478,9 @@ fun SharedLookupPanel(
                 primaryUndo = recorded
                 savedKey = WordRepository.key(top.expression, top.reading)
                 container.keepPicture(request, sentenceOffset, top.source)
-                // Books say it in the page. Not together with the other hint.
+                // Books say it in the page.
                 val reviews = container.reviewSettings
-                if (request.manga != null && !wordsHint && !reviews.askedLookups.value && !reviews.newStarredOnly.value && container.savedWordsHint.take()) asksSaved = true
+                if (request.manga != null && !reviews.askedLookups.value && !reviews.newStarredOnly.value && container.savedWordsHint.take()) asksSaved = true
             }
             val (starred, learned, ignored, inAnki, due) = withContext(Dispatchers.IO) {
                 val s = container.wordRepository.starredAmong(pairs)
@@ -544,7 +544,8 @@ fun SharedLookupPanel(
                         onTapSentence = { offset -> lookUpInSentence(offset) },
                         onSpeakSentence = { say { container.wordAudio.playSentence(request.sentence) } },
                     )
-                    if (wordsHint) {
+                    // One thing at a time; the hint comes again.
+                    if (wordsHint && !asksSaved) {
                         Text(
                             text = stringResource(Res.string.manga_words_hint),
                             style = MaterialTheme.typography.labelMedium,

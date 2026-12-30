@@ -23,4 +23,14 @@ class SpotTextTest {
         assertEquals(true, worth("「ドア」"))
         assertEquals(true, worth("斉藤医院"))
     }
+
+    @Test
+    fun `only a few senseless kana in a large box are a misreading`() {
+        fun misread(text: String, area: Float) = runBlocking { SpotText.isMisread(text, area) { if (it.startsWith("ドア")) 2 else 0 } }
+        assertEquals(true, misread("ビブジ", 0.146f))
+        assertEquals("a name in a bubble", false, misread("サスケ", 0.012f))
+        assertEquals("a sound", false, misread("ドドド", 0.2f))
+        assertEquals("a sound cut short", false, misread("ガシャッ", 0.2f))
+        assertEquals("a word", false, misread("ドア", 0.2f))
+    }
 }
