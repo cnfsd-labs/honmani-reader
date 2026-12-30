@@ -106,7 +106,7 @@ data class MangaChapter(
     /** When its pages were last open here; marking it as read does not count. 0: never, or before this was kept. */
     val openedAt: Long = 0L,
 ) {
-    /** The app's own copy, imported or from a server; the files in a folder of the reader's are not the app's to delete. */
+    /** The app's own copy, imported or from a server; those in a folder of the reader's go only when the reader is told so ([MangaChapterFiles]). */
     val isOwnFile: Boolean get() = isDownloaded && watchedFolderId == MangaLibraryStore.STANDALONE_FOLDER_ID
 
     /**
@@ -531,8 +531,7 @@ class MangaLibraryStore(
             canonicalChapterKeys.mapNotNull { chapterKey ->
                 val key = seriesId to chapterKey
                 val chapter = chaptersMap[key]?.takeIf { it.isOwnFile } ?: return@mapNotNull null
-                chaptersMap[key] = chapter.copy(isDownloaded = false, fileHandle = null, mokuroHandle = null)
-                ocrCache?.purgeChapter(seriesId, chapterKey)
+                goneLocked(chapter)
                 chapter.fileHandle
             }.also {
                 recomputeSeriesStatsLocked(seriesId)
@@ -540,6 +539,21 @@ class MangaLibraryStore(
             }
         }
         files.forEach { File(it).delete() }
+    }
+
+    /** The files of those chapters were deleted ([MangaChapterFiles]); what was read is kept. */
+    fun filesGone(seriesId: String, canonicalChapterKeys: Collection<String>) {
+        if (canonicalChapterKeys.isEmpty()) return
+        changing {
+            canonicalChapterKeys.mapNotNull { chaptersMap[seriesId to it] }.forEach(::goneLocked)
+            recomputeSeriesStatsLocked(seriesId)
+            publishLocked()
+        }
+    }
+
+    private fun goneLocked(chapter: MangaChapter) {
+        chaptersMap[chapter.seriesId to chapter.canonicalChapterKey] = chapter.copy(isDownloaded = false, fileHandle = null, mokuroHandle = null)
+        ocrCache?.purgeChapter(chapter.seriesId, chapter.canonicalChapterKey)
     }
 
     /** Puts a bookmark on chapters, or takes it off. */

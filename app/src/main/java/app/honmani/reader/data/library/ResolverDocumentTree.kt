@@ -85,11 +85,10 @@ class ResolverDocumentTree(private val resolver: ContentResolver, private val tr
         null
     }
 
-    override fun delete(handle: String) {
-        try {
-            DocumentsContract.deleteDocument(resolver, Uri.parse(handle))
-        } catch (_: Exception) {
-            // Best effort.
-        }
+    override fun delete(handle: String): Boolean = try {
+        DocumentsContract.deleteDocument(resolver, Uri.parse(handle))
+    } catch (e: Exception) {
+        HonmaniLog.w("Honmani.library", "Could not delete a file in the chosen folder", e)
+        false
     }
 }

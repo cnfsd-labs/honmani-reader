@@ -70,6 +70,7 @@ import app.honmani.reader.data.manga.AniListTracker
 import app.honmani.reader.data.manga.MangaChapter
 import app.honmani.reader.data.manga.MangaCoverFinder
 import app.honmani.reader.data.manga.MangaGrader
+import app.honmani.reader.data.manga.MangaChapterFiles
 import app.honmani.reader.data.manga.MangaLibraryStore
 import app.honmani.reader.data.manga.MangaOcrCache
 import app.honmani.reader.data.manga.MangaOcrModelStore
@@ -1326,6 +1327,9 @@ abstract class HonmaniContainer {
     val mangaLibraryStore: MangaLibraryStore by lazy {
         MangaLibraryStore(filesDir, mangaOcrCache, newSeriesMode = { mangaShelfSettings.newSeriesMode.value })
     }
+
+    /** The size of manga chapters on this device, and deleting them. */
+    val mangaChapterFiles: MangaChapterFiles by lazy { MangaChapterFiles(mangaLibraryStore, ::openDocumentTree) }
 
     private val ndlFallbackLock = ReentrantLock()
     private var ndlFallbackRecognizer: ParseqRecognizer? = null

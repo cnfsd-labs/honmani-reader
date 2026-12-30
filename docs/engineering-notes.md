@@ -214,6 +214,8 @@ area, only if the code can't show it: the reason and what breaks otherwise, not 
   only voices the word's reading (太鼓 read だいこ) names no other word (`Furigana.unvoiced`); it used to put 大根 first.
 - **"The word alone"** hides the sentence on the front only; the answer shows it, its translation and its sound.
 - **One count of reviews:** the end of a review and Statistics both count the rows of the review log; a new word's first pass is in neither; the end of a review and the word's history say so. The list there is the day's forgotten words and is named so.
+- **Fitting the schedule to the reader** (not built; wants several hundred reviews): the log holds enough. A new word's first pass is not missing, as the card's memory starts
+  with the second answer. Where `at - elapsed_days` is not the row before, a lookup or reading moved the card in between (`read_day` tells which); 0 means it started anew.
 - **How much to remember** (`ReviewSchedule`: 85, 90 or 93%, in Advanced any share, FSRS parameters and a longest gap) changes intervals from a card's next answer, never cards already waiting.
   "Known" and retiring go by FSRS stability, so they don't move with it. An Anki deck shared with its options brings the reader's parameters and share (`AnkiPackage.schedule`), but only if it was
   studied: a deck of others carries its author's. AnkiWeb allows no other clients to sync (its terms), so Anki on other devices is reached through AnkiDroid.
@@ -325,6 +327,8 @@ area, only if the code can't show it: the reason and what breaks otherwise, not 
   the old state with a new date, so another device follows.
 - **What was read when** (`MangaShelf.history`) comes from the chapters' own dates (`MangaChapter.readAt`). Marking a chapter as read gives both dates the same moment,
   which is how it is told apart from reading.
+- **Deleting chapters** (`MangaChapterFiles`) reaches the reader's own folders too, but only what was selected and confirmed, never by itself. A folder of
+  pictures loses its pages and goes only when it is empty then: Android's document provider deletes a folder with everything in it. A `.mokuro` file stays.
 - **Chapter bookmarks** are in `manga-library.json` and the backup; the newer change wins, unlike "read", which never goes back in a merge.
 - **Manga chapters whose numbers start again in each volume** ("Vol.2 Ch.1") count as different chapters; the same number from two translators
   is one chapter. Every chapter of the later volumes then goes by its name (`nameKey`), not only the colliding ones, and keeps that key when the first volume is deleted.

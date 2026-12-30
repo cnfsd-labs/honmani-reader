@@ -33,6 +33,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
@@ -60,12 +61,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.honmani.reader.sharedui.resources.manga_mode_for_new
 import app.honmani.reader.sharedui.resources.manga_read_again
 import app.honmani.reader.ui.MessageHost
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -98,6 +101,7 @@ import app.honmani.reader.data.manga.MangaShelf
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.platform.LocalPlatformActions
 import app.honmani.reader.sharedui.platform.PlatformBackHandler
+import app.honmani.reader.sharedui.platform.fileSizeText
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_back
 import app.honmani.reader.sharedui.resources.action_cancel
@@ -118,8 +122,13 @@ import app.honmani.reader.sharedui.resources.manga_about_more
 import app.honmani.reader.sharedui.resources.manga_bookmark
 import app.honmani.reader.sharedui.resources.manga_bookmark_remove
 import app.honmani.reader.sharedui.resources.manga_chapters_selected
+import app.honmani.reader.sharedui.resources.manga_delete_failed
+import app.honmani.reader.sharedui.resources.manga_delete_frees
+import app.honmani.reader.sharedui.resources.manga_delete_in_folder
+import app.honmani.reader.sharedui.resources.manga_delete_in_mihons
 import app.honmani.reader.sharedui.resources.manga_delete_message
-import app.honmani.reader.sharedui.resources.manga_delete_message_some
+import app.honmani.reader.sharedui.resources.manga_delete_unread
+import app.honmani.reader.sharedui.resources.manga_delete_unread_one
 import app.honmani.reader.sharedui.resources.manga_delete_title
 import app.honmani.reader.sharedui.resources.manga_downloaded_chapters
 import app.honmani.reader.sharedui.resources.manga_filter_all
@@ -204,6 +213,7 @@ fun MangaSeriesScreen(
     // The chapters chosen to mark together, by their keys; from a long press on one.
     var selected by remember(seriesId) { mutableStateOf(emptySet<String>()) }
     var deleting by remember(seriesId) { mutableStateOf(false) }
+    var failedToDelete by remember(seriesId) { mutableStateOf(0) }
     PlatformBackHandler(onBack = { if (selected.isNotEmpty()) selected = emptySet() else onBack() })
     val removedChapters = remember(allChapters) { allChapters.filter { !it.isDownloaded } }
     val mihonInstalled = remember(actions) { actions.isMihonInstalled() }
@@ -263,23 +273,21 @@ fun MangaSeriesScreen(
     }
 
     if (deleting) {
-        val own = downloadedChapters.filter { it.canonicalChapterKey in selected && it.isOwnFile }.map { it.canonicalChapterKey }
-        AlertDialog(
-            onDismissRequest = { deleting = false },
-            title = { Text(pluralStringResource(Res.plurals.manga_delete_title, own.size, own.size)) },
-            text = {
-                Text(stringResource(if (own.size < selected.size) Res.string.manga_delete_message_some else Res.string.manga_delete_message))
+        DeleteChaptersDialog(
+            chapters = downloadedChapters.filter { it.canonicalChapterKey in selected },
+            onDismiss = { deleting = false },
+            onDelete = {
+                deleting = false
+                withSelected { keys -> failedToDelete = container.mangaChapterFiles.delete(seriesId, keys) }
             },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        deleting = false
-                        withSelected(own) { store.deleteFiles(seriesId, it) }
-                    },
-                ) { Text(stringResource(Res.string.action_delete)) }
-            },
-            dismissButton = { TextButton(onClick = { deleting = false }) { Text(stringResource(Res.string.action_cancel)) } },
         )
+    }
+    if (failedToDelete > 0) {
+        val message = pluralStringResource(Res.plurals.manga_delete_failed, failedToDelete, failedToDelete)
+        LaunchedEffect(message) {
+            snackbarHostState.showSnackbar(message, duration = SnackbarDuration.Long)
+            failedToDelete = 0
+        }
     }
 
     fun startOcr(chapter: MangaChapter) {
@@ -323,10 +331,8 @@ fun MangaSeriesScreen(
                     },
                     title = { Text(pluralStringResource(Res.plurals.manga_chapters_selected, selected.size, selected.size)) },
                     actions = {
-                        if (downloadedChapters.any { it.canonicalChapterKey in selected && it.isOwnFile }) {
-                            IconButton(onClick = { deleting = true }) {
-                                Icon(Icons.Filled.Delete, contentDescription = stringResource(Res.string.action_delete))
-                            }
+                        IconButton(onClick = { deleting = true }) {
+                            Icon(Icons.Filled.Delete, contentDescription = stringResource(Res.string.action_delete))
                         }
                         val allBookmarked = downloadedChapters.filter { it.canonicalChapterKey in selected }.all { it.bookmarked }
                         IconButton(onClick = { withSelected { store.setBookmarked(seriesId, it, !allBookmarked) } }) {
@@ -1063,5 +1069,45 @@ internal fun NewSeriesModeItem(mode: MangaReadingMode, onDone: () -> Unit) {
             onDone()
             settings.setNewSeriesMode(if (mode == standard) MangaReadingMode.RTL_PAGED else mode)
         },
+    )
+}
+
+/** Asks before the files of [chapters] go: how much room that makes, whose folder they are in and what is not read yet. */
+@Composable
+private fun DeleteChaptersDialog(chapters: List<MangaChapter>, onDismiss: () -> Unit, onDelete: () -> Unit) {
+    val container = LocalHonmaniContainer.current
+    val size by produceState(0L, chapters) {
+        value = withContext(Dispatchers.IO) {
+            chapters.groupBy { it.seriesId }.entries.sumOf { (series, own) -> container.mangaChapterFiles.size(series, own.map { it.canonicalChapterKey }) }
+        }
+    }
+    val where = remember(chapters) {
+        val folders = container.mangaLibraryStore.watchedFolders().associateBy { it.id }
+        val theirs = chapters.filterNot { it.isOwnFile }.mapNotNull { folders[it.watchedFolderId] }
+        when {
+            theirs.any { MangaShelf.isMihons(it, container.mangaFolders.backups.value[it.id] ?: 0L) } -> Res.string.manga_delete_in_mihons
+            chapters.any { !it.isOwnFile } -> Res.string.manga_delete_in_folder
+            else -> null
+        }
+    }
+    val unread = chapters.count { it.status != MangaReadStatus.COMPLETED }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(pluralStringResource(Res.plurals.manga_delete_title, chapters.size, chapters.size)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
+                if (unread > 0) {
+                    Text(
+                        if (chapters.size == 1) stringResource(Res.string.manga_delete_unread_one) else pluralStringResource(Res.plurals.manga_delete_unread, unread, unread),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                where?.let { Text(stringResource(it)) }
+                if (size > 0L) Text(stringResource(Res.string.manga_delete_frees, fileSizeText(size)))
+                Text(stringResource(Res.string.manga_delete_message))
+            }
+        },
+        confirmButton = { TextButton(onClick = onDelete) { Text(stringResource(Res.string.action_delete)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
     )
 }

@@ -26,6 +26,7 @@ import androidx.work.workDataOf
 import app.honmani.reader.HonmaniApplication
 import app.honmani.reader.R
 import app.honmani.reader.data.library.DocumentTree
+import app.honmani.reader.data.library.idOf
 import app.honmani.reader.data.library.ResolverDocumentTree
 import app.honmani.reader.data.ocr.JobCrashGuard
 import app.honmani.reader.data.readBytesAtMost
@@ -174,7 +175,7 @@ class MangaOcrWorker(
         } catch (_: IllegalArgumentException) {
             return null
         }
-        val entryId = findEntryIdByHandle(tree, fileHandle, chapter.sourceFolderId) ?: return null
+        val entryId = tree.idOf(fileHandle, chapter.sourceFolderId) ?: return null
         val source = if (chapter.isArchive) {
             MangaArchive.openTreeArchive(tree, entryId)
         } else {
@@ -218,8 +219,8 @@ class MangaOcrWorker(
         resolveLocalFile(mokuroHandle)?.takeIf { it.isFile }?.let {
             return loadLocalMokuro(mokuroHandle, source)
         }
-        val entryId = findEntryIdByHandle(tree, mokuroHandle, seriesFolderId)
-            ?: chapterFolderId?.let { findEntryIdByHandle(tree, mokuroHandle, it) }
+        val entryId = tree.idOf(mokuroHandle, seriesFolderId)
+            ?: chapterFolderId?.let { tree.idOf(mokuroHandle, it) }
             ?: return emptyMap()
         return runCatching {
             val text = tree.open(entryId)?.use {
@@ -227,37 +228,6 @@ class MangaOcrWorker(
             } ?: return emptyMap()
             MokuroParser.parseMapped(text, source.pages.map { it.name })
         }.getOrDefault(emptyMap())
-    }
-
-    private fun findEntryIdByHandle(
-        tree: DocumentTree,
-        targetHandle: String,
-        preferredParentId: String?,
-        maxDepth: Int = 4,
-    ): String? {
-        if (!preferredParentId.isNullOrEmpty()) {
-            val direct = tree.children(preferredParentId)
-            if (direct != null) {
-                for (child in direct) {
-                    val h = runCatching { tree.handleOf(child.id) }.getOrNull()
-                    if (h == targetHandle) return child.id
-                }
-            }
-        }
-        val queue = ArrayDeque<Pair<String, Int>>()
-        queue.add(tree.rootId to 0)
-        while (queue.isNotEmpty()) {
-            val (folderId, depth) = queue.removeFirst()
-            val children = tree.children(folderId) ?: continue
-            for (child in children) {
-                val h = runCatching { tree.handleOf(child.id) }.getOrNull()
-                if (h == targetHandle) return child.id
-                if (child.isFolder && depth < maxDepth) {
-                    queue.add(child.id to (depth + 1))
-                }
-            }
-        }
-        return null
     }
 
     private fun failure(

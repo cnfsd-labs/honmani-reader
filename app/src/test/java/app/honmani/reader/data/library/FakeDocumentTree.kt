@@ -29,9 +29,7 @@ class FakeDocumentTree(
         return handle
     }
 
-    override fun delete(handle: String) {
-        deleted += handle
-    }
+    override fun delete(handle: String): Boolean = deleted.add(handle)
 
     companion object {
         fun file(id: String) = TreeEntry(id, id.substringAfterLast('/'), isFolder = false)

@@ -3019,8 +3019,19 @@
         <item quantity="one">Delete %1$d chapter from this device?</item>
         <item quantity="other">Delete %1$d chapters from this device?</item>
     </plurals>
-    <string name="manga_delete_message">What you read stays in your history.</string>
-    <string name="manga_delete_message_some">Only the chapters you imported or downloaded in Honmani; those in your folders stay. What you read stays in your history.</string>
+    <string name="manga_delete_message">Your reading progress, saved words and review cards stay.</string>
+    <string name="manga_delete_frees">This frees %1$s.</string>
+    <string name="manga_delete_in_folder">The files are deleted from your own folder and cannot be brought back.</string>
+    <string name="manga_delete_in_mihons">The files are deleted from Mihon\'s folder: they are gone in Mihon as well.</string>
+    <plurals name="manga_delete_unread">
+        <item quantity="one">%1$d of them is not read to the end yet.</item>
+        <item quantity="other">%1$d of them are not read to the end yet.</item>
+    </plurals>
+    <string name="manga_delete_unread_one">It is not read to the end yet.</string>
+    <plurals name="manga_delete_failed">
+        <item quantity="one">%1$d chapter could not be deleted. Honmani may not be allowed to change this folder: add it again under Settings → Manga folders.</item>
+        <item quantity="other">%1$d chapters could not be deleted. Honmani may not be allowed to change this folder: add it again under Settings → Manga folders.</item>
+    </plurals>
     <plurals name="manga_chapters_selected">
         <item quantity="one">%1$d chapter</item>
         <item quantity="other">%1$d chapters</item>

@@ -212,6 +212,7 @@ the folder -> the settings row says "Cannot read ...", no error in the library.
 
 - Add a folder: with Mihon installed it says to choose "Mihon", not "downloads". A folder inside or around a watched one -> one entry
   stays, progress kept. Delete a chapter file and refresh -> "No longer on this device", status kept.
+- Hold a chapter in a watched folder, bin -> the question names the folder, the size and what is unread; after it the file is gone, "No longer on this device".
 - "+" → Send progress to Mihon: Mihon opens on its restore page; after Restore the chapters are read there and nothing else changed.
 - A newer Mihon `.tachibk`, refresh -> a notice; Update never goes backwards, Skip never asks again for that file.
 - "Read text in advance" -> next chapters of started series first; "OCR" on another goes first; Cancel in the notification ends it.

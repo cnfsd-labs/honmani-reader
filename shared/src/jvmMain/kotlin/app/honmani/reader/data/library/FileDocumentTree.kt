@@ -87,19 +87,20 @@ class FileDocumentTree(val root: File) : DocumentTree {
         }
     }
 
-    override fun delete(handle: String) {
+    override fun delete(handle: String): Boolean {
         try {
-            if (handle.isEmpty() || '\u0000' in handle) return
+            if (handle.isEmpty() || '\u0000' in handle) return false
             val target = Path.of(handle).toAbsolutePath().normalize()
-            if (target == rootPath || !target.startsWith(rootPath)) return
+            if (target == rootPath || !target.startsWith(rootPath)) return false
             if (Files.exists(target)) {
                 val realRoot = rootPath.toRealPath()
-                val realParent = target.parent?.toRealPath() ?: return
-                if (!realParent.startsWith(realRoot)) return
+                val realParent = target.parent?.toRealPath() ?: return false
+                if (!realParent.startsWith(realRoot)) return false
             }
-            if (!Files.isDirectory(target)) Files.deleteIfExists(target)
+            // A folder only if it is empty, else this throws.
+            return Files.deleteIfExists(target)
         } catch (_: Exception) {
-            // Best effort.
+            return false
         }
     }
 

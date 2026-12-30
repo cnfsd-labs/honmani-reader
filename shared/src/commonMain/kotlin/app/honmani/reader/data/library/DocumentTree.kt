@@ -41,6 +41,23 @@ interface DocumentTree {
     /** Makes a new file in folder [folderId] (the provider may change the name); null if it cannot. */
     fun createFile(folderId: String, mimeType: String, name: String): String?
 
-    /** Deletes a file made by [createFile], e.g. a half-written one. Never throws. */
-    fun delete(handle: String)
+    /** Deletes a file, or an empty folder. False if it could not; never throws. */
+    fun delete(handle: String): Boolean
+}
+
+/**
+ * The id of the entry whose [DocumentTree.handleOf] is [handle]: looked for in folder [parentId] first, then in every
+ * folder down to [maxDepth]; null if it is not there.
+ */
+fun DocumentTree.idOf(handle: String, parentId: String?, maxDepth: Int = 4): String? {
+    fun among(entries: List<TreeEntry>) = entries.firstOrNull { runCatching { handleOf(it.id) }.getOrNull() == handle }?.id
+    if (!parentId.isNullOrEmpty()) children(parentId)?.let(::among)?.let { return it }
+    val queue = ArrayDeque(listOf(rootId to 0))
+    while (queue.isNotEmpty()) {
+        val (folder, depth) = queue.removeFirst()
+        val entries = children(folder) ?: continue
+        among(entries)?.let { return it }
+        if (depth < maxDepth) entries.filter { it.isFolder }.mapTo(queue) { it.id to depth + 1 }
+    }
+    return null
 }
