@@ -150,14 +150,19 @@ class OcrModelStore(
         }
     }
 
-    /** Deletes all downloaded model files, staging files, and partial downloads. */
+    /** Deletes all downloaded model files, staging files, and partial downloads. Not while a download runs. */
     fun deleteAll() {
-        modelsDir.listFiles()?.forEach { file ->
-            if (file.isFile) {
-                file.delete()
+        if (!downloading.tryLock()) return
+        try {
+            modelsDir.listFiles()?.forEach { file ->
+                if (file.isFile) {
+                    file.delete()
+                }
             }
+            _isInstalled.value = false
+        } finally {
+            downloading.unlock()
         }
-        _isInstalled.value = false
     }
 
     private fun checkInstalledInternal(): Boolean =

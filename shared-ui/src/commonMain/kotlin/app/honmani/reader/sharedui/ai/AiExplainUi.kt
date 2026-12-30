@@ -1,5 +1,7 @@
 package app.honmani.reader.sharedui.ai
 
+import app.honmani.reader.sharedui.resources.ai_settings_custom_model_wrong
+import app.honmani.reader.sharedui.resources.error_key_storage
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import androidx.compose.foundation.layout.Arrangement
@@ -155,30 +157,34 @@ fun AiExplainSection(
         state.loading = true
         state.error = null
         scope.launch {
-            val ctx = if (!isFollowUp && resolveContext != null) {
-                try {
-                    resolveContext()
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
+            try {
+                val ctx = if (!isFollowUp && resolveContext != null) {
+                    try {
+                        resolveContext()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        state.activeContext
+                    }
+                } else {
                     state.activeContext
                 }
-            } else {
-                state.activeContext
-            }
-            state.activeContext = ctx
-            val priorHistory = if (isFollowUp) state.turns else emptyList()
-            when (val result = geminiClient.explainSentence(ctx, userQuestion = cleanQuestion, history = priorHistory)) {
-                is AiResult.Success -> {
-                    val asked = listOfNotNull(cleanQuestion?.let { AiTurn(GeminiClient.ROLE_USER, it) })
-                    state.turns = priorHistory + asked + AiTurn(GeminiClient.ROLE_MODEL, result.text)
-                    if (isFollowUp) state.followUpInput = "" else state.initialQuestion = ""
+                state.activeContext = ctx
+                val priorHistory = if (isFollowUp) state.turns else emptyList()
+                when (val result = geminiClient.explainSentence(ctx, userQuestion = cleanQuestion, history = priorHistory)) {
+                    is AiResult.Success -> {
+                        val asked = listOfNotNull(cleanQuestion?.let { AiTurn(GeminiClient.ROLE_USER, it) })
+                        state.turns = priorHistory + asked + AiTurn(GeminiClient.ROLE_MODEL, result.text)
+                        if (isFollowUp) state.followUpInput = "" else state.initialQuestion = ""
+                    }
+                    is AiResult.Failure -> {
+                        state.error = result.error
+                    }
                 }
-                is AiResult.Failure -> {
-                    state.error = result.error
-                }
+            } finally {
+                // Also when cancelled: the buttons wait for this.
+                state.loading = false
             }
-            state.loading = false
         }
     }
 
@@ -422,6 +428,9 @@ fun AiSettingsSection(
     var testIsError by remember { mutableStateOf(false) }
 
     val testOkLabel = stringResource(Res.string.ai_settings_test_ok)
+    val keyNotStoredLabel = stringResource(Res.string.error_key_storage)
+    // Decrypts the key: not at every recomposition.
+    val hasKey = remember(hasDedicatedKey, reuseGoogleKey, hasGoogleCloudKey) { aiSettings.resolveApiKey() != null }
 
     if (showDisclosure) {
         AlertDialog(
@@ -513,6 +522,9 @@ fun AiSettingsSection(
                             if (aiSettings.setApiKey(keyInput)) {
                                 keyInput = ""
                                 testMessage = null
+                            } else {
+                                testIsError = true
+                                testMessage = keyNotStoredLabel
                             }
                         },
                         enabled = keyInput.isNotBlank(),
@@ -578,6 +590,8 @@ fun AiSettingsSection(
                     }
                 }
 
+                val customModel = AiSettings.modelIdOrNull(customModelInput)
+                val customModelWrong = customModelInput.isNotBlank() && customModel == null
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -589,14 +603,20 @@ fun AiSettingsSection(
                         modifier = Modifier.weight(1f),
                         singleLine = true,
                         placeholder = { Text(stringResource(Res.string.ai_settings_custom_model_hint)) },
+                        isError = customModelWrong,
+                        supportingText = if (customModelWrong) {
+                            { Text(stringResource(Res.string.ai_settings_custom_model_wrong)) }
+                        } else {
+                            null
+                        },
                     )
                     OutlinedButton(
                         onClick = {
-                            val clean = AiSettings.sanitizeModel(customModelInput)
+                            val clean = customModel ?: return@OutlinedButton
                             aiSettings.setModel(clean)
                             customModelInput = if (clean in AiSettings.PRESET_MODELS) "" else clean
                         },
-                        enabled = customModelInput.isNotBlank(),
+                        enabled = customModel != null,
                     ) {
                         Text(stringResource(Res.string.ai_settings_key_save))
                     }
@@ -627,7 +647,7 @@ fun AiSettingsSection(
                                 testing = false
                             }
                         },
-                        enabled = !testing && aiSettings.resolveApiKey() != null,
+                        enabled = !testing && hasKey,
                     ) {
                         Text(stringResource(Res.string.ai_settings_test))
                     }

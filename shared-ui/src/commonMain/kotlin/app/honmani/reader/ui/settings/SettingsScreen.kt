@@ -349,8 +349,10 @@ private fun SettingsContent(
         SettingsRow.entries.filter { it.page == page && it.isShown(hasCatalogs, isDesktop) }
     }
     var query by rememberSaveable { mutableStateOf("") }
+    // Each text is read from the resources only once, not at every letter typed.
+    val texts = remember { HashMap<StringResource, String>() }
     val results = remember(query, hasCatalogs) {
-        SettingsSearch.search(query, text = { textOf(it) }).filter { it.isShown(hasCatalogs, isDesktop) }
+        SettingsSearch.search(query, text = { texts.getOrPut(it) { textOf(it) } }, SettingsEntry.entries.filter { it.isShown(hasCatalogs, isDesktop) })
     }
     val keyboard = LocalSoftwareKeyboardController.current
     // Below the list, for the thumb; in a wide window on top, where a mouse looks for it.
@@ -745,7 +747,10 @@ internal fun OcrModelsSettingsScreen(onBack: () -> Unit) {
     PlatformBackHandler(onBack = onBack)
     val container = LocalHonmaniContainer.current
     val scope = rememberCoroutineScope()
-    var cacheBytes by remember { mutableStateOf(container.mangaOcrCache.totalBytes()) }
+    val conversion by container.pdfOcrScheduler.state.collectAsStateWithLifecycle()
+    var cacheBytes by remember { mutableStateOf(0L) }
+    // One file per page read: counted beside the screen's opening.
+    LaunchedEffect(Unit) { cacheBytes = withContext(Dispatchers.IO) { container.mangaOcrCache.totalBytes() } }
     Scaffold(
         topBar = { HonmaniTopAppBar(title = stringResource(Res.string.settings_ocr_page_title), onBack = onBack) },
     ) { padding ->
@@ -762,6 +767,7 @@ internal fun OcrModelsSettingsScreen(onBack: () -> Unit) {
                 mangaOcrModelStore = container.mangaOcrModelStore,
                 ocrDownload = container.ocrModelDownload,
                 mangaOcrDownload = container.mangaOcrModelDownload,
+                converting = conversion.isActive,
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),

@@ -57,6 +57,14 @@ class AiSettingsTest {
     }
 
     @Test
+    fun aModelIdIsTakenAsGoogleWritesIt_aWrongOneIsNone() {
+        assertEquals("gemini-9-pro", AiSettings.modelIdOrNull(" models/gemini-9-pro "))
+        assertNull(AiSettings.modelIdOrNull("gemini 9 pro"))
+        assertNull(AiSettings.modelIdOrNull("models/"))
+        assertNull(AiSettings.modelIdOrNull("a".repeat(81)))
+    }
+
+    @Test
     fun decryptFailureClearsDedicatedKey() {
         val store = InMemoryKeyValueStore()
         val cipher = FakeCipher()

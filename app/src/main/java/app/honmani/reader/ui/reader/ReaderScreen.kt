@@ -70,6 +70,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import app.honmani.reader.sharedui.ai.AiExplainState
 import app.honmani.reader.sharedui.resources.reader_only_starred
 import app.honmani.reader.sharedui.resources.review_lookups_starred
 import app.honmani.reader.ui.theme.LocalEInk
@@ -909,6 +910,15 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
                         )
                     }
                 }
+                // Kept here, not in the panel's list: scrolled away there, a conversation would be gone and its question cancelled.
+                val aiState = remember(state?.firstTap) {
+                    AiExplainState(AiSentenceContext(selectedSentence = state?.firstTap?.sentence.orEmpty()))
+                }
+                val aiEnabled by container.aiSettings.enabled.collectAsStateWithLifecycle()
+                val aiHasKey by container.aiSettings.hasDedicatedKey.collectAsStateWithLifecycle()
+                val aiReusesKey by container.aiSettings.reuseGoogleCloudKey.collectAsStateWithLifecycle()
+                // Decrypts the key: not at every recomposition.
+                val aiConfigured = remember(aiEnabled, aiHasKey, aiReusesKey) { container.aiSettings.isConfigured }
                 CompositionLocalProvider(LocalBookOccurrences provides occurrences) {
                     PageTheme(container, bookBackground) {
                     LookupPanel(
@@ -955,7 +965,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
                             viewModel.ttuLibrary.show(LIBRARY_PATH)
                         },
                         highlight = state?.let { highlightControls(it.tap) },
-                        aiExplain = if (state is LookupPanelState.Results && state.tap.sentence.isNotBlank() && container.aiSettings.isConfigured) {
+                        aiExplain = if (state is LookupPanelState.Results && state.tap.sentence.isNotBlank() && aiConfigured) {
                             {
                                 val baseContext = remember(state.tap, state.groups) {
                                     AiSentenceContext(
@@ -967,6 +977,8 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
                                 }
                                 AiExplainSection(
                                     context = baseContext,
+                                    state = aiState,
+                                    scope = scope,
                                     aiSettings = container.aiSettings,
                                     geminiClient = container.geminiClient,
                                     onLookupJapanese = viewModel::lookupWord,

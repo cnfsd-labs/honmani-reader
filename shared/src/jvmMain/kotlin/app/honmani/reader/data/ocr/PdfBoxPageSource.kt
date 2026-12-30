@@ -15,14 +15,18 @@ class PdfBoxPageSource(pdfFile: File) : PdfPageSource {
     private val lock = Any()
     private var closed = false
 
-    override val metadata: PdfMetadata = run {
+    override val metadata: PdfMetadata = try {
         val info = document.documentInformation
         PdfMetadata(
             pageCount = document.numberOfPages,
-            title = info?.title?.trim()?.takeIf { it.isNotEmpty() },
-            author = info?.author?.trim()?.takeIf { it.isNotEmpty() },
+            title = realName(info?.title),
+            author = realName(info?.author),
             outline = extractOutline(document),
         )
+    } catch (e: Throwable) {
+        // Left open, Windows would not let the file go.
+        runCatching { document.close() }
+        throw e
     }
 
     override fun renderPage(pageIndex: Int, dpi: Int, maxDimension: Int): RgbImage = synchronized(lock) {

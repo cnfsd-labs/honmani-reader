@@ -230,6 +230,20 @@ class TtuLibrary(
         )
     }
 
+    /** Like [show], but waits for a page that is loading and a command that runs. */
+    suspend fun showWhenReady(path: String) {
+        while (!isIdle()) {
+            page.first { it != null }
+            mutex.withLock {}
+        }
+        show(path)
+    }
+
+    /** The book is being left: its end and its place are saved now, not after a moment's rest on the page (`book-end.js`). */
+    fun flushBook() {
+        page.value?.evaluate("window.dispatchEvent(new CustomEvent('honmani:park-flush'));")
+    }
+
     /** Opens ttu's table of contents, as its button in the reader bar does (`reader-menu.js`). */
     fun openContents() {
         page.value?.evaluate("window.honmaniReaderMenu && honmaniReaderMenu.openContents();")

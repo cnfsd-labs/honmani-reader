@@ -429,7 +429,7 @@ private fun ReaderSettingsContent(
             onChange(settings.copy(edgeTaps = it))
         }
         if (settings.edgeTaps) {
-            Section(stringResource(Res.string.reader_settings_edge_zone)) {
+            Section(stringResource(Res.string.reader_settings_edge_zone), Res.string.reader_settings_edge_zone) {
                 Choice(
                     options = listOf(
                         EdgeZone.BESIDE to Res.string.reader_settings_edge_zone_beside,
@@ -459,7 +459,7 @@ private fun ReaderSettingsContent(
             ListItem(
                 headlineContent = { Text(stringResource(Res.string.reader_settings_all)) },
                 supportingContent = { Text(stringResource(Res.string.reader_settings_all_details)) },
-                modifier = Modifier.clickable(onClick = onOpenAll),
+                modifier = Modifier.shownIfSought(Res.string.reader_settings_all).clickable(onClick = onOpenAll),
             )
         }
         Text(

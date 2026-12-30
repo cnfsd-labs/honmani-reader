@@ -115,6 +115,9 @@ test('a tap inside a word: the furigana before it goes along and the mark can be
   // Earlier than the text goes: from the tapped character.
   await reply(page, { type: 'highlight', length: 1, back: 40 });
   expect(await highlighted(page)).toEqual(['京']);
+  // Another word of the sentence, chosen in the panel, begins later.
+  await reply(page, { type: 'highlight', length: 1, back: -1 });
+  expect(await highlighted(page)).toEqual(['と']);
 });
 
 test('no ruby base is offered for a tap on its first character or on per-character furigana', async ({ page }) => {

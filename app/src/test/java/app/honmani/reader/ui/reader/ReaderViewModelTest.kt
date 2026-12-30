@@ -175,6 +175,7 @@ class ReaderViewModelTest {
         val panel = viewModel.panel.value as LookupPanelState.Results
         assertFalse(panel.canShorten)
         assertFalse(panel.canLengthen)
+        assertEquals("猫が", panel.firstTap.text)
     }
 
     @Test

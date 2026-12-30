@@ -1,5 +1,6 @@
 package app.honmani.reader.sharedui.app
 
+import androidx.compose.ui.graphics.Color
 import app.honmani.reader.sharedui.reader.LocalPageCovered
 import app.honmani.reader.ui.anki.rememberCardAccess
 import androidx.compose.foundation.layout.Box
@@ -90,16 +91,20 @@ import app.honmani.reader.ui.HomeNavigationRail
 import app.honmani.reader.ui.HomeTab
 import app.honmani.reader.ui.anki.AnkiProblemDialog
 import app.honmani.reader.ui.anki.RecordingsOffer
+import app.honmani.reader.ui.library.AddBookStart
 import app.honmani.reader.ui.library.LibraryScreen
 import app.honmani.reader.ui.library.LibraryViewModel
 import app.honmani.reader.ui.library.ReaderStage
 import app.honmani.reader.ui.library.SyncQuestionDialog
 import app.honmani.reader.ui.library.readNext
 import app.honmani.reader.ui.lookup.LookupScreen
+import app.honmani.reader.ui.onboarding.OnboardingScreen
 import app.honmani.reader.ui.progress.ProgressTab
+import app.honmani.reader.ui.reader.BookOccurrences
 import app.honmani.reader.ui.reader.BookSearchScreen
 import app.honmani.reader.ui.reader.BridgeMessage
 import app.honmani.reader.ui.reader.CLEAR_HIGHLIGHT_MESSAGE
+import app.honmani.reader.ui.reader.LocalBookOccurrences
 import app.honmani.reader.ui.reader.LocalExampleSentences
 import app.honmani.reader.ui.reader.MARKS_RESET_MESSAGE
 import app.honmani.reader.ui.reader.PictureViewer
@@ -237,6 +242,8 @@ private fun SharedHonmaniShell(
     var openEpub by remember { mutableStateOf<BookEntity?>(null) }
     var readerSettingsOpen by rememberSaveable { mutableStateOf(false) }
     var inBookSearchOpen by rememberSaveable { mutableStateOf(false) }
+    // The word of the lookup panel the search begins with; empty when opened by itself.
+    var inBookSearchFor by remember { mutableStateOf("") }
     var reviewOpen by rememberSaveable { mutableStateOf(false) }
     var dictionariesShown by rememberSaveable { mutableStateOf(false) }
     var ankiSettingsShown by rememberSaveable { mutableStateOf(false) }
@@ -328,7 +335,9 @@ private fun SharedHonmaniShell(
             bookWasOpen = true
         } else if (bookWasOpen) {
             bookWasOpen = false
-            container.ttuLibrary.show(TTU_LIBRARY_PATH)
+            container.ttuLibrary.flushBook()
+            // The page may be reloading for a jump or a setting: it goes to the list once it is there.
+            launch { container.ttuLibrary.showWhenReady(TTU_LIBRARY_PATH) }
             container.readingTracker.setVisible(false)
             // The position reached goes to the sync server now.
             container.progressSync.flush()
@@ -393,9 +402,29 @@ private fun SharedHonmaniShell(
 
     LaunchedEffect(messages) { messages.collect(::notify) }
 
+    // The first-start screen, once: not for a library that has books or dictionaries already.
+    val onboardingDone by container.onboardingSettings.done.collectAsState()
+    var onboardingChecked by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!container.onboardingSettings.done.value) {
+            val hasBooks = container.bookDao.observeAll().first().isNotEmpty()
+            if (hasBooks || container.dictionaryRepository.dictionaries.first().isNotEmpty()) container.onboardingSettings.finish()
+        }
+        onboardingChecked = true
+    }
+    var addBookOnStart by remember { mutableStateOf<AddBookStart?>(null) }
+
+    /** On from the first-start screen to the library, adding a book there by way of [start]. */
+    fun startWith(start: AddBookStart?) {
+        selectedTab = HomeTab.LIBRARY
+        addBookOnStart = start
+        container.onboardingSettings.finish()
+    }
+
     // Files dropped on the window go the way of picked ones. Out of an open book: its page would cover the messages.
     LaunchedEffect(droppedFiles) {
         droppedFiles.collect { files ->
+            container.onboardingSettings.finish()
             showLibrary()
             library.add(files.filter { it.isFile }.map { it.path })
         }
@@ -472,7 +501,15 @@ private fun SharedHonmaniShell(
                     currentAwaitShown?.invoke()
                     val text = at?.let { container.searchableBook(ttuId) }
                     if (at == null || text == null) {
+                        val here = try {
+                            container.ttuLibrary.bookmark(ttuId).first
+                        } catch (_: TtuLibraryException) {
+                            null
+                        } ?: 0L
+                        // Progress sync moved the book as it opened: "Jump back" leads to this computer's place.
+                        container.progressSync.takePlaceBefore(ttuId)?.let { container.wayBack.jumped(ttuId, it.characters, here, it.total) }
                         container.ttuLibrary.open(ttuId)
+                        if (pageAt == null) pageAt = ttuId to here
                     } else {
                         val spot = text.around(at.toInt().coerceIn(0, text.total))
                         jumpTo(ttuId, at.coerceIn(0, text.total.toLong()), text, spot?.hint.orEmpty(), spot?.match.orEmpty())
@@ -577,6 +614,7 @@ private fun SharedHonmaniShell(
             BridgeMessage.Search -> {
                 if (openEpub != null) {
                     activeLookup = null
+                    inBookSearchFor = ""
                     inBookSearchOpen = true
                 }
             }
@@ -593,9 +631,18 @@ private fun SharedHonmaniShell(
                 container.readingTracker.onPage(message.id, message.characters, message.progress)
                 container.progressSync.onPosition(message.id, message.characters)
                 pageAt = message.id to message.characters
+                // The last page's place, saved after the book was closed.
+                if (openEpub == null) container.progressSync.flush()
                 message.progress?.let { progress ->
                     scope.launch(Dispatchers.IO) { container.bookDao.setProgressByTtuId(message.id, progress) }
                 }
+            }
+            // Like the phone's: the first click only closes an open lookup.
+            is BridgeMessage.TurnPage -> if (activeLookup != null) {
+                activeLookup = null
+            } else {
+                val key = if (message.next) "PageDown" else "PageUp"
+                scope.launch { evalJs?.invoke("window.dispatchEvent(new KeyboardEvent('keydown', { code: '$key', key: '$key', bubbles: true }));") }
             }
             else -> Unit
         }
@@ -615,9 +662,50 @@ private fun SharedHonmaniShell(
             )
     }
 
-    fun markWord(length: Int) {
+    /** Marks the word of [length] characters from [start] of the sentence looked up; it may not be the one tapped. */
+    fun markWord(start: Int, length: Int) {
         val tap = lookupTap ?: return
-        pageMessages.tryEmit(highlightMessage(length, markColor, tap.tapNumber, tap.fromRubyBase, back = tap.back))
+        val earlier = tap.sentenceOffset - start
+        pageMessages.tryEmit(
+            // From the start of a word's furigana the page counts by itself, and only for the word tapped.
+            if (tap.fromRubyBase && earlier != 0) {
+                CLEAR_HIGHLIGHT_MESSAGE
+            } else {
+                highlightMessage(length, markColor, tap.tapNumber, tap.fromRubyBase, back = tap.back + earlier)
+            },
+        )
+    }
+
+    val showBookCount by container.appearanceSettings.showBookCount.collectAsState()
+    val bookHash = openEpub?.contentHash
+    val occurrences = remember(bookHash, showBookCount) {
+        bookHash?.takeIf { showBookCount }?.let { hash ->
+            BookOccurrences(
+                count = { word -> container.bookWordCounts.count(hash, word.expression, word.reading, word.usuallyKana, word.wordClasses) },
+                onSearch = { form ->
+                    activeLookup = null
+                    inBookSearchFor = form
+                    inBookSearchOpen = true
+                },
+            )
+        }
+    }
+    val bookPanel: @Composable (LookupRequest) -> Unit = { lookup ->
+        val openDictionaries = {
+            closeBook()
+            showDictionaries()
+        }
+        CompositionLocalProvider(LocalBookOccurrences provides occurrences, LocalOpenDictionaries provides openDictionaries) {
+            SharedLookupPanel(
+                request = lookup,
+                onClose = { activeLookup = null },
+                whenAnkiReady = cardAccess::whenReady,
+                resolveAiContext = { resolveEpubAiContext(lookup) },
+                onWordFound = ::markWord,
+                highlights = highlights,
+                highlightTap = lookupTap,
+            )
+        }
     }
 
     PlatformBackHandler(enabled = openEpub != null && readerVisible) {
@@ -635,8 +723,11 @@ private fun SharedHonmaniShell(
             if (readerVisible) {
                 TopAppBar(
                     title = {
+                        // The page is a window above everything drawn here: a message would be behind it.
+                        val message = snackbarHostState.currentSnackbarData?.visuals?.message
                         Text(
-                            text = openEpub?.title.orEmpty(),
+                            text = message ?: openEpub?.title.orEmpty(),
+                            color = if (message == null) Color.Unspecified else MaterialTheme.colorScheme.primary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.titleMedium.ja(),
@@ -659,6 +750,7 @@ private fun SharedHonmaniShell(
                         IconButton(
                             onClick = {
                                 activeLookup = null
+                                inBookSearchFor = ""
                                 inBookSearchOpen = true
                             },
                         ) {
@@ -698,17 +790,7 @@ private fun SharedHonmaniShell(
                         )
                     }
                     val lookup = activeLookup
-                    if (readerVisible && lookup != null) {
-                        SharedLookupPanel(
-                            request = lookup,
-                            onClose = { activeLookup = null },
-                            whenAnkiReady = cardAccess::whenReady,
-                            resolveAiContext = { resolveEpubAiContext(lookup) },
-                            onWordFound = { _, length -> markWord(length) },
-                            highlights = highlights,
-                            highlightTap = lookupTap,
-                        )
-                    }
+                    if (readerVisible && lookup != null) bookPanel(lookup)
                 }
             } else {
                 Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -723,15 +805,7 @@ private fun SharedHonmaniShell(
                     val lookup = activeLookup
                     if (readerVisible && lookup != null) {
                         Box(modifier = Modifier.align(Alignment.BottomCenter)) {
-                            SharedLookupPanel(
-                                request = lookup,
-                                onClose = { activeLookup = null },
-                                whenAnkiReady = cardAccess::whenReady,
-                                resolveAiContext = { resolveEpubAiContext(lookup) },
-                                onWordFound = { _, length -> markWord(length) },
-                                highlights = highlights,
-                                highlightTap = lookupTap,
-                            )
+                            bookPanel(lookup)
                         }
                     }
                 }
@@ -779,6 +853,7 @@ private fun SharedHonmaniShell(
                                     }
                                 }
                             },
+                            initialQuery = inBookSearchFor,
                             writtenForms = container::writtenForms,
                             onOpenHit = { hit, text ->
                                 inBookSearchOpen = false
@@ -840,6 +915,21 @@ private fun SharedHonmaniShell(
                         )
                     }
 
+                    // A moment while the app checks for books.
+                    !onboardingDone && !onboardingChecked -> Surface(modifier = Modifier.fillMaxSize()) {}
+
+                    !onboardingDone -> OnboardingScreen(
+                        onTrySample = {
+                            startWith(null)
+                            library.addSample(it)
+                        },
+                        onAddBook = { startWith(AddBookStart.FILES) },
+                        onFreeBooks = { startWith(AddBookStart.FREE_BOOKS) },
+                        onAddServer = { startWith(AddBookStart.SERVER) },
+                        onAddManga = { startWith(AddBookStart.MANGA) },
+                        onSkip = container.onboardingSettings::finish,
+                    )
+
                     else -> {
                         val counts = mapOf(HomeTab.WORDS to dueToday.size)
                         val mangaShelf by container.mangaShelfSettings.named.collectAsState()
@@ -871,6 +961,8 @@ private fun SharedHonmaniShell(
                                         viewModel = library,
                                         onShowProgress = { selectedTab = HomeTab.PROGRESS },
                                         pageCycle = libraryTaps,
+                                        addBookOnStart = addBookOnStart,
+                                        onAddBookStarted = { addBookOnStart = null },
                                         onOpenDictionaries = ::showDictionaries,
                                         onOpenMangaSeries = { seriesId -> mangaRoute = MangaRoute.Series(seriesId) },
                                         onOpenMangaChapter = { seriesId, chapterKey -> mangaRoute = MangaRoute.Viewer(seriesId, chapterKey) },

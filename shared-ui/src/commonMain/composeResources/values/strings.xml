@@ -2863,6 +2863,7 @@
     <string name="ai_settings_reuse_google_key_details">Uses your Google Cloud TTS key if no dedicated key is set. Requires the Generative Language API enabled on that Cloud project (different from a Google AI Studio key).</string>
     <string name="ai_settings_model_label">Gemini model</string>
     <string name="ai_settings_custom_model_hint">Custom model ID</string>
+    <string name="ai_settings_custom_model_wrong">A model ID has only letters, digits, dots, dashes and underscores.</string>
     <string name="ai_settings_test">Test connection</string>
     <string name="ai_settings_test_ok">Connection successful</string>
 

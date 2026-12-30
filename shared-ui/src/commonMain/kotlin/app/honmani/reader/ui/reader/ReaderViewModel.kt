@@ -109,6 +109,17 @@ sealed interface LookupPanelState {
     data class NoDictionaries(override val tap: TapLookup) : LookupPanelState
 }
 
+/** The tap in the book this panel began with, however many references were followed since. */
+val LookupPanelState.firstTap: TapLookup
+    get() {
+        val before = when (this) {
+            is LookupPanelState.Results -> previous
+            is LookupPanelState.Kanji -> previous
+            else -> null
+        } ?: return tap
+        return generateSequence(before) { it.previous }.last().tap
+    }
+
 /** The library book open in the reader. */
 data class ReadingBook(val id: Long, val title: String)
 

@@ -167,12 +167,17 @@ class MangaOcrModelStore(
         }
     }
 
-    /** Deletes all downloaded manga OCR models, staging files, and partial transfers. */
+    /** Deletes all downloaded manga OCR models, staging files, and partial transfers. Not while a download runs. */
     fun deleteAll() {
-        modelsDir.listFiles()?.forEach { file ->
-            file.deleteRecursively()
+        if (!downloading.tryLock()) return
+        try {
+            modelsDir.listFiles()?.forEach { file ->
+                file.deleteRecursively()
+            }
+            _isInstalled.value = false
+        } finally {
+            downloading.unlock()
         }
-        _isInstalled.value = false
     }
 
     private fun checkInstalledInternal(): Boolean = specs.all { spec ->

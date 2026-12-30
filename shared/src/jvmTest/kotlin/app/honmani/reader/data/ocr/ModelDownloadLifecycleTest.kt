@@ -196,6 +196,12 @@ class ModelDownloadLifecycleTest(private val kind: String) {
         assertEquals(emptyList<String>(), models.dir.list().orEmpty().toList())
     }
 
+    @Test
+    fun deletingWaitsForNoDownload_andTakesNothingAwayFromIt() = runBlocking<Unit> {
+        models.download { done, _ -> if (done > 100_000) models.delete() }
+        assertInstalled()
+    }
+
     private fun assertInstalled() {
         assertTrue(models.installed())
         assertEquals(600_000L, models.bytes())

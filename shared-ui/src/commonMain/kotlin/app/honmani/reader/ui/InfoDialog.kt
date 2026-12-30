@@ -17,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import app.honmani.reader.sharedui.reader.CoverPage
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_ok
 import app.honmani.reader.sharedui.resources.info_description
@@ -41,6 +42,7 @@ fun InfoButton(topic: String, onClick: () -> Unit, modifier: Modifier = Modifier
 /** An explanation in plain words, closed with OK. */
 @Composable
 fun InfoDialog(title: String, text: String, onDismiss: () -> Unit) {
+    CoverPage()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },

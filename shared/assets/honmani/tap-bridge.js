@@ -474,7 +474,7 @@
     style.textContent = `::highlight(${HIGHLIGHT_NAME}) { background-color: ${highlightBackground(color)}; }`;
   }
 
-  /** The place `back` characters of book text before the last tap's; null if it isn't text. */
+  /** The place `back` characters of book text before the last tap's (after it if negative); null if it isn't text. */
   function beforeTap(back) {
     const { position } = blockText(lastTap.block, lastTap.node, lastTap.index);
     const from = position + lastTap.skip - back;
@@ -485,12 +485,14 @@
 
   /**
    * Marks `length` characters of book text from the last tap, skipping furigana; from the start of
-   * the tapped ruby base when the app looked that up (`fromBase`), or from `back` characters earlier.
+   * the tapped ruby base when the app looked that up (`fromBase`), or from `back` characters earlier (later if negative).
    */
   function highlight(length, color, fromBase, learning, back) {
     clearHighlight();
     if (!lastTap || !lastTap.node.isConnected) return;
-    const start = (back > 0 && beforeTap(back)) || (fromBase && lastTap.base ? { ...lastTap.base, skip: 0 } : lastTap);
+    const moved = back ? beforeTap(back) : null;
+    if (back < 0 && !moved) return;
+    const start = moved || (fromBase && lastTap.base ? { ...lastTap.base, skip: 0 } : lastTap);
     if (!start.node.isConnected) return;
 
     const walker = textWalker(lastTap.block);

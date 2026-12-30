@@ -298,6 +298,30 @@ test.describe('desktop-input.js', () => {
     ]);
   });
 
+  test("Escape closes ttu's contents and bar first and leaves its gallery alone", async ({ page }) => {
+    await setupDesktopPage(page);
+    await page.evaluate(() => {
+      const open = ['contents', 'bar'];
+      const close = (name) => () => open[0] === name && Boolean(open.shift());
+      window.honmaniReaderMenu = { closeContents: close('contents'), closeBar: close('bar') };
+    });
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    expect(await page.evaluate(() => window.__messages)).toEqual([]);
+
+    await page.evaluate(() => {
+      const gallery = document.createElement('div');
+      gallery.className = 'z-[60]';
+      document.body.appendChild(gallery);
+    });
+    await page.keyboard.press('Escape');
+    expect(await page.evaluate(() => window.__messages)).toEqual([]);
+
+    await page.evaluate(() => document.querySelector('.z-\\[60\\]').remove());
+    await page.keyboard.press('Escape');
+    expect(await page.evaluate(() => window.__messages)).toEqual([{ type: 'reader.escape' }]);
+  });
+
   test('Space and Shift+Space turn the page in paginated mode; PageDown and PageUp are left to ttu', async ({ page }) => {
     await setupDesktopPage(page, 'paginated');
     await page.keyboard.press('Space');

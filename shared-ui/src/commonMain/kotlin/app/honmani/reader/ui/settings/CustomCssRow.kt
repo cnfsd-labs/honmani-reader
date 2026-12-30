@@ -50,7 +50,7 @@ fun CustomCssRow(css: String, onChange: (String) -> Unit) {
                 },
             )
         },
-        modifier = Modifier.clickable { open = true },
+        modifier = Modifier.shownIfSought(Res.string.reader_settings_custom_css).clickable { open = true },
     )
     if (open) {
         CustomCssDialog(css, onDismiss = { open = false }, onSave = { onChange(it); open = false })

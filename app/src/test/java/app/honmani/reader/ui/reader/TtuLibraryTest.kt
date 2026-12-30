@@ -356,6 +356,18 @@ class TtuLibraryTest {
     }
 
     @Test
+    fun aPageThatIsStillLoadingIsShownTheListOnceItIsThere() = runTest {
+        val shown = async { library.showWhenReady("/manage") }
+        runCurrent()
+        assertFalse(shown.isCompleted)
+
+        library.attach(page)
+        runCurrent()
+        assertTrue(shown.isCompleted)
+        assertTrue(page.scripts.last(), "/manage" in page.scripts.last())
+    }
+
+    @Test
     fun settingsFontsAndReimport_invalidateParkedBook() = runTest {
         library.attach(page)
 

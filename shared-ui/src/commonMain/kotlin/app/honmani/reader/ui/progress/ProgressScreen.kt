@@ -722,7 +722,7 @@ private fun ReadingCalendar(calendar: Map<LocalDate, Long>, today: LocalDate) {
                         val marked = MaterialTheme.colorScheme.onSurface
                         Canvas(
                             modifier = Modifier.weight(1f).height((cellDp + GAP) * 7 - GAP).semantics { contentDescription = summary }
-                                .pointerInput(shownFirst, weeks, today) {
+                                .pointerInput(shownFirst, weeks, today, cellDp) {
                                     detectTapGestures { at ->
                                         val step = (cellDp + GAP).toPx()
                                         val day = shownFirst.plusDays((at.x / step).toInt().coerceIn(0, weeks - 1) * 7L + (at.y / step).toInt().coerceIn(0, 6))

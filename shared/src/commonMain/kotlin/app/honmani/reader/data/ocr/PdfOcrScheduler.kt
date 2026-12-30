@@ -5,6 +5,9 @@ import kotlinx.coroutines.flow.StateFlow
 
 /** Live state of the background PDF OCR -> EPUB conversion queue. */
 sealed interface PdfOcrJobState {
+    /** A conversion runs or waits to. */
+    val isActive: Boolean get() = this is Queued || this is DownloadingModels || this is Running
+
     /** No PDF OCR job is queued, running, or waiting for acknowledgement. */
     data object Idle : PdfOcrJobState
 

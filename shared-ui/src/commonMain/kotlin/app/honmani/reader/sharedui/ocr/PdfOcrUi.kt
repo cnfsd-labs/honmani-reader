@@ -326,6 +326,8 @@ fun OcrModelsCard(
     mangaOcrModelStore: MangaOcrModelStore,
     ocrDownload: ModelDownload,
     mangaOcrDownload: ModelDownload,
+    /** A PDF is being converted with the models, or waits for them. */
+    converting: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
@@ -363,8 +365,9 @@ fun OcrModelsCard(
                 fraction = ndlDownload.fraction,
                 error = ndlDownload.error?.let { stringResource(it.messageRes()) },
                 onDownload = ocrDownload::start,
+                canDelete = !converting,
                 onDelete = {
-                    if (ndlDownload.running) return@OcrBundleRow
+                    if (ndlDownload.running || converting) return@OcrBundleRow
                     ocrDownload.clearError()
                     scope.launch {
                         withContext(Dispatchers.IO) { ocrModelStore.deleteAll() }
@@ -409,6 +412,7 @@ internal fun OcrBundleRow(
     error: String?,
     onDownload: () -> Unit,
     onDelete: () -> Unit,
+    canDelete: Boolean = true,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(
@@ -442,7 +446,7 @@ internal fun OcrBundleRow(
                 )
             }
             if (installed) {
-                OutlinedButton(onClick = onDelete, enabled = !downloading) {
+                OutlinedButton(onClick = onDelete, enabled = !downloading && canDelete) {
                     Text(stringResource(Res.string.ocr_models_delete))
                 }
             } else {

@@ -297,7 +297,11 @@ fun SharedLookupPanel(
 
     val showPrevSentence by container.appearanceSettings.showPreviousSentence.collectAsState()
     val textPercent by container.appearanceSettings.lookupTextPercent.collectAsState()
-    val aiConfigured by container.aiSettings.enabled.collectAsState()
+    val aiEnabled by container.aiSettings.enabled.collectAsState()
+    val aiHasKey by container.aiSettings.hasDedicatedKey.collectAsState()
+    val aiReusesKey by container.aiSettings.reuseGoogleCloudKey.collectAsState()
+    // Decrypts the key: not at every recomposition.
+    val aiConfigured = remember(aiEnabled, aiHasKey, aiReusesKey) { container.aiSettings.isConfigured }
 
     val stack = remember(request) {
         mutableStateListOf(LookupStackEntry(request.text, request.ruby, request.sentenceOffset))
@@ -338,10 +342,10 @@ fun SharedLookupPanel(
     var learnedKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
     var ignoredKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
     var inAnkiKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var primaryUndo by remember(request) { mutableStateOf<LookupUndo?>(null) }
+    var primaryUndo by remember(request, sentenceOffset) { mutableStateOf<LookupUndo?>(null) }
     /** The word of this tap that was saved: the first result, or the one the reader chose instead ([savedInstead]). */
-    var savedKey by remember(request) { mutableStateOf<String?>(null) }
-    var savedInstead by remember(request) { mutableStateOf(false) }
+    var savedKey by remember(request, sentenceOffset) { mutableStateOf<String?>(null) }
+    var savedInstead by remember(request, sentenceOffset) { mutableStateOf(false) }
     var dueKeys by remember(request, currentQuery) { mutableStateOf<Set<String>>(emptySet()) }
     var gradedKeys by remember(request, currentQuery) { mutableStateOf<Map<String, PanelReviewUndo>>(emptyMap()) }
     var statusMessage by remember(request, currentQuery) { mutableStateOf<String?>(null) }
@@ -588,7 +592,7 @@ fun SharedLookupPanel(
                         modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
                     )
                 }
-                if (!embedded && request.onRereadBubble != null && aiConfigured && container.aiSettings.isConfigured) {
+                if (!embedded && request.onRereadBubble != null && aiConfigured) {
                     TextButton(
                         onClick = {
                             if (rereading) return@TextButton

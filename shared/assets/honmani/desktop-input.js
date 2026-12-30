@@ -3,7 +3,8 @@
  * at document start.
  *
  * On book pages (`/b`), ignores editable controls (`input`, `textarea`, `select`, contentEditable):
- * - Escape: posts `{ type: "reader.escape" }` when no dialog/modal is open and nothing handled it.
+ * - Escape: closes ttu's contents or its bar, else posts `{ type: "reader.escape" }` when no dialog, modal or gallery is
+ *   open and nothing handled it.
  * - Ctrl+F / Meta+F: prevents the browser's find bar and posts `{ type: "reader.search" }`.
  * - Paginated mode: Space turns forward (`ArrowDown`), Shift+Space backward (`ArrowUp`), and the
  *   mouse wheel turns one page per cooldown window (~180 ms), kept from ttu. PageDown, PageUp and the arrow keys
@@ -69,6 +70,10 @@
 
     if (key === 'Escape') {
       if (event.shiftKey || event.defaultPrevented || document.querySelector(MODAL_SELECTOR)) return;
+      // ttu's gallery closes itself; its contents and its bar go before the book, as with Android's back.
+      if (document.querySelector(GALLERY_SELECTOR)) return;
+      const menu = window.honmaniReaderMenu;
+      if (menu && (menu.closeContents() || menu.closeBar())) return;
       post({ type: 'reader.escape' });
       return;
     }

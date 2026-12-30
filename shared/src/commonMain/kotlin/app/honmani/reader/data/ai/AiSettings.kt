@@ -141,9 +141,11 @@ class AiSettings(
 
         /** Validates a model ID against [MODEL_ID_PATTERN] and [MAX_MODEL_LENGTH], else [DEFAULT_MODEL]. */
         fun sanitizeModel(raw: String?): String {
-            val trimmed = raw?.trim().orEmpty()
-            if (trimmed.isEmpty() || trimmed.length > MAX_MODEL_LENGTH) return DEFAULT_MODEL
-            return if (MODEL_ID_PATTERN.matches(trimmed)) trimmed else DEFAULT_MODEL
+            return modelIdOrNull(raw) ?: DEFAULT_MODEL
         }
+
+        /** The model ID in [raw], also as Google's pages write it ("models/…"); null if it is none. */
+        fun modelIdOrNull(raw: String?): String? =
+            raw?.trim()?.removePrefix("models/")?.takeIf { it.length <= MAX_MODEL_LENGTH && MODEL_ID_PATTERN.matches(it) }
     }
 }
