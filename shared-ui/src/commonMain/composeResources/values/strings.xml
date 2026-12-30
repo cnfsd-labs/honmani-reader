@@ -3022,7 +3022,7 @@
     <string name="manga_delete_message">Your reading progress, saved words and review cards stay.</string>
     <string name="manga_delete_frees">This frees %1$s.</string>
     <string name="manga_delete_in_folder">The files are deleted from your own folder and cannot be brought back.</string>
-    <string name="manga_delete_in_mihons">The files are deleted from Mihon\'s folder: they are gone in Mihon as well.</string>
+    <string name="manga_delete_in_mihons">The files are deleted from Mihon’s folder: they are gone in Mihon as well.</string>
     <plurals name="manga_delete_unread">
         <item quantity="one">%1$d of them is not read to the end yet.</item>
         <item quantity="other">%1$d of them are not read to the end yet.</item>
