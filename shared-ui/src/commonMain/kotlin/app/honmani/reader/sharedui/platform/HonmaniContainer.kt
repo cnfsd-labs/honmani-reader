@@ -1,5 +1,6 @@
 package app.honmani.reader.sharedui.platform
 
+import app.honmani.reader.diagnostics.logWarning
 import app.honmani.reader.anki.AnkiAnswerSettings
 import app.honmani.reader.anki.AnkiAnswers
 import app.honmani.reader.anki.AnkiApi
@@ -317,8 +318,26 @@ abstract class HonmaniContainer {
     /** An Anki that takes answers from outside; null: none here. */
     protected open val ankiReviews: AnkiReviews? = null
 
-    /** Passes answers on to Anki; null without an [ankiReviews]. */
-    val ankiAnswers: AnkiAnswers? by lazy { ankiReviews?.let { AnkiAnswers(database, deckStore, it, ankiAnswerSettings) } }
+    /** Passes answers on to Anki and brings those given there; null without an [ankiReviews]. */
+    val ankiAnswers: AnkiAnswers? by lazy {
+        ankiReviews?.let { AnkiAnswers(database, deckStore, it, ankiAnswerSettings, reviewRepository, { reviewSettings.knownAfterDays.value }) }
+    }
+
+    /** Words answered in Anki meanwhile are not asked again here ([AnkiAnswers.fetch]). */
+    fun fetchAnkiAnswers() {
+        if (!ankiAnswerSettings.on.value) return
+        val answers = ankiAnswers ?: return
+        applicationScope.launch(Dispatchers.IO) {
+            try {
+                if (ankiApi.hasPermission()) answers.fetch()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Another app's provider: asked again next time.
+                logWarning("Honmani.anki", "Could not bring answers from AnkiDroid", e)
+            }
+        }
+    }
 
     /** An answer was given that Anki may want ([ankiAnswers]). */
     protected open fun planAnkiAnswers() = Unit

@@ -12,13 +12,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.honmani.reader.sharedui.platform.LocalHonmaniContainer
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.anki_answers_add_again
+import app.honmani.reader.sharedui.resources.anki_answers_came
 import app.honmani.reader.sharedui.resources.anki_answers_last
 import app.honmani.reader.sharedui.resources.anki_answers_no_deck
 import app.honmani.reader.ui.anki.rememberAnkiAccess
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
-/** The switch for passing answers on to AnkiDroid, and below it what it did or what it still lacks. */
+/** The switch for sharing answers with AnkiDroid, and below it what it did or what it still lacks. */
 @Composable
 internal fun AnkiAnswersSection() {
     val container = LocalHonmaniContainer.current
@@ -26,13 +27,17 @@ internal fun AnkiAnswersSection() {
     val settings = container.ankiAnswerSettings
     val on by settings.on.collectAsStateWithLifecycle()
     val sent by settings.lastCount.collectAsStateWithLifecycle()
+    val came by settings.lastCame.collectAsStateWithLifecycle()
     val decks by container.deckStore.decks.collectAsStateWithLifecycle(null)
     val anki = rememberAnkiAccess()
     Column {
         SettingsSwitchRow(
             SettingsEntry.ANKI_ANSWERS,
             checked = on,
-            onCheckedChange = { if (it) anki.whenReady { settings.setOn(true) } else settings.setOn(false) },
+            onCheckedChange = { if (it) anki.whenReady {
+                    settings.setOn(true)
+                    container.fetchAnkiAnswers()
+                } else settings.setOn(false) },
         )
         val status = decks?.takeIf { on }?.let { added ->
             // Decks added before their notes' numbers were kept.
@@ -40,8 +45,10 @@ internal fun AnkiAnswersSection() {
             when {
                 added.isEmpty() -> stringResource(Res.string.anki_answers_no_deck)
                 old.isNotEmpty() -> stringResource(Res.string.anki_answers_add_again, old.joinToString { it.name })
-                sent > 0 -> pluralStringResource(Res.plurals.anki_answers_last, sent, sent)
-                else -> null
+                else -> listOfNotNull(
+                    if (sent > 0) pluralStringResource(Res.plurals.anki_answers_last, sent, sent) else null,
+                    if (came > 0) pluralStringResource(Res.plurals.anki_answers_came, came, came) else null,
+                ).joinToString("\n").ifEmpty { null }
             }
         }
         if (status != null) {

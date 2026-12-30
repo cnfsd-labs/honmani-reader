@@ -34,24 +34,26 @@ class AnkiAnswersTest {
     val temp = TemporaryFolder()
 
     private val minute = 60_000L
+    private val day = 24 * 60 * minute
     private val zone = ZoneId.of("Europe/Berlin")
     private var now = LocalDateTime.of(2026, 5, 1, 12, 0).atZone(zone).toInstant().toEpochMilli()
     private lateinit var database: HonmaniDatabase
     private lateinit var reviews: ReviewRepository
     private lateinit var answers: AnkiAnswers
     private lateinit var settings: AnkiAnswerSettings
+    private lateinit var store: DeckStore
     private val anki = FakeReviews()
     private var told = 0
 
     @Before
     fun setUp() = runTest {
         database = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), HonmaniDatabase::class.java).allowMainThreadQueries().build()
-        val store = DeckStore(File(temp.root, "decks")) { now }
+        store = DeckStore(File(temp.root, "decks")) { now }
         store.add("Core") { listOf(card("犬", 1), card("猫", 2), card("鳥", null)) }
         reviews = ReviewRepository(database, now = { now }, zone = { zone }, decks = store, onAnswer = { told++ })
         settings = AnkiAnswerSettings(AndroidKeyValueStore(ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("answers", Context.MODE_PRIVATE).also { it.edit().clear().commit() }))
         settings.setOn(true, now)
-        answers = AnkiAnswers(database, store, anki, settings) { now }
+        answers = AnkiAnswers(database, store, anki, settings, reviews) { now }
         anki.note(1, "<b>犬</b>")
         anki.note(2, "猫")
         now += minute
@@ -121,6 +123,86 @@ class AnkiAnswersTest {
         assertEquals(3, anki.answered.size)
     }
 
+    private suspend fun grades(word: Long) = database.reviewDao().logsOf(word).sortedBy { it.id }.map { Grade.of(it.grade) }
+
+    @Test
+    fun anAnswerGivenInAnkiCountsHereOnceAndDoesNotGoBack() = runTest {
+        val dog = word("犬")
+        anki.rated(1, 0, Grade.AGAIN, Grade.GOOD)
+        assertEquals(1, answers.fetch())
+        assertEquals(listOf(Grade.AGAIN, Grade.GOOD), grades(dog))
+        assertTrue(reviews.card(dog)!!.due > now)
+        assertEquals("not told as an answer of Honmani's", 0, told)
+        now += 11 * minute
+        assertEquals(0, answers.fetch())
+        anki.ratedToday.clear()
+        answers.send()
+        assertEquals(emptyList<Any>(), anki.answered)
+        assertEquals(1, settings.lastCame.value)
+    }
+
+    @Test
+    fun whatHonmaniAnsweredInAnkiDoesNotComeBack() = runTest {
+        val dog = word("犬")
+        reviews.record(dog, Grade.GOOD)
+        now += 11 * minute
+        answers.send()
+        anki.rated(1, 0, Grade.GOOD)
+        // Even on a word whose review here was taken back since.
+        database.reviewDao().logsOf(dog).forEach { database.reviewDao().deleteLog(it.id) }
+        assertEquals(0, answers.fetch())
+    }
+
+    @Test
+    fun answersOfTheDaysSinceComeWithTheirDay() = runTest {
+        val dog = word("犬")
+        val cat = word("猫")
+        answers.fetch()
+        now += 3 * day
+        anki.rated(1, 2, Grade.GOOD)
+        anki.rated(2, 0, Grade.HARD)
+        assertEquals(2, answers.fetch())
+        assertEquals(reviews.today() - 2, reviews.dayOf(database.reviewDao().logsOf(dog).single().at))
+        assertEquals(reviews.today(), reviews.dayOf(database.reviewDao().logsOf(cat).single().at))
+        assertEquals(listOf(Grade.HARD), grades(cat))
+    }
+
+    @Test
+    fun aWordAnsweredHereKeepsThatAnswer_andOneStillLearnedInAnkiWaits() = runTest {
+        val dog = word("犬")
+        reviews.record(dog, Grade.GOOD)
+        anki.rated(1, 0, Grade.AGAIN)
+        val cat = word("猫")
+        anki.steps[2] = 1
+        anki.rated(2, 0, Grade.GOOD)
+        assertEquals(0, answers.fetch())
+        assertEquals(listOf(Grade.GOOD), grades(dog))
+        anki.steps[2] = 0
+        assertEquals(1, answers.fetch())
+        assertEquals(listOf(Grade.GOOD), grades(cat))
+    }
+
+    @Test
+    fun aDecksNewWordStartedInAnkiIsStartedHereToo_butNotOneDeletedHere() = runTest {
+        anki.rated(1, 0, Grade.GOOD)
+        assertEquals(1, answers.fetch())
+        val dog = database.wordDao().find("犬", "よみ")!!
+        assertEquals(1, reviews.card(dog.id)!!.reps)
+        assertTrue(store.all().single().started.isNotEmpty())
+        val cat = store.all().single().cards[1]
+        store.markStarted(store.all().single().id, listOf(cat.key))
+        anki.rated(2, 0, Grade.GOOD)
+        assertEquals(0, answers.fetch())
+    }
+
+    @Test
+    fun switchedOffNothingComes() = runTest {
+        word("犬")
+        settings.setOn(false)
+        anki.rated(1, 0, Grade.GOOD)
+        assertEquals(0, answers.fetch())
+    }
+
     @Test
     fun cardsAnkiHasItsOwnWordOnAreLeftAlone() = runTest {
         anki.ratedToday += 1L
@@ -179,6 +261,14 @@ class AnkiAnswersTest {
         var failure: Exception? = null
         private val notes = linkedMapOf<Long, AnkiNote>()
 
+        /** Note, days ago, answer. */
+        private val rated = mutableListOf<Triple<Long, Int, Grade>>()
+
+        fun rated(note: Long, daysAgo: Int, vararg grades: Grade) {
+            grades.forEach { rated += Triple(note, daysAgo, it) }
+            if (daysAgo == 0) ratedToday += note
+        }
+
         fun note(id: Long, field: String) {
             notes[id] = AnkiNote(id, 9, listOf(field, "meaning"))
         }
@@ -186,6 +276,11 @@ class AnkiAnswersTest {
         override fun search(search: String): List<AnkiNote> {
             failure?.let { throw it }
             val terms = search.split(' ')
+            if (terms.first().startsWith("rated:")) {
+                val parts = terms.first().split(':').drop(1).map(String::toInt)
+                val ids = rated.filter { (_, ago, grade) -> ago < parts[0] && (parts.size == 1 || grade.value == parts[1]) }.map { it.first }.toSet()
+                return ids.mapNotNull(notes::get).filter { "-is:learn" !in terms || (steps[it.id] ?: 0) == 0 }
+            }
             val ids = terms.first().removePrefix("nid:").split(',').map(String::toLong)
             return ids.mapNotNull(notes::get).filter { note ->
                 terms.drop(1).all { term ->

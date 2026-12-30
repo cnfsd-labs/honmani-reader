@@ -108,22 +108,22 @@ interface ReviewDao : TombstoneWriter {
 
     /** Cards in review of Honmani's own scheduler that are due before [cutoff], not buried at [now] and not retired. */
     @Query("SELECT COUNT(*) FROM review_card c JOIN word w ON w.id = c.word_id WHERE $DUE")
-    suspend fun dueCount(cutoff: Long, now: Long): Int
+    suspend fun dueCount(cutoff: Long, now: Long, retireAfter: Double): Int
 
     /** When the cards of [dueCount]'s kind that come up before [until] are due, a buried one when it is back. */
     @Query(
         "SELECT MAX(c.due, COALESCE(c.buried_until, 0)) FROM review_card c JOIN word w ON w.id = c.word_id WHERE c.state = 'REVIEW' " +
             "AND w.scheduler = 'HONMANI' AND w.ignored = 0 AND MAX(c.due, COALESCE(c.buried_until, 0)) < :until " +
-            "AND c.stability < ${ReviewRules.RETIRE_AFTER_DAYS}",
+            "AND c.stability < :retireAfter",
     )
-    fun observeDueTimes(until: Long): Flow<List<Long>>
+    fun observeDueTimes(until: Long, retireAfter: Double): Flow<List<Long>>
 
     /** [dueCount] limited to words reviewed since [from] (the start of today): the daily limit always lets these through. */
     @Query(
         "SELECT COUNT(*) FROM review_card c JOIN word w ON w.id = c.word_id WHERE $DUE " +
             "AND c.word_id IN (SELECT word_id FROM review_log WHERE at >= :from)",
     )
-    suspend fun dueCountReviewedSince(cutoff: Long, now: Long, from: Long): Int
+    suspend fun dueCountReviewedSince(cutoff: Long, now: Long, from: Long, retireAfter: Double): Int
 
     /** Words reviewed since [from] that had a review before: the `carried` rows of [reviewedSince], counted. */
     @Query("SELECT COUNT(DISTINCT l.word_id) FROM review_log l WHERE l.at >= :from AND $REVIEWED_BEFORE")
@@ -131,10 +131,10 @@ interface ReviewDao : TombstoneWriter {
 
     /** The due cards' words, most overdue first (the daily limit cuts this list). */
     @Query("SELECT w.id AS id, w.expression AS expression FROM review_card c JOIN word w ON w.id = c.word_id WHERE $DUE ORDER BY c.due, c.word_id")
-    fun observeDueWords(cutoff: Long, now: Long): Flow<List<ReviewWord>>
+    fun observeDueWords(cutoff: Long, now: Long, retireAfter: Double): Flow<List<ReviewWord>>
 
     @Query("SELECT w.id AS id, w.expression AS expression FROM review_card c JOIN word w ON w.id = c.word_id WHERE $DUE ORDER BY c.due, c.word_id")
-    suspend fun dueWords(cutoff: Long, now: Long): List<ReviewWord>
+    suspend fun dueWords(cutoff: Long, now: Long, retireAfter: Double): List<ReviewWord>
 
     /** Words with a review since [from] (the start of today), and whether they had one before. */
     @Query(
@@ -152,7 +152,7 @@ interface ReviewDao : TombstoneWriter {
     /** Most overdue first. */
     @Transaction
     @Query("SELECT c.* FROM review_card c JOIN word w ON w.id = c.word_id WHERE $DUE ORDER BY c.due, c.word_id LIMIT :limit")
-    suspend fun dueCards(cutoff: Long, now: Long, limit: Int): List<CardWithWord>
+    suspend fun dueCards(cutoff: Long, now: Long, limit: Int, retireAfter: Double): List<CardWithWord>
 
     /** Introduced cards not reviewed yet, in the order they were introduced. */
     @Transaction
@@ -264,10 +264,10 @@ private suspend fun ReviewDao.clearCardTombstone(wordId: Long) {
     clearTombstone(SyncKeys.REVIEW_CARD, SyncKeys.reviewCard(word.expression, word.reading))
 }
 
-/** Due: in review, Honmani's own, due before the cutoff, not buried, and not retired (stability under [ReviewRules.RETIRE_AFTER_DAYS]). */
+/** Due: in review, Honmani's own, due before the cutoff, not buried, and not retired (stability under `:retireAfter`). */
 private const val DUE =
     "c.state = 'REVIEW' AND w.scheduler = 'HONMANI' AND w.ignored = 0 AND c.due < :cutoff AND (c.buried_until IS NULL OR c.buried_until <= :now) " +
-        "AND c.stability < ${ReviewRules.RETIRE_AFTER_DAYS}"
+        "AND c.stability < :retireAfter"
 
 /** When the review before log row `r` was, or its own time without one: a card carried over from Anki was learned before its first row here. */
 private const val BEFORE = "(r.at - r.elapsed_days * 86400000)"

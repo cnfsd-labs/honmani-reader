@@ -5,13 +5,17 @@ import kotlin.math.ln
 
 /**
  * What the review intervals are worked out from: the share of words to remember, FSRS's parameters (its own, or those Anki
- * fitted to the reader) and the longest gap between two reviews. A change counts from each card's next answer.
+ * fitted to the reader) and the longest gap between two reviews. A change counts from each card's next answer; when a word retires, at once.
  */
 class ReviewSchedule(
     val retention: Double = Fsrs.DESIRED_RETENTION,
     val weights: DoubleArray = Fsrs.DEFAULT_WEIGHTS,
     val longestDays: Int = Fsrs.MAX_INTERVAL_DAYS,
+    /** A word remembered for so many days is not asked any more. */
+    val retireAfter: Double = ReviewRules.RETIRE_AFTER_DAYS.toDouble(),
 ) {
+    fun retires(card: ReviewCardEntity): Boolean = card.stability >= retireAfter
+
     fun interval(stability: Double): Int = Fsrs.interval(stability, retention, weights).coerceAtMost(longestDays)
 
     companion object {

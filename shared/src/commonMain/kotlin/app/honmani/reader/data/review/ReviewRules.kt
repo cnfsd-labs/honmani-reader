@@ -155,14 +155,14 @@ object ReviewRules {
      * ignored, not buried at [now] and not retired. The same test as the review queue's SQL (`DUE`
      * in ReviewDao), for one card in memory.
      */
-    fun isDue(card: ReviewCardEntity, word: WordEntity, cutoff: Long, now: Long): Boolean =
+    fun isDue(card: ReviewCardEntity, word: WordEntity, cutoff: Long, now: Long, schedule: ReviewSchedule = ReviewSchedule.STANDARD): Boolean =
         card.wordId == word.id &&
             card.state == ReviewState.REVIEW &&
             word.scheduler == WordScheduler.HONMANI &&
             !word.ignored &&
             card.due < cutoff &&
             !isBuried(card, now) &&
-            card.stability < RETIRE_AFTER_DAYS
+            !schedule.retires(card)
 
     /** A grading took the card from [before] to [after] and so across the line to known by memory. */
     fun becameKnown(before: ReviewCardEntity, after: ReviewCardEntity, knownAfterDays: Int = DEFAULT_KNOWN_AFTER_DAYS): Boolean =

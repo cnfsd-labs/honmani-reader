@@ -41,6 +41,9 @@ sealed interface AnkiResult {
      */
     data class CustomUnusable(val name: String, val problem: CustomProblem) : AnkiResult
 
+    /** A card just added could not be taken back ([AnkiExporter.takeBack]). */
+    data object NotTakenBack : AnkiResult
+
     /** Something unexpected went wrong on AnkiDroid's side; [reason] picks the sentence (the detail goes to logcat). */
     data class Failed(val reason: FailureReason) : AnkiResult
 }
@@ -252,6 +255,22 @@ class AnkiExporter(
                 // AnkiDroid's provider throws for problems on its side; never let that close the app.
                 logWarning("Honmani.anki", "Adding a card failed", e)
                 AnkiResult.Failed(FailureReason.of(e))
+            }
+        }
+    }
+
+    /** Undoes an [add] that ended in [AnkiResult.Added]: the note goes, and the word is Honmani's to review again. False if Anki kept it. */
+    suspend fun takeBack(expression: String, reading: String, noteId: Long): Boolean = mutex.withLock {
+        withContext(Dispatchers.IO) {
+            try {
+                if (!anki.deleteNote(noteId)) return@withContext false
+                words.find(expression, reading)?.takeIf { it.ankiNoteId == noteId }?.let { words.setAnkiNote(it.id, null) }
+                true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logWarning("Honmani.anki", "Taking back a card failed", e)
+                false
             }
         }
     }

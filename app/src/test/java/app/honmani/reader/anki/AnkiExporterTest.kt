@@ -1,5 +1,8 @@
 package app.honmani.reader.anki
 
+import kotlinx.coroutines.test.runTest
+import app.honmani.reader.data.words.WordScheduler
+import org.junit.Assert.assertFalse
 import app.honmani.reader.data.decks.DeckCard
 import app.honmani.reader.data.decks.DeckExtras
 import app.honmani.reader.data.dictionary.FailureReason
@@ -773,7 +776,23 @@ class AnkiExporterTest {
         }
     }
 
+    @Test
+    fun aCardTakenBackLeavesAnkiAndTheWordIsHonmanisAgain() = runTest {
+        val word = savedWord()
+        val added = exporter.add(word) as AnkiResult.Added
+        assertFalse("refused", exporter.takeBack(word.expression, word.reading, added.noteId))
+        assertEquals(added.noteId, words.find(word.id)?.ankiNoteId)
+        anki.deletes = true
+        assertTrue(exporter.takeBack(word.expression, word.reading, added.noteId))
+        assertNull(words.find(word.id)?.ankiNoteId)
+        assertEquals(WordScheduler.HONMANI, words.find(word.id)?.scheduler)
+    }
+
     private class FakeAnki : AnkiApi {
+        var deletes = false
+
+        override fun deleteNote(note: Long) = deletes
+
         data class Note(val noteType: Long, val deck: Long, val fields: List<String>, val tags: Set<String>)
 
         var installed = true

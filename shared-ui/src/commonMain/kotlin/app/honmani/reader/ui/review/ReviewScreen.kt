@@ -1,5 +1,8 @@
 package app.honmani.reader.ui.review
 
+import app.honmani.reader.ui.reader.PanelUndo
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.EnterTransition
@@ -397,6 +400,7 @@ fun ReviewScreen(
     LaunchedEffect(panelModel) {
         panelModel.ankiResults.collect { (expression, result) -> showAnkiResult(messages, expression, result) }
     }
+    PanelUndo(panelModel, snackbar)
     CollectHaptics(panelModel.haptics)
     // The splitter for a tap inside a word (末っ子 for one on っ): loaded once the first answer shows.
     val answerShown = state.revealed && state.card != null
@@ -1146,7 +1150,10 @@ private fun CardFace(
                     }
                     deckPicture?.let {
                         Spacer(Modifier.height(16.dp))
-                        Image(it, contentDescription = null, modifier = Modifier.widthIn(max = 420.dp).heightIn(max = 200.dp).clip(RoundedCornerShape(12.dp)))
+                        // As large as the card has room for: cut off at its edge a picture says little.
+                        var above by remember(card.wordId) { mutableStateOf(0f) }
+                        val room = roomHeight - with(LocalDensity.current) { (backTop + above).toDp() }
+                        Image(it, contentDescription = null, modifier = Modifier.onPlaced { at -> above = at.positionInParent().y }.widthIn(max = 420.dp).heightIn(max = room.coerceIn(120.dp, 200.dp)).clip(RoundedCornerShape(12.dp)))
                     }
                     val title = card.sentence?.bookTitle
                     if (!title.isNullOrBlank()) {
@@ -1642,7 +1649,7 @@ private fun SessionFigures(state: ReviewUiState) {
         Figure(statsDuration(state.millis / 1000), stringResource(Res.string.review_done_time))
         val known = state.newlyKnown.size
         if (known > 0) Figure(known.toString(), pluralStringResource(Res.plurals.review_done_now_known, known))
-        if (state.today > state.remembered + state.forgotten) Figure(state.today.toString(), stringResource(Res.string.review_done_today))
+        if (state.today > 0) Figure(state.today.toString(), stringResource(Res.string.review_done_today))
         state.tomorrow?.let { Figure(it.toString(), stringResource(Res.string.review_done_tomorrow)) }
     }
 }

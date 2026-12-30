@@ -54,7 +54,12 @@ class ReviewSession(
     private val queue = ArrayDeque<CardWithWord>()
     private val actions = ArrayDeque<Action>()
 
-    /** Answers of the session before this one that can still be taken back ([follow]); in none of the counts here. */
+    /** The steps of an unfinished session this one goes on with ([follow]): its counts go on, too. */
+    private val carried = ArrayList<Action>()
+
+    private val all: List<Action> get() = carried + actions
+
+    /** Answers of the session before this one that can still be taken back ([follow]); those of a finished one are in none of the counts here. */
     private val earlier = ArrayDeque<Action>()
 
     /** New words passed once today, in this session or one left before their second time. */
@@ -72,7 +77,7 @@ class ReviewSession(
     /** Cards of the [remaining] that were asked before: new words passed once, and forgotten ones. */
     val remainingAgain: Int
         get() {
-            val asked = actions.filter { it.requeued }.mapTo(HashSet()) { it.item.word.id }
+            val asked = all.filter { it.requeued }.mapTo(HashSet()) { it.item.word.id }
             return queue.count { it.word.id in asked || it.card.state == ReviewState.NEW && it.word.id in passedOnce }
         }
 
@@ -89,22 +94,25 @@ class ReviewSession(
     val lastAction: Long? get() = (actions.lastOrNull() ?: earlier.lastOrNull())?.id
 
     /** Gradings in this session that stand (not taken back). */
-    val forgotten: Int get() = actions.count { it.grade == Grade.AGAIN }
-    val remembered: Int get() = actions.count { it.grade != null && it.grade != Grade.AGAIN }
+    val forgotten: Int get() = all.count { it.grade == Grade.AGAIN }
+    val remembered: Int get() = all.count { it.grade != null && it.grade != Grade.AGAIN }
 
     /** Steps taken that stand: answers and cards set aside. With [remaining] the session's length so far. */
-    val done: Int get() = actions.size
+    val done: Int get() = all.size
+
+    /** Words answered. */
+    val wordsAnswered: Int get() = all.filter { it.grade != null }.distinctBy { it.item.word.id }.size
 
     /** Words this session moved from Learning to Known (by a pass or "Mark as learned"), in order. */
-    val newlyKnown: List<String> get() = actions.filter { it.wasLearning }.map { it.item.word.expression }.distinct()
+    val newlyKnown: List<String> get() = all.filter { it.wasLearning }.map { it.item.word.expression }.distinct()
 
     /** Words forgotten at least once in this session (not taken back), in order. */
-    val missed: List<WordEntity> get() = actions.filter { it.grade == Grade.AGAIN }.map { it.item.word }.distinctBy { it.id }
+    val missed: List<WordEntity> get() = all.filter { it.grade == Grade.AGAIN }.map { it.item.word }.distinctBy { it.id }
 
     private var startedAt = now()
 
     /** The estimated time on this session's answers that stand ([ReviewStats.sessionTime]), milliseconds. */
-    val millis: Long get() = ReviewStats.sessionTime(startedAt, actions.filter { it.grade != null || it.first }.map { it.at })
+    val millis: Long get() = ReviewStats.sessionTime(startedAt, all.filter { it.grade != null || it.first }.map { it.at })
 
     /**
      * Builds the queue: due cards (most overdue first), then new cards. With a [filter] (a
@@ -115,6 +123,7 @@ class ReviewSession(
         queue.clear()
         actions.clear()
         earlier.clear()
+        carried.clear()
         passedOnce.clear()
         if (newTwice) passedOnce += reviews.passedOnce()
         startedAt = now()
@@ -138,6 +147,7 @@ class ReviewSession(
         queue.clear()
         actions.clear()
         earlier.clear()
+        carried.clear()
         passedOnce.clear()
         startedAt = now()
         queue.addAll(reviews.dueCards(count))
@@ -260,6 +270,7 @@ class ReviewSession(
         if (only != null && lastAction != only) return false
         val fromEarlier = actions.isEmpty()
         val action = actions.removeLastOrNull() ?: earlier.removeLastOrNull() ?: return false
+        carried.remove(action)
         // The queue was built anew since: the card may stand anywhere in it.
         if (fromEarlier) queue.removeAll { it.word.id == action.item.word.id }
         if (action.requeued) queue.indexOfLast { it.word.id == action.item.word.id }.takeIf { it >= 0 }?.let(queue::removeAt)
@@ -283,9 +294,16 @@ class ReviewSession(
 
     /**
      * Lets [undo] go on into [session], left just before: who tapped wrongly and went back by accident can still take
-     * it back. Only its last answers in a row, and only while nothing else has changed their cards.
+     * it back. Only its last answers in a row, and only while nothing else has changed their cards. With [goOn] this is
+     * the rest of that session: its counts and its progress go on.
      */
-    suspend fun follow(session: ReviewSession) {
+    suspend fun follow(session: ReviewSession, undo: Boolean = true, goOn: Boolean = false) {
+        if (goOn) {
+            carried.clear()
+            carried += session.all
+            startedAt = session.startedAt
+        }
+        if (!undo) return
         val cards = HashMap<Long, ReviewCardEntity?>()
         val kept = (session.earlier + session.actions).takeLastWhile { action ->
             val id = action.item.word.id

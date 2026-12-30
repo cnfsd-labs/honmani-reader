@@ -289,6 +289,26 @@ class ReviewSessionTest {
     }
 
     @Test
+    fun theRestOfASessionLeftHalfwayGoesOnWithItsCounts() = runTest {
+        repeat(5) { word("字$it") }
+        fun session() = ReviewSession(reviews, words, newPerDay = 10, newTwice = true)
+        val left = session().also { it.start() }
+        val forgotten = left.current!!.word.id
+        left.answer(Grade.AGAIN)
+        left.answer(Grade.GOOD)
+        val next = session().also { it.start(); it.follow(left, goOn = true) }
+        assertEquals(2, next.done)
+        assertEquals(1, next.forgotten)
+        assertEquals("the forgotten one and the one passed once", 2, next.remainingAgain)
+        assertEquals(listOf(forgotten), next.missed.map { it.id })
+        while (next.current != null) next.answer(Grade.GOOD)
+        assertEquals(5, next.remembered)
+        assertEquals(5, next.wordsAnswered)
+        while (next.canUndo) assertTrue(next.undo())
+        assertEquals(0, next.done)
+    }
+
+    @Test
     fun aFirstPassIsNotTakenBackOnceItsWordIsLeftOutOfTheReviews() = runTest {
         repeat(4) { word("字$it") }
         fun session() = ReviewSession(reviews, words, newPerDay = 10, newTwice = true)

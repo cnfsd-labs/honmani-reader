@@ -1,5 +1,6 @@
 package app.honmani.reader.ui.words
 
+import app.honmani.reader.data.review.ReviewSchedule
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -215,6 +216,7 @@ fun WordsScreen(
     reviewNew: Int = 0,
     /** New words the day's limit keeps for the next days, and allowing some of them today. */
     reviewHeld: Int = 0,
+    reviewAgain: Int = 0,
     onLearnMore: () -> Unit = {},
     /** Ids of the words due today, marked with a dot in the list. */
     dueIds: Set<Long> = emptySet(),
@@ -494,6 +496,7 @@ fun WordsScreen(
                     due = reviewDue,
                     newWords = reviewNew,
                     heldWords = reviewHeld,
+                    againWords = reviewAgain,
                     onLearnMore = onLearnMore,
                     starredLearning = uiState.learning.orEmpty().count { it.starred },
                     onStart = onStartReview,
@@ -673,11 +676,12 @@ private fun WordsContent(
         val sort = uiState.sortOf(filter)
         var kind by rememberSaveable { mutableStateOf<WordKind?>(null) }
         var pickKind by remember { mutableStateOf(false) }
+        val schedule = LocalHonmaniContainer.current.reviewSettings.schedule
         // The list as shown: searched, narrowed to a book or a kind and in the chosen order.
         val shownWords = remember(filter, uiState.learning, uiState.known, uiState.query, uiState.bookWords, sort, kind, uiState.cards.takeIf { kind != null || sort == WordSort.NEXT_REVIEW }, dueIds.takeIf { kind != null }) {
             (if (filter == WordFilter.LEARNING) uiState.learning else uiState.known)
                 ?.let { list -> kind?.let { wanted -> list.filter { wanted.has(it, uiState.cards[it.id], it.id in dueIds) } } ?: list }
-                ?.let { sortWords(filterByBook(filterWords(it, uiState.query), uiState.bookWords), sort) { uiState.cards.nextReview(it) } }
+                ?.let { sortWords(filterByBook(filterWords(it, uiState.query), uiState.bookWords), sort) { uiState.cards.nextReview(it, schedule) } }
         }
         val listStates = WordFilter.entries.map { rememberLazyListState() }
         val activeListState = if (uiState.query.isNotEmpty() || uiState.book != null || kind != null) {
@@ -1149,8 +1153,8 @@ private fun WordList(
 }
 
 /** When a word is asked next; null if it is not in the reviews. */
-private fun Map<Long, ReviewCardEntity>.nextReview(word: WordEntity): Long? =
-    get(word.id)?.takeIf { it.state == ReviewState.REVIEW && it.stability < ReviewRules.RETIRE_AFTER_DAYS }?.let { maxOf(it.due, it.buriedUntil ?: 0) }
+private fun Map<Long, ReviewCardEntity>.nextReview(word: WordEntity, schedule: ReviewSchedule): Long? =
+    get(word.id)?.takeIf { it.state == ReviewState.REVIEW && !schedule.retires(it) }?.let { maxOf(it.due, it.buriedUntil ?: 0) }
 
 private fun filterLabel(filter: WordFilter) = when (filter) {
     WordFilter.LEARNING -> Res.string.words_filter_learning

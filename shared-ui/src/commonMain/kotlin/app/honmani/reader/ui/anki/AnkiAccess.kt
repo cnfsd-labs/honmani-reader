@@ -56,6 +56,7 @@ import app.honmani.reader.sharedui.resources.anki_deck
 import app.honmani.reader.sharedui.resources.anki_failed
 import app.honmani.reader.sharedui.resources.anki_failed_no_space
 import app.honmani.reader.sharedui.resources.anki_no_permission
+import app.honmani.reader.sharedui.resources.anki_not_taken_back
 import app.honmani.reader.sharedui.resources.anki_refused
 import app.honmani.reader.sharedui.resources.anki_style_ask_honmani
 import app.honmani.reader.sharedui.resources.anki_style_ask_mine
@@ -227,6 +228,7 @@ fun ankiResultText(expression: String, result: AnkiResult): String =
             textOf(Res.string.anki_added_without_audio, expression, textOf(it.label()))
         } ?: textOf(Res.string.anki_added, expression)
         AnkiResult.AlreadyInAnki -> textOf(Res.string.anki_already, expression)
+        AnkiResult.NotTakenBack -> textOf(Res.string.anki_not_taken_back, expression)
         AnkiResult.NotInstalled -> textOf(ankiMissing)
         AnkiResult.NoPermission -> textOf(Res.string.anki_no_permission)
         AnkiResult.Refused -> textOf(Res.string.anki_refused)

@@ -347,6 +347,10 @@ class ReviewRepositoryTest {
         assertEquals(setOf("犬"), repository.dueExpressions(ReviewLimit.NO_LIMIT))
         assertEquals(listOf(short), repository.observeDueToday(flowOf(ReviewLimit.NO_LIMIT)).first().map { it.id })
         assertEquals(listOf(short), repository.dueCardsToday(ReviewLimit.NO_LIMIT).map { it.word.id })
+        // Who wants every word to come back gets both.
+        val never = ReviewRepository(database, now = { now }, zone = { zone }, schedule = { ReviewSchedule(retireAfter = Double.MAX_VALUE) })
+        assertEquals(2, never.dueCount())
+        assertEquals(setOf(id, short), never.dueCards(10).map { it.word.id }.toSet())
         // A reader lookup lapse drops the stability: the card is back the next day.
         assertTrue(repository.onLookup(id, LookupOrigin.READER))
         assertTrue(repository.card(id)!!.stability < ReviewRules.RETIRE_AFTER_DAYS)

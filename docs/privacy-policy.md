@@ -235,8 +235,8 @@ the app stops.
 ## Other apps
 
 - **AnkiDroid:** if you add words to Anki, Honmani hands them to the AnkiDroid app on your phone,
-  after you allow it. If you switch on "Pass reviews on to AnkiDroid", it also tells AnkiDroid how you answered
-  the cards of a deck you added. Honmani sends nothing off your phone for this; AnkiDroid may sync with AnkiWeb if you set that up there.
+  after you allow it. If you switch on "Share reviews with AnkiDroid", it also tells AnkiDroid how you answered
+  the cards of a deck you added, and reads there how you answered them in AnkiDroid. "Undo" after adding a card deletes that card again. Honmani sends nothing off your phone for this; AnkiDroid may sync with AnkiWeb if you set that up there.
 - **Files for Anki on a computer:** saving your words as an Anki package or text file writes it
   where you choose in Android's save dialog. Honmani sends it nowhere.
 - **Export for Refold:** the reading time per day and book (with the book titles) is written to a CSV file
@@ -256,7 +256,7 @@ the app stops.
 - **Foreground service**, **keep awake** and **run at startup:** downloads, imports, text recognition and playback that go on while
   you use another app, and work you asked for that was cut off by a restart (such as an hourly widget update, if you switched it on).
 - **Notifications:** their progress, the playback controls, and a daily review reminder if you switch it on. Asked for when one starts.
-- **AnkiDroid's database:** adding cards, reading your decks, and passing on reviews if you switch it on. Asked for when you first use one of these.
+- **AnkiDroid's database:** adding cards, reading your decks, and sharing reviews both ways if you switch it on. Asked for when you first use one of these.
 
 Honmani asks for no location, contacts, camera, microphone or access to all your files.
 

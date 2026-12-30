@@ -23,7 +23,7 @@ class WholeWord(
         // The ー of カッコいー means the word it draws out, not the sign.
         val leansOn = JapaneseText.letterBeforeMark(tap.sentence, tap.sentenceOffset)
         val start = wordStart(tap.sentence, leansOn ?: tap.sentenceOffset) ?: leansOn
-        val word = start?.let(tap::fromWordStart) ?: return mixedSpelling(tap)
+        val word = start?.let(tap::fromWordStart) ?: return pair(tap) ?: mixedSpelling(tap)
         val found = SentenceContext.apply(lookup(word.text, word.ruby), word.sentence, word.sentenceOffset)
         // Nothing begins at the start of a name: ジョウフクイン, not ョウフクイン, is what is not in the dictionaries.
         // Nor is a word that only sounds like its end: 蒸す for the ム of トムさん.
@@ -35,6 +35,17 @@ class WholeWord(
         // The dictionary's word has to reach the tapped character.
         if (found.entries.isEmpty() || found.matchedLength <= word.back) return null
         return if (endsAPhrase(tap, word.back, found.matchedLength)) null else word to found
+    }
+
+    /** 小鳥 for a tap on its 鳥, though the split takes the two for words of their own. */
+    private suspend fun pair(tap: TapLookup): Pair<TapLookup, LookupResult>? {
+        val at = tap.sentenceOffset
+        // Over furigana the panel has already looked for the word of the whole base.
+        if (tap.rubyBase != null || at < 1 || !JapaneseText.isKanji(tap.sentence[at].code) || !JapaneseText.isKanji(tap.sentence[at - 1].code)) return null
+        if (at > 1 && JapaneseText.isKanji(tap.sentence[at - 2].code) || lookup(tap.text, tap.ruby).matchedLength != 1) return null
+        val word = tap.fromWordStart(at - 1) ?: return null
+        val found = SentenceContext.apply(lookup(word.text, word.ruby), word.sentence, word.sentenceOffset)
+        return if (found.matchedLength == 2) word to found else null
     }
 
     /** 日よう日 for a tap on よう or the last 日. */

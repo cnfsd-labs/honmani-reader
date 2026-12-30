@@ -100,6 +100,7 @@ import app.honmani.reader.sharedui.resources.review_page_held_body
 import app.honmani.reader.sharedui.resources.review_page_held_title
 import app.honmani.reader.sharedui.resources.review_page_learn_more
 import app.honmani.reader.sharedui.resources.review_page_minutes
+import app.honmani.reader.sharedui.resources.review_left_again
 import app.honmani.reader.sharedui.resources.review_page_new
 import app.honmani.reader.sharedui.resources.review_page_no_cards_body
 import app.honmani.reader.sharedui.resources.review_page_no_cards_now_body
@@ -210,6 +211,8 @@ fun ReviewPage(
     daysToNext: suspend () -> Int? = { null },
     /** New words the day's limit keeps for the next days; [onLearnMore] allows some of them today. */
     heldWords: Int = 0,
+    /** Of the new words, those passed once today that come a second time. */
+    againWords: Int = 0,
     onLearnMore: () -> Unit = {},
     /** Asks once which of the words looked up become cards; [onLookupsAnswered] gets true for only the starred ones. */
     askLookups: Boolean = false,
@@ -218,6 +221,7 @@ fun ReviewPage(
     val state = reviewPageState(choice.scope, due, newWords, starredLearning, hasWords || decks.decks.isNotEmpty())
     // Reviews only starts no new word.
     val newShown = if (choice.scope == ReviewScope.DueOnly) 0 else newWords
+    val againShown = minOf(againWords, newShown)
     var choosing by rememberSaveable { mutableStateOf(false) }
     /** The deck whose dialog is open. */
     var about by rememberSaveable { mutableStateOf<String?>(null) }
@@ -277,7 +281,8 @@ fun ReviewPage(
                     Text(
                         listOfNotNull(
                             pluralStringResource(Res.plurals.review_page_reviews, due, due).takeIf { due > 0 },
-                            pluralStringResource(Res.plurals.review_page_new, newShown, newShown).takeIf { newShown > 0 },
+                            (newShown - againShown).takeIf { it > 0 }?.let { pluralStringResource(Res.plurals.review_page_new, it, it) },
+                            againShown.takeIf { it > 0 }?.let { stringResource(Res.string.review_left_again, it) },
                             reviewMinutes(due + newShown, millisPerCard)?.let { stringResource(Res.string.review_page_minutes, it) },
                         ).joinToString(" · "),
                         style = MaterialTheme.typography.bodyMedium,

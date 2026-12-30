@@ -643,12 +643,14 @@ class ReviewViewModelTest {
         model.forgot()
         waitFor(model) { it.done == 1 }
         model.endSession()
+        waitFor(model) { it.loading }
         model.start()
-        waitFor(model) { it.card != null && it.done == 0 }
+        // Left halfway: the rest goes on from there.
+        waitFor(model) { it.card != null && it.done == 1 }
         while (model.state.value.card != null) nextCard(model)
 
         assertEquals(listOf(forgotten), model.state.value.missed.map { it.expression })
-        assertEquals(0, model.state.value.wordsForgotten)
+        assertEquals(1, model.state.value.wordsForgotten)
     }
 
     @Test

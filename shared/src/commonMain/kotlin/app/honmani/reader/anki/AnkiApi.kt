@@ -51,6 +51,9 @@ interface AnkiApi {
 
     fun addNote(noteType: Long, deck: Long, fields: List<String>, tags: Set<String>): Long?
 
+    /** Takes the note back out with its cards; false if Anki refused. */
+    fun deleteNote(note: Long): Boolean = false
+
     fun addSound(file: File, preferredName: String): String?
 
     /** Copies an image file into Anki's media collection and returns `<img src="…">`, or null. */

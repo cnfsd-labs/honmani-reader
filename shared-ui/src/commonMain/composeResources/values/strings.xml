@@ -1033,17 +1033,22 @@
     <string name="anki_open_card_settings">Open card settings</string>
     <string name="anki_tags">Tags on new cards</string>
     <string name="anki_tags_details">Your own tags, with spaces between them. Every card also gets “honmani”.</string>
+    <string name="anki_not_taken_back">%1$s could not be taken out of Anki. Delete the card there.</string>
     <string name="anki_book_tag">Tag with the book’s title</string>
     <string name="anki_book_tag_details">So you can find the cards of one book in Anki.</string>
-    <string name="anki_answers">Pass reviews on to AnkiDroid</string>
-    <string name="anki_answers_details">For words from an Anki deck you added: what you answer here also counts in AnkiDroid, about ten minutes later. Your next AnkiWeb sync takes it to your other devices. Reviews done in Anki do not come back here.</string>
+    <string name="anki_answers">Share reviews with AnkiDroid</string>
+    <string name="anki_answers_details">For words from an Anki deck you added: what you answer here also counts in AnkiDroid, about ten minutes later, and what you answer in AnkiDroid counts here when you next open Honmani. AnkiWeb takes it to your other devices.</string>
     <string name="anki_answers_no_deck">Add an Anki deck to Honmani first: Settings → Flashcards.</string>
     <string name="anki_answers_add_again">Add the file of %1$s once more, so Honmani can find its cards in AnkiDroid. Your progress stays.</string>
     <plurals name="anki_answers_last">
         <item quantity="one">Last time: %1$d answer passed on</item>
         <item quantity="other">Last time: %1$d answers passed on</item>
     </plurals>
-    <string name="search_words_anki_answers">ankiweb sync synchronize synchronise schedule answers send</string>
+    <plurals name="anki_answers_came">
+        <item quantity="one">Last time: %1$d word came answered from AnkiDroid</item>
+        <item quantity="other">Last time: %1$d words came answered from AnkiDroid</item>
+    </plurals>
+    <string name="search_words_anki_answers">two-way pass on ankiweb sync synchronize synchronise schedule answers send</string>
     <string name="search_words_anki_tags">tag label duplicate duplicates</string>
     <string name="sentence_ends">Sentence ends</string>
     <string name="sentence_ends_details">Characters that end a sentence; a line break always does.</string>
@@ -1639,7 +1644,7 @@
     <string name="settings_deck_import_details">Adds a deck file (.apkg) to your reviews, with its sound and pictures.</string>
     <string name="deck_add">Add an Anki deck…</string>
     <string name="deck_settings_intro">Its words join your reviews with their sound and pictures. Your progress comes along if the file holds it: tick “Include scheduling information” when you export from Anki, and “Include deck presets” for your own schedule. From then on you review here.</string>
-    <string name="deck_add_hint">A file ending in .apkg, for example from ankiweb.net/shared/decks</string>
+    <string name="deck_add_hint">A file ending in .apkg, for example from ankiweb.net/shared/decks. For a deck you study in Anki: export it there with “Include scheduling information”, and your progress comes along.</string>
     <string name="deck_about">About this deck: %1$s</string>
     <string name="deck_reading_file">Reading the deck…</string>
     <string name="deck_copying">Copying words, sound and pictures…</string>
@@ -1796,7 +1801,7 @@
         <item quantity="one">word now Known</item>
         <item quantity="other">words now Known</item>
     </plurals>
-    <string name="review_done_today">reviews today</string>
+    <string name="review_done_today">words today</string>
     <string name="review_done_tomorrow">due tomorrow</string>
     <string name="review_done_known_words">Now Known: %1$s</string>
     <string name="review_done_known_words_more">Now Known: %1$s and %2$d more</string>
@@ -1952,7 +1957,7 @@
     <string name="review_settings_remember_more">Remember more</string>
     <string name="review_settings_percent">%1$d%</string>
     <string name="review_settings_advanced">Advanced</string>
-    <string name="review_settings_advanced_details">For Anki users: exact share, FSRS parameters, longest gap</string>
+    <string name="review_settings_advanced_details">For Anki users: exact share, FSRS parameters, longest gap, stop after a year</string>
     <string name="review_settings_share">Exact share to remember</string>
     <string name="review_settings_share_details">“Desired retention” in Anki. The standard is 90%; a higher share soon means far more reviews.</string>
     <string name="review_settings_parameters">FSRS parameters</string>
@@ -1962,7 +1967,10 @@
     <string name="review_settings_parameters_wrong">These are not FSRS parameters: 17, 19 or 21 numbers are needed.</string>
     <string name="review_settings_parameters_reset">Standard</string>
     <string name="review_settings_longest">Longest gap between reviews</string>
-    <string name="review_settings_longest_details">No word waits longer than this. A word you have remembered for a year is not asked again.</string>
+    <string name="review_settings_longest_details">No word waits longer than this.</string>
+    <string name="review_settings_retires">Stop asking after a year</string>
+    <string name="review_settings_retires_details">A word you would still remember after a year without a review is not asked again. Off: every word keeps coming back, as in Anki.</string>
+    <string name="search_words_retires">retire never forever mature stop</string>
     <string name="review_settings_known_after">Known after</string>
     <string name="review_settings_known_after_details">A word is Known once its reviews are this far apart.</string>
     <string name="review_settings_in_panel">Review due words while reading</string>

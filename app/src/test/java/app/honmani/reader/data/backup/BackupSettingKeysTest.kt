@@ -59,6 +59,7 @@ class BackupSettingKeysTest {
                 "review_retention" to "int",
                 "review_fsrs_parameters" to "string",
                 "review_longest_gap" to "int",
+                "review_retires" to "boolean",
                 "review_in_panel" to "boolean",
                 "review_swipe_before_reveal" to "boolean",
                 "review_new_starred_only" to "boolean",

@@ -311,6 +311,31 @@ class ReaderViewModelTest {
     }
 
     @Test
+    fun aCardJustAddedCanBeTakenOutOfAnkiAgain() = runTest {
+        val takenBack = mutableListOf<Long>()
+        var refuses = false
+        val model = ReaderViewModel(
+            lookup = { _, _ -> LookupResult(listOf(entry("食べる", "食べました"))) },
+            compute = Dispatchers.Unconfined,
+            addCard = { AnkiResult.Added(7) },
+            takeBackCard = { _, _, note -> takenBack += note; !refuses },
+        )
+        model.onTap(tap("食べました。"))
+        fun panel() = model.panel.value as LookupPanelState.Results
+        model.addToAnki(panel().groups.single())
+        assertEquals(1, panel().inAnki.size)
+        model.undo(model.changes.first())
+        assertEquals(listOf(7L), takenBack)
+        assertTrue(panel().inAnki.isEmpty())
+        // Refused: it says so, and the word stays marked.
+        refuses = true
+        model.addToAnki(panel().groups.single())
+        model.undo(model.changes.first())
+        assertEquals(AnkiResult.NotTakenBack, model.ankiResults.first().second)
+        assertEquals(1, panel().inAnki.size)
+    }
+
+    @Test
     fun aLookupThatThrowsShowsNothingFoundInsteadOfCrashing() {
         val viewModel = ReaderViewModel(
             lookup = { _, _ -> error("damaged glossary") },

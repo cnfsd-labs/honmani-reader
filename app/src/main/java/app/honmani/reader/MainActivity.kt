@@ -113,6 +113,7 @@ class MainActivity : ComponentActivity() {
         // past frame 1 so WorkManager init and folder sync never contend with the first draw.
         val startBackgroundWork = {
             container.syncWithFolder()
+            container.fetchAnkiAnswers()
             container.resumeAudiobooks()
         }
         if (firstStartPending) {

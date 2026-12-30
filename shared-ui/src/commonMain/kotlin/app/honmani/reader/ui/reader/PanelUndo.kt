@@ -8,6 +8,7 @@ import androidx.compose.runtime.LaunchedEffect
 import app.honmani.reader.sharedui.platform.textOf
 import app.honmani.reader.sharedui.resources.Res
 import app.honmani.reader.sharedui.resources.action_undo
+import app.honmani.reader.sharedui.resources.anki_added
 import app.honmani.reader.sharedui.resources.lookup_not_counted
 import app.honmani.reader.sharedui.resources.panel_review_next_in_days
 import app.honmani.reader.sharedui.resources.panel_review_next_tomorrow
@@ -26,6 +27,7 @@ fun PanelUndo(viewModel: ReaderViewModel, hostState: SnackbarHostState) {
                 is PanelChange.Learned -> textOf(Res.string.word_moved_to_learned, change.expression)
                 is PanelChange.Removed -> textOf(Res.string.word_removed_from_words, change.expression)
                 is PanelChange.NotCounted -> textOf(Res.string.lookup_not_counted, change.expression)
+                is PanelChange.SentToAnki -> textOf(Res.string.anki_added, change.expression)
                 is PanelChange.Reviewed -> if (change.undo.markedLearned) {
                     textOf(Res.string.word_moved_to_learned, change.expression)
                 } else if (change.undo.nextInDays <= 1) {

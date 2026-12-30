@@ -587,7 +587,7 @@ private fun LookupPicture(lookup: WordLookupEntity) {
 /** "asked in 3 days", for a list ordered by it; null for a word that has no day. */
 @Composable
 private fun nextReview(word: WordEntity, card: ReviewCardEntity?): String? {
-    if (word.scheduler != WordScheduler.HONMANI || card?.state != ReviewState.REVIEW || card.stability >= ReviewRules.RETIRE_AFTER_DAYS) return null
+    if (word.scheduler != WordScheduler.HONMANI || card?.state != ReviewState.REVIEW || LocalHonmaniContainer.current.reviewSettings.schedule.retires(card)) return null
     val days = LocalHonmaniContainer.current.reviewRepository.daysUntil(maxOf(card.due, card.buriedUntil ?: 0))
     return when {
         days <= 0 -> stringResource(Res.string.word_next_soon)
@@ -622,7 +622,7 @@ private fun ReviewSchedule(word: WordEntity, card: ReviewCardEntity?, due: Boole
     val next = when {
         card == null || card.state == ReviewState.NEW ->
             if (word.status == WordStatus.LEARNING) stringResource(Res.string.word_next_new) else return
-        card.stability >= ReviewRules.RETIRE_AFTER_DAYS -> stringResource(Res.string.word_next_never)
+        LocalHonmaniContainer.current.reviewSettings.schedule.retires(card) -> stringResource(Res.string.word_next_never)
         else -> {
             val days = if (due) 0 else repository.daysUntil(maxOf(card.due, card.buriedUntil ?: 0))
             when {

@@ -125,6 +125,21 @@ class LookupRecorderTest {
     }
 
     @Test
+    fun aPartOfAWordIsReplacedByTheWholeOne() = runTest {
+        val sentence = "一わの小鳥だ。"
+        fun tap(word: String) = lookup(word, sentence).copy(surface = word, surfaceStart = sentence.indexOf(word))
+        recorder.recordTap(tap("鳥"))
+        now += 20_000
+        recorder.recordTap(tap("小鳥"))
+        assertNull(words.find("鳥", "よみ"))
+        assertNotNull(words.find("小鳥", "よみ"))
+        // The other way round both stay: who then asks for a part wants to know it, too.
+        now += 20_000
+        recorder.recordTap(tap("鳥"))
+        assertNotNull(words.find("小鳥", "よみ"))
+    }
+
+    @Test
     fun aSecondTapInTheSameSentenceChangedNothingToTakeBack() = runTest {
         assertNotNull(recorder.record(lookup("猫")))
         now += 60_000

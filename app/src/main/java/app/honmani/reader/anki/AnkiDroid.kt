@@ -156,6 +156,8 @@ class AnkiDroid(context: Context) : AnkiApi, AnkiReviews {
     }
 
     /** [text] inside quotes in Anki's search syntax. */
+    override fun deleteNote(note: Long): Boolean = resolver.delete(Uri.withAppendedPath(NOTES, note.toString()), null, null) > 0
+
     private fun searchText(text: String) =
         text.replace("\\", "\\\\").replace("\"", "\\\"").replace("*", "\\*").replace("_", "\\_")
 

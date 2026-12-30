@@ -319,6 +319,8 @@ fun SharedLookupPanel(
     var dueKeys by remember(request, currentQuery) { mutableStateOf<Set<String>>(emptySet()) }
     var gradedKeys by remember(request, currentQuery) { mutableStateOf<Map<String, PanelReviewUndo>>(emptyMap()) }
     var statusMessage by remember(request, currentQuery) { mutableStateOf<String?>(null) }
+    /** Takes back what [statusMessage] tells of. */
+    var statusUndo by remember(request, currentQuery) { mutableStateOf<(() -> Unit)?>(null) }
     var rereading by remember(request) { mutableStateOf(false) }
     // As over a book: the best match open, the others a line each.
     val details = place.details
@@ -352,6 +354,7 @@ fun SharedLookupPanel(
         val again = place.result != null
         loading = !again
         statusMessage = null
+        statusUndo = null
         isSound = stack.size == 1 && request.manga != null && SoundEffect.isSound(request.sentence)
         if (isSound) {
             result = null
@@ -550,6 +553,7 @@ fun SharedLookupPanel(
                                     stack.clear()
                                     stack.add(LookupStackEntry(reread))
                                 } else {
+                                    statusUndo = null
                                     statusMessage = getString(Res.string.manga_reread_failed)
                                 }
                                 rereading = false
@@ -584,12 +588,15 @@ fun SharedLookupPanel(
             }
 
             statusMessage?.let { msg ->
-                Text(
-                    text = msg,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = msg,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.weight(1f, fill = false).padding(horizontal = 16.dp, vertical = 6.dp),
+                    )
+                    statusUndo?.let { undo -> TextButton(onClick = undo) { Text(stringResource(Res.string.action_undo)) } }
+                }
             }
 
             LazyColumn(
@@ -784,6 +791,19 @@ fun SharedLookupPanel(
                                             }
                                             val problem = outcome.problemNotice()
                                             if (problem != null) ankiProblem.value = problem else statusMessage = ankiResultText(group.expression, outcome)
+                                            statusUndo = (outcome as? AnkiResult.Added)?.let { added ->
+                                                {
+                                                    statusUndo = null
+                                                    scope.launch {
+                                                        if (container.ankiExporter.takeBack(group.expression, group.reading, added.noteId)) {
+                                                            inAnkiKeys = inAnkiKeys - wordKey
+                                                            statusMessage = null
+                                                        } else {
+                                                            statusMessage = ankiResultText(group.expression, AnkiResult.NotTakenBack)
+                                                        }
+                                                    }
+                                                }
+                                            }
                                         } finally {
                                             tempPicture?.delete()
                                         }

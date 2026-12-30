@@ -723,6 +723,7 @@ class Backup(
             ReviewSettings.KEY_RETENTION to BackupValue.INT,
             ReviewSettings.KEY_PARAMETERS to BackupValue.STRING,
             ReviewSettings.KEY_LONGEST_GAP to BackupValue.INT,
+            ReviewSettings.KEY_RETIRES to BackupValue.BOOLEAN,
             ReviewSettings.KEY_MANGA_PICTURE to BackupValue.BOOLEAN,
             ReviewSettings.KEY_REVIEW_IN_PANEL to BackupValue.BOOLEAN,
             ReviewSettings.KEY_SWIPE_BEFORE_REVEAL to BackupValue.BOOLEAN,

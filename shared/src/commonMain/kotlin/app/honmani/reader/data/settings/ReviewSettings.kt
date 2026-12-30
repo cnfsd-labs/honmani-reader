@@ -120,7 +120,12 @@ class ReviewSettings(private val preferences: KeyValueStore) {
     /** The most days between two reviews of a word; 0: no limit. */
     val longestGap: StateFlow<Int> = _longestGap.asStateFlow()
 
-    /** The three above as the review uses them. */
+    private val _retires = MutableStateFlow(preferences.getBoolean(KEY_RETIRES, true))
+
+    /** A word remembered for a year is not asked any more. */
+    val retires: StateFlow<Boolean> = _retires.asStateFlow()
+
+    /** The four above as the review uses them. */
     @Volatile
     var schedule: ReviewSchedule = scheduleOfSettings()
         private set
@@ -129,6 +134,7 @@ class ReviewSettings(private val preferences: KeyValueStore) {
         retention = _retention.value / 100.0,
         weights = _parameters.value.takeIf { it.isNotEmpty() }?.let(FsrsParameters::parse) ?: Fsrs.DEFAULT_WEIGHTS,
         longestDays = _longestGap.value.takeIf { it > 0 } ?: Fsrs.MAX_INTERVAL_DAYS,
+        retireAfter = if (_retires.value) ReviewRules.RETIRE_AFTER_DAYS.toDouble() else Double.MAX_VALUE,
     )
 
     private val _reviewInPanel = MutableStateFlow(preferences.getBoolean(KEY_REVIEW_IN_PANEL, true))
@@ -159,6 +165,12 @@ class ReviewSettings(private val preferences: KeyValueStore) {
     fun setNewOrder(value: NewOrder) {
         _newOrder.value = value
         preferences.edit { putString(KEY_NEW_ORDER, value.name) }
+    }
+
+    fun setRetires(value: Boolean) {
+        _retires.value = value
+        schedule = scheduleOfSettings()
+        preferences.edit { putBoolean(KEY_RETIRES, value) }
     }
 
     fun setNewTwice(value: Boolean) {
@@ -241,6 +253,7 @@ class ReviewSettings(private val preferences: KeyValueStore) {
         _retention.value = storedRetention()
         _parameters.value = preferences.getString(KEY_PARAMETERS, null).orEmpty()
         _longestGap.value = storedLongestGap()
+        _retires.value = preferences.getBoolean(KEY_RETIRES, true)
         schedule = scheduleOfSettings()
         _reviewInPanel.value = preferences.getBoolean(KEY_REVIEW_IN_PANEL, true)
         _swipeBeforeReveal.value = preferences.getBoolean(KEY_SWIPE_BEFORE_REVEAL, false)
@@ -288,6 +301,7 @@ class ReviewSettings(private val preferences: KeyValueStore) {
         const val KEY_RETENTION = "review_retention"
         const val KEY_PARAMETERS = "review_fsrs_parameters"
         const val KEY_LONGEST_GAP = "review_longest_gap"
+        const val KEY_RETIRES = "review_retires"
         const val STANDARD_RETENTION = 90
         const val FEWER_RETENTION = 85
         const val MORE_RETENTION = 93

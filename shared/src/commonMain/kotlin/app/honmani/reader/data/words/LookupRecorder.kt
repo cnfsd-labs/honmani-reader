@@ -38,7 +38,9 @@ class LookupRecorder(
     private val meaningInDecks: suspend (expression: String, reading: String) -> String? = { _, _ -> null },
     private val now: () -> Long = System::currentTimeMillis,
 ) {
-    private class Last(val undo: LookupUndo, val sentence: String, val start: Int, val at: Long)
+    private class Last(val undo: LookupUndo, val sentence: String, val start: Int, val end: Int, val at: Long)
+
+    private val LookedUpWord.end: Int get() = surfaceStart + surface.length
 
     private val tapping = Mutex()
 
@@ -47,13 +49,17 @@ class LookupRecorder(
 
     /**
      * Records a word tapped in a sentence. Tapped within [SLIP_MS] of another word of that sentence, it is the one that
-     * was meant, and the other is taken back: a finger hides several words of a speech bubble.
+     * was meant, and the other is taken back: a finger hides several words of a speech bubble. A longer word around the
+     * first one replaces it for longer ([PART_MS]): 小鳥 after its 鳥.
      */
     suspend fun recordTap(word: LookedUpWord): LookupUndo? = tapping.withLock {
-        val slip = last?.takeIf { it.sentence == word.sentence && it.start != word.surfaceStart && now() - it.at in 0 until SLIP_MS }
+        val slip = last?.takeIf {
+            val around = word.surfaceStart <= it.start && word.end >= it.end && word.end - word.surfaceStart > it.end - it.start
+            it.sentence == word.sentence && (it.start != word.surfaceStart || around) && now() - it.at in 0 until if (around) PART_MS else SLIP_MS
+        }
         last = null
         if (slip != null) undo(slip.undo)
-        record(word).also { undo -> if (undo != null) last = Last(undo, word.sentence, word.surfaceStart, now()) }
+        record(word).also { undo -> if (undo != null) last = Last(undo, word.sentence, word.surfaceStart, word.end, now()) }
     }
 
     /** The reader did something with the word (a star, a card, an answer): it was meant. */
@@ -86,5 +92,8 @@ class LookupRecorder(
     companion object {
         /** Long enough to see that it is the wrong word, too short to read what it means. */
         const val SLIP_MS = 3_000L
+
+        /** Who looks at a part and then at the whole word learns the whole. */
+        const val PART_MS = 60_000L
     }
 }

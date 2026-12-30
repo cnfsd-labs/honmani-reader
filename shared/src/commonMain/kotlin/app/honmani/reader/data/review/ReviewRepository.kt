@@ -45,7 +45,7 @@ fun <T> takeTurns(lists: List<List<T>>): List<T> =
     (0 until (lists.maxOfOrNull { it.size } ?: 0)).flatMap { i -> lists.mapNotNull { it.getOrNull(i) } }
 
 /** New words for today: [available] within the day's limit, and [held] ones that wait for the next days. */
-data class NewWords(val available: Int, val held: Int)
+data class NewWords(val available: Int, val held: Int, val again: Int = 0)
 
 /** How far the reader is with a deck of [total] words: [known], in review ([learning]) and still [waiting]. */
 data class DeckStanding(val known: Int, val learning: Int, val waiting: Int, val total: Int)
@@ -95,14 +95,14 @@ class ReviewRepository(
     /** The limit of new words the reader raised for one day ([learnMoreToday]): the day's start and the limit. */
     private val raised = MutableStateFlow(keptRaise.load())
 
-    private var passes: Pair<Long, Set<Long>> = keptPasses.load()
+    private val passes = MutableStateFlow(keptPasses.load())
 
     /** New words passed once today and still to be asked a second time, or asked since. */
-    fun passedOnce(): Set<Long> = passes.takeIf { it.first == ReviewRules.startOfDay(now(), zone(), startHour = startHour()) }?.second.orEmpty()
+    fun passedOnce(): Set<Long> = passes.value.takeIf { it.first == ReviewRules.startOfDay(now(), zone(), startHour = startHour()) }?.second.orEmpty()
 
     fun keepPassedOnce(wordIds: Set<Long>) {
-        passes = ReviewRules.startOfDay(now(), zone(), startHour = startHour()) to wordIds.toSet()
-        keptPasses.save(passes)
+        passes.value = ReviewRules.startOfDay(now(), zone(), startHour = startHour()) to wordIds.toSet()
+        keptPasses.save(passes.value)
     }
 
     private fun limitOn(dayStart: Long, newPerDay: Int, raised: Pair<Long, Int>) =
@@ -126,26 +126,26 @@ class ReviewRepository(
     fun observeDueToday(perDay: Flow<Int>): Flow<List<ReviewWord>> = combine(perDay, dayStarts(), ::Pair).flatMapLatest { (limit, dayStart) ->
         val time = now()
         combine(
-            dao.observeDueWords(ReviewRules.dueCutoff(time, zone(), startHour()), time),
+            dao.observeDueWords(ReviewRules.dueCutoff(time, zone(), startHour()), time, schedule().retireAfter),
             dao.observeReviewedSince(dayStart),
         ) { due, done -> ReviewLimit.apply(due, { it.id }, limit, done) }
     }
 
     /**
      * When today started, again whenever that changes: at the next day, and within a minute of a new time zone, start
-     * hour or a computer waking up, so a screen left open moves on to the new day.
+     * hour or a computer waking up, so a screen left open moves on to the new day. Also when words begin or stop to retire.
      */
     private fun dayStarts(): Flow<Long> = flow {
         while (true) {
-            emit(ReviewRules.startOfDay(now(), zone(), startHour = startHour()))
+            emit(ReviewRules.startOfDay(now(), zone(), startHour = startHour()) to schedule().retireAfter)
             delay((ReviewRules.startOfDay(now(), zone(), 1, startHour()) - now()).coerceIn(1_000L, 60_000L))
         }
-    }.distinctUntilChanged()
+    }.distinctUntilChanged().map { it.first }
 
     /** The words with a card due today within the limit, once. */
     suspend fun dueToday(perDay: Int): List<ReviewWord> {
         val time = now()
-        val due = dao.dueWords(ReviewRules.dueCutoff(time, zone(), startHour()), time)
+        val due = dao.dueWords(ReviewRules.dueCutoff(time, zone(), startHour()), time, schedule().retireAfter)
         return ReviewLimit.apply(due, { it.id }, perDay, dao.reviewedSince(ReviewRules.startOfDay(time, zone(), startHour = startHour())))
     }
 
@@ -156,15 +156,15 @@ class ReviewRepository(
     suspend fun daysToNextReview(): Int? {
         val time = now()
         val until = ReviewRules.startOfDay(time, zone(), 365, startHour())
-        val next = dao.observeDueTimes(until).first().filter { it >= ReviewRules.dueCutoff(time, zone(), startHour()) }.minOrNull() ?: return null
+        val next = dao.observeDueTimes(until, schedule().retireAfter).first().filter { it >= ReviewRules.dueCutoff(time, zone(), startHour()) }.minOrNull() ?: return null
         return (1..365).firstOrNull { next < ReviewRules.startOfDay(time, zone(), it + 1, startHour()) }
     }
 
-    suspend fun dueCount(): Int = now().let { dao.dueCount(ReviewRules.dueCutoff(it, zone(), startHour()), it) }
+    suspend fun dueCount(): Int = now().let { dao.dueCount(ReviewRules.dueCutoff(it, zone(), startHour()), it, schedule().retireAfter) }
 
     /** Due cards, most overdue first. A card graded Again in a session comes back after 10 minutes: ask again then. */
     suspend fun dueCards(limit: Int): List<CardWithWord> =
-        now().let { dao.dueCards(ReviewRules.dueCutoff(it, zone(), startHour()), it, limit) }
+        now().let { dao.dueCards(ReviewRules.dueCutoff(it, zone(), startHour()), it, limit, schedule().retireAfter) }
 
     /** The due cards a session starts with: [dueCards] cut to [perDay] reviews a day ([ReviewLimit]). */
     suspend fun dueCardsToday(perDay: Int): List<CardWithWord> {
@@ -177,10 +177,10 @@ class ReviewRepository(
     suspend fun dueCountToday(perDay: Int): Int {
         val time = now()
         val cutoff = ReviewRules.dueCutoff(time, zone(), startHour())
-        val due = dao.dueCount(cutoff, time)
+        val due = dao.dueCount(cutoff, time, schedule().retireAfter)
         if (perDay == ReviewLimit.NO_LIMIT) return due
         val from = ReviewRules.startOfDay(time, zone(), startHour = startHour())
-        val reviewedToday = dao.dueCountReviewedSince(cutoff, time, from)
+        val reviewedToday = dao.dueCountReviewedSince(cutoff, time, from, schedule().retireAfter)
         val room = (perDay - dao.carriedReviewCountSince(from)).coerceAtLeast(0)
         return reviewedToday + minOf(room, due - reviewedToday)
     }
@@ -196,7 +196,7 @@ class ReviewRepository(
     suspend fun dueTomorrow(perDay: Int): Int {
         val time = now()
         val tomorrow = ReviewRules.startOfDay(time, zone(), 1, startHour())
-        val due = dao.dueCount(ReviewRules.startOfDay(time, zone(), 2, startHour()), tomorrow)
+        val due = dao.dueCount(ReviewRules.startOfDay(time, zone(), 2, startHour()), tomorrow, schedule().retireAfter)
         return if (perDay == ReviewLimit.NO_LIMIT) due else minOf(due, perDay)
     }
 
@@ -308,6 +308,9 @@ class ReviewRepository(
      */
     fun observeNewAvailable(newPerDay: Flow<Int>): Flow<Int> = observeNew(newPerDay).map { it.available }.distinctUntilChanged()
 
+    /** New words passed once today that still wait for their second time. */
+    private suspend fun newCardsPassed(): Int = passedOnce().let { passed -> if (passed.isEmpty()) 0 else dao.newCards(now(), Int.MAX_VALUE).count { it.word.id in passed } }
+
     /** [observeNewAvailable] with the new words the limit keeps for the next days. */
     @OptIn(ExperimentalCoroutinesApi::class)
     fun observeNew(newPerDay: Flow<Int>): Flow<NewWords> = combine(newPerDay, dayStarts(), raised) { perDay, dayStart, raised ->
@@ -318,11 +321,12 @@ class ReviewRepository(
             starredOnly.flatMapLatest { dao.observeUnintroducedCount(it) },
             observeDeckRoom(dayStart, lifted),
             dao.observeFirstReviewsSince(dayStart),
-        ) { existing, fresh, waiting, done ->
+            passes,
+        ) { existing, fresh, waiting, done, _ ->
             val all = existing + fresh + waiting.all
             val available = minOf(maxOf(limit - done, 0), existing + fresh + waiting.open).coerceAtLeast(0)
             // Who wants no new words is not told of those waiting.
-            NewWords(available, if (limit == 0) 0 else all - available)
+            NewWords(available, if (limit == 0) 0 else all - available, minOf(available, newCardsPassed()))
         }
     }
 
@@ -445,6 +449,9 @@ class ReviewRepository(
     /** Reviews done since the start of today, and new words among them. */
     suspend fun reviewsToday(): Int = dao.reviewsSince(ReviewRules.startOfDay(now(), zone(), startHour = startHour()))
 
+    /** Words answered at least once since the start of today. */
+    suspend fun wordsReviewedToday(): Int = dao.reviewedSince(ReviewRules.startOfDay(now(), zone(), startHour = startHour())).size
+
     /** Words forgotten at least once today, in this session or an earlier one, in order. */
     suspend fun forgottenToday(): List<WordEntity> = dao.forgottenSince(ReviewRules.startOfDay(now(), zone(), startHour = startHour()))
 
@@ -463,7 +470,7 @@ class ReviewRepository(
             dao.observeCardCount(),
             dao.observeCardsInReviewCount(),
             dao.observeFirstReviewsSince(dayStart),
-            dao.observeDueTimes(ReviewRules.startOfDay(dayStart, zone(), ReviewStats.MONTH_DAYS, startHour())),
+            dao.observeDueTimes(ReviewRules.startOfDay(dayStart, zone(), ReviewStats.MONTH_DAYS, startHour()), schedule().retireAfter),
         ) { logs, cards, inReview, firstReviews, due ->
             ReviewStats.summary(logs, inReview, cards > 0, firstReviews, now(), zone(), startHour())
                 .let {
@@ -480,7 +487,7 @@ class ReviewRepository(
     /** What the reviews hold in store, again after each change and on a new day. */
     @OptIn(ExperimentalCoroutinesApi::class)
     fun observeOutlook(): Flow<ReviewOutlook> = dayStarts().flatMapLatest { dayStart ->
-        combine(dao.observeAsked(), dao.observeDueTimes(ReviewRules.startOfDay(dayStart, zone(), ReviewStats.OUTLOOK_DAYS, startHour()))) { cards, due ->
+        combine(dao.observeAsked(), dao.observeDueTimes(ReviewRules.startOfDay(dayStart, zone(), ReviewStats.OUTLOOK_DAYS, startHour()), schedule().retireAfter)) { cards, due ->
             ReviewStats.outlook(cards, due, now(), zone(), startHour())
         }
     }
@@ -535,19 +542,59 @@ class ReviewRepository(
      * [from]: grade this card instead of the stored one (the card as it was before the lookup that
      * opened the panel lapsed it); [undo] still returns to the stored card.
      */
-    suspend fun record(wordId: Long, grade: Grade, inSession: Boolean = true, from: ReviewCardEntity? = null): ReviewUndo? = database.inWriteTransaction {
-        val word = words.find(wordId) ?: return@inWriteTransaction null
-        if (isAnkis(word)) return@inWriteTransaction null
-        val time = now()
+    suspend fun record(wordId: Long, grade: Grade, inSession: Boolean = true, from: ReviewCardEntity? = null): ReviewUndo? =
+        database.inWriteTransaction { grade(wordId, grade, now(), inSession, from) }?.also { onAnswer() }
+
+    private suspend fun grade(wordId: Long, grade: Grade, time: Long, inSession: Boolean, from: ReviewCardEntity?): ReviewUndo? {
+        val word = words.find(wordId) ?: return null
+        if (isAnkis(word)) return null
         val before = dao.find(wordId) ?: ReviewCardEntity(wordId = wordId, due = time, addedAt = time)
-        if (before.state == ReviewState.SUSPENDED) return@inWriteTransaction null
+        if (before.state == ReviewState.SUSPENDED) return null
         val graded = from?.takeIf { it.wordId == wordId } ?: before
         val after = ReviewRules.grade(graded, grade, time, zone(), real = true, inSession = inSession, startHour = startHour(), spread = spread, schedule = schedule())
         dao.upsert(after)
         val elapsed = graded.lastReviewAt?.let { (time - it) / ReviewRules.DAY_MS.toDouble() } ?: 0.0
         val logId = dao.insertLog(ReviewLogEntity(wordId = wordId, at = time, grade = grade.value, elapsedDays = elapsed))
-        ReviewUndo(before, logId)
-    }?.also { onAnswer() }
+        return ReviewUndo(before, logId)
+    }
+
+    /**
+     * The answers [grades] the reader gave the [card] of [deck] in Anki, [daysAgo] days ago (0: today). False if the word
+     * was reviewed here that day or since, or is not Honmani's to ask. A word not started here yet starts with them.
+     */
+    suspend fun recordFromAnki(deck: StudyDeck, card: DeckCard, grades: List<Grade>, daysAgo: Int, knownAfterDays: Int): Boolean {
+        var started = false
+        val done = database.inWriteTransaction {
+            val time = now()
+            val dayStart = ReviewRules.startOfDay(time, zone(), -daysAgo, startHour())
+            val at = if (daysAgo == 0) time else dayStart + ReviewRules.DAY_MS / 2
+            val saved = words.find(card.expression, card.reading)
+            if (saved != null) {
+                val known = dao.find(saved.id)
+                // Known without a review, or taken out of the reviews: it stays so.
+                if (saved.ignored || known == null && saved.status != WordStatus.LEARNING) return@inWriteTransaction false
+                if (dao.logsOf(saved.id).any { it.at >= dayStart }) return@inWriteTransaction false
+                if ((known?.lastReviewAt ?: 0) > at) return@inWriteTransaction false
+            } else if (card.key in deck.started) {
+                // Deleted here.
+                return@inWriteTransaction false
+            }
+            val wordId = saved?.id ?: introduceFromDeck(DeckWord(deck, card)).also { started = true }
+            val undos = grades.mapNotNull { grade(wordId, it, at, inSession = false, from = null) }
+            val after = dao.find(wordId)
+            val before = undos.firstOrNull()?.before
+            if (before != null && after != null && (saved?.status ?: WordStatus.LEARNING) == WordStatus.LEARNING && ReviewRules.becameKnown(before, after, knownAfterDays)) {
+                words.markLearned(wordId)
+            }
+            undos.isNotEmpty()
+        }
+        if (started) decks?.markStarted(deck.id, listOf(card.key))
+        return done
+    }
+
+    /** The local day of [time] and of now, as days since 1970. */
+    fun dayOf(time: Long): Long = ReviewRules.localDay(time, zone(), startHour())
+    fun today(): Long = dayOf(now())
 
     /**
      * Whether [word] with [card] (which may differ from the stored card: as it was before a lookup
@@ -558,10 +605,10 @@ class ReviewRepository(
     suspend fun isDueToday(word: WordEntity, card: ReviewCardEntity, perDay: Int, filter: suspend () -> ReviewFilter? = { null }): Boolean {
         val time = now()
         val cutoff = ReviewRules.dueCutoff(time, zone(), startHour())
-        if (!ReviewRules.isDue(card, word, cutoff, time)) return false
+        if (!ReviewRules.isDue(card, word, cutoff, time, schedule())) return false
         filter()?.let { return it.accepts(word) }
         if (perDay == ReviewLimit.NO_LIMIT) return true
-        val due = (dao.dueCards(cutoff, time, Int.MAX_VALUE).filter { it.word.id != word.id } + CardWithWord(card, word))
+        val due = (dao.dueCards(cutoff, time, Int.MAX_VALUE, schedule().retireAfter).filter { it.word.id != word.id } + CardWithWord(card, word))
             .sortedWith(compareBy({ it.card.due }, { it.word.id }))
         val today = ReviewLimit.apply(due, { it.word.id }, perDay, dao.reviewedSince(ReviewRules.startOfDay(time, zone(), startHour = startHour())))
         return today.any { it.word.id == word.id }

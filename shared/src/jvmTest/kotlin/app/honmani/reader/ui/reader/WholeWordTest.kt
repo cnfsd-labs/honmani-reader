@@ -45,6 +45,20 @@ class WholeWordTest {
     }
 
     @Test
+    fun aTapOnTheSecondOfTwoKanjiTakesTheWordOfBoth() = runBlocking {
+        fun entry(word: String) = LookupEntry(
+            TermEntity(dictionaryId = 1, expression = word, reading = "", definitionTags = null, rules = "", score = 0.0, glossary = Glossary.plain("[]"), sequence = null, termTags = null),
+            DictionaryEntity(title = "d", revision = "1", formatVersion = 3, importedAt = 0), source = word, inflections = emptyList(), matchedExpression = true,
+        )
+        val known = listOf("小鳥", "鳥", "本", "人", "人気", "本人")
+        val words = WholeWord(wordStart = { _, _ -> null }, lookup = { text, _ -> LookupResult(known.filter(text::startsWith).sortedByDescending { it.length }.map(::entry)) })
+        suspend fun shown(sentence: String, index: Int) = words.of(TapLookup(sentence.substring(index), sentence, index))?.first?.text
+        assertEquals("小鳥は", shown("の小鳥は", 2))
+        assertEquals("a longer word of its own", null, shown("の本人気は", 2))
+        assertEquals("no word of both", null, shown("の大鳥は", 2))
+    }
+
+    @Test
     fun aTapInsideANameIsTheNameAndNoWordThatSoundsLikeItsEnd() {
         assertEquals("トムさんは", shown("トムさんは", 1, 0, "ム", "蒸す"))
         assertEquals("a katakana word of its own stays", null, shown("トムバスは", 2, 0, "バス", "バス"))

@@ -129,6 +129,8 @@ class ReaderViewModel(
     private val findBook: suspend (ttuId: Long) -> ReadingBook? = { null },
     /** Adds a card to Anki; see [app.honmani.reader.anki.AnkiExporter]. */
     private val addCard: suspend (CardContent) -> AnkiResult = { AnkiResult.Refused },
+    /** Takes a card just added out of Anki again (expression, reading, note); see [app.honmani.reader.anki.AnkiExporter.takeBack]. */
+    private val takeBackCard: suspend (String, String, Long) -> Boolean = { _, _, _ -> false },
     /** Which of these written forms are in Anki, as [WordRepository.key]s. */
     private val inAnki: suspend (Collection<String>) -> Set<String> = { emptySet() },
     /** Which of these words (expression, reading) are starred, as [WordRepository.key]s. */
@@ -1153,6 +1155,10 @@ class ReaderViewModel(
                     is PanelChange.Removed -> restoreWord(change.deleted)
                     is PanelChange.Reviewed -> undoReview(change.undo)
                     is PanelChange.NotCounted -> change.words.forEach { recordLookup(it) }
+                    is PanelChange.SentToAnki -> if (!takeBackCard(change.expression, change.reading, change.noteId)) {
+                        _ankiResults.send(change.expression to AnkiResult.NotTakenBack)
+                        return@launch
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -1191,6 +1197,7 @@ class ReaderViewModel(
                     }
                     // Its panel was closed, and one opened since shows its own lookup.
                     is PanelChange.NotCounted -> panel
+                    is PanelChange.SentToAnki -> panel.copy(inAnki = panel.inAnki - key)
                 }
             }
         }
@@ -1253,7 +1260,11 @@ class ReaderViewModel(
                     else -> _haptics.tryEmit(Haptic.Reject)
                 }
             }
-            _ankiResults.send(group.expression to result)
+            if (result is AnkiResult.Added && result.audioProblem == null) {
+                _changes.send(PanelChange.SentToAnki(group.expression, group.reading, result.noteId))
+            } else {
+                _ankiResults.send(group.expression to result)
+            }
         }
     }
 
@@ -1440,6 +1451,7 @@ class ReaderViewModel(
                         container.bookDao.findByTtuId(ttuId)?.let { ReadingBook(it.id, it.title) }
                     },
                     addCard = { container.ankiExporter.add(it) },
+                    takeBackCard = { expression, reading, note -> container.ankiExporter.takeBack(expression, reading, note) },
                     inAnki = { container.wordRepository.inAnki(it) },
                     starredAmong = { container.wordRepository.starredAmong(it) },
                     saveStar = { expression, reading, starred ->
@@ -1510,6 +1522,9 @@ sealed interface PanelChange {
         override val expression get() = deleted.word.expression
         override val reading get() = deleted.word.reading
     }
+
+    /** A card was made from the panel; it can be taken out of Anki again. */
+    class SentToAnki(override val expression: String, override val reading: String, val noteId: Long) : PanelChange
 
     /** "Don't save this lookup": the lookups taken back, in the order they were made; never empty. */
     class NotCounted(val words: List<LookedUpWord>) : PanelChange {

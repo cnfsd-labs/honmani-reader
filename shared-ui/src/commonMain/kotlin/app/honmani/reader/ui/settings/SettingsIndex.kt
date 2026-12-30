@@ -1,5 +1,8 @@
 package app.honmani.reader.ui.settings
 
+import app.honmani.reader.sharedui.resources.search_words_retires
+import app.honmani.reader.sharedui.resources.review_settings_retires_details
+import app.honmani.reader.sharedui.resources.review_settings_retires
 import app.honmani.reader.sharedui.resources.reader_settings_chapter_page
 import app.honmani.reader.sharedui.resources.reader_settings_chapter_page_details
 import app.honmani.reader.sharedui.resources.search_words_page_number
@@ -590,6 +593,10 @@ enum class SettingsEntry(
     LONGEST_GAP(
         SettingsPage.FLASHCARDS, Res.string.review_settings_longest, Res.string.review_settings_longest_details,
         SettingsRow.REVIEW, Res.string.search_words_longest,
+    ),
+    RETIRES(
+        SettingsPage.FLASHCARDS, Res.string.review_settings_retires, Res.string.review_settings_retires_details,
+        SettingsRow.REVIEW, Res.string.search_words_retires,
     ),
     KNOWN_AFTER(
         SettingsPage.FLASHCARDS, Res.string.review_settings_known_after, Res.string.review_settings_known_after_details,

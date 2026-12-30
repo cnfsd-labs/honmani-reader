@@ -1004,6 +1004,7 @@ private fun WordsTab(
         reviewDue = dueToday.size,
         reviewNew = newWords.available,
         reviewHeld = newWords.held,
+        reviewAgain = newWords.again,
         onLearnMore = { container.learnMoreToday(onStartReview) },
         dueIds = remember(dueToday) { dueToday.mapTo(HashSet()) { it.id } },
         onStartReview = onStartReview,

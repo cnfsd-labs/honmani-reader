@@ -256,7 +256,7 @@ fun ReviewSettingsSection(inSheet: Boolean = false) {
 @Composable
 private fun AdvancedSchedule(settings: ReviewSettings, colors: ListItemColors) {
     val sought = LocalSoughtSetting.current
-    var open by rememberSaveable { mutableStateOf(listOf(SettingsEntry.RETENTION, SettingsEntry.FSRS_PARAMETERS, SettingsEntry.LONGEST_GAP).any { it.title == sought }) }
+    var open by rememberSaveable { mutableStateOf(listOf(SettingsEntry.RETENTION, SettingsEntry.FSRS_PARAMETERS, SettingsEntry.LONGEST_GAP, SettingsEntry.RETIRES).any { it.title == sought }) }
     ListItem(
         headlineContent = { Text(stringResource(Res.string.review_settings_advanced)) },
         supportingContent = { Text(stringResource(Res.string.review_settings_advanced_details)) },
@@ -281,6 +281,8 @@ private fun AdvancedSchedule(settings: ReviewSettings, colors: ListItemColors) {
         }
         OtherNumber(SettingsEntry.LONGEST_GAP, longest.takeIf { it > 0 } ?: 365, MAX_REVIEWS_PER_DAY, settings::setLongestGap)
     }
+    val retires by settings.retires.collectAsStateWithLifecycle()
+    SettingsSwitchRow(SettingsEntry.RETIRES, checked = retires, onCheckedChange = settings::setRetires, colors = colors)
 }
 
 @Composable

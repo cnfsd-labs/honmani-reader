@@ -210,6 +210,9 @@ class AnkiConnect(
         return response.result?.jsonPrimitive?.longOrNull
     }
 
+    override fun deleteNote(note: Long): Boolean =
+        invoke("deleteNotes", buildJsonObject { putJsonArray("notes") { add(note) } }).ok
+
     override fun addSound(file: File, preferredName: String): String? {
         val stored = storeMedia(file, preferredName) ?: return null
         return "[sound:$stored]"

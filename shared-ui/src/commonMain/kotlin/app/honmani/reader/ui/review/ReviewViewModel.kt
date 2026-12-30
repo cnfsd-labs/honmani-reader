@@ -137,7 +137,7 @@ data class ReviewUiState(
     val listenFirst: Boolean = false,
     /** Once finished: the reviews a session tomorrow opens with; null before the end. */
     val tomorrow: Int? = null,
-    /** Once finished: all reviews answered today, in this session and earlier ones. */
+    /** Once finished: the words answered today, if there were more than those of this session. */
     val today: Int = 0,
 ) {
     /** How far the session is, 0..1: the steps taken over those plus the cards left (an Again adds one). */
@@ -301,7 +301,14 @@ class ReviewViewModel(
         )
         val chosen = if (today) null else filter()
         next.start(chosen, today || withNew())
-        left?.let { (before, at) -> if (System.currentTimeMillis() - at < UNDO_AFTER_LEAVING_MS) next.follow(before) }
+        left?.let { (before, at) ->
+            next.follow(
+                before,
+                undo = System.currentTimeMillis() - at < UNDO_AFTER_LEAVING_MS,
+                // Left halfway, the rest is no second session.
+                goOn = limited && chosen == null && before.current != null && reviews.daysUntil(at) == 0,
+            )
+        }
         left = null
         limited = chosen == null
         session = next
@@ -576,7 +583,7 @@ class ReviewViewModel(
         val heldBack = if (card == null && limited) reviews.heldBackToday(perDay) else 0
         val dueToday = if (card == null && !limited) reviews.dueCountToday(perDay) else 0
         val tomorrow = if (card == null) reviews.dueTomorrow(perDay) else null
-        val today = if (card == null) reviews.reviewsToday() else 0
+        val today = if (card == null) reviews.wordsReviewedToday().takeIf { it > active.wordsAnswered } ?: 0 else 0
         // A review done in two goes ends with the words of both.
         val missed = if (card == null) reviews.forgottenToday() else emptyList()
         if (!keepRevealed) showing++
