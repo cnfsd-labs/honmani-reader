@@ -53,6 +53,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -507,8 +508,6 @@ fun WordsScreen(
                     millisPerCard = reviewPace,
                     // Unknown until both lists are loaded: no flash of the empty page.
                     hasWords = uiState.learning?.isEmpty() != true || uiState.known?.isEmpty() != true,
-                    askLookups = asksLookups(uiState.learning),
-                    onLookupsAnswered = container.reviewSettings::answerLookups,
                     readNext = readNext,
                     onReadNext = onReadNext,
                     daysToNext = container.reviewRepository::daysToNextReview,
@@ -946,13 +945,15 @@ internal fun selectedChipColors() = FilterChipDefaults.filterChipColors(
     selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
 )
 
-/** Whether to ask which of the words looked up become cards: once, when there are a few of them. */
+/** Whether to ask which of the words looked up become cards: once, when there are a few of them and a review has shown what a card is. */
 @Composable
 private fun asksLookups(learning: List<WordEntity>?): Boolean {
-    val settings = LocalHonmaniContainer.current.reviewSettings
+    val container = LocalHonmaniContainer.current
+    val settings = container.reviewSettings
+    val reviewed by produceState(false) { value = container.reviewRepository.anyReviews() }
     val asked by settings.askedLookups.collectAsStateWithLifecycle()
     val starredOnly by settings.newStarredOnly.collectAsStateWithLifecycle()
-    return !asked && !starredOnly && learning.orEmpty().count { it.lookupCount > 0 && !it.starred } >= ASK_AFTER_LOOKUPS
+    return reviewed && !asked && !starredOnly && learning.orEmpty().count { it.lookupCount > 0 && !it.starred } >= ASK_AFTER_LOOKUPS
 }
 
 private const val ASK_AFTER_LOOKUPS = 2

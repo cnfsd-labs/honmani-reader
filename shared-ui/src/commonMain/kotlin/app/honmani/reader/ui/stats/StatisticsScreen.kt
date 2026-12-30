@@ -19,7 +19,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
@@ -111,6 +111,8 @@ import app.honmani.reader.sharedui.resources.stats_and_chapters
 import app.honmani.reader.sharedui.resources.stats_best_streak
 import app.honmani.reader.sharedui.resources.stats_best_streak_now
 import app.honmani.reader.sharedui.resources.stats_books_finished
+import app.honmani.reader.sharedui.resources.stats_first_day
+import app.honmani.reader.sharedui.resources.stats_first_day_words
 import app.honmani.reader.sharedui.resources.stats_words_saved
 import app.honmani.reader.sharedui.resources.stats_books_read
 import app.honmani.reader.sharedui.resources.stats_books_today
@@ -264,7 +266,7 @@ fun StatisticsContent(
                 )
                 readNext?.let { ReadNextButton(it, onReadNext) }
             }
-            Headline(summary, onInfo = { explaining = true })
+            Headline(summary, saved = current.words.learning + current.words.learned, onInfo = { explaining = true })
             if (summary.period == StatsPeriod.TODAY && summary.seconds == 0L && summary.anyReading) {
                 // Nothing to count yet today: the way to change that instead of a page of zeros.
                 readNext?.let { ReadNextButton(it, onReadNext, Modifier.fillMaxWidth().heightIn(min = 56.dp)) }
@@ -442,7 +444,7 @@ private fun PeriodSummary.nothingToday() = period == StatsPeriod.TODAY && second
 
 /** The period's reading time, large (the info icon explains how time and characters are counted), with the characters read. */
 @Composable
-private fun Headline(summary: PeriodSummary, onInfo: () -> Unit) {
+private fun Headline(summary: PeriodSummary, saved: Int, onInfo: () -> Unit) {
     val onHero = MaterialTheme.colorScheme.onPrimaryContainer
     // Counts up when it comes on screen; another period's numbers stand at once.
     val growth = rememberGrowth(Unit)
@@ -493,6 +495,7 @@ private fun Headline(summary: PeriodSummary, onInfo: () -> Unit) {
             when (val hint = TodayHint.of(summary)) {
                 is TodayHint.KeepStreak -> stringResource(Res.string.stats_keep_streak, hint.days)
                 is TodayHint.Yesterday -> stringResource(Res.string.stats_yesterday, duration(hint.seconds))
+                TodayHint.FirstDay -> if (saved > 0) pluralStringResource(Res.plurals.stats_first_day_words, saved, saved) else stringResource(Res.string.stats_first_day)
                 null -> null
             }?.let {
                 Text(it, style = MaterialTheme.typography.bodyMedium)
@@ -720,6 +723,7 @@ internal val DayTotal.worthShowing: Boolean get() = seconds >= 30 || characters 
 @Composable
 private fun BooksRead(books: List<Pair<Long, DayTotal>>, state: StatisticsUiState, period: StatsPeriod, onOpen: (Long) -> Unit) {
     if (books.isEmpty()) return
+    val minutes = remember(books, state.summary.seconds) { ReadingStats.minutesOfParts(state.summary.seconds, books.map { it.second.seconds }) }
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
@@ -731,7 +735,7 @@ private fun BooksRead(books: List<Pair<Long, DayTotal>>, state: StatisticsUiStat
                 modifier = Modifier.padding(horizontal = 16.dp).semantics { heading() },
             )
             LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(horizontal = 16.dp)) {
-                items(books.take(BOOKS_SHOWN), key = { it.first }) { (id, total) ->
+                itemsIndexed(books.take(BOOKS_SHOWN), key = { _, book -> book.first }) { index, (id, total) ->
                     val title = state.titles[id] ?: stringResource(Res.string.stats_removed_book)
                     Column(
                         modifier = Modifier
@@ -749,7 +753,7 @@ private fun BooksRead(books: List<Pair<Long, DayTotal>>, state: StatisticsUiStat
                             modifier = Modifier.padding(top = 6.dp),
                         )
                         Text(
-                            if (total.seconds < 60) stringResource(Res.string.stats_under_a_minute_short) else duration(total.seconds),
+                            if (total.seconds < 60) stringResource(Res.string.stats_under_a_minute_short) else duration(minutes[index] * 60),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,

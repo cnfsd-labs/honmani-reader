@@ -45,6 +45,8 @@ data class PeriodSummary(
     val anyReading: Boolean,
     /** Today only: yesterday's reading, for the hint while today has none yet. */
     val yesterday: DayTotal? = null,
+    /** Whether all reading there is was today's. */
+    val firstDay: Boolean = false,
 ) {
     /** The day with the most reading time of a week or month, once there is more than one to choose from. */
     val bestDay: DayTotal?
@@ -52,7 +54,7 @@ data class PeriodSummary(
             ?.filter(ReadingStats::isReadingDay)?.takeIf { it.size > 1 }?.maxByOrNull { it.seconds }
 }
 
-/** The one line under an empty Today: what keeps the day from looking like nothing. */
+/** The one line under Today: what keeps an empty day from looking like nothing, or that it is the first one. */
 sealed interface TodayHint {
     /** A streak of [days] (2 or more) ends unless today has reading. */
     data class KeepStreak(val days: Int) : TodayHint
@@ -60,10 +62,14 @@ sealed interface TodayHint {
     /** Nothing read today yet; yesterday had [seconds] of reading. */
     data class Yesterday(val seconds: Long, val characters: Long) : TodayHint
 
+    /** The first day with reading ever. */
+    data object FirstDay : TodayHint
+
     companion object {
-        /** Null unless the summary is today's, today has no reading yet and yesterday had some. */
+        /** Null unless the summary is today's and it is the first day, or has no reading yet and yesterday had some. */
         fun of(summary: PeriodSummary): TodayHint? {
-            if (summary.period != StatsPeriod.TODAY || summary.daysRead > 0) return null
+            if (summary.period != StatsPeriod.TODAY) return null
+            if (summary.daysRead > 0) return FirstDay.takeIf { summary.firstDay }
             val yesterday = summary.yesterday?.takeIf(ReadingStats::isReadingDay) ?: return null
             return if (summary.streak >= 2) KeepStreak(summary.streak) else Yesterday(yesterday.seconds, yesterday.characters)
         }
@@ -146,6 +152,18 @@ object ReadingStats {
     private fun week(today: LocalDate, ago: Int): List<LocalDate> =
         today.with(DayOfWeek.MONDAY).minusWeeks(ago.toLong()).let { monday -> (0L..6L).map(monday::plusDays) }
 
+    /**
+     * Whole minutes for the [seconds] of each book that add up to those of [total]: what rounding down loses goes to
+     * the books that lost the most. For books that make up the whole [total], give or take a glance into another; a book of under a minute keeps 0.
+     */
+    fun minutesOfParts(total: Long, seconds: List<Long>): List<Long> {
+        val minutes = seconds.map { it / 60 }
+        if (total - seconds.sum() !in 0L..59L) return minutes
+        val left = (total / 60 - minutes.sum()).toInt()
+        val raised = seconds.indices.filter { minutes[it] > 0 }.sortedByDescending { seconds[it] % 60 }.take(left).toSet()
+        return minutes.mapIndexed { i, minute -> if (i in raised) minute + 1 else minute }
+    }
+
     /** Whether the week starting on [monday] is not over on [today]. */
     fun isThisWeek(monday: LocalDate, today: LocalDate): Boolean = monday == today.with(DayOfWeek.MONDAY)
 
@@ -202,6 +220,7 @@ object ReadingStats {
             speedTrend = trend.map { week -> WeekValue(week.first().day, speedOf(week)) },
             books = if (period == StatsPeriod.ALL) booksIn(rows) else booksIn(rows, inPeriod.first().day, today),
             anyReading = rows.any { it.seconds > 0 || it.characters > 0 },
+            firstDay = byDay.values.filter(::isReadingDay).map { it.day } == listOf(today),
             yesterday = if (period == StatsPeriod.TODAY) total(today.minusDays(1)) else null,
         )
     }

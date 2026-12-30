@@ -517,9 +517,9 @@ class DictionaryLookup(
             Ranked(
                 entry = entry,
                 contradicted = contradicted(entry),
-                demoted = cutsNextWord(entry.source, text) || isNumberName(entry) || entry.term.id in altered && entry.source.length in asWritten ||
+                demoted = !SpokenForms.covers(entry.source) && (cutsNextWord(entry.source, text) || isNumberName(entry) || entry.term.id in altered && entry.source.length in asWritten ||
                     entry.term.expression in OWN_VERB_FIRST && entry.source.length in verbForms || entry.term.id in notDerived || entry.source.length in splitInside && !isWholeWord(entry) ||
-                    entry.term.id !in notDerived && !entry.matchesFurigana && isGlued(entry, text, split, entry.term.id in altered, commonInKana(entry)),
+                    entry.term.id !in notDerived && !entry.matchesFurigana && isGlued(entry, text, split, entry.term.id in altered, commonInKana(entry))),
                 pointer = entry.term.id in pointers,
                 kanaOnlyNamed = entry.term.id in kanaOnlyNamed,
                 causativeShort = Inflection.CAUSATIVE_SHORT in entry.inflections,
@@ -981,6 +981,7 @@ class DictionaryLookup(
                 val normalized = JapaneseText.normalize(looked)
                 add(looked)
                 add(normalized)
+                SpokenForms.usual(normalized)?.let(::add)
                 // Only on the text as written: katakana words in hiragana would lose their ー
                 // (ノート is no のと).
                 addAll(JapaneseText.emphaticForms(normalized, clipped))

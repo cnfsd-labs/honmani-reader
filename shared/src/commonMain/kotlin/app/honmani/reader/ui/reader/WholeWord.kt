@@ -7,6 +7,7 @@ import app.honmani.reader.lookup.MixedSpelling
 import app.honmani.reader.lookup.RubySpan
 import app.honmani.reader.lookup.NumberWords
 import app.honmani.reader.lookup.SentenceContext
+import app.honmani.reader.lookup.SpokenForms
 
 /**
  * A tap in the middle of a word means the word: 手袋 for a tap on 袋, はいりこんで for one on its り (not 離婚, りこん).
@@ -24,7 +25,7 @@ class WholeWord(
         number(tap)?.let { return it }
         // The ー of カッコいー means the word it draws out, not the sign.
         val leansOn = JapaneseText.letterBeforeMark(tap.sentence, tap.sentenceOffset)
-        val start = wordStart(tap.sentence, leansOn ?: tap.sentenceOffset) ?: leansOn
+        val start = SpokenForms.startAround(tap.sentence, tap.sentenceOffset) ?: wordStart(tap.sentence, leansOn ?: tap.sentenceOffset) ?: leansOn
         val word = start?.let(tap::fromWordStart) ?: return pair(tap) ?: mixedSpelling(tap)
         val found = SentenceContext.apply(lookup(word.text, word.ruby), word.sentence, word.sentenceOffset)
         // Nothing begins at the start of a name: ジョウフクイン, not ョウフクイン, is what is not in the dictionaries.

@@ -224,9 +224,6 @@ fun ReviewPage(
     onLearnMore: () -> Unit = {},
     /** Emits when a session would hold other cards: the scope's are counted again. */
     cardChanges: Flow<Any> = emptyFlow(),
-    /** Asks once which of the words looked up become cards; [onLookupsAnswered] gets true for only the starred ones. */
-    askLookups: Boolean = false,
-    onLookupsAnswered: (onlyStarred: Boolean) -> Unit = {},
 ) {
     val state = reviewPageState(choice.scope, due, newWords, starredLearning, hasWords || decks.decks.isNotEmpty())
     // Reviews only starts no new word.
@@ -278,7 +275,7 @@ fun ReviewPage(
                     val motion = LocalMotionEnabled.current
                     val slideSpec = motionSpatial<IntOffset>()
                     val fadeSpec = motionEffects<Float>()
-                    CardStack(cards = due + newShown, onClick = onStart, low = askLookups) {
+                    CardStack(cards = due + newShown, onClick = onStart) {
                         AnimatedContent(
                             targetState = due + newShown,
                             transitionSpec = {
@@ -369,7 +366,6 @@ fun ReviewPage(
                 OutlinedButton(onClick = decks.onAdd) { Text(stringResource(Res.string.deck_add)) }
             }
             Spacer(Modifier.weight(1f))
-            if (askLookups && state.mode != ReviewPageMode.NoWords) LookupsQuestion(onLookupsAnswered)
             // Whoever comes from Anki looks for it here; with a deck there it is under "What to review".
             if (state.mode != ReviewPageMode.NoWords && decks.decks.isEmpty() && decks.onAdd != null) {
                 TextButton(onClick = decks.onAdd) { Text(stringResource(Res.string.deck_add)) }
@@ -455,13 +451,13 @@ internal fun LookupsQuestion(onAnswer: (onlyStarred: Boolean) -> Unit) {
 
 /** The waiting cards as a small stack, as thick as there are cards; a tap starts. */
 @Composable
-private fun CardStack(cards: Int, onClick: () -> Unit, /** Leaves room for something to answer below. */ low: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
-    val height = if (low) STACK_HEIGHT_LOW else STACK_HEIGHT
+private fun CardStack(cards: Int, onClick: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    val height = STACK_HEIGHT
     val shape = RoundedCornerShape(24.dp)
     val eInk = LocalEInk.current
     val colors = MaterialTheme.colorScheme
     val border = if (eInk) BorderStroke(1.dp, colors.outline) else null
-    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = if (low) 2.dp else 16.dp)) {
+    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 16.dp)) {
         // The cards behind show at the corners only; one card alone has none.
         if (cards > 2) Surface(shape = shape, color = colors.surfaceContainer, border = border, modifier = Modifier.size(STACK_WIDTH, height).rotate(7f)) {}
         if (cards > 1) Surface(shape = shape, color = colors.surfaceContainerHigh, border = border, modifier = Modifier.size(STACK_WIDTH, height).rotate(-4f)) {}
@@ -486,7 +482,6 @@ private fun CardStack(cards: Int, onClick: () -> Unit, /** Leaves room for somet
 
 private val STACK_WIDTH = 176.dp
 private val STACK_HEIGHT = 216.dp
-private val STACK_HEIGHT_LOW = 128.dp
 
 /** What to work on: the chosen group of words as one chip that opens all of them with their cards ([ScopeSheet]). */
 @Composable

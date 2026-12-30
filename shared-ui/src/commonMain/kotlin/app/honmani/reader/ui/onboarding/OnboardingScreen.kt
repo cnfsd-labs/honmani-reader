@@ -219,6 +219,8 @@ sealed interface StarterPackState {
                 download != null && download.bytesTotal > 0 ->
                     0.5f * (download.bytesDone.toFloat() / download.bytesTotal).coerceIn(0f, 1f)
                 download != null -> return null
+                // All of the file is read; putting its words in order takes up to a minute more and reports nothing.
+                progress != null && progress.percent >= 100 -> return null
                 progress != null -> 0.5f + 0.5f * (progress.percent / 100f).coerceIn(0f, 1f)
                 else -> return null
             }

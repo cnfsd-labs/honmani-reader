@@ -493,6 +493,9 @@ class ReviewRepository(
         }
     }
 
+    /** Whether a word was ever reviewed. */
+    suspend fun anyReviews(): Boolean = dao.reviewsSince(0) > 0
+
     /** The reviews since [from] (epoch milliseconds; null: ever), again after each one. */
     fun observeTotals(from: Long?): Flow<ReviewTotals> =
         dao.observeLogsSince(from ?: 0).map { logs -> ReviewStats.totals(logs, from ?: 0, zone(), startHour()) }

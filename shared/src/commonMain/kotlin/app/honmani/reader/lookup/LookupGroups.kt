@@ -317,6 +317,15 @@ object LookupGroups {
         return tags.any { it in GRAMMAR_CLASSES } && tags.none { it !in GRAMMAR_CLASSES && isContentClass(it) }
     }
 
+    /**
+     * Whether [group] is only a letter left over from a word that wasn't found: 血 for the ち of のんちじゅう. One kana with
+     * other kana on both sides that are no particles: too doubtful to become a flashcard by itself. [at]: where the match stands in [sentence].
+     */
+    fun isLeftover(group: LookupGroup, sentence: String, at: Int): Boolean {
+        fun inWord(i: Int) = sentence.getOrNull(i)?.let { JapaneseText.isHiragana(it) && !ParticlePlace.isParticle(it) } == true
+        return group.source.length == 1 && JapaneseText.isHiragana(group.source[0]) && inWord(at - 1) && inWord(at + 1)
+    }
+
     private fun isContentClass(tag: String): Boolean =
         CONTENT_WORDS.any { tag.contains(it) } || CONTENT_CODE.matches(tag)
 

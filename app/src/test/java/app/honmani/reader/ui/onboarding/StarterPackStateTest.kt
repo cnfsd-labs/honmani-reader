@@ -100,6 +100,8 @@ class StarterPackStateTest {
         assertEquals(0.3125f, StarterPackState.fractionOf(1, 4, running(DownloadProgress("a", 50, 100)))!!, 1e-6f)
         // Importing, 50 %: three quarters of the step.
         assertEquals(0.4375f, StarterPackState.fractionOf(1, 4, running(progress = ImportProgress("a", 50)))!!, 1e-6f)
+        // Read to the end: what follows reports nothing.
+        assertNull(StarterPackState.fractionOf(3, 4, running(progress = ImportProgress("a", 100))))
         // The state carries it.
         val withRunning = state(1, running(DownloadProgress("a", 100, 100))).copy(
             catalog = state(1).catalog.map {

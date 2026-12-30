@@ -75,6 +75,15 @@ class DictionaryLookupTest {
         listOf("勉強", "べんきょう", "vs", 10, "study"),
     )
 
+    @Test
+    fun aWordWrittenAsSpokenIsFoundAsItsUsualForm() = runTest {
+        install("JMdict", listOf("一日", "いちにち", "", 10, "one day"), listOf("一日中", "いちにちじゅう", "", 10, "all day long"))
+        assertEquals("一日", lookup.lookup("いちんちその木の").headwords().first())
+        val whole = lookup.lookup("いちんちじゅう小鳥の")
+        assertEquals("一日中", whole.headwords().first())
+        assertEquals(7, whole.matchedLength)
+    }
+
     private fun LookupResult.headwords() = entries.map { it.term.expression }
 
     @Test

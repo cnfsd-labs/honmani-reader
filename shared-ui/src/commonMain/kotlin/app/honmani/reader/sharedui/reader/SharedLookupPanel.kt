@@ -458,7 +458,9 @@ fun SharedLookupPanel(
         if (pairs.isNotEmpty()) {
             val top = grouped.first()
             // Coming back to it is no second lookup.
-            if (!again && stack.size == 1 && request.origin == LookupOrigin.READER && !request.bySelection && maybeName == null && !LookupGroups.isGrammarWord(top)) {
+            if (!again && stack.size == 1 && request.origin == LookupOrigin.READER && !request.bySelection && maybeName == null && !LookupGroups.isGrammarWord(top) &&
+                !LookupGroups.isLeftover(top, request.sentence, sentenceOffset)
+            ) {
                 // Also when the next word is tapped meanwhile: half a record could not be taken back.
                 val recorded = withContext(Dispatchers.IO + NonCancellable) {
                     container.lookupRecorder.recordTap(lookedUp(top, request, sentenceOffset).copy(isName = top.isName))

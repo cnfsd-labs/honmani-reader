@@ -1774,7 +1774,7 @@
     <!-- What a session still holds, joined by " · "; a part that is zero is left out. -->
     <string name="review_left_due">%1$d to review</string>
     <string name="review_left_new">%1$d new</string>
-    <string name="review_left_again">%1$d again</string>
+    <string name="review_left_again">%1$d to repeat</string>
     <!-- Over "Show answer" in the first sessions: what to ask oneself -->
     <string name="review_first_question">Do you know how it is read and what it means?</string>
     <string name="review_show_answer">Show answer</string>
@@ -2302,6 +2302,11 @@
         <item quantity="other">Longest: %1$d days</item>
     </plurals>
     <string name="stats_best_streak_now">Your longest so far</string>
+    <string name="stats_first_day">Your first day of reading</string>
+    <plurals name="stats_first_day_words">
+        <item quantity="one">Your first day, and already %1$d word saved</item>
+        <item quantity="other">Your first day, and already %1$d words saved</item>
+    </plurals>
     <string name="stats_keep_streak">Read today to keep your %1$d-day streak</string>
     <string name="stats_yesterday">Nothing read yet today · yesterday %1$s</string>
     <plurals name="stats_days">
@@ -2361,14 +2366,14 @@
     </plurals>
     <string name="stats_speed_wait">after 10 minutes of reading</string>
     <string name="stats_speed_value">%1$s characters/hour</string>
-    <string name="stats_reviews">Cards reviewed</string>
+    <string name="stats_reviews">Review answers</string>
     <string name="review_remove_note">Deletes the word and its sentences</string>
     <string name="stats_reviews_remembered_wait">How many you remember shows after a few days</string>
     <string name="stats_reviews_remembered">%1$d% remembered</string>
-    <string name="stats_review_chart">Cards reviewed per day</string>
+    <string name="stats_review_chart">Review answers per day</string>
     <plurals name="stats_cards">
-        <item quantity="one">%1$d card</item>
-        <item quantity="other">%1$d cards</item>
+        <item quantity="one">%1$d answer</item>
+        <item quantity="other">%1$d answers</item>
     </plurals>
     <string name="stats_this_week">This week so far</string>
     <string name="stats_review_time">Review time</string>

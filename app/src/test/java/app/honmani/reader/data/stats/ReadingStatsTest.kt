@@ -163,11 +163,23 @@ class ReadingStatsTest {
     }
 
     @Test
+    fun theMinutesOfTheBooksAddUpToTheDays() {
+        // 4 min 45 s in two books: 2:50 and 1:55, not 2 and 1.
+        assertEquals(listOf(2L, 2L), ReadingStats.minutesOfParts(285, listOf(170, 115)))
+        assertEquals(listOf(3L, 2L), ReadingStats.minutesOfParts(300, listOf(180, 120)))
+        // A glance of 40 s stays under a minute; books that are not all of it are left as they are.
+        assertEquals(listOf(3L, 0L), ReadingStats.minutesOfParts(210, listOf(170, 40)))
+        assertEquals(listOf(2L), ReadingStats.minutesOfParts(600, listOf(170)))
+    }
+
+    @Test
     fun anEmptyTodayHintsAtTheStreakOrYesterday() {
         fun hint(rows: List<ReadingDayEntity>) = TodayHint.of(ReadingStats.period(rows, today, StatsPeriod.TODAY))
 
-        // Read today: no hint.
+        // Read today: no hint, but on the very first day.
         assertNull(hint(rows))
+        assertEquals(TodayHint.FirstDay, hint(listOf(row(1, 0, 25, 3_000), row(2, 0, 10))))
+        assertNull(hint(listOf(row(1, 0, 25, 3_000), row(1, 9, 10))))
         // A streak of two or more days ending yesterday.
         assertEquals(TodayHint.KeepStreak(2), hint(listOf(row(1, 1, 25, 3_000), row(1, 2, 10))))
         // Only yesterday: its minutes and characters.

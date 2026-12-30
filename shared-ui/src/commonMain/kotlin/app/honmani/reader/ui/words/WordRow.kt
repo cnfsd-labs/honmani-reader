@@ -407,7 +407,8 @@ internal fun WordRow(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
-                    if (known != null) WordProgressBar(known, inWords = expanded)
+                    // Nothing to see in an empty bar; the open row says "0% known".
+                    if (known != null && (expanded || WordProgress.shownPercent(known) > 0)) WordProgressBar(known, inWords = expanded)
                 }
             }
         }

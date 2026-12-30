@@ -31,6 +31,11 @@ class WholeWordTest {
         assertEquals("nothing before it", null, lookedUp("…ーあ", 1, listOf(0, 1)))
     }
 
+    @Test
+    fun aTapInsideASpokenWordMeansTheWord() {
+        assertEquals("いちんちじゅう", lookedUp("木はいちんちじゅう", 5, listOf(0, 1, 2, 4, 5)))
+    }
+
     /** The text a tap at [index] of [sentence] shows, when the dictionary knows only [written], read [kana]; null: the tapped character's own. */
     private fun shown(sentence: String, index: Int, wordStart: Int, kana: String, written: String): String? = runBlocking {
         val entry = LookupEntry(

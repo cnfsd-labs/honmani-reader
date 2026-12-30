@@ -199,9 +199,10 @@ class ReaderViewModel(
 
     /**
      * Whether the tap's lookup of [best] is saved: not for a grammar word (の, は, です:
-     * [LookupGroups.isGrammarWord]), which the panel still shows but the word list has no use for.
+     * [LookupGroups.isGrammarWord]) or a letter left over ([LookupGroups.isLeftover]), which the panel still shows
+     * but the word list has no use for.
      */
-    private fun recordsMatch(tap: TapLookup, best: LookupGroup) = recordsOnOpen(tap) && !LookupGroups.isGrammarWord(best)
+    private fun recordsMatch(tap: TapLookup, best: LookupGroup) = recordsOnOpen(tap) && !LookupGroups.isGrammarWord(best) && !LookupGroups.isLeftover(best, tap.sentence, tap.sentenceOffset)
 
     // The open library book, still being looked up right after ttu opens it.
     private var book: Deferred<ReadingBook?>? = null

@@ -229,6 +229,19 @@ class LookupGroupsTest {
     }
 
     @Test
+    fun aLetterLeftOverInsideAWordIsNoWordMet() {
+        fun leftover(sentence: String, at: Int, length: Int = 1) = LookupGroups.isLeftover(
+            LookupGroup(expression = "血", reading = "ち", source = sentence.substring(at, at + length), inflections = emptyList(), sections = emptyList()), sentence, at,
+        )
+        assertEquals(true, leftover("木はしんちじゅう鳴く", 4))
+        assertEquals("a particle after it", false, leftover("ああちが出た", 2))
+        assertEquals("a particle before it", false, leftover("木のちじゅう", 2))
+        assertEquals("after a space", false, leftover("赤い　ちです", 3))
+        assertEquals("a word", false, leftover("木はしんちじゅう鳴く", 4, length = 2))
+        assertEquals("a kanji", false, leftover("この木がある", 2))
+    }
+
+    @Test
     fun theStemIsOnlyShownWhenNothingElseWasUndone() {
         assertEquals(
             listOf(Inflection.POLITE, Inflection.PAST),
