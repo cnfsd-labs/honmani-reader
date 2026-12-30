@@ -168,7 +168,7 @@ object AozoraSearch {
     /**
      * The works whose title, author or their readings contain every word of [query] (words are
      * separated by white space; none: all works), in the list's order. Works in old kana (旧仮名)
-     * only with [includeOld]. With a [sort] they come in that order ([skill] is for [AozoraSort.BEST_FIT]).
+     * only with [includeOld]. With a [sort] they come in that order, titles that are or start with the query before the others ([skill] is for [AozoraSort.BEST_FIT]).
      */
     fun filter(
         works: List<AozoraWork>,
@@ -181,6 +181,18 @@ object AozoraSearch {
         val found = works.filter { work ->
             (includeOld || !work.oldKana) && words.all { work.searchKey.contains(it) || Romaji.isRomaji(it) && Romaji.loose(it).let { typed -> typed.length > 1 && work.romajiKey.contains(typed) } }
         }
-        return sort?.apply(found, skill) ?: found
+        val sorted = sort?.apply(found, skill) ?: found
+        // The work of that very name first, then those that start with it: "こころ" is not looked for among 47 others.
+        val name = words.joinToString("").ifEmpty { return sorted }
+        val latin = name.takeIf(Romaji::isRomaji)?.let(Romaji::loose)
+        return sorted.sortedBy { work ->
+            val titles = listOfNotNull(normalize(work.title), normalize(work.titleReading), latin?.let { work.romajiKey.substringBefore('\n') })
+            val typed = setOfNotNull(name, latin)
+            when {
+                titles.any { it in typed } -> 0
+                titles.any { title -> typed.any(title::startsWith) } -> 1
+                else -> 2
+            }
+        }
     }
 }

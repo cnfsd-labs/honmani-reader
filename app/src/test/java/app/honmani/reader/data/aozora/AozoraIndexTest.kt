@@ -168,6 +168,23 @@ class AozoraSearchTest {
     }
 
     @Test
+    fun aTitleOfThatNameComesFirst() {
+        val many = parse(
+            indexJson(
+                works = listOf(
+                    work("1", "親ごころ", "おやごころ", 0, "nn"),
+                    work("2", "こころの持ち方", "こころのもちかた", 0, "nn"),
+                    work("3", "こころ", "こころ", 1, "nn"),
+                ).joinToString(","),
+            ),
+        ).works
+        for (query in listOf("こころ", "kokoro")) {
+            val found = AozoraSearch.filter(many, query, false, AozoraSort.ALPHABETICAL).map { it.id }
+            assertEquals(listOf("3", "2"), found.take(2))
+        }
+    }
+
+    @Test
     fun latinLettersFindTheReading() {
         assertEquals(listOf("3"), ids("rashoumon"))
         assertEquals(listOf("3"), ids("Rashomon"))

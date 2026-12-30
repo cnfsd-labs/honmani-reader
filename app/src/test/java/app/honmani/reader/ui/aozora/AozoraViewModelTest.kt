@@ -279,7 +279,9 @@ class AozoraViewModelTest {
         assertEquals(listOf("4"), vm.order())
         vm.setQuery("い")
         assertEquals(emptyList<String>(), vm.order())
+        assertEquals(1, vm.uiState.value.elsewhere)
         vm.setLevel(null)
+        assertEquals(0, vm.uiState.value.elsewhere)
         assertEquals(listOf("2"), vm.order())
     }
 

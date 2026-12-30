@@ -97,6 +97,16 @@ for (const writingMode of ['vertical-rl', 'horizontal-tb']) {
   });
 }
 
+test('a chapter of one page has no page number: "1 / 1" would look like a book of one page', async ({ page }) => {
+  await openBook(page);
+  await expect.poll(() => pageNumber(page)).not.toBe('none');
+  await page.evaluate(() => {
+    [...document.querySelectorAll('.book-content p')].slice(3).forEach((p) => p.remove());
+    window.dispatchEvent(new Event('resize'));
+  });
+  await expect.poll(() => pageNumber(page)).toBe('none');
+});
+
 test('no page number when it is off, or in a scrolled book', async ({ page }) => {
   await openBook(page, { honmaniChapterPage: '0' });
   expect(await pageNumber(page)).toBe('none');

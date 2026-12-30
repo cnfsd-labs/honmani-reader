@@ -1,6 +1,7 @@
 package app.honmani.reader.ui.progress
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,6 +24,7 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -91,6 +93,7 @@ import app.honmani.reader.sharedui.resources.kanji_map_unseen
 import app.honmani.reader.sharedui.resources.kanji_map_words
 import app.honmani.reader.ui.HonmaniTopAppBar
 import app.honmani.reader.ui.PullDownSheet
+import app.honmani.reader.ui.library.TellKnownWords
 import app.honmani.reader.ui.mediumDateFormat
 import app.honmani.reader.ui.reader.Headword
 import app.honmani.reader.ui.reader.KanjiCard
@@ -131,9 +134,21 @@ fun KanjiMapEntry() {
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.clearAndSetSemantics {}) {
+                for (state in listOf(KanjiState.MET, KanjiState.LEARNING, KanjiState.KNOWN)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Box(Modifier.size(9.dp).background(skyColor(state), CircleShape))
+                        Text(stringResource(nameOf(state)), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+            if (current.known < TOLD_LITTLE) TellKnownWords()
         }
     }
 }
+
+/** Fewer known kanji than this: the reader has most likely told Honmani nothing yet. */
+private const val TOLD_LITTLE = 20
 
 private class Look(val fill: Color, val text: Color, val border: BorderStroke?)
 

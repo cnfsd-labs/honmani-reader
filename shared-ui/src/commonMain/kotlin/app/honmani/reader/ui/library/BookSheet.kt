@@ -837,7 +837,7 @@ private const val TOLD_LITTLE_PERCENT = 20
 
 /** "0% known" is wrong for nearly everybody who starts: the way to put it right. */
 @Composable
-private fun TellKnownWords() {
+internal fun TellKnownWords() {
     var open by rememberSaveable { mutableStateOf(false) }
     if (open) KnownWordsSheet(onDismiss = { open = false }, onOpenDictionaries = null)
     TextButton(onClick = { open = true }) { Text(stringResource(Res.string.book_known_words_tell)) }

@@ -17,6 +17,8 @@ data class WeekRecap(
     val earlierSeconds: Long,
     val earlierCharacters: Long,
     val earlierDaysRead: Int,
+    /** The [DAYS] days up to today, oldest first. */
+    val days: List<DayTotal> = emptyList(),
 ) {
     /** Whether the 7 days before had reading to compare with; without it the recap states no change. */
     val hasEarlier: Boolean get() = earlierSeconds > 0 || earlierCharacters > 0 || earlierDaysRead > 0
@@ -58,6 +60,7 @@ data class WeekRecap(
                 earlierSeconds = before.sumOf { it.seconds },
                 earlierCharacters = before.sumOf { it.characters },
                 earlierDaysRead = before.count(ReadingStats::isReadingDay),
+                days = (DAYS - 1L downTo 0).map { today.minusDays(it).let { day -> byDay[day] ?: DayTotal(day, 0, 0) } },
             )
         }
     }

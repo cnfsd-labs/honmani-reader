@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -41,8 +42,10 @@ import app.honmani.reader.sharedui.resources.progress_record_today
 import app.honmani.reader.sharedui.resources.progress_records_title
 import app.honmani.reader.sharedui.resources.stats_days
 import app.honmani.reader.ui.mediumDateFormat
+import app.honmani.reader.ui.stats.WeekStampRow
 import app.honmani.reader.ui.stats.characters
 import app.honmani.reader.ui.stats.duration
+import java.time.format.DateTimeFormatter
 import kotlin.math.abs
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -58,36 +61,43 @@ fun RecapCard(recap: WeekRecap, onOpen: () -> Unit) {
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(20.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.weight(1f)) {
-                Text(
-                    stringResource(Res.string.progress_recap_title),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.semantics { heading() },
-                )
-                Text(
-                    if (recap.seconds == 0L && recap.characters == 0L) {
-                        stringResource(Res.string.progress_recap_nothing)
-                    } else {
-                        pluralStringResource(Res.plurals.progress_recap_line, recap.daysRead, duration(recap.seconds), recap.daysRead)
-                    },
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                if (recap.hasEarlier) {
-                    val amount = duration(abs(recap.secondsChange))
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(20.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.weight(1f)) {
                     Text(
-                        when (recap.timeTrend) {
-                            Trend.UP -> stringResource(Res.string.progress_recap_more, amount)
-                            Trend.DOWN -> stringResource(Res.string.progress_recap_less, amount)
-                            Trend.SAME -> stringResource(Res.string.progress_recap_same)
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (recap.timeTrend == Trend.UP) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        stringResource(Res.string.progress_recap_title),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.semantics { heading() },
                     )
+                    Text(
+                        if (recap.seconds == 0L && recap.characters == 0L) {
+                            stringResource(Res.string.progress_recap_nothing)
+                        } else {
+                            pluralStringResource(Res.plurals.progress_recap_line, recap.daysRead, duration(recap.seconds), recap.daysRead)
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    if (recap.hasEarlier) {
+                        val amount = duration(abs(recap.secondsChange))
+                        Text(
+                            when (recap.timeTrend) {
+                                Trend.UP -> stringResource(Res.string.progress_recap_more, amount)
+                                Trend.DOWN -> stringResource(Res.string.progress_recap_less, amount)
+                                Trend.SAME -> stringResource(Res.string.progress_recap_same)
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (recap.timeTrend == Trend.UP) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            // Every day with reading, where the reader sees it each time: the next empty place asks to be filled.
+            val locale = LocalLocale.current.platformLocale
+            Row(Modifier.clearAndSetSemantics {}) {
+                WeekStampRow(recap.days, remember(locale) { DateTimeFormatter.ofPattern("EEE", locale) }, fresh = false)
+            }
         }
     }
 }

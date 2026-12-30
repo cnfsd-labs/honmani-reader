@@ -126,7 +126,8 @@
     // The last page of a horizontal chapter is moved in, not scrolled to.
     const moved = container && container.style.transform && container.style.transform !== 'none';
     const at = moved ? all : Math.min(all, Math.round((vertical ? root.scrollTop : root.scrollLeft) / page) + 1);
-    return `${at} / ${all}`;
+    // A title page of its own: "1 / 1" would look like a book of one page.
+    return all === 1 ? '' : `${at} / ${all}`;
   }
 
   let waiting = false;

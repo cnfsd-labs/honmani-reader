@@ -33,6 +33,13 @@ class WayBackTest {
     }
 
     @Test
+    fun aShortStoryHasAWayBackToo() {
+        wayBack.jumped(7, 285, 700, 934)
+        assertEquals(285L, wayBack.from(7, 700)?.characters)
+        assertNull(wayBack.from(7, 300))
+    }
+
+    @Test
     fun nothingToOfferWhereTheReaderWasAlready() {
         wayBack.jumped(7, 75_000, 75_100, 150_000)
         assertNull(wayBack.place.value)

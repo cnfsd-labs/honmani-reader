@@ -46,6 +46,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -81,6 +82,7 @@ import app.honmani.reader.sharedui.resources.aozora_add
 import app.honmani.reader.sharedui.resources.aozora_count
 import app.honmani.reader.sharedui.resources.aozora_difficulty
 import app.honmani.reader.sharedui.resources.aozora_difficulty_details
+import app.honmani.reader.sharedui.resources.aozora_elsewhere
 import app.honmani.reader.sharedui.resources.aozora_error_book
 import app.honmani.reader.sharedui.resources.aozora_error_book_large
 import app.honmani.reader.sharedui.resources.aozora_error_book_network
@@ -322,6 +324,12 @@ private fun Browser(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
     )
+    // A level chosen earlier must not hide what is searched for now.
+    if (state.query.isNotBlank() && state.elsewhere > 0) {
+        TextButton(onClick = { onLevel(null) }, modifier = Modifier.padding(horizontal = 4.dp)) {
+            Text(pluralStringResource(Res.plurals.aozora_elsewhere, state.elsewhere, "%,d".format(state.elsewhere)))
+        }
+    }
     HorizontalDivider()
     if (state.results.isEmpty()) {
         Text(

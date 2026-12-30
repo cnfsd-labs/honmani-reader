@@ -776,7 +776,7 @@ private fun ReaderWithTabs(viewModel: ReaderViewModel, mountWebView: Boolean) {
                     savedPosition = ttuId to characters
                     overlays.contentsFrom?.let { (from, total) ->
                         overlays.contentsFrom = null
-                        if (ttuId == current.ttuId && !atLibrary && abs(characters - from) >= WayBack.NEAR) container.wayBack.jumped(ttuId, from, characters, total)
+                        if (ttuId == current.ttuId && !atLibrary && abs(characters - from) >= WayBack.near(total)) container.wayBack.jumped(ttuId, from, characters, total)
                     }
                     tracker.onPage(ttuId, characters, progress)
                     container.progressSync.onPosition(ttuId, characters)

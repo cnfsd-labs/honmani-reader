@@ -34,16 +34,8 @@ import kotlin.random.Random
 @Composable
 internal fun KanjiSky(map: KanjiMap, modifier: Modifier = Modifier) {
     val states = remember(map) { map.groups.filter { it.grade != null }.flatMap { group -> group.kanji.map { it.state } } }
-    val colors = MaterialTheme.colorScheme
-    val eInk = LocalEInk.current
-    val color: (KanjiState) -> Color = { state ->
-        when (state) {
-            KanjiState.KNOWN -> if (eInk) colors.onSurface else colors.primary
-            KanjiState.LEARNING -> if (eInk) colors.onSurface.copy(alpha = 0.55f) else colors.primary.copy(alpha = 0.6f)
-            KanjiState.MET -> if (eInk) colors.onSurface.copy(alpha = 0.35f) else colors.primary.copy(alpha = 0.32f)
-            KanjiState.UNSEEN -> colors.surfaceContainerHighest
-        }
-    }
+    val colors = KanjiState.entries.associateWith { skyColor(it) }
+    val color: (KanjiState) -> Color = colors::getValue
     // They light up once when the page is first seen, not on every way back to it.
     var lit by rememberSaveable { mutableStateOf(false) }
     val motion = LocalMotionEnabled.current
@@ -92,5 +84,18 @@ internal object SkyGrid {
     fun lightOrder(states: List<KanjiState>): List<Pair<KanjiState, List<Int>>> {
         val places = states.indices.groupBy { states[it] }
         return listOf(KanjiState.MET, KanjiState.LEARNING, KanjiState.KNOWN).mapNotNull { state -> places[state]?.let { state to it.shuffled(Random(7)) } }
+    }
+}
+
+/** The colour of a kanji's dot. */
+@Composable
+internal fun skyColor(state: KanjiState): Color {
+    val colors = MaterialTheme.colorScheme
+    val eInk = LocalEInk.current
+    return when (state) {
+        KanjiState.KNOWN -> if (eInk) colors.onSurface else colors.primary
+        KanjiState.LEARNING -> if (eInk) colors.onSurface.copy(alpha = 0.55f) else colors.primary.copy(alpha = 0.6f)
+        KanjiState.MET -> if (eInk) colors.onSurface.copy(alpha = 0.35f) else colors.primary.copy(alpha = 0.32f)
+        KanjiState.UNSEEN -> colors.surfaceContainerHighest
     }
 }

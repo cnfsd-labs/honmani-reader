@@ -135,6 +135,7 @@ import app.honmani.reader.sharedui.resources.progress_reviews_done
 import app.honmani.reader.sharedui.resources.progress_reviews_due
 import app.honmani.reader.sharedui.resources.progress_reviews_new
 import app.honmani.reader.sharedui.resources.progress_reviews_today
+import app.honmani.reader.sharedui.resources.progress_reviews_tomorrow
 import app.honmani.reader.sharedui.resources.progress_to_next
 import app.honmani.reader.sharedui.resources.progress_words_in_review
 import app.honmani.reader.sharedui.resources.stats_title
@@ -456,11 +457,13 @@ fun ReviewCard(reviews: ReviewSummary, onReview: () -> Unit) {
                 )
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            val tomorrow = reviews.forecast.getOrElse(1) { 0 }
             val figures = listOfNotNull(
-                if (reviews.due > 0) {
-                    number(reviews.due.toLong()) to stringResource(Res.string.progress_reviews_due)
-                } else {
-                    number(reviews.today.toLong()) to stringResource(Res.string.progress_reviews_today)
+                when {
+                    reviews.due > 0 -> number(reviews.due.toLong()) to stringResource(Res.string.progress_reviews_due)
+                    // Done for today: what comes next, with today's reviews in the line below.
+                    tomorrow > 0 -> number(tomorrow.toLong()) to stringResource(Res.string.progress_reviews_tomorrow)
+                    else -> number(reviews.today.toLong()) to stringResource(Res.string.progress_reviews_today)
                 },
                 reviews.retention?.let {
                     stringResource(Res.string.progress_retention_value, Math.round(it * 100).toInt()) to stringResource(Res.string.progress_retention)
@@ -477,7 +480,7 @@ fun ReviewCard(reviews: ReviewSummary, onReview: () -> Unit) {
             }
             val note = when {
                 reviews.today > 0 -> listOfNotNull(
-                    if (reviews.due > 0) stringResource(Res.string.progress_reviews_done, reviews.today) else null,
+                    if (reviews.due > 0 || tomorrow > 0) stringResource(Res.string.progress_reviews_done, reviews.today) else null,
                     pluralStringResource(Res.plurals.progress_reviews_new, reviews.newToday, reviews.newToday),
                     duration(reviews.todayMillis / 1000),
                 ).joinToString(" · ")

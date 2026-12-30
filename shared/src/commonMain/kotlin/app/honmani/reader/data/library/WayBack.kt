@@ -22,12 +22,12 @@ class WayBack(private val store: KeyValueStore) {
     fun jumped(ttuId: Long, from: Long, to: Long, total: Long) {
         val before = place.value?.takeIf { it.ttuId == ttuId && abs(from - it.landed) < READ_ON }
         val origin = before?.characters ?: from
-        write(if (abs(origin - to) < NEAR) null else Place(ttuId, origin, total, to))
+        write(if (abs(origin - to) < near(total)) null else Place(ttuId, origin, total, to))
     }
 
     /** The way back to offer with the book [ttuId] open at [here]; null when there is none, or nothing to go back for. */
     fun from(ttuId: Long, here: Long): Place? =
-        place.value?.takeIf { it.ttuId == ttuId && abs(here - it.characters) >= NEAR && abs(here - it.landed) < READ_ON }
+        place.value?.takeIf { it.ttuId == ttuId && abs(here - it.characters) >= near(it.total) && abs(here - it.landed) < READ_ON }
 
     fun clear() = write(null)
 
@@ -46,8 +46,9 @@ class WayBack(private val store: KeyValueStore) {
         /** Read this far from where a jump landed, the reader has settled there: some ten pages of a phone. */
         const val READ_ON = 3_000L
 
-        /** Closer than this is the same place, about two pages. */
-        const val NEAR = 500L
+        /** Closer than this is the same place: about two pages, less in a short story, where they are half of it. */
+        fun near(total: Long): Long = (total / 20).coerceIn(50, 500)
+
         private const val KEY = "jumped_from"
     }
 }

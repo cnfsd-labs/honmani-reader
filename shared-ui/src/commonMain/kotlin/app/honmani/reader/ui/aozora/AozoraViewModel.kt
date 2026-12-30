@@ -67,6 +67,8 @@ data class AozoraUiState(
     /** The levels the list has works of. */
     val levels: List<DifficultyBand> = emptyList(),
     val results: List<AozoraWork> = emptyList(),
+    /** Works the search finds at other levels than [level]. */
+    val elsewhere: Int = 0,
     /** The work whose details are open. */
     val selected: AozoraWork? = null,
     val download: AozoraDownload? = null,
@@ -146,7 +148,8 @@ class AozoraViewModel(
                 total = list.works.size,
                 levels = levels,
                 hasDifficulty = list.works.any { work -> work.difficulty != null },
-                results = if (stale) it.results else found,
+                results = if (stale) it.results else found.first,
+                elsewhere = if (stale) it.elsewhere else found.second,
             )
         }
         if (stale) filter(0)
@@ -168,10 +171,12 @@ class AozoraViewModel(
         filter(0)
     }
 
-    private fun found(list: AozoraIndex, shown: AozoraUiState): List<AozoraWork> {
+    /** The works to show, and how many more there are at other levels. */
+    private fun found(list: AozoraIndex, shown: AozoraUiState): Pair<List<AozoraWork>, Int> {
         val works = AozoraSearch.filter(list.works, shown.query, shown.includeOld, shown.sort, shown.skill)
-        val level = shown.level ?: return works
-        return works.filter { work -> work.difficulty?.let(DifficultyBand::of) == level }
+        val level = shown.level ?: return works to 0
+        val ofLevel = works.filter { work -> work.difficulty?.let(DifficultyBand::of) == level }
+        return ofLevel to works.size - ofLevel.size
     }
 
     fun setSort(sort: AozoraSort) {
@@ -188,7 +193,7 @@ class AozoraViewModel(
             val found = withContext(worker) {
                 found(list, current)
             }
-            state.update { it.copy(results = found) }
+            state.update { it.copy(results = found.first, elsewhere = found.second) }
         }
     }
 

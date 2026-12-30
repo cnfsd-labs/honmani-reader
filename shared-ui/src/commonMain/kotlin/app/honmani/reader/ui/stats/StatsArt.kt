@@ -184,43 +184,49 @@ private val GOLD = Color(0xFFE0B04C)
 internal fun WeekStamps(days: List<DayTotal>, weekday: DateTimeFormatter) {
     val read = days.count(ReadingStats::isReadingDay)
     val title = stringResource(Res.string.stats_stamp_card, read)
-    val eInk = LocalEInk.current
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    val today = MaterialTheme.colorScheme.primary
-    val empty = MaterialTheme.colorScheme.outline
     Card(
         modifier = Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = title },
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                days.forEachIndexed { i, day ->
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f)) {
-                        Box(contentAlignment = Alignment.Center, modifier = Modifier.widthIn(max = 52.dp).fillMaxWidth().aspectRatio(1f)) {
-                            if (ReadingStats.isReadingDay(day)) {
-                                SealStamp(listOf("読"), round = true, seed = day.day.hashCode(), fresh = true, delayMillis = i * 80L, modifier = Modifier.fillMaxWidth())
-                            } else {
-                                Canvas(Modifier.fillMaxWidth().aspectRatio(1f)) {
-                                    drawCircle(
-                                        empty.copy(alpha = if (eInk) 1f else 0.6f),
-                                        radius = size.width / 2 - 1.dp.toPx(),
-                                        style = Stroke(1.2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx()))),
-                                    )
-                                }
-                            }
+            WeekStampRow(days, weekday, fresh = true)
+        }
+    }
+}
+
+/** A stamp or the empty place for it for each of [days]; [fresh]: stamped before the reader's eyes. For the eye only. */
+@Composable
+internal fun WeekStampRow(days: List<DayTotal>, weekday: DateTimeFormatter, fresh: Boolean) {
+    val eInk = LocalEInk.current
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val today = MaterialTheme.colorScheme.primary
+    val empty = MaterialTheme.colorScheme.outline
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+        days.forEachIndexed { i, day ->
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f)) {
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.widthIn(max = 52.dp).fillMaxWidth().aspectRatio(1f)) {
+                    if (ReadingStats.isReadingDay(day)) {
+                        SealStamp(listOf("読"), round = true, seed = day.day.hashCode(), fresh = fresh, delayMillis = i * 80L, modifier = Modifier.fillMaxWidth())
+                    } else {
+                        Canvas(Modifier.fillMaxWidth().aspectRatio(1f)) {
+                            drawCircle(
+                                empty.copy(alpha = if (eInk) 1f else 0.6f),
+                                radius = size.width / 2 - 1.dp.toPx(),
+                                style = Stroke(1.2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx()))),
+                            )
                         }
-                        val last = i == days.lastIndex
-                        Text(
-                            day.day.format(weekday),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (last) today else muted,
-                            fontWeight = if (last) FontWeight.Bold else null,
-                            textAlign = TextAlign.Center,
-                            maxLines = 1,
-                        )
                     }
                 }
+                val last = i == days.lastIndex
+                Text(
+                    day.day.format(weekday),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (last) today else muted,
+                    fontWeight = if (last) FontWeight.Bold else null,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                )
             }
         }
     }

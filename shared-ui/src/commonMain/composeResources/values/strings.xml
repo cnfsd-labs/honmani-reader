@@ -260,6 +260,10 @@
         <item quantity="one">%1$s work (%2$s) · with their JLPT level</item>
         <item quantity="other">%1$s works (%2$s) · with their JLPT level</item>
     </plurals>
+    <plurals name="aozora_elsewhere">
+        <item quantity="one">%1$s more at another level · Show all</item>
+        <item quantity="other">%1$s more at other levels · Show all</item>
+    </plurals>
     <string name="aozora_level_beyond">N1+</string>
     <string name="aozora_no_results">No works match.</string>
     <string name="aozora_old_kana">旧仮名</string>
@@ -2182,6 +2186,7 @@
     <string name="progress_reviews">Reviews</string>
     <string name="progress_reviews_today">reviewed today</string>
     <string name="progress_reviews_due">to review today</string>
+    <string name="progress_reviews_tomorrow">due tomorrow</string>
     <string name="progress_reviews_done">%1$d reviewed today</string>
     <plurals name="progress_reviews_new">
         <item quantity="one">%1$d new word</item>
@@ -2373,11 +2378,11 @@
     </plurals>
     <string name="stats_speed_wait">after 10 minutes of reading</string>
     <string name="stats_speed_value">%1$s characters/hour</string>
-    <string name="stats_reviews">Review answers</string>
+    <string name="stats_reviews">Reviews</string>
     <string name="review_remove_note">Deletes the word and its sentences</string>
     <string name="stats_reviews_remembered_wait">How many you remember shows after a few days</string>
     <string name="stats_reviews_remembered">%1$d% remembered</string>
-    <string name="stats_review_chart">Review answers per day</string>
+    <string name="stats_review_chart">Reviews per day</string>
     <plurals name="stats_cards">
         <item quantity="one">%1$d answer</item>
         <item quantity="other">%1$d answers</item>
