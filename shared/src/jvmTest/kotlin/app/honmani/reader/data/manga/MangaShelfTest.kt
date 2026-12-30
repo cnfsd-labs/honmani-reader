@@ -127,6 +127,7 @@ class MangaShelfTest {
             setVolumeKeys(false)
             setEdgeTaps(MangaEdgeTaps.ONWARD)
             setEdgesOverText(true)
+            setStraightOn(true)
             setStripRoom(MangaStripRoom.SOME)
             setStripGaps(true)
         }
@@ -137,6 +138,7 @@ class MangaShelfTest {
         assertEquals(false, again.volumeKeys.value)
         assertEquals(MangaEdgeTaps.ONWARD, again.edgeTaps.value)
         assertTrue(again.edgesOverText.value)
+        assertTrue(again.straightOn.value)
         assertEquals(MangaStripRoom.SOME, again.stripRoom.value)
         assertTrue(again.stripGaps.value)
     }

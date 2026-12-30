@@ -121,9 +121,11 @@ object MangaViewerState {
         else -> chosen
     }
 
-    /** Which way a tap at this share of the width turns the page; null: it does not. */
-    fun edgeTurn(taps: MangaEdgeTaps, mode: MangaReadingMode, normalizedX: Float): PageTurnDirection? = when {
-        isVertical(mode) || !MangaGestureMath.isEdge(normalizedX) || taps == MangaEdgeTaps.OFF -> null
+    /** Which way a tap at these shares of the width and height turns the page; null: it does not. */
+    fun edgeTurn(taps: MangaEdgeTaps, mode: MangaReadingMode, normalizedX: Float, normalizedY: Float): PageTurnDirection? = when {
+        isVertical(mode) || taps == MangaEdgeTaps.OFF -> null
+        taps == MangaEdgeTaps.BANDS && bandTurn(normalizedY) != null -> bandTurn(normalizedY)
+        !MangaGestureMath.isEdge(normalizedX) -> null
         taps == MangaEdgeTaps.ONWARD || (normalizedX < 0.5f) == isRtlHorizontal(mode) -> PageTurnDirection.NEXT
         else -> PageTurnDirection.PREVIOUS
     }
@@ -133,9 +135,18 @@ object MangaViewerState {
      * upper third, as either thumb rests lower. Null: it does not.
      */
     fun stripTurn(taps: MangaEdgeTaps, x: Float, y: Float): PageTurnDirection? = when {
-        taps == MangaEdgeTaps.OFF || !MangaGestureMath.isEdge(x) -> null
+        taps == MangaEdgeTaps.OFF -> null
+        taps == MangaEdgeTaps.BANDS && bandTurn(y) != null -> bandTurn(y)
+        !MangaGestureMath.isEdge(x) -> null
         taps == MangaEdgeTaps.SIDES && y < 1f / 3 -> PageTurnDirection.PREVIOUS
         else -> PageTurnDirection.NEXT
+    }
+
+    /** [MangaEdgeTaps.BANDS]: back in the upper third, on in the lower one, null between them. */
+    private fun bandTurn(y: Float): PageTurnDirection? = when {
+        y < 1f / 3 -> PageTurnDirection.PREVIOUS
+        y > 2f / 3 -> PageTurnDirection.NEXT
+        else -> null
     }
 
     /** How many minutes the pages after [lastShown] take; null without a pace, or with none left. */

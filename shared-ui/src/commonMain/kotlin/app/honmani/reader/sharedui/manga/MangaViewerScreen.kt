@@ -489,7 +489,13 @@ fun MangaViewerScreen(
         onOpenChapter(seriesId, key)
     }
 
+    val straightOn by container.mangaShelfSettings.straightOn.collectAsState()
+
     fun showEnd() {
+        if (straightOn && chapterEndState is ChapterEndState.NextChapterAvailable) {
+            openChapter(chapterEndState.chapter.canonicalChapterKey)
+            return
+        }
         if (!showEndOverlay) endShownAt = System.currentTimeMillis()
         showEndOverlay = true
     }
@@ -1165,7 +1171,7 @@ fun MangaViewerScreen(
         markActivity()
         takeFocus()
         if (closePanel()) return
-        val direction = MangaViewerState.edgeTurn(edgeTaps, readingMode, at.x)
+        val direction = MangaViewerState.edgeTurn(edgeTaps, readingMode, at.x, at.y)
         if (direction == null) {
             hudVisible = !hudVisible
             readSpot(spot)
@@ -2324,7 +2330,7 @@ private fun Modifier.onPageTurnGesture(mode: MangaReadingMode, edgeTaps: MangaEd
     val vertical = MangaViewerState.isVertical(mode)
     val rtl = MangaViewerState.isRtlHorizontal(mode)
     pointerInput(mode, edgeTaps) {
-        detectTapGestures { at -> latest(MangaViewerState.edgeTurn(edgeTaps, mode, at.x / size.width.coerceAtLeast(1))) }
+        detectTapGestures { at -> latest(MangaViewerState.edgeTurn(edgeTaps, mode, at.x / size.width.coerceAtLeast(1), at.y / size.height.coerceAtLeast(1))) }
     }.pointerInput(mode) {
         var moved = Offset.Zero
         detectDragGestures(

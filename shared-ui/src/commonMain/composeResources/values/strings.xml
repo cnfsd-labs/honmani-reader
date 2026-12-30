@@ -2824,7 +2824,7 @@
     <!-- Track 3: Manga & Mihon / .tachibk -->
     <string name="settings_manga_folders_title">Manga folders</string>
     <string name="settings_manga_folders_add">Add folder</string>
-    <string name="settings_mihon_auto_sync_title">Mihon progress auto-sync</string>
+    <string name="settings_mihon_auto_sync_title">Take over what you read in Mihon</string>
 
     <!-- Track 4: Optional AI Explain -->
     <string name="ai_explain_button">Explain sentence</string>
@@ -2886,7 +2886,7 @@
     <string name="settings_manga_ocr_models_title">Text recognition for manga</string>
     <string name="settings_manga_ocr_models_summary">Read the text in speech bubbles so you can tap words. Works offline after one download.</string>
     <string name="settings_manga_folders_summary">Read where they are, nothing is copied. Mihon: choose the folder “Mihon” itself, not “downloads” inside it.</string>
-    <string name="settings_mihon_auto_sync_summary">Apply newer Mihon .tachibk progress automatically on folder scan</string>
+    <string name="settings_mihon_auto_sync_summary">From each new Mihon backup, without asking. Nothing you read here is undone.</string>
     <string name="settings_ai_explain_title">AI sentence explanations</string>
     <string name="settings_ai_explain_summary">Optional Gemini API explanations in the lookup panel (off by default)</string>
     <string name="search_words_ai_explain">gemini ai grammar explain sentence vision byok</string>
@@ -2953,7 +2953,7 @@
     <string name="manga_rotation_auto">Automatic</string>
     <string name="manga_rotation_portrait">Upright</string>
     <string name="manga_rotation_landscape">Sideways</string>
-    <string name="manga_display_taps">Tapping the left or right edge</string>
+    <string name="manga_display_taps">Tapping the edges</string>
     <string name="manga_taps_sides">Turns that way</string>
     <!-- In a strip of pages, instead of "Turns that way" -->
     <string name="manga_taps_strip">Scrolls on, back at the top</string>
@@ -2962,7 +2962,10 @@
     <string name="manga_display_own_margins">Margins and “Panel by panel” are kept for this manga.</string>
     <string name="manga_display_for_all">Use for all</string>
     <string name="manga_taps_onward">Always goes on</string>
+    <string name="manga_taps_bands">Top back, bottom on</string>
     <string name="manga_taps_off">Does not turn</string>
+    <string name="manga_straight_on">Straight on to the next chapter</string>
+    <string name="manga_straight_on_details">Without “Chapter finished” in between</string>
     <string name="manga_edges_over_text">Also where text is</string>
     <string name="manga_edges_over_text_details">A speech bubble at the edge does not stop the page turning. Hold a finger on a word there to look it up.</string>
     <!-- Free space left and right of a long strip of pages; answers: None, Some, More -->
@@ -3047,6 +3050,10 @@
     <plurals name="manga_scan_done">
         <item quantity="one">%1$d manga found</item>
         <item quantity="other">%1$d manga found</item>
+    </plurals>
+    <plurals name="manga_scan_from_mihon">
+        <item quantity="one">%1$d chapter you read in Mihon marked</item>
+        <item quantity="other">%1$d chapters you read in Mihon marked</item>
     </plurals>
     <string name="manga_to_mihon">Send progress to Mihon</string>
     <string name="manga_to_mihon_details">Marks there what you read here</string>

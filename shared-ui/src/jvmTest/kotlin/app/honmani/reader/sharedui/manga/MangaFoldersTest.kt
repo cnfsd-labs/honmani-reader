@@ -11,6 +11,7 @@ import app.honmani.reader.data.manga.ScannedMangaSeries
 import app.honmani.reader.data.manga.TachibkSync
 import app.honmani.reader.platform.FileKeyValueStore
 import java.io.File
+import java.util.zip.GZIPOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.CoroutineScope
@@ -25,6 +26,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -75,6 +77,34 @@ class MangaFoldersTest {
         assertEquals(listOf(mihon.path), after.watchedFolders.map { it.treeHandle })
         assertEquals(MangaReadStatus.COMPLETED, after.chapters.single().status)
         assertTrue(after.chapters.single().isDownloaded)
+    }
+
+    /** A Mihon backup in which the first [read] of two chapters of Yotsuba are read. */
+    private fun backup(file: File, read: Int, modified: Long) {
+        fun field(tag: Int, bytes: ByteArray) = (if (tag > 15) byteArrayOf(((tag shl 3 and 0x7F) or 0x82).toByte(), (tag shr 4).toByte()) else byteArrayOf((tag shl 3 or 2).toByte())) + bytes.size.toByte() + bytes
+        fun chapter(number: Int) = field(1, "/$number".toByteArray()) + field(2, "Ch. $number".toByteArray()) + byteArrayOf(0x20, if (number <= read) 1 else 0)
+        val manga = byteArrayOf(0x08, 42) + field(2, "/y".toByteArray()) + field(3, "Yotsuba".toByteArray()) + field(16, chapter(1)) + field(16, chapter(2))
+        file.parentFile!!.mkdirs()
+        GZIPOutputStream(file.outputStream()).use { it.write(field(1, manga)) }
+        file.setLastModified(modified)
+    }
+
+    @Test
+    fun aNewFolderBringsWhatWasReadInMihon_laterBackupsAsk() {
+        val mihon = temp.newFolder("Mihon")
+        chapter(File(mihon, "downloads/Source (JA)/Yotsuba/Ch. 1.cbz"))
+        chapter(File(mihon, "downloads/Source (JA)/Yotsuba/Ch. 2.cbz"))
+        backup(File(mihon, "autobackup/app.mihon_1.tachibk"), read = 1, modified = 1_700_000_000_000)
+        runBlocking {
+            assertEquals(1, resultOf { folders.add(mihon.path, "Mihon") }.fromMihon)
+            assertEquals(1, store.state.value.chapters.count { it.status == MangaReadStatus.COMPLETED })
+            assertNull(folders.ahead.value)
+
+            backup(File(mihon, "autobackup/app.mihon_2.tachibk"), read = 2, modified = 1_700_000_100_000)
+            assertEquals(0, resultOf { folders.scan() }.fromMihon)
+        }
+        assertEquals(1, folders.ahead.value?.diff?.readCount)
+        assertEquals(1, store.state.value.chapters.count { it.status == MangaReadStatus.COMPLETED })
     }
 
     /** With a folder "downloads" in it, only that one is looked through: the manga beside it are not found. */

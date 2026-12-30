@@ -31,7 +31,14 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** What a scan the reader asked for found. */
-data class MangaScanResult(val folders: Int, val series: Int, val unreadable: Int, val failed: Boolean = false)
+data class MangaScanResult(
+    val folders: Int,
+    val series: Int,
+    val unreadable: Int,
+    val failed: Boolean = false,
+    /** Chapters marked by what Mihon's backup in a new folder says. */
+    val fromMihon: Int = 0,
+)
 
 /** Chapters that are further here than in Mihon, in [file] as a backup it can restore; [backupName] and [backupTime] are of Mihon's own it was compared with. */
 class MihonProgress(val chapterCount: Int, val file: File, val backupName: String, val backupTime: Long)
@@ -87,10 +94,13 @@ class MangaFolders(
         run(quiet) { store.watchedFolders() }
     }
 
-    /** Watches a folder; it takes the place of watched folders inside it, such as Mihon's downloads. */
+    /**
+     * Watches a folder; it takes the place of watched folders inside it, such as Mihon's downloads. What was read in
+     * Mihon is taken over at once, as the button for it says; from later backups only after asking ([ahead]).
+     */
     fun add(handle: String, name: String) {
         scannedOnce = true
-        run(quiet = false) { listOf(store.addWatchedFolder(handle, name)) }
+        run(quiet = false, new = true) { listOf(store.addWatchedFolder(handle, name)) }
     }
 
     fun remove(folder: MangaWatchedFolder) {
@@ -113,12 +123,12 @@ class MangaFolders(
     }
 
     /** One after the other: a folder added during a scan is looked through next. */
-    private fun run(quiet: Boolean, folders: () -> List<MangaWatchedFolder>) {
+    private fun run(quiet: Boolean, new: Boolean = false, folders: () -> List<MangaWatchedFolder>) {
         scope.launch(Dispatchers.IO) {
             val result = mutex.withLock {
                 _scanning.value = true
                 try {
-                    scanAll(folders())
+                    scanAll(folders(), new)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -133,11 +143,12 @@ class MangaFolders(
         }
     }
 
-    private suspend fun scanAll(folders: List<MangaWatchedFolder>): MangaScanResult {
+    private suspend fun scanAll(folders: List<MangaWatchedFolder>, new: Boolean): MangaScanResult {
         val dataDir = store.storeFile.parentFile ?: File(".")
         var scanned = 0
         var unreadable = 0
         var series = 0
+        var fromMihon = 0
         for (folder in folders) {
             // Removed meanwhile, or replaced by the folder around it.
             if (store.watchedFolders().none { it.id == folder.id }) continue
@@ -169,9 +180,12 @@ class MangaFolders(
                     open(tree, backup)
                 }
             }.onFailure { HonmaniLog.w(TAG, "Could not read the Mihon backup", it) }.getOrNull()
-            if (candidate != null && candidate.file.modified >= (_ahead.value?.file?.modified ?: 0L)) _ahead.value = candidate
+            if (candidate != null && new) {
+                fromMihon += tachibkSync.applyDiff(candidate.diff)
+                tachibkSync.markPrompted(candidate.fingerprint)
+            } else if (candidate != null && candidate.file.modified >= (_ahead.value?.file?.modified ?: 0L)) _ahead.value = candidate
         }
-        return MangaScanResult(scanned, series, unreadable)
+        return MangaScanResult(scanned, series, unreadable, fromMihon = fromMihon)
     }
 
     private fun open(tree: DocumentTree, backup: ScannedTachibk): InputStream? =

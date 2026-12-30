@@ -197,7 +197,7 @@ class MangaViewerStateTest {
 
     @Test
     fun edgesTurnAsChosen() {
-        fun turn(taps: MangaEdgeTaps, x: Float, mode: MangaReadingMode = MangaReadingMode.RTL_PAGED) = MangaViewerState.edgeTurn(taps, mode, x)
+        fun turn(taps: MangaEdgeTaps, x: Float, mode: MangaReadingMode = MangaReadingMode.RTL_PAGED, y: Float = 0.5f) = MangaViewerState.edgeTurn(taps, mode, x, y)
         assertEquals(PageTurnDirection.NEXT, turn(MangaEdgeTaps.SIDES, 0.1f))
         assertEquals(PageTurnDirection.PREVIOUS, turn(MangaEdgeTaps.SIDES, 0.9f))
         assertEquals(PageTurnDirection.NEXT, turn(MangaEdgeTaps.SIDES, 0.9f, MangaReadingMode.LTR_PAGED))
@@ -206,6 +206,12 @@ class MangaViewerStateTest {
         assertNull(turn(MangaEdgeTaps.ONWARD, 0.5f))
         assertNull(turn(MangaEdgeTaps.OFF, 0.1f))
         assertNull(turn(MangaEdgeTaps.SIDES, 0.1f, MangaReadingMode.VERTICAL_SNAP))
+        // The whole top goes back and the whole bottom on; between them the sides count.
+        assertEquals(PageTurnDirection.PREVIOUS, turn(MangaEdgeTaps.BANDS, 0.1f, y = 0.1f))
+        assertEquals(PageTurnDirection.NEXT, turn(MangaEdgeTaps.BANDS, 0.5f, y = 0.9f))
+        assertEquals(PageTurnDirection.PREVIOUS, turn(MangaEdgeTaps.BANDS, 0.9f))
+        assertNull(turn(MangaEdgeTaps.BANDS, 0.5f))
+        assertNull(turn(MangaEdgeTaps.BANDS, 0.5f, MangaReadingMode.VERTICAL_SNAP, y = 0.9f))
     }
 
     @Test
@@ -216,6 +222,9 @@ class MangaViewerStateTest {
         assertEquals(PageTurnDirection.NEXT, MangaViewerState.stripTurn(MangaEdgeTaps.ONWARD, 0.9f, 0.1f))
         assertNull(MangaViewerState.stripTurn(MangaEdgeTaps.SIDES, 0.5f, 0.7f))
         assertNull(MangaViewerState.stripTurn(MangaEdgeTaps.OFF, 0.1f, 0.7f))
+        assertEquals(PageTurnDirection.PREVIOUS, MangaViewerState.stripTurn(MangaEdgeTaps.BANDS, 0.5f, 0.1f))
+        assertEquals(PageTurnDirection.NEXT, MangaViewerState.stripTurn(MangaEdgeTaps.BANDS, 0.5f, 0.9f))
+        assertNull(MangaViewerState.stripTurn(MangaEdgeTaps.BANDS, 0.5f, 0.5f))
     }
 
     @Test

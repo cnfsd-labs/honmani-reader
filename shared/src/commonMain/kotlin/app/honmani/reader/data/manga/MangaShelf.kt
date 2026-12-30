@@ -222,8 +222,11 @@ enum class MangaChapterFilter { ALL, UNREAD, BOOKMARKED }
 /** How the screen may turn while manga is read. */
 enum class MangaRotation { AUTO, PORTRAIT, LANDSCAPE }
 
-/** What a tap on the left or right edge of a page does: turns to that side, always goes on, or nothing of its own. */
-enum class MangaEdgeTaps { SIDES, ONWARD, OFF }
+/**
+ * What a tap on the left or right edge of a page does: turns to that side, always goes on, or nothing of its own.
+ * [BANDS]: the whole upper third goes back and the lower one on, between them as [SIDES] (Mihon's "L shaped").
+ */
+enum class MangaEdgeTaps { SIDES, ONWARD, BANDS, OFF }
 
 /** How much of the window's width a strip of pages leaves free at each side. */
 enum class MangaStripRoom(val share: Float) { NONE(0f), SOME(0.08f), MORE(0.16f) }
@@ -456,6 +459,16 @@ class MangaShelfSettings(private val store: KeyValueStore) {
         _edgeTaps.value = taps
     }
 
+    private val _straightOn = MutableStateFlow(store.getBoolean(KEY_STRAIGHT_ON, false))
+
+    /** After a chapter's last page the next one opens at once, without the card that announces it. */
+    val straightOn: StateFlow<Boolean> = _straightOn.asStateFlow()
+
+    fun setStraightOn(on: Boolean) {
+        store.edit { putBoolean(KEY_STRAIGHT_ON, on) }
+        _straightOn.value = on
+    }
+
     private val _edgesOverText = MutableStateFlow(store.getBoolean(KEY_EDGES_OVER_TEXT, false))
 
     /** An edge turns the page even where a speech bubble lies; its words are looked up by holding a finger on them. */
@@ -615,6 +628,7 @@ class MangaShelfSettings(private val store: KeyValueStore) {
         const val KEY_BACKGROUND = "manga_background"
         const val KEY_ROTATION = "manga_rotation"
         const val KEY_EDGE_TAPS = "manga_edge_taps"
+        const val KEY_STRAIGHT_ON = "manga_straight_on"
         const val KEY_EDGES_OVER_TEXT = "manga_edges_over_text"
         const val KEY_STRIP_ROOM = "manga_strip_room"
         const val KEY_STRIP_GAPS = "manga_strip_gaps"

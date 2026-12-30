@@ -121,6 +121,7 @@ import app.honmani.reader.sharedui.resources.library_show_all
 import app.honmani.reader.sharedui.resources.library_stack_books
 import app.honmani.reader.sharedui.resources.manga_scan_done
 import app.honmani.reader.sharedui.resources.manga_scan_failed
+import app.honmani.reader.sharedui.resources.manga_scan_from_mihon
 import app.honmani.reader.sharedui.resources.manga_scan_unreadable
 import app.honmani.reader.sharedui.resources.milestone_reached
 import app.honmani.reader.sharedui.resources.milestones_reached
@@ -304,7 +305,10 @@ fun LibraryScreen(
             val message = when {
                 result.failed -> getString(Res.string.manga_scan_failed)
                 result.unreadable > 0 -> getString(Res.string.manga_scan_unreadable)
-                else -> getPluralString(Res.plurals.manga_scan_done, result.series, result.series)
+                else -> listOfNotNull(
+                    getPluralString(Res.plurals.manga_scan_done, result.series, result.series),
+                    result.fromMihon.takeIf { it > 0 }?.let { getPluralString(Res.plurals.manga_scan_from_mihon, it, it) },
+                ).joinToString(" · ")
             }
             launch { snackbarHostState.showSnackbar(message) }
         }

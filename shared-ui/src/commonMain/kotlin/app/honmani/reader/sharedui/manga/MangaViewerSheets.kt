@@ -39,6 +39,9 @@ import app.honmani.reader.data.manga.MangaBackground
 import app.honmani.reader.data.manga.MangaChapter
 import app.honmani.reader.data.manga.MangaEdgeTaps
 import app.honmani.reader.data.manga.MangaStripRoom
+import app.honmani.reader.sharedui.resources.manga_straight_on_details
+import app.honmani.reader.sharedui.resources.manga_straight_on
+import app.honmani.reader.sharedui.resources.manga_taps_bands
 import app.honmani.reader.sharedui.resources.manga_edges_over_text
 import app.honmani.reader.sharedui.resources.manga_edges_over_text_details
 import app.honmani.reader.sharedui.resources.manga_strip_room
@@ -143,6 +146,7 @@ fun MangaDisplaySheet(
     val rotation = series?.rotation ?: rotationOfAll
     val background by settings.background.collectAsState()
     val edgeTaps by settings.edgeTaps.collectAsState()
+    val straightOn by settings.straightOn.collectAsState()
     val pageNumber by settings.pageNumber.collectAsState()
     val pairOnlyWide by settings.pairOnlyWide.collectAsState()
     val cropAll by settings.cropMargins.collectAsState()
@@ -259,6 +263,13 @@ fun MangaDisplaySheet(
                 ChoiceRow(Res.string.manga_strip_room, MangaStripRoom.entries, stripRoom, ::stripRoomName, settings::setStripRoom)
                 SettingsSwitchRow(Res.string.manga_strip_gaps, stripGaps, settings::setStripGaps, colors = colors)
             }
+            // A strip runs on by itself.
+            if (series == null || series.readingMode != MangaReadingMode.CONTINUOUS_VERTICAL) {
+                SettingsSwitchRow(
+                    Res.string.manga_straight_on, straightOn, settings::setStraightOn,
+                    summary = Res.string.manga_straight_on_details, colors = colors,
+                )
+            }
             if (volumeKeys != null) SettingsSwitchRow(Res.string.reader_settings_volume_keys, volumeKeys, settings::setVolumeKeys, colors = colors)
             SettingsSwitchRow(
                 Res.string.manga_display_page_number, pageNumber, settings::setPageNumber,
@@ -321,6 +332,7 @@ private fun stripRoomName(room: MangaStripRoom): StringResource = when (room) {
 private fun edgeTapsName(taps: MangaEdgeTaps): StringResource = when (taps) {
     MangaEdgeTaps.SIDES -> Res.string.manga_taps_sides
     MangaEdgeTaps.ONWARD -> Res.string.manga_taps_onward
+    MangaEdgeTaps.BANDS -> Res.string.manga_taps_bands
     MangaEdgeTaps.OFF -> Res.string.manga_taps_off
 }
 
