@@ -152,7 +152,8 @@ internal fun Forecast(days: List<Int>) {
                 verticalArrangement = Arrangement.spacedBy(4.dp),
                 modifier = Modifier.weight(1f).clearAndSetSemantics { contentDescription = spoken },
             ) {
-                Text(cards.toString(), style = if (narrow) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelLarge, maxLines = 1)
+                // A row of zeros says less than the empty lines under it.
+                Text(if (cards > 0) cards.toString() else "", style = if (narrow) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelLarge, maxLines = 1)
                 Box(
                     Modifier
                         .fillMaxWidth()

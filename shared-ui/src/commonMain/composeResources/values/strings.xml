@@ -2381,6 +2381,8 @@
         <item quantity="other">and %1$s manga chapters</item>
     </plurals>
     <string name="stats_lookups">Lookups</string>
+    <!-- In place of "Books finished" while there is none: every word in the word list -->
+    <string name="stats_words_saved">Words in your list</string>
     <string name="stats_lookups_reading">Lookups while reading</string>
     <string name="stats_how">Time counts while a book is on screen; after 5 minutes without a page turn or tap it stops. Time with an audiobook or Read aloud playing is also counted as time with audio. Characters count for pages on screen for at least 5 seconds; pages flicked past and jumps through the table of contents don't.</string>
     <string name="stats_no_time">0 min</string>

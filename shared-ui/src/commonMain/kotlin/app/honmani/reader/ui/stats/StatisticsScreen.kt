@@ -111,6 +111,7 @@ import app.honmani.reader.sharedui.resources.stats_and_chapters
 import app.honmani.reader.sharedui.resources.stats_best_streak
 import app.honmani.reader.sharedui.resources.stats_best_streak_now
 import app.honmani.reader.sharedui.resources.stats_books_finished
+import app.honmani.reader.sharedui.resources.stats_words_saved
 import app.honmani.reader.sharedui.resources.stats_books_read
 import app.honmani.reader.sharedui.resources.stats_books_today
 import app.honmani.reader.sharedui.resources.stats_cards
@@ -614,7 +615,14 @@ private fun Tiles(state: StatisticsUiState) {
         )
         // Who only reads manga is not told of no books.
         val onlyChapters = state.booksFinished == 0 && state.chaptersFinished > 0
-        StatTile(
+        val saved = state.words.learning + state.words.learned
+        // Nothing finished yet: what there is to be proud of.
+        if (state.booksFinished + state.chaptersFinished == 0 && saved > 0) StatTile(
+            label = stringResource(Res.string.stats_words_saved),
+            value = number(saved.toLong()),
+            mark = "語",
+            modifier = Modifier.weight(1f).fillMaxHeight(),
+        ) else StatTile(
             label = stringResource(if (onlyChapters) Res.string.stats_chapters_finished else Res.string.stats_books_finished),
             value = number((if (onlyChapters) state.chaptersFinished else state.booksFinished).toLong()),
             detail = if (onlyChapters || state.chaptersFinished == 0) null
